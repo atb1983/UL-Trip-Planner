@@ -1491,9 +1491,11 @@ globalThis.tdWireSummaryCardToggle = function tdWireSummaryCardToggle(rootEl) {
     var act = function (ev) {
       // The rows inside the card are role=button too; a click that started
       // on a row must keep opening that row's section instead of collapsing
-      // the card.
+      // the card. The same goes for the ✨ Triggers button in the head — it
+      // opens its own popover, and collapsing the card under it would hide
+      // the control the user just pressed.
       if (ev && ev.target && typeof ev.target.closest === 'function'
-          && ev.target.closest('.td-insp-summary-row')) return;
+          && ev.target.closest('.td-insp-summary-row, .td-triggers-wrap, button')) return;
       tdToggleSummaryCard(card);
     };
     head.addEventListener('click', act);
@@ -1542,7 +1544,10 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   function fmtDuration() {
     if (!filled.durationDays) return '';
     var days = state.durationDays;
-    return tdFormatDuration(days) + ' · ' + tdDurationLabel(days);
+    // The trip's SHAPE rides along: an overnight plan stores only its length
+    // (the distance to tomorrow's sunrise), so without `durationSource` this
+    // row read "14h · Quick Trip" for a night out (user report).
+    return tdFormatDuration(days) + ' · ' + tdDurationLabel(days, state.durationSource);
   }
   function fmtForecast() {
     if (!state.forecastSource) return '';
@@ -1561,8 +1566,13 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
   function fmtDistance() {
     // Prefer the user-set distance from the Details section over Haversine.
+    // Formatted through the ONE distance formatter: a calculated route stores
+    // full precision (7.7242), and printing it raw made the summary row
+    // disagree with the pill and the map card (user request: round it).
     if (typeof state.distance === 'number' && state.distance > 0) {
-      return state.distance + ' km';
+      return (typeof tdFormatRouteDist === 'function')
+        ? tdFormatRouteDist(state.distance)
+        : (state.distance.toFixed(1) + ' km');
     }
     var originLat = state.originLat;
     var originLon = state.originLon;
@@ -1718,6 +1728,10 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   // Collapse toggle + remembered state (own function so the wiring, the
   // persistence read and the paint stay in one place).
   if (typeof tdWireSummaryCardToggle === 'function') tdWireSummaryCardToggle(rootEl);
+  // ✨ Triggers button in the card head (triggers.mjs). Wiring only — the
+  // rows are built on OPEN from the live state, so a refresh never pays for
+  // the risk derivation this card does not display.
+  if (typeof tdWireTriggers === 'function') tdWireTriggers(rootEl);
 };
 
 globalThis.tdMarkPreviewTappable = function tdMarkPreviewTappable(mapContainer, lat, lon, destCoords) {

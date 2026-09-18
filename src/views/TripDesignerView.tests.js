@@ -3177,6 +3177,90 @@ async function runTests() {
       'update: the record is rebuilt from the current chain, still complete');
   });
 
+  // Group 23b4b — a LOADED LIBRARY ROUTE survives the deploy → edit round trip
+  // (user report: "load route -> start active trip -> go back to the trip
+  // designer to edit the trip: it is not shown the loaded route, it shows as a
+  // manual route"). The draft carries only `routeId` — the association IS the
+  // route, so the save writes no inline record for it — which means the hydrate
+  // is the ONLY place that can put the route back on screen.
+  await tester.group('a loaded library route comes back on edit', async (t) => {
+    const i18n = minimalI18nDict();
+    const futureISO = new Date(Date.now() + 5 * 86400000).toISOString();
+    const libRoute = {
+      id: 'sr-lib-1', name: 'Peak Loop', distance: 14.2, ascent: 620, duration: 5400,
+      activity: 'hiking', transportMode: 'walk',
+      routeFeature: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.2, 40.2], [-3.3, 40.3]] } },
+      waypoints: [
+        { lat: 40.1, lon: -3.1, name: 'Trailhead', type: 'origin' },
+        { lat: 40.2, lon: -3.2, name: 'Summit', type: 'waypt' },
+        { lat: 40.3, lon: -3.3, name: 'Valley', type: 'dest' },
+      ],
+    };
+    // The draft a deploy leaves behind for a library-loaded trip: the id, no
+    // inline route record, and the route-derived fields the save populated.
+    const draft = {
+      tripName: 'Peak Loop', activity: 'hike', intensity: 'moderate', crew: 'solo',
+      startDate: futureISO, durationDays: 2, distance: 14.2, ascent: 620,
+      estimatedDistance: 14.2, origin: 'Trailhead', originName: 'Trailhead',
+      destination: 'Valley', destinationName: 'Valley', destinations: ['Summit'],
+      'destination-1Name': 'Summit', 'destination-1Lat': 40.2, 'destination-1Lon': -3.2,
+      routeId: 'sr-lib-1', routeName: 'Peak Loop', route: null,
+      forecastSource: 'live', notes: '',
+    };
+
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
+    sb.win.localStorage.setItem('td_saved_routes', JSON.stringify([libRoute]));
+    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    sb.win.__tdEditActivePending = true;
+    sb.win.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 25); });
+
+    const st = sb.win.__tripDesignerState;
+    t.assert(st && st.routeId === 'sr-lib-1',
+      'edit: the trip still carries its library route id (got: ' + (st && st.routeId) + ')');
+    t.assert(st && st.origin === 'Trailhead' && st.destination === 'Valley',
+      'edit: the chain is rebuilt from the ROUTE\'s waypoints (got: ' +
+        (st && st.origin) + ' → ' + (st && st.destination) + ')');
+    t.assert(st && Array.isArray(st.destinations) && st.destinations[0] === 'Summit',
+      'edit: middle waypoints return as stops');
+    t.assert(st && st.originLat === 40.1 && st.destinationLon === -3.3,
+      'edit: the route\'s coordinates come back (not a stale home location)');
+    t.assert(sb.canvas._tdRoute && sb.canvas._tdRoute.id === 'sr-lib-1',
+      'edit: the canvas holds the library route (the map card draws it)');
+
+    const applied = sb.canvas.querySelector('#td-route-applied');
+    const chain = sb.canvas.querySelector('#td-route-chain');
+    const trigger = sb.canvas.querySelector('#td-route-open');
+    t.assert(applied && applied.hidden === false,
+      'edit: the applied-route chip is shown (not the manual chain)');
+    t.assert(chain && chain.hidden === true,
+      'edit: the manual pills chain is hidden — the trip is NOT presented as a manual route');
+    t.assert(trigger && trigger.hidden === true,
+      'edit: the "Load a route…" trigger stands down while a route is applied');
+
+    // The route is resolved through the ONE by-id owner, not a second lookup.
+    t.assert(/RouteUiHelpers\.findSavedRoute\(st\.routeId\)/.test(tdDraftSrc),
+      'edit: the hydrate resolves the id through RouteUiHelpers.findSavedRoute');
+    t.assert(/globalThis\.tdApplyRoute\(canvasEl, libRoute\)/.test(tdDraftSrc),
+      'edit: and applies it through the designer\'s own tdApplyRoute seam');
+
+    // An id whose library entry is GONE (deleted mid-trip) restores nothing —
+    // the manual chain stays rather than a fabricated route.
+    const sbGone = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbGone);
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sbGone.sandbox.window);
+    sbGone.win.localStorage.setItem('td_saved_routes', JSON.stringify([]));
+    sbGone.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    sbGone.win.__tdEditActivePending = true;
+    sbGone.win.globalMountTripDesignerView(sbGone.canvas);
+    await new Promise(function (r) { setTimeout(r, 25); });
+    const stGone = sbGone.win.__tripDesignerState;
+    t.assert(stGone && stGone.routeId === 'sr-lib-1' && !sbGone.canvas._tdRoute,
+      'a deleted library route leaves the trip on its manual chain (nothing fabricated)');
+  });
+
   // Group 23b5 — Saved Routes → "Plan Trip" route handoff (user report:
   // "I confirm the discard dialog, the dialog disappears, I'm still on the
   // saved routes panel, and when I close it the route hasn't been loaded").
@@ -4190,8 +4274,12 @@ async function runTests() {
     t.assert(whenPeekText.indexOf('2-Day Trip') !== -1
       && /, \d{1,2}:\d{2}/.test(whenPeekText),
       'When peek shows start date · duration label (got: ' + whenPeekText + ')');
-    t.assert(sb.canvas.querySelector('[data-peek="details"]').textContent === 'Sierra Trek · 15 km',
-      'Details peek shows trip name · distance (got: ' + sb.canvas.querySelector('[data-peek="details"]').textContent + ')');
+    // The distance goes through the ONE formatter (tdFormatRouteDist →
+    // Units.formatDistance), which prints one decimal below 100 km — the same
+    // "15.0 km" the Saved Routes list and the map card show for this value
+    // (user request: the raw 7.7242 must not leak into the pill).
+    t.assert(sb.canvas.querySelector('[data-peek="details"]').textContent === 'Sierra Trek · 15.0 km',
+      'Details peek shows trip name · the formatted distance (got: ' + sb.canvas.querySelector('[data-peek="details"]').textContent + ')');
 
     // (d) Clearing a value empties the peek back to "Not set".
     st.origin = '';
@@ -7282,8 +7370,8 @@ async function runTests() {
     (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     sb.win._tripInlinePickers['td-inline-dist'].cbs.onConfirm(15);
     t.assert(st.distance === 15, 'distance Confirm → state.distance=15 (got ' + st.distance + ')');
-    t.assert(distPillVal.textContent === '15 km',
-      'distance pill shows the confirmed value (got ' + distPillVal.textContent + ')');
+    t.assert(distPillVal.textContent === '15.0 km',
+      'distance pill shows the confirmed value through the shared formatter (got ' + distPillVal.textContent + ')');
   });
 
   // Group 19 — Conditions Preview: when the trip start equals the user's
@@ -12006,6 +12094,178 @@ async function runTests() {
       + ' (got ' + JSON.stringify(forced) + ')');
     t.assert(forced.length === 1 && forced[0] && forced[0].state === st,
       'both refresh doors read the one live designer state');
+  });
+
+  await tester.group('Trip Summary ✨ Triggers: the designer owns the quick list', async (t) => {
+    // ── (a) One home, in the Trip Summary card head ──────────────────────
+    // User request: move the ✨ Triggers control out of the Active Trip (where
+    // it existed twice: the Briefing head wrap + the widget-head injection)
+    // and into the Trip Designer. The card head is the natural home: the rows
+    // summarize exactly the sections this card counts.
+    t.assert(/<span class="td-triggers-wrap">[\s\S]*?id="td-triggers-btn"[\s\S]*?id="td-triggers-pop"[\s\S]*?<\/span>[\s\S]{0,200}?insp-summary-counter/.test(mjsSrc),
+      'the ✨ Triggers wrap rides the summary card head, ahead of the required-field counter');
+    t.assert(/id="td-triggers-btn"[^>]*data-i18n="designer\.triggers\.btn"/.test(mjsSrc),
+      'the button label is dictionary copy (designer.triggers.btn), never a hardcoded string');
+    t.assert(/id="td-triggers-btn"[^>]*aria-haspopup="true"[^>]*aria-expanded="false"/.test(mjsSrc),
+      'the trigger is a real button carrying aria-haspopup + collapsed aria-expanded');
+    t.assert(/\.td-triggers-pop \{/.test(htmlSrc) && /\.td-triggers-btn:focus-visible \{/.test(htmlSrc),
+      'the pop + the keyboard focus ring are styled');
+    t.assert(/closest\('\.td-insp-summary-row, \.td-triggers-wrap, button'\)/.test(inspectorSrc),
+      'the summary head ignores clicks that land on the button (the pop never collapses its own card)');
+
+    // ── (b) The rows come from the LIVE designer state ───────────────────
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.tdGetState();
+    const build = function (extra, risks) {
+      if (extra) Object.keys(extra).forEach(function (k) { st[k] = extra[k]; });
+      return sb.sandbox.tdBuildTripTriggers(st, risks);
+    };
+    const labels = function (rows) {
+      return rows.map(function (r) { return r.icon + ' ' + r.label; });
+    };
+
+    // A fresh trip (the store's default 0.1-day duration) must NOT claim a trip
+    // shape the user never chose — that default is not a duration.
+    st.origin = 'Mock City';
+    const fresh = labels(build(null, []));
+    t.assert(fresh.join('|').indexOf('Quick trip') === -1 && fresh.join('|').indexOf('Overnight trip') === -1,
+      'an untouched duration never reports a trip shape (got ' + fresh.join('|') + ')');
+
+    st.activity = 'hike';
+    st.intensity = 'high';
+    const shaped = labels(build(null, []));
+    t.assert(shaped.indexOf('\u26F0\uFE0F Hike activity') !== -1,
+      'the activity row wears the activity icon + the chip label (got ' + shaped.join('|') + ')');
+    t.assert(shaped.indexOf('\u26A1 High intensity') !== -1,
+      'the intensity row reads its own level (got ' + shaped.join('|') + ')');
+
+    // An overnight plan stores a FRACTIONAL duration, so the shape — not the
+    // number — has to answer this row (the "14h → Quick Trip" class of bug).
+    st.durationDays = 0.5;
+    st.durationSource = 'overnight';
+    const overnight = labels(build(null, []));
+    t.assert(overnight.join('|').indexOf('Overnight trip') !== -1 && overnight.join('|').indexOf('Quick trip') === -1,
+      'durationSource overnight → the overnight row, never a quick trip (got ' + overnight.join('|') + ')');
+    // The Pitch Guide note is part of the row only while that plugin is on
+    // (the same gate the guideline card itself obeys).
+    sb.localStorage.setItem('plugin_pitch', 'false');
+    t.assert(labels(build(null, [])).indexOf('\u26FA Overnight trip') !== -1,
+      'pitch plugin off → the plain overnight row, no Pitch Guide claim');
+    sb.localStorage.setItem('plugin_pitch', 'true');
+    t.assert(labels(build(null, [])).join('|').indexOf('Pitch Guide active') !== -1,
+      'pitch plugin on → the row names the Pitch Guide it activates');
+    st.durationSource = '';
+    t.assert(labels(build(null, [])).join('|').indexOf('Quick trip \u2014 no pitch guide') !== -1,
+      'the same fraction without the shape marker is still a quick trip');
+
+    // Warnings come from the caller's derived risk list (the Quick Risks card
+    // already has it) — counted, never re-derived per row.
+    st.durationSource = 'overnight';
+    const warned = labels(build(null, [{ severity: 'high' }, { severity: 'med' }, { severity: 'med' }, { severity: 'low' }]));
+    t.assert(warned.indexOf('\u{1F6A9} 1 high \u00B7 2 med warnings') !== -1,
+      'the warnings row counts high/med only (got ' + warned.join('|') + ')');
+    t.assert(labels(build(null, [])).join('|').indexOf('warnings') === -1,
+      'no risks → no warnings row');
+
+    st.routeId = 'sr-1789642833922';
+    t.assert(labels(build(null, [])).indexOf('\u{1F30D} Route loaded') !== -1,
+      'a trip carrying a route id reports the route as loaded');
+    st.routeId = '';
+    st.route = null;
+    t.assert(labels(build(null, [])).indexOf('\u{1F5FA}\uFE0F No route loaded') !== -1,
+      'a trip with no route record says so');
+
+    // Weather rows are gated on the weather plugin AND a cached payload: a
+    // trigger must never claim conditions nobody measured.
+    sb.localStorage.setItem('plugin_weather', 'false');
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () { return { current: { temp: 2, rain: 40, wind: 30 } }; },
+    };
+    t.assert(labels(build(null, [])).join('|').indexOf('picked up') === -1,
+      'weather plugin off → no conditions row even with a live-looking service attached');
+    sb.localStorage.setItem('plugin_weather', 'true');
+    const wx = labels(build(null, []));
+    t.assert(wx.indexOf('\u{1F327}\uFE0F Cold \u00B7 Rain \u00B7 Wind picked up') !== -1,
+      'weather plugin on → the measured tags are reported (got ' + wx.join('|') + ')');
+    delete sb.sandbox.window.__tdWeatherService;
+    t.assert(labels(build(null, [])).join('|').indexOf('picked up') === -1,
+      'no weather service → the row is absent rather than fabricated');
+
+    // ── (c) Open/close wiring ────────────────────────────────────────────
+    // The pop is filled on OPEN from the live state (never cached), so a row
+    // can neither linger after the section is cleared nor go missing.
+    const docHandlers = {};
+    sb.sandbox.document.addEventListener = function (type, fn) {
+      (docHandlers[type] = docHandlers[type] || []).push(fn);
+    };
+    sb.sandbox.document.removeEventListener = function (type, fn) {
+      const arr = docHandlers[type] || [];
+      const i = arr.indexOf(fn);
+      if (i !== -1) arr.splice(i, 1);
+    };
+    const btn = {
+      _attrs: {},
+      _handlers: {},
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      getAttribute(k) { return this._attrs[k] !== undefined ? this._attrs[k] : null; },
+      addEventListener(type, fn) { (this._handlers[type] = this._handlers[type] || []).push(fn); },
+    };
+    const pop = { hidden: true, innerHTML: '', _attrs: {}, setAttribute(k, v) { this._attrs[k] = String(v); } };
+    const root = {
+      querySelector(sel) {
+        if (sel === '#td-triggers-btn') return btn;
+        if (sel === '#td-triggers-pop') return pop;
+        return null;
+      },
+    };
+    sb.sandbox.tdWireTriggers(root);
+    t.assert((btn._handlers.click || []).length === 1 && btn.getAttribute('data-wired-triggers') === '',
+      'the button is wired once and marked as wired');
+    sb.sandbox.tdWireTriggers(root);
+    t.assert((btn._handlers.click || []).length === 1,
+      'a second refresh does not stack a second handler');
+
+    (btn._handlers.click || []).forEach(function (fn) {
+      fn({ stopPropagation: function () {}, preventDefault: function () {} });
+    });
+    t.assert(pop.hidden === false && btn._attrs['aria-expanded'] === 'true',
+      'clicking the button opens the pop and flips aria-expanded');
+    t.assert(pop.innerHTML.indexOf('Hike activity') !== -1,
+      'the open pop carries the live rows (got ' + pop.innerHTML.slice(0, 80) + ')');
+    (btn._handlers.click || []).forEach(function (fn) {
+      fn({ stopPropagation: function () {}, preventDefault: function () {} });
+    });
+    t.assert(pop.hidden === true && btn._attrs['aria-expanded'] === 'false',
+      'a second click closes it again');
+
+    // Outside click + Escape (both document-level, both torn down on unmount).
+    (btn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    (docHandlers.click || []).forEach(function (fn) {
+      fn({ target: { closest: function () { return null; } } });
+    });
+    t.assert(pop.hidden === true, 'a click outside the control closes the pop');
+    (btn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    (docHandlers.keydown || []).forEach(function (fn) { fn({ key: 'Escape' }); });
+    t.assert(pop.hidden === true, 'Escape closes the pop');
+    const listenersBefore = (docHandlers.click || []).length + (docHandlers.keydown || []).length;
+    sb.sandbox.tdUnwireTriggers();
+    const listenersAfter = (docHandlers.click || []).length + (docHandlers.keydown || []).length;
+    t.assert(listenersBefore === 2 && listenersAfter === 0,
+      'tdUnwireTriggers releases both document listeners (got ' + listenersBefore + ' → ' + listenersAfter + ')');
+
+    // The empty state: a trip that does not exist yet reports nothing at all
+    // (not "gear off / no route loaded"), and the pop says so instead of
+    // rendering blank.
+    const unstarted = sb.sandbox.tdBuildTripTriggers({}, []);
+    t.assert(unstarted.length === 0,
+      'an unstarted trip yields NO rows (got ' + labels(unstarted).join('|') + ')');
+    const emptyPop = { innerHTML: '' };
+    sb.sandbox.tdFillTriggersPop(emptyPop, {}, []);
+    t.assert(emptyPop.innerHTML.indexOf('No trip data yet') !== -1,
+      'the empty pop explains itself through the dictionary' +
+      ' (got ' + emptyPop.innerHTML.slice(0, 90) + ')');
   });
 
   return tester.report();

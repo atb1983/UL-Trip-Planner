@@ -1480,18 +1480,6 @@ var AT_CANVAS_TEMPLATE =
       '<div class="at-side-panel at-side-briefing">' +
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">📋</span> Briefing</div>' +
-          // User request: a button that opens a quick list of the TRIGGERS
-          // making this trip behave the way it does (gear profile, overnight
-          // → pitch guide, activity/intensity, journal + gear pack on/off,
-          // weather conditions picked up, warning severity, route state).
-          // The pop lives INSIDE the head (the head is the positioning
-          // context — .at-side-head{position:relative}) so its absolute
-          // top:100%+6px lands right under the button, not below the whole
-          // side panel.
-          '<div class="at-triggers-wrap">' +
-            '<button type="button" class="at-triggers-btn" id="at-triggers-btn" aria-haspopup="true" aria-expanded="false" title="What is driving this trip">✨ Triggers</button>' +
-            '<div class="at-triggers-pop" id="at-triggers-pop" hidden role="list" aria-label="Trip triggers"></div>' +
-          '</div>' +
         '</div>' +
         // User request: the overview cards (Route/Sun/Conditions/Lunar/
         // Quick Risks) render first — the My Notes section sits BELOW the
@@ -3319,238 +3307,6 @@ function atWireDeprecatedBanner(canvas) {
 // ─── PR-AT.2: Ready checklist ────────────────────────────────────────
 
 
-
-// ── Trip triggers quick list (user request) ──────────────────────────
-// Derives the "triggers" that make this trip behave the way it does:
-// activity + intensity, overnight → pitch guide, gear pack + journal on/
-// off, weather conditions picked up, warning severity, route state. The
-// ✨ Triggers button in the briefing side-panel head reveals the list.
-var AT_ACTIVITY_ICONS = {
-  hiking: '🥾', walking: '🥾', cycling: '🚴', bike: '🚴', running: '🏃',
-  run: '🏃', climbing: '🧗', climb: '🧗', mountaineering: '🏔️',
-  skiing: '🎿', ski: '🎿', paddling: '🛶', kayak: '🛶', backpacking: '🎒'
-};
-var AT_INTENSITY_LABELS = { low: 'Low', mod: 'Medium', high: 'High' };
-
-function atBuildTripTriggers() {
-  var out = [];
-  var draft = atReadRawTripDraft() || {};
-  var act = String(draft.activity || '').toLowerCase();
-  if (act) {
-    out.push({ icon: AT_ACTIVITY_ICONS[act] || '🥾', label: String(draft.activity) + ' activity' });
-  }
-  var inten = draft.intensity || '';
-  if (inten) out.push({ icon: '⚡', label: (AT_INTENSITY_LABELS[inten] || 'Medium') + ' intensity' });
-  var days = (typeof draft.durationDays === 'number') ? draft.durationDays : null;
-  if (days != null) {
-    // The SHAPE, not the number (user report: an overnight plan was listed as
-    // "⚡ Quick trip — no pitch guide"). An overnight plan stores a fractional
-    // length — the distance to tomorrow's sunrise — so `days >= 1` filed it as
-    // a sub-day loop; _atIsOvernightTrip reads the shape.
-    if (days >= 1 || _atIsOvernightTrip(draft)) {
-      out.push({ icon: '⛺', label: 'Overnight trip' + (atIsPluginEnabled('pitch') ? ' — Pitch Guide active' : '') });
-    } else {
-      out.push({ icon: '⚡', label: 'Quick trip — no pitch guide' });
-    }
-  }
-  var gearOn = atIsPluginEnabled('gearManager');
-  var packed = 0;
-  try {
-    var rawG = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-    if (rawG) {
-      var objG = JSON.parse(rawG);
-      if (objG && typeof objG === 'object') {
-        for (var gk in objG) { if (objG[gk]) packed++; }
-      }
-    }
-  } catch (_) {}
-  out.push({ icon: '🎒', label: gearOn ? ('Gear pack on' + (packed ? ' · ' + packed + ' items' : '')) : 'Gear pack off' });
-  out.push({ icon: '📓', label: atIsPluginEnabled('journal') ? 'Journal enabled' : 'Journal off' });
-  // Weather conditions picked up (cold / rain / wind) — same live seam as
-  // the hero weather block; falls back silently when no service is ready.
-  // User request: with the weather plugin disabled the forecast isn't
-  // available, so the triggers list must NOT claim weather data (the hero
-  // hides the weather block entirely in that state).
-  if (atIsPluginEnabled('weather')) {
-    try {
-      var ws = (typeof window !== 'undefined')
-        ? atWxService() : null;
-      if (ws && typeof ws.getWeatherData === 'function') {
-        var wd = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
-        var cur = wd && wd.current;
-        var tags = [];
-        if (cur) {
-          if (typeof cur.temp === 'number' && cur.temp < 5) tags.push('Cold');
-          if (typeof cur.rain === 'number' && cur.rain >= 30) tags.push('Rain');
-          if (typeof cur.wind === 'number' && cur.wind >= 25) tags.push('Wind');
-        }
-        if (tags.length) out.push({ icon: '🌧️', label: tags.join(' · ') + ' picked up' });
-      }
-    } catch (_) {}
-  }
-  // Warnings severity (high / med) from the shared advisory seam.
-  try {
-    var advisories = atDeriveAdvisories(draft);
-    var highCnt = 0, medCnt = 0;
-    for (var ai = 0; ai < advisories.length; ai++) {
-      if (advisories[ai].severity === 'high') highCnt++;
-      else if (advisories[ai].severity === 'med') medCnt++;
-    }
-    if (highCnt || medCnt) {
-      out.push({ icon: '🚩', label: highCnt + ' high · ' + medCnt + ' med warnings' });
-    }
-  } catch (_) {}
-  // Route state — loaded route vs bare origin→destination.
-  var routeLoaded = !!(draft && draft.routeId) || !!(draft && draft.route && draft.route.waypoints);
-  out.push({ icon: routeLoaded ? '🌍' : '🗺️', label: routeLoaded ? 'Route loaded' : 'No route loaded' });
-  return out;
-}
-
-// Shared fill for a ✨ Triggers pop element. The Briefing head's pop and
-// the Active Trip widget-head pop (injected by atMountActiveTripTriggers)
-// show the SAME trip-trigger list, so both hydrate through this helper.
-function _atFillTriggersPop(pop) {
-  if (!pop) return;
-  var items = atBuildTripTriggers();
-  if (!items.length) {
-    pop.innerHTML = '<div class="at-triggers-item"><span class="at-triggers-ico" aria-hidden="true">ℹ️</span><span>No trip data yet — triggers appear once the trip is set.</span></div>';
-    return;
-  }
-  pop.innerHTML = items.map(function (it) {
-    return '<div class="at-triggers-item" role="listitem">'
-      + '<span class="at-triggers-ico" aria-hidden="true">' + it.icon + '</span>'
-      + '<span class="at-triggers-label">' + escapeHtml(it.label) + '</span>'
-      + '</div>';
-  }).join('');
-}
-
-function atHydrateTriggers(canvas) {
-  if (!canvas || typeof canvas.querySelector !== 'function') return;
-  _atFillTriggersPop(canvas.querySelector('#at-triggers-pop'));
-}
-
-function atWireTriggers(canvas) {
-  if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var btn = canvas.querySelector('#at-triggers-btn');
-  var pop = canvas.querySelector('#at-triggers-pop');
-  if (!btn || !pop || btn.getAttribute('data-wired-triggers') !== null) return;
-  btn.setAttribute('data-wired-triggers', '');
-  atHydrateTriggers(canvas);
-  var setOpen = function (open) {
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    pop.hidden = !open;
-  };
-  btn.addEventListener('click', function (e) {
-    e.stopPropagation();
-    atHydrateTriggers(canvas);
-    setOpen(pop.hidden);
-  });
-  btn.addEventListener('keydown', function (e) {
-    if (e && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault();
-      atHydrateTriggers(canvas);
-      setOpen(pop.hidden);
-    }
-  });
-  // Outside click closes the pop (mirrors the panel-overflow pattern).
-  var closer = function (e) {
-    if (pop.hidden || !document.body.contains(pop)) return;
-    if (e.target && e.target.closest && e.target.closest('#at-triggers-pop, #at-triggers-btn')) return;
-    setOpen(false);
-  };
-  document.addEventListener('click', closer);
-  var keyEscape = function (e) {
-    if (e && e.key === 'Escape' && !pop.hidden) setOpen(false);
-  };
-  document.addEventListener('keydown', keyEscape);
-}
-
-// Active Trip panel ✨ Triggers (user request): the Active Trip side panel
-// is fully owned by the mounted ActiveTripFullWidget (its .atf-head IS the
-// panel head), so the at-triggers-wrap the Briefing head carries is
-// injected into that widget head after every mount — pinned just LEFT of
-// the Live status badge (CSS in ActiveTripView.html). The pop hydrates
-// the SAME trip-trigger list (atBuildTripTriggers) and wires open/close
-// like the Briefing button, but class-scoped — no #at-triggers-btn/
-// #at-triggers-pop ids — so the two wraps can never collide.
-var _atTripTriggersCleanup = null;
-
-function atMountActiveTripTriggers() {
-  try {
-    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
-    var panel = document.getElementById('at-side-activetrip-panel');
-    if (!panel || typeof panel.querySelector !== 'function') return;
-    var head = panel.querySelector('.atf-head');
-    if (!head || typeof head.querySelector !== 'function' || typeof head.insertBefore !== 'function') return;
-    if (head.querySelector('.at-triggers-wrap')) return; // already mounted
-    // Drop listeners bound to the PREVIOUS wrap — the widget re-mount
-    // wiped its nodes, so repeated opens must not stack document hooks.
-    if (_atTripTriggersCleanup) { try { _atTripTriggersCleanup(); } catch (_) {} _atTripTriggersCleanup = null; }
-
-    var badge = head.querySelector('.atf-badge');
-    var wrap = document.createElement('div');
-    wrap.className = 'at-triggers-wrap';
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'at-triggers-btn';
-    btn.setAttribute('aria-haspopup', 'true');
-    btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('title', 'What is driving this trip');
-    btn.textContent = '✨ Triggers';
-    var pop = document.createElement('div');
-    pop.className = 'at-triggers-pop';
-    pop.setAttribute('role', 'list');
-    pop.setAttribute('aria-label', 'Trip triggers');
-    pop.hidden = true;
-    if (typeof wrap.appendChild === 'function') {
-      wrap.appendChild(btn);
-      wrap.appendChild(pop);
-    }
-    if (badge && badge.parentNode === head) head.insertBefore(wrap, badge);
-    else if (typeof head.appendChild === 'function') head.appendChild(wrap);
-
-    _atFillTriggersPop(pop);
-    var setOpen = function (open) {
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      pop.hidden = !open;
-    };
-    if (typeof btn.addEventListener === 'function') {
-      btn.addEventListener('click', function (e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        _atFillTriggersPop(pop);
-        setOpen(pop.hidden);
-      });
-      btn.addEventListener('keydown', function (e) {
-        if (e && (e.key === 'Enter' || e.key === ' ')) {
-          if (e.preventDefault) e.preventDefault();
-          _atFillTriggersPop(pop);
-          setOpen(pop.hidden);
-        }
-      });
-    }
-    // Outside click + Escape close (same behavior as the Briefing
-    // button) — class-scoped so the two wraps never share listeners.
-    var inDoc = function () {
-      try { return !!(document.body && typeof document.body.contains === 'function' && document.body.contains(pop)); } catch (_) { return true; }
-    };
-    var closer = function (e) {
-      if (pop.hidden || !inDoc()) return;
-      if (e.target && e.target.closest && e.target.closest('.at-triggers-wrap')) return;
-      setOpen(false);
-    };
-    var keyEscape = function (e) {
-      if (e && e.key === 'Escape' && !pop.hidden) setOpen(false);
-    };
-    if (typeof document.addEventListener === 'function') {
-      document.addEventListener('click', closer);
-      document.addEventListener('keydown', keyEscape);
-      _atTripTriggersCleanup = function () {
-        try { document.removeEventListener('click', closer); } catch (_) {}
-        try { document.removeEventListener('keydown', keyEscape); } catch (_) {}
-      };
-    }
-  } catch (_) { /* best-effort — never break the panel mount */ }
-}
 
 function atHydrateBriefingCards(canvas) {
   if (!canvas) return;
@@ -8990,8 +8746,6 @@ function globalActiveTripOnModeChange(mode) {
   atWireHeroTools(canvas);
   atWireWrapHub(canvas);
   atHydrateWrapHub(canvas);
-  // Trip triggers quick list (briefing side-panel head).
-  atWireTriggers(canvas);
   // Deploy button: hydrate state + wire click.
   atHydrateDeployBtn(canvas);
   atWireDeployBtn(canvas);
@@ -13153,10 +12907,6 @@ function atRoutePanelToSideInspector(panelName, options) {
           window.mountActiveTripFullWidget(activeTripTarget, {});
         }
       } catch (_) {}
-      // ✨ Triggers parity with the Briefing head (user request): the
-      // triggers quick-list pill is injected into the widget head now that
-      // the widget is mounted (the widget owns its whole panel chrome).
-      try { atMountActiveTripTriggers(); } catch (_) {}
     }
     // Base AT surface — no owning plugin, so no credit footer is appended
     // (the Active Trip panel IS the trip, not a plugin-provided widget).

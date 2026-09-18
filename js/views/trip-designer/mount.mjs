@@ -31,6 +31,7 @@ import './weather.mjs';
 import './draft.mjs';
 import './what.mjs';
 import './renderers.mjs';
+import './triggers.mjs';
 import './inspector.mjs';
 import './state.mjs';
 
@@ -571,6 +572,10 @@ globalThis.globalUnmountTripDesignerView = function globalUnmountTripDesignerVie
     try { canvasEl._tdOfflineUnwire(); } catch (_) {}
     canvasEl._tdOfflineUnwire = null;
   }
+  // Release the ✨ Triggers popover's document listeners (outside-click +
+  // Escape) — they are document-level, so a torn-down canvas would otherwise
+  // keep closing over its nodes.
+  if (typeof tdUnwireTriggers === 'function') tdUnwireTriggers();
   // Unsubscribe state change listener.
   if (canvasEl._tdStateUnsub) {
     try { canvasEl._tdStateUnsub(); } catch (_) {}

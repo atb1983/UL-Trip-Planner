@@ -167,7 +167,9 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
   var whenParts = [];
   if (state.startDate) whenParts.push(tdFormatDate(state.startDate));
   if (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN) {
-    whenParts.push(tdDurationLabel(state.durationDays));
+    // Shape-aware label: an overnight plan's stored fraction would otherwise
+    // read as "Quick Trip" on this peek (same `source` the summary row passes).
+    whenParts.push(tdDurationLabel(state.durationDays, state.durationSource));
   }
   setText('[data-peek="when"]', whenParts.join(' · '));
 
@@ -175,7 +177,11 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
   // its own badge already communicates the optional state).
   var detParts = [];
   if (state.tripName) detParts.push(state.tripName);
-  if (typeof state.distance === 'number' && state.distance > 0) detParts.push(state.distance + ' km');
+  if (typeof state.distance === 'number' && state.distance > 0) {
+    detParts.push((typeof tdFormatRouteDist === 'function')
+      ? tdFormatRouteDist(state.distance)
+      : (state.distance.toFixed(1) + ' km'));
+  }
   if (state.notes) detParts.push('📝');
   setText('[data-peek="details"]', detParts.join(' · '), true);
 
@@ -221,7 +227,12 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   var distPill = canvasEl.querySelector('#td-distance-pill-val');
   if (!distPill) return;
   if (typeof state.distance === 'number' && state.distance > 0) {
-    distPill.textContent = state.distance + ' km';
+    // ONE distance formatter (tdFormatRouteDist → Units.fmtRouteDist): the raw
+    // number used to be printed verbatim, so a calculated route's 7.7242 read
+    // as "7.7242 km" on the Details pill (user request: round it).
+    distPill.textContent = (typeof tdFormatRouteDist === 'function')
+      ? tdFormatRouteDist(state.distance)
+      : (state.distance.toFixed(1) + ' km');
     return;
   }
   // Manual trip: state.distance is 0 (only set by presets/apply). Fall back

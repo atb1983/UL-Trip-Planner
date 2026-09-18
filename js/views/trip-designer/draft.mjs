@@ -288,13 +288,41 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   st.forecastSource = 'live';
   tdSetWeatherService('live');
 
-  // A ROUTED record (the Calculate result: ORS routeFeature / a literal GPX)
-  // is restored as the trip's ACTIVE route, so the details card and the map
-  // come back exactly as the user left them. A chain-only record is
-  // deliberately NOT applied this way: the map card already draws the trip's
-  // own chain from state, and applying it as an applied route would hide the
-  // Calculate affordance the manual flow needs.
-  if (st.route && !st.routeId && (st.route.routeFeature || st.route.gpx)) {
+  // A LOADED LIBRARY ROUTE comes back as the trip's APPLIED route (user report:
+  // "load route → start active trip → go back to the designer to edit: it is not
+  // shown the loaded route, it shows as a manual route"). `routeId` IS the
+  // association — the save writes no inline record for it (wiring's
+  // `_tdTripRouteForSave` returns null when an id exists) — so without this the
+  // reopened designer only ever had the chain to draw and the WHERE section
+  // read as a hand-built route.
+  //
+  // Resolution goes through the ONE by-id owner (`RouteUiHelpers.findSavedRoute`,
+  // which reads the Saved Routes panel's live list and falls back to storage),
+  // and the apply is the SAME `tdApplyRoute` the picker runs: the chip, the
+  // chain filled from the waypoints, the origin/destination COORDINATES and the
+  // map card's saved-route mode all come back exactly as the user left them.
+  // An id whose library entry is gone (the route was deleted mid-trip) has
+  // nothing to restore — the manual chain stays, which is the honest reading of
+  // a trip whose route no longer exists.
+  if (st.routeId) {
+    var libRoute = null;
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers
+          && typeof window.RouteUiHelpers.findSavedRoute === 'function') {
+        libRoute = window.RouteUiHelpers.findSavedRoute(st.routeId);
+      }
+    } catch (_) { libRoute = null; }
+    if (libRoute && Array.isArray(libRoute.waypoints) && libRoute.waypoints.length
+        && typeof globalThis.tdApplyRoute === 'function') {
+      try { globalThis.tdApplyRoute(canvasEl, libRoute); } catch (_) { /* best-effort */ }
+    }
+  } else if (st.route && (st.route.routeFeature || st.route.gpx)) {
+    // A ROUTED record (the Calculate result: ORS routeFeature / a literal GPX)
+    // is restored as the trip's ACTIVE route, so the details card and the map
+    // come back exactly as the user left them. A chain-only record is
+    // deliberately NOT applied this way: the map card already draws the trip's
+    // own chain from state, and applying it as an applied route would hide the
+    // Calculate affordance the manual flow needs.
     canvasEl._tdRoute = st.route;
     if (typeof tdRefreshRouteDetailsCard === 'function') {
       try { tdRefreshRouteDetailsCard(canvasEl, st.route); } catch (_) {}

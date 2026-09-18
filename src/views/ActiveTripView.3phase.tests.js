@@ -72,15 +72,12 @@ assert(source.includes("typeof window.journalOpenEditModal === 'function'"),
   'journal modal path guards on the global existing (early-boot fallback keeps the side panel)');
 assert(source.includes('data-at-locked-forecast-mount') && source.includes('data-at-locked-insights-mount'),
   'locked Briefing opens Forecast Detail and Trip Insights & Warnings');
-// Triggers pop anchors INSIDE the head (at-triggers-wrap is the button's
-// position:relative parent): absolute top:100% drops it under the button.
-// A pop positioned against the whole .at-side-briefing panel would render
-// below the entire panel — the reported "button doesn't work" bug.
-const triggersIdx = source.indexOf('at-triggers-wrap');
-const popIdx = source.indexOf('at-triggers-pop');
-assert(triggersIdx !== -1 && popIdx !== -1 && triggersIdx < popIdx &&
-  popIdx < source.indexOf('at-side-briefing-content'),
-  'Triggers pop sits inside the head wrap (anchored to the button), before the briefing content');
+// ✨ Triggers is NOT part of the deployed briefing chrome any more (user
+// request: moved to the Trip Designer's Trip Summary card). The pop's old
+// anchor — a wrap inside .at-side-briefing-head — is retired with it, so the
+// phase layout must not carry a third left-over copy of the control.
+assert(source.indexOf('at-triggers-wrap') === -1 && source.indexOf('at-triggers-pop') === -1,
+  'the deployed briefing chrome carries no Triggers control (it lives in the Trip Designer now)');
 const railSource = fs.readFileSync(__dirname + '/../shell/chrome/RailMounts.mjs', 'utf8');
 assert(railSource.includes("DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary']"),
   'sidebar keeps exactly the mandatory journey tabs (Briefing / Active / Wrap) as primary');
