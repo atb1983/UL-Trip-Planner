@@ -13334,9 +13334,9 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
     journalCompletion: function () { return { done: 5, total: 10, pct: 50 }; },
   };
   sb3.window.atHydrateHeroTools(makeJournalCanvas(cap3));
-  tester.assert(cap3.journalStatus === '2 entries · 50%',
+  tester.assert(cap3.journalStatus === '2 moments · 50%',
     'with journal state the subtitle carries count + completion % (got: ' + cap3.journalStatus + ')');
-  tester.assert(String(cap3.journalAria || '').indexOf('2 entries · 50%') !== -1,
+  tester.assert(String(cap3.journalAria || '').indexOf('2 moments · 50%') !== -1,
     'aria-label mirrors the visible count + completion %');
 
   // 4. A JournalService WITHOUT the new contract (older bundle / pre-load
@@ -13350,7 +13350,7 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
     countSectionsNeedingAttention: function () { return 5; },
   };
   sb4.window.atHydrateHeroTools(makeJournalCanvas(cap4));
-  tester.assert(cap4.journalStatus === '2 entries',
+  tester.assert(cap4.journalStatus === '2 moments',
     'a service without journalCompletion degrades to count-only (got: ' + cap4.journalStatus + ')');
 });
 

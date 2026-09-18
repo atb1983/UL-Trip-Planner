@@ -209,7 +209,7 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Focus Full Journal on Canvas') === -1
       && slot._innerHTML.indexOf('data-jf-action="focus-canvas"') === -1,
       'Focus Full Journal on Canvas button is gone from the companion view');
-    t.assert(slot._innerHTML.indexOf('Copy Day Log Summary') !== -1, 'renders Copy summary CTA button');
+    t.assert(slot._innerHTML.indexOf('Copy to Clipboard') !== -1, 'renders Copy summary CTA button');
   });
 
   await tester.group('mountJournalFull: mode === summary renders read-only summary inspector view', (t) => {
