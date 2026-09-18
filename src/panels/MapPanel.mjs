@@ -633,12 +633,39 @@ import {
   // not loaded it) the toggle still works for the session; it just is not
   // remembered.
   var SIDEBAR_COLLAPSED_KEY = 'td_map_sidebar_collapsed';
-  function _readSidebarCollapsed() {
+  /** The stored choice: `true` collapsed, `false` expanded, `null` NEVER
+   *  CHOSEN. The third answer is the one that matters — see
+   *  _syncSidebarCollapsedToMode — so a boolean here (`st.get(key, false)`)
+   *  could not tell "the user expanded it" from "nobody has ever pressed the
+   *  grip", and a viewer would keep opening the way an editor left it. */
+  function _readSidebarCollapsedPref() {
     try {
       var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
-      if (!st || typeof st.get !== 'function') return false;
-      return st.get(SIDEBAR_COLLAPSED_KEY, false) === true;
-    } catch (_) { return false; }
+      if (!st || typeof st.get !== 'function') return null;
+      var saved = st.get(SIDEBAR_COLLAPSED_KEY, null);
+      return (saved === true || saved === false) ? saved : null;
+    } catch (_) { return null; }
+  }
+  function _readSidebarCollapsed() {
+    return _readSidebarCollapsedPref() === true;
+  }
+
+  /** Where the sidebar starts for THIS mount.
+   *
+   *  A stored choice always wins (including an expansion the user made in a
+   *  viewer). With nothing stored the default follows the MODE: a VIEWER opens
+   *  map-first with the sidebar folded to its 45px rail — it exists to read the
+   *  map, and the expanded ~299px column took a third of the canvas for a list
+   *  it did not need on screen (user request: "the map is showing in a column
+   *  because to the right we should show the sidebar … make the sidebar
+   *  collapsed but the user can also expand it") — while an EDITOR opens with
+   *  its sidebar out, because that is where the route is built. Called from
+   *  mount() and from the viewer drill-in (_viewerOnExpand); the grip's own
+   *  handler persists whatever the user picks, so this default is only ever the
+   *  starting point of a mount that has no preference to honour. */
+  function _syncSidebarCollapsedToMode() {
+    var pref = _readSidebarCollapsedPref();
+    _sidebarCollapsed = (pref === null) ? _readOnlyMode === true : pref;
   }
   function _persistSidebarCollapsed(collapsed) {
     try {
@@ -796,6 +823,27 @@ import {
   // or last is a side note, not the route's start or finish.
   function _isRoutingWaypoint(wp) {
     return _ruIsRoutingWaypoint(wp);
+  }
+
+  /** Does the CURRENT mount carry a route at all?
+   *
+   *  A route is two or more ROUTING waypoints (a stop is not a stop on its
+   *  own), or supplied geometry ≥2 points. This is the question the viewer's
+   *  Stops tab asks (user request: "if route is not loaded we do not show
+   *  Stops") and the one `mp-readonly-route-mode` answers for the CSS, so it
+   *  lives here once instead of being re-derived per consumer. A mount that was
+   *  handed only tagged places is NOT a route: nothing on that map is a stop,
+   *  which is exactly why those points are listed as POIs. */
+  function _readOnlyHasRoute() {
+    var wps = (_panelState && _panelState.waypoints) || [];
+    var routing = 0;
+    for (var i = 0; i < wps.length; i++) {
+      if (_isRoutingWaypoint(wps[i])) routing++;
+      if (routing >= 2) return true;
+    }
+    return !!(_routeFeature && _routeFeature.geometry
+      && Array.isArray(_routeFeature.geometry.coordinates)
+      && _routeFeature.geometry.coordinates.length >= 2);
   }
 
   /**
@@ -982,8 +1030,9 @@ import {
    *  comment): shown from the SAME state the pins follow (`_poisVisible`) plus
    *  the route's own composition, so this note, the POIs tab's note and the
    *  markers can never disagree — and silent in a route that HAS routing stops,
-   *  where the list speaks for itself. Never in a read-only mount, which
-   *  renders no sidebar lists (and no way back either). */
+   *  where the list speaks for itself. Never in a read-only mount: a viewer
+   *  cannot switch its own markers on, and its stops list is the mount's own
+   *  points rather than the editor's routing subset. */
   function _syncStopsPlacesNote(rootEl) {
     var root = rootEl || _slotEl;
     if (!root || !root.querySelector) return;
@@ -1559,8 +1608,11 @@ import {
   /** One sidebar tab button. Both tabs are the same markup with different
    *  ids/icon/label, so it is generated rather than written out twice (the two
    *  copies is how the pair could drift). */
-  function _sidebarTabHtml(key, icon, i18nKey, label, countClass, countId) {
-    var on = _sidebarTab === key;
+  function _sidebarTabHtml(key, icon, i18nKey, label, countClass, countId, isActive) {
+    // `isActive` lets the caller pass the EFFECTIVE tab (see activeTab in
+    // _buildFullHtml): a viewer with no route has no Stops tab, so the POIs tab
+    // must open selected even when the remembered tab was 'stops'.
+    var on = (typeof isActive === 'boolean') ? isActive : (_sidebarTab === key);
     return '<button type="button" class="mp-tab' + (on ? ' active' : '') + '"'
       + ' id="mp-tab-' + key + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '"'
       + ' aria-controls="mp-tabpanel-' + key + '" tabindex="' + (on ? '0' : '-1') + '">'
@@ -1576,6 +1628,12 @@ import {
    *  mounted (condensed card renders no tabs). */
   function _activateSidebarTab(which, focusTab) {
     var next = which === 'pois' ? 'pois' : 'stops';
+    // Selecting a tab that is not on screen would hide BOTH panels (the viewer
+    // with no route renders no Stops tab), so the request falls back to the one
+    // tab that always exists.
+    if (_slotEl && _slotEl.querySelector && !_slotEl.querySelector('#mp-tab-' + next)) {
+      next = 'pois';
+    }
     // Remember the choice (user request). This is the ONLY write path, and it
     // is deliberately not a render-time default: it covers both the user's tab
     // press and the programmatic reveals the user CAUSED (Add POI → the POIs
@@ -1604,9 +1662,15 @@ import {
     // GPS trail is DEV-only (user request): the breadcrumb recorder toggle + its
     // clear action render ONLY for developer users, flagged with a DEV badge.
     var isDevUser = _isDevUser();
-    var hasReadOnlyRoute = _readOnlyMode && ((_panelState.waypoints && _panelState.waypoints.length >= 2)
-      || (_routeFeature && _routeFeature.geometry && Array.isArray(_routeFeature.geometry.coordinates)
-        && _routeFeature.geometry.coordinates.length >= 2));
+    var hasReadOnlyRoute = _readOnlyMode && _readOnlyHasRoute();
+    // …and the same fact decides whether the sidebar has a Stops tab to show.
+    // An editor always keeps it: that tab is where a route is built, even while
+    // it is still empty (the ＋ Add route stop button and the empty-state copy
+    // live in it).
+    var showStopsTab = !_readOnlyMode || hasReadOnlyRoute;
+    // Which tab the sidebar actually opens on. A viewer with no route has no
+    // Stops tab, so a remembered 'stops' tab must not leave both panels hidden.
+    var activeTab = (showStopsTab || _sidebarTab === 'pois') ? _sidebarTab : 'pois';
     var h = '<div class="mp-full' + (_readOnlyMode ? ' mp-readonly-mode' : '')
       + (hasReadOnlyRoute ? ' mp-readonly-route-mode' : '') + '">';
 
@@ -1783,18 +1847,25 @@ import {
       // collapsible header row for the same list was duplicate chrome — the
       // count chip it held now lives in the tab, where it doubles as the
       // "there is something in the other tab" affordance.
-      + '<div class="mp-tabs" role="tablist" aria-label="' + _escM(_t('panel.map.sidebarTabs', 'Map lists')) + '">'
-      // SHORT tab labels on purpose: half a ~299px strip is ~143px, and the
-      // full names ("Points of interest") truncated to nothing there. The tab's
-      // accessible name is the icon (aria-hidden) + this label + the count, so
-      // a screen reader still hears "Stops 3" / "POIs 0".
-      + _sidebarTabHtml('stops', '📍', 'panel.map.tabStops', 'Stops', 'mp-tab-count is-routing', 'mp-route-stops-count')
-      + _sidebarTabHtml('pois', '🏕️', 'panel.map.tabPois', 'POIs', 'mp-tab-count is-poi', 'mp-pois-count')
-      + '</div>'
+      // The strip renders only when there are TWO lists to switch between
+      // (showStopsTab above): a viewer whose mount carries no route has no
+      // Stops tab (user request: "if route is not loaded we do not show
+      // Stops"), and a lone tab is chrome that says nothing — so the POIs panel
+      // below drops its tab semantics and stands on its own.
+      + (showStopsTab
+        ? '<div class="mp-tabs" role="tablist" aria-label="' + _escM(_t('panel.map.sidebarTabs', 'Map lists')) + '">'
+          // SHORT tab labels on purpose: half a ~299px strip is ~143px, and the
+          // full names ("Points of interest") truncated to nothing there. The tab's
+          // accessible name is the icon (aria-hidden) + this label + the count, so
+          // a screen reader still hears "Stops 3" / "POIs 0".
+          + _sidebarTabHtml('stops', '📍', 'panel.map.tabStops', 'Stops', 'mp-tab-count is-routing', 'mp-route-stops-count', activeTab === 'stops')
+          + _sidebarTabHtml('pois', '🏕️', 'panel.map.tabPois', 'POIs', 'mp-tab-count is-poi', 'mp-pois-count', activeTab === 'pois')
+          + '</div>'
+        : '')
 
       // Panel 1 — route stops
-      + '<div class="mp-tabpanel" id="mp-tabpanel-stops" role="tabpanel" aria-labelledby="mp-tab-stops"'
-      + (_sidebarTab === 'stops' ? '' : ' hidden') + '>'
+      + (showStopsTab ? '<div class="mp-tabpanel" id="mp-tabpanel-stops" role="tabpanel" aria-labelledby="mp-tab-stops"'
+      + (activeTab === 'stops' ? '' : ' hidden') + '>'
       + '<div class="mp-route-stops" id="mp-route-stops"></div>'
       // A route whose every point is a TAGGED PLACE (water, camp, a custom type)
       // has no routing stops at all — _isRoutingWaypoint files them all under the
@@ -1841,11 +1912,14 @@ import {
       // accessible name and the toast can never disagree.
       + '<span class="mp-add-hint" id="mp-add-route-stop-hint" hidden></span>'
       + '</div>')
-      + '</div>'
+      + '</div>' : '')
 
       // Panel 2 — points of interest
-      + '<div class="mp-tabpanel" id="mp-tabpanel-pois" role="tabpanel" aria-labelledby="mp-tab-pois"'
-      + (_sidebarTab === 'pois' ? '' : ' hidden') + '>'
+      + '<div class="mp-tabpanel" id="mp-tabpanel-pois"'
+      + (showStopsTab
+        ? ' role="tabpanel" aria-labelledby="mp-tab-pois"'
+        : ' role="region" aria-label="' + _escM(_t('panel.map.tabPois', 'POIs')) + '"')
+      + (activeTab === 'pois' ? '' : ' hidden') + '>'
       // Map-markers toggle: it is about the MAP, not just this list — hiding
       // the POIs drops their pins too (see the toggle's handler), which is why
       // it keeps its own labelled row instead of riding the removed header.
@@ -1861,9 +1935,10 @@ import {
       // and the geocode box above is a different job entirely (find a place to
       // fly to), so the two never share a field or a state.
       //
-      // Read-only mounts render no box: _renderWaypointList never fills their
-      // list, so a search there would be a control over nothing (the same reason
-      // the type chips stay hidden in that mode).
+      // A read-only mount renders no box: its POI list is the handful of points
+      // that mount was handed (and, for a route, its tagged stops), so there is
+      // nothing to narrow — and the box's live region + type-chip machinery is
+      // editor-scoped. _renderReadOnlyPois fills the list itself.
       + (_readOnlyMode ? '' :
         '<div class="mp-poi-search">'
       + '<span class="mp-poi-search-ico" aria-hidden="true">' + ICO_SEARCH + '</span>'
@@ -2904,10 +2979,74 @@ import {
     _applyI18n(routeStopsEl);
   }
 
+  /**
+   * The VIEWER's POIs list.
+   *
+   * A read-only mount used to fill only the Stops list, so its POIs tab sat
+   * permanently empty — badge and all — while the map showed the very points it
+   * was refusing to name (user report: "we should show the available POIs").
+   * What the tab lists depends on what the mount IS:
+   *
+   *   - a ROUTE viewer: the route's own TAGGED places (a stop carrying a POI
+   *     type), the split `_isRoutingWaypoint` already makes for the editor, so
+   *     the same route reads the same way in both modes;
+   *   - a PLACES viewer (no route at all — Favourites/Discovery, a location
+   *     preview): every point it was handed, because none of them is a stop on
+   *     a route that does not exist. That is why the places a viewer came for
+   *     are POIs here and not "waypoints".
+   *
+   * Rows are the editor's read-only vocabulary — type icon, name, the type's
+   * label, coordinates in the title — and carry none of its controls: no type
+   * picker, no ✏️/🗑️, no role="button". Idempotent, like the stops list beside
+   * it, so any re-render can safely run it again.
+   */
+  function _renderReadOnlyPois() {
+    var poiListEl = _slotEl ? _slotEl.querySelector('#mp-poi-list') : null;
+    if (!poiListEl) return;
+    var countEl = _slotEl ? _slotEl.querySelector('#mp-pois-count') : null;
+    var wps = _panelState.waypoints || [];
+    var hasRoute = _readOnlyHasRoute();
+    var rows = [];
+    for (var i = 0; i < wps.length; i++) {
+      var wp = wps[i];
+      // With a route, only the tagged places are POIs (the rest are its stops).
+      // Without one, every point is a place — there is nothing to be a stop ON.
+      if (hasRoute && _isRoutingWaypoint(wp)) continue;
+      rows.push(wp);
+    }
+    if (countEl) countEl.textContent = String(rows.length);
+    var h = '';
+    if (!rows.length) {
+      // A viewer cannot act on the editor's "tag a stop with the ⋮ menu"
+      // copy — there is no ⋮ menu here — so the empty tab names what it is
+      // instead of instructing nothing.
+      h = '<div class="mp-empty"><div class="mp-empty-ico">' + ((window.UL_ICONS || {}).svgCamp || '') + '</div>'
+        + '<div class="mp-empty-title" data-i18n="panel.map.noPois">No points of interest yet</div>'
+        + '<div class="mp-empty-desc" data-i18n="panel.map.noPoisViewerDesc">This read-only map has no saved places to list.</div>'
+        + '</div>';
+    } else {
+      for (var r = 0; r < rows.length; r++) {
+        var rWp = rows[r];
+        var rInfo = _pointTypeInfo(rWp);
+        h += '<div class="mp-poi" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
+          + '<div class="mp-poi-bar" aria-hidden="true"></div>'
+          + '<div class="mp-poi-icon">' + (rInfo ? rInfo.icon : '📍') + '</div>'
+          + '<div class="mp-poi-name">' + _escM(rWp.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
+          + '<span class="mp-poi-label">' + _escM(rInfo ? rInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
+          + '</div>';
+      }
+    }
+    if (rows.length) poiListEl.classList.remove('mp-list-empty');
+    else poiListEl.classList.add('mp-list-empty');
+    poiListEl.innerHTML = h;
+    _applyI18n(poiListEl);
+  }
+
   function _renderWaypointList() {
-    // A VIEWER lists the route's stops it was handed — never the POI library
-    // (which it does not hold) and never an edit affordance.
-    if (_readOnlyMode) { _renderReadOnlyStops(); return; }
+    // A VIEWER lists what it was handed — the route's stops and/or the places
+    // on its map (see _renderReadOnlyPois) — never the POI library (which it
+    // does not hold) and never an edit affordance.
+    if (_readOnlyMode) { _renderReadOnlyStops(); _renderReadOnlyPois(); return; }
     var routeStopsEl = _slotEl ? _slotEl.querySelector('#mp-route-stops') : null;
     var poiListEl = _slotEl ? _slotEl.querySelector('#mp-poi-list') : null;
     // Clean up any orphaned popovers lingering in document.body from previous
@@ -3898,6 +4037,10 @@ import {
     var wasReadOnlyMode = _readOnlyMode;
     _newRouteMode = (props && props.newRoute === true);
     _readOnlyMode = !!(props && props.readOnly === true) && !_newRouteMode;
+    // Where this mount's sidebar starts (see _syncSidebarCollapsedToMode): a
+    // viewer folds it to the rail so the map gets the width, an editor opens
+    // with its route column out, and a stored choice always wins either way.
+    _syncSidebarCollapsedToMode();
     // Reset per mount: only the viewer branch below may claim a route id, and a
     // later editable mount must never inherit a previous viewer's route.
     _viewerRouteId = null;
@@ -3948,15 +4091,30 @@ import {
           var readOnlyLat = parseFloat(readOnlyWp && readOnlyWp.lat);
           var readOnlyLon = parseFloat(readOnlyWp && readOnlyWp.lon);
           if (isNaN(readOnlyLat) || isNaN(readOnlyLon)) continue;
-          _panelState.waypoints.push({
+          // Seeded through the SAME helper an editable mount uses. This branch
+          // used to build the record by hand and, in doing so, dropped the POI
+          // identity — `pointType` / `customPointType` / the legacy `routing`
+          // flag (the exact loss _seedWaypoint exists to prevent). A saved route
+          // with a water cache or a camp marker therefore opened in a viewer
+          // with that place PROMOTED to a routing stop: it took a slot in the
+          // route line and in the Stops list, and the viewer's own Stops/POIs
+          // split had nothing left to file under POIs (user request: "we should
+          // show the available POIs. if route is not loaded we do not show
+          // Stops"). Only the ROLE is taken from the caller verbatim: a viewer
+          // is handed 'origin'/'dest' by whichever surface opened it.
+          var readOnlySeeded = _seedWaypoint({
             lat: readOnlyLat,
             lon: readOnlyLon,
             name: readOnlyWp.name || ('Location ' + (_panelState.waypoints.length + 1)),
-            type: readOnlyWp.type || 'waypt',
-            notes: (typeof readOnlyWp.notes === 'string' && readOnlyWp.notes.trim()) ? readOnlyWp.notes : undefined,
-            // Preserve real elevation so the profile survives viewer mounts.
-            elev: (typeof readOnlyWp.elev === 'number' ? readOnlyWp.elev : (typeof readOnlyWp.z === 'number' ? readOnlyWp.z : undefined))
-          });
+            notes: readOnlyWp.notes,
+            elev: readOnlyWp.elev,
+            z: readOnlyWp.z,
+            pointType: readOnlyWp.pointType,
+            customPointType: readOnlyWp.customPointType,
+            routing: readOnlyWp.routing
+          }, _panelState.waypoints.length);
+          if (readOnlyWp.type) readOnlySeeded.type = readOnlyWp.type;
+          _panelState.waypoints.push(readOnlySeeded);
         }
       }
     } else if (_newRouteMode) {
@@ -4140,6 +4298,9 @@ import {
     // change all mean "this is work in progress", never "this is a thumbnail".
     if (_newRouteMode || _editRouteId || _routeLoadFromProps || _hasUnsavedChanges()) return;
     _readOnlyMode = true;
+    // Same starting point a viewer mount gets — a read-only drill-in is a
+    // viewer, whether it arrived from a fresh mount or from this expansion.
+    _syncSidebarCollapsedToMode();
   }
 
   /** Expand the condensed card into the full canvas.
@@ -4778,6 +4939,60 @@ import {
     // component, and a viewer must be able to fold the panel away like anyone
     // else (user report: the header "should work (toggle/expand)").
     _attachDetailsStrip(slotEl);
+    // The sidebar's collapse grip, for the same reason the tabs are wired here:
+    // a VIEWER is where the rail is the resting state (it opens folded — see
+    // _syncSidebarCollapsedToMode) so the grip is the ONLY way to reach the
+    // lists a viewer now holds (user request: "make the sidebar collapsed but
+    // the user can also expand it"). Wiring it below the viewer return left the
+    // rail permanently folded in exactly the mode that needs expanding. The
+    // flip is DOM-only — re-rendering here would rebuild Leaflet and lose the
+    // user's view — so one applier serves both modes.
+    var sidebarToggle = slotEl.querySelector('#mp-sidebar-toggle');
+    if (sidebarToggle) {
+      sidebarToggle.addEventListener('click', function () {
+        _setSidebarCollapsed(!_sidebarCollapsed, slotEl);
+      });
+    }
+    // The "Map markers" switch, for the same reason: it lives INSIDE the POIs
+    // panel, which a viewer now opens on purpose. Wiring it below the viewer
+    // return left a visible, dead control on that panel — and, worse, ignored
+    // the remembered OFF preference, so a viewer drew the very markers the user
+    // had switched off. It is a READING action (a map preference, not route
+    // content), so both modes get it; the apply half must run here because the
+    // hidden list, the withdrawn chips and the pins are imperative.
+    var togglePoisBtn = slotEl.querySelector('#mp-toggle-pois');
+    if (togglePoisBtn) {
+      togglePoisBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        _setPoisVisible(!_poisVisible, slotEl);
+      });
+      // Apply the REMEMBERED choice. The markup already paints it (so there is
+      // never a flash of the wrong label), but the imperative halves — the
+      // hidden list, the withdrawn search box, the explainer that stands in its
+      // place, the hidden chips and the map's markers — have to be applied here,
+      // and this is the ONE place both paths share.
+      _setPoisVisible(_poisVisible, slotEl);
+    }
+    // The explainer's own way back (user request: a user who hid the markers and
+    // forgot needs the empty tab to lead somewhere). It calls the SAME applier
+    // the switch does, so a press here and a press there cannot diverge; the
+    // switch above stays the visible control, and this is the shortcut at the
+    // point of confusion. Focus follows the fix: the first place that just came
+    // back, else the switch itself — never <body>, which would drop a keyboard
+    // user at the top of the panel. Wired here with the switch it undoes: the
+    // note renders in a viewer too, and a dead button inside an explainer is
+    // worse than no explainer.
+    var poiHiddenShowBtn = slotEl.querySelector('#mp-poi-hidden-show');
+    if (poiHiddenShowBtn) {
+      poiHiddenShowBtn.addEventListener('click', function (e) {
+        if (e.stopPropagation) e.stopPropagation();
+        _setPoisVisible(true, slotEl);
+        var list = slotEl.querySelector('#mp-poi-list');
+        var firstRow = (list && typeof list.querySelector === 'function') ? list.querySelector('.mp-poi') : null;
+        var target = firstRow || slotEl.querySelector('#mp-toggle-pois');
+        if (target && typeof target.focus === 'function') target.focus();
+      });
+    }
 
     // Simple viewer mounts deliberately expose no search, waypoint, route,
     // import/export, or trip-creation interactions. Leaflet still provides
@@ -5393,40 +5608,6 @@ import {
     if (tabPois) tabPois.addEventListener('keydown', function (e) { _tabKeydown(e, 'stops'); });
     }
 
-    // POI visibility toggle
-    var togglePoisBtn = slotEl.querySelector('#mp-toggle-pois');
-    if (togglePoisBtn) {
-      togglePoisBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        _setPoisVisible(!_poisVisible, slotEl);
-      });
-      // Apply the REMEMBERED choice. The markup already paints it (so there is
-      // never a flash of the wrong label), but the imperative halves — the
-      // hidden list, the withdrawn search box, the explainer that stands in its
-      // place, the hidden chips and the map's markers — have to be applied here,
-      // and this is the ONE place both paths share.
-      _setPoisVisible(_poisVisible, slotEl);
-    }
-
-    // The explainer's own way back (user request: a user who hid the markers and
-    // forgot needs the empty tab to lead somewhere). It calls the SAME applier
-    // the chip does, so a press here and a press there cannot diverge; the chip
-    // above stays the visible switch, and this is the shortcut at the point of
-    // confusion. Focus follows the fix: the first place that just came back,
-    // else the switch itself — never <body>, which would drop a keyboard user at
-    // the top of the panel.
-    var poiHiddenShowBtn = slotEl.querySelector('#mp-poi-hidden-show');
-    if (poiHiddenShowBtn) {
-      poiHiddenShowBtn.addEventListener('click', function (e) {
-        if (e.stopPropagation) e.stopPropagation();
-        _setPoisVisible(true, slotEl);
-        var list = slotEl.querySelector('#mp-poi-list');
-        var firstRow = (list && typeof list.querySelector === 'function') ? list.querySelector('.mp-poi') : null;
-        var target = firstRow || slotEl.querySelector('#mp-toggle-pois');
-        if (target && typeof target.focus === 'function') target.focus();
-      });
-    }
-
     // The Stops tab's explainer leads back through the SAME applier the chip and
     // the POIs tab's explainer use, and then lands the user where the rows are:
     // this tab has no rows to reveal, so the place that just came back IS the
@@ -5442,15 +5623,6 @@ import {
         var firstRow = (list && typeof list.querySelector === 'function') ? list.querySelector('.mp-poi') : null;
         var target = firstRow || slotEl.querySelector('#mp-tab-pois');
         if (target && typeof target.focus === 'function') target.focus();
-      });
-    }
-
-    // Sidebar collapse/expand — a DOM-only flip (see _setSidebarCollapsed:
-    // re-rendering here would rebuild Leaflet and lose the user's view).
-    var sidebarToggle = slotEl.querySelector('#mp-sidebar-toggle');
-    if (sidebarToggle) {
-      sidebarToggle.addEventListener('click', function () {
-        _setSidebarCollapsed(!_sidebarCollapsed, slotEl);
       });
     }
 

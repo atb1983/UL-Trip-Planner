@@ -3564,6 +3564,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // added with Add POI) and route stops tagged with a POI category (kept with
     // the route). Both are described so an empty tab explains both ways in.
     'panel.map.noPoisDesc': 'Tap the map and press Add POI to save a place, or tag a route stop with the ⋮ menu.',
+    // Read-only variant: the POIs tab is filled in a viewer too now, so its
+    // empty state must not send the user to controls that are not there.
+    'panel.map.noPoisViewerDesc': 'This read-only map has no saved places to list.',
     'panel.map.editRouteStops': '✏️ Edit route stops',
     // Routing-stop caps (v2 mockup). POIs never count toward either.
     'panel.map.routingSoftCap': 'Many stops — consider splitting this route into two days.',
@@ -8739,6 +8742,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.stopsPlacesHiddenDesc': 'Todos los puntos de esta ruta son lugares guardados, así que la lista de paradas está vacía mientras tus lugares están ocultos.',
     'panel.map.noPois': 'Todavía no hay puntos de interés',
     'panel.map.noPoisDesc': 'Toca el mapa y pulsa Añadir punto de interés para guardar un lugar, o etiqueta una parada con el menú ⋮.',
+    'panel.map.noPoisViewerDesc': 'Este mapa de solo lectura no tiene lugares guardados que mostrar.',
     'panel.map.editRouteStops': '✏️ Editar paradas',
     'panel.map.routingSoftCap': 'Muchas paradas: considera dividir la ruta en dos días.',
     'panel.map.routingHardCap': 'Máximo {n} paradas de ruta — elimina una parada o divide la ruta.',
