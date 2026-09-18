@@ -275,10 +275,17 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       waypoints: normalized,
       readOnly: true
     });
+    // `fullscreen` is a SHELL mount option, not a panel prop: a caller that
+    // wants the reader in the full panel (the Active Trip card's "Open full
+    // map") passes it, and it must not ride along inside props.
+    var wantsFullscreen = props.fullscreen === true;
+    if ('fullscreen' in props) delete props.fullscreen;
+    var mountOpts = { push: options.push !== false };
+    if (wantsFullscreen) mountOpts.fullscreen = true;
     try {
       if (typeof window !== 'undefined' && window.globalRightInspector
           && typeof window.globalRightInspector.mountPanel === 'function') {
-        return window.globalRightInspector.mountPanel('map', props, { push: options.push !== false }) !== false;
+        return window.globalRightInspector.mountPanel('map', props, mountOpts) !== false;
       }
     } catch (_) {}
     return false;

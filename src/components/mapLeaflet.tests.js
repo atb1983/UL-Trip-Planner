@@ -101,6 +101,8 @@ function run() {
   t.assert(calls[0].props.waypoints[1].lat === 40.1, 'normalizes numeric string coordinates');
   t.assert(calls[0].props.options === undefined, 'does not leak helper-only options into props');
   t.assert(calls[0].options.push === true, 'defaults to Inspector push navigation');
+  t.assert(calls[0].options.fullscreen === undefined,
+    'a plain caller stays in the rail (no fullscreen option is invented)');
 
   const invalidCenter = mapLeaflet.openReadOnlyLocationsMap(
     [{ lat: 41, lon: -4, name: 'Valid Point' }],
@@ -109,6 +111,21 @@ function run() {
   t.assert(invalidCenter === true, 'keeps opening with a valid point and invalid center override');
   t.assert(calls[1].props.lat === 41 && calls[1].props.lon === -4,
     'ignores an out-of-range center override');
+
+  // `fullscreen` is a SHELL mount option, not a panel prop — the caller that
+  // wants the reader in the full panel (the Active Trip card's "Open full
+  // map", user request) asks for it here, and MapPanel never receives it as
+  // state.
+  const full = mapLeaflet.openReadOnlyLocationsMap(
+    [{ lat: 40, lon: -3, name: 'Home Point' }],
+    { fullscreen: true }
+  );
+  const fullCall = calls[calls.length - 1];
+  t.assert(full === true, 'a fullscreen caller still opens the panel');
+  t.assert(fullCall.options.fullscreen === true,
+    'fullscreen is forwarded to the shell as a mount option');
+  t.assert(!('fullscreen' in fullCall.props), 'and never leaks into the panel props');
+  t.assert(fullCall.options.push === true, 'the full panel still pushes, so Back returns to the trip');
 
   const unavailable = loadMapLeaflet(null).openReadOnlyLocationsMap([{ lat: 40, lon: -3 }]);
   t.assert(unavailable === false, 'fails safely when Inspector navigation is unavailable');
