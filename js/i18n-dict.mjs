@@ -3972,6 +3972,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // trip/journal printable report (PR-TF.16)
     'print.map.title': 'Route Area Map',
     'print.map.alt': 'Route area map',
+    // The per-day write-in page in the journal PDF (user request): the blank
+    // page's own hint line.
+    'print.journal.writeIn': 'More about this day — notes, lessons, what to change next time.',
     // offline map cache (offline-map proposal §3)
     'panel.savedRoutes.downloadMap': 'Download map',
     'panel.savedRoutes.cacheTitle': 'Download this route\'s map area for offline use',
@@ -9091,6 +9094,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // informe imprimible de viaje/diario (PR-TF.16)
     'print.map.title': 'Mapa del área de la ruta',
     'print.map.alt': 'Mapa del área de la ruta',
+    // Página en blanco por día en el PDF del diario (petición del usuario).
+    'print.journal.writeIn': 'Más sobre este día: notas, aprendizajes y qué cambiar la próxima vez.',
     // offline map cache (offline-map proposal §3)
     'panel.savedRoutes.downloadMap': 'Descargar mapa',
     'panel.savedRoutes.cacheTitle': 'Descarga el área del mapa de esta ruta para usarla sin conexión',

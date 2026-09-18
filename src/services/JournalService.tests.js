@@ -99,7 +99,8 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
   var {
     createEmptyDay,
     hydrateJournalFromTrip,
-    readJournalState
+    readJournalState,
+    sectionStatusForDay
   } = await import('./JournalService.mjs');
 
   function makeWindow(draft, weatherDaily, scenarioResult) {
@@ -136,6 +137,12 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
       destination: 'Sierra de Guadarrama', destinationName: 'Sierra de Guadarrama',
       startDate: '2026-09-01T06:00',
       durationDays: 3,
+      // The loaded route's own figures (user request): distance + ascent on the
+      // draft, the routing ETA on the route record (SECONDS, as
+      // RouteUiHelpers keeps it).
+      distance: 22.4,
+      ascent: 1250,
+      route: { duration: 17640 },
       packWeight: 8,
       hydrationTarget: 4.4,
       electrolytes: '2 tabs',
@@ -176,6 +183,43 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     assert.strictEqual(state.days.D0.actualMinTemp, '9', 'forecast prefills actual low');
     assert.strictEqual(state.days.D1.actualCondition, 'Mixed', 'per-day forecast prefills each day actuals');
     assert.match(state.days.D0.hydrationNotes, /4\.4 L\/day target/, 'hydration plan summary on day 1');
+
+    // The loaded route/trip figures seed the day rows too (22.4 km, 1250 m and
+    // a 4.9 h routing ETA over 3 planned days → the rounded per-day share),
+    // and every one of them is recorded as prefilled so it counts as the app's
+    // plan, not the user's measurement.
+    assert.strictEqual(state.days.D0.distance, '7.5', 'distance seeded per day (22.4 km / 3)');
+    assert.strictEqual(state.days.D2.distance, '7.5', 'distance applied to every planned day');
+    assert.strictEqual(state.days.D0.elevation, '417', 'ascent seeded per day (1250 m / 3, rounded)');
+    assert.strictEqual(state.days.D0.movingTime, '1.6', 'estimated duration seeded in HOURS (4.9 h / 3)');
+    assert.strictEqual(state.days.D0.prefilled.distance, '7.5', 'seeded distance is marked prefilled');
+    assert.strictEqual(state.days.D0.prefilled.movingTime, '1.6', 'seeded duration is marked prefilled');
+    var seededStatus = sectionStatusForDay(state.days.D0, function () { return true; });
+    assert.strictEqual(
+      seededStatus.sections.filter(function (s) { return s.key === 'activity'; })[0].done, false,
+      'a route-seeded Activity section does not open already ticked');
+    assert.strictEqual(
+      seededStatus.sections.filter(function (s) { return s.key === 'hydration'; })[0].done, false,
+      'the plan summary note does not tick Hydration either');
+
+    // A route with no ETA seeds distance/ascent but never invents a duration.
+    global.window = makeWindow({ tripName: 'No ETA', origin: 'X', durationDays: 1, distance: '12.4' });
+    var noEta = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(noEta.days.D0.distance, '12.4', 'distance seeds without a route ETA');
+    assert.strictEqual(noEta.days.D0.movingTime, '', 'no ETA → no invented moving time');
+    assert.strictEqual(noEta.days.D0.elevation, '', 'no ascent on the draft → no invented elevation');
+
+    // A multi-day trip splits the total; a single-day trip carries it whole,
+    // and a draft without any route figures leaves the rows blank.
+    global.window = makeWindow({ tripName: 'T', origin: 'X', durationDays: 1, distance: 9.3, ascent: 400,
+      route: { duration: 7200 } });
+    var oneDay = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(oneDay.days.D0.distance, '9.3', 'single-day trip keeps the whole distance');
+    assert.strictEqual(oneDay.days.D0.movingTime, '2', '2 h ETA seeds 2 h');
+    global.window = makeWindow({ tripName: 'T', origin: 'X', durationDays: 2 });
+    var none = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(none.days.D0.distance, '', 'no route figures → rows stay blank');
+    assert.strictEqual(none.days.D0.movingTime, '', 'no route figures → no duration');
 
     // 2. Non-pristine journal (user data) → untouched.
     var used = pristine();
@@ -219,7 +263,8 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
 // ── Journal audit 2026-09 regression group ────────────────────────────────
 // J1  legacy quick-notes array must be rehomed, never flattened
 // J13 the pitch/camp fields must survive a read (they were silently wiped)
-// J2  app-seeded (prefilled) values must not count as logged
+// J2  app-seeded (prefilled) values must not count as logged — and must stop
+//     being "app-seeded" the moment the user supplies them
 // J3  one completeness model, plugin-aware denominator
 test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async function (t) {
   var {
@@ -229,6 +274,7 @@ test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async functi
     saveJournalState,
     sectionStatusForDay,
     sectionDone,
+    claimPrefilledValues,
     journalCompletion,
     countSectionsNeedingAttention,
     JOURNAL_SECTIONS
@@ -349,6 +395,41 @@ test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async functi
       assert.strictEqual(sectionDone(day, 'weather'), true, 'a corrected value counts as logged');
     });
 
+    // J2, the other half (2026-09 user report): provenance must not be
+    // PERMANENT. A value the user supplies belongs to them, so the day's
+    // summary cards (a presence test, which said "Done") and the canonical
+    // section pills can never disagree about the same day again.
+    await t.test('J2: claimPrefilledValues hands a supplied value to the user', function () {
+      var day = createEmptyDay('D0');
+      day.waterConsumed = '2.5';
+      day.electrolytes = '4';
+      day.actualCondition = 'Clear';
+      day.plannedWeight = '8';
+      day.prefilled = { waterConsumed: '2.5', electrolytes: '4', actualCondition: 'Clear', plannedWeight: '8' };
+
+      assert.strictEqual(sectionDone(day, 'hydration'), false, 'still the plan before the user touches it');
+      claimPrefilledValues(day, ['waterConsumed']);
+      assert.strictEqual(sectionDone(day, 'hydration'), true,
+        'the water the user supplied now counts — even at the value the plan seeded');
+      assert.strictEqual(sectionDone(day, 'weather'), false,
+        'claiming one field leaves the rest of the day prefilled');
+      assert.strictEqual(day.prefilled.electrolytes, '4', 'only the claimed field loses provenance');
+
+      // A full-form submit (no field list) takes the whole day.
+      claimPrefilledValues(day);
+      assert.deepStrictEqual(day.prefilled, {}, 'a full submit claims every prefilled field');
+      assert.strictEqual(sectionDone(day, 'weather'), true, 'and the Weather section follows');
+      assert.strictEqual(sectionDone(day, 'gear'), true, 'and Gear (plan vs actual weight) follows');
+
+      // Idempotent, and safe on days with nothing prefilled.
+      claimPrefilledValues(day);
+      claimPrefilledValues(day, ['nope']);
+      assert.deepStrictEqual(day.prefilled, {}, 're-claiming is a no-op');
+      assert.strictEqual(claimPrefilledValues(createEmptyDay('D1')).prefilled !== undefined, true,
+        'an unseeded day keeps its (empty) prefilled map');
+      assert.strictEqual(claimPrefilledValues(null), null, 'null-safe');
+    });
+
     await t.test('J2: prefilled provenance survives migration', function () {
       var day = createEmptyDay('D0');
       day.actualCondition = 'Clear';
@@ -392,6 +473,33 @@ test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async functi
       });
       assert.strictEqual(reduced.done, reduced.total, 'every applicable section is logged');
       assert.strictEqual(reduced.pct, 100, 'and the percentage reaches 100');
+    });
+
+    // J3 follow-up (2026-09 user report): a section's NUMBER and its DOM anchor
+    // are its CANONICAL position, never its index in the filtered list. With
+    // two plugins off the survivors were renumbered, so the pill a user read as
+    // "7. Hydration" carried data-jump-sec="sec-7" — the Weather article.
+    await t.test('J3: section numbers stay canonical when plugins are off', function () {
+      var day = createEmptyDay('D0');
+      var all = sectionStatusForDay(day, function () { return true; });
+      for (var i = 0; i < all.sections.length; i++) {
+        assert.strictEqual(all.sections[i].num, i + 1,
+          'unfiltered: num is the position in JOURNAL_SECTIONS');
+      }
+      assert.strictEqual(all.sections.filter(function (s) { return s.key === 'hydration'; })[0].num, 9,
+        'Hydration is canonically #9');
+
+      var reduced = sectionStatusForDay(day, function (id) {
+        return id !== 'adventureTeam' && id !== 'gearManager';
+      });
+      var hyd = reduced.sections.filter(function (s) { return s.key === 'hydration'; })[0];
+      var wx = reduced.sections.filter(function (s) { return s.key === 'weather'; })[0];
+      assert.strictEqual(hyd.num, 9,
+        'Hydration still anchors at #sec-9 (it sits at filtered index 7)');
+      assert.strictEqual(wx.num, 7, 'and #sec-7 is still Weather');
+      assert.notStrictEqual(hyd.num, reduced.sections.indexOf(hyd) + 1,
+        'the filtered index is NOT the section number');
+      assert.strictEqual(reduced.sections.length, 8, 'gated sections still leave the list');
     });
 
     await t.test('J3: the legacy count delegates to the canonical model', function () {

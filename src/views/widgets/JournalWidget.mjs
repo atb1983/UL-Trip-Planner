@@ -189,6 +189,22 @@ function _dayLabel(dayKey) {
   return (isNaN(n) ? String(dayKey || '') : 'Day ' + (n + 1));
 }
 
+// The day's calendar date for the day-nav subtext ('Sat 19'), from the trip's
+// start — the archived trip when one is passed, else the live designer draft.
+// Delegates to the ONE implementation (JournalService.dayDateLabel) so the nav
+// and the PDF day pills always read the same date (user request: "we got D1 so
+// we need to add a subtext 'Sat 19'"). Empty when the trip has no start.
+function _dayDateLabel(dayKey, trip) {
+  try {
+    var svc = (typeof window !== 'undefined') ? window.JournalService : null;
+    if (svc && typeof svc.dayDateLabel === 'function') {
+      var start = (typeof svc.readTripStartRaw === 'function') ? svc.readTripStartRaw(trip) : '';
+      return svc.dayDateLabel(dayKey, start) || '';
+    }
+  } catch (_) { /* no bridge → no date, never a guessed one */ }
+  return '';
+}
+
 function _createEmptyDay(dayKey, title) {
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.createEmptyDay === 'function') {
     return window.JournalService.createEmptyDay(dayKey, title);
@@ -400,6 +416,25 @@ function _journalQuickChips(draft, dayData) {
 
 // ── Editor context helpers (plugin gates, day-trip sleep, delta copy) ──
 
+// Hand the app's prefilled value over to the user (JournalService
+// .claimPrefilledValues): the moment they supply a field, that field stops
+// counting as "app-seeded", so its section can be logged. Provenance used to
+// be permanent — a filled Hydration section stayed un-ticked on the section
+// pills while this widget's own card said "Done", because the card tested for
+// a value and the pills tested for a value the USER owns (user report).
+//
+// ONLY call this from a write the user caused (an input event, a pill tap, a
+// submit, an explicit Autofill). Calling it from a render/mount path would
+// re-open the audit-2026-09 J2 bug: an untouched day opening already ticked.
+function _claimField(day, field) {
+  try {
+    var svc = (typeof window !== 'undefined') ? window.JournalService : null;
+    if (svc && typeof svc.claimPrefilledValues === 'function') {
+      svc.claimPrefilledValues(day, Array.isArray(field) ? field : [field]);
+    }
+  } catch (_) { /* provenance is best-effort — never block a save */ }
+}
+
 function _pluginEnabled(id) {
   try {
     if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
@@ -572,7 +607,7 @@ function _pitchIntro(dict) {
 }
 function _pitchMarkup(dayData, dict) {
   dayData = dayData || {};
-  var any = dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep;
+  var any = !!_sectionDoneByKey(dayData).pitch;
   var html = '<article class="jcard expandable tint-10-slate" id="sec-10" data-sec-key="pitch">' +
     '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
       '<div class="jcard-head-left">' +
@@ -638,19 +673,35 @@ var TOC_DOM_IDS_BY_KEY = { moments: 'toc-moments' };
 // pre-load race, and a missing bridge must never blank the section list).
 var TOC_ORDER = ['moments', 'vibe', 'activity', 'crew', 'links', 'story', 'weather', 'gear', 'hydration', 'pitch'];
 
+/**
+ * The canonical per-section completeness map for a day, keyed by
+ * `JOURNAL_SECTIONS` key — ONE model decides this
+ * (JournalService.sectionStatusForDay), so the TOC, the section cards and the
+ * section pills can never disagree. The cards used to run their own presence
+ * tests, which read "Done" for a value the APP had seeded on a day the user
+ * had not logged (user report: a filled Hydration section showed Done on the
+ * card but stayed un-ticked on the section pills).
+ *
+ * An absent bridge yields an empty map (everything un-ticked) rather than a
+ * second guess at the rules.
+ * @param {object} dayData
+ * @returns {Object<string, boolean>}
+ */
+function _sectionDoneByKey(dayData) {
+  var out = {};
+  try {
+    var svc = (typeof window !== 'undefined') ? window.JournalService : null;
+    if (!svc || typeof svc.sectionStatusForDay !== 'function') return out;
+    var status = svc.sectionStatusForDay(dayData || {}, _pluginEnabled);
+    var list = status.sections || [];
+    for (var i = 0; i < list.length; i++) out[list[i].key] = !!list[i].done;
+  } catch (_) { out = {}; }
+  return out;
+}
+
 function _tocNavHtml(dict, dayData, deltaVal) {
   var svc = (typeof window !== 'undefined' && window.JournalService) ? window.JournalService : null;
-  // `done` per section comes from the ONE canonical model when the bridge is
-  // loaded; before that, everything shows un-ticked rather than the widget
-  // guessing with a divergent rule set (audit 2026-09 J3).
-  var doneByKey = {};
-  if (svc && typeof svc.sectionStatusForDay === 'function') {
-    try {
-      var status = svc.sectionStatusForDay(dayData || {}, _pluginEnabled);
-      var list = status.sections || [];
-      for (var s = 0; s < list.length; s++) doneByKey[list[s].key] = !!list[s].done;
-    } catch (_) { doneByKey = {}; }
-  }
+  var doneByKey = _sectionDoneByKey(dayData);
   // The enabled-plugin set decides which entries appear, exactly as the
   // canonical model decides which sections count.
   var order = (svc && Array.isArray(svc.JOURNAL_SECTIONS))
@@ -778,6 +829,9 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
       dayData.distance = parseFloat(formData.get('distance')) || distNum;
       dayData.elevation = parseFloat(formData.get('elevation')) || elevNum;
       dayData.notes = formData.get('notes') || '';
+      // The inline summary form only submits these five fields, so it claims
+      // only those — the rest of the day's prefills stay the app's.
+      _claimField(dayData, ['mood', 'rating', 'distance', 'elevation', 'notes']);
 
       state.days[activeDayKey] = dayData;
       _saveState(state);
@@ -1153,6 +1207,9 @@ function mountJournalWidget(slotEl, props) {
   // the `done` set disagreed with both other surfaces for the same day
   // (audit 2026-09 J3).
   var tocNavHtml = fullPanel ? '' : _tocNavHtml(dict, dayData, deltaVal);
+  // ONE completeness model for every "Done / Not set" badge below: the section
+  // cards must not run their own presence tests (see _sectionDoneByKey).
+  var secDone = _sectionDoneByKey(dayData);
 
   // 1-Tap chips derived from the trip's properties (activity / overnight /
   // hydration plan / forecast) — full pool when no trip context exists.
@@ -1237,7 +1294,13 @@ function mountJournalWidget(slotEl, props) {
   if (dayKeys.indexOf('D0') === -1) dayKeys.unshift('D0');
   for (var dk = 0; dk < dayKeys.length; dk++) {
     var k = dayKeys[dk];
-    bodyHtml += '<button type="button" class="day-btn ' + (activeDayKey === k ? 'active' : '') + '" data-day="' + _esc(k) + '" aria-label="' + _esc(_dayLabel(k)) + '">' + _esc(_dayLabel(k)) + '</button>';
+    // Two lines inside the same 44px target: the day number and its calendar
+    // date, so a multi-day log says WHICH Saturday a day is without opening it.
+    var dayDate = _dayDateLabel(k, props && (props.trip || props.tripObj));
+    bodyHtml += '<button type="button" class="day-btn ' + (activeDayKey === k ? 'active' : '') + '" data-day="' + _esc(k) + '" aria-label="' + _esc(_dayLabel(k) + (dayDate ? ' · ' + dayDate : '')) + '">' +
+      '<span class="day-btn-lbl">' + _esc(_dayLabel(k)) + '</span>' +
+      (dayDate ? '<span class="day-btn-date">' + _esc(dayDate) + '</span>' : '') +
+      '</button>';
   }
   bodyHtml +=
           '</div>' +
@@ -1293,7 +1356,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">2</span><span class="icon">⚡</span><h3>' + _esc(dict.sec1Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + ((ratingVal > 0 || dayData.mood || dayData.sleep || dayData.energy) ? 'done' : '') + '">' + ((ratingVal > 0 || dayData.mood || dayData.sleep || dayData.energy) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (secDone.vibe ? 'done' : '') + '">' + (secDone.vibe ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1343,7 +1406,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">3</span><span class="icon">🏃</span><h3>' + _esc(dict.sec2Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + ((distanceNum != null || elevationNum != null || movingNum != null) ? 'done' : '') + '">' + ((distanceNum != null || elevationNum != null || movingNum != null) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (secDone.activity ? 'done' : '') + '">' + (secDone.activity ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1377,7 +1440,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">4</span><span class="icon">👥</span><h3>' + _esc(dict.sec4Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + (dayData.crewMorale || dayData.crewNotes ? 'done' : '') + '" id="jw-crew-badge">' + (dayData.crewMorale || dayData.crewNotes ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (secDone.crew ? 'done' : '') + '" id="jw-crew-badge">' + (secDone.crew ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1448,7 +1511,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">6</span><span class="icon">✏️</span><h3>' + _esc(dict.sec6Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + ((dayData.notes && String(dayData.notes).trim()) || (tags.length > 0) ? 'done' : '') + '" id="jw-story-badge">' + ((dayData.notes && String(dayData.notes).trim()) || (tags.length > 0) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (secDone.story ? 'done' : '') + '" id="jw-story-badge">' + (secDone.story ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1471,7 +1534,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">7</span><span class="icon">⛅</span><h3>' + _esc(dict.sec7Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + ((dayData.actualCondition || dayData.weatherNotes || dayData.actualMinTemp || dayData.actualMaxTemp) ? 'done' : '') + '" id="jw-weather-badge">' + ((dayData.actualCondition || dayData.weatherNotes || dayData.actualMinTemp || dayData.actualMaxTemp) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (secDone.weather ? 'done' : '') + '" id="jw-weather-badge">' + (secDone.weather ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1535,7 +1598,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">9</span><span class="icon">💧</span><h3>' + _esc(dict.sec9Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + ((waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || dayData.hydrationNotes) ? 'done' : '') + '" id="jw-hydration-badge">' + ((waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || dayData.hydrationNotes) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (secDone.hydration ? 'done' : '') + '" id="jw-hydration-badge">' + (secDone.hydration ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1658,12 +1721,16 @@ function mountJournalWidget(slotEl, props) {
         badge.className = 'badge ' + (done ? 'done' : '');
       } catch (_) { /* cosmetic */ }
     };
-    setBadge('vibe', !!(Number(live.rating) > 0 || live.mood || live.sleep || live.energy));
-    setBadge('activity', !!(_formatNumber(live.distance) != null || _formatNumber(live.elevation) != null || _formatNumber(live.movingTime) != null));
-    setBadge('crew', !!(live.crewMorale || live.crewNotes));
-    setBadge('story', !!((live.notes && String(live.notes).trim()) || (Array.isArray(live.tags) && live.tags.length > 0)));
-    setBadge('weather', !!(live.actualCondition || live.weatherNotes || live.actualMinTemp || live.actualMaxTemp));
-    setBadge('hydration', !!(_formatNumber(live.waterConsumed) != null || _formatNumber(live.electrolytes) != null || _formatNumber(live.nutritionCalories) != null || _formatNumber(live.nutritionProtein) != null || _formatNumber(live.nutritionFoodKg) != null || live.hydrationNotes));
+    // Same canonical model as the badges the mount rendered — the side-card
+    // sync used to re-implement the presence tests, so a live edit could put
+    // the two copies of the same badge back out of step.
+    var liveDone = _sectionDoneByKey(live);
+    setBadge('vibe', !!liveDone.vibe);
+    setBadge('activity', !!liveDone.activity);
+    setBadge('crew', !!liveDone.crew);
+    setBadge('story', !!liveDone.story);
+    setBadge('weather', !!liveDone.weather);
+    setBadge('hydration', !!liveDone.hydration);
   }
 
   function _notifyCompanionUpdate() {
@@ -1828,6 +1895,7 @@ function mountJournalWidget(slotEl, props) {
     btn.addEventListener('click', function () {
       var rating = parseInt(btn.getAttribute('data-star'), 10) || 0;
       dayData.rating = rating;
+      _claimField(dayData, 'rating');
       _saveState(state);
       starBtns.forEach(function (b) {
         var val = parseInt(b.getAttribute('data-star'), 10) || 0;
@@ -1847,6 +1915,7 @@ function mountJournalWidget(slotEl, props) {
       if (!btn) return;
       var mood = btn.getAttribute('data-mood');
       dayData.mood = mood;
+      _claimField(dayData, 'mood');
       _saveState(state);
 
       var allBtns = moodGrid.querySelectorAll('[data-mood]');
@@ -1864,6 +1933,7 @@ function mountJournalWidget(slotEl, props) {
     if (!slider) return;
     slider.addEventListener('input', function () {
       dayData[propName] = this.value;
+      _claimField(dayData, propName);
       _saveState(state);
       var valEl = this.parentElement.querySelector('.slider-val');
       if (valEl) {
@@ -1898,6 +1968,7 @@ function mountJournalWidget(slotEl, props) {
   if (plannedSlider) {
     plannedSlider.addEventListener('input', function () {
       dayData.plannedWeight = this.value;
+      _claimField(dayData, 'plannedWeight');
       _saveState(state);
       var valEl = this.parentElement.querySelector('.slider-val');
       if (valEl) valEl.textContent = _formatUnit(this.value, 'kg', dict.notSet);
@@ -1910,6 +1981,7 @@ function mountJournalWidget(slotEl, props) {
   if (actualSlider) {
     actualSlider.addEventListener('input', function () {
       dayData.actualWeight = this.value;
+      _claimField(dayData, 'actualWeight');
       _saveState(state);
       var valEl = this.parentElement.querySelector('.slider-val');
       if (valEl) valEl.textContent = _formatUnit(this.value, 'kg', dict.notSet);
@@ -1992,13 +2064,14 @@ function mountJournalWidget(slotEl, props) {
       var val = btn.getAttribute('data-pitch-val');
       if (!field) return;
       dayData[field] = val;
+      _claimField(dayData, field);
       _saveState(state);
       var group = btn.parentElement;
       var opts = group.querySelectorAll ? group.querySelectorAll('.jw-pitch-opt') : [];
       for (var pi = 0; pi < opts.length; pi++) {
         opts[pi].classList[opts[pi].getAttribute('data-pitch-val') === val ? 'add' : 'remove']('active');
       }
-      var anyP = dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep;
+      var anyP = !!_sectionDoneByKey(dayData).pitch;
       var pBadge = slotEl.querySelector('#sec-10 .jcard-head .badge');
       if (pBadge) {
         pBadge.textContent = anyP ? dict.done : dict.notSet;
@@ -2011,6 +2084,7 @@ function mountJournalWidget(slotEl, props) {
   if (pitchNotesTa) {
     pitchNotesTa.addEventListener('input', function () {
       dayData.pitchNotes = this.value;
+      _claimField(dayData, 'pitchNotes');
       _saveState(state);
       _notifyCompanionUpdate();
     });
@@ -2339,6 +2413,13 @@ function mountJournalWidget(slotEl, props) {
       touched.push(dict.sec10Title);
     }
 
+    // Autofill is an explicit user action over the whole day, so the values it
+    // leaves behind are the user's (they asked for them) — the section pills
+    // and this widget's own badges must agree about that.
+    if (typeof window !== 'undefined' && window.JournalService &&
+        typeof window.JournalService.claimPrefilledValues === 'function') {
+      try { window.JournalService.claimPrefilledValues(dayData); } catch (_) {}
+    }
     _saveState(state);
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
       try {
@@ -2395,6 +2476,7 @@ function mountJournalWidget(slotEl, props) {
       if (!btn) return;
       var w = btn.getAttribute('data-actual-weather');
       dayData.actualCondition = w;
+      _claimField(dayData, 'actualCondition');
       _saveState(state);
 
       var allBtns = weatherGrid.querySelectorAll('[data-actual-weather]');
@@ -2414,6 +2496,7 @@ function mountJournalWidget(slotEl, props) {
       if (!btn) return;
       var morale = btn.getAttribute('data-crew-morale');
       dayData.crewMorale = morale;
+      _claimField(dayData, 'crewMorale');
       _saveState(state);
 
       var allBtns = crewGrid.querySelectorAll('[data-crew-morale]');
@@ -2446,6 +2529,7 @@ function mountJournalWidget(slotEl, props) {
     if (!ta) return;
     ta.addEventListener('input', function () {
       dayData[propName] = this.value;
+      _claimField(dayData, propName);
       _saveState(state);
       _notifyCompanionUpdate();
     });

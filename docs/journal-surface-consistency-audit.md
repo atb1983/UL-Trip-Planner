@@ -449,3 +449,80 @@ only its opening surface may close it*; `JournalWidget.tests.js` — *summary
 card: an archived trip never inherits the live journal* (title, notes, day chips,
 no Edit, and the live journal untouched). Reverting either guard fails the
 group.
+
+---
+
+## 15. J14 / J15 (2026-09-18) — prefill the log from the trip, and the two defects that hid under it
+
+This pass answered six user requests against the journal's *reporting* half:
+seed the log from the loaded trip, make the section pills agree with the cards,
+put the day's date on the day nav and in the PDF, gate the PDF's plugin sections,
+export each day's conditions, and add a write-in page per day.
+
+### 15.1 J14 — provenance was permanent
+
+`hydrateJournalFromTrip` seeds a day from the trip draft and marks each seeded
+field in `day.prefilled` so an untouched day does not open already ticked (J2).
+Nothing ever *dropped* that marker. `sectionDone('hydration')` therefore said
+"not logged" for a day the user had filled in themselves, because the value
+matched the seeded one — while the journal's own cards ran a presence test and
+said **Done**. That disagreement is the user's report: a Hydration section that
+reads DONE next to a pill that is not ticked.
+
+`JournalService.claimPrefilledValues(day, fields?)` is the other half of the
+rule: it deletes the marker for the field(s) a write just supplied (omit
+`fields` to take the whole day, which a full-form submit does). It is called
+**only** from writes the user caused — star/mood taps, slider drags, pill taps,
+note typing, the summary form, the full editor submit, explicit Autofill. A
+render or mount path must never call it, or J2 comes back.
+
+### 15.2 J15 — a section's number is canonical, its list index is not
+
+The companion's quick-jump pills numbered their entries by their position in the
+**plugin-filtered** list while every DOM anchor is a canonical id (`#sec-1` …
+`#sec-10`, the editor's articles). With two plugins off the survivors were
+renumbered, so a pill reading **"7. Hydration"** carried
+`data-jump-sec="sec-7"` — the *Weather* article — and its chroma was shifted a
+step as well. `sectionStatusForDay` now returns each section's canonical `num`
+(1-based, `JOURNAL_SECTIONS` order) and the widget renders the pill number, the
+anchor and the chroma from that. The compact widget's TOC was already correct
+(its loop indexes the canonical list, so `continue` preserves the number).
+
+### 15.3 The trip's own figures seed the log
+
+Distance, ascent, moving time, water, electrolytes and the day's forecast
+temperatures now seed from the draft (per-day share of a multi-day route), each
+one marked prefilled, so the section reads "not logged yet" until the user
+either confirms or replaces it. The user's job is to correct the plan, not to
+retype it.
+
+### 15.4 Day labels, PDF gating, conditions and the write-in page
+
+- `JournalService.readTripStartRaw(trip)` + `dayDateLabel(dayKey, startRaw)`
+  are the ONE place that turns a day key into a calendar date. The compact
+  widget's day nav renders it as a second line (`Day 2 / Sat 19`, one 44px
+  target, the date in the button's aria-label) and the PDF payload passes the
+  same string as the day pill's meta.
+- The journal PDF omits Pitch and Gear rows when their plugins are off — those
+  two sections compose data the *other* surfaces own, and with the plugin off
+  the section is noise. Weather and Crew stay: those are the user's own field
+  notes, and a journal export that silently drops what someone wrote is worse
+  than an extra row.
+- Each day now carries forecast **and** actual conditions in one block
+  (forecast condition/low/high, then conditions/night low/day high).
+- `js/print-export.mjs` renders a **write-in page per day** (ruled lines, the
+  same day head and date pill) after the day block, so the printed log has room
+  for what was never typed.
+
+### 15.5 Pins
+
+`JournalService.tests.js` — the claim rule (a seeded value stays unlogged until
+claimed, one field at a time, then the whole day on a full submit; migration
+preserves provenance) and *J3: section numbers stay canonical when plugins are
+off*. `JournalFullWidget.tests.js` — *section pills: canonical anchors +
+hydration ticks once the user supplies it*, which loads the REAL service,
+mounts the live companion with two gated sections off and asserts `9. Hydration`
+/ `#sec-9` / `#sec-7` is Weather, that the seeded plan does not tick the section,
+and that it does once the value is claimed. Reverting the numbering fails six
+assertions. `JournalWidget.tests.js` and `js/print-export.tests.js` pin the
+day-nav subtext and the write-in page.

@@ -299,11 +299,50 @@ function _journalForecastFromDaily(day) {
 }
 
 /**
+ * The first positive number in `list` (string or numeric), else null. Used by
+ * the prefill so a value the draft carries as text (an imported GPX's '12.4')
+ * seeds exactly like a numeric one.
+ */
+function _firstNumber(list) {
+  for (var i = 0; i < list.length; i++) {
+    var v = list[i];
+    if (v === '' || v == null) continue;
+    var n = Number(String(v).replace(',', '.'));
+    if (isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+
+/**
+ * The trip's own estimated moving time in HOURS (the journal's unit), from the
+ * draft's route record (a routed `duration` is in SECONDS — see
+ * RouteUiHelpers.routeDurationDisplay) or an explicit durationHours/duration.
+ * Null when the trip carries no estimate — the prefill never invents a time.
+ */
+function _draftDurationHours(draft) {
+  var route = (draft && draft.route && typeof draft.route === 'object') ? draft.route : null;
+  var secs = route ? Number(route.duration) : NaN;
+  if (isFinite(secs) && secs > 0) return secs / 3600;
+  var list = [draft && draft.durationHours, draft && draft.estimatedHours,
+    route && route.durationHours];
+  for (var i = 0; i < list.length; i++) {
+    var h = Number(list[i]);
+    if (isFinite(h) && h > 0) return h;
+  }
+  return null;
+}
+
+/**
  * Seeds a pristine journal from the current trip draft (user request):
  * trip name/description/cover, a day entry per planned duration day (D0..Dn)
- * with day + date titles, planned base pack weight, the hydration plan, and
- * the per-day predicted forecast — every field "if available". Never touches
- * a journal the user has already started writing in.
+ * with day + date titles, the trip's own distance / elevation / estimated
+ * duration, planned base pack weight, the hydration plan, and the per-day
+ * predicted forecast — every field "if available". Never touches a journal
+ * the user has already started writing in.
+ *
+ * Everything seeded here is recorded in `day.prefilled`, so it shows as the
+ * app's plan rather than as the user's own measurement (audit 2026-09 J2);
+ * `claimPrefilledValues` is how a value becomes the user's when they edit it.
  * @param {object} state
  * @returns {object}
  */
@@ -366,6 +405,19 @@ function hydrateJournalFromTrip(state) {
       }
     } catch (_) { hydPlan = null; }
     var daily = _journalDailyForecast(draft);
+    // The trip's own figures (user request): a loaded route carries distance,
+    // ascent and (usually) a routing ETA, and those belong in the field log
+    // instead of blank rows. The app has no per-day split for a multi-day
+    // trip, so the total is divided across the planned days — rounded, and
+    // marked prefilled, so every seeded row reads as the plan the user is
+    // expected to correct after the walk.
+    var route = (draft.route && typeof draft.route === 'object') ? draft.route : null;
+    var totalKm = _firstNumber([draft.distance, route && route.distance, draft.tripDistance]);
+    var totalAscent = _firstNumber([draft.ascent, route && route.ascent, draft.elevationGain]);
+    var totalHours = _draftDurationHours(draft);
+    var perKm = (totalKm != null) ? Math.round((totalKm / count) * 10) / 10 : null;
+    var perAscent = (totalAscent != null) ? Math.round(totalAscent / count) : null;
+    var perHours = (totalHours != null) ? Math.round((totalHours / count) * 10) / 10 : null;
     for (var d = 0; d < count; d++) {
       var key = 'D' + d;
       var day = days[key] || createEmptyDay(key);
@@ -414,6 +466,9 @@ function hydrateJournalFromTrip(state) {
       } else if (hydPlan && hydPlan.electrolytes) {
         seed('electrolytes', String(hydPlan.electrolytes));
       }
+      if (perKm) seed('distance', String(perKm));
+      if (perAscent) seed('elevation', String(perAscent));
+      if (perHours) seed('movingTime', String(perHours));
       if (hydPlan) {
         if (hydPlan.humanCalories || hydPlan.totalCalories) {
           var kcal = Math.round(hydPlan.humanCalories || hydPlan.totalCalories);
@@ -451,11 +506,81 @@ function hydrateJournalFromTrip(state) {
         var firstDay = state.days['D0'];
         if (firstDay && !firstDay.hydrationNotes) {
           firstDay.hydrationNotes = 'Plan · ' + planParts.join(' · ');
+          // The plan summary is the app's text, not the user's note — mark it
+          // so the Hydration section does not open ticked on day 1.
+          if (!firstDay.prefilled || typeof firstDay.prefilled !== 'object' ||
+              Array.isArray(firstDay.prefilled)) {
+            firstDay.prefilled = {};
+          }
+          firstDay.prefilled.hydrationNotes = firstDay.hydrationNotes;
         }
       }
     }
     return state;
   } catch (_) { return state; }
+}
+
+/**
+ * The trip's start for labelling journal days: the archived trip's own start
+ * when one is passed (Trip Details opened from the history surfaces), else the
+ * live designer draft's. '' when neither carries one — a day label then shows
+ * no date rather than a made-up one.
+ * @param {object} [trip]
+ * @returns {string}
+ */
+function readTripStartRaw(trip) {
+  var t = (trip && typeof trip === 'object') ? trip : null;
+  var raw = t ? (t.startDate || t.startTs || t.date || '') : '';
+  if (!raw) {
+    var draft = _readTripDraftForJournal();
+    raw = (draft && (draft.startDate || draft.startTs)) || '';
+  }
+  return String(raw == null ? '' : raw);
+}
+
+/**
+ * The calendar date of a stored day key as 'Sat 19' — the day-nav subtext and
+ * the PDF day pill read it, so both surfaces can never disagree about which day
+ * of the week a trip day is (user request: "we got D1 so we need to add a
+ * subtext 'Sat 19'"). `D0` is the trip's first day; the offset is the same
+ * start + index * 24 h arithmetic the day titles use.
+ *
+ * Returns '' when the trip has no readable start (no fabricated weekday).
+ * @param {string} dayKey   'D0' | 'D1' | …
+ * @param {string|number} startRaw  the trip start (ISO string, epoch ms)
+ * @param {string} [locale]  'en' | 'es'; defaults to the app's persisted locale
+ * @returns {string}
+ */
+function dayDateLabel(dayKey, startRaw, locale) {
+  var idx = parseInt(String(dayKey == null ? '' : dayKey).replace(/[^0-9]/g, ''), 10);
+  var ms = NaN;
+  if (typeof startRaw === 'number') ms = startRaw;
+  else {
+    var s = String(startRaw == null ? '' : startRaw).trim();
+    // Epoch milliseconds arrive as a bare digit string (archived startTs).
+    ms = /^\d{10,}$/.test(s) ? Number(s) : Date.parse(s);
+  }
+  if (isNaN(idx) || isNaN(ms)) return '';
+  var d = new Date(ms + idx * 86400000);
+  if (isNaN(d.getTime())) return '';
+  var lang = locale;
+  if (lang !== 'en' && lang !== 'es') {
+    lang = 'en';
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var saved = window.localStorage.getItem('td_locale');
+        if (saved === 'es' || saved === 'en') lang = saved;
+      }
+    } catch (_) { /* default to English */ }
+  }
+  var wd = '';
+  try {
+    wd = d.toLocaleDateString(lang === 'es' ? 'es-ES' : 'en-US', { weekday: 'short' });
+  } catch (_) {
+    wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+  }
+  wd = String(wd || '').replace(/\.$/, '');
+  return wd ? (wd + ' ' + d.getDate()) : '';
 }
 
 /**
@@ -630,6 +755,42 @@ function _anyLogged(day, fields) {
 }
 
 /**
+ * Hand a day's prefilled values over to the USER: the field(s) they just
+ * supplied stop counting as "app-seeded", so their section can be logged.
+ *
+ * Prefill provenance exists so an untouched day does not open with the
+ * Weather / Hydration / Activity sections already ticked (audit 2026-09 J2).
+ * The other half of that rule is that the marker must not be PERMANENT, and
+ * until now nothing ever dropped it: a seeded 2.5 L stayed uncounted however
+ * the value got there, so the journal's summary cards (a presence test, which
+ * said "Done") and the section pills (the canonical model, which said not
+ * done) disagreed about the same day — the user's report was exactly that,
+ * for Hydration.
+ *
+ * Call this at every point a value the user supplied LANDS on the day: a
+ * slider drag, a pill tap, a note being typed, a full-form submit, an explicit
+ * autofill. Reading or rendering a day must never call it — that would put
+ * the J2 bug back.
+ *
+ * @param {object} day
+ * @param {string[]} [fields]  fields the caller just supplied; omit to claim
+ *                            the whole day (a form that submits every field).
+ * @returns {object} the same day (chainable)
+ */
+function claimPrefilledValues(day, fields) {
+  if (!day || typeof day !== 'object') return day;
+  var p = day.prefilled;
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return day;
+  var list = Array.isArray(fields) ? fields : Object.keys(p);
+  for (var i = 0; i < list.length; i++) {
+    var f = list[i];
+    if (typeof f !== 'string' || !f) continue;
+    if (Object.prototype.hasOwnProperty.call(p, f)) delete p[f];
+  }
+  return day;
+}
+
+/**
  * Completeness of ONE section for one day. The predicate also covers the
  * `sectionsCollapsed` persistence and the pitch/gear/nutrition fields the old
  * three models each handled differently.
@@ -645,8 +806,12 @@ function sectionDone(day, key) {
     case 'vibe':
       return Number(day.rating) > 0 || _hasText(day.mood) || _hasText(day.sleep) || _hasText(day.energy);
     case 'activity':
-      return _hasNumber(day.distance) || _hasNumber(day.elevation) ||
-        _hasNumber(day.movingTime) || _hasNumber(day.avgPace) || _hasText(day.terrain);
+      // `_anyLogged` (not `_hasNumber`): the activity rows are now PREFILLED
+      // from the loaded route (distance / ascent / estimated time), so a
+      // presence test would tick this section on a day the user has not
+      // touched — the J2 bug, moved to a new section.
+      return _anyLogged(day, ['distance', 'elevation', 'movingTime', 'avgPace']) ||
+        _hasText(day.terrain);
     case 'crew':
       return _hasText(day.crewMorale) || _hasText(day.crewNotes);
     case 'links':
@@ -659,9 +824,11 @@ function sectionDone(day, key) {
     case 'gear':
       return _anyLogged(day, ['plannedWeight', 'actualWeight']) || _hasText(day.gearNotes);
     case 'hydration':
+      // hydrationNotes joins the fields: the plan summary is written into day
+      // 1 as "Plan · 4.4 L/day target …" and marked prefilled, so a presence
+      // test would tick Hydration from the app's own plan text.
       return _anyLogged(day, ['waterConsumed', 'electrolytes', 'springsFound',
-        'nutritionCalories', 'nutritionProtein', 'nutritionFoodKg']) ||
-        _hasText(day.hydrationNotes);
+        'nutritionCalories', 'nutritionProtein', 'nutritionFoodKg', 'hydrationNotes']);
     case 'pitch':
       return _hasText(day.pitchGround) || _hasText(day.pitchWind) ||
         _hasText(day.pitchNoise) || _hasText(day.pitchSleep) || _hasText(day.pitchNotes);
@@ -676,7 +843,9 @@ function sectionDone(day, key) {
  * @param {function|object} [enabled]  plugin predicate `(id) => boolean`, or a
  *                                     map `{ id: boolean }`. Omit to include
  *                                     every section.
- * @returns {{ sections: Array, done: number, total: number, pct: number }}
+ * @returns {{ sections: Array, done: number, total: number, pct: number }} where
+ *          each section carries its canonical `num` (1-based, JOURNAL_SECTIONS
+ *          order) alongside `key`/`label`/`gate`/`done`
  */
 function sectionStatusForDay(dayData, enabled) {
   var isOn = function (id) {
@@ -692,6 +861,13 @@ function sectionStatusForDay(dayData, enabled) {
     var def = JOURNAL_SECTIONS[i];
     if (!isOn(def.gate)) continue;
     sections.push({
+      // `num` is the CANONICAL position, NOT this array's index: a filtered
+      // list renumbers the survivors, and every section anchor in the DOM is a
+      // canonical id (the editor's articles are #sec-1…#sec-10 by definition).
+      // Renumbering here made the quick-jump pills point at whichever section
+      // happened to land on that index — with two plugins off, "7. Hydration"
+      // jumped to the Weather article (user report).
+      num: i + 1,
       key: def.key,
       label: def.label,
       gate: def.gate,
@@ -925,6 +1101,14 @@ if (typeof window !== 'undefined') {
     JOURNAL_SECTIONS: JOURNAL_SECTIONS,
     sectionDone: sectionDone,
     sectionStatusForDay: sectionStatusForDay,
+    // The other half of the prefill rule: a value the user supplied belongs to
+    // them (see claimPrefilledValues). Every editor calls this where input
+    // lands on a day.
+    claimPrefilledValues: claimPrefilledValues,
+    // Day labels (user request): the trip start + 'Sat 19' for a day key, ONE
+    // implementation for the day nav and the PDF.
+    readTripStartRaw: readTripStartRaw,
+    dayDateLabel: dayDateLabel,
     journalCompletion: journalCompletion,
     generateSocialShareHtml: generateSocialShareHtml,
     STORAGE_KEY: STORAGE_KEY,
@@ -944,6 +1128,9 @@ export {
   JOURNAL_SECTIONS,
   sectionDone,
   sectionStatusForDay,
+  claimPrefilledValues,
+  readTripStartRaw,
+  dayDateLabel,
   journalCompletion,
   generateSocialShareHtml,
   STORAGE_KEY,
