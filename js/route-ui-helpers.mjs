@@ -1060,10 +1060,10 @@ export const ROUTE_ROLE = { ORIGIN: 'origin', DEST: 'dest', WAYPOINT: 'waypt' };
 /** Does this waypoint participate in the routed line? */
 export function isRoutingWaypoint(wp) {
   if (!wp) return false;
-  if (wp.routing === false) return false;
-  if (wp.routing === true) return true;
   if (wp.pointType && wp.pointType !== 'location') return false;
   if (wp.customPointType && String(wp.customPointType).trim()) return false;
+  if (wp.routing === false) return false;
+  if (wp.routing === true) return true;
   return true;
 }
 
