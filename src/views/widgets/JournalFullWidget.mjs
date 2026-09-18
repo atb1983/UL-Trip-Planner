@@ -1700,7 +1700,11 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     }
   }
 
-  // Day Pill Switching
+  // Day Pill Switching. Live trip: remember the day (a user choice). ARCHIVED
+  // trip (Trip Details from History): view-only — `state` is the LIVE trip's
+  // journal, so persisting here wrote the browsed archived day into the current
+  // session's journal, and the live journal then opened on a day the user
+  // picked while looking at a closed one.
   var pillBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jfs-day]') : [];
   for (var pb = 0; pb < pillBtns.length; pb++) {
     (function(btn) {
@@ -1708,8 +1712,10 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         btn.addEventListener('click', function() {
           var target = btn.getAttribute('data-jfs-day');
           if (target) {
-            state.activeDay = target;
-            _saveState(state);
+            if (!isHistorical) {
+              state.activeDay = target;
+              _saveState(state);
+            }
             mountJournalFull(slotEl, Object.assign({}, props, { activeDay: target }));
           }
         });
@@ -2487,12 +2493,15 @@ function _downloadTextBlob(text, filename) {
 }
 
 function unmountJournalFull(slotEl) {
-  // If the Edit Journal modal is open (teleported to <body> with document
-  // keydown + journal:saved listeners), close it FIRST —
+  // If THIS surface's Edit Journal modal is open (teleported to <body> with
+  // document keydown + journal:saved listeners), close it FIRST —
   // _closeJournalEditModal removes the body node AND both listeners, so
-  // unmounting mid-edit can never leak a global listener or an orphaned
-  // modal.
-  if (_jeModalEl) {
+  // unmounting mid-edit can never leak a global listener or an orphaned modal.
+  // Only the OWNER closes it: the modal hangs off the Active Trip journal panel
+  // (`at-canvas-inspector-journal`) while the inspector's own 'journal' panel is
+  // a different slot, and an unrelated unmount must not tear down the editing
+  // session (nor re-mount a slot being torn down).
+  if (_jeModalEl && _jeModalOwner === slotEl) {
     try { _closeJournalEditModal(slotEl, null, null); } catch (_) { /* best-effort */ }
   }
   if (slotEl) slotEl.innerHTML = '';
@@ -2512,6 +2521,9 @@ var _jeModalEl = null;
 var _jeModalEscHandler = null;
 var _jeModalCssInjected = false;
 var _jeModalSavedHandler = null;
+// The surface that opened the modal — its teardown re-mounts that slot, so only
+// that slot may close it (see unmountJournalFull).
+var _jeModalOwner = null;
 
 function _injectJeModalCss() {
   if (_jeModalCssInjected || typeof document === 'undefined' || !document.head) return;
@@ -2549,6 +2561,7 @@ function _refreshJeModalCompanion(ov, activeDay) {
 
 function _closeJournalEditModal(slotEl, props, restoreFocus) {
   if (!_jeModalEl) return;
+  _jeModalOwner = null;
   try { document.body.removeChild(_jeModalEl); } catch (_) {}
   _jeModalEl = null;
   if (_jeModalEscHandler && typeof document !== 'undefined') {
@@ -2594,6 +2607,7 @@ function _openJournalEditModal(slotEl, props, opener) {
     '</footer>';
   try { document.body.appendChild(ov); } catch (_) { return; }
   _jeModalEl = ov;
+  _jeModalOwner = slotEl || null;
 
   var activeDay = (props && props.activeDay) || undefined;
   var mainEl = ov.querySelector ? ov.querySelector('[data-je-em-main]') : null;

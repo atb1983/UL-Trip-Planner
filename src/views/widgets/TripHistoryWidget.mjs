@@ -326,22 +326,24 @@
     var countBadge = '<span class="w-meta" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">' + items.length + ' ' + tripsLabel + '</span>';
     html = html.replace('data-bind="trip-history-count"', '').replace('0 trips', items.length + ' ' + tripsLabel);
 
-    // Mini-preview (collapsed state) — trips count + total distance
-    var miniCountEl = slotEl.querySelector('[data-bind="thw-mini-count"]');
-    if (miniCountEl) miniCountEl.textContent = items.length;
-    var miniLabelEl = slotEl.querySelector('[data-bind="thw-mini-label"]');
-    if (miniLabelEl) miniLabelEl.textContent = items.length !== 1
-      ? _t('widget.trip.trips', 'trips')
-      : _t('widget.trip.trip', 'trip');
+    // Mini-preview (collapsed state) — trips count + total distance. The values
+    // are APPLIED after the render below: querying them here read the PREVIOUS
+    // mount's DOM (the slot still holds the last session's markup) and the
+    // fresh template's placeholders — literal "0" and an empty km — then
+    // replaced those nodes, so the mini figures never updated. Read from the
+    // new markup only.
     var totalKm = 0;
     for (var mi = 0; mi < items.length; mi++) {
       var mk = (typeof items[mi].distance === 'number') ? items[mi].distance : (typeof items[mi].km === 'number' ? items[mi].km : 0);
       totalKm += (typeof mk === 'number' && isFinite(mk)) ? mk : 0;
     }
-    var miniKmEl = slotEl.querySelector('[data-bind="thw-mini-km"]');
-    if (miniKmEl) miniKmEl.textContent = totalKm > 0
-      ? _t('widget.trip.kmTotal', '{n} km total').replace('{n}', Math.round(totalKm).toLocaleString())
-      : '';
+    var miniPreview = {
+      count: String(items.length),
+      label: items.length !== 1 ? _t('widget.trip.trips', 'trips') : _t('widget.trip.trip', 'trip'),
+      km: totalKm > 0
+        ? _t('widget.trip.kmTotal', '{n} km total').replace('{n}', Math.round(totalKm).toLocaleString())
+        : ''
+    };
 
     // Render each trip
     var rendered = 0;
@@ -382,6 +384,7 @@
 
     html += POPULATED_FOOTER;
     slotEl.innerHTML = html;
+    _fillMiniPreview(slotEl, miniPreview);
 
     // Open the Trip History full panel on tap — wired here instead of an
     // inline onclick attribute (no inline handlers, AGENTS.md §3.6 / audit 4.1).
@@ -413,6 +416,19 @@
         });
       })(trips[ci]);
     }
+  }
+
+  // Paint the collapsed-card mini figures on the markup that is in the slot
+  // NOW (see mountTripHistoryWidget) — never on the previous render's nodes.
+  function _fillMiniPreview(slotEl, preview) {
+    if (!slotEl || !preview) return;
+    var set = function (bind, text) {
+      var el = slotEl.querySelector ? slotEl.querySelector('[data-bind="' + bind + '"]') : null;
+      if (el) el.textContent = text;
+    };
+    set('thw-mini-count', preview.count);
+    set('thw-mini-label', preview.label);
+    set('thw-mini-km', preview.km);
   }
 
   // Canonical trip-details opener — identical resolution to HistoryPanel's

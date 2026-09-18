@@ -227,4 +227,74 @@ function mkSlot() {
     "populated header no longer falls back to 'Trip Timeline'");
 }
 
-console.log('TripHistoryWidget.tests.js — 9 passed, 0 failed');
+// ─── mini preview (collapsed card) is filled from the NEW markup ───────
+// The mini figures used to be painted through queries issued BEFORE
+// `slotEl.innerHTML = html`, so they read the PREVIOUS mount's nodes (the
+// slot still held the last session's markup): the fresh template's literal
+// "0" / empty km survived every mount. This slot reproduces real DOM
+// semantics — a [data-bind] node only exists once the markup has landed.
+function mkMiniSlot() {
+  const el = {
+    _html: '',
+    _rendered: false,
+    _queriedBeforeRender: false,
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = String(v); this._rendered = true; },
+    addEventListener() {},
+    querySelectorAll() { return []; },
+    querySelector(sel) {
+      const m = /^\[data-bind="([^"]+)"\]$/.exec(sel);
+      if (!m) return null;
+      if (!this._rendered) { this._queriedBeforeRender = true; return null; }
+      const bind = m[1];
+      const findRe = new RegExp('data-bind="' + bind + '"[^>]*>([^<]*)<');
+      if (!findRe.test(this._html)) return null;
+      const self = this;
+      return {
+        get textContent() {
+          const hit = findRe.exec(self._html);
+          return hit ? hit[1] : '';
+        },
+        set textContent(v) {
+          const writeRe = new RegExp('(data-bind="' + bind + '"[^>]*>)[^<]*(<)');
+          self._html = self._html.replace(writeRe, '$1' + String(v) + '$2');
+        },
+      };
+    },
+  };
+  return el;
+}
+
+function bindText(html, bind) {
+  const m = new RegExp('data-bind="' + bind + '"[^>]*>([^<]*)<').exec(html);
+  return m ? m[1] : null;
+}
+
+{
+  const w = buildSandbox();
+  const s = loadModule(w, MODULE);
+  const slot = mkMiniSlot();
+  s.window.mountTripHistoryWidget(slot, {
+    items: [
+      { name: 'A', activity: 'hike', distance: 10, completedAt: Date.now() },
+      { name: 'B', activity: 'hike', distance: 20, completedAt: Date.now() - 86400000 },
+      { name: 'C', activity: 'hike', distance: 5, completedAt: Date.now() - 2 * 86400000 },
+    ],
+  });
+  assert.strictEqual(slot._queriedBeforeRender, false,
+    'mini-preview values are read from the NEW markup, never the previous render');
+  assert.strictEqual(bindText(slot.innerHTML, 'thw-mini-count'), '3', 'mini count shows every logged trip');
+  assert.strictEqual(bindText(slot.innerHTML, 'thw-mini-label'), 'trips', 'mini label pluralized for 3 trips');
+  assert.strictEqual(bindText(slot.innerHTML, 'thw-mini-km'), '35 km total', 'mini total sums the logged distances');
+
+  // A second session (re-mount) must repaint the mini figures with ITS data —
+  // the closed session's count must not survive.
+  s.window.mountTripHistoryWidget(slot, {
+    items: [{ name: 'Solo', activity: 'run', distance: 7, completedAt: Date.now() }],
+  });
+  assert.strictEqual(bindText(slot.innerHTML, 'thw-mini-count'), '1', 're-mount repaints the count for the new session');
+  assert.strictEqual(bindText(slot.innerHTML, 'thw-mini-label'), 'trip', 'single-trip label is singular');
+  assert.strictEqual(bindText(slot.innerHTML, 'thw-mini-km'), '7 km total', 're-mount repaints the total');
+}
+
+console.log('TripHistoryWidget.tests.js — 11 passed, 0 failed');

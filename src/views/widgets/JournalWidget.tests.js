@@ -402,6 +402,87 @@ async function runTests() {
       'all ten section anchors render (no section is lost to the rewrite)');
   });
 
+  // Session isolation (audit 2026-09): the compact summary is rendered from the
+  // LIVE journal (td_active_trip_journal). Given an ARCHIVED trip (props.trip —
+  // Trip Details from the history surfaces) it must render THAT trip's days and
+  // name, keep its day switching view-only, and offer no edit affordance — the
+  // full companion already does all three, and the two surfaces have to agree.
+  await tester.group('summary card: an archived trip never inherits the live journal', (t) => {
+    const liveJournal = JSON.stringify({
+      version: 1,
+      tripName: 'LIVE trip',
+      tripDesc: '',
+      tripPhotoUrl: '',
+      activeDay: 'D0',
+      days: { D0: { notes: 'live notes', distance: 5 }, D1: { notes: 'live day 2' } },
+    });
+
+    function mountSummary(props, storage) {
+      const sb = buildSandbox(storage);
+      vm.runInContext(stripEsm(mjsSrc), sb);
+      const chips = [];
+      const slot = buildMockSlot();
+      slot.querySelectorAll = function (sel) {
+        if (sel !== '[data-jsc-day]') return [];
+        if (!chips._built) {
+          chips._built = true;
+          const re = /data-jsc-day="([^"]+)"/g;
+          let m;
+          while ((m = re.exec(this._innerHTML)) !== null) {
+            const key = m[1];
+            const btn = {
+              getAttribute: (a) => (a === 'data-jsc-day' ? key : null),
+              _click: null,
+              addEventListener: (type, fn) => { if (type === 'click') btn._click = fn; },
+            };
+            chips.push(btn);
+          }
+        }
+        return chips;
+      };
+      sb.window.mountJournalWidget(slot, props);
+      return { sb, slot, chips };
+    }
+
+    const archivedTrip = {
+      name: 'Closed Trip',
+      activity: 'hike',
+      days: { D1: { notes: 'archived notes', distance: 12 }, D2: { notes: 'archived day 2' } },
+    };
+    const store = { td_active_trip_journal: liveJournal };
+    const a = mountSummary({ mode: 'summary', readOnly: true, trip: archivedTrip }, store);
+    t.assert(a.slot._innerHTML.indexOf('Closed Trip') !== -1,
+      'the archived summary is titled with the browsed trip, not the live journal');
+    t.assert(a.slot._innerHTML.indexOf('live notes') === -1,
+      'the live journal\'s notes never leak into the archived preview');
+    t.assert(a.slot._innerHTML.indexOf('archived notes') !== -1,
+      'the archived day\'s own notes render');
+    t.assert(a.slot._innerHTML.indexOf('data-jsc-day="D1"') !== -1
+      && a.slot._innerHTML.indexOf('data-jsc-day="D2"') !== -1
+      && a.slot._innerHTML.indexOf('data-jsc-day="D0"') === -1,
+      'the day chips come from the archived trip\'s days, not the live journal\'s');
+    t.assert(a.slot._innerHTML.indexOf('data-jsc-action="edit"') === -1,
+      'an archived trip offers no Edit affordance (its data is not the live journal\'s to mutate)');
+
+    t.assert(a.chips.length >= 1 && typeof a.chips[0]._click === 'function',
+      'the archived summary wires its day chips');
+    a.chips[0]._click();
+    const after = JSON.parse(store.td_active_trip_journal);
+    t.assert(after.activeDay === 'D0',
+      'switching a day on an archived trip does not write the live journal');
+    t.assert(after.days.D0.notes === 'live notes', 'the live journal is otherwise untouched');
+
+    // Positive control: the LIVE card still persists the chosen day.
+    const liveStore = { td_active_trip_journal: liveJournal };
+    const b = mountSummary({ mode: 'summary', readOnly: true }, liveStore);
+    t.assert(b.slot._innerHTML.indexOf('data-jsc-action="edit"') !== -1,
+      'the live card keeps its Edit affordance');
+    const d1 = b.chips.filter((c) => c.getAttribute('data-jsc-day') === 'D1')[0] || b.chips[0];
+    d1._click();
+    t.assert(JSON.parse(liveStore.td_active_trip_journal).activeDay === 'D1',
+      'a live day switch still persists the chosen day');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }
