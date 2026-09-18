@@ -38,7 +38,7 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'JournalFullWidget.mjs'), 'utf8');
 
-function buildMockSlot() {
+function buildMockSlot(overrides) {
   const slot = {
     _innerHTML: '',
     _listeners: {},
@@ -54,6 +54,7 @@ function buildMockSlot() {
       };
     }
   };
+  if (overrides) Object.assign(slot, overrides);
   return slot;
 }
 
@@ -1271,6 +1272,132 @@ async function runTests() {
       'the second hand-rolled predicate set is gone');
     t.assert(/return \{ items: \[\], completedCount: 0, total: 0 \}/.test(mjsSrc),
       'a missing bridge (pre-load race) reports nothing logged instead of guessing');
+  });
+
+  // ── Session isolation: browsing an ARCHIVED trip must not write the live
+  // journal, and the Edit Journal modal belongs to the surface that opened it.
+  // `state` here is the LIVE trip's journal (td_active_trip_journal), so a
+  // day-pill switch while Trip Details shows a closed trip used to stamp that
+  // browsed day onto the current session — which then opened on it.
+  await tester.group('archived trip: day switching never writes the live journal', (t) => {
+    const liveJournal = {
+      version: 1,
+      tripName: 'LIVE trip',
+      tripDesc: '',
+      tripPhotoUrl: '',
+      activeDay: 'D0',
+      days: { D0: { notes: 'live notes' }, D1: { notes: 'live day 2' } },
+    };
+
+    function mountWithPills(props, store) {
+      const sb = buildSandbox({ localStorage: store });
+      vm.runInContext(stripEsm(mjsSrc), sb);
+      const pills = [];
+      // querySelectorAll is the only way the widget reaches its day pills; make
+      // [data-jfs-day] return one fake button per pill so the click wiring runs.
+      const slot = buildMockSlot({
+        querySelectorAll(sel) {
+          if (sel !== '[data-jfs-day]') return [];
+          if (!pills._built) {
+            pills._built = true;
+            const re = /data-jfs-day="([^"]+)"/g;
+            let m;
+            while ((m = re.exec(this._innerHTML)) !== null) {
+              const key = m[1];
+              const btn = {
+                getAttribute: (a) => (a === 'data-jfs-day' ? key : null),
+                _click: null,
+                addEventListener: (type, fn) => { if (type === 'click') btn._click = fn; },
+              };
+              pills.push(btn);
+            }
+          }
+          return pills;
+        },
+      });
+      sb.window.mountJournalFull(slot, props);
+      return { sb, slot, pills };
+    }
+
+    // ARCHIVED (props.trip) — the archived trip carries D1, the live journal D0.
+    const archivedTrip = {
+      name: 'Closed Trip',
+      activity: 'hike',
+      days: { D1: { notes: 'archived notes' } },
+    };
+    // Day pills live on the JOURNAL tab (the default historical tab is
+    // Briefing), so the archived mount opens it explicitly.
+    const archivedStore = { td_active_trip_journal: JSON.stringify(liveJournal) };
+    const a = mountWithPills({ mode: 'summary', readOnly: true, trip: archivedTrip, tab: 'journal' }, archivedStore);
+    t.assert(a.pills.length >= 1 && typeof a.pills[0]._click === 'function',
+      'the archived summary wires its day pills');
+    a.pills[0]._click();
+    const afterArchived = JSON.parse(archivedStore.td_active_trip_journal);
+    t.assert(afterArchived.activeDay === 'D0',
+      'the live journal\'s activeDay is untouched by an archived day switch');
+    t.assert(afterArchived.tripName === 'LIVE trip', 'the live journal is otherwise unchanged');
+    t.assert(a.slot._innerHTML.indexOf('archived notes') !== -1,
+      'the archived day renders the trip\'s own notes, not the live journal\'s');
+    t.assert(a.slot._innerHTML.indexOf('Closed Trip') !== -1,
+      'the archived summary carries the browsed trip\'s name');
+
+    // LIVE (no trip) — the same click DOES persist the chosen day (positive
+    // control: the guard must not disable the live behaviour).
+    const liveStore = { td_active_trip_journal: JSON.stringify(liveJournal) };
+    const b = mountWithPills({ mode: 'summary', readOnly: true, trip: null, tab: 'journal' }, liveStore);
+    const d1 = b.pills.filter((p) => p.getAttribute('data-jfs-day') === 'D1')[0] || b.pills[0];
+    d1._click();
+    t.assert(JSON.parse(liveStore.td_active_trip_journal).activeDay === 'D1',
+      'a live day switch still persists the chosen day');
+  });
+
+  await tester.group('Edit Journal modal: only its opening surface may close it', (t) => {
+    // The modal is page-level (one at a time) but its teardown re-mounts its
+    // SOURCE slot, so an unrelated journal surface unmounting must leave it be.
+    const bodyChildren = [];
+    const makeEl = () => ({
+      className: '',
+      innerHTML: '',
+      style: {},
+      setAttribute() {},
+      addEventListener() {},
+      querySelector() { return { addEventListener() {}, focus() {} }; },
+    });
+    const doc = {
+      body: {
+        appendChild: (n) => { bodyChildren.push(n); },
+        removeChild: (n) => { const i = bodyChildren.indexOf(n); if (i >= 0) bodyChildren.splice(i, 1); },
+      },
+      createElement: makeEl,
+      head: { appendChild() {} },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const liveJournal = {
+      version: 1,
+      tripName: 'LIVE trip',
+      tripDesc: '',
+      tripPhotoUrl: '',
+      activeDay: 'D0',
+      days: { D0: {} },
+    };
+    const sb = buildSandbox({ localStorage: { td_active_trip_journal: JSON.stringify(liveJournal) } });
+    sb.document = doc;
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const owner = buildMockSlot();
+    const other = buildMockSlot();
+    t.assert(sb.window.journalOpenEditModal(owner, {}) === true, 'the modal opens for the owner surface');
+    t.assert(bodyChildren.length === 1, 'modal mounted on <body>');
+
+    sb.window.unmountJournalFull(other);
+    t.assert(bodyChildren.length === 1, 'an unrelated surface\'s unmount leaves the modal open');
+
+    sb.window.unmountJournalFull(owner);
+    t.assert(bodyChildren.length === 0, 'the owner\'s unmount closes its modal (no orphaned body node)');
   });
 
   const success = tester.report();

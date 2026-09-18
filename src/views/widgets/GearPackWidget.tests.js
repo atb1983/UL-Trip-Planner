@@ -3392,6 +3392,63 @@ async function runTests() {
       'close: modal variant class removed');
   });
 
+  await tester.group('open dialog survives a re-render (no duplicate steals the close path)', (t) => {
+    // Every pack mutation re-mounts the widget, and so does a
+    // td:hydration-changed announcement. A re-render while the drawer is OPEN
+    // (teleported to <body>) recreates its markup as a hidden duplicate in the
+    // card — tracking the duplicate left the VISIBLE dialog stuck on <body>
+    // with a dead ✕ (its close hid the invisible copy instead).
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([{ name: 'Down jacket', category: 'Clothing', weight: 280 }]),
+      },
+    });
+    const bodyEl = {
+      _kids: [],
+      appendChild(el) { el.parentNode = bodyEl; this._kids.push(el); },
+      removeChild(el) {
+        const i = this._kids.indexOf(el);
+        if (i !== -1) this._kids.splice(i, 1);
+        el.parentNode = null;
+      },
+    };
+    sb.sandbox.document.body = bodyEl;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay } = buildSwapOverlayMock();
+    // DOM-faithful move semantics: appending the dialog into the card takes it
+    // OUT of <body> (a real appendChild moves the node).
+    slot.appendChild = function (el) {
+      if (el.parentNode && typeof el.parentNode.removeChild === 'function') el.parentNode.removeChild(el);
+      el.parentNode = slot;
+    };
+    overlay.parentNode = slot;
+    overlay.classList = {
+      _has: [],
+      add(c) { if (this._has.indexOf(c) === -1) this._has.push(c); },
+      remove(c) { const i = this._has.indexOf(c); if (i !== -1) this._has.splice(i, 1); },
+    };
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    slot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-swap]' ? { getAttribute: () => 'Puffy Jacket' } : null) },
+    });
+    t.assert(overlay.parentNode === bodyEl, 'precondition: the drawer is open on <body>');
+
+    // Re-render happens (a fresh hidden copy of the markup lands in the card).
+    sb.emitDoc('td:hydration-changed', { result: { totalWater: 3.6 } });
+    const duplicate = { hidden: true, parentNode: slot, classList: { add() {}, remove() {} } };
+    slot._els['.gp-swap-overlay'] = duplicate;
+
+    // The user closes the VISIBLE dialog.
+    overlay.fire('click', { target: { closest: (sel) => (sel === '[data-gp-swap-close]' ? { getAttribute: () => null } : null) } });
+    t.assert(overlay.hidden === true, 'the OPEN dialog closes (its ✕ is not wired to the card duplicate)');
+    t.assert(overlay.parentNode === slot, 'and returns into the card it came from');
+    t.assert(duplicate.hidden === true, 'the card duplicate is left hidden');
+    t.assert(bodyEl._kids.indexOf(overlay) === -1, 'no dialog copy is left behind on <body>');
+  });
+
   await tester.group('Gear Picker: "Add new gear item" opens the closet create dialog, drawer refreshes on save', (t) => {
     // The empty-state ➕ button was dead markup — it must open the GEAR
     // CLOSET create dialog prefilled with the swapped item's category, keep
@@ -6080,6 +6137,201 @@ async function runTests() {
     const after = slot._innerHTML;
     t.assert(after.indexOf('data-gp-item="Water Carry 3.6L"') !== -1 && after !== before,
       'hydration-changed re-derives rows from the announced scenario');
+  });
+
+  // ── Session isolation: one pack surface can be mounted in several places at
+  // once (the Active Trip canvas card, the AT tool panel's checklist, the Edit
+  // Pack modal's canvas), so every per-mount fact must hang off its own mount.
+  // Module singletons for them meant the LAST mount silently became "the" pack.
+  await tester.group('live mounts: every mounted pack follows the plan, a torn-down one never does', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slotA = buildMockSlot();
+    const slotB = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slotA);
+    sb.sandbox.window.mountGearPackWidget(slotB, { showConfirm: true });
+
+    // A planner announcement reaches EVERY live surface, not just the last one.
+    sb.emitDoc('td:hydration-changed', { result: { totalWater: 3.6 } });
+    t.assert(slotA._innerHTML.indexOf('data-gp-item="Water Carry 3.6L"') !== -1
+      && slotB._innerHTML.indexOf('data-gp-item="Water Carry 3.6L"') !== -1,
+      'both mounted surfaces follow the announced plan');
+
+    // …and so does the hover highlight.
+    sb.emitDoc('td:hydration-hover', { active: true });
+    t.assert(slotA._derivedRows.length > 0
+      && slotA._derivedRows.every((r) => r.classList.contains('gp-hyd-sync'))
+      && slotB._derivedRows.length > 0
+      && slotB._derivedRows.every((r) => r.classList.contains('gp-hyd-sync')),
+      'hover highlights the derived rows on every mounted surface');
+
+    // A torn-down surface is dropped: a later announcement must not re-mount it.
+    sb.sandbox.window.unmountGearPackWidget(slotB);
+    t.assert(slotB._innerHTML === '', 'precondition: unmount cleared slot B');
+    sb.emitDoc('td:hydration-changed', { result: { totalWater: 2.2 } });
+    t.assert(slotB._innerHTML === '',
+      'a hydration announcement never re-mounts an unmounted surface');
+    t.assert(slotA._innerHTML.indexOf('data-gp-item="Water Carry 2.2L"') !== -1,
+      'the surface that is still mounted keeps following the plan');
+  });
+
+  await tester.group('announced plan is scoped to the trip it was computed for', (t) => {
+    const draft6h = JSON.stringify({ origin: 'Sierra', activity: 'hike', duration: 6 });
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': draft6h } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // The planner announces a plan for THIS trip (its tuned total).
+    sb.emitDoc('td:hydration-changed', { result: { totalWater: 9.9 } });
+    t.assert(slot._innerHTML.indexOf('data-gp-item="Water Carry 9.9L"') !== -1,
+      'precondition: the announced plan drives the AUTO rows');
+
+    // The user finishes that trip and builds a DIFFERENT one. Module state
+    // survives the Active Trip teardown (the td_* keys do not), so an unscoped
+    // cache would feed the new trip the previous trip's plan.
+    sb.storage['td_shell_designer_draft'] = JSON.stringify({ origin: 'Sierra', activity: 'hike', duration: 2 });
+    const slot2 = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('Water Carry 9.9L') === -1,
+      'a new trip does NOT inherit the previous trip\'s announced plan');
+    t.assert(/data-gp-item="Water Carry \d/.test(slot2._innerHTML),
+      'the new trip derives its own Water Carry row from the live draft');
+  });
+
+  await tester.group('weight picker: confirm re-renders the surface it was opened on', (t) => {
+    const sb = buildSandbox({});
+    const pickers = [];
+    sb.sandbox.window.globalInitTripWeightPicker = function (prefix, handlers) {
+      pickers.push({ prefix: prefix, handlers: handlers });
+      return { destroy() {}, setValue() {} };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const dash = buildMockSlot();
+    const at = buildMockSlot();
+    dash.id = 'slot-gearpack-dash';
+    at.id = 'slot-gearpack-at';
+    sb.sandbox.window.mountGearPackWidget(dash, { showConfirm: false });
+    // The confirm-carrying surface mounts LAST, so a module-level "last mount
+    // props" would hand the edited card the OTHER surface's shape.
+    sb.sandbox.window.mountGearPackWidget(at, { showConfirm: true });
+    t.assert(at._innerHTML.indexOf('gp-confirm-btn') !== -1, 'precondition: the AT pack carries the confirm gate');
+    t.assert(dash._innerHTML.indexOf('gp-confirm-btn') === -1, 'precondition: the dashboard card has no gate');
+
+    dash._els['[data-gp-weight-overlay]'] = {
+      hidden: true,
+      querySelector(sel) {
+        if (sel === '[data-gp-weight-num]' || sel === '[data-gp-weight-val]') return { value: '', textContent: '' };
+        return null;
+      },
+    };
+    dash._card.fire('click', {
+      stopPropagation() {},
+      target: {
+        closest(sel) {
+          if (sel !== '.gp-weight') return null;
+          return {
+            getAttribute(a) {
+              if (a === 'data-gp-wt-name') return 'Puffy Jacket';
+              if (a === 'data-gp-wt') return '450';
+              return null;
+            },
+          };
+        },
+      },
+    });
+    t.assert(pickers.length === 1, 'the canonical picker opened for the dashboard card');
+    pickers[0].handlers.onConfirm(300);
+
+    const ovrs = JSON.parse(sb.storage['td_gear_pack_weight_overrides'] || '{}');
+    t.assert(ovrs['Puffy Jacket'] === 300, 'the override is persisted');
+    t.assert(dash._innerHTML.indexOf('Puffy Jacket') !== -1, 'the edited surface re-rendered');
+    t.assert(dash._innerHTML.indexOf('gp-confirm-btn') === -1,
+      'the edited surface kept ITS props (no other surface\'s confirm gate leaked in)');
+    t.assert(at._innerHTML.indexOf('gp-confirm-btn') !== -1,
+      'the other mounted surface is untouched');
+  });
+
+  await tester.group('Edit Pack modal belongs to the surface that opened it', (t) => {
+    // The modal is page-level (one at a time) but its teardown re-mounts its
+    // SOURCE slot, so only that slot may close it: the AT tool panel's modal
+    // must survive the AT canvas card (a different slot) unmounting.
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const owner = buildMockSlot();
+    const other = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(owner);
+    sb.sandbox.window.mountGearPackWidget(other);
+
+    // The modal node is the .gp-em element teleported to <body> (the modal's
+    // own main canvas may add a body-level mobile bar beside it).
+    const modalNodes = () => md.bodyChildren.filter((n) => n && n.className === 'gp-em');
+    t.assert(sb.sandbox.window.gearPackOpenEditModal(owner, {}) === true, 'the modal opens from the owner surface');
+    t.assert(modalNodes().length === 1, 'modal mounted on <body>');
+
+    sb.sandbox.window.unmountGearPackWidget(other);
+    t.assert(modalNodes().length === 1, 'another surface\'s unmount leaves the modal open');
+    t.assert(md.getKeydownHandler() !== null, 'its document Escape listener is still bound');
+
+    sb.sandbox.window.unmountGearPackWidget(owner);
+    t.assert(modalNodes().length === 0, 'the owner\'s unmount closes its modal (no orphaned body node)');
+    t.assert(md.getKeydownHandler() === null, 'and releases the document Escape listener');
+  });
+
+  await tester.group('teleported dialog survives another surface\'s unmount', (t) => {
+    // Same ownership rule for the swap / summary / drift dialogs: while open
+    // they live on <body>, and only the surface that owns them may detach them.
+    const sb = buildSandbox({});
+    const bodyEl = {
+      _kids: [],
+      appendChild(el) { el.parentNode = bodyEl; this._kids.push(el); },
+      removeChild(el) {
+        const i = this._kids.indexOf(el);
+        if (i !== -1) this._kids.splice(i, 1);
+        el.parentNode = null;
+      },
+    };
+    sb.sandbox.document.body = bodyEl;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const ownerSlot = buildMockSlot();
+    const otherSlot = buildMockSlot();
+    const driftBody = { _innerHTML: '' };
+    Object.defineProperty(driftBody, 'innerHTML', {
+      get: function () { return this._innerHTML; },
+      set: function (v) { this._innerHTML = String(v); },
+    });
+    const driftOv = {
+      hidden: true,
+      parentNode: ownerSlot,
+      classList: {
+        _has: [],
+        add(c) { if (this._has.indexOf(c) === -1) this._has.push(c); },
+        remove(c) { const i = this._has.indexOf(c); if (i !== -1) this._has.splice(i, 1); },
+      },
+      removeAttribute() {},
+      setAttribute() {},
+      querySelector: (sel) => (sel === '[data-gp-drift-body]' ? driftBody : null),
+    };
+    ownerSlot._els['.gp-drift-overlay'] = driftOv;
+    ownerSlot._els['[data-gp-drift-body]'] = driftBody;
+    sb.sandbox.window.mountGearPackWidget(ownerSlot);
+    sb.sandbox.window.mountGearPackWidget(otherSlot);
+
+    ownerSlot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-review-drift]' ? { getAttribute: () => null } : null) },
+    });
+    t.assert(driftOv.parentNode === bodyEl, 'precondition: the open dialog is teleported to <body>');
+
+    sb.sandbox.window.unmountGearPackWidget(otherSlot);
+    t.assert(driftOv.parentNode === bodyEl && bodyEl._kids.indexOf(driftOv) !== -1,
+      'another surface\'s unmount leaves the open dialog alone');
+
+    sb.sandbox.window.unmountGearPackWidget(ownerSlot);
+    t.assert(bodyEl._kids.indexOf(driftOv) === -1,
+      'the owning surface\'s unmount detaches its dialog');
   });
 
   await tester.group('Edit Pack modal foot: ONE Update Pack action — no second confirm gate', (t) => {

@@ -36,41 +36,129 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
   'use strict';
 
-  // Derived AUTO hydration rows (Water/Food/Electrolytes) — injected at mount
-  // from the shared HydrationScenario service and NEVER persisted to the
-  // checklist (the toggle / pack-all / worn handlers skip _derivedHydration
-  // names). Reset on every mount from the live scenario.
-  var _derivedHydrationNames = {};
+  // ── Live mounts — per SLOT, never per module ────────────────────────
+  //
+  // More than one Gear Pack surface can be mounted at once (the dashboard
+  // "Gear Pack" card and the Active Trip inspector's pack are both real
+  // slots), so module singletons for per-mount facts meant the LAST mount
+  // silently became "the" pack: an action on one surface re-rendered it with
+  // the other's props, a hydration announcement refreshed only one of them,
+  // and a slot stayed registered after unmount. Every per-mount fact now
+  // hangs off its own entry:
+  //
+  //   { slot, props, filter }
+  //
+  // `props` is refreshed on every mount (same slot, possibly different
+  // props); `filter` is the category tab the user last chose and deliberately
+  // SURVIVES a re-mount of the same slot — a pack mutation re-mounts the
+  // widget, and resetting the tab on every check would throw the user back to
+  // "all". Entries are dropped on unmount, so a torn-down surface is never a
+  // target again.
+  var _gpMounts = [];
+  function _gpMountEntry(slotEl, create) {
+    if (!slotEl) return null;
+    for (var i = 0; i < _gpMounts.length; i++) {
+      if (_gpMounts[i].slot === slotEl) return _gpMounts[i];
+    }
+    if (!create) return null;
+    var entry = { slot: slotEl, props: {}, filter: 'all' };
+    _gpMounts.push(entry);
+    return entry;
+  }
+  function _gpDropMount(slotEl) {
+    for (var i = _gpMounts.length - 1; i >= 0; i--) {
+      if (!slotEl || _gpMounts[i].slot === slotEl) _gpMounts.splice(i, 1);
+    }
+  }
+  /**
+   * Is a teleported dialog (swap / summary / drift) owned by the slot being
+   * unmounted? Ownership is the dialog's ORIGINAL parent — a node inside the
+   * card that opened it — so another mounted surface's open dialog is left
+   * alone. An unrecorded or already-detached home counts as owned: it is an
+   * orphan of a previous render (the card wipe removed its parent) that nothing
+   * can restore, so it must not outlive the unmount.
+   */
+  function _gpOverlayOwnedBy(home, slotEl) {
+    if (!home || !slotEl) return true;
+    try { if (home.isConnected === false) return true; } catch (_) { /* non-DOM node */ }
+    if (home === slotEl) return true;
+    try { if (typeof slotEl.contains === 'function') return slotEl.contains(home); } catch (_) { /* best-effort */ }
+    return false;
+  }
+
+  /** The mounts that are still in the document (a detached entry is dropped). */
+  function _gpLiveMounts() {
+    var live = [];
+    for (var i = _gpMounts.length - 1; i >= 0; i--) {
+      var entry = _gpMounts[i];
+      var attached = true;
+      try {
+        if (typeof document !== 'undefined' && document.body && typeof document.body.contains === 'function') {
+          attached = document.body.contains(entry.slot);
+        }
+      } catch (_) { attached = true; }
+      if (attached) live.push(entry);
+      else _gpMounts.splice(i, 1);
+    }
+    return live;
+  }
 
   // Hydration sync bridge — the pack listens for the planner's canonical
   // scenario announcements (td:hydration-changed → re-derive the AUTO rows)
   // and the side card's hover (td:hydration-hover → highlight the rows).
-  // Bound once per load (like _gpDetailDocWired); the current slot/props are
-  // refreshed on every mount so the handlers always target the live pack.
+  // Bound once per load (like _gpDetailDocWired); the handlers fan out to
+  // EVERY live mount, so two pack surfaces never disagree about the plan.
   var _gpHydDocWired = false;
-  var _gpHydSlot = null;
-  var _gpHydProps = null;
-  // The planner's latest announced result — the planner keeps its scenario
-  // in memory (it does NOT write back to the trip draft), so the pack must
-  // derive its rows from this announcement, not from re-reading the draft.
+  // The planner's latest announced result — the planner keeps its scenario in
+  // memory (it does NOT write back to the trip draft), so the pack must
+  // derive its rows from this announcement rather than re-reading the draft.
+  // It is remembered TOGETHER WITH the trip scenario it was computed from:
+  // module state survives a trip change (unlike the td_gear_* keys the Active
+  // Trip teardown clears), so an unscoped cache would feed a NEW trip the plan
+  // of the previous one — the exact "a closed session leaks into the next
+  // preview" failure. A signature mismatch means "different trip": fall back
+  // to the live scenario.
   var _gpHydLastResult = null;
-  function _gpHydOnChange(e) {
-    if (e && e.detail && e.detail.result) _gpHydLastResult = e.detail.result;
-    var slot = _gpHydSlot;
-    if (!slot) return;
+  var _gpHydResultSig = null;
+  function _gpHydScenarioSig(scen) {
     try {
-      if (typeof document !== 'undefined' && document.body && typeof document.body.contains === 'function' && !document.body.contains(slot)) return;
-    } catch (_) {}
-    try { mountGearPackWidget(slot, _gpHydProps || {}); } catch (_) {}
+      return JSON.stringify(scen || readTripDraftScenario());
+    } catch (_) { return null; }
+  }
+  function _gpHydOnChange(e) {
+    if (e && e.detail && e.detail.result) {
+      _gpHydLastResult = e.detail.result;
+      _gpHydResultSig = _gpHydScenarioSig();
+    }
+    var live = _gpLiveMounts();
+    for (var i = 0; i < live.length; i++) {
+      try { mountGearPackWidget(live[i].slot, live[i].props || {}); } catch (_) { /* best-effort */ }
+    }
   }
   function _gpHydOnHover(e) {
-    var slot = _gpHydSlot;
-    if (!slot || !slot.querySelectorAll) return;
-    var rows = slot.querySelectorAll('[data-gp-derived-hydration]');
     var on = !!(e && e.detail && e.detail.active);
-    for (var i = 0; i < rows.length; i++) {
-      try { rows[i].classList.toggle('gp-hyd-sync', on); } catch (_) {}
+    var live = _gpLiveMounts();
+    for (var i = 0; i < live.length; i++) {
+      var slot = live[i].slot;
+      if (!slot || !slot.querySelectorAll) continue;
+      var rows = slot.querySelectorAll('[data-gp-derived-hydration]');
+      for (var r = 0; r < rows.length; r++) {
+        try { rows[r].classList.toggle('gp-hyd-sync', on); } catch (_) {}
+      }
     }
+  }
+
+  /**
+   * The hydration scenario result the AUTO rows derive from: the planner's
+   * announced result while the trip scenario it was computed from is still the
+   * current one, else a live calculation from the trip draft. One read per
+   * render (the scenario is parsed once).
+   */
+  function _gpHydResult() {
+    var scen = readTripDraftScenario();
+    var sig = _gpHydScenarioSig(scen);
+    if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig) return _gpHydLastResult;
+    return calculateScenario(scen);
   }
 
   // i18n lookup for widget strings (inline flat-key dict, EN/ES — AGENTS.md
@@ -96,8 +184,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // reloads; same namespace pattern as the other td_gear_* keys.
   var _gpWxBannerCollapsed = true;
   var GP_WX_BANNER_FOLD_KEY = 'td_gear_wx_banner_fold';
-  var _activeCategoryFilter = 'all';
-  var _closetSyncPrompted = {}; // one-time-per-item-per-session guard
+  // One-time-per-item prompt guard for the "update the closet weight too?"
+  // offer. Module-level ON PURPOSE: it suppresses a repeat prompt for an item
+  // the user already answered in this page session (per-mount would re-ask on
+  // every pack mutation, which re-mounts the widget).
+  var _closetSyncPrompted = {};
   // Detail-popover hover state (user: hovering .gp-info shows the SAME
   // popover as the ⋯ button — Gear Optimizer cell-hover parity). Hover-open
   // popovers auto-close 180ms after the pointer leaves both the row and the
@@ -215,6 +306,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   var _gpDriftOvHome = null; // original parent (the card) — restore target on close
   var _gpEditModalEl = null; // live full-screen Edit Pack modal ref (mounted on <body>)
   var _gpEditModalMainEl = null; // the modal's main canvas (checklist slot) — cleanup target
+  // The surface that OPENED the modal. The modal is page-level (one at a time),
+  // but its teardown re-mounts its source slot, so closing must be driven by
+  // that slot: an unrelated surface unmounting (the AT canvas card while the AT
+  // tool panel's modal is open) must not tear down + re-mount someone else's
+  // modal/host. Mirrors _mobileBarOwner / _weightPickerSlot.
+  var _gpEditModalOwner = null;
   // Gear Picker (V3 mockup parity) state — reset on every open.
   var _gpQuery = '';
   var _gpChipSub = true;
@@ -842,6 +939,26 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     _refreshSideWidgets();
   }
 
+  /**
+   * Resolve a dialog between the markup the CURRENT render just created (in the
+   * card) and the node the module is tracking.
+   *
+   * While a dialog is OPEN it has been teleported to <body>; a re-render (every
+   * pack mutation re-mounts the widget, and so does a td:hydration-changed
+   * announcement) mints a fresh HIDDEN duplicate of its markup in the card. The
+   * OPEN node is the live one: tracking the duplicate made the close path hide
+   * the invisible copy and restore it, leaving the visible dialog stuck on
+   * <body> with a dead ✕. A CLOSED (or detached) tracked dialog yields to the
+   * fresh card markup, so a re-rendered card never serves a stale dialog.
+   *
+   * Note the OPEN branch keeps the tracked node AND its captured `…Home`: the
+   * home is the card the dialog must return to, not the `<body>` it currently
+   * sits in.
+   */
+  function _overlayStillOpen(tracked, inCard) {
+    return !!(tracked && tracked !== inCard && tracked.isConnected !== false && tracked.hidden !== true);
+  }
+
   function _findDriftOverlay(slotEl) {
     // Card first (closed state / fresh re-renders), body fallback (open state
     // after teleport). Refreshes _gpDriftOv so a re-rendered card never
@@ -849,6 +966,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     try {
       var inCard = slotEl.querySelector ? slotEl.querySelector('.gp-drift-overlay') : null;
       if (inCard) {
+        if (_overlayStillOpen(_gpDriftOv, inCard)) return _gpDriftOv;
         _gpDriftOv = inCard;
         _gpDriftOvHome = inCard.parentNode || null;
         return inCard;
@@ -866,6 +984,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     try {
       var inCard = slotEl.querySelector ? slotEl.querySelector('.gp-summary-overlay') : null;
       if (inCard) {
+        if (_overlayStillOpen(_gpSummaryOv, inCard)) return _gpSummaryOv;
         _gpSummaryOv = inCard;
         _gpSummaryOvHome = inCard.parentNode || null;
         return inCard;
@@ -883,6 +1002,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     try {
       var inCard = slotEl.querySelector ? slotEl.querySelector('.gp-swap-overlay') : null;
       if (inCard) {
+        if (_overlayStillOpen(_gpSwapOv, inCard)) return _gpSwapOv;
         _gpSwapOv = inCard;
         _gpSwapOvHome = inCard.parentNode || null;
         return inCard;
@@ -1267,10 +1387,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   var _weightActiveName = null;
   var _weightTriggerEl = null;
   var _weightPickerApi = null;
-  var _lastMountProps = {};
-  // Current missing recommendations — set each mount so the checkbox toggle
-  // handler can look up layer/typical-weight for ghost packs.
-  var _currentMissing = [];
+  // Which SURFACE owns the open picker (one modal at a time, but the module
+  // ref must not be released by an unrelated slot unmounting).
+  var _weightPickerSlot = null;
 
   // The picker's DOM ids come from a prefix baked into the HTML at mount
   // time and reused at open/close, so every widget instance (AT slot +
@@ -1336,10 +1455,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
      }
   }
 
-  function _openWeightPicker(slotEl, name, grams) {
+  function _openWeightPicker(slotEl, props, name, grams) {
     var ov = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
     if (!ov) return;
     _weightActiveName = name;
+    _weightPickerSlot = slotEl;
     try { _weightTriggerEl = document.activeElement || null; } catch (_) { _weightTriggerEl = null; }
     _setWeightPopoverValue(slotEl, grams);
     ov.hidden = false;
@@ -1362,7 +1482,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
             // Shared commit: persist the override, close, re-render, then
             // offer the one-time "Update closet too?" sync (user review:
             // weight overrides silently diverge from the closet).
-            _commitWeightOverride(slotEl, _lastMountProps, _weightActiveName, Math.max(0, Math.round(g) || 0));
+            // The props of THIS slot's mount — a module-level "last mount props"
+            // here re-rendered the edited surface with the OTHER pack surface's
+            // props when both were mounted (the dashboard card + the AT pack).
+            _commitWeightOverride(slotEl, props, _weightActiveName, Math.max(0, Math.round(g) || 0));
           }
         }, { initial: Math.max(0, Math.round(grams) || 0), unitSystem: 'g', doc: ov.ownerDocument || document });
         var range = ov.querySelector ? ov.querySelector('#' + prefix + '-root .twt-slider') : null;
@@ -1381,6 +1504,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       try { _weightPickerApi.destroy(); } catch (_) {}
     }
     _weightPickerApi = null;
+    _weightPickerSlot = null;
     _weightActiveName = null;
     if (_weightTriggerEl && _weightTriggerEl.focus) { try { _weightTriggerEl.focus(); } catch (_) {} }
     _weightTriggerEl = null;
@@ -1744,6 +1868,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
   function _closeEditPackModal(slotEl, props, restoreFocus) {
     if (!_gpEditModalEl) return;
+    _gpEditModalOwner = null;
     // Clean up the modal checklist's body-level mobile bar before the modal
     // is removed (it belongs to the modal main canvas).
     if (_gpEditModalMainEl) {
@@ -1810,6 +1935,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '</footer>';
     try { document.body.appendChild(ov); } catch (_) { return; }
     _gpEditModalEl = ov;
+    _gpEditModalOwner = slotEl || null;
     _gpEditModalMode = 'edit';
 
     var mainEl = ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
@@ -2046,7 +2172,21 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
-    _lastMountProps = props;
+    // This slot's live mount record: its props (so the weight picker's confirm
+    // re-renders THIS surface, never another)', and the category tab the user
+    // chose last (kept across the re-mount every pack mutation triggers).
+    var _mount = _gpMountEntry(slotEl, true);
+    if (_mount) _mount.props = props;
+    var _slotFilter = _mount ? _mount.filter : 'all';
+    // Current missing recommendations — per MOUNT so the checkbox toggle
+    // handler resolves a ghost's closet match from the surface it was clicked
+    // on, never from whichever pack mounted last.
+    var _currentMissing = [];
+    // Derived AUTO hydration rows (Water/Food/Electrolytes) — injected at mount
+    // from the shared HydrationScenario service and NEVER persisted to the
+    // checklist (the toggle / pack-all / worn handlers skip _derivedHydration
+    // names). Rebuilt on every render, per mount.
+    var _derivedHydrationNames = {};
     // Quick-add context pill: when the search opens from an empty-sub chip or
     // a group ✚, a clearable pill carries the destination category (+ sub for
     // chips). It FILTERS the results to that category (the typed term narrows
@@ -2236,7 +2376,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // state is the USER's choice like every other row — nothing auto-packs.
     _derivedHydrationNames = {};
     try {
-      var _hydRows = deriveHydrationRows(_gpHydLastResult || calculateScenario(readTripDraftScenario()));
+      // Rows are user-facing copy, so the SAME flat-key resolver every other
+      // pack string uses is passed in (they used to render English-only).
+      var _hydRows = deriveHydrationRows(_gpHydResult(), _tGp);
       for (var hri = 0; hri < _hydRows.length; hri++) {
         var hr = _hydRows[hri];
         hr._name = hr.name;
@@ -2389,10 +2531,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     body += _buildBackpackAdvisory(filtered, packed);
 
     // Filter Tabs
-    body += _buildFilterBar(categorized, allItems, _activeCategoryFilter);
+    body += _buildFilterBar(categorized, allItems, _slotFilter);
 
     // Gear items
-    body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual', _activeCategoryFilter);
+    body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual', _slotFilter);
 
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
@@ -2632,7 +2774,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         if (e.stopPropagation) e.stopPropagation();
         var wtName = wtEl.getAttribute ? wtEl.getAttribute('data-gp-wt-name') : '';
         var wtGrams = Number((wtEl.getAttribute && wtEl.getAttribute('data-gp-wt')) || 0);
-        if (wtName) _openWeightPicker(slotEl, wtName, wtGrams);
+        if (wtName) _openWeightPicker(slotEl, props, wtName, wtGrams);
         return;
       }
 
@@ -2738,7 +2880,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var catTab = e.target.closest('[data-gp-filter-cat]');
       if (catTab) {
         var targetCat = catTab.getAttribute('data-gp-filter-cat') || 'all';
-        _activeCategoryFilter = targetCat;
+        if (_mount) _mount.filter = targetCat;
         var allTabs = slotEl.querySelectorAll ? slotEl.querySelectorAll('.cat-tab') : [];
         for (var ti = 0; ti < allTabs.length; ti++) {
           if (allTabs[ti].getAttribute('data-gp-filter-cat') === targetCat) allTabs[ti].classList.add('active');
@@ -3772,10 +3914,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       _gpDetailDocWired = true;
       document.addEventListener('mouseout', _gpDetailDocMouseout);
     }
-    // Hydration sync bridge — refresh the current slot/props for the
-    // once-bound document listeners, and bind them on first mount.
-    _gpHydSlot = slotEl;
-    _gpHydProps = props;
+    // Hydration sync bridge — the once-bound document listeners fan out to
+    // every live mount (registered above), and are bound on first mount.
     if (typeof document !== 'undefined' && document.addEventListener && !_gpHydDocWired) {
       _gpHydDocWired = true;
       document.addEventListener('td:hydration-changed', _gpHydOnChange);
@@ -3961,31 +4101,61 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   }
 
   function unmountGearPackWidget(slotEl) {
-    // If the Edit Pack modal is open (teleported to <body> with a document
-    // keydown Escape listener), close it FIRST — _closeEditPackModal removes
-    // the body node AND removes the keydown listener, so unmounting mid-edit
-    // can never leak a global listener or an orphaned modal.
-    if (_gpEditModalEl) {
+    // Drop this slot's live-mount record FIRST: a later td:hydration-changed
+    // must not re-mount a torn-down surface (the contract
+    // HydrationTrackerWidget's unmount already follows), and an entry left
+    // behind keeps the detached slot + its props alive.
+    _gpDropMount(slotEl);
+    // The inline weight picker is a shared modal destroyed again on the next
+    // mount — too late: its instance and trigger element would outlive the
+    // card. Release it only when THIS slot owns it (another surface may have
+    // the modal open).
+    if (_weightPickerSlot === slotEl) {
+      if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') {
+        try { _weightPickerApi.destroy(); } catch (_) { /* best-effort */ }
+      }
+      _weightPickerApi = null;
+      _weightPickerSlot = null;
+      _weightActiveName = null;
+      _weightTriggerEl = null;
+    }
+    // If THIS surface's Edit Pack modal is open (teleported to <body> with a
+    // document keydown Escape listener), close it FIRST — _closeEditPackModal
+    // removes the body node AND removes the keydown listener, so unmounting
+    // mid-edit can never leak a global listener or an orphaned modal. Only the
+    // owner closes it: another surface may have the modal open (the AT tool
+    // panel's modal while the AT canvas card unmounts), and closing that one
+    // would re-mount a slot this unmount is tearing down.
+    if (_gpEditModalEl && _gpEditModalOwner === slotEl) {
       try { _closeEditPackModal(slotEl, null, null); } catch (_) { /* best-effort */ }
     }
     if (slotEl) slotEl.innerHTML = '';
-    // If the swap dialog is open (teleported to <body>), the card wipe above
-    // can't reach it — detach it explicitly so no orphaned modal survives.
-    if (_gpSwapOv && _gpSwapOv.parentNode) {
-      try { _gpSwapOv.parentNode.removeChild(_gpSwapOv); } catch (_) {}
+    // If a dialog is open (teleported to <body>), the card wipe above can't
+    // reach it — detach it explicitly so no orphaned modal survives. Ownership
+    // is per surface: another mounted pack (the AT tool panel beside this AT
+    // canvas card) may have the dialog open, and destroying it would close a
+    // session this unmount has no business touching.
+    if (_gpOverlayOwnedBy(_gpSwapOvHome, slotEl)) {
+      if (_gpSwapOv && _gpSwapOv.parentNode) {
+        try { _gpSwapOv.parentNode.removeChild(_gpSwapOv); } catch (_) {}
+      }
+      _gpSwapOv = null;
+      _gpSwapOvHome = null;
     }
-    _gpSwapOv = null;
-    _gpSwapOvHome = null;
-    if (_gpSummaryOv && _gpSummaryOv.parentNode) {
-      try { _gpSummaryOv.parentNode.removeChild(_gpSummaryOv); } catch (_) {}
+    if (_gpOverlayOwnedBy(_gpSummaryOvHome, slotEl)) {
+      if (_gpSummaryOv && _gpSummaryOv.parentNode) {
+        try { _gpSummaryOv.parentNode.removeChild(_gpSummaryOv); } catch (_) {}
+      }
+      _gpSummaryOv = null;
+      _gpSummaryOvHome = null;
     }
-    _gpSummaryOv = null;
-    _gpSummaryOvHome = null;
-    if (_gpDriftOv && _gpDriftOv.parentNode) {
-      try { _gpDriftOv.parentNode.removeChild(_gpDriftOv); } catch (_) {}
+    if (_gpOverlayOwnedBy(_gpDriftOvHome, slotEl)) {
+      if (_gpDriftOv && _gpDriftOv.parentNode) {
+        try { _gpDriftOv.parentNode.removeChild(_gpDriftOv); } catch (_) {}
+      }
+      _gpDriftOv = null;
+      _gpDriftOvHome = null;
     }
-    _gpDriftOv = null;
-    _gpDriftOvHome = null;
     _removeMobileBar(slotEl);
   }
 

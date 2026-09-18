@@ -401,3 +401,51 @@ one shared all-days serializer in `JournalService` (the module both surfaces
 already resolve through `window.JournalService`), hazards included, day headings
 humanized the way `_dayLabel` already does it — but it was not started in this
 pass, so nothing about the export behaviour has changed.
+
+---
+
+## 14. J11 (2026-09-18) — an archived trip could write into the live journal
+
+Found by the cross-surface session-isolation audit
+(`docs/widget-session-isolation-audit-2026-09.md`), which asked the map audit's
+question of the non-map previews: *can one surface's closed session leak into
+another's preview?*
+
+`state` is always `_readState()` — the **live** `td_active_trip_journal` — so
+every historical (Trip Details) path that touched `state` was touching the
+current trip's journal. Two of them did:
+
+1. **Day pills.** `_mountJournalFullSummary`'s day-pill handler ran
+   `state.activeDay = target; _saveState(state)` **unconditionally**, including
+   for an archived trip. Tapping through a finished trip's days therefore
+   rewrote `activeDay` on the live journal, which then opened on a day the user
+   chose while looking at a closed one. Guarded with `if (!isHistorical)`, and
+   the same guard was added to the compact summary's day chips.
+2. **The compact summary ignored `props.trip`.** `_mountJournalSummaryWidget`
+   rendered the live journal's `tripName`, notes, moments, rating and day keys
+   for whatever trip the caller passed, while `_mountJournalFullSummary` already
+   merged `trip.days[activeDay]` over the live day and preferred the trip's own
+   day keys. Two renderers, one input, different answers — and the compact one
+   still offered an ✏️ Edit whose handler writes to the live journal. It now
+   applies the companion's rule (trip days win, trip name, no Edit for an
+   archived trip).
+
+**Also hardened:** `unmountJournalFull(anySlot)` closed the Edit Journal modal
+even when another surface had opened it — and that close re-mounts its SOURCE
+slot, so an unrelated unmount tore down an editing session and re-rendered a
+slot being cleared. The modal is now owner-scoped (`_jeModalOwner`), the same
+contract the gear pack adopted for its own page-level modal.
+
+**Not a problem, verified:** `readJournalState()` re-reads and migrates on every
+call and only hydrates the trip draft into a **pristine** journal (never
+persisting it), and the live key is cleared by the trip teardown
+(`DashboardView`'s reset list, AT finish) — so a *new* trip cannot inherit the
+previous journal through storage. The leaks above were the in-memory and
+same-session variants.
+
+**Pins:** `JournalFullWidget.tests.js` — *archived trip: day switching never
+writes the live journal* (with a live positive control) and *Edit Journal modal:
+only its opening surface may close it*; `JournalWidget.tests.js` — *summary
+card: an archived trip never inherits the live journal* (title, notes, day chips,
+no Edit, and the live journal untouched). Reverting either guard fails the
+group.

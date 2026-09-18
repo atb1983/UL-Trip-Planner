@@ -797,14 +797,47 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
 }
 
 function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, dayData) {
-  var tripName = state.tripName || (dict.widgetTitle || 'Trail Journal');
-  var tripPhoto = state.tripPhotoUrl || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80';
+  // ARCHIVED trip (props.trip — Trip Details opened from the history surfaces):
+  // `state` is the LIVE trip's journal, so a preview that ignores props.trip
+  // renders the current session's days under the requested trip's title. The
+  // full companion (_mountJournalFullSummary) already prefers the archived
+  // days; the same rule applies here — the trip's own day entry WINS and its
+  // day keys define the row. Day switching on an archived trip is view-only:
+  // it must not write the browsed day back into the live journal.
+  var trip = (props && (props.trip || props.tripObj)) || null;
+  var isHistorical = !!trip;
+  var tripDayKeys = null;
+  if (trip) {
+    if (trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
+      tripDayKeys = Object.keys(trip.days);
+    } else if (Array.isArray(trip.days) && trip.days.length) {
+      tripDayKeys = trip.days.map(function (_, di) { return 'D' + (di + 1); });
+    }
+    if (tripDayKeys && tripDayKeys.length && tripDayKeys.indexOf(activeDayKey) < 0) {
+      activeDayKey = tripDayKeys[0];
+    }
+    if (trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
+      var tDay = trip.days[activeDayKey];
+      if (tDay && typeof tDay === 'object') {
+        var merged = {};
+        var mk;
+        for (mk in dayData) { if (Object.prototype.hasOwnProperty.call(dayData, mk)) merged[mk] = dayData[mk]; }
+        var tk;
+        for (tk in tDay) { if (Object.prototype.hasOwnProperty.call(tDay, tk)) merged[tk] = tDay[tk]; }
+        dayData = merged;
+      }
+    }
+  }
+  var tripName = (trip && (trip.name || trip.title || trip.activity || trip.locationName))
+    || state.tripName || (dict.widgetTitle || 'Trail Journal');
+  var tripPhoto = (trip && (trip.photoUrl || trip.coverPhoto || trip.photo))
+    || state.tripPhotoUrl || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80';
   var ratingVal = Number(dayData.rating) || 0;
   var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
   var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
   var links = Array.isArray(dayData.links) ? dayData.links : [];
 
-  var dayKeys = Object.keys(state.days || {}).sort();
+  var dayKeys = (tripDayKeys && tripDayKeys.length) ? tripDayKeys : Object.keys(state.days || {}).sort();
   if (dayKeys.length === 0) dayKeys = ['D0', 'D1', 'D2'];
 
   var daysRowHtml = '<div class="jsc-days-row">';
@@ -835,7 +868,7 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
           '</div>' +
         '</div>' +
         '<div style="display:flex; align-items:center; gap:6px;">' +
-          '<button type="button" class="jsc-btn-edit" data-jsc-action="edit" title="Edit Log" style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:99px; padding:3px 9px; font-size:10.5px; font-weight:700; cursor:pointer;">✏️ Edit</button>' +
+          (isHistorical ? '' : '<button type="button" class="jsc-btn-edit" data-jsc-action="edit" title="Edit Log" style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:99px; padding:3px 9px; font-size:10.5px; font-weight:700; cursor:pointer;">✏️ Edit</button>') +
           '<div class="jsc-status-pill"><span>★</span><span>Summary</span></div>' +
         '</div>' +
       '</div>' +
@@ -905,8 +938,13 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
           if (e && e.stopPropagation) e.stopPropagation();
           var targetDay = btn.getAttribute('data-jsc-day');
           if (targetDay) {
-            state.activeDay = targetDay;
-            _saveState(state);
+            // Live journal: the chosen day is a user preference worth keeping.
+            // Archived trip: view-only — writing here would stamp the browsed
+            // archived day onto the CURRENT trip's journal.
+            if (!isHistorical) {
+              state.activeDay = targetDay;
+              _saveState(state);
+            }
             mountJournalWidget(slotEl, Object.assign({}, props, { activeDay: targetDay }));
           }
         });
