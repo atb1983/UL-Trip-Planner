@@ -132,36 +132,14 @@ function buildMockSlot() {
         classList: { add() {}, remove() {}, contains() { return false; } },
         getAttribute() { return null; },
         // Recorded so the role="img" aria-label contract is assertable.
-        setAttribute(k, v) { self._nodeAttrs[fp + '|' + k] = String(v); },
-        isConnected: true,
-        parentNode: { removeChild: function() {} },
-        _leaflet_map: null,
+        setAttribute(k, v) { self._nodeAttrs[fp + '|' + k] = String(v); },        isConnected: true,
+        parentNode: { removeChild: function () {} },
         remove: function() {},
       };
       return node;
     },
   };
   return slot;
-}
-
-/**
- * A Leaflet stub real enough to reach the marker + its divIcon, so the PIN
- * markup is assertable. The default sandbox stub is deliberately too bare:
- * it resolves to a bare function, `L.map` throws, and the widget's catch
- * swallows it — which is how the coordinate-initial pin shipped unobserved.
- */
-function fakeLeaflet() {
-  const calls = { markers: [], divIcons: [] };
-  const map = { addLayer() {}, fitBounds() {}, setView() {}, invalidateSize() {}, remove() {} };
-  return {
-    calls,
-    L: {
-      map: function() { return map; },
-      tileLayer: function() { return { addTo() { return this; } }; },
-      divIcon: function(o) { calls.divIcons.push(o); return { _icon: o }; },
-      marker: function(latlng, o) { calls.markers.push({ latlng, opts: o }); return { addTo() { return this; } }; }
-    }
-  };
 }
 
 function buildSandbox(opts) {
@@ -171,13 +149,14 @@ function buildSandbox(opts) {
   // Every localStorage write, so tests can assert that a mount does NOT touch
   // a key it must leave alone (the AT card and the home cache).
   const writes = {};
-  // Pass `opts.leaflet` (from fakeLeaflet().L) in tests that must reach the
-  // pin markup; the bare default is kept for everything else so the richer
-  // stub can't silently change those assertions.
+  // The preview SEAM, recorded. The widget draws through
+  // mapLeaflet.renderLocationPreview / destroyLocationPreview — it owns no
+  // L.map, no divIcon pin and no basemap call — so the tests assert the calls
+  // it makes instead of reaching into Leaflet internals.
+  const seam = { renders: [], destroys: [] };
   const fakeMapLeaflet = {
-    ensureLeaflet: function() {
-      return Promise.resolve(opts.leaflet || function() { return {}; });
-    }
+    renderLocationPreview: function(o) { seam.renders.push(o); return true; },
+    destroyLocationPreview: function(h) { seam.destroys.push(h); }
   };
   const win = {
     localStorage: {
@@ -250,7 +229,7 @@ function buildSandbox(opts) {
   // `resolveText` from js/i18n-bridge.mjs — the single locale-aware resolver
   // (`import` stripped by stripEsm; the declaration lands in this scope).
   vm.runInContext(stripEsm(i18nBridgeSrc), sb, { filename: 'i18n-bridge.mjs' });
-  return { sandbox: sb, writes: writes };
+  return { sandbox: sb, writes: writes, seam: seam };
 }
 
 async function runTests() {
@@ -348,6 +327,11 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition: mounted');
     sb.sandbox.window.unmountMapWidget(slot);
     t.assert(slot._innerHTML === '', 'slot cleared after unmount');
+    // The seam created the instance, so the seam's teardown is what removes it
+    // (a map left live on a detached host is a leak this card cannot clean up
+    // after the fact — its handles live on the host element).
+    t.assert(sb.seam.destroys.length === 1 && !!sb.seam.destroys[0],
+      'unmount releases the preview through destroyLocationPreview');
   });
 
   await tester.group('handles empty draft / missing data gracefully', (t) => {
@@ -582,19 +566,21 @@ async function runTests() {
       'the chip-legibility veil is gone with the chip');
   });
 
-  // User report: the dashboard pin showed "3". The home name was a
-  // coordinate-fallback label ("38.9838, -3.9305", what the server stores when
-  // reverse-geocoding fails), so the pin painted its own first CHARACTER — a
-  // digit that reads as a waypoint/count badge on a card that only shows the
-  // user's location. Only a real place name may contribute an initial.
-  await tester.group('the pin shows a place initial only for a real place name', async (t) => {
-    async function mountWith(home) {
-      const leaf = fakeLeaflet();
+  // The preview is the SHARED one now.
+  //
+  // This card used to build its own `L.map` here plus a bespoke `dash-map-pin`
+  // divIcon whose monogram was the place name's first character — which is how
+  // the dashboard pin once read "3" (a coordinate-fallback home name painted
+  // its own first digit, so the pin looked like a waypoint/count badge, user
+  // report). The marker, the basemap, the lazy Leaflet load and the teardown
+  // are the seam's now, so no glyph can be painted at all: the bug class is
+  // gone by construction rather than by predicate.
+  await tester.group('the preview is drawn by the canonical location seam', async (t) => {
+    function mountWith(home, props) {
       const sb = buildSandbox({
         home,
-        leaflet: leaf.L,
-        // A matching cache entry keeps the card from entering its loading
-        // branch, which is what boots the pin synchronously.
+        // A matching cache entry keeps the card out of its loading branch,
+        // which is what draws the preview synchronously.
         storage: {
           user_location_info_cache: JSON.stringify({
             locationName: home.name, wikiSummary: '', wikiThumbnail: '',
@@ -604,71 +590,110 @@ async function runTests() {
       });
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
-      sb.sandbox.window.mountMapWidget(slot, {});
-      await new Promise((r) => setTimeout(r, 0));
-      const glyph = leaf.calls.divIcons.length
-        ? /<div class="dash-map-pin"[^>]*>([^<]*)</.exec(leaf.calls.divIcons[0].html)
-        : null;
-      return { slot, leaf, glyph: glyph ? glyph[1] : null };
+      sb.sandbox.window.mountMapWidget(slot, props || {});
+      return { sb, slot };
     }
 
-    const coordLike = await mountWith({ lat: 38.9838, lon: -3.9305, name: '38.9838, -3.9305' });
-    t.assert(coordLike.leaf.calls.markers.length === 1, 'precondition: the pin marker was created');
-    t.assert(coordLike.glyph === '📍',
-      'a coordinate-fallback name paints the location glyph, never a digit (got ' + JSON.stringify(coordLike.glyph) + ')');
+    const named = mountWith({ lat: 40.41, lon: -3.70, name: 'Madrid' });
+    const draw = named.sb.seam.renders[0];
+    t.assert(named.sb.seam.renders.length === 1, 'a populated mount draws exactly one preview');
+    t.assert(!!draw && !!draw.host && draw.lat === 40.41 && draw.lon === -3.70 && draw.zoom === 13,
+      'the seam is handed the preview host, the place and the preview zoom (got '
+        + JSON.stringify(draw && [draw.lat, draw.lon, draw.zoom]) + ')');
+    t.assert(draw.interactive === false,
+      'a passive preview asks for a non-interactive pin (the whole card is the tap target)');
+    t.assert(draw.label === undefined,
+      'no pin label — the host already carries the accessible name (no double announcement)');
 
-    const marked = await mountWith({ lat: 40.41, lon: -3.70, name: '(no-server-geocoder) 40.4100, -3.7000' });
-    t.assert(marked.glyph === '📍', 'the marker-prefixed fallback is recognised too (not its "(")');
+    // The old bug, end to end: a coordinate-fallback name reaches no glyph,
+    // because this card's preview contract has no glyph in it.
+    const coordLike = mountWith({ lat: 38.9838, lon: -3.9305, name: '38.9838, -3.9305' });
+    const coordDraw = coordLike.sb.seam.renders[0];
+    t.assert(!!coordDraw && coordDraw.label === undefined
+      && coordLike.slot._innerHTML.indexOf('dash-map-pin') === -1,
+      'a coordinate-fallback name paints no glyph (the "3" pin cannot come back)');
 
-    const named = await mountWith({ lat: 40.41, lon: -3.70, name: 'Madrid' });
-    t.assert(named.glyph === 'M', 'a real place name still contributes its initial');
-  });
-
-  // The card shows the user's LOCATION, so its marker has to read as a location
-  // pin and not as one of the map's route markers (a numbered / point-type
-  // waypoint chip, the orange destination dot, the route-start emoji). The tail
-  // does that — and the anchor must be its TIP, or the pin floats half its
-  // height off the coordinate (user request).
-  await tester.group('the dashboard pin reads as a location pin, not a route marker', async (t) => {
-    const leaf = fakeLeaflet();
-    const sb = buildSandbox({
+    // A GPS fix MOVES the preview through the same seam — the seam updates its
+    // own marker + view in place, so the widget never touches Leaflet handles
+    // and can never stack a second marker behind the pin.
+    const gpsFixes = [];
+    const sbGps = buildSandbox({
       home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
-      leaflet: leaf.L,
+      atCurrentLocation: function () {
+        return {
+          waypoints: [{ name: 'Camp', lat: 36.5, lon: -118.2 }],
+          current: { name: 'Camp', lat: 36.5, lon: -118.2 },
+          complete: false, total: 1
+        };
+      },
       storage: {
         user_location_info_cache: JSON.stringify({
-          locationName: 'Madrid', wikiSummary: '', wikiThumbnail: '',
+          locationName: 'Camp', wikiSummary: '', wikiThumbnail: '',
           wikiUrl: '', unsplashImage: '', fetchedAt: Date.now()
         })
       }
     });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountMapWidget(slot, {});
+    // The widget watches the device position with the bare `navigator` global
+    // (there is no window.navigator in a worker-less test context either).
+    sbGps.sandbox.navigator = {
+      language: 'en-US',
+      geolocation: {
+        watchPosition: function (ok) { gpsFixes.push(ok); return 7; },
+        clearWatch: function () {}
+      }
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbGps.sandbox);
+    const gpsSlot = buildMockSlot();
+    // The GPS callback bails on a detached card, so the mock slot needs a
+    // parent (the real one always has one while mounted).
+    gpsSlot.parentNode = { removeChild: function () {} };
+    sbGps.sandbox.window.mountMapWidget(gpsSlot, { activeTripSummary: true });
+    // The AT card ignores the home cache (its pointer moves as the user checks
+    // in), so the first preview lands once the Wikipedia lookup settles — the
+    // loading branch deliberately draws nothing yet.
     await new Promise((r) => setTimeout(r, 0));
+    t.assert(gpsFixes.length === 1, 'precondition: the AT card watches the device position');
+    t.assert(sbGps.seam.renders.length === 1,
+      'precondition: the AT preview is drawn once the lookup settles');
+    gpsFixes[0]({ coords: { latitude: 36.51, longitude: -118.21, accuracy: 12 } });
+    t.assert(sbGps.seam.renders.length === 2
+      && sbGps.seam.renders[1].lat === 36.51 && sbGps.seam.renders[1].lon === -118.21
+      && sbGps.seam.renders[1].host,
+      'a GPS fix moves the preview through the seam (got '
+        + sbGps.seam.renders.length + ' draw(s); second = '
+        + JSON.stringify(sbGps.seam.renders[1] && [sbGps.seam.renders[1].lat, sbGps.seam.renders[1].lon]) + ')');
+    sbGps.sandbox.window.unmountMapWidget(gpsSlot);
+    t.assert(sbGps.seam.destroys.length === 1,
+      'the moved preview is released on unmount through the same seam');
+  });
 
-    t.assert(/\.dash-map-pin::after\{[^}]*border-top:9px solid/.test(mjsSrc),
-      'the pin paints its tail as a CSS triangle (no extra markup to keep in sync)');
-    const icon = leaf.calls.divIcons[0];
-    t.assert(!!icon && Array.isArray(icon.iconSize) && Array.isArray(icon.iconAnchor),
-      'precondition: the pin divIcon was created with a size + anchor');
-    t.assert(icon.iconAnchor[0] === icon.iconSize[0] / 2
-      && icon.iconAnchor[1] === icon.iconSize[1] - 1,
-      'the pin anchors its TAIL TIP on the coordinate (got ' + JSON.stringify(icon.iconAnchor) + ')');
-    t.assert(icon.iconSize[1] > icon.iconSize[0],
-      'the icon box is taller than it is wide, leaving room for the tail');
-    t.assert(/class="dash-map-pin"/.test(icon.html)
-      && !/mp-wp-map-marker|mapview-dest-marker|mapview-multi-pin|td-leaflet-start-icon/.test(icon.html),
-      'the pin uses its own class — never one of the route marker classes');
+  // The pin and its styling are the SHARED contract now: the canonical
+  // `.mapview-loc-pin` (MapPanel.css, a shell include) reads as a location pin
+  // and is distinct from every route marker class. This card must not declare a
+  // second pin vocabulary — that is exactly how the two drifted apart before.
+  await tester.group('the widget owns no pin or map vocabulary of its own', (t) => {
+    t.assert(!/\.dash-map-pin\s*\{|class="dash-map-pin"|dashMapPinPulse/.test(mjsSrc),
+      'the bespoke pin rule, markup and pulse keyframes are gone (comments may name them)');
+    t.assert(mjsSrc.indexOf('_pinGlyph') === -1 && mjsSrc.indexOf('charAt(0)') === -1,
+      'the name-initial glyph helper is gone (nothing can paint a monogram)');
+    t.assert(!/L\.map\(|\.divIcon\(|L\.marker\(/.test(mjsSrc),
+      'the widget builds no Leaflet map, marker or icon of its own');
+    t.assert(mjsSrc.indexOf('ensureLeaflet') === -1,
+      'no direct Leaflet lazy-load — the seam owns it');
+    t.assert(mjsSrc.indexOf('_leaflet_map') === -1 && mjsSrc.indexOf('_leaflet_gpsMarker') === -1,
+      'no widget-private map handles (the seam keeps _tdLeafletMap on the host)');
+    t.assert(mjsSrc.indexOf('class="mapview-loc-pin') === -1,
+      'the canonical pin MARKUP is the seam\'s, never re-rendered here');
+    t.assert(!/mp-wp-map-marker|mapview-dest-marker|mapview-multi-pin|td-leaflet-start-icon/.test(mjsSrc),
+      'no route-marker vocabulary is referenced by this card');
   });
 
   // The geocoder-fallback marker is internal plumbing — it must never be
   // rendered as the card's location name.
   await tester.group('the internal geocoder marker never reaches the card', async (t) => {
-    const leaf = fakeLeaflet();
     const raw = '(no-server-geocoder) 40.4100, -3.7000';
     const sb = buildSandbox({
       home: { lat: 40.41, lon: -3.70, name: raw },
-      leaflet: leaf.L,
       storage: {
         user_location_info_cache: JSON.stringify({
           locationName: raw, wikiSummary: '', wikiThumbnail: '',
@@ -693,13 +718,18 @@ async function runTests() {
       'a coordinate-fallback name is not announced twice (name + coords echo)');
   });
 
-  // F11 — the mini-map must honour the user's basemap and stay inside the
-  // shared SW tile whitelist instead of a hardcoded CartoDB layer.
+  // F11 — the preview must honour the user's basemap and stay inside the shared
+  // SW tile whitelist. It no longer picks a layer at all: it hands the host to
+  // renderLocationPreview, and the seam paints
+  // createBaseLayer(L, activeTileId()) — the user's ACTIVE tile — so the card
+  // cannot drift from the rest of the app's maps again.
   await tester.group('mini-map uses the shared basemap', (t) => {
-    t.assert(/window\.mapLeaflet\.createBaseLayer\(L, window\.mapLeaflet\.activeTileId\(\)\)/.test(mjsSrc),
-      'the mini-map layer comes from the shared tile config (honours the user choice)');
-    t.assert(!/basemaps\.cartocdn/.test(mjsSrc),
-      'no hardcoded CartoDB layer remains (SW tile whitelist)');
+    t.assert(mjsSrc.indexOf('mapLeaflet.renderLocationPreview') !== -1,
+      'the preview is drawn by the seam that owns the basemap layer');
+    t.assert(!/createBaseLayer|activeTileId|tileLayer\(/.test(mjsSrc),
+      'the card paints no layer of its own (a second basemap call is how this drifts)');
+    t.assert(!/basemaps\.cartocdn|tile\.openstreetmap\.org/.test(mjsSrc),
+      'no hardcoded tile server remains (SW tile whitelist)');
   });
 
   return tester.report();

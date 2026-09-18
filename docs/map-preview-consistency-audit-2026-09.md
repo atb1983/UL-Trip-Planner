@@ -34,7 +34,7 @@ Ten live surfaces plus one retired (row 9).
 | 2 | `src/panels/SavedRoutesPanel.mjs` | list-row preview + the map editor as its own full view | `mapPreviewHtml` (+ `newRoute: true` to give the panel the drawing canvas) | `MapPanel` |
 | 3 | `src/components/TripMapPreviewCard.mjs` | designer/Briefing **and** the AT canvas card (Leaflet up, SVG fallback) | `mapPreviewHtml` + `renderMiniRouteMap` (private instance) | read-only `MapPanel` (`tdOpenCanvasMapReadOnly`) |
 | 4 | `src/views/widgets/TripRouteWidget.mjs` + `TripRouteFullWidget.mjs` | the trip's route line in the AT Focus grid card and its full panel | `mapPreviewHtml` + `renderMiniRouteMap` (private) | its own full widget |
-| 5 | `src/views/widgets/MapWidget.mjs` ("My Location") | one place: home base (dashboard) or the trip's current location (AT) | private Leaflet instance, `createBaseLayer` + `activeTileId()` | generic `map` panel — *see 6.2* |
+| 5 | `src/views/widgets/MapWidget.mjs` ("My Location") | one place: home base (dashboard) or the trip's current location (AT) | `mapLeaflet.renderLocationPreview` (private instance, passive pin) — *see 5.5* | generic `map` panel — *see 6.2* |
 | 6 | `src/components/SetLocationPicker.mjs` / `src/panels/SetLocationPanel.mjs` | the canonical location picker preview | `mapPreviewHtml` + `bootMapPreview`; ⛶ = `mapLeaflet.expandMapPreview` (legacy `#map-view-modal`, in place) | itself (a picker is an edit surface by definition) |
 | 7 | `src/panels/DiscoveryPanel.mjs`, `src/panels/FavouritesPanel.mjs` | place previews in the detail subpanels | `mapPreviewHtml` + `renderLocationPreview` (private instance) + the ⋯ "Open on map" | `mapLeaflet.openReadOnlyLocationsMap` (forces `readOnly: true`) |
 | 8 | `src/views/widgets/ActiveTripFullWidget.mjs` | Points card locations | `mapLeaflet.openReadOnlyLocationsMap` | read-only `MapPanel` |
@@ -141,7 +141,34 @@ guard retires it on a confirmed discard; `unmount()` captures whether the sessio
 unsaved work so an interrupted draft is preserved rather than silently wiped. Pinned by
 `MapPanel.tests.js` group 40 — all three cases fail with the fix reverted.
 
-### 5.5 The detail place previews painted a fixed OSM raster (`map-preview-consistency-2026-09`)
+### 5.5 The dashboard Map widget built its own preview (`map-basemap-one-source-2026-09`)
+
+The last surface hand-rolling a map: `MapWidget` created its own `L.map`, called
+`ensureLeaflet` itself, painted the basemap with its own `createBaseLayer(L, activeTileId())` call
+(with a raw-OSM fallback), and built a bespoke **`dash-map-pin`** divIcon whose monogram was the
+place name's first character — a second pin vocabulary and a second basemap call to keep in sync with
+the shared map, which is exactly the drift this audit exists to end. (That monogram was also the
+source of the "the dashboard pin shows 3" report: a coordinate-fallback home name painted its own
+first digit, reading as a waypoint/count badge.)
+
+It now draws through the canonical private single-location seam —
+`mapLeaflet.renderLocationPreview({ host, lat, lon, zoom, interactive: false })` — and releases it
+through `destroyLocationPreview` on unmount, so the basemap (the user's ACTIVE tile, i.e. the tiles
+the service worker has cached), the canonical `.mapview-loc-pin` and the teardown are all the seam's.
+A GPS fix on the Active Trip re-renders the same host through the same seam, so the in-place update
+(one instance, one marker) is the seam's too. Retired with the widget's map: the `dash-map-pin` CSS
++ its pulse keyframes, the name-initial glyph helper, and the private `_leaflet_map` /
+`_leaflet_gpsMarker` handles.
+
+Two deliberate notes: the pin can no longer carry an initial (the canonical pin is text-free by
+contract — the place name is printed once, in the card's own name line below the map, and the host's
+`role="img"` aria-label already carries it), and `interactive: false` is forwarded to the seam for
+this card because the whole card is one tap target: a pin offering a pointer cursor for nothing
+would be a small trap. Pinned by `MapWidget.tests.js` (the seam call and its arguments, the GPS
+move, the unmount teardown, and a source contract forbidding a local map/pin/basemap vocabulary) and
+by `mapLeaflet.tests.js` (`interactive` forwarding, forward-compatible default).
+
+### 5.6 The detail place previews painted a fixed OSM raster (`map-preview-consistency-2026-09`)
 
 See 6.4. Favourites and Discovery drew a static `tile.openstreetmap.org` background instead of a map,
 so neither honoured the basemap preference and both went blank offline; Favourites' version was also
@@ -270,6 +297,7 @@ fails if the path reappears. Comments that named the panel as a peer consumer
 | on-trail Map opens the trip's route read-only | `TripDialerWidget.tests.js` (k/k2/k3), `TripDialerFullWidget.tests.js` |
 | the designer/Briefing/AT preview draws a real route (and its geometry) | `TripRouteWidget.tests.js`, `TripRouteFullWidget.tests.js`, `TripMapPreviewCard.tests.js` |
 | one map surface, one seam | `js/components/map-leaflet/index.tests.js` (static cross-seam imports) |
+| a preview shares the basemap, pin and teardown contract | `MapWidget.tests.js` ("the preview is drawn by the canonical location seam"), `mapLeaflet.tests.js`, `js/components/map-leaflet/preview.tests.js` |
 | the configured basemap list is the ONE source of the tile picker | `js/components/map-leaflet/tile-cache.tests.js` (`tileOptions`), `MapPanel.tests.js` 41, `src/components/mapLeaflet.tests.js` (`tileOptions` on the real stack) |
 | every configured basemap is actually cacheable offline | `js/offline-cache.tests.js` ("every configured basemap host is on the tile allowlist") |
 
