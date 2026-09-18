@@ -203,12 +203,18 @@ function _evaluateSectionsStatus(dayData, gearOn) {
   var items = [];
   for (var i = 0; i < status.sections.length; i++) {
     var s = status.sections[i];
+    // The NUMBER and the jump target are the section's canonical position, not
+    // this (filtered) array's index: the anchors are #sec-1…#sec-10 in
+    // JOURNAL_SECTIONS order, so renumbering the survivors sent the pill for
+    // Hydration to the Weather article as soon as a plugin was off (user
+    // report: a pill labelled "7. Hydration" whose target was #sec-7).
+    var num = (typeof s.num === 'number') ? s.num : (i + 1);
     items.push({
-      num: i + 1,
-      id: 'sec-' + (i + 1),
+      num: num,
+      id: 'sec-' + num,
       key: s.key,
       label: s.label,
-      chroma: JF_SECTION_CHROMA[i] || JF_SECTION_CHROMA[JF_SECTION_CHROMA.length - 1],
+      chroma: JF_SECTION_CHROMA[num - 1] || JF_SECTION_CHROMA[JF_SECTION_CHROMA.length - 1],
       done: s.done,
       gate: s.gate
     });
@@ -438,6 +444,18 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
       dayData.weatherNotes = formData.get('weatherNotes') || '';
       dayData.hydrationNotes = formData.get('hydrationNotes') || '';
       dayData.notes = formData.get('notes') || '';
+
+      // The user just submitted this day's form, so every value on it is theirs
+      // now — drop the app's prefill provenance so the section pills count what
+      // they filled in. Without this a seeded 2.5 L (or a forecast temperature
+      // they accepted) stayed "app-seeded" forever, and the journal's summary
+      // cards disagreed with the pills about the same day (user report).
+      try {
+        if (typeof window !== 'undefined' && window.JournalService &&
+            typeof window.JournalService.claimPrefilledValues === 'function') {
+          window.JournalService.claimPrefilledValues(dayData);
+        }
+      } catch (_) { /* provenance is best-effort — never block a save */ }
 
       state.days[activeDayKey] = dayData;
       _saveState(state);
@@ -2212,6 +2230,23 @@ function _jfJournalPdfPayload(state, trip) {
       pitch = { score: pScore, temp: pTmp, wind: pWind, rain: pRain, depart: pDepart };
     }
   }
+  // Feature gating for the journal PDF (user request): a plugin the trip never
+  // ran must not put its answers in the export. Pitch and Gear are the two the
+  // report composes from OTHER surfaces' data (the pitch guide's snapshot, the
+  // gear pack's weights), so with those plugins off the section is noise. The
+  // Weather and Crew rows stay: those are the user's own field notes, and a
+  // journal export that silently drops what someone wrote is worse than an
+  // extra row. The trip-pack export gates whole PAGES on the same rule; this is
+  // the same rule one level down.
+  var pitchOn = _jfPluginEnabled('pitch');
+  var gearOn = _jfPluginEnabled('gearManager');
+  var startRaw = '';
+  try {
+    if (window.JournalService && typeof window.JournalService.readTripStartRaw === 'function') {
+      startRaw = window.JournalService.readTripStartRaw(trip);
+    }
+  } catch (_) { startRaw = ''; }
+
   var keys = [];
   if (daysSrc) {
     keys = Object.keys(daysSrc);
@@ -2253,31 +2288,48 @@ function _jfJournalPdfPayload(state, trip) {
     if (ptn) rows.push(['Protein', ptn]);
     var fdv = _formatUnit(d.nutritionFoodKg, 'kg', '');
     if (fdv) rows.push(['Food weight', fdv]);
-    var pv = _formatUnit(d.actualWeight != null ? d.actualWeight : d.actualPackWeight, 'kg', '');
-    if (pv) rows.push(['Pack weight', pv]);
+    if (gearOn) {
+      var pv = _formatUnit(d.actualWeight != null ? d.actualWeight : d.actualPackWeight, 'kg', '');
+      if (pv) rows.push(['Pack weight', pv]);
+    }
+    // The day's WEATHER, planned and actual, in one place (user request: "we
+    // need to export the conditions per each day"). The predicted rows are what
+    // the trip was planned for; the actual rows are what happened — both are
+    // per-day facts the paper copy needs.
+    var fcCond = d.predictedCondition;
+    if (fcCond) rows.push(['Forecast conditions', String(fcCond)]);
+    var fcLo = _formatUnit(d.predictedMinTemp, '°C', '');
+    if (fcLo) rows.push(['Forecast low', fcLo]);
+    var fcHi = _formatUnit(d.predictedMaxTemp, '°C', '');
+    if (fcHi) rows.push(['Forecast high', fcHi]);
     var cond = d.weatherCondition || d.actualCondition;
     if (cond) rows.push(['Conditions', String(cond)]);
     var tLo = _formatUnit(d.actualMinTemp, '°C', '');
     if (tLo) rows.push(['Night low', tLo]);
     var tHi = _formatUnit(d.actualMaxTemp, '°C', '');
     if (tHi) rows.push(['Day high', tHi]);
-    if (d.pitchGround) rows.push(['Ground comfort', String(d.pitchGround)]);
-    if (d.pitchWind) rows.push(['Wind shelter', String(d.pitchWind)]);
-    if (d.pitchNoise) rows.push(['Night noise', String(d.pitchNoise)]);
-    if (d.pitchSleep) rows.push(['Night sleep', String(d.pitchSleep)]);
+    if (pitchOn) {
+      if (d.pitchGround) rows.push(['Ground comfort', String(d.pitchGround)]);
+      if (d.pitchWind) rows.push(['Wind shelter', String(d.pitchWind)]);
+      if (d.pitchNoise) rows.push(['Night noise', String(d.pitchNoise)]);
+      if (d.pitchSleep) rows.push(['Night sleep', String(d.pitchSleep)]);
+    }
     var notes = d.notes ? String(d.notes) : '';
     var moments = Array.isArray(d.moments) ? d.moments : [];
     var tags = Array.isArray(d.tags) ? d.tags : [];
     var extraNotes = [];
     if (d.crewNotes) extraNotes.push(['Crew notes', String(d.crewNotes)]);
-    if (d.gearNotes) extraNotes.push(['Gear notes', String(d.gearNotes)]);
+    if (gearOn && d.gearNotes) extraNotes.push(['Gear notes', String(d.gearNotes)]);
     if (d.weatherNotes) extraNotes.push(['Weather notes', String(d.weatherNotes)]);
     if (d.hydrationNotes) extraNotes.push(['Hydration notes', String(d.hydrationNotes)]);
-    if (d.pitchNotes) extraNotes.push(['Pitch notes', String(d.pitchNotes)]);
+    if (pitchOn && d.pitchNotes) extraNotes.push(['Pitch notes', String(d.pitchNotes)]);
     if (!rows.length && !notes && !moments.length && !tags.length && !extraNotes.length) continue;
     days.push({
       title: _jfJournalDayTitle(k),
-      meta: '',
+      // The day's calendar date ('Sat 19') as the PDF day pill — the same
+      // fact the day nav shows, from the same seam (see JournalService
+      // .dayDateLabel). Blank when the trip carries no start.
+      meta: _jfDayDateMeta(k, startRaw),
       rows: rows,
       notes: notes,
       moments: moments,
@@ -2305,8 +2357,19 @@ function _jfJournalPdfPayload(state, trip) {
     desc: tripDesc,
     photo: tripPhoto,
     tags: allTags,
-    pitch: pitch
+    pitch: pitchOn ? pitch : null
   };
+}
+
+/** The PDF day-pill date for a stored day key, through the shared seam. */
+function _jfDayDateMeta(dayKey, startRaw) {
+  try {
+    if (typeof window !== 'undefined' && window.JournalService &&
+        typeof window.JournalService.dayDateLabel === 'function') {
+      return window.JournalService.dayDateLabel(dayKey, startRaw) || '';
+    }
+  } catch (_) { /* no bridge → no date pill */ }
+  return '';
 }
 
 // Export the FULL journal through the shared print-to-PDF feature. Returns

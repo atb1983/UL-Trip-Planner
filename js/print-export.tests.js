@@ -323,6 +323,34 @@ group('buildJournalHtml: renders every day + escapes user content', (t) => {
     || html.indexOf("'Empty'") === -1, 'empty row values are filtered');
 });
 
+// User request (2026-09): every day in the journal PDF gets its OWN full
+// write-in page — the printed log is the place for what was never typed — and
+// the page repeats the day's label + date pill so a stack can be split by day.
+group('buildJournalHtml: one ruled write-in page per day', (t) => {
+  const payload = {
+    tripName: 'Sierra Loop',
+    days: [
+      { title: 'Day 1', meta: 'Sat 19', rows: [['Distance', '12,4 km']], notes: 'Windy' },
+      { title: 'Day 2', meta: 'Sun 20', rows: [['Distance', '9,0 km']], notes: 'Rain' },
+    ],
+  };
+  const html = PE.buildJournalHtml(payload);
+  const pages = (html.match(/class="section writein-page"/g) || []).length;
+  assert(t, pages === 2, 'one write-in page per day block (got ' + pages + ')');
+  assert(t, (html.match(/class="writein-line"/g) || []).length === 36, 'each page is ruled (18 lines)');
+  assert(t, /<h2>Day 1<\/h2>[\s\S]{0,120}Sat 19[\s\S]{0,400}writein-line/.test(html),
+    'the write-in page carries the same day label + date pill as its card');
+  assert(t, /page-break-before: always[^}]*\}[\.\s\S]*writein-page/.test(html),
+    'the page is forced onto its own sheet');
+  assert(t, html.indexOf('More about this day') > -1, 'renders the hint line');
+
+  // A day with nothing logged is skipped entirely — no blank page for a day
+  // that produced no journal block (an empty export stays empty).
+  const skipped = PE.buildJournalHtml({ tripName: 'X', days: [{ title: 'Day 3', rows: [] }] });
+  assert(t, skipped.indexOf('class="section writein-page"') === -1,
+    'no write-in page without a day block (the CSS rule is always in the sheet)');
+});
+
 // ── Per-plugin PDF pages + composed trip pack (user request 2026-09) ────
 group('buildGearPageHtml: standalone gear-pack page', (t) => {
   const gear = [

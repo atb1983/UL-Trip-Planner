@@ -38,6 +38,8 @@ function stripEsm(src) {
 }
 
 const mjsSrc = fs.readFileSync(path.join(__dirname, 'JournalWidget.mjs'), 'utf8');
+// The REAL service (the ONE day-key -> calendar-date seam) for the day-nav group.
+const serviceSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'JournalService.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -101,6 +103,44 @@ async function runTests() {
       'the Complete Trip action opens the shared full-summary preview first');
     t.assert(mjsSrc.indexOf("else if (!_previewShown && typeof window.globalShowConfirmDialogV2 === 'function')") !== -1 &&
       mjsSrc.indexOf('title: \'Complete Trip\'') !== -1, 'the Complete Trip confirm falls back to globalShowConfirmDialogV2 (no silent skip)');
+  });
+
+  // User request (2026-09-18): "D1 ... we need to add a subtext 'Sat 19'". The
+  // day nav says which day it is, from the ONE date seam, and never fabricates a
+  // weekday when the trip carries no start.
+  await tester.group('day nav: each day carries its calendar date from the shared seam', (t) => {
+    function mountNav(props) {
+      const store = {
+        td_active_trip_journal: JSON.stringify({
+          version: 1, tripName: 'T', tripDesc: '', tripPhotoUrl: '',
+          activeDay: 'D0', days: { D0: {}, D1: {} },
+        }),
+      };
+      const sb = buildSandbox(store);
+      vm.runInContext(stripEsm(serviceSrc), sb);
+      vm.runInContext(stripEsm(mjsSrc), sb);
+      const slot = buildMockSlot();
+      sb.window.mountJournalWidget(slot, props);
+      return slot._innerHTML;
+    }
+
+    // 2026-09-19 is a Saturday; D1 is the next day.
+    const withStart = mountNav({ mode: 'edit', tripObj: { startDate: '2026-09-19T07:00' } });
+    t.assert(withStart.indexOf('<span class="day-btn-date">Sat 19</span>') !== -1,
+      'D0 renders its calendar date (Sat 19) next to the day number');
+    t.assert(withStart.indexOf('<span class="day-btn-date">Sun 20</span>') !== -1,
+      'D1 renders the FOLLOWING day, not the trip start');
+    t.assert(withStart.indexOf('aria-label="Day 1 · Sat 19"') !== -1,
+      'the date is in the accessible name too (the pill is one 44px target)');
+    t.assert(withStart.indexOf('<span class="day-btn-lbl">Day 1</span>') !== -1,
+      'the day number keeps its own line');
+
+    // No trip start -> no date, and the nav still renders every day.
+    const noStart = mountNav({ mode: 'edit' });
+    t.assert(noStart.indexOf('day-btn-date') === -1,
+      'a trip without a readable start shows NO date (never a fabricated weekday)');
+    t.assert(noStart.indexOf('data-day="D1"') !== -1,
+      'and the day buttons still render');
   });
 
   await tester.group('mountJournalWidget: 1:1 mockup structure with collapsible TOC, trip banner, 1-tap chips, 9 chromatic cards', (t) => {

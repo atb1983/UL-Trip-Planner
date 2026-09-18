@@ -798,6 +798,15 @@
       '.day-note-sub { border-left-color: #818cf8; font-size: 12px; margin-top: 6px; background: #eef2ff; }',
       '.tagrow { margin-top: 8px; }',
       '.report-photo { display: block; border-radius: 12px; margin: 0 0 14px; max-width: 100%; max-height: 240px; height: auto; object-fit: cover; border: 2px solid rgba(255,255,255,0.15); box-shadow: 0 6px 20px rgba(0,0,0,0.25); }',
+      // Write-in page (user request): one full page PER DAY so the printed log
+      // has room for what was never typed. Ruled with bordered divs rather than
+      // a repeated background gradient — print engines drop backgrounds unless
+      // the user enables them, and an invisible rule grid is a blank page.
+      '.writein-page { page-break-before: always; border: 1px dashed #c7d2fe; border-radius: 14px; padding: 0 0 12px; margin: 0 0 20px; background: #fdfdff; }',
+      '.writein-head { background: linear-gradient(90deg, #eef2ff 0%, #f5f3ff 100%); }',
+      '.writein-hint { margin: 8px 16px 4px; font-size: 11px; line-height: 1.5; color: #6d28d9; }',
+      '.writein-line { height: 22px; margin: 0 16px; border-bottom: 1px solid #e5e7eb; }',
+      '.writein-line:first-of-type { margin-top: 4px; }',
       '.report-photo-url { font-size: 10.5px; color: #94a3b8; word-break: break-all; margin: 4px 0 0; }',
       '.report-photo-url a { color: #7dd3fc; }',
       '.hero-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: #e2e8f0; max-width: 68ch; white-space: pre-wrap; }',
@@ -1017,8 +1026,27 @@
         (dayMeta ? '<span class="day-meta">' + dayMeta + '</span>' : '') +
         '</div>' +
         rowsHtml + momentsHtml + noteHtml + extraNotesHtml + tagsHtml +
-        '</div>';
+        '</div>' +
+        _writeInPageHtml(dayTitle, dayMeta);
     }).join('');
+  }
+
+  // The per-day write-in page (user request: "add an extra full page so the user
+  // can fill it some more info about the day"). Its own page with the SAME day
+  // label + date pill, so a printed stack can be split by day, and ruled lines
+  // to write on. Rendered for every day that has a block — the day card and its
+  // write-in page are one unit.
+  function _writeInPageHtml(dayTitle, dayMeta) {
+    var lines = '';
+    for (var i = 0; i < 18; i++) lines += '<div class="writein-line"></div>';
+    return '<div class="section writein-page">' +
+      '<div class="day-head writein-head"><span class="day-head-ico" aria-hidden="true">✍️</span><h2>' + dayTitle + '</h2>' +
+      (dayMeta ? '<span class="day-meta">' + dayMeta + '</span>' : '') +
+      '</div>' +
+      '<p class="writein-hint">' + _esc(_gt('print.journal.writeIn',
+        'More about this day — notes, lessons, what to change next time.')) + '</p>' +
+      lines +
+      '</div>';
   }
 
   function buildJournalHtml(journal) {

@@ -37,6 +37,16 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'JournalFullWidget.mjs'), 'utf8');
+// The REAL service, so the completeness/anchor assertions below run against the
+// one canonical model rather than a stub of it.
+const serviceSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'JournalService.mjs'), 'utf8');
+const JOURNAL_KEY = 'td_active_trip_journal';
+
+/** Load the canonical service into a sandbox (attaches window.JournalService). */
+function loadService(sb) {
+  vm.runInContext(stripEsm(serviceSrc), sb);
+  return sb.window.JournalService;
+}
 
 function buildMockSlot(overrides) {
   const slot = {
@@ -1272,6 +1282,144 @@ async function runTests() {
       'the second hand-rolled predicate set is gone');
     t.assert(/return \{ items: \[\], completedCount: 0, total: 0 \}/.test(mjsSrc),
       'a missing bridge (pre-load race) reports nothing logged instead of guessing');
+  });
+
+  // User report (2026-09): "if hydration is filled in, that section says DONE
+  // but the pill for it doesn't appear as complete". Two defects behind it —
+  // the pills were numbered by their FILTERED index (so "7. Hydration" pointed
+  // at #sec-7, the Weather article), and completeness counted only values the
+  // user owns while the cards counted any value at all. Both are now the
+  // canonical model: the anchor is the section's canonical number and the tick
+  // follows claimPrefilledValues.
+  await tester.group('section pills: canonical anchors + hydration ticks once the user supplies it', (t) => {
+    const seedDay = {
+      rating: 0, mood: '', sleep: '', energy: '',
+      distance: '', elevation: '', movingTime: '',
+      // A hydration PLAN the app seeded: present, but not the user's yet.
+      waterConsumed: '2.5', electrolytes: '4',
+      prefilled: { waterConsumed: '2.5', electrolytes: '4' },
+      moments: [], links: [], tags: [], notes: '', crewMorale: '', crewNotes: '',
+      actualCondition: '', actualMinTemp: '', actualMaxTemp: '', weatherNotes: '',
+      plannedWeight: '', actualWeight: '', gearNotes: '',
+    };
+    const state = { version: 1, tripName: 'Pill Trip', activeDay: 'D0', days: { D0: seedDay } };
+    // Two gated sections are OFF ahead of Hydration, which is exactly the state
+    // that produced the mis-numbered pill (survivors renumbered 1..8).
+    const pred = function (id) { return id !== 'adventureTeam' && id !== 'gearManager'; };
+
+    function mountWith(store) {
+      const sb = buildSandbox({
+        localStorage: store,
+        globals: { globalIsPluginEnabled: pred },
+      });
+      loadService(sb);
+      vm.runInContext(stripEsm(mjsSrc), sb);
+      const slot = buildMockSlot();
+      // No mode/readOnly/trip: the LIVE companion view, which is the surface
+      // that owns the quick-jump section pills.
+      sb.window.mountJournalFull(slot, {});
+      return { sb, html: slot._innerHTML };
+    }
+
+    const store = {};
+    store[JOURNAL_KEY] = JSON.stringify(state);
+    const first = mountWith(store);
+
+    t.assert(first.html.indexOf('9. Hydration') !== -1,
+      'Hydration is pill 9 (canonical), even with two sections gated off');
+    t.assert(first.html.indexOf('data-jump-sec="sec-9"') !== -1,
+      'its jump target is #sec-9 — the article the canvas actually renders');
+    t.assert(first.html.indexOf('7. Hydration') === -1,
+      'no renumbered "7. Hydration" pill');
+    const wxPill = first.html.indexOf('data-jump-sec="sec-7"');
+    t.assert(wxPill !== -1 &&
+      /7\. Weather<\/span><\/button>/.test(first.html.slice(wxPill, wxPill + 220)),
+      '#sec-7 is Weather, not Hydration');
+    t.assert(first.html.indexOf('class="jf-sec-pill done" data-jump-sec="sec-9"') === -1,
+      'the app-seeded plan alone does NOT tick Hydration (audit 2026-09 J2)');
+
+    // The user supplies the water themselves → the section belongs to them.
+    first.sb.window.JournalService.claimPrefilledValues(state.days.D0, ['waterConsumed']);
+    store[JOURNAL_KEY] = JSON.stringify(state);
+    const second = mountWith(store);
+    t.assert(second.html.indexOf('class="jf-sec-pill done" data-jump-sec="sec-9"') !== -1,
+      'after the user supplies the value, the Hydration pill reads complete');
+    t.assert(second.html.indexOf('9. Hydration') !== -1 && second.html.indexOf('✓') !== -1,
+      'and the pill renders its done mark');
+  });
+
+  // User request (2026-09-18): "if no pitch or gear plugins enabled or used
+  // during the trip do not export that info" + "we need to export the conditions
+  // per each day" + the day's date on the PDF's day pill.
+  await tester.group('journal PDF payload: plugin-gated sections, per-day conditions, day date', (t) => {
+    const journal = {
+      version: 1, tripName: 'Gated Trip', activeDay: 'D0',
+      days: {
+        D0: {
+          distance: '12.4', elevation: '820', movingTime: '5.5',
+          actualWeight: '8.4', gearNotes: 'strap frayed', plannedWeight: '8.0',
+          pitchGround: 'soft', pitchWind: 'sheltered', pitchNotes: 'slept well',
+          crewNotes: 'kept pace',
+          predictedCondition: 'Clear', predictedMinTemp: '4', predictedMaxTemp: '19',
+          actualCondition: 'Partly cloudy', actualMinTemp: '6', actualMaxTemp: '17',
+          weatherNotes: 'wind picked up after noon',
+          moments: [], tags: [], links: [], notes: '',
+        },
+      },
+    };
+    // The pitch snapshot the pitch page composes from (it belongs to the pitch
+    // guide, not the journal).
+    const trip = { startDate: '2026-09-19T07:00', days: journal.days, pitch: { score: 8, temp: 12, wind: 4, rain: 0 } };
+
+    function payloadWith(predicate) {
+      const sb = buildSandbox({
+        localStorage: { td_active_trip_journal: JSON.stringify(journal) },
+        globals: { globalIsPluginEnabled: predicate },
+      });
+      loadService(sb);
+      vm.runInContext(stripEsm(mjsSrc), sb);
+      return sb._jfJournalPdfPayload(journal, trip);
+    }
+
+    const allOn = payloadWith(function () { return true; });
+    const labels = (p) => p.days[0].rows.map(function (r) { return r[0]; }).join('|');
+    const notes = (p) => p.days[0].extraNotes.map(function (r) { return r[0]; }).join('|');
+
+    // Everything on: the day carries the plan, the actual, and both note sets.
+    t.assert(labels(allOn).indexOf('Pack weight') !== -1, 'gear on: the pack weight row renders');
+    t.assert(labels(allOn).indexOf('Ground comfort') !== -1, 'pitch on: the camp-comfort rows render');
+    t.assert(notes(allOn).indexOf('Gear notes') !== -1, 'gear on: gear notes render');
+    t.assert(notes(allOn).indexOf('Pitch notes') !== -1, 'pitch on: pitch notes render');
+    t.assert(allOn.pitch && allOn.pitch.score === 8,
+      'pitch on: the pitch page payload is passed through');
+
+    // Pitch + gear off: their rows are gone, and the pitch page payload with them.
+    const gated = payloadWith(function (id) { return id !== 'pitch' && id !== 'gearManager'; });
+    t.assert(labels(gated).indexOf('Pack weight') === -1, 'gear off: no pack-weight row');
+    t.assert(labels(gated).indexOf('Ground comfort') === -1, 'pitch off: no camp-comfort row');
+    t.assert(labels(gated).indexOf('Wind shelter') === -1, 'pitch off: no wind-shelter row');
+    t.assert(notes(gated).indexOf('Gear notes') === -1, 'gear off: no gear notes');
+    t.assert(notes(gated).indexOf('Pitch notes') === -1, 'pitch off: no pitch notes');
+    t.assert(gated.pitch === null, 'pitch off: no pitch page in the pack');
+
+    // The user's OWN notes and per-day weather survive the gating (they are the
+    // journal's own content, not another surface's).
+    t.assert(notes(gated).indexOf('Crew notes') !== -1, 'crew notes are the user\'s own — kept');
+    t.assert(notes(gated).indexOf('Weather notes') !== -1, 'weather notes kept');
+    const gl = labels(gated);
+    t.assert(gl.indexOf('Forecast conditions') !== -1 && gl.indexOf('Forecast low') !== -1 &&
+      gl.indexOf('Forecast high') !== -1, 'the day exports its forecast (conditions/low/high)');
+    t.assert(gl.indexOf('Conditions') !== -1 && gl.indexOf('Night low') !== -1 &&
+      gl.indexOf('Day high') !== -1, 'and its actual conditions');
+
+    // The day pill carries the calendar date, from the shared seam.
+    t.assert(allOn.days[0].meta === 'Sat 19', 'the PDF day pill shows Sat 19 for D0');
+    const noStart = payloadWith(function () { return true; }); // same trip → same date
+    t.assert(noStart.days[0].meta === 'Sat 19', 'and it is stable across reads');
+    const sbNoSvc = buildSandbox({ localStorage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sbNoSvc);
+    const bare = sbNoSvc._jfJournalPdfPayload(journal, { days: journal.days });
+    t.assert(bare.days[0].meta === '', 'no start + no service bridge → no fabricated date pill');
   });
 
   // ── Session isolation: browsing an ARCHIVED trip must not write the live
