@@ -791,41 +791,6 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
   if (typeof window !== 'undefined') {
     window.mountGearWeightWidget = mountGearWeightWidget;
     window.unmountGearWeightWidget = unmountGearWeightWidget;
-    // Shared bridge for the Edit Pack modal's foot (GearPackWidget): renders
-    // the SAME gw-progress-card markup (Pack All / Unpack All / Summary /
-    // Confirm CTA) so both surfaces stay in lock-step. Mirrors the rest of
-    // the widget's window-attached helper pattern (mountGearWeightWidget,
-    // unmountGearWeightWidget).
-    window._gwBuildProgressCardHtml = function (args) {
-      if (!args) return '';
-      var packedCount = Number(args.packedCount) || 0;
-      var totalCount = Number(args.totalCount) || 0;
-      var pctPacked = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
-      var emptyPack = packedCount === 0;
-      var ctaIco = args.ctaIco || (emptyPack ? '⚠️' : '✅');
-      var ctaLbl = args.ctaLbl || (emptyPack
-        ? 'Confirm gear packed (0/' + totalCount + ')'
-        : 'Confirm gear packed (' + packedCount + '/' + totalCount + ')');
-      var ctaCls = args.ctaCls || (emptyPack ? ' warning' : ' dialed');
-      return '<div class="gw-progress-card">' +
-        '<div class="gw-pp-top">' +
-          '<span class="gw-pp-status">🎒 ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)</span>' +
-        '</div>' +
-        '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
-        '<div class="gw-pp-actions">' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1" title="View pack summary">🎒 Summary</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-pack-all>✅ Pack All</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-unpack-all>🔄 Unpack All</button>' +
-        '</div>' +
-        '<div class="gw-confirm-wrap">' +
-          '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
-            '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
-            '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
-          '</button>' +
-          '<div class="gw-confirm-subtext">Locks in your checklist and unlocks 🚀 Start Trip.</div>' +
-        '</div>' +
-      '</div>';
-    };
     window._gwOpenPackSummary = _openPackSummary;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('GearWeight', {
