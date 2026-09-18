@@ -2511,9 +2511,9 @@ function mountActiveTripFull(slotEl, props) {
           (journalOn ? '<div class="atf-card" style="--atf-acc:#06b6d4; padding:12px 14px;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">📓</span> Quick Log</span>' +
-              '<span class="atf-card-action" style="cursor:default;text-decoration:none;">' + _jCompleted + '/' + _jTotal + ' sections</span>' +
             '</div>' +
-            // Completion ring
+
+            // Journal completion block
             '<div style="display:flex; align-items:center; gap:14px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
               '<div style="position:relative; width:52px; height:52px; flex-shrink:0;">' +
                 '<svg viewBox="0 0 36 36" style="width:100%; height:100%; transform:rotate(-90deg);">' +
@@ -2530,41 +2530,38 @@ function mountActiveTripFull(slotEl, props) {
               '</div>' +
             '</div>' +
 
-            // Moments list
-            '<div style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.5px; margin-top:4px;">Moments (' + _jMoments.length + ')</div>' +
-            '<div id="atf-ql-moments" style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;">' +
-              (_jMoments.length === 0
-                ? '<div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No moments yet. Add one below.</div>'
-                : (function () {
-                    var h = '';
-                    var start = Math.max(0, _jMoments.length - 5);
-                    for (var qi = start; qi < _jMoments.length; qi++) {
-                      var qm = _jMoments[qi];
-                      h += '<div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.04); border-radius:6px; padding:6px 8px;">' +
-                        '<span style="flex-shrink:0;">' + _esc(qm.icon || '📍') + '</span>' +
-                        '<span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + _esc(qm.text || '') + '</span>' +
-                        '<span style="flex-shrink:0; font-size:9px; color:var(--text-tertiary,#64748b); font-family:monospace;">' + _esc(qm.time || '') + '</span>' +
-                      '</div>';
-                    }
-                    return h;
-                  })()) +
-            '</div>' +
-
-            // Add moment input
-            // margin:0 + width:auto neutralize the legacy unscoped `_forms.css`
-            // `input, select, button { width:100%; margin-top:10px }` + `button
-            // { margin-top:25px }` leak, which otherwise stretches the + Add
-            // full-width and pushes it 15px below the input inside this flex row.
-            '<div style="display:flex; align-items:center; gap:6px; margin-top:4px;">' +
-              '<input type="text" id="atf-ql-input" placeholder="Log a moment..." ' +
-                'style="flex:1; min-width:0; margin:0; width:auto; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11px; font-family:inherit; box-sizing:border-box;" />' +
-              '<button type="button" id="atf-ql-add" ' +
-                'style="flex-shrink:0; margin:0; width:auto; padding:7px 12px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer; box-sizing:border-box;">+ Add</button>' +
+            // Moments block
+            '<div style="margin-top:10px;">' +
+              '<div style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Moments (' + _jMoments.length + ')</div>' +
+              '<div id="atf-ql-moments" style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;">' +
+                (_jMoments.length === 0
+                  ? '<div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No moments yet. Add one below.</div>'
+                  : (function () {
+                      var h = '';
+                      var start = Math.max(0, _jMoments.length - 5);
+                      for (var qi = start; qi < _jMoments.length; qi++) {
+                        var qm = _jMoments[qi];
+                        h += '<div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.04); border-radius:6px; padding:6px 8px;">' +
+                          '<span style="flex-shrink:0;">' + _esc(qm.icon || '📍') + '</span>' +
+                          '<span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + _esc(qm.text || '') + '</span>' +
+                          '<span style="flex-shrink:0; font-size:9px; color:var(--text-tertiary,#64748b); font-family:monospace;">' + _esc(qm.time || '') + '</span>' +
+                        '</div>';
+                      }
+                      return h;
+                    })()) +
+              '</div>' +
+              // Add moment input
+              '<div style="display:flex; align-items:center; gap:6px; margin-top:6px;">' +
+                '<input type="text" id="atf-ql-input" placeholder="Log a moment..." ' +
+                  'style="flex:1; min-width:0; margin:0; width:auto; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11px; font-family:inherit; box-sizing:border-box;" />' +
+                '<button type="button" id="atf-ql-add" ' +
+                  'style="flex-shrink:0; margin:0; width:auto; padding:7px 12px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer; box-sizing:border-box;">+ Add</button>' +
+              '</div>' +
             '</div>' +
 
             // Open full journal CTA
             '<button type="button" id="atf-ql-open-journal" ' +
-              'style="width:100%; margin-top:8px; padding:10px; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
+              'style="width:100%; margin-top:10px; padding:10px; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
               '📓 Open Full Journal →</button>' +
           '</div>' : '') +
           // My Notes mirror (user request): the same canonical notes card
