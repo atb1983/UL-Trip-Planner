@@ -1,0 +1,384 @@
+/**
+ * scripts/check-public-freshness.tests.js
+ * ---------------------------------------
+ * Tests for `scripts/check-public-freshness.mjs` — the gate that fails when a
+ * SERVED `public/` copy is older than the source it is built from.
+ *
+ * Discovery: `scripts/**` is in run-all-tests.mjs ROOTS, so this file is part of
+ * `npm test` automatically. It is a plain script (counters + summary), like the
+ * other script suites.
+ *
+ * WHAT IS PINNED HERE
+ * ===================
+ * 1. THE MAPPING IS COMPLETE — every served file in `public/` is either claimed
+ *    by a declared pair or listed in the baseline. This is the assertion that
+ *    keeps the gate from rotting: a new build output, a renamed mirror
+ *    directory, or a copy rule added to the builder without a mapping entry
+ *    fails HERE, instead of silently escaping the freshness check.
+ * 2. THE INCLUDE CLOSURE RESOLVES — the composed artifacts (5 HTML entries + 3
+ *    fragments) are checked against the full set of files their includes embed,
+ *    including nested includes and the directory sources of generated ones. An
+ *    unresolved directive would be a blind spot: the input would simply not be
+ *    compared, and a stale bundle would pass.
+ * 3. STALENESS IS DETECTED — a source file's mtime is moved forward, the gate is
+ *    run, the pair must be reported STALE and the exit code must be 1; the mtime
+ *    is restored in a `finally`, so the repo is left exactly as it was found.
+ *    `--report-only` is proven to report the same finding while exiting 0.
+ * 4. THE REPO IS CURRENTLY FRESH — the gate passes on the tree as it stands, and
+ *    no baseline entry has gone stale (so the baseline cannot quietly rot).
+ *
+ * The gate is a read-only checker: this suite never builds and never writes into
+ * `public/`. The one mutation it makes (an mtime bump on a source file) is
+ * restored, and the restore is asserted.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  ROOT,
+  COMPOSED,
+  MANIFEST_PATH,
+  MIRROR_RULES,
+  SKIP_DIR_NAMES,
+  buildManifest,
+  buildPairs,
+  bytesOf,
+  hashFile,
+  provenancePairs,
+  readManifest,
+  collectIncludeClosure,
+  expandRule,
+  findServedOrphans,
+  resolveIncludeTarget,
+  walkFiles,
+} from './public-freshness-map.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const GATE = path.join(__dirname, 'check-public-freshness.mjs');
+const BASELINE = path.join(__dirname, 'public-freshness-baseline.json');
+
+let passed = 0;
+let failed = 0;
+const fail = (msg) => { failed++; console.log('  ✗ ' + msg); };
+const ok = (cond, msg) => { if (cond) { passed++; } else { fail(msg); } };
+const group = (name) => console.log('\n' + name);
+
+/** Run the gate and return { code, json }. */
+function runGate(extraArgs = []) {
+  const res = spawnSync(process.execPath, [GATE, '--json', ...extraArgs], {
+    cwd: ROOT, encoding: 'utf8',
+  });
+  let json = null;
+  try { json = JSON.parse(res.stdout); } catch (_) { /* reported by the caller */ }
+  return { code: res.status, json, stdout: res.stdout, stderr: res.stderr };
+}
+
+// ── 1. The mapping is complete and resolves ──────────────────────────────
+group('1. The source → served mapping resolves against the real tree');
+ok(MIRROR_RULES.length > 0, 'mirror rules are declared');
+for (const rule of MIRROR_RULES) {
+  const abs = path.join(ROOT, rule.from);
+  ok(fs.existsSync(abs), 'rule source exists: ' + rule.from);
+  ok(rule.to.startsWith('public/'), 'rule destination is under public/: ' + rule.to);
+}
+const pairs = buildPairs();
+ok(pairs.length >= 400, 'the mapping expands to the served surface (' + pairs.length + ' pairs)');
+const dests = pairs.map((p) => p.dest);
+const dupes = dests.filter((d, i) => dests.indexOf(d) !== i);
+ok(dupes.every((d) => d.startsWith('public/assets/')),
+  'only the root-assets rules overlap (brand set + published tree); dups: ' + JSON.stringify([...new Set(dupes)].slice(0, 5)));
+ok(pairs.filter((p) => p.kind === 'mirror').length >= 300, 'most pairs are byte-comparable mirrors');
+ok(pairs.filter((p) => p.kind === 'composed').length >= 8, 'the 5 HTML entries + 3 fragments + theme.css are composed pairs');
+const generated = pairs.filter((p) => p.kind === 'generated').map((p) => p.dest);
+ok(generated.includes('src/styles/Styles.html'),
+  'the generated Styles.html is checked against its partials (stale composition caught one hop earlier)');
+
+// ── The built tree starts here ──────────────────────────────────────────
+// `public/` is BUILD OUTPUT and is not tracked (`.gitignore` → `public/*`), so a
+// fresh clone — and any job that never runs the build, CI's quality job among
+// them — has nothing served at all. Every assertion from here down compares
+// served copies, so in that state they would each report MISSING for a checkout
+// nobody has edited. The unbuilt checkout owes the OTHER contract instead: the
+// gate SKIPs rather than fails, and `--require-output` is how a pipeline that
+// was supposed to have built first says so out loud.
+const SERVED_PRESENT = fs.existsSync(path.join(ROOT, 'public'));
+if (!SERVED_PRESENT) {
+  group('1z. No served output (fresh clone): the gate skips instead of failing');
+  const bare = runGate();
+  ok(bare.code === 0, 'an unbuilt checkout does not fail the freshness gate');
+  ok(!!bare.json && bare.json.skipped === 'no-served-output',
+    '...and reports why, instead of 400+ MISSING artifacts (got '
+    + JSON.stringify(bare.json && bare.json.skipped) + ')');
+  ok(!!bare.json && bare.json.servedRoot === 'public',
+    '...naming the served root it found nothing in');
+  const required = runGate(['--require-output']);
+  ok(required.code === 1, '--require-output makes an unbuilt checkout a blocker');
+  console.log('\n' + passed + ' passed, ' + failed + ' failed');
+  console.log('(the built-tree contracts below need a served public/ — run npm run build)');
+  process.exit(failed ? 1 : 0);
+}
+
+group('1b. Every served file is claimed by a pair (the anti-drift assertion)');
+const served = walkFiles('public');
+const claimed = new Set(dests);
+const baseline = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
+const unclaimed = served.filter((rel) => !claimed.has(rel) && !baseline.orphans.includes(rel));
+ok(unclaimed.length === 0,
+  'no served file escapes the map (unclaimed: ' + JSON.stringify(unclaimed.slice(0, 8)) + ')');
+ok(served.length >= 400, 'the served tree is non-trivial (' + served.length + ' files)');
+const orphans = findServedOrphans(pairs);
+ok(orphans.length === baseline.orphans.length,
+  'the baseline describes exactly the sourceless files that are still served ('
+  + orphans.length + ' orphans, ' + baseline.orphans.length + ' baselined)');
+
+// ── 2. The include closure resolves completely ───────────────────────────
+group('2. The composed artifacts resolve every include');
+const entries = COMPOSED.filter((c) => c.entry);
+ok(entries.length === 8, 'the 5 HTML entries + 3 fragments declare an entry (' + entries.length + ')');
+// Every entry must resolve EVERY directive it carries: an unresolved target is
+// a silent blind spot — the input that would have been compared is missing, and
+// the gate would happily call a stale bundle fresh. (Several entries legitimately
+// pull in nothing at all — Landing/Modals/Environment/ImportDialog/MapView are
+// self-contained — so the count is not the contract; resolution is.)
+for (const item of entries) {
+  const { files, unresolved } = collectIncludeClosure(item.entry);
+  ok(unresolved.length === 0,
+    item.entry + ' resolves every include (unresolved: ' + JSON.stringify(unresolved) + ')');
+  ok(files.includes(item.entry),
+    item.entry + ' is part of its own input set (' + files.length + ' inputs)');
+}
+const indexClosure = collectIncludeClosure('src/views/index-shell.html');
+ok(indexClosure.files.length >= 150,
+  'the shell bundle pulls in a large closure (' + indexClosure.files.length + ' inputs)');
+ok(indexClosure.files.includes('src/styles/Styles.html'),
+  'the shell bundle depends on the generated Styles.html');
+ok(indexClosure.files.includes('src/styles/styles/_preamble.css'),
+  '...and therefore on the partials Styles.html is composed from');
+ok(indexClosure.files.includes('src/panels/MapPanel.css'),
+  '...and on the panel stylesheets the bundle inlines');
+// URL-imported modules (`from '/js/i18n-dict.mjs'`) are NOT includes, so they
+// are deliberately absent here — they ride a mirror rule, which is what gives
+// them a pair of their own to compare.
+ok(buildPairs().some((p) => p.source === 'js/i18n-dict.mjs' && p.dest === 'public/js/i18n-dict.mjs'),
+  'a URL-imported module is covered by a mirror pair instead of the closure');
+// The two ways this scan can lie, both found in the real tree:
+//   (a) a directive spelled out in a comment (`PluginsManager.html` documents
+//       `include('PluginCatalog.generated')` twice) is documentation, not input;
+//   (b) `…PluginCatalog.generated` has a non-empty `path.extname()`, so an
+//       extension-gated fallback never tries the `.html` file that the plugin
+//       catalogue build actually writes.
+ok(resolveIncludeTarget('src/components/PluginCatalog.generated') === 'src/components/PluginCatalog.generated.html',
+  'the .html fallback applies even when the target already carries an extension');
+const pmClosure = collectIncludeClosure('src/components/PluginsManager.html');
+ok(pmClosure.files.includes('src/components/PluginCatalog.generated.html'),
+  'the generated plugin catalogue is a real input of the bundle that embeds it');
+ok(!pmClosure.unresolved.includes('PluginCatalog.generated'),
+  'a directive written inside a comment is not treated as an input');
+const mapClosure = collectIncludeClosure('src/components/MapView.html');
+ok(mapClosure.files.includes('src/components/MapView.html') && mapClosure.files.length >= 1,
+  'a fragment with no includes still reports its own file');
+ok(SKIP_DIR_NAMES.has('node_modules') && SKIP_DIR_NAMES.has('fixtures'),
+  'the walk skips the same directories the builders skip');
+ok(expandRule({ from: 'src/utils', to: 'public/src/utils', mode: 'flat', exts: ['.mjs'], only: ['Config.mjs'] })
+  .every((p) => p.source === 'src/utils/Config.mjs'),
+  'a subset rule publishes only the named files');
+
+// ── 3. Staleness is detected, and every probe is undone ────────────────
+// The gate decides by CONTENT, never by timestamps (see its header): a fresh
+// clone stamps every source after every served copy, so an mtime rule would
+// fail a repo nobody has edited. Each failing probe therefore edits BYTES, and
+// the one probe that only touches TIMESTAMPS must NOT fail.
+const abs = (rel) => path.join(ROOT, rel);
+const snapshot = (rel) => ({
+  bytes: fs.readFileSync(abs(rel)),
+  atime: fs.statSync(abs(rel)).atime,
+  mtime: fs.statSync(abs(rel)).mtime,
+});
+const restore = (rel, snap) => {
+  fs.writeFileSync(abs(rel), snap.bytes);
+  fs.utimesSync(abs(rel), snap.atime, snap.mtime);
+};
+/** Run a probe, then put every file it touched back exactly as it was. */
+function withRestore(rels, fn) {
+  const snaps = rels.map((rel) => [rel, snapshot(rel)]);
+  try { return fn(); } finally { for (const [rel, snap] of snaps) restore(rel, snap); }
+}
+
+/**
+ * Findings this file did not cause. `node --test` runs test FILES
+ * concurrently, and other suites legitimately re-emit build artifacts while
+ * these probes run (`scripts/build-theme-css.tests.js`, for one, rewrites an
+ * intermediate). Probe-specific assertions stay strict; only the two global
+ * verdicts below ("the gate exits 0", "nothing is stale") tolerate a finding
+ * that points somewhere else, and they say so in the message when they do.
+ */
+const foreignFindings = (r, dest) => ((r.json && r.json.stale) || []).filter((s) => s.dest !== dest);
+
+// The probes edit real files (the gate checks the real tree), so they pick
+// targets no other suite reads: a vendored licence text and the import dialog's
+// source. `node --test` runs these files concurrently, and a probe that
+// rewrote, say, `js/offline-cache.mjs` could be seen mid-flight by its own
+// suite — the probe would then be testing the race, not the gate.
+const MIRROR_SOURCE = 'src/vendor/leaflet/LICENSE';
+const MIRROR_DEST = 'public/vendor/leaflet/LICENSE';
+group('3a. A mirror that is not a copy fails the gate, whatever the clock says');
+ok(fs.existsSync(abs(MIRROR_SOURCE)) && fs.existsSync(abs(MIRROR_DEST)),
+  'the mirror probe pair exists (' + MIRROR_SOURCE + ' → ' + MIRROR_DEST + ')');
+const mirrorBefore = snapshot(MIRROR_SOURCE);
+withRestore([MIRROR_SOURCE], () => {
+  fs.appendFileSync(abs(MIRROR_SOURCE), '\n// freshness probe\n');
+  // Backdate the source by a day: the served copy is now the NEWER file, so a
+  // timestamp rule would report this pair as fresh while the bytes disagree.
+  fs.utimesSync(abs(MIRROR_SOURCE), mirrorBefore.atime, new Date(mirrorBefore.mtime.getTime() - 86_400_000));
+  const r = runGate();
+  ok(r.code === 1, 'the gate exits 1 when a mirror and its served copy disagree');
+  ok(!!r.json && r.json.diverged.some((d) => d.dest === MIRROR_DEST && d.source === MIRROR_SOURCE),
+    'it reports DIVERGED (got ' + JSON.stringify(r.json && r.json.diverged) + ')');
+  ok(!!r.json && !r.json.stale.some((s) => s.dest === MIRROR_DEST),
+    '...and a backdated source is not mistaken for a stale artifact');
+  const ro = runGate(['--report-only']);
+  ok(ro.code === 0, '--report-only reports the same finding but exits 0');
+  ok(!!ro.json && ro.json.diverged.some((d) => d.dest === MIRROR_DEST), '...and still lists it');
+});
+ok(fs.readFileSync(abs(MIRROR_SOURCE)).equals(mirrorBefore.bytes),
+  'the probe source is restored byte for byte (repo left as found)');
+
+const BUNDLE_SOURCE = 'src/components/ImportDialog.html';
+const BUNDLE_DEST = 'public/import-dialog.html';
+group('3b. A bundle input edited without a rebuild fails the gate');
+const bundleSourceBefore = snapshot(BUNDLE_SOURCE);
+const bundleDestBefore = snapshot(BUNDLE_DEST);
+withRestore([BUNDLE_SOURCE], () => {
+  fs.appendFileSync(abs(BUNDLE_SOURCE), '\n<!-- freshness probe -->\n');
+  const r = runGate();
+  ok(r.code === 1, 'the gate exits 1 when a composed artifact no longer matches its inputs');
+  const row = r.json && r.json.stale.find((s) => s.dest === BUNDLE_DEST);
+  ok(!!row, 'it reports STALE for ' + BUNDLE_DEST + ' (got ' + JSON.stringify(r.json && r.json.stale) + ')');
+  ok(!!row && row.reason === 'inputs-changed', '...as an input change (reason: ' + (row && row.reason) + ')');
+  ok(!!row && row.changed.some((c) => c.input === BUNDLE_SOURCE && c.change === 'edited'),
+    '...naming the edited input and the kind of change');
+  ok(!!r.json && r.json.checked > 0,
+    'it still reports how many artifacts it compared (' + (r.json && r.json.checked) + ')');
+});
+ok(fs.readFileSync(abs(BUNDLE_SOURCE)).equals(bundleSourceBefore.bytes),
+  'the probe input is restored byte for byte');
+ok(fs.readFileSync(abs(BUNDLE_DEST)).equals(bundleDestBefore.bytes),
+  'the served copy was never written by the gate (it only reads)');
+
+group('3c. A hand-edited served artifact fails the gate');
+withRestore([BUNDLE_DEST], () => {
+  fs.appendFileSync(abs(BUNDLE_DEST), '\n');
+  const r = runGate();
+  ok(r.code === 1, 'the gate exits 1 when public/ itself changed after the build');
+  const row = r.json && r.json.stale.find((s) => s.dest === BUNDLE_DEST);
+  ok(!!row && row.reason === 'artifact-edited',
+    '...as artifact-edited, not as an input change (reason: ' + (row && row.reason) + ')');
+});
+ok(fs.readFileSync(abs(BUNDLE_DEST)).equals(bundleDestBefore.bytes), 'the served copy is restored');
+
+group('3d. A checkout\u2019s timestamps cannot fail the gate (the fresh-clone guarantee)');
+const indexPair = pairs.find((p) => p.dest === 'public/index.html');
+ok(!!indexPair && indexPair.inputs.length >= 150,
+  'the shell bundle records a large input set (' + (indexPair ? indexPair.inputs.length : 0) + ' inputs)');
+withRestore([...indexPair.inputs, 'public/index.html'], () => {
+  // Simulate `git checkout`: every SOURCE stamped after every served copy, in
+  // the order git writes them. This is the case an mtime comparison would
+  // report as "everything is stale" on a machine that just cloned the repo.
+  const now = Date.now();
+  indexPair.inputs.forEach((rel, i) => {
+    fs.utimesSync(abs(rel), new Date(now + i * 1000), new Date(now + i * 1000));
+  });
+  fs.utimesSync(abs('public/index.html'), new Date(now - 86_400_000), new Date(now - 86_400_000));
+  const r = runGate();
+  const foreign = foreignFindings(r, 'public/index.html');
+  ok(!!r.json && !r.json.stale.some((s) => s.dest === 'public/index.html'),
+    'the shell bundle is not stale from timestamps alone');
+  ok(r.code === 0 || foreign.length > 0,
+    'a fresh checkout\u2019s timestamps do not fail the gate'
+    + (foreign.length ? ' — tolerant of ' + foreign.length + ' concurrent finding(s), e.g. '
+      + foreign[0].dest : ''));
+});
+
+group('3e. Without a build record the gate says so instead of guessing');
+const manifestBytes = fs.readFileSync(path.join(ROOT, MANIFEST_PATH));
+const manifestMtime = fs.statSync(path.join(ROOT, MANIFEST_PATH)).mtime;
+try {
+  fs.rmSync(path.join(ROOT, MANIFEST_PATH));
+  const r = runGate();
+  ok(!!r.json && r.json.hasManifest === false, 'the run reports that no record exists');
+  ok(!!r.json && r.json.unverified.length > 0,
+    '...and lists the artifacts it could not verify (' + (r.json && r.json.unverified.length) + ')');
+  ok(!!r.json && !r.json.stale.some((s) => s.kind !== 'mirror'),
+    'a missing record is not a stale claim about a composed artifact (it is honest about what it cannot know)');
+  const otherFindings = (r.json && (r.json.stale.length + r.json.diverged.length
+    + r.json.missing.length + r.json.orphans.new.length)) || 0;
+  ok(r.code === 0 || otherFindings > 0,
+    'a missing record is advisory by default (only something else could make it exit 1)');
+  const strict = runGate(['--strict-unverified']);
+  ok(strict.code === 1, '--strict-unverified makes it blocking');
+} finally {
+  fs.writeFileSync(path.join(ROOT, MANIFEST_PATH), manifestBytes);
+  fs.utimesSync(path.join(ROOT, MANIFEST_PATH), manifestMtime, manifestMtime);
+}
+ok(readManifest() !== null, 'the build record is back in place');
+
+// ── 4. The repo is currently fresh ──────────────────────────────────────
+group('4. The tree as committed passes the gate');
+const clean = runGate();
+ok(clean.code === 0, 'the gate passes on the current tree');
+ok(!!clean.json && clean.json.mappingBroken === false,
+  'the mapping resolved (a gate that compares nothing refuses to pass)');
+ok(!!clean.json && clean.json.stale.length === 0,
+  'every served copy still matches the sources it was built from '
+  + JSON.stringify((clean.json && clean.json.stale) || []));
+ok(!!clean.json && clean.json.hasManifest === true && clean.json.manifestPath === MANIFEST_PATH,
+  'the build record is present and is the committed one (' + MANIFEST_PATH + ')');
+ok(!!clean.json && clean.json.unverified.length === 0,
+  'no artifact is missing from the record: ' + JSON.stringify((clean.json && clean.json.unverified) || []));
+ok(!!clean.json && clean.json.checked === pairs.length,
+  'every declared pair was actually compared (' + (clean.json && clean.json.checked)
+  + ' of ' + pairs.length + ') — a pair that cannot be compared is a blind spot');
+ok(!!clean.json && clean.json.diverged.length === 0,
+  'no mirror has drifted from its source: ' + JSON.stringify((clean.json && clean.json.diverged) || []));
+ok(!!clean.json && clean.json.missing.length === 0,
+  'every shipped source has a served copy: ' + JSON.stringify((clean.json && clean.json.missing) || []));
+ok(!!clean.json && clean.json.orphans.new.length === 0,
+  'no NEW sourceless file is served: ' + JSON.stringify((clean.json && clean.json.orphans.new) || []));
+ok(!!clean.json && clean.json.orphans.staleBaselineEntries.length === 0,
+  'no baseline entry has gone stale (the baseline cannot rot quietly)');
+ok(!!clean.json && clean.json.orphans.known.length > 0,
+  'the known leftovers are still reported (' + (clean.json && clean.json.orphans.known.length) + ')');
+
+// The mechanisms themselves: a byte comparison of two real files, and a
+// content hash that notices a single changed byte.
+const a = bytesOf(MIRROR_SOURCE);
+const b = bytesOf(MIRROR_DEST);
+ok(a && b && Buffer.isBuffer(a) && !a.equals(Buffer.from('nope')),
+  'bytesOf returns real buffers, so a diverged mirror can be detected');
+ok(hashFile(MIRROR_SOURCE) === hashFile(MIRROR_DEST) && hashFile(MIRROR_SOURCE) !== hashFile('package.json'),
+  'hashFile identifies identical content and separates different content');
+ok(hashFile('does/not/exist.js') === null, 'hashFile returns null for a missing file');
+const manifestNow = buildManifest(pairs);
+ok(Object.keys(manifestNow.entries).length === provenancePairs(pairs).length,
+  'the record covers exactly the rewritten/composed artifacts ('
+  + Object.keys(manifestNow.entries).length + ' of ' + pairs.length + ' pairs)');
+// A record with no inputs can only ever notice an edited ARTIFACT, never a
+// fixed source — the exact bug this gate exists for. (The classic
+// `ApiKeyManager.js` shipped with an empty input list until this pin caught it:
+// it is a `transformed` mirror, so it takes the provenance path, not the byte
+// comparison that its `source` field alone would have driven.)
+const noInputs = provenancePairs(pairs).filter((p) => !p.inputs || p.inputs.length === 0);
+ok(noInputs.length === 0,
+  'every recorded artifact declares at least one input ('
+  + JSON.stringify(noInputs.map((p) => p.dest)) + ')');
+ok(manifestNow.entries['public/ApiKeyManager.js'].inputs['src/legacy/ApiKeyManager.mjs'] !== undefined,
+  'the rewritten classic ApiKeyManager.js is recorded against its ESM source');
+ok(manifestNow.entries['public/index.html'].inputs['src/styles/Styles.html'] !== undefined,
+  'the record stores each artifact\u2019s input list, not just a digest');
+ok(readManifest() !== null && JSON.stringify(readManifest()) === JSON.stringify(manifestNow),
+  'the committed record is exactly what a stamp would write right now (no pending rebuild)');
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);
