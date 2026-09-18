@@ -346,8 +346,8 @@ async function runTests() {
     t.assert(h.isRoutingWaypoint(stop('A', { customPointType: '   ' })) === true,
       'a blank custom label is not a tag');
     t.assert(h.isRoutingWaypoint(stop('A', { routing: false })) === false &&
-      h.isRoutingWaypoint(stop('A', { routing: true, pointType: 'camp' })) === true,
-      'the legacy routing flag still wins over a point type (explicit beats derived)');
+      h.isRoutingWaypoint(stop('A', { routing: true, pointType: 'camp' })) === false,
+      'a POI type sidesteps the legacy routing flag (pointType wins)');
     t.assert(h.isRoutingWaypoint(null) === false, 'a missing waypoint never routes');
 
     // A POI at the front: the origin is the first STOP, and the POI keeps its
