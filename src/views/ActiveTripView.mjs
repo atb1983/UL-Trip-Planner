@@ -10891,6 +10891,18 @@ function atInit() {
         if (k.indexOf('plugin_') === 0) _atReapplyPluginLayout();
       });
     } catch (_) {}
+    // Waypoint check-in sync: when any surface records a check-in, re-hydrate
+    // the hero current-location band and the row-2 location chip so they
+    // reflect the updated progress without waiting for a full canvas re-mount.
+    try {
+      window.addEventListener('td:waypoint-checkin', function () {
+        try {
+          var draft = atReadRawTripDraft();
+          atHydrateCurrentLoc(canvas, draft);
+          atSyncCurrentLocChip(canvas, draft);
+        } catch (_) { /* best-effort — never break the check-in flow */ }
+      });
+    } catch (_) {}
   }
   // Dependency-refresh rule (user request): when a widget's depended
   // plugin refreshes its data (PluginEventBus data:updated), the widget

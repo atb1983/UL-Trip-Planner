@@ -1541,10 +1541,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // card tap must never open it. `globalOpenWidgetFullPanel('Forecast')`
   // resolves to the ForecastFull registry variant; the fallback mounts
   // the full widget directly as a right-panel adapter.
-  function _openForecastFullPanel() {
+  function _openForecastFullPanel(selectedDayIdx) {
     if (typeof window === 'undefined') return;
+    var openProps = selectedDayIdx != null ? { selectedDay: selectedDayIdx } : {};
     if (typeof window.globalOpenWidgetFullPanel === 'function') {
-      try { window.globalOpenWidgetFullPanel('Forecast'); return; } catch (_) { /* fall through */ }
+      try { window.globalOpenWidgetFullPanel('Forecast', openProps); return; } catch (_) { /* fall through */ }
     }
     try {
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
@@ -1553,11 +1554,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         if (typeof window.globalRightInspector.getPanel !== 'function' ||
             !window.globalRightInspector.getPanel(fullName)) {
           window.globalRightInspector.registerPanel(fullName, {
-            mount: function (slotEl2, props) { window.mountForecastFull(slotEl2, props || {}); },
+            mount: function (slotEl2, props) { window.mountForecastFull(slotEl2, Object.assign({}, props || {}, openProps)); },
             unmount: function (slotEl2) { if (typeof window.unmountForecastFull === 'function') window.unmountForecastFull(slotEl2); }
           });
         }
-        window.globalRightInspector.mountPanel(fullName);
+        window.globalRightInspector.mountPanel(fullName, openProps);
       }
     } catch (_) { /* best-effort */ }
   }
@@ -1578,9 +1579,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var interactive = target && target.closest ? target.closest('button, input, label, a, select, textarea, .wam-trigger, [role="button"], [class*=btn], [class*=cta], [class*=checkbox]') : null;
       if (interactive) return;
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
-      // Card tap → full version in the right panel (the demo dialog is
-      // badge-only, so a demo card tap never opens it).
-      _openForecastFullPanel();
+      // Detect which day card was tapped (data-fc-day) so the full panel
+      // opens with that day pre-selected instead of always defaulting to today.
+      var dayCard = target && target.closest ? target.closest('[data-fc-day]') : null;
+      var dayIdx = dayCard ? parseInt(dayCard.getAttribute('data-fc-day'), 10) : null;
+      _openForecastFullPanel(isFinite(dayIdx) ? dayIdx : null);
     };
     slotEl.__forecastCardTap = handler;
     slotEl.addEventListener('click', handler);

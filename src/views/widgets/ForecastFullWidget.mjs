@@ -1247,6 +1247,18 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         });
       })(tabs[ti]);
     }
+    // Initial day selection: when the ForecastWidget strip taps a specific
+    // day card, the day index is passed as props.selectedDay → stored as
+    // __fcfInitialDay. Click that tab so the panel opens on the right day
+    // instead of always defaulting to today.
+    try {
+      var initDay = slotEl.__fcfInitialDay;
+      if (initDay != null && initDay > 0) {
+        var initTab = slotEl.querySelector('[data-fcf-day-tab="' + initDay + '"]');
+        if (initTab && typeof initTab.click === 'function') initTab.click();
+      }
+      slotEl.__fcfInitialDay = null;
+    } catch (_) { /* best-effort */ }
 
     // Demo state: wire the canonical demo badge (same data-gp-action
     // contract as the dashboard widgets + Conditions card) → API-key config.
@@ -1302,6 +1314,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   function mountForecastFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
+    // Store the initial day selection so _render can apply it after wiring tabs.
+    if (props.selectedDay != null && isFinite(Number(props.selectedDay))) {
+      slotEl.__fcfInitialDay = Number(props.selectedDay);
+    }
 
     _wireLocationChange(slotEl);
 
