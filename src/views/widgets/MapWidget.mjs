@@ -3,9 +3,12 @@
  * ======================================================
  *
  * Shows a location with a compact Leaflet map preview and a Wikipedia
- * summary. The mini map is rendered via
- * window.mapLeaflet.ensureLeaflet() and remains a visual preview; map
- * review and location editing are owned by the dedicated map/location panels.
+ * summary. The preview is drawn by the canonical private single-location seam
+ * (window.mapLeaflet.renderLocationPreview / destroyLocationPreview), so this
+ * card shares the basemap (the user's active tile), the location pin and the
+ * teardown contract with every other preview instead of owning a map of its
+ * own; map review and location editing stay with the dedicated map/location
+ * panels.
  *
  * WHICH location (two mounts, one card):
  *   • Dashboard / gallery preview → the user's saved home base.
@@ -47,16 +50,10 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     // (The map-overlay veil + name chip were removed: the chip re-rendered the
     // place name directly above the card's own name line, so the same string
     // appeared twice. The name lives once, in normal text flow, below.)
-    // Map pin — glowing cyan dot with soft pulse
-    + '.dash-map-pin{position:relative;width:22px;height:22px;border-radius:50%;background:var(--accent,#06b6d4);border:3px solid #fff;box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7);display:flex;align-items:center;justify-content:center;font-size:9px;color:#06222b;font-weight:900;font-family:Sora,sans-serif;animation:dashMapPinPulse 2.2s ease-in-out infinite}'
-    // The tail makes this a LOCATION PIN (circle + pointer), the same
-    // silhouette the shared map draws for a single place — so it can never be
-    // read as one of the route markers the map surfaces use (a numbered /
-    // point-type waypoint chip, the orange destination dot, the route-start
-    // emoji). The monogram stays inside the head, counter-rotated by nothing:
-    // the pin itself is not rotated (unlike the shared pin's CSS teardrop).
-    + '.dash-map-pin::after{content:\'\';position:absolute;left:50%;top:100%;width:0;height:0;margin:-2px 0 0 -7px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid var(--accent,#06b6d4);filter:drop-shadow(0 1px 2px rgba(0,0,0,0.45))}'
-    + '@keyframes dashMapPinPulse{0%,100%{box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7)}50%{box-shadow:0 0 0 9px rgba(6,182,212,0.06),0 2px 16px rgba(6,182,212,0.95)}}'
+    // No pin rule lives here: the marker is the canonical `.mapview-loc-pin`
+    // drawn by renderLocationPreview, styled once in MapPanel.css (a shell
+    // include). This card used to carry its own cyan dot + CSS tail and a
+    // monogram inside it — a second pin vocabulary to keep in sync.
     + '.dash-map-loc{font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:2px;line-height:1.3}'
     + '.dash-map-coords{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-variant-numeric:tabular-nums}'
     + '.dash-map-summary{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
@@ -215,18 +212,6 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   }
 
   /**
-   * The pin's single glyph. Only a real place NAME may contribute its initial:
-   * a coordinate-fallback label ("38.9838, -3.9305" — what the server stores
-   * when reverse-geocoding fails) painted its own first character, so the
-   * dashboard pin read "3" as if it were a waypoint/count badge (user report).
-   * No name → the location glyph.
-   */
-  function _pinGlyph(name) {
-    var label = _placeLabel(name);
-    return label ? label.charAt(0).toUpperCase() : '📍';
-  }
-
-  /**
    * Coordinates of a route waypoint, tolerating both `lon` and `lng` spellings
    * (saved routes and designer drafts have historically carried either).
    * Returns null when the point has no usable pair.
@@ -377,72 +362,51 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   }
 
   /**
-   * Move the existing Leaflet marker to a new position (GPS update) instead
-   * of tearing down and re-creating the whole map.
+   * Move the preview to a new position (GPS update) through the SAME seam the
+   * initial draw used: renderLocationPreview updates its own marker + view in
+   * place when the host already carries an instance, so the widget never
+   * reaches into Leaflet handles of its own (and can never leave a second
+   * marker behind).
    */
   function _moveMapMarker(containerEl, lat, lon) {
-    var map = containerEl && containerEl._leaflet_map;
-    if (!map || typeof window === 'undefined' || !window.L) return;
-    if (containerEl._leaflet_gpsMarker) {
-      containerEl._leaflet_gpsMarker.setLatLng([lat, lon]);
-    }
-    map.setView([lat, lon], Math.max(map.getZoom(), 13));
+    if (!containerEl || typeof window === 'undefined') return;
+    _renderPreview(containerEl, lat, lon);
   }
 
-  // ── Mini map ─────────────────────────────────────────────────
+  // ── Preview map ──────────────────────────────────────────────
 
-  function _bootMiniMap(containerEl, lat, lon, name) {
+  /** The preview's fixed zoom — its own scope, one value (a preview is not
+   *  interactive, so nothing can change it). */
+  var DASH_MAP_ZOOM = 13;
+
+  /**
+   * Draw (or move) the preview through the canonical private single-location
+   * seam: it owns Leaflet lazy-loading, the shared base layer for the user's
+   * ACTIVE basemap, the canonical location pin, and the `_tdLeafletMap` /
+   * `_tdLocationMarker` handles its own teardown removes.
+   *
+   * Why not a map of our own: this card used to build an `L.map` + a bespoke
+   * `dash-map-pin` divIcon here, i.e. a second pin vocabulary AND a second
+   * basemap call to keep in sync — the drift `renderLocationPreview` exists to
+   * end (see docs/map-preview-consistency-audit-2026-09.md).
+   *
+   * No `label`: the host carries the accessible name (`role="img"` + the
+   * aria-label with the place and the coordinates, written by the caller), and
+   * the canonical pin is text-free by contract — a label here would announce
+   * the place twice. `interactive: false` because this is a PASSIVE preview:
+   * the whole card is one tap target that opens the location panel, so a pin
+   * that offers a pointer cursor for nothing would be a small trap.
+   */
+  function _renderPreview(containerEl, lat, lon) {
     if (!containerEl || typeof window === 'undefined') return;
-    if (!window.mapLeaflet || typeof window.mapLeaflet.ensureLeaflet !== 'function') return;
-
-    // Clean up any previous map instance on this container
-    try {
-      if (containerEl._leaflet_map) {
-        containerEl._leaflet_map.remove();
-        containerEl._leaflet_map = null;
-      }
-    } catch (_) {}
-
-    window.mapLeaflet.ensureLeaflet().then(function (L) {
-      if (!containerEl.isConnected) return;
-      try {
-        var map = L.map(containerEl, {
-          center: [lat, lon],
-          zoom: 13,
-          zoomControl: false,
-          attributionControl: false,
-          dragging: false,
-          scrollWheelZoom: false,
-          doubleClickZoom: false,
-          touchZoom: false,
-          keyboard: false
-        });
-
-        // Honour the user's basemap choice + the shared SW tile whitelist
-        // (F11) instead of a hardcoded CartoDB dark layer.
-        if (window.mapLeaflet && typeof window.mapLeaflet.createBaseLayer === 'function') {
-          window.mapLeaflet.createBaseLayer(L, window.mapLeaflet.activeTileId()).addTo(map);
-        } else {
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-        }
-
-        var markerHtml = '<div class="dash-map-pin" aria-hidden="true">' + _esc(_pinGlyph(name)) + '</div>';
-
-        // The anchor is the TAIL TIP: the pin points at the coordinate, like
-        // the shared map's canonical location pin.
-        var icon = L.divIcon({
-          html: markerHtml,
-          className: '',
-          iconSize: [22, 30],
-          iconAnchor: [11, 29]
-        });
-
-        var marker = L.marker([lat, lon], { icon: icon, interactive: false }).addTo(map);
-        containerEl._leaflet_map = map;
-        containerEl._leaflet_gpsMarker = marker;
-      } catch (_) {}
-    }).catch(function () {
-      // Leaflet failed to load — leave the dark preview background
+    var ml = window.mapLeaflet;
+    if (!ml || typeof ml.renderLocationPreview !== 'function') return;
+    ml.renderLocationPreview({
+      host: containerEl,
+      lat: lat,
+      lon: lon,
+      zoom: DASH_MAP_ZOOM,
+      interactive: false
     });
   }
 
@@ -500,7 +464,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
           (coordTxt && !labelIsCoords) ? prefix + ': ' + displayName + ' — ' + coordTxt
             : prefix + ': ' + displayName);
       }
-      if (!loading) _bootMiniMap(previewEl, lat, lon, name);
+      if (!loading) _renderPreview(previewEl, lat, lon);
     }
 
     // User request: tapping the map widget (populated state) opens the
@@ -688,10 +652,11 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     _stopGpsWatch(slotEl);
     try {
       var preview = slotEl.querySelector('#dash-map-preview');
-      if (preview && preview._leaflet_map) {
-        preview._leaflet_map.remove();
-        preview._leaflet_map = null;
-        preview._leaflet_gpsMarker = null;
+      // The seam owns the instance + handles it created, so its teardown is the
+      // only correct way to remove one (a map left on a detached host leaks).
+      if (preview && typeof window !== 'undefined' && window.mapLeaflet
+          && typeof window.mapLeaflet.destroyLocationPreview === 'function') {
+        window.mapLeaflet.destroyLocationPreview(preview);
       }
     } catch (_) {}
     slotEl.innerHTML = '';

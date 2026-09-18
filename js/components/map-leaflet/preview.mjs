@@ -510,7 +510,10 @@ export function destroyLocationPreview(host) {
  * opts: {
  *   host: Element, lat: number, lon: number,
  *   label?: string (accessible name for the pin),
- *   zoom?: number (default 13)
+ *   zoom?: number (default 13),
+ *   interactive?: boolean (default true — hover shows the label). A PASSIVE
+ *     preview whose host owns the click (the dashboard card is one tap target)
+ *     passes false so the pin never offers a pointer cursor for nothing.
  * }
  * Returns true when a live map is showing.
  */
@@ -547,7 +550,10 @@ export function renderLocationPreview(opts) {
         keyboard: false, tap: false, touchZoom: false
       });
       surface.createBaseLayer(window.L, activeTileId()).addTo(map);
-      var marker = makeLocationMarker(window.L, lat, lon, { label: label });
+      var marker = makeLocationMarker(window.L, lat, lon, {
+        label: label,
+        interactive: opts.interactive
+      });
       if (marker) marker.addTo(map);
       host._tdLeafletMap = map;
       host._tdLocationMarker = marker || null;

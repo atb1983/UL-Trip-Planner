@@ -1704,6 +1704,8 @@ function run() {
       t.assert(host._tdLocationMarker.opts
         && String(host._tdLocationMarker.opts.icon.className).indexOf('mapview-loc-pin') !== -1,
         'the marker uses the canonical LOCATION pin (never a waypoint chip)');
+      t.assert(host._tdLocationMarker.opts.interactive === true,
+        'the pin is interactive by default (hover shows the place label)');
 
       // The basemap is the user's ACTIVE one — the whole point of replacing the
       // fixed tile.openstreetmap.org raster: a topo-warmed offline area paints.
@@ -1731,6 +1733,16 @@ function run() {
       // Degenerate latitude/longitude 0 is a REAL place (equator / Greenwich).
       t.assert(mlx.renderLocationPreview({ host: host, lat: 0, lon: 0 }) === true,
         'lat/lon 0,0 is drawn (equator + prime meridian are places, not "missing")');
+
+      // A PASSIVE preview can opt out of an interactive pin: the dashboard card
+      // is ONE tap target that opens the location panel, so a pin offering a
+      // pointer cursor for nothing would be a small trap. Default stays
+      // interactive, i.e. an absent option must not change existing callers.
+      mlx.destroyLocationPreview(host);
+      t.assert(mlx.renderLocationPreview({ host: host, lat: 40.01, lon: -3.01, interactive: false }) === true,
+        'a passive preview still draws');
+      t.assert(host._tdLocationMarker.opts.interactive === false,
+        'interactive:false makes the preview pin passive (a host that owns the tap)');
 
       t.assert(mlx.renderLocationPreview({ host: null, lat: 1, lon: 1 }) === false
         && mlx.renderLocationPreview({ lat: 1, lon: 1 }) === false,
