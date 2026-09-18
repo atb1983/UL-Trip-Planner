@@ -298,7 +298,7 @@ the widget from the **Active Trip** grid too, not just the gallery):
 | Widget | Was | Now (authority) |
 |---|---|---|
 | `HydrationTracker` (Hydration & Nutrition) | `hydration` ❌ | `weather` |
-| `WaterRadar` (On-Trail Water Radar) | `hydration` ❌ | `weather` |
+| `NearbyTrails` (Nearby Trails POIs) | `hydration` ❌ | `map` |
 
 The audit's "Registry meta plugin" check (added 2026-08) now blocks this class
 in `npm run audit:widget-plugins` / `npm test`.
@@ -358,7 +358,7 @@ consumers from repeating the original `document`-listener bug.
 | `htfp_scenario_state` | `HydrationTrackerFullWidget` | Raw JSON of the dashboard scenario (activity/intensity/duration/temperature/crew). Persisted on every planner change and read by compact + mini on mount and on `td:hydration-changed`. |
 | `htfp_pack_mode` | `HydrationTrackerFullWidget` | `'AUTO'` (default) or `'MANUAL'`. AUTO keeps derived rows in the checklist as unpacked entries; MANUAL never writes by itself. |
 | `td_gear_checklist` | `GearPackCore._writeChecklist` (canonical writer) | `{ [item name]: boolean }` pack state. The planner writes derived rows as `false` (nothing is ever auto-packed). |
-| `td_water_intake_log` | `WaterRadarWidget` (via `TripDialedStorage` v1, flat-key fallback pre-boot) | Per-day water/food intake log with quick-add + clear (see the widget's in-code owner/shape doc). |
+| `td_water_intake_log` | `NearbyTrailsWidget` (via `TripDialedStorage` v1, flat-key fallback pre-boot) | Per-day water/food intake log with quick-add + clear (see the widget's in-code owner/shape doc). |
 | `htfp_adjust_*` | *(none — transient)* | MANUAL stepper adjustments (`packAdjust = { water, food, tabs }`) are per-mount module state, deliberately **not** persisted: tuning before Add is an ephemeral action, not a preference. |
 
 ### AUTO/MANUAL ownership latch

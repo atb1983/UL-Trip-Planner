@@ -474,19 +474,6 @@ globalThis.SUMMARY_TEMPLATE = `
       <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
     </div>
     <span class="td-summary-head-right">
-      <!-- ✨ Triggers (user request): moved here from the Active Trip's
-           widget head. It answers "what is driving this trip" while those
-           inputs are still being edited, and the pop is filled by
-           js/views/trip-designer/triggers.mjs (tdFillTriggersPop). A real
-           <button> inside the card's toggle head, so the head's own click
-           handler ignores clicks that land on it. -->
-      <span class="td-triggers-wrap">
-        <button type="button" class="td-triggers-btn" id="td-triggers-btn" aria-haspopup="true" aria-expanded="false"
-          aria-label="What is driving this trip" data-i18n-aria-label="designer.triggers.title"
-          title="What is driving this trip" data-i18n-title="designer.triggers.title"
-          data-i18n="designer.triggers.btn">✨ Triggers</button>
-        <div class="td-triggers-pop" id="td-triggers-pop" hidden role="list" aria-label="Trip triggers" data-i18n-aria-label="designer.triggers.listAria"></div>
-      </span>
       <span class="ic accent" data-bind="insp-summary-counter">0/5 required</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
@@ -1058,6 +1045,13 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<div class="td-sticky-head">' +
             '<span class="td-sticky-label" data-i18n="designer.sticky.label">Your trip</span>' +
+            '<span class="td-triggers-wrap">' +
+              '<button type="button" class="td-triggers-btn" id="td-triggers-btn" aria-haspopup="true" aria-expanded="false"' +
+                ' aria-label="What is driving this trip" data-i18n-aria-label="designer.triggers.title"' +
+                ' title="What is driving this trip" data-i18n-title="designer.triggers.title"' +
+                ' data-i18n="designer.triggers.btn">✨ Triggers</button>' +
+              '<div class="td-triggers-pop" id="td-triggers-pop" hidden role="list" aria-label="Trip triggers" data-i18n-aria-label="designer.triggers.listAria"></div>' +
+            '</span>' +
             '<div class="td-sticky-actions">' +
               '<button type="button" class="td-sticky-reset" id="td-btn-reset" data-i18n="designer.action.reset" data-i18n-aria-label="designer.action.reset">↺ Reset</button>' +
               '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +

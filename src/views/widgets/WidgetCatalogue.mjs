@@ -230,10 +230,10 @@
     dependsOn: ['weather']
   });
 
-  WR.registerMeta('WaterRadar', {
-    label: 'On-Trail Water Radar', icon: '💧', accent: '#06b6d4',
+  WR.registerMeta('NearbyTrails', {
+    label: 'Nearby Trails POIs', icon: '📍', accent: '#34d399',
     category: 'activity', type: 'grid',
-    desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.',
+    desc: 'Nearby trail waypoints: water, shelter, campsites, and food sources with carry recommendations.',
     // MAP-owned (user request 2026-09): the radar surfaces the route's
     // water/food points — typed from the designer and shown on the in-app
     // Map — so its single owning toggle is the In-App Map plugin (matches

@@ -73,7 +73,7 @@ t('same-origin static assets are stale-while-revalidate', () => {
   assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/styles/theme.css', 'style', ORIGIN), 'static');
   assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/vendor/om-weather-map-layer.js', 'script', ORIGIN), 'static');
   assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/fragments/map-view.html', 'fetch', ORIGIN), 'static');
-  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/js/widgets/WaterRadarWidget.mjs', 'script', ORIGIN), 'static');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/js/widgets/NearbyTrailsWidget.mjs', 'script', ORIGIN), 'static');
   assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/assets/icon.svg', 'image', ORIGIN), 'static');
 });
 t('same-origin non-static non-API GETs stay network-only', () => {

@@ -549,7 +549,7 @@
         // (arrange gate), so the catalogue + gallery must agree. Active-Trip-
         // only: gallery card uses the AT slot (same pattern as the entries
         // above), useful BEFORE launch (first fill prep) and on trail.
-        { slot: 'slot-water-radar-at', span: 1, tint: 'emerald-light', label: 'On-Trail Water Radar', focus: ['active'] },
+        { slot: 'slot-water-radar-at', span: 1, tint: 'emerald-light', label: 'Nearby Trails POIs', focus: ['active'] },
       ],
       active: [
         { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },

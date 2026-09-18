@@ -116,7 +116,7 @@
       // accent = the MAP plugin's canonical tint for this surface
       // (fixtures/plugin-surfaces.json5 → emerald-light #34d399), not a
       // one-off gallery hex — the gallery must paint what the widget paints.
-      { id: 'slot-water-radar-at', label: 'On-Trail Water Radar', icon: '💧', accent: '#34d399', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', dashboardSlot: null, tripSlot: 'slot-water-radar-at', desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.' },
+      { id: 'slot-water-radar-at', label: 'Nearby Trails POIs', icon: '📍', accent: '#34d399', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', dashboardSlot: null, tripSlot: 'slot-water-radar-at', desc: 'Nearby trail waypoints: water, shelter, campsites, and food sources with carry recommendations.' },
       { id: 'slot-weather-timeline-at', label: 'Timeline', icon: '📊', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', dashboardSlot: null, tripSlot: 'slot-weather-timeline-at', desc: 'Hourly temperature wave, rain & wind gust timeline with depart & camp window pins.' },
     ];
 
@@ -227,7 +227,7 @@
       'slot-water-radar': 'assets/svg/plugins/hidratation.svg',
       'slot-water-radar-at': 'assets/svg/plugins/hidratation.svg',
       'HydrationTrackerFull': 'assets/svg/plugins/hidratation.svg',
-      'WaterRadarFull': 'assets/svg/plugins/hidratation.svg'
+      'NearbyTrailsFull': 'assets/svg/plugins/hidratation.svg'
     };
     window.__WIDGET_ICON_SVG = WIDGET_ICON_SVG;
 

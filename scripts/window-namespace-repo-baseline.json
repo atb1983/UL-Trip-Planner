@@ -1415,7 +1415,6 @@
       "atHydrateHeaderFromDraft",
       "atHydrateHeroBpw",
       "atHydrateHeroGearPacked",
-      "atHydrateHeroJournaled",
       "atHydrateHeroSos",
       "atHydrateHeroStat",
       "atHydrateHeroTimer",
@@ -2287,12 +2286,12 @@
       "document",
       "window"
     ],
-    "src/views/widgets/WaterRadarWidget.mjs": [
-      "mountWaterRadarWidget",
-      "refreshWaterRadarWidget",
-      "unmountWaterRadarWidget"
+    "src/views/widgets/NearbyTrailsWidget.mjs": [
+      "mountNearbyTrailsWidget",
+      "refreshNearbyTrailsWidget",
+      "unmountNearbyTrailsWidget"
     ],
-    "src/views/widgets/WaterRadarWidget.tests.js": [
+    "src/views/widgets/NearbyTrailsWidget.tests.js": [
       "document",
       "window"
     ],

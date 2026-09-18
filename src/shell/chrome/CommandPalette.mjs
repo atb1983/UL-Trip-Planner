@@ -58,7 +58,7 @@ const CMD_PANELS = [
   { id: 'profile',   icon: '👤', k: 'shell.cmd.panel.profile',   fallback: 'Profile' },
   { id: 'preferences', icon: '⚙️', k: 'shell.cmd.panel.prefs',    fallback: 'Preferences' },
   { id: 'celestial', icon: '🌙', k: 'shell.cmd.panel.celestial', fallback: 'Sky & Celestial' },
-  { id: 'water-radar', icon: '💧', k: 'shell.cmd.panel.water',    fallback: 'Water Radar' },
+  { id: 'nearby-trails', icon: '📍', k: 'shell.cmd.panel.nearby-trails', fallback: 'Nearby Trails POIs' },
   { id: 'saved-routes', icon: '🚏', k: 'shell.cmd.panel.routes',  fallback: 'Saved Routes' },
 ];
 

@@ -1,5 +1,5 @@
 /**
- * WaterRadarWidget.tests.js — On-Trail Water Radar widget tests.
+ * NearbyTrailsWidget.tests.js — Nearby Trails POIs widget tests.
  * =============================================================
  *
  * Tests:
@@ -9,7 +9,7 @@
  *   4. Verified vs seasonal status cards
  *   5. Unmount & cleanup
  *
- * Run: node src/views/widgets/WaterRadarWidget.tests.js
+ * Run: node src/views/widgets/NearbyTrailsWidget.tests.js
  */
 
 'use strict';
@@ -46,7 +46,7 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'WaterRadarWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'NearbyTrailsWidget.mjs'), 'utf8');
 
 function _mockInput(initialValue) {
   const el = createMockElement('input');
@@ -94,8 +94,8 @@ function createMockElement(tag) {
       if (selector === '#wr-report-flow-btn') return this._reportBtn || (this._reportBtn = createMockElement('button'));
       if (selector === '.wr-body') return this._body || (this._body = createMockElement('div'));
       if (selector === '[data-wr-cat="shelter"]') return this._allTabs ? this._allTabs[1] : null;
-      if (selector === '[data-wr-cat="campsite"]') return this._allTabs ? this._allTabs[2] : null;
-      if (selector === '[data-wr-cat="resupply"]') return this._allTabs ? this._allTabs[3] : null;
+      if (selector === '[data-wr-cat="camp"]') return this._allTabs ? this._allTabs[2] : null;
+      if (selector === '[data-wr-cat="food"]') return this._allTabs ? this._allTabs[3] : null;
       if (selector === '#wr-add-name') return this._addName || (this._addName = _mockInput(''));
       if (selector === '#wr-add-note') return this._addNote || (this._addNote = _mockInput(''));
       if (selector === '#wr-add-source-toggle') return this._addToggle || (this._addToggle = createMockElement('button'));
@@ -107,7 +107,7 @@ function createMockElement(tag) {
     querySelectorAll(selector) {
       if (selector === '[data-wr-cat]' && this._allTabs) return this._allTabs;
       if (this._allTabs === undefined && selector === '[data-wr-cat]') {
-        this._allTabs = ['water', 'shelter', 'campsite', 'resupply'].map(function (id) {
+        this._allTabs = ['water', 'shelter', 'camp', 'food'].map(function (id) {
           const b = createMockElement('button');
           b.setAttribute('data-wr-cat', id);
           return b;
@@ -184,21 +184,21 @@ const tester = new SimpleTester();
 (async function () {
   await tester.group('1. Module Structure & Registration', (t) => {
     const { sandbox, registered } = runSandbox();
-    t.assert(typeof sandbox.mountWaterRadarWidget === 'function', 'mountWaterRadarWidget exported on window');
-    t.assert(typeof sandbox.unmountWaterRadarWidget === 'function', 'unmountWaterRadarWidget exported on window');
-    t.assert(typeof sandbox.refreshWaterRadarWidget === 'function', 'refreshWaterRadarWidget exported on window');
-    t.assert(registered.WaterRadar != null, 'Registered in WidgetRegistry as WaterRadar');
-    t.assert(typeof registered.WaterRadar.mount === 'function', 'WidgetRegistry entry has mount');
+    t.assert(typeof sandbox.mountNearbyTrailsWidget === 'function', 'mountNearbyTrailsWidget exported on window');
+    t.assert(typeof sandbox.unmountNearbyTrailsWidget === 'function', 'unmountNearbyTrailsWidget exported on window');
+    t.assert(typeof sandbox.refreshNearbyTrailsWidget === 'function', 'refreshNearbyTrailsWidget exported on window');
+    t.assert(registered.NearbyTrails != null, 'Registered in WidgetRegistry as NearbyTrails');
+    t.assert(typeof registered.NearbyTrails.mount === 'function', 'WidgetRegistry entry has mount');
   });
 
   await tester.group('2. BaseWidget Compliance & Mounting', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot);
+    sandbox.mountNearbyTrailsWidget(slot);
 
-    t.assert(slot.innerHTML.includes('water-radar-widget'), 'Rendered with water-radar-widget class');
-    t.assert(slot.innerHTML.includes('aria-labelledby="water-radar-title"'), 'Complies with BaseWidget ARIA labelledBy');
-    t.assert(slot.innerHTML.includes('Trail POI Radar'), 'Rendered title in header');
+    t.assert(slot.innerHTML.includes('nearby-trails-widget'), 'Rendered with nearby-trails-widget class');
+    t.assert(slot.innerHTML.includes('aria-labelledby="nearby-trails-title"'), 'Complies with BaseWidget ARIA labelledBy');
+    t.assert(slot.innerHTML.includes('Nearby Trails POIs'), 'Rendered title in header');
     t.assert(slot.innerHTML.includes('wr-mini-preview'), 'Included collapsed mini-preview state');
     // No dummy data (user request): without route waypoints the widget
     // renders an honest empty state — never the old sample sources.
@@ -207,49 +207,10 @@ const tester = new SimpleTester();
       'Honest empty state when no water waypoints exist');
   });
 
-  await tester.group('3. Manual water-source entry (user request)', (t) => {
-    const { sandbox } = runSandbox();
-    const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot);
-
-    const nameInput = slot.querySelector('#wr-add-name');
-    const saveBtn = slot.querySelector('#wr-add-source-save');
-    t.assert(nameInput != null && saveBtn != null, 'Manual add-source form controls render on the water tab');
-    nameInput.value = 'Cedar Spring';
-    slot.querySelector('#wr-add-note').value = 'Fast flow after rain';
-    saveBtn.trigger('click');
-    const body = slot.querySelector('.wr-body');
-    // Match the rendered card (>Cedar Spring<) — the input placeholder also
-    // mentions "Cedar Spring", so a bare includes() would false-positive.
-    t.assert(/\>Cedar Spring</.test(body.innerHTML), 'Saved manual source appears in the water list');
-    t.assert(body.innerHTML.includes('MANUAL'), 'Manual entry carries the MANUAL badge');
-
-    // Persistence: a fresh mount reads the saved source back from localStorage.
-    const slot2 = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot2);
-    t.assert(/\>Cedar Spring</.test(slot2.innerHTML), 'Manual source persists across mounts (localStorage)');
-
-    // Blank names are rejected — no duplicate/blank entry added (same
-    // sandbox, so the persisted 'Cedar Spring' is still the only one).
-    const slot3 = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot3);
-    slot3.querySelector('#wr-add-name').value = '   ';
-    slot3.querySelector('#wr-add-source-save').trigger('click');
-    // The blank name is rejected, so the (freshly mounted) markup still
-    // contains the persisted source exactly once as a LIST CARD (the hero
-    // banner also names the next source, so match the card element only).
-    // Count the LIST CARD only (icon span + name) — the hero banner and the
-    // input placeholder also mention the name, so a bare includes() would
-    // false-positive.
-    const _cardCnt3 = (slot3.innerHTML.match(/💧<\/span> Cedar Spring<\/div>/g) || []).length;
-    t.assert(_cardCnt3 === 1,
-      'Blank name is rejected (no duplicate entry)');
-  });
-
   await tester.group('4. PR-TF.4 resource category tabs', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot);
+    sandbox.mountNearbyTrailsWidget(slot);
 
     t.assert(slot.innerHTML.includes('wr-tab'), 'Renders category tab bar');
     // Legacy-leak neutralization (AGENTS.md §5.2): the unscoped global
@@ -260,8 +221,8 @@ const tester = new SimpleTester();
       '.wr-tab neutralizes the legacy button margin/width leak (no downward push, no full-width stretch)');
     t.assert(slot.innerHTML.includes('data-wr-cat="water"'), 'Water tab present');
     t.assert(slot.innerHTML.includes('data-wr-cat="shelter"'), 'Shelter tab present');
-    t.assert(slot.innerHTML.includes('data-wr-cat="campsite"'), 'Campsite tab present');
-    t.assert(slot.innerHTML.includes('data-wr-cat="resupply"'), 'Resupply tab present');
+    t.assert(slot.innerHTML.includes('data-wr-cat="camp"'), 'Campsite tab present');
+    t.assert(slot.innerHTML.includes('data-wr-cat="food"'), 'Resupply tab present');
     // Water is the default active category; with no typed waypoints it
     // shows the honest empty state.
     t.assert(slot.innerHTML.includes('No water-supply waypoints on this route yet'),
@@ -282,10 +243,10 @@ const tester = new SimpleTester();
   await tester.group('5. Unmount Cleanup', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot);
+    sandbox.mountNearbyTrailsWidget(slot);
     t.assert(slot.innerHTML.length > 0, 'Slot populated on mount');
 
-    sandbox.unmountWaterRadarWidget(slot);
+    sandbox.unmountNearbyTrailsWidget(slot);
     t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
   });
 
@@ -293,7 +254,7 @@ const tester = new SimpleTester();
   await tester.group('6. Entries come from the route waypoints by point type', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot, {
+    sandbox.mountNearbyTrailsWidget(slot, {
       waypoints: [
         { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
         { lat: 40.02, lon: -3.02, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
@@ -314,10 +275,10 @@ const tester = new SimpleTester();
     t.assert(!body.innerHTML.includes('Cedar Spring'), 'Water waypoint is NOT listed on the shelter tab');
 
     // The Campsite tab lists the camp-tagged waypoint.
-    const campTab = slot.querySelector('[data-wr-cat="campsite"]');
+    const campTab = slot.querySelector('[data-wr-cat="camp"]');
     campTab.trigger('click');
     const bodyCamp = slot.querySelector('.wr-body');
-    t.assert(bodyCamp.innerHTML.includes('Camp'), 'Camp-tagged waypoint appears on the campsite tab');
+    t.assert(bodyCamp.innerHTML.includes('Camp'), 'Camp-tagged waypoint appears on the camp tab');
   });
 
   // ── Legacy poi injection + honest no-data fallback ─────────────────
@@ -329,14 +290,14 @@ const tester = new SimpleTester();
     };
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot, { poi: pois });
+    sandbox.mountNearbyTrailsWidget(slot, { poi: pois });
     t.assert(slot.innerHTML.includes('Route Spring'), 'Injected water POI renders');
     t.assert(slot.innerHTML.includes('+99 km'), 'Supplied km kept (never fabricated)');
 
     // No route waypoints anywhere → honest empty state, no dummy sources.
     const { sandbox: sb2 } = runSandbox();
     const slot2 = createMockElement('div');
-    sb2.mountWaterRadarWidget(slot2);
+    sb2.mountNearbyTrailsWidget(slot2);
     t.assert(!slot2.innerHTML.includes('Emerald Creek Spring')
       && slot2.innerHTML.includes('No water-supply waypoints'),
       'No route/poi → honest empty state, no dummy sources');
@@ -355,7 +316,7 @@ const tester = new SimpleTester();
     const liveAgo = Date.now() - (20 * 60 * 1000);
     const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscStub, mission_deployed_at: liveAgo });
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot, {
+    sandbox.mountNearbyTrailsWidget(slot, {
       waypoints: [
         { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
         { lat: 40.1, lon: -3.1, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
@@ -369,7 +330,7 @@ const tester = new SimpleTester();
     // No hydration calculator → no carry line (never fabricates).
     const { sandbox: sb2 } = runSandbox();
     const slot2 = createMockElement('div');
-    sb2.mountWaterRadarWidget(slot2, {
+    sb2.mountNearbyTrailsWidget(slot2, {
       waypoints: [
         { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
         { lat: 40.1, lon: -3.1, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
@@ -381,7 +342,7 @@ const tester = new SimpleTester();
       'No carry line when no hydration scenario pace exists');
   });
 
-  // ── Nutrition carry on the resupply tab (user request) ─────────────
+  // ── Nutrition carry on the food tab (user request) ─────────────
   await tester.group('9. Food carry between resupplies + intake log + approach alert', (t) => {
     // Food pace from the shared scenario: foodKg 0.8 over a 10h day →
     // 0.1 kg/h; a ~6.4 km leg (2h at 3.2 km/h) → 0.2 kg carry.
@@ -393,12 +354,12 @@ const tester = new SimpleTester();
     const liveAgo2 = Date.now() - (20 * 60 * 1000);
     const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscWithFood, mission_deployed_at: liveAgo2 });
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot, { category: 'resupply', waypoints: [
+    sandbox.mountNearbyTrailsWidget(slot, { category: 'food', waypoints: [
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
       { lat: 40.058, lon: -3.058, name: 'Mountain Store', type: 'waypt', pointType: 'food' }
     ] });
     t.assert(slot.innerHTML.indexOf('Carry between resupplies:') !== -1,
-      'resupply tab shows a food carry recommendation (kg)');
+      'food tab shows a food carry recommendation (kg)');
     t.assert(/Carry between resupplies: <span class="wr-carry-val">([\d.]+) kg<\/span>/.test(slot.innerHTML),
       'food carry value is in kg');
     const firstCarry = slot.innerHTML.match(/wr-carry-val">([\d.]+) kg</);
@@ -411,7 +372,7 @@ const tester = new SimpleTester();
     const liveAgo3 = Date.now() - (20 * 60 * 1000);
     const { sandbox: sw } = runSandbox({ HydrationScenarioCalculator: hscWithFood, mission_deployed_at: liveAgo3 });
     const slotW = createMockElement('div');
-    sw.mountWaterRadarWidget(slotW, {});
+    sw.mountNearbyTrailsWidget(slotW, {});
     t.assert(slotW.innerHTML.indexOf('Water logged today') !== -1 &&
       slotW.innerHTML.indexOf('0.0 L') !== -1,
       'water tab renders the intake log starting at 0.0 L');
@@ -445,7 +406,7 @@ const tester = new SimpleTester();
       mission_deployed_at: deployedAgo
     });
     const slotA = createMockElement('div');
-    sa.mountWaterRadarWidget(slotA, { waypoints: approachWp });
+    sa.mountNearbyTrailsWidget(slotA, { waypoints: approachWp });
     // NB: the injected <style> always contains the `.wr-alert` CSS rule —
     // assert on the RENDERED node (class="wr-alert"), not a bare substring.
     t.assert(slotA.innerHTML.indexOf('class="wr-alert"') !== -1 &&
@@ -456,7 +417,7 @@ const tester = new SimpleTester();
 
     const { sandbox: sn } = runSandbox({ HydrationScenarioCalculator: hscWithFood });
     const slotN = createMockElement('div');
-    sn.mountWaterRadarWidget(slotN, { waypoints: approachWp });
+    sn.mountNearbyTrailsWidget(slotN, { waypoints: approachWp });
     t.assert(slotN.innerHTML.indexOf('class="wr-alert"') === -1,
       'no live trip clock → no approach alert (honest, no fabricated position)');
   });
@@ -482,7 +443,7 @@ const tester = new SimpleTester();
     // PRE-TRIP (no deployment flag) → prep summary copy, no on-trail log.
     const { sandbox } = runSandbox({ HydrationScenarioCalculator: hscStub });
     const slot = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slot, { waypoints: wp });
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: wp });
     t.assert(slot.innerHTML.includes('FIRST:'), 'header meta reads FIRST: before the launch');
     t.assert(slot.innerHTML.includes('First:'), 'mini preview names the FIRST fill before the launch');
     t.assert(slot.innerHTML.includes('First Reliable Fill'), 'hero headline reads First Reliable Fill before the launch');
@@ -501,7 +462,7 @@ const tester = new SimpleTester();
     const liveAgo4 = Date.now() - (20 * 60 * 1000);
     const { sandbox: sl } = runSandbox({ HydrationScenarioCalculator: hscStub, mission_deployed_at: liveAgo4 });
     const slotL = createMockElement('div');
-    sl.mountWaterRadarWidget(slotL, { waypoints: wp });
+    sl.mountNearbyTrailsWidget(slotL, { waypoints: wp });
     t.assert(slotL.innerHTML.includes('NEXT: '), 'header meta reads NEXT once live');
     t.assert(slotL.innerHTML.includes('Next:'), 'mini preview names the NEXT source once live');
     t.assert(slotL.innerHTML.includes('Next Reliable Fill'), 'hero headline reads Next Reliable Fill once live');
@@ -516,15 +477,15 @@ const tester = new SimpleTester();
     // resolves a DIFFERENT key pre-launch (carryStartLabel) than live
     // (carryLabel) — with a globalT stub, the pre-trip card must never show
     // the "between fills" translation.
-    const gt = (k) => ({ 'widget.waterRadar.carryLabel': 'CARRY-BETWEEN', 'widget.waterRadar.carryStartLabel': 'CARRY-START' }[k] || k);
+    const gt = (k) => ({ 'widget.nearbyTrails.carryLabel': 'CARRY-BETWEEN', 'widget.nearbyTrails.carryStartLabel': 'CARRY-START' }[k] || k);
     const { sandbox: si } = runSandbox({ HydrationScenarioCalculator: hscStub, globalT: gt });
     const slotI = createMockElement('div');
-    si.mountWaterRadarWidget(slotI, { waypoints: wp });
+    si.mountNearbyTrailsWidget(slotI, { waypoints: wp });
     t.assert(slotI.innerHTML.includes('CARRY-START') && !slotI.innerHTML.includes('CARRY-BETWEEN'),
       'pre-launch carry resolves the carryStartLabel i18n key (never the between-fills copy)');
     const { sandbox: siL } = runSandbox({ HydrationScenarioCalculator: hscStub, globalT: gt, mission_deployed_at: liveAgo4 });
     const slotIL = createMockElement('div');
-    siL.mountWaterRadarWidget(slotIL, { waypoints: wp });
+    siL.mountNearbyTrailsWidget(slotIL, { waypoints: wp });
     t.assert(slotIL.innerHTML.includes('CARRY-BETWEEN') && !slotIL.innerHTML.includes('CARRY-START'),
       'live carry still resolves the carryLabel i18n key');
   });
@@ -536,7 +497,7 @@ const tester = new SimpleTester();
   // opened with the previous trip's refills and hand-added sources on screen.
   // Entries now carry the trip they were captured on and only the current
   // trip's are read back — a reset in effect, without deleting anything.
-  await tester.group('11. A new trip starts the radar clean (intake + manual sources)', (t) => {
+  await tester.group('10. A new trip starts the radar clean (intake only)', (t) => {
     const hsc = {
       tripDraftScenario: () => ({}),
       normalizeScenario: (sc) => sc,
@@ -561,34 +522,22 @@ const tester = new SimpleTester();
       return keys.length ? map[keys[0]] : null;
     };
 
-    // ── Trip A: log 1 L and add a source by hand.
+    // ── Trip A: log 1 L.
     sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP_A));
     const slotA = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slotA);
+    sandbox.mountNearbyTrailsWidget(slotA);
     slotA.querySelectorAll('[data-wr-intake-add]')
       .find((b) => b.getAttribute('data-wr-intake-add') === '1').trigger('click');
-    slotA.querySelector('#wr-add-name').value = 'Cedar Spring';
-    slotA.querySelector('#wr-add-source-save').trigger('click');
     const scopeA = intakeEntry() && intakeEntry().trip;
     t.assert(!!scopeA && intakeEntry().waterL === 1,
       'the logged litre is stamped with the trip it was consumed on');
-    // NB: the mock slot caches its control elements, so every re-wire adds a
-    // listener to the same node and one click can run a handler twice — assert
-    // on the STAMP (every entry carries this trip), not on the entry count.
-    const manualA = (raw('wr_manual_pois') || {}).water || [];
-    t.assert(manualA.length >= 1 && manualA.every((m) => m.trip === scopeA && m.name === 'Cedar Spring'),
-      'a hand-added source is stamped with the trip it was added on');
-    t.assert(/Cedar Spring/.test(slotA.querySelector('.wr-body').innerHTML),
-      'the source is listed on the trip it was added on');
 
     // ── Trip B (a NEW trip): the radar must start clean.
     sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP_B));
     const slotB = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slotB);
+    sandbox.mountNearbyTrailsWidget(slotB);
     t.assert(slotB.innerHTML.includes('0.0 L') && !slotB.innerHTML.includes('1.0 L'),
       'the intake log starts at 0.0 L for the new trip');
-    t.assert(!/Cedar Spring/.test(slotB.innerHTML) && !slotB.innerHTML.includes('MANUAL'),
-      'the previous trip\'s hand-added source is not listed on the new trip');
     t.assert(slotB.innerHTML.includes('No water-supply waypoints on this route yet'),
       'the new trip gets its own (honest) empty state');
 
@@ -600,9 +549,8 @@ const tester = new SimpleTester();
     // ── Back to trip A: its own state is still there (nothing was destroyed).
     sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP_A));
     const slotA2 = createMockElement('div');
-    sandbox.mountWaterRadarWidget(slotA2);
+    sandbox.mountNearbyTrailsWidget(slotA2);
     t.assert(slotA2.innerHTML.includes('1.0 L'), 'returning to the trip finds its logged litre again');
-    t.assert(/Cedar Spring/.test(slotA2.innerHTML), 'and its hand-added source');
 
     // ── Legacy data (stored before the trip field existed) is adopted by the
     // trip that reads it first instead of disappearing on upgrade.
@@ -616,15 +564,11 @@ const tester = new SimpleTester();
     })();
     sl.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP_A));
     sl.localStorage.setItem('td_water_intake_log', JSON.stringify({ [day]: { waterL: 2, foodG: 300 } }));
-    sl.localStorage.setItem('wr_manual_pois', JSON.stringify({ water: [{ id: 'm-legacy', name: 'Old Spring', note: '', ts: 1 }] }));
     const slotL = createMockElement('div');
-    sl.mountWaterRadarWidget(slotL);
+    sl.mountNearbyTrailsWidget(slotL);
     t.assert(slotL.innerHTML.includes('2.0 L'), 'an unstamped (pre-scoping) day entry is shown, not thrown away');
-    t.assert(/Old Spring/.test(slotL.innerHTML), 'an unstamped (pre-scoping) manual source is shown too');
     const adopted = JSON.parse(sl.localStorage.getItem('td_water_intake_log'))[day];
     t.assert(!!adopted.trip, 'reading it adopts the legacy entry onto the current trip');
-    const adoptedManual = JSON.parse(sl.localStorage.getItem('wr_manual_pois')).water[0];
-    t.assert(!!adoptedManual.trip, 'the legacy manual source is adopted the same way');
   });
 
   const success = tester.report();

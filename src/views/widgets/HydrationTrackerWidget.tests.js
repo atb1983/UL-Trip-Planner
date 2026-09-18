@@ -192,7 +192,7 @@ async function runTests() {
     // short-circuits on the re-run (state unchanged) so the inner .widget
     // wrapper never receives the mirrored attribute. The mini SHOW rule must
     // therefore be slot-scoped ([data-widget-state="mini"], ancestor match),
-    // exactly like TripRoute / WaterRadar / Alpine — a wrapper-scoped
+    // exactly like TripRoute / NearbyTrails / Alpine — a wrapper-scoped
     // .widget[data-widget-state="mini"] rule hides both the body AND the
     // preview, leaving a blank collapsed card.
     t.assert(/\[data-widget-state="mini"\] \.ht-mini-preview\{display:flex!important/.test(mjsSrc),

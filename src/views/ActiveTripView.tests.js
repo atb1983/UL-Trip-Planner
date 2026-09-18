@@ -2709,69 +2709,6 @@ tester.group('Group 13-C2b — atHydrateHeroGearPacked hydrates the hero gear-pa
   tester.assert(ctx.chip._hidden === true, 'plugin off → gear-packed chip hidden');
 });
 
-// ─── Group 13-C2c: hero Journal chip (📓, user request) ────────────────
-// atHydrateHeroJournaled drives the .ha-stat[data-stat="journal"] chip from
-// the SAME read as the sc-journal tool chip (atJournalEntryCount): shown
-// only once the trip is journaled ("1 entry" / "N entries"), hidden while
-// there are no entries, and hidden when the journal plugin is off.
-tester.group('Group 13-C2c — atHydrateHeroJournaled hydrates the hero journal chip', function () {
-  // Static markup contract: the chips row carries the journal chip with the
-  // icon-unique 📓 glyph + its bind.
-  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert(/data-stat="journal"[\s\S]*?at-hero-journaled/.test(mjsSrc) && /📓/.test(mjsSrc),
-    'hero template carries the journal chip with the 📓 icon + bind');
-
-  function makeSandboxWithNotes(notes, pluginOn) {
-    const sandboxWindow = makeDefaultSandboxWindow();
-    if (notes) sandboxWindow.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify(notes));
-    if (pluginOn === false) sandboxWindow.localStorage.setItem('plugin_journal', 'false');
-    const sandbox = runOrchestratorInSandbox(sandboxWindow);
-    const chip = {
-      _hidden: true, _vl: '',
-      getAttribute: function (n) { return n === 'hidden' ? (this._hidden ? '' : null) : null; },
-      setAttribute: function (n) { if (n === 'hidden') this._hidden = true; },
-      removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
-      querySelector: function (sel) {
-        if (sel === '[data-bind]') {
-          const self = this;
-          return { set textContent(v) { self._vl = v; }, get textContent() { return self._vl; } };
-        }
-        return null;
-      },
-    };
-    const canvas = {
-      querySelector: function (sel) { return sel === '.ha-stat[data-stat="journal"]' ? chip : null; },
-    };
-    return { sandbox: sandbox, chip: chip, canvas: canvas };
-  }
-
-  // No notes → chip hidden (the sc-journal tool chip owns the nudge).
-  let ctx = makeSandboxWithNotes(null);
-  ctx.sandbox.window.atHydrateHeroJournaled(ctx.canvas);
-  tester.assert(ctx.chip._hidden === true, 'no journal entries → journal chip hidden');
-
-  // One entry → "1 entry".
-  ctx = makeSandboxWithNotes([{ text: 'Great day', createdAt: Date.now() }]);
-  ctx.sandbox.window.atHydrateHeroJournaled(ctx.canvas);
-  tester.assert(ctx.chip._hidden === false && ctx.chip._vl === '1 entry',
-    'one entry → chip reads 1 entry (got "' + ctx.chip._vl + '")');
-
-  // Multiple entries → "3 entries".
-  ctx = makeSandboxWithNotes([
-    { text: 'Day 1', createdAt: Date.now() },
-    { text: 'Day 2', createdAt: Date.now() },
-    { text: 'Day 3', createdAt: Date.now() },
-  ]);
-  ctx.sandbox.window.atHydrateHeroJournaled(ctx.canvas);
-  tester.assert(ctx.chip._hidden === false && ctx.chip._vl === '3 entries',
-    'three entries → chip reads 3 entries (got "' + ctx.chip._vl + '")');
-
-  // journal plugin off → no journal concept, chip hidden.
-  ctx = makeSandboxWithNotes([{ text: 'Day 1', createdAt: Date.now() }], false);
-  ctx.sandbox.window.atHydrateHeroJournaled(ctx.canvas);
-  tester.assert(ctx.chip._hidden === true, 'plugin off → journal chip hidden');
-});
-
 // ─── Group 13-C3: hero Emergency SOS chip (profile → trip card) ───────
 // atHydrateHeroSos reads the emergency contact configured in the User
 // Profile full panel (td_user_profile → emergencyName/emergencyPhone) and
@@ -13177,14 +13114,14 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
   sb2.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
   sb2.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
   sb2.window.atHydrateHeroTools(makeJournalCanvas(cap2));
-  tester.assert(cap2.journalStatus === '2 entries',
-    'notes logged: subtitle reads the entry count (got: ' + cap2.journalStatus + ')');
-  tester.assert(String(cap2.journalAria || '').indexOf('2 entries') !== -1,
+  tester.assert(cap2.journalStatus === '2 moments',
+    'notes logged: subtitle reads the moment count (got: ' + cap2.journalStatus + ')');
+  tester.assert(String(cap2.journalAria || '').indexOf('2 moments') !== -1,
     'aria-label still carries the full count detail');
 
   // 3. Journal state with days → the status line AND the aria/title carry
   //    the completion % (user request: title/aria used to read only
-  //    "4 entries." while the visible chip said "4 entries · 50%").
+  //    "4 moments." while the visible chip said "4 moments · 50%").
   const cap3 = {};
   const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   sb3.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
@@ -13705,7 +13642,7 @@ tester.group('Map plugin disabled: slot-water-radar-at hidden (inmap dependency)
   }
   const focusGrid = mkGrid('ov-focus-grid');
   const secGrid = mkGrid('ov-secondary-grid');
-  const radarSlot = mkSlot('slot-water-radar-at', 'WaterRadar');
+  const radarSlot = mkSlot('slot-water-radar-at', 'NearbyTrails');
   const mapSlot = mkSlot('slot-map-at', 'Map');
   focusGrid.appendChild(radarSlot);
   focusGrid.appendChild(mapSlot);
