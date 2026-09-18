@@ -54,6 +54,11 @@ const EXPECTED = {
   mapPreviewHtml: 'function', bootMapPreview: 'function', expandMapPreview: 'function',
   collapseMapPreview: 'function', renderMiniRouteMap: 'function', destroyMiniRouteMap: 'function',
   MAP_PREVIEW_HOST_ID: 'string', MAP_PREVIEW_HOST_CLASS: 'string',
+  // Deliberate ADDITION (not a split artefact): the single-LOCATION sibling of
+  // renderMiniRouteMap, for a one-place preview that must keep its own Leaflet
+  // instance (the Favourites / Discovery detail subpanels stack, so a second
+  // shared-host preview can be mounted underneath them).
+  renderLocationPreview: 'function', destroyLocationPreview: 'function',
   // Canonical LOCATION pin — a deliberate ADDITION (not a split artefact): the
   // single-place previews draw this instead of a route marker, so a location
   // preview can never be mistaken for a route view.

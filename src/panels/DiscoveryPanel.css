@@ -348,9 +348,14 @@
 .disc-detail-img{width:100%;height:160px;border-radius:12px;background-size:cover;background-position:center;margin-bottom:14px;border:1px solid rgba(255,255,255,0.08);background-color:rgba(255,255,255,0.03)}
 .disc-detail-img--gradient{display:flex;align-items:center;justify-content:center;font-size:48px}
 /* ── OSM map preview (matches Favourites fav-v2-detail-map-preview) ── */
-.disc-detail-map-preview{display:block;width:100%;height:140px;border-radius:12px;background-size:cover;background-position:center;margin-bottom:14px;border:1px solid rgba(255,255,255,0.10);position:relative;overflow:hidden;cursor:pointer;transition:border-color .15s ease;text-decoration:none}
+.disc-detail-map-preview{display:block;width:100%;height:140px;border-radius:12px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.10);position:relative;overflow:hidden;cursor:pointer;transition:border-color .15s ease;text-decoration:none;/* Pre-boot placeholder: the canonical preview host paints the real map once
+   Leaflet is up (and the seam leaves this alone if it cannot draw), so the box
+   must never read as broken in the meantime. */background:radial-gradient(120% 100% at 50% 0%,rgba(6,182,212,0.10),rgba(7,10,19,0.55))}
+/* The canonical host (mapLeaflet.mapPreviewHtml, id:null) fills the wrapper,
+   which owns the height, border and radius — `.mp-cond-map`'s own box chrome
+   and its 180px height would otherwise fight that box. */
+.disc-detail-map-preview .disc-detail-map-canvas{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0;background:transparent;border:0;border-radius:0}
 .disc-detail-map-preview:hover{border-color:rgba(6,182,212,0.35)}
-.disc-detail-map-pin{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.6));pointer-events:none;z-index:1}
 .disc-detail-map-overlay{position:absolute;bottom:0;left:0;right:0;padding:6px 12px;background:linear-gradient(transparent,rgba(0,0,0,0.55));z-index:1;display:flex;align-items:flex-end}
 .disc-detail-map-preview-coords{font-size:10px;font-weight:700;color:#fff;font-family:'Sora',monospace;text-shadow:0 1px 3px rgba(0,0,0,0.5)}
 .disc-detail-map-label{font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.6);margin-bottom:2px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}

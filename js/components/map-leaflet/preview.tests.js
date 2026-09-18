@@ -52,6 +52,9 @@ const surface = win.mapLeaflet;
 checkSurface(win, {
   mapPreviewHtml: 'function', bootMapPreview: 'function', expandMapPreview: 'function',
   collapseMapPreview: 'function', renderMiniRouteMap: 'function', destroyMiniRouteMap: 'function',
+  // The single-LOCATION sibling of the private route preview (one place, own
+  // Leaflet instance) — the Favourites / Discovery detail previews draw it.
+  renderLocationPreview: 'function', destroyLocationPreview: 'function',
   locationPinIcon: 'function', makeLocationMarker: 'function',
 }, 'preview.mjs');
 check(surface.MAP_PREVIEW_HOST_ID === 'map-inline-container'
@@ -89,6 +92,17 @@ check(surface.renderMiniRouteMap({ host: null }) === false,
   'renderMiniRouteMap declines without a host element');
 check(surface.destroyMiniRouteMap(null) === undefined,
   'destroyMiniRouteMap tolerates a missing host');
+check(surface.renderLocationPreview({ host: null, lat: 1, lon: 1 }) === false
+  && surface.renderLocationPreview({ lat: 1, lon: 1 }) === false,
+  'renderLocationPreview declines without a host element');
+check(surface.destroyLocationPreview(null) === undefined,
+  'destroyLocationPreview tolerates a missing host');
+// Fail closed: a preview that cannot read a place must not keep showing the
+// PREVIOUS one (the detail subpanel swaps the place in place).
+const staleHost = { hidden: false, isConnected: true, _tdLeafletMap: null };
+check(surface.renderLocationPreview({ host: staleHost, lat: 'x', lon: null }) === false
+  && staleHost.hidden === true,
+  'an unparseable coordinate hides the host instead of leaving a stale preview');
 
 // ── Canonical LOCATION pin (one place, no route) ─────────────────────
 //
