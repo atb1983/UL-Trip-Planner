@@ -42,6 +42,10 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+// The source → served inventory + the build record `check:public-freshness`
+// reads. This build is the only thing that knows WHICH sources produced the
+// served bytes, so it records them here (see Plugin 4 below).
+import { writeManifest } from './scripts/public-freshness-map.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -668,10 +672,42 @@ export default defineConfig({
     }
   },
 
+  // ────────────────────────────────────────────────────────────────
+  // Plugin 4: Public-freshness build record (closeBundle, build only)
+  // ────────────────────────────────────────────────────────────────
+  // `public/` is what the server hands the browser, so a source edit whose
+  // served copy was never rebuilt ships the OLD bytes — invisible to
+  // every other audit, which reads `src/`. This records each
+  // rewritten/composed artifact's input list and content hashes into
+  // `scripts/public-freshness-manifest.json`, which `npm run
+  // check:public-freshness` compares against the tree. A CONTENT record rather
+  // than mtimes on purpose: `git checkout` stamps every source after `public/`,
+  // so a timestamp rule fails a fresh clone (and CI), while a record also
+  // catches a stale artifact committed alongside its source fix. Ordering is
+  // safe because the HTML bundles/fragments are emitted during the write phase
+  // (above) and this plugin is last, so `closeBundle` sees the final bytes.
   plugins: [
     htmlEmitPlugin,
     fragmentsEmitPlugin,
     staticFilesPlugin,
+    {
+      name: 'ul-public-freshness-manifest',
+      apply: 'build',
+      closeBundle() {
+        try {
+          const { written, entries } = writeManifest();
+          if (written) {
+            console.log('[public-freshness] build recorded — ' + entries
+              + ' artifact(s) stamped in scripts/public-freshness-manifest.json');
+          }
+        } catch (err) {
+          // Never fail a build over the record: the gate reports a missing or
+          // stale record itself, and throwing here would mask the build error.
+          console.warn('[public-freshness] could not write the build record:', err && err.message);
+        }
+      },
+    },
+
     // Phase 35 PR-N: URL→file resolver for `/js/*` and `/fragments/*`.
     // Vite's pre-transform pipeline tries to resolve `<script
     // type="module" src="/js/focus-trap.mjs">` references against the
