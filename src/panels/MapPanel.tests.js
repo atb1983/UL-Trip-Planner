@@ -3014,11 +3014,11 @@ async function runTests() {
     'a POI-category tag sidelines the stop (3 of 4 points route)');
   t.equal(String(v2Slot._els['#mp-pois-count'].textContent), '1',
     'the tagged stop renders in the POIs section');
-  // …and setting it back to 📍 Location puts it back on the route.
-  v2Win.MapPanel.getWaypoints()[1].pointType = 'location';
+  // …and setting it back to no type puts it back on the route.
+  v2Win.MapPanel.getWaypoints()[1].pointType = null;
   v2Win.MapPanel.addWaypoint(40.40, -3.40, 'E');
   t.equal(String(v2Slot._els['#mp-route-stops-count'].textContent), '5',
-    'the neutral 📍 Location type puts the stop back on the route (the toggle works both ways)');
+    'clearing the point type puts the stop back on the route (the toggle works both ways)');
   t.equal(String(v2Slot._els['#mp-pois-count'].textContent), '0', 'no POIs remain');
   // ── Endpoints are EXPLICIT, never positional (user request) ────────────
   // Tagging a stop at either END used to keep it on the route, because
@@ -3055,10 +3055,10 @@ async function runTests() {
     opt.fire('click');
     return opened;
   }
-  t.equal(pickType(v2Win, v2Slot, 0, 'camp'), true,
+  t.equal(pickType(v2Win, v2Slot, 0, 'shelter'), true,
     'the map menu opens the point-type picker on the origin row');
   var taggedWps = v2Win.MapPanel.getWaypoints();
-  t.equal(taggedWps[0].pointType, 'camp', 'the picker tagged the row');
+  t.equal(taggedWps[0].pointType, 'shelter', 'the picker tagged the row');
   t.equal(taggedWps[0].type, 'waypt', 'a tagged origin holds no endpoint role');
   t.equal(taggedWps[1].type, 'origin', 'the next stop takes the origin role');
   t.equal(taggedWps[taggedWps.length - 1].type, 'dest', 'and the destination is untouched by a leading POI');
@@ -3887,8 +3887,8 @@ async function runTests() {
   //
   // The press opens the TYPE PICKER and the choice is what saves (user request:
   // pick the type while adding, instead of adding untyped and coming back).
-  var addCampOpt = makeTypeOption('camp');
-  draftWin.__pickerEls = { '.mp-wp-type-opt': [addCampOpt] };
+  var addShelterOpt = makeTypeOption('shelter');
+  draftWin.__pickerEls = { '.mp-wp-type-opt': [addShelterOpt] };
   poiAddBtn.fire('click');
   t.equal(draftStore.calls.add.length, 0,
     'the armed Add POI button opens the type picker instead of saving straight away');
@@ -3900,7 +3900,7 @@ async function runTests() {
     '...named for the POI it is about to create');
   t.equal(poiAddBtn.getAttribute('aria-expanded'), 'true',
     '...and the button reports its popover open');
-  addCampOpt.fire('click');
+  addShelterOpt.fire('click');
   var drafted = draftWin.MapPanel.getWaypoints();
   t.equal(draftStore.calls.add.length, 1,
     'picking a type saves the drafted point to the POI library');
@@ -3910,7 +3910,7 @@ async function runTests() {
   t.equal(addedPoi.lat, 40.0234, '...at the latitude the map tap selected');
   t.equal(addedPoi.lon, -3.0456, '...and the longitude');
   t.equal(addedPoi.name, 'POI 1', '...under a readable default name');
-  t.equal(addedPoi.pointType, 'camp',
+  t.equal(addedPoi.pointType, 'shelter',
     '...stamped with the chosen type in the SAME write (no second trip to the pin\u2019s menu)');
   t.equal(poiAddBtn.getAttribute('aria-expanded'), 'false',
     '...and the picker closes behind the choice');
@@ -5035,9 +5035,9 @@ async function runTests() {
     // The canonical type catalog the picker reads (RouteUiHelpers.POINT_TYPES).
     RouteUiHelpers: {
       POINT_TYPES: [
-        { key: 'location', icon: '📍', labelKey: 'panel.map.pointTypeLocation' },
+        { key: 'landmark', icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
         { key: 'water', icon: '💧', labelKey: 'panel.map.pointTypeWater' },
-        { key: 'camp', icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
+        { key: 'shelter', icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
       ],
     },
   });
@@ -5074,7 +5074,7 @@ async function runTests() {
 
   // ── A saved POI: the choice goes through the STORE (durable, id-keyed) ──
   var savedBtn = lastIcons[0];
-  var campOpt = makeTypeOption('camp');
+  var campOpt = makeTypeOption('shelter');
   iconWin.__pickerEls = { '.mp-wp-type-opt': [campOpt] };
   savedBtn.fire('click');
   var iconMade = iconWin.__createdEls || [];
@@ -5086,7 +5086,7 @@ async function runTests() {
     '...showing the canonical type grid with the POI\u2019s CURRENT type marked active');
   t.equal(savedBtn.getAttribute('aria-expanded'), 'true', '...and marking the icon expanded');
   campOpt.fire('click');
-  t.deepEqual(iconStore.calls.update, [['p-1', { pointType: 'camp', customPointType: null }]],
+  t.deepEqual(iconStore.calls.update, [['p-1', { pointType: 'shelter', customPointType: null }]],
     'picking a type writes a saved POI through the store (so it persists for every route)');
   t.equal(savedBtn.getAttribute('aria-expanded'), 'false', '...and the popover closes behind the choice');
 
@@ -5103,7 +5103,7 @@ async function runTests() {
 
   // ── The icon is a toggle, and the row tap still centres the map ──
   var toggleBtn = lastIcons[0];
-  var backOpt = makeTypeOption('camp');
+  var backOpt = makeTypeOption('shelter');
   iconWin.__pickerEls = { '.mp-wp-type-opt': [backOpt] };
   toggleBtn.fire('click');
   t.equal(toggleBtn.getAttribute('aria-expanded'), 'true', 'the picker opens from a second row\u2019s icon');
@@ -5146,9 +5146,9 @@ async function runTests() {
       __poiStoreFactory: function () { return store; },
       RouteUiHelpers: {
         POINT_TYPES: [
-          { key: 'location', icon: '📍', labelKey: 'panel.map.pointTypeLocation' },
+          { key: 'landmark', icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
           { key: 'water', icon: '💧', labelKey: 'panel.map.pointTypeWater' },
-          { key: 'camp', icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
+          { key: 'shelter', icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
         ],
       },
     });
@@ -5204,7 +5204,7 @@ async function runTests() {
 
   // A custom type rides the same write path (the input\u2019s Enter handler).
   var addB = addPoiSetup();
-  addB.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('camp')] };
+  addB.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('shelter')] };
   addB.btn.fire('click');
   addB.win.__pickerEls['.mp-wp-type-opt'][0].fire('click');
   var poiB = addB.store.calls.add[0] || {};
@@ -5247,7 +5247,7 @@ async function runTests() {
   // Without the sidebar button on screen the picker still opens (the panel
   // collapsed to its rail, or a layout where the POI tab is elsewhere).
   var addE = addPoiSetup(false);
-  addE.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('camp')] };
+  addE.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('shelter')] };
   // (the slot's querySelector re-creates missing entries lazily, so the button
   // has to be taken out of the lookup itself to model a panel without it)
   var addEQuery = addE.slot.querySelector;
@@ -5290,7 +5290,7 @@ async function runTests() {
   // Unarmed button (no draft): the picker refuses to open at all — there is
   // nothing to type. The stale-render guard stays behind it.
   var addC = addPoiSetup(false);
-  addC.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('camp')] };
+  addC.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('shelter')] };
   addC.btn.fire('click');
   var popC = (addC.win.__createdEls || []).slice(-1)[0];
   t.assert(!popC || !/mp-poi-type-popover/.test(String(popC.className)),
@@ -5337,9 +5337,9 @@ async function runTests() {
       __poiStoreFactory: function () { return store; },
       RouteUiHelpers: {
         POINT_TYPES: [
-          { key: 'location', icon: '📍', labelKey: 'panel.map.pointTypeLocation' },
+          { key: 'landmark', icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
           { key: 'water', icon: '💧', labelKey: 'panel.map.pointTypeWater' },
-          { key: 'camp', icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
+          { key: 'shelter', icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
         ],
       },
       L: {
@@ -5409,7 +5409,7 @@ async function runTests() {
   var filterSetup = makeFilterWindow(
     [
       { id: 'p-1', name: 'Spring', lat: 40.1, lon: -3.1, pointType: 'water' },
-      { id: 'p-2', name: 'Ridge camp', lat: 40.2, lon: -3.2, pointType: 'camp' },
+      { id: 'p-2', name: 'Ridge camp', lat: 40.2, lon: -3.2, pointType: 'shelter' },
       { id: 'p-3', name: 'Unnamed spot', lat: 40.3, lon: -3.3 },
       { id: 'p-4', name: 'Dry spring', lat: 40.4, lon: -3.4, pointType: 'water' },
     ],
@@ -5429,13 +5429,13 @@ async function runTests() {
   // so the label reads as its raw key and is matched as such.
   t.assert(/data-poi-type-filter="water"[^>]*aria-pressed="true"[^>]*>\s*<span aria-hidden="true">💧<\/span> [^<]*<span class="mp-poi-filter-n">3<\/span>/.test(filterHtml),
     '...one chip per type PRESENT, with its own count (the route-tagged water stop counts too)');
-  t.assert(/data-poi-type-filter="camp"[^>]*>\s*<span aria-hidden="true">⛺<\/span> [^<]*<span class="mp-poi-filter-n">1<\/span>/.test(filterHtml)
+  t.assert(/data-poi-type-filter="shelter"[^>]*>\s*<span aria-hidden="true">🛖<\/span> [^<]*<span class="mp-poi-filter-n">1<\/span>/.test(filterHtml)
     && /data-poi-type-filter=""[^>]*>\s*<span aria-hidden="true">📍<\/span> Untyped <span class="mp-poi-filter-n">1<\/span>/.test(filterHtml),
     '...including the untyped bucket, drawn with the pin icon the marker uses');
   t.assert(!/data-poi-type-filter="location"/.test(filterHtml)
     && !/data-poi-type-filter="summit"/.test(filterHtml),
     '...and NONE for a catalog type the user owns no markers of (dynamic, not the catalog)');
-  t.assert(filterHtml.indexOf('data-poi-type-filter="camp"') < filterHtml.indexOf('data-poi-type-filter=""'),
+  t.assert(filterHtml.indexOf('data-poi-type-filter="shelter"') < filterHtml.indexOf('data-poi-type-filter=""'),
     '...with the untyped bucket last');
 
   // Filtering hides exactly one type's pins. What was DRAWN is read off the
@@ -5485,20 +5485,20 @@ async function runTests() {
   // A DELETE of the last marker of a type must not leave a stale hidden bucket
   // behind: the chip disappears with its markers, and re-adding that type later
   // comes back VISIBLE (the user never asked for it to stay hidden).
-  pressFilterChip(filterSetup, 'camp');
+  pressFilterChip(filterSetup, 'shelter');
   filterDrawn.length = 0;
   pressFilterChip(filterSetup, '*');
   filterDrawn.length = 0;
-  pressFilterChip(filterSetup, 'camp');
-  t.assert(drawnLats().indexOf('40.2') === -1, 'hiding camp removes its pin');
+  pressFilterChip(filterSetup, 'shelter');
+  t.assert(drawnLats().indexOf('40.2') === -1, 'hiding shelter removes its pin');
   filterSetup.store.remove('p-2');
   await flushMap();
-  t.assert(!/data-poi-type-filter="camp"/.test(String(filterRow.innerHTML)),
+  t.assert(!/data-poi-type-filter="shelter"/.test(String(filterRow.innerHTML)),
     'the chip goes away with the last marker of that type');
   filterDrawn.length = 0;
-  filterSetup.store.add({ name: 'New camp', lat: 40.5, lon: -3.5, pointType: 'camp' });
+  filterSetup.store.add({ name: 'New shelter', lat: 40.5, lon: -3.5, pointType: 'shelter' });
   await flushMap();
-  t.assert(/data-poi-type-filter="camp"[^>]*aria-pressed="true"/.test(String(filterRow.innerHTML)),
+  t.assert(/data-poi-type-filter="shelter"[^>]*aria-pressed="true"/.test(String(filterRow.innerHTML)),
     're-adding a POI of that type comes back VISIBLE (no stale hidden bucket)');
   t.assert(drawnLats().indexOf('40.5') !== -1, '...and its pin is drawn');
 
@@ -5511,7 +5511,7 @@ async function runTests() {
     'a single type on the map offers no filter row (nothing to choose between)');
   var offSetup = makeFilterWindow(
     [{ id: 'r-1', name: 'A', lat: 43.0, lon: -7.0, pointType: 'water' },
-     { id: 'r-2', name: 'B', lat: 43.1, lon: -7.1, pointType: 'camp' }],
+     { id: 'r-2', name: 'B', lat: 43.1, lon: -7.1, pointType: 'shelter' }],
     []
   );
   t.equal(offSetup.slot._els['#mp-poi-filters'].hidden, false, 'two types do offer the row');
@@ -5568,7 +5568,7 @@ async function runTests() {
     [
       { id: 's-1', name: 'Sierra Nevada', lat: 50.1, lon: -10.1, pointType: 'water' },
       { id: 's-2', name: 'Peñón lake', lat: 50.2, lon: -10.2, pointType: 'water' },
-      { id: 's-3', name: 'Dry ridge', lat: 50.3, lon: -10.3, pointType: 'camp' },
+      { id: 's-3', name: 'Dry ridge', lat: 50.3, lon: -10.3, pointType: 'shelter' },
     ],
     [
       { lat: 51.1, lon: -11.1, name: 'Start', type: 'origin' },
@@ -5751,7 +5751,7 @@ async function runTests() {
   ];
   var POI_SEED = [
     { id: 'p-1', name: 'Spring', lat: 40.1, lon: -3.1, pointType: 'water' },
-    { id: 'p-2', name: 'Ridge camp', lat: 40.2, lon: -3.2, pointType: 'camp' },
+    { id: 'p-2', name: 'Ridge camp', lat: 40.2, lon: -3.2, pointType: 'shelter' },
   ];
   var poiDefault = makeFilterWindow(POI_SEED, POI_STOPS, {});
   await flushMap();
@@ -5960,7 +5960,7 @@ async function runTests() {
   // hides its rows too.
   var PLACES_ONLY_ROUTE = [
     { lat: 41.1, lon: -4.1, name: 'Spring', pointType: 'water' },
-    { lat: 41.3, lon: -4.3, name: 'Ridge camp', pointType: 'camp' },
+    { lat: 41.3, lon: -4.3, name: 'Ridge camp', pointType: 'shelter' },
   ];
   filterDrawn.length = 0;
   var placesHidden = makeFilterWindow(POI_SEED, PLACES_ONLY_ROUTE, { td_map_pois_visible: false });
@@ -7327,7 +7327,7 @@ async function runTests() {
   console.log('\n39b. A viewer\u2019s sidebar is folded — and its POIs are listed');
   var VIEWER_PLACES = [
     { lat: 40.02, lon: -3.02, name: 'Rio mirador', pointType: 'water' },
-    { lat: 40.03, lon: -3.03, name: 'Casa rural', pointType: 'camp' }
+    { lat: 40.03, lon: -3.03, name: 'Casa rural', pointType: 'shelter' }
   ];
   var viewerFx = makeSidebarWindow({}, { readOnly: true, name: 'Saved Place', waypoints: VIEWER_PLACES });
   var viewerHtml = String(viewerFx.slot.innerHTML);

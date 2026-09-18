@@ -93,9 +93,12 @@ function createMockElement(tag) {
     querySelector(selector) {
       if (selector === '#wr-report-flow-btn') return this._reportBtn || (this._reportBtn = createMockElement('button'));
       if (selector === '.wr-body') return this._body || (this._body = createMockElement('div'));
-      if (selector === '[data-wr-cat="shelter"]') return this._allTabs ? this._allTabs[1] : null;
-      if (selector === '[data-wr-cat="camp"]') return this._allTabs ? this._allTabs[2] : null;
+      if (selector === '[data-wr-cat="shelter"]') return this._allTabs ? this._allTabs[2] : null;
       if (selector === '[data-wr-cat="food"]') return this._allTabs ? this._allTabs[3] : null;
+      if (selector === '[data-wr-cat="landmark"]') return this._allTabs ? this._allTabs[0] : null;
+      if (selector === '[data-wr-cat="summit"]') return this._allTabs ? this._allTabs[4] : null;
+      if (selector === '[data-wr-cat="trailhead"]') return this._allTabs ? this._allTabs[5] : null;
+      if (selector === '[data-wr-cat="hazard"]') return this._allTabs ? this._allTabs[6] : null;
       if (selector === '#wr-add-name') return this._addName || (this._addName = _mockInput(''));
       if (selector === '#wr-add-note') return this._addNote || (this._addNote = _mockInput(''));
       if (selector === '#wr-add-source-toggle') return this._addToggle || (this._addToggle = createMockElement('button'));
@@ -107,7 +110,7 @@ function createMockElement(tag) {
     querySelectorAll(selector) {
       if (selector === '[data-wr-cat]' && this._allTabs) return this._allTabs;
       if (this._allTabs === undefined && selector === '[data-wr-cat]') {
-        this._allTabs = ['water', 'shelter', 'camp', 'food'].map(function (id) {
+        this._allTabs = ['landmark', 'water', 'shelter', 'food', 'summit', 'trailhead', 'hazard'].map(function (id) {
           const b = createMockElement('button');
           b.setAttribute('data-wr-cat', id);
           return b;
@@ -157,6 +160,26 @@ function runSandbox(customGlobals = {}) {
     }
   };
 
+  const defaultGlobals = {
+    BaseWidget: mockBaseWidget,
+    WidgetRegistry: {
+      register: (name, desc) => { registered[name] = desc; }
+    },
+    localStorage: mockLocalStorage,
+    RouteUiHelpers: {
+      POINT_TYPES: [
+        { key: 'landmark', icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
+        { key: 'water', icon: '💧', labelKey: 'panel.map.pointTypeWater' },
+        { key: 'shelter', icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
+        { key: 'food', icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
+        { key: 'summit', icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
+        { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
+        { key: 'hazard', icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' }
+      ],
+      migratePointType: (k) => k
+    }
+  };
+
   const sandbox = {
     console: console,
     window: {
@@ -165,6 +188,18 @@ function runSandbox(customGlobals = {}) {
         register: (name, desc) => { registered[name] = desc; }
       },
       localStorage: mockLocalStorage,
+      RouteUiHelpers: {
+        POINT_TYPES: [
+          { key: 'landmark', icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
+          { key: 'water', icon: '💧', labelKey: 'panel.map.pointTypeWater' },
+          { key: 'shelter', icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
+          { key: 'food', icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
+          { key: 'summit', icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
+          { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
+          { key: 'hazard', icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' }
+        ],
+        migratePointType: (k) => k
+      },
       ...customGlobals
     },
     document: {
@@ -203,7 +238,7 @@ const tester = new SimpleTester();
     // No dummy data (user request): without route waypoints the widget
     // renders an honest empty state — never the old sample sources.
     t.assert(!slot.innerHTML.includes('Emerald Creek Spring'), 'No fabricated water sources without route data');
-    t.assert(slot.innerHTML.includes('No water-supply waypoints on this route yet'),
+    t.assert(slot.innerHTML.includes('No water waypoints on this route yet'),
       'Honest empty state when no water waypoints exist');
   });
 
@@ -221,11 +256,11 @@ const tester = new SimpleTester();
       '.wr-tab neutralizes the legacy button margin/width leak (no downward push, no full-width stretch)');
     t.assert(slot.innerHTML.includes('data-wr-cat="water"'), 'Water tab present');
     t.assert(slot.innerHTML.includes('data-wr-cat="shelter"'), 'Shelter tab present');
-    t.assert(slot.innerHTML.includes('data-wr-cat="camp"'), 'Campsite tab present');
-    t.assert(slot.innerHTML.includes('data-wr-cat="food"'), 'Resupply tab present');
+    t.assert(slot.innerHTML.includes('data-wr-cat="food"'), 'Food tab present');
+    t.assert(slot.innerHTML.includes('data-wr-cat="landmark"'), 'Landmark tab present');
     // Water is the default active category; with no typed waypoints it
     // shows the honest empty state.
-    t.assert(slot.innerHTML.includes('No water-supply waypoints on this route yet'),
+    t.assert(slot.innerHTML.includes('No water waypoints on this route yet'),
       'Water tab shows the honest empty state on default');
 
     // Clicking the Shelter tab swaps the rendered list (the handler
@@ -259,12 +294,12 @@ const tester = new SimpleTester();
         { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
         { lat: 40.02, lon: -3.02, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
         { lat: 40.03, lon: -3.03, name: 'Ridge Hut', type: 'waypt', pointType: 'shelter' },
-        { lat: 40.04, lon: -3.04, name: 'Camp', type: 'dest', pointType: 'camp' }
+        { lat: 40.04, lon: -3.04, name: 'Peak View', type: 'dest', pointType: 'summit' }
       ]
     });
     t.assert(slot.innerHTML.includes('Cedar Spring'), 'Water-tagged waypoint renders as a water source');
     t.assert(/\+[\d.]+ km/.test(slot.innerHTML), 'Water entry shows km-along-route distance');
-    t.assert(!slot.innerHTML.includes('>Camp<'), 'Non-water waypoints are NOT listed on the water tab');
+    t.assert(!slot.innerHTML.includes('>Peak View<'), 'Non-water waypoints are NOT listed on the water tab');
     t.assert(!slot.innerHTML.includes('>Ridge Hut<'), 'Shelter waypoint is NOT listed on the water tab');
 
     // The Shelter tab lists the shelter-tagged waypoint instead.
@@ -274,11 +309,11 @@ const tester = new SimpleTester();
     t.assert(body.innerHTML.includes('Ridge Hut'), 'Shelter-tagged waypoint appears on the shelter tab');
     t.assert(!body.innerHTML.includes('Cedar Spring'), 'Water waypoint is NOT listed on the shelter tab');
 
-    // The Campsite tab lists the camp-tagged waypoint.
-    const campTab = slot.querySelector('[data-wr-cat="camp"]');
-    campTab.trigger('click');
-    const bodyCamp = slot.querySelector('.wr-body');
-    t.assert(bodyCamp.innerHTML.includes('Camp'), 'Camp-tagged waypoint appears on the camp tab');
+    // The Summit tab lists the summit-tagged waypoint.
+    const summitTab = slot.querySelector('[data-wr-cat="summit"]');
+    summitTab.trigger('click');
+    const bodySummit = slot.querySelector('.wr-body');
+    t.assert(bodySummit.innerHTML.includes('Peak View'), 'Summit-tagged waypoint appears on the summit tab');
   });
 
   // ── Legacy poi injection + honest no-data fallback ─────────────────
@@ -299,7 +334,7 @@ const tester = new SimpleTester();
     const slot2 = createMockElement('div');
     sb2.mountNearbyTrailsWidget(slot2);
     t.assert(!slot2.innerHTML.includes('Emerald Creek Spring')
-      && slot2.innerHTML.includes('No water-supply waypoints'),
+      && slot2.innerHTML.includes('No water waypoints'),
       'No route/poi → honest empty state, no dummy sources');
   });
 

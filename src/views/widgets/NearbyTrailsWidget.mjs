@@ -89,35 +89,37 @@ var WR_CSS = ''
   + '.wr-intake-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}';
 
 // PR-TF.4 — resource categories aligned with RouteUiHelpers.POINT_TYPES.
-// The radar keeps the 4 actionable resource types (carry/intake logic lives
-// here); icons + labels mirror the map picker exactly so the two surfaces
-// never disagree.
-var POI_CATEGORIES = [
-  { id: 'water',   label: 'Water',      icon: '💧', heroLabel: 'Next Reliable Fill' },
-  { id: 'shelter', label: 'Shelter',    icon: '🛖', heroLabel: 'Next Shelter' },
-  { id: 'camp',    label: 'Campsite',   icon: '⛺', heroLabel: 'Next Campable Spot' },
-  { id: 'food',    label: 'Food',       icon: '🍽️', heroLabel: 'Next Resupply Point' }
-];
-
-// Route waypoint pointType (RouteUiHelpers.POINT_TYPES vocabulary) → category id.
-var CATEGORY_POINT_TYPES = {
-  water: ['water'],
-  shelter: ['shelter'],
-  camp: ['camp'],
-  food: ['food']
-};
-
-var POINT_TYPE_LABELS = {
-  water: 'Water supply',
-  shelter: 'Shelter',
-  camp: 'Campsite',
-  food: 'Food / Resupply',
-  landmark: 'Landmark',
-  viewpoint: 'Viewpoint',
+// Categories mirror the canonical RouteUiHelpers.POINT_TYPES so the map
+// picker and this widget never disagree. Carry/intake logic is scoped to
+// water + food; the rest render as plain POI lists.
+var POI_CATEGORIES = [];
+var CATEGORY_POINT_TYPES = {};
+var POINT_TYPE_LABELS = {};
+var HERO_LABELS = {
+  water: 'Next Reliable Fill',
+  shelter: 'Next Shelter',
+  food: 'Next Resupply Point',
+  landmark: 'Nearby Landmark',
   summit: 'Summit',
   trailhead: 'Trailhead',
   hazard: 'Hazard'
 };
+(function syncCategories() {
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  var types = (RU && Array.isArray(RU.POINT_TYPES)) ? RU.POINT_TYPES : [];
+  for (var i = 0; i < types.length; i++) {
+    var pt = types[i];
+    var id = pt.key;
+    POI_CATEGORIES.push({
+      id: id,
+      label: pt.labelKey ? (pt.key.charAt(0).toUpperCase() + pt.key.slice(1)) : id,
+      icon: pt.icon || '📍',
+      heroLabel: HERO_LABELS[id] || (id.charAt(0).toUpperCase() + id.slice(1))
+    });
+    CATEGORY_POINT_TYPES[id] = [id];
+    POINT_TYPE_LABELS[id] = pt.labelKey ? pt.key.charAt(0).toUpperCase() + pt.key.slice(1) : id;
+  }
+})();
 
 function _pointTypeLabel(pt, wp) {
   if (POINT_TYPE_LABELS[pt]) return POINT_TYPE_LABELS[pt];
@@ -470,10 +472,13 @@ function _renderPoiList(cat, sources) {
   var icon = POI_CATEGORIES.reduce(function (found, c) { return c.id === cat ? c.icon : found; }, '📍');
   if (!list.length) {
     var emptyCopy = {
-      water: 'No water-supply waypoints on this route yet.',
+      water: 'No water waypoints on this route yet.',
       shelter: 'No shelter waypoints on this route yet.',
-      camp: 'No campsite waypoints on this route yet.',
-      food: 'No food waypoints on this route yet.'
+      food: 'No food waypoints on this route yet.',
+      landmark: 'No landmarks on this route yet.',
+      summit: 'No summits on this route yet.',
+      trailhead: 'No trailheads on this route yet.',
+      hazard: 'No hazards on this route yet.'
     }[cat] || ('No ' + cat + ' points on this route yet.');
     return '<div class="wr-empty-cat">' + emptyCopy + '</div>';
   }

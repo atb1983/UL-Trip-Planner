@@ -112,11 +112,11 @@ async function run() {
 
   // ── projectPoi: the allowlist itself ───────────────────────────────
   const projected = projectPoi({
-    name: '  Camp  ', lat: 40.1, lon: -3.2, pointType: 'camp',
+    name: '  Shelter  ', lat: 40.1, lon: -3.2, pointType: 'shelter',
     _id: 'attacker', userId: 'attacker', '$where': 'x', 'profile.secret': 'x',
   });
   assert.equal(projected.ok, true);
-  assert.equal(projected.poi.name, 'Camp', 'name is trimmed');
+  assert.equal(projected.poi.name, 'Shelter', 'name is trimmed');
   assert.deepEqual(Object.keys(projected.poi).sort(), ['customPointType', 'elev', 'lat', 'lon', 'name', 'note', 'pointType'],
     'only allowlisted fields survive projection');
   assert.equal(projectPoi({ name: '', lat: 1, lon: 1 }).ok, false, 'a blank name is refused');
@@ -131,18 +131,18 @@ async function run() {
 
   // ── add: server-assigned id, projection, idempotency ───────────────
   const added = await handler.execute('addPoi', [{
-    name: 'Wild camp', lat: 42.5, lon: -3.5, pointType: 'camp', note: 'flat ground',
+    name: 'Wild shelter', lat: 42.5, lon: -3.5, pointType: 'shelter', note: 'flat ground',
     userId: 'attacker', _id: 'attacker-id', '$where': 'x',
   }], 'user-a');
   assert.equal(added.success, true);
   assert.equal(added.created, true, 'a fresh POI reports created:true');
   assert.match(added.poi.id, /^[0-9a-f-]{36}$|^poi-/, 'the server assigns an id');
-  assert.equal(added.poi.name, 'Wild camp');
+  assert.equal(added.poi.name, 'Wild shelter');
   assert.equal(added.poi.userId, undefined, 'the DTO never carries userId');
   assert.equal(added.poi._id, undefined, 'the DTO never carries _id');
   const poiId = added.poi.id;
 
-  const replay = await handler.execute('addPoi', [{ id: poiId, name: 'Wild camp', lat: 42.5, lon: -3.5 }], 'user-a');
+  const replay = await handler.execute('addPoi', [{ id: poiId, name: 'Wild shelter', lat: 42.5, lon: -3.5 }], 'user-a');
   assert.equal(replay.created, false, 'replaying the same id is an upsert, not a duplicate');
   assert.equal((await handler.execute('listPois', [], 'user-a')).count, 1, 'the outbox replay lands exactly once');
 
@@ -159,7 +159,7 @@ async function run() {
   // ── list: per-user, projected, ordered ─────────────────────────────
   const listA = await handler.execute('listPois', [], 'user-a');
   assert.equal(listA.count, 2);
-  assert.deepEqual(listA.pois.map((p) => p.name), ['Wild camp', 'Spring'], 'creation order');
+  assert.deepEqual(listA.pois.map((p) => p.name), ['Wild shelter', 'Spring'], 'creation order');
   for (const poi of listA.pois) {
     for (const key of Object.keys(poi)) {
       assert.equal(POI_FIELDS.includes(key) || key === 'createdAt' || key === 'updatedAt', true,
@@ -170,9 +170,9 @@ async function run() {
   assert.equal(listB.count, 0, 'another user sees none of user-a POIs');
 
   // ── update: owner-scoped ───────────────────────────────────────────
-  const updated = await handler.execute('updatePoi', [poiId, { name: 'Wild camp (verified)', pointType: 'water' }], 'user-a');
+  const updated = await handler.execute('updatePoi', [poiId, { name: 'Wild shelter (verified)', pointType: 'water' }], 'user-a');
   assert.equal(updated.success, true);
-  assert.equal(updated.poi.name, 'Wild camp (verified)');
+  assert.equal(updated.poi.name, 'Wild shelter (verified)');
   assert.equal(updated.poi.pointType, 'water');
   await assert.rejects(() => handler.execute('updatePoi', [poiId, {}], 'user-a'), /at least one known field/);
   await assert.rejects(() => handler.execute('updatePoi', [poiId, { lat: 900 }], 'user-a'), /lat must be finite/);
@@ -181,7 +181,7 @@ async function run() {
   const crossUpdate = await handler.execute('updatePoi', [poiId, { name: 'hijacked' }], 'user-b');
   assert.equal(crossUpdate.success, false, 'a foreign id cannot be updated');
   assert.equal(crossUpdate.reason, 'not_found');
-  assert.equal((await handler.execute('listPois', [], 'user-a')).pois[0].name, 'Wild camp (verified)',
+  assert.equal((await handler.execute('listPois', [], 'user-a')).pois[0].name, 'Wild shelter (verified)',
     'the owner row is untouched by the cross-user attempt');
   assert.equal(docs.has(`user-b:${poiId}`), false, 'no row is created for the attacker');
 

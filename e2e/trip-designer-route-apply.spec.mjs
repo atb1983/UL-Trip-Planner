@@ -41,7 +41,7 @@ const ROUTE = {
     { lat: 54.45, lon: -3.05, name: 'Trailhead', elev: 120 },
     { lat: 54.47, lon: -3.08, name: 'Beck Head', pointType: 'water', elev: 210 },
     { lat: 54.49, lon: -3.11, name: 'Summit Cairn', pointType: 'summit', elev: 780 },
-    { lat: 54.52, lon: -3.07, name: 'Base Camp', pointType: 'camp', elev: 340 },
+        { lat: 54.52, lon: -3.07, name: 'Base Camp', pointType: 'shelter', elev: 340 },
   ],
   routeFeature: {
     type: 'Feature',
