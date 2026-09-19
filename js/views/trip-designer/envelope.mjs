@@ -174,7 +174,8 @@ globalThis.tdTripEnvelopeEtaDay = function tdTripEnvelopeEtaDay(state, distKm, t
 /**
  * Normalize a provider day object (the wxRaw.days[i] shape) into an envelope
  * reading: { low, high, wind, rain, humidity, code }. Mirrors the slot shape
- * tdEnvWindowAggregate reads (start/peak/cold with wind/rain/humidity).
+ * tdEnvWindowAggregate / tdEnvDayAggregate read (start/peak/cold with
+ * wind/rain/humidity, plus the day's own hourly slots).
  */
 globalThis.tdTripEnvelopeReadingFromDay = function tdTripEnvelopeReadingFromDay(day) {
   if (!day || typeof day !== 'object') return null;

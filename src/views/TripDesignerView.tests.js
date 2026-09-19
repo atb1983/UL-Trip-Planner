@@ -8680,26 +8680,65 @@ async function runTests() {
     const strip = sb.canvas.querySelector('#td-env-day-strip');
     t.assert(strip && strip.hidden === false,
       'multi-day trip: day strip visible');
-    t.assert(strip && strip._children && strip._children.length === 3,
-      '3-day trip: strip renders 3 day chips (got ' + (strip && strip._children && strip._children.length) + ')');
+    // The strip leads with the ALL chip (user request: an ALL pill for
+    // multi-day trips), so a 3-day trip renders 1 + 3.
+    t.assert(strip && strip._children && strip._children.length === 4,
+      '3-day trip: strip renders the ALL chip + 3 day chips (got ' + (strip && strip._children && strip._children.length) + ')');
+    t.assert(strip && strip._children[0]
+      && strip._children[0].className.indexOf('td-env-day-chip--all') !== -1
+      && strip._children[0].getAttribute('data-scope') === 'all',
+      'the first chip is the ALL chip');
     t.assert(strip && strip._children[0] && strip._children[0].className.indexOf('active') !== -1,
-      'default: first day chip active (follows the trip start)');
+      'default: ALL is active (the whole window is the resting scope)');
+    t.assert(strip && strip._children[0]
+      && String(strip._children[0].getAttribute('aria-label')).length > 0,
+      'the ALL chip carries an accessible name (the label alone names nothing)');
+    t.assert(strip && strip._children[0] && strip._children[0]._children[0]
+      && strip._children[0]._children[0].getAttribute('data-i18n') === 'designer.env.day.all'
+      && strip._children[0]._children[0].textContent === 'All',
+      'the ALL chip label is the keyed, translated string');
+    t.assert(strip && strip._children[1] && strip._children[1].className.indexOf('active') === -1,
+      'default: no day chip reads active');
 
     // Tap day 2 — preview switches, the trip start date must NOT change.
-    const chip1 = strip._children[1];
+    const chip1 = strip._children[2];
     (chip1._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(st.startDate === '2026-08-21T08:00',
       'day tap: trip start date untouched (got ' + st.startDate + ')');
     t.assert(sb.sandbox.tdEnvPreviewDate(st).slice(0, 10) === '2026-08-22',
       'day tap: preview day resolves to the tapped day (got ' + sb.sandbox.tdEnvPreviewDate(st) + ')');
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === 1,
+      'day tap: the scope resolver reports trip-day index 1 (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     // The mock's innerHTML='' does not reset _children, so the rebuild
-    // appends — take the latest 3 chips (the render's fresh ones).
+    // appends — take the latest 4 chips (the render's fresh ones).
     const strip2 = sb.canvas.querySelector('#td-env-day-strip');
-    const chips2 = strip2._children.slice(strip2._children.length - 3);
-    t.assert(chips2[1] && chips2[1].className.indexOf('active') !== -1
-      && chips2[0].className.indexOf('active') === -1,
-      'day tap: active chip moved to the tapped day on re-render');
+    const chips2 = strip2._children.slice(strip2._children.length - 4);
+    t.assert(chips2[2] && chips2[2].className.indexOf('active') !== -1
+      && chips2[0].className.indexOf('active') === -1
+      && chips2[1].className.indexOf('active') === -1,
+      'day tap: active moved to the tapped day and off ALL');
+
+    // Day 1 is a REAL selection now — the All chip is what means "no
+    // narrowing", so a day-1 tap must not silently clear it (which would make
+    // ALL and day 1 the same state).
+    const chip0 = strip2._children[1];
+    (chip0._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === 0,
+      'day 1 tap: a real selection, not a cleared one (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+
+    // Back to ALL: the explicit day is cleared, the scope resolver goes -1 and
+    // the trip start date is still untouched.
+    (function () {
+      const all = strip2._children[0];
+      (all._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    })();
+    t.assert(st.startDate === '2026-08-21T08:00',
+      'ALL tap: trip start date still untouched (got ' + st.startDate + ')');
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === -1,
+      'ALL tap: the scope resolver reports the whole window (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+    t.assert(sb.sandbox.tdEnvPreviewDate(st) === '2026-08-21T08:00',
+      'ALL tap: preview date falls back to the trip start');
 
     // A 1-day trip has nothing to select — the strip hides.
     st.durationDays = 1;
@@ -8713,6 +8752,116 @@ async function runTests() {
     st.startDate = '2026-09-01T08:00';
     t.assert(sb.sandbox.tdEnvPreviewDate(st) === '2026-09-01T08:00',
       'start changed: preview day resets to the new trip start (got ' + sb.sandbox.tdEnvPreviewDate(st) + ')');
+  });
+
+  // User request: an ALL pill for multi-day trips — it aggregates the WINDOW
+  // (variable conditions + every day's hazards) while tapping a day shows THAT
+  // day's conditions and that day's hazards. ONE scope resolver drives the chip
+  // highlight, the banner caption, the values and the hazard window, so those
+  // four surfaces cannot disagree about which day is on screen.
+  await tester.group('Conditions Preview: ALL scopes the window, a day tap scopes that day', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const t0 = todayStart.getTime();
+    const dayMs = 86400000;
+    const isoOf = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0') + 'T06:00';
+    };
+    const hour = function (ms, temp, rain, wind, hh, cond) {
+      return { time: hh + ':00', dt: Math.floor(ms / 1000),
+        slot: { temp: temp, rain: rain, wind: wind, condition: cond } };
+    };
+    // Three days from today: mild → gale → heatwave. Each day carries BOTH a day
+    // summary (actualLow/High) and its own hourly slot, so a scoped reading can
+    // come from either place — and each day names its own condition, which is
+    // what a narrowed card must caption itself with.
+    const wx = {
+      temp: 20,
+      days: [
+        { dt: Math.floor(t0 / 1000), actualLow: 12, actualHigh: 22,
+          hourly: [hour(t0, 22, 0, 10, '14', 'Clear')] },
+        { dt: Math.floor((t0 + dayMs) / 1000), actualLow: 11, actualHigh: 20,
+          hourly: [hour(t0 + dayMs, 20, 10, 45, '15', 'Rain')] },
+        { dt: Math.floor((t0 + 2 * dayMs) / 1000), actualLow: 24, actualHigh: 36,
+          hourly: [hour(t0 + 2 * dayMs, 36, 0, 8, '16', 'Clouds')] },
+      ],
+    };
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.startDate = isoOf(t0);
+    st.durationDays = 3;
+    sb.sandbox.window.__tdForecastOrigin = undefined; // no loc check → hasForLoc
+    sb.sandbox.window.__tdLastWeatherData = wx;
+    const bindText = function (bind) {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? String(el.textContent) : null;
+    };
+
+    // ── Scope A: the whole window (no explicit day = the ALL chip) ──────────
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === -1,
+      'ALL: the scope resolver reports the whole window (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+    const winAgg = sb.sandbox.tdEnvWindowAggregate(st, wx, wx);
+    t.assert(winAgg && winAgg.days === 3 && winAgg.lo === 11 && winAgg.hi === 36,
+      'ALL: the aggregate spans every trip day (got '
+        + JSON.stringify(winAgg && { lo: winAgg.lo, hi: winAgg.hi, days: winAgg.days }) + ')');
+    t.assert(bindText('env-temp-now') === '11–36°C',
+      'ALL: the banner states the WINDOW range (got ' + bindText('env-temp-now') + ')');
+    t.assert(bindText('env-cond') === 'Variable conditions across the window',
+      'ALL: the caption says the window is variable (got ' + bindText('env-cond') + ')');
+    const allRisks = sb.sandbox.tdEnvWeatherRisks(st, wx) || [];
+    t.assert(allRisks.length === 2,
+      'ALL: every window hazard is listed (got '
+        + JSON.stringify(allRisks.map(function (r) { return r.label; })) + ')');
+    t.assert(allRisks.every(function (r) { return !!r.day; }),
+      'ALL: each window hazard names the day it belongs to');
+
+    // ── Scope B: ONE day (a day-chip tap) ──────────────────────────────────
+    // The strip writes the selection on globalThis; set the same slot the chip
+    // click sets so this drives the real scope path, not a private shortcut.
+    sb.sandbox._tdEnvPreviewDay = isoOf(t0 + dayMs); // tap day 2
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === 1,
+      'day tap: the scope resolver reports trip-day index 1 (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+    const dayAgg = sb.sandbox.tdEnvDayAggregate(st, wx, wx, 1);
+    t.assert(dayAgg && dayAgg.days === 1 && dayAgg.lo === 11 && dayAgg.hi === 20,
+      'day tap: the reading is THAT day only (got '
+        + JSON.stringify(dayAgg && { lo: dayAgg.lo, hi: dayAgg.hi, days: dayAgg.days }) + ')');
+    t.assert(bindText('env-temp-now') === '11–20°C',
+      'day tap: the banner states the day\u2019s own range, not the window\u2019s (got '
+        + bindText('env-temp-now') + ')');
+    t.assert(bindText('env-cond') === 'Rain' && bindText('env-cond-ico') === '🌧️',
+      'day tap: the caption + icon are THAT day\u2019s condition (got '
+        + bindText('env-cond') + ' / ' + bindText('env-cond-ico') + ')');
+    const dayRisks = sb.sandbox.tdEnvWeatherRisks(st, wx) || [];
+    t.assert(dayRisks.length === 1 && dayRisks[0].icon === '💨' && dayRisks[0].day === '',
+      'day tap: only that day\u2019s hazard, and no day tag (nothing to disambiguate) (got '
+        + JSON.stringify(dayRisks.map(function (r) { return [r.icon, r.day]; })) + ')');
+
+    // Day 1 (the trip's first day) is its own scope too — the ALL chip is what
+    // means "no narrowing", so selecting day 1 must not read as ALL.
+    sb.sandbox._tdEnvPreviewDay = isoOf(t0);
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === 0,
+      'day 1 tap: a real selection, not a cleared one (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+    t.assert(bindText('env-temp-now') === '12–22°C' && bindText('env-cond') === 'Clear',
+      'day 1 tap: day 1\u2019s own range + condition (got '
+        + bindText('env-temp-now') + ' / ' + bindText('env-cond') + ')');
+    t.assert((sb.sandbox.tdEnvWeatherRisks(st, wx) || []).length === 0,
+      'day 1 tap: the mild day has no hazards (the window\u2019s two are not borrowed)');
+
+    // A selection that belongs to no trip day is dropped, so the card falls
+    // back to the window rather than captioning a day the trip does not have.
+    sb.sandbox._tdEnvPreviewDay = isoOf(t0 + 9 * dayMs);
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === -1,
+      'out-of-window selection is dropped (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
   });
 
   // Group 24d — Conditions Preview location selector: with a destination or

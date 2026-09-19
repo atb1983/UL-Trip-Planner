@@ -1,0 +1,195 @@
+'use strict';
+/**
+ * .freebuff/env-day-scope.cjs — the Conditions day strip's ALL chip + per-day
+ * scope, as the SERVED app paints it.
+ *
+ * User request: a multi-day trip gets an ALL pill that aggregates the window
+ * (variable conditions + every day's hazards), and tapping a day shows THAT
+ * day's conditions and hazards. Proven here in the real DOM: the chip is there
+ * and active by default, the strip still lays out as one scrollable row, a day
+ * tap narrows the banner to that day's own numbers and caption, and ALL brings
+ * the window back — with the trip's start date never touched.
+ *
+ * Run: node .freebuff/env-day-scope.cjs
+ */
+const { spawn } = require('child_process');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const PORT = 4945;
+const SHOT = '/tmp/env-day-scope.png';
+
+let passed = 0;
+const failures = [];
+function ok(label, cond, detail) {
+  if (cond) { passed++; console.log('  ✓ ' + label); }
+  else { failures.push(label + (detail ? ' — ' + detail : '')); console.log('  ✗ ' + label + (detail ? ' — ' + detail : '')); }
+}
+
+async function launchAny() {
+  const tries = [{}, { channel: 'msedge' }, { channel: 'chrome' }];
+  let last = null;
+  for (const a of tries) {
+    try { return await chromium.launch(Object.assign({ headless: true }, a)); }
+    catch (e) { last = e; }
+  }
+  throw last;
+}
+
+function startHarness() {
+  const child = spawn(process.execPath, [path.join(ROOT, 'e2e/harness.mjs')], {
+    cwd: ROOT,
+    env: Object.assign({}, process.env, { E2E_PORT: String(PORT) }),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('harness did not start')), 20000);
+    child.stdout.on('data', (d) => {
+      if (String(d).indexOf('serving public/') !== -1) { clearTimeout(t); resolve(child); }
+    });
+  });
+}
+
+const READ = () => {
+  const canvas = document.getElementById('shell-canvas');
+  if (typeof window.globalMountTripDesignerView === 'function') {
+    window.globalMountTripDesignerView(canvas, { locale: 'en' });
+  }
+  const st = window.__tripDesignerState;
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const t0 = todayStart.getTime();
+  const dayMs = 86400000;
+  const isoOf = (ms) => {
+    const d = new Date(ms);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0') + 'T06:00';
+  };
+  const hour = (ms, temp, rain, wind, hh, cond) =>
+    ({ time: hh + ':00', dt: Math.floor(ms / 1000), slot: { temp, rain, wind, condition: cond } });
+  window.__tdLastWeatherData = {
+    temp: 20, wind: 9, _fetchedAt: Date.now() - 60000,
+    days: [
+      { dt: Math.floor(t0 / 1000), actualLow: 12, actualHigh: 22, hourly: [hour(t0, 22, 0, 10, '14', 'Clear')] },
+      { dt: Math.floor((t0 + dayMs) / 1000), actualLow: 11, actualHigh: 20, hourly: [hour(t0 + dayMs, 20, 10, 45, '15', 'Rain')] },
+      { dt: Math.floor((t0 + 2 * dayMs) / 1000), actualLow: 24, actualHigh: 36, hourly: [hour(t0 + 2 * dayMs, 36, 0, 8, '16', 'Clouds')] },
+    ],
+  };
+  st.origin = 'Mock City';
+  st.startDate = isoOf(t0);
+  st.durationDays = 3;
+  window.__tdForecastOrigin = undefined;
+
+  const snap = () => {
+    window.tdRefreshEnvironmentPreview(canvas, st);
+    const strip = canvas.querySelector('#td-env-day-strip');
+    const chips = strip ? Array.prototype.slice.call(strip.querySelectorAll('button')) : [];
+    const row = canvas.querySelector('#td-env-loc-row');
+    const temp = canvas.querySelector('[data-bind="env-temp-now"]');
+    const cond = canvas.querySelector('[data-bind="env-cond"]');
+    const risks = canvas.querySelector('#td-env-risks');
+    const countEl = canvas.querySelector('#td-env-risks-count');
+    const first = chips[0];
+    return {
+      chipCount: chips.length,
+      labels: chips.map((c) => String(c.textContent).replace(/\s+/g, ' ').trim()),
+      activeIdx: chips.findIndex((c) => c.classList.contains('active')),
+      allIsFirst: !!first && first.getAttribute('data-scope') === 'all',
+      allAria: first ? first.getAttribute('aria-label') : null,
+      stripRows: strip ? new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top))).size : null,
+      stripOverflow: strip ? getComputedStyle(strip).overflowX : null,
+      temp: temp ? String(temp.textContent) : null,
+      cond: cond ? String(cond.textContent) : null,
+      riskCount: countEl && !countEl.hidden ? String(countEl.textContent) : '0',
+      // The badge counts the card's WHOLE list, which includes non-weather
+      // advisories (a tick-season row is calendar-wide and must not move with
+      // the scope) — so the weather rows are counted through the seam itself.
+      weatherRisks: (function () {
+        try { return (window.tdEnvWeatherRisks(st, window.__tdLastWeatherData) || []).length; }
+        catch (_) { return -1; }
+      })(),
+      riskText: risks ? String(risks.textContent).replace(/\s+/g, ' ').trim().slice(0, 160) : null,
+      startDate: st.startDate,
+      widest: chips.length ? Math.round(chips.reduce((a, c) => Math.max(a, c.getBoundingClientRect().width), 0)) : 0,
+      // The ALL chip must sit in the same box height as the day chips — a first
+      // chip that is taller/shorter than its neighbours reads as a broken row.
+      allBox: first ? [Math.round(first.getBoundingClientRect().width),
+        Math.round(first.getBoundingClientRect().height)] : null,
+      dayBox: chips[1] ? [Math.round(chips[1].getBoundingClientRect().width),
+        Math.round(chips[1].getBoundingClientRect().height)] : null,
+      rowHidden: row ? row.hidden : null,
+    };
+  };
+
+  const out = {};
+  out.all = snap();
+  const tapIdx = (i) => {
+    const strip = canvas.querySelector('#td-env-day-strip');
+    const chip = strip.querySelectorAll('button')[i];
+    if (chip) chip.click();
+  };
+  tapIdx(2); // day 2
+  out.day2 = snap();
+  tapIdx(0); // back to ALL
+  out.backToAll = snap();
+  tapIdx(1); // day 1
+  out.day1 = snap();
+  return out;
+};
+
+(async () => {
+  const harness = await startHarness();
+  const browser = await launchAny();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e.message || e)));
+  await page.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.TRIPDESIGNER_TEMPLATE, null, { timeout: 40000 });
+  await page.waitForFunction(() => !!document.getElementById('shell-canvas'), null, { timeout: 30000 });
+  await page.waitForTimeout(500);
+
+  const out = await page.evaluate(READ);
+  console.log('\n' + JSON.stringify(out, null, 2));
+
+  ok('the strip renders the ALL chip + 3 day chips',
+    out.all.chipCount === 4 && out.all.allIsFirst, JSON.stringify(out.all.labels));
+  ok('the strip is still ONE scrollable row',
+    out.all.stripRows === 1 && out.all.stripOverflow === 'auto', out.all.stripRows + '/' + out.all.stripOverflow);
+  ok('ALL is active by default', out.all.activeIdx === 0, String(out.all.activeIdx));
+  ok('the ALL chip has an accessible name', !!out.all.allAria, out.all.allAria);
+  ok('the ALL chip sits in the same box as the day chips',
+    !!out.all.allBox && !!out.all.dayBox && out.all.allBox[1] === out.all.dayBox[1],
+    JSON.stringify([out.all.allBox, out.all.dayBox]));
+  ok('ALL: the banner states the window range', out.all.temp === '11–36°C', out.all.temp);
+  ok('ALL: the caption says the window is variable',
+    out.all.cond === 'Variable conditions across the window', out.all.cond);
+  ok('ALL: both window hazards are listed', out.all.weatherRisks === 2,
+    out.all.weatherRisks + ' | ' + out.all.riskText);
+
+  ok('day 2 tap: that chip is the active one', out.day2.activeIdx === 2, String(out.day2.activeIdx));
+  ok('day 2 tap: the banner states that DAY\u2019s range', out.day2.temp === '11–20°C', out.day2.temp);
+  ok('day 2 tap: the caption is that day\u2019s own condition', out.day2.cond === 'Rain', out.day2.cond);
+  ok('day 2 tap: only that day\u2019s weather hazard is listed', out.day2.weatherRisks === 1,
+    String(out.day2.weatherRisks));
+
+  ok('back to ALL: the window returns',
+    out.backToAll.activeIdx === 0 && out.backToAll.temp === '11–36°C'
+      && out.backToAll.weatherRisks === 2,
+    JSON.stringify([out.backToAll.activeIdx, out.backToAll.temp, out.backToAll.weatherRisks]));
+  ok('day 1 is its own scope, not ALL',
+    out.day1.activeIdx === 1 && out.day1.temp === '12–22°C' && out.day1.cond === 'Clear',
+    JSON.stringify([out.day1.activeIdx, out.day1.temp, out.day1.cond]));
+  ok('the trip\u2019s start date was never touched by any tap',
+    out.all.startDate === out.day2.startDate && out.day2.startDate === out.backToAll.startDate
+      && out.backToAll.startDate === out.day1.startDate,
+    JSON.stringify([out.all.startDate, out.day2.startDate, out.backToAll.startDate, out.day1.startDate]));
+
+  await page.screenshot({ path: SHOT, fullPage: false });
+  console.log('\nscreenshot: ' + SHOT);
+  console.log(passed + ' passed, ' + failures.length + ' failed');
+  failures.forEach((f) => console.log('  - ' + f));
+  if (errors.length) console.log('PAGE ERRORS: ' + JSON.stringify(errors.slice(0, 4)));
+  await browser.close();
+  harness.kill();
+  process.exit(failures.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

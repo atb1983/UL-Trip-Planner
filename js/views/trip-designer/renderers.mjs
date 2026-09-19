@@ -400,21 +400,58 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   if (isNaN(start.getTime())) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
   strip.hidden = false;
   if (dayRow) dayRow.hidden = false;
-  var previewDay = (tdEnvPreviewDate(state) || state.startDate).slice(0, 10);
+  // WHICH scope is on screen — the ONE resolver (environment.mjs), not a second
+  // comparison here: 0-based trip-day index, or -1 for the whole window. The
+  // strip, the conditions card and the hazard window all read THIS, so the
+  // highlighted chip and the numbers under it can never disagree.
+  var scopeIdx = (typeof globalThis.tdEnvPreviewDayIndex === 'function')
+    ? globalThis.tdEnvPreviewDayIndex(state) : -1;
   strip.innerHTML = '';
+  // ALL chip (user request): a multi-day trip gets one caption that describes
+  // the WINDOW — variable conditions, hazards across every day — and the day
+  // chips narrow from it. It leads the strip, so "show me the whole trip" is
+  // the first thing in the row rather than the absence of a tap.
+  var allChip = document.createElement('button');
+  allChip.type = 'button';
+  allChip.className = 'td-env-day-chip td-env-day-chip--all wt-mn-tab' + (scopeIdx < 0 ? ' active' : '');
+  allChip.setAttribute('data-date', '');
+  allChip.setAttribute('data-scope', 'all');
+  allChip.setAttribute('aria-label', tdI18nText('designer.env.day.allAria', 'All days'));
+  var allSpan = document.createElement('span');
+  allSpan.className = 'td-env-day-all';
+  // Rendered text AND the key: the strip is rebuilt on every conditions
+  // refresh (so the label is correct with no extra pass), and the attribute
+  // keeps it translatable by the shell's walker if a locale switch ever lands
+  // between two refreshes.
+  allSpan.setAttribute('data-i18n', 'designer.env.day.all');
+  allSpan.textContent = tdI18nText('designer.env.day.all', 'All');
+  allChip.appendChild(allSpan);
+  (function (chipEl) {
+    chipEl.addEventListener('click', function () {
+      // Preview-only, exactly like a day chip: clear the explicit day so the
+      // scope resolver answers -1 (the window) without touching the trip's
+      // real start date. Re-rendered from the state THIS card was rendered
+      // from (see the day-chip note below).
+      globalThis._tdEnvPreviewDay = null;
+      var s = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+      if (!s) return;
+      tdRefreshEnvironmentPreview(null, s, previewCard);
+    });
+  })(allChip);
+  strip.appendChild(allChip);
   for (var i = 0; i < days; i++) {
     var d = new Date(start.getTime() + i * 86400000);
     var dateStr = tdFormatDateToISO(d);
     var chip = document.createElement('button');
     chip.type = 'button';
-    // Compare on the date part only (dateStr is a full YYYY-MM-DDTHH:mm
-    // datetime, previewDay is the trip's day). The chip uses the CANONICAL
-    // day-tab pill (.wt-mn-tab, shared with WeatherTimeline); the td-env-day
-    // class only carries the one-line name + month-prefixed day layout
-    // (user request: "place it in 1 line, add a prefix the day" — the
-    // month prefix restores the month context the removed date label
-    // used to carry).
-    chip.className = 'td-env-day-chip wt-mn-tab' + (dateStr.slice(0, 10) === previewDay ? ' active' : '');
+    // The chip's ACTIVE state is its scope index (not a date-string compare):
+    // a tap on the trip's first day is a real selection now, so it must read
+    // active while the All chip loses it. The chip uses the CANONICAL day-tab
+    // pill (.wt-mn-tab, shared with WeatherTimeline); the td-env-day class
+    // only carries the one-line name + month-prefixed day layout (user
+    // request: "place it in 1 line, add a prefix the day" — the month prefix
+    // restores the month context the removed date label used to carry).
+    chip.className = 'td-env-day-chip wt-mn-tab' + (scopeIdx === i ? ' active' : '');
     chip.setAttribute('data-date', dateStr);
     chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + TD_ENV_MONTH_NAMES[d.getMonth()] + ' ' + d.getDate());
     var nameSpan = document.createElement('span');
