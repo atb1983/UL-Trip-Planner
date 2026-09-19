@@ -1333,3 +1333,222 @@ installed in this checkout).
 
 `npm run sync:esm` was run for the two new `panel.map.readOnlyPreview` i18n entries
 (EN + ES) — the `public/js/i18n-dict.mjs` mirror is generated, never hand-edited.
+
+---
+
+## ActiveTripFullWidget audit (2026-09-19)
+
+**Scope:** `src/views/widgets/ActiveTripFullWidget.mjs` (~3,700 lines), the SOS dialog changes,
+the conditions card filtering, the home-location resolution, waypoint role badges, and the
+i18n/card-accent changes made in the current session.
+
+**Method:** line-by-line source review + test suite analysis. Findings are numbered `AF-n`.
+
+---
+
+### AF-1 (High) — stale `wData` in live ticker overwrites fresh daylight chip
+
+**Lines 3525–3560, 3541.**
+
+The 1-second ticker captures `wData` at mount time (line 1905) and calls `_atfSunsetMs(wData)`
+every tick (line 3541). When the `weather:updated` event fires, the conditions card re-renders
+with `_getWeather()` (fresh data), but the ticker immediately overwrites `#atf-daylight-chip`
+with the stale mount-time sunset.
+
+**Impact:** After a weather refresh while the panel is open, the daylight countdown chip shows
+the OLD sunset time. The chip flickers between correct and stale every second.
+
+**Fix:** Call `_getWeather()` fresh in the ticker instead of using the captured `wData`:
+```js
+var setMs = _atfSunsetMs(_getWeather());
+```
+
+---
+
+### AF-2 (Medium) — `updateGearMath` format inconsistency with `_fmtWt`
+
+**Lines 3162–3165.**
+
+`updateGearMath()` always divides by 1000 and shows "X.XX kg", but every other surface uses
+`_fmtWt()` which returns "X g" for weights under 1000g. A 500g base weight shows "0.50 kg" in
+the live-updating metrics but "500 g" in the initial render.
+
+**Fix:** Replace the four `gTot.textContent = (totalG / 1000).toFixed(2) + ' kg'` lines with
+`_fmtWt(totalG)` etc.
+
+---
+
+### AF-3 (Medium) — full re-mount on day pill / check-in / moment add
+
+**Lines 1720, 3008, 3056.**
+
+Every day-pill click, check-in, and add-moment triggers `mountActiveTripFull(slotEl, props)` —
+a complete re-mount that destroys all DOM, re-reads all data sources, destroys and recreates
+the 1s ticker, and resets scroll position. Gear toggles correctly do in-place DOM updates.
+
+**Impact:** Visible scroll-position reset, ~50ms re-render every action, potential timing
+discontinuity in the live elapsed clock.
+
+**Fix:** Follow the gear-toggle pattern: mutate DOM in place for check-ins and moments.
+
+---
+
+### AF-4 (Medium) — hero SOS fallback missing coordinate section
+
+**ActiveTripView.mjs:10560–10584 vs ActiveTripFullWidget.mjs:3443–3477.**
+
+The hero's SOS fallback dialog builds HTML with name + phone only. The widget version includes
+a full coordinates section (DD/DMS/UTM/MGRS/altitude + copy + protocol). Two users clicking
+the SOS chip can see different dialogs depending on widget mount timing.
+
+**Fix:** Extract `_wireSosCoords` into a shared module, or have the hero fallback include the
+same coords HTML + `onOpen` hook.
+
+---
+
+### AF-5 (Medium) — `tel:` href rendered with empty phone
+
+**ActiveTripView.mjs:10559, 10558.**
+
+The guard `if (contact.name || contact.phone)` enters when name is set but phone is empty.
+`telHref` becomes `'tel:'` (no number). Tapping on mobile triggers the dialer with no number.
+
+**Fix:** Add `if (telHref && telHref !== 'tel:')` before the `<a>` branch; else render a
+plain `<span>`.
+
+---
+
+### AF-6 (Medium) — deploy swallows prerequisite-check exceptions
+
+**ActiveTripFullWidget.mjs:1498–1508.**
+
+```js
+try {
+  if (...atHazardsNeedAcknowledgement()) { ... return; }
+  if (...!atWeatherStepSatisfied()) { ... return; }
+} catch (_) { /* seams unavailable — deploy directly */ }
+```
+
+If `atHazardsNeedAcknowledgement()` throws (null weather data, missing plugin state), the trip
+still deploys. The catch assumes every exception means "seam unavailable."
+
+**Fix:** Distinguish "seam missing" (`typeof fn !== 'function'`) from "seam threw" (re-throw
+or block deploy). At minimum, log the exception.
+
+---
+
+### AF-7 (Low) — clipboard fallback shows wrong error message
+
+**ActiveTripFullWidget.mjs:3401–3403.**
+
+The `catch` inside the `document.execCommand('copy')` fallback shows "Location unavailable"
+(the geolocation i18n key) when the actual problem is clipboard access denied.
+
+**Fix:** Use a distinct key: `widget.activeTrip.sos.copyFailed`.
+
+---
+
+### AF-8 (Low) — `_esc` missing single-quote escape
+
+**ActiveTripFullWidget.mjs:21–24.**
+
+`_esc` does not escape `'` → `&#39;`. The shared `escapeHtml` (ActiveTripView.mjs:10689) does.
+Current usage is safe (text nodes and double-quoted attributes), but any future use in a
+single-quoted attribute would allow injection.
+
+**Fix:** Add `.replace(/'/g, '&#39;')` or replace with the shared `escapeHtml`.
+
+---
+
+### AF-9 (Low) — `_atfDaylightChipState` validates `setMs` after computing with it
+
+**Lines 995–996.**
+
+`min` is computed from `setMs` before checking if `setMs` is valid. If `setMs` is `null`,
+`null - Date.now()` produces a large negative, and `min <= 0` catches it. Works correctly but
+is fragile.
+
+**Fix:** Swap the check order.
+
+---
+
+### AF-10 (Low) — waypoint role badge logic has a redundant branch
+
+**Lines 1943–1955.**
+
+```js
+var _wpRole = 'start';
+if (draft && draft.destination && !draft.name && !draft.title) {
+  _wpRole = 'destination';
+} else if (_tripNameIsCoords) {     // ← redundant: already 'start'
+  _wpRole = 'start';
+} else if (draft && draft.name) {
+  _wpRole = 'trip';
+}
+```
+
+The `else if (_tripNameIsCoords)` branch is a no-op. The logic also can't distinguish
+"trip named after the destination" from "trip named by the user."
+
+**Impact:** Minor — the badge may show 🚀 (Trip) instead of 🏁 (Destination) when both
+`name` and `destination` are set.
+
+---
+
+### AF-11 (Low) — `__atfCleanup` overwrite pattern is fragile under rapid re-mount
+
+**Lines 3561–3661.**
+
+Three cleanup functions are chained via `_prevCleanup`. If any future code between assignments
+sets `__atfCleanup` without capturing the previous value, the timer interval leaks. Correct
+today, but brittle.
+
+**Fix:** Merge all cleanup into a single registration point or use a cleanup list.
+
+---
+
+### AF-12 (Architectural) — `mountActiveTripFull` is a ~1,840-line god function
+
+**Lines 1821–3662.**
+
+One function handles: data fetching, HTML string generation (~900 lines of template literals),
+live ticking, event wiring, DOM manipulation, and cleanup registration. Should be decomposed
+into: data layer, HTML renderers per card, wiring functions (partially done), and a thin mount
+orchestrator.
+
+---
+
+### AF-13 (Architectural) — i18n labels interpolated into HTML unescaped
+
+**ActiveTripView.mjs:10563–10564, 10578** and **ActiveTripFullWidget.mjs:3460–3461.**
+
+Both the hero fallback and the widget dialog interpolate i18n label strings directly into
+`messageHtml` without escaping. The i18n strings are static code (not user-controlled), so
+this is not a live XSS vector. But it's a defense-in-depth gap.
+
+---
+
+### Fixes applied in this pass
+
+1. **Test regression AF-T1** — `'bare pre-deploy: no 🏁 pin'` now asserts no
+   `atf-status-next` row (the head legitimately shows 🏁 for destination trips via the
+   waypoint role badge).
+2. **Test regression AF-T2** — `'coords section renders the Get my coordinates button'`
+   now asserts `atf-sos-locate` is absent (button was removed; geolocation auto-fires on
+   dialog open).
+
+### Known baseline failures (unchanged)
+
+- `CrewPanel.tests.js` — 1 failure
+- `panel-content.tests.js` — 8 failures
+- `shell.tests.js` — 1 failure
+- `DashboardView.tests.js` — 5 failures
+- `GearPackWidget.tests.js` — 1 failure
+
+### Verification
+
+```bash
+node src/views/widgets/ActiveTripFullWidget.tests.js   # 352 passed · 0 failed
+npx eslint src/views/widgets/ActiveTripFullWidget.mjs
+npm run audit:console && npm run audit:uikit
+```
