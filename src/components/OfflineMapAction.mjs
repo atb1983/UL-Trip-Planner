@@ -424,6 +424,19 @@
 
     /** Read the real cache state and paint (throttled; force re-reads). */
     function refresh(force) {
+      // Gate: offline support disabled — hide the download control.
+      if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+        if (hideWhenUnavailable) {
+          button.hidden = true;
+          clearEstimate();
+          lastSig = '';
+          retryPending = false;
+          return false;
+        }
+        button.hidden = false;
+        paint('missing');
+        return false;
+      }
       var api = cacheApi();
       var tg = target();
       if (!api) diagOnce('no-coverage-seam',
@@ -572,6 +585,11 @@
 
     /** Download the current target's map area for offline use. */
     function download() {
+      // Gate: offline support disabled — don't download tiles.
+      if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+        toast(t('panel.savedRoutes.offlineDisabled', 'Offline support is disabled. Enable it in Network settings.'), 'warning');
+        return;
+      }
       var tg = target();
       if (!tg) {
         if (typeof o.onMissingTarget === 'function') {
@@ -805,6 +823,12 @@
     var root = o.root;
     var api = coverageApi();
     if (!root || !api || typeof root.querySelectorAll !== 'function') return Promise.resolve(0);
+    // Gate: offline support disabled — hide all cache badges.
+    if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+      var badgesToHide = root.querySelectorAll(o.selector || '[data-cache-route]');
+      for (var h = 0; h < badgesToHide.length; h++) { badgesToHide[h].hidden = true; }
+      return Promise.resolve(0);
+    }
     var selector = o.selector || '[data-cache-route]';
     var attr = o.attr || 'data-cache-route';
     var baseClass = o.baseClass || 'cache-badge';

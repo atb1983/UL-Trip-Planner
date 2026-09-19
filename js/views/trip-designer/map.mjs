@@ -311,6 +311,10 @@ globalThis.tdCacheEstimate = function tdCacheEstimate(bbox) {
 // caller: { attempted, skipped, failed, cached, total } from warmTilesForBbox.
 globalThis.tdCacheTripArea = function tdCacheTripArea(canvasEl, opts) {
   opts = opts || {};
+  // Gate: offline support disabled — don't cache tiles.
+  if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+    return Promise.reject(new Error('Offline support disabled'));
+  }
   var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function () {};
   if (!canvasEl || typeof window === 'undefined' || !window.mapLeaflet
       || typeof window.mapLeaflet.warmTilesForBbox !== 'function') {
@@ -423,6 +427,11 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl, 
   if (!canvasEl || typeof window === 'undefined') return;
   var banner = canvasEl.querySelector('#td-cache-readiness');
   if (!banner) return;
+  // Gate: offline support disabled — hide the cache readiness banner.
+  if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+    banner.hidden = true;
+    return;
+  }
   // Delegate BEFORE the plugin gate: the Offline & freshness card owns the
   // decision (a map plugin that is off must still render its row as
   // unavailable — with the gate first, the card would never render at all).

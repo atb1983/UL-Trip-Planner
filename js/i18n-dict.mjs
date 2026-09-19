@@ -2117,6 +2117,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.offline.retry': '↻ Retry',
     'shell.offline.dismissAria': 'Dismiss offline notice',
     'shell.offline.stillOffline': 'Still offline — check your connection and try again.',
+    // Offline support toggle (NetworkConfigPanel + OfflineBlockedModal)
+    'network.offlineSupport.title': 'Offline Support',
+    'network.offlineSupport.desc': 'Allow the app to cache maps and work offline. When off, the app requires an internet connection.',
+    'network.offlineSupport.blocked.title': "You're offline",
+    'network.offlineSupport.blocked.body': 'Offline features are disabled. Connect to the internet or enable offline support in Network settings.',
+    'network.offlineSupport.blocked.retry': '↻ Retry',
+    'network.offlineSupport.blocked.stillOffline': 'Still offline — check your connection and try again.',
+    'panel.savedRoutes.offlineDisabled': 'Offline support is disabled. Enable it in Network settings.',
     // Rail sheet chrome (InspectorSlot.mjs) — Back / fullscreen / Close
     'shell.sheet.back': 'Back',
     'shell.sheet.backToRoutes': '← Routes',
@@ -7384,6 +7392,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.offline.retry': '↻ Reintentar',
     'shell.offline.dismissAria': 'Descartar aviso sin conexión',
     'shell.offline.stillOffline': 'Sigues sin conexión: comprueba tu conexión e inténtalo de nuevo.',
+    // Alternar soporte sin conexión (NetworkConfigPanel + OfflineBlockedModal)
+    'network.offlineSupport.title': 'Soporte sin conexión',
+    'network.offlineSupport.desc': 'Permitir que la app guarde mapas y funcione sin internet. Cuando está desactivado, la app requiere conexión a internet.',
+    'network.offlineSupport.blocked.title': 'Estás sin conexión',
+    'network.offlineSupport.blocked.body': 'Las funciones sin conexión están deshabilitadas. Conéctate a internet o habilita el soporte sin conexión en la configuración de red.',
+    'network.offlineSupport.blocked.retry': '↻ Reintentar',
+    'network.offlineSupport.blocked.stillOffline': 'Sigues sin conexión: comprueba tu conexión e inténtalo de nuevo.',
+    'panel.savedRoutes.offlineDisabled': 'El soporte sin conexión está deshabilitado. Habilítalo en la configuración de red.',
     // Chrome de la hoja lateral (InspectorSlot.mjs) — Atrás / pantalla completa / Cerrar
     'shell.sheet.back': 'Atrás',
     'shell.sheet.backToRoutes': '← Rutas',

@@ -35,16 +35,19 @@ function _networkConfigBuildBodyHtml() {
   var allowMobile = !!(mode.allowMobileData);
   var isOffline = !!(mode.offline || mode.offlineMode || mode.flightMode);
   var isSaveData = !!(mode.saveData);
+  var allowOfflineSupport = mode.allowOfflineSupport !== false;
 
   var statusChart = isOffline
     ? '<span class="net-cfg-status net-cfg-err">✈️ Flight mode active — network requests blocked.</span>'
-    : (!exposesConn
-      ? '<span class="net-cfg-status net-cfg-warn" title="This browser doesn’t reveal whether you’re on WiFi or mobile data (Safari, Firefox private mode, some WebViews). The WiFi-only switch is a best-effort hint here — it may not always be enforced, so data can still load on cellular.">ℹ️ Can’t detect your connection type here — WiFi-only is a best-effort hint.</span>'
-      : (!allowMobile && isCellular)
-        ? '<span class="net-cfg-status net-cfg-err">⚠️ On cellular — fetches blocked.</span>'
-        : (!allowMobile)
-          ? '<span class="net-cfg-status net-cfg-warn">🛑 WiFi-only mode active.</span>'
-          : '<span class="net-cfg-status net-cfg-ok">✅ All networks allowed.</span>');
+    : (!allowOfflineSupport
+      ? '<span class="net-cfg-status net-cfg-warn">📱 Offline support disabled — app requires internet connection.</span>'
+      : (!exposesConn
+        ? '<span class="net-cfg-status net-cfg-warn" title="This browser doesn\'t reveal whether you\'re on WiFi or mobile data (Safari, Firefox private mode, some WebViews). The WiFi-only switch is a best-effort hint here — it may not always be enforced, so data can still load on cellular.">ℹ️ Can\'t detect your connection type here — WiFi-only is a best-effort hint.</span>'
+        : (!allowMobile && isCellular)
+          ? '<span class="net-cfg-status net-cfg-err">⚠️ On cellular — fetches blocked.</span>'
+          : (!allowMobile)
+            ? '<span class="net-cfg-status net-cfg-warn">🛑 WiFi-only mode active.</span>'
+            : '<span class="net-cfg-status net-cfg-ok">✅ All networks allowed.</span>'));
 
   return ''
     + '<div class="net-cfg">'
@@ -79,6 +82,13 @@ function _networkConfigBuildBodyHtml() {
     +       '<div class="net-cfg-desc">Sends Save-Data headers and minimizes bandwidth usage.</div>'
     +     '</div>'
     +   '</div>'
+    +   '<div class="net-cfg-row">'
+    +     '<button type="button" role="switch" class="pref-switch net-cfg-switch" data-net-mode="allowOfflineSupport" aria-checked="' + (allowOfflineSupport ? 'true' : 'false') + '" aria-label="Offline support"></button>'
+    +     '<div class="net-cfg-body">'
+    +       '<div class="net-cfg-title">📱 Offline support</div>'
+    +       '<div class="net-cfg-desc">Allow the app to cache maps and work offline. When off, the app requires an internet connection.</div>'
+    +     '</div>'
+    +   '</div>'
     +   '<div class="net-cfg-breakdown">'
     +     '<div class="net-cfg-breakdown-title">Session Usage by Category</div>'
     +     '<div class="net-cfg-breakdown-grid">'
@@ -111,6 +121,16 @@ function networkConfigPanelMount(slotEl) {
           patch[field] = desired;
           window.NetworkMonitor.setMode(patch);
         } catch (_) {}
+      }
+      // When offline support is turned off while already offline, immediately
+      // show the blocking modal so the user sees the new behavior.
+      if (field === 'allowOfflineSupport' && !desired) {
+        var cm = window.ConnectionMonitor;
+        var snap = (cm && typeof cm.getSnapshot === 'function') ? cm.getSnapshot() : null;
+        var realOffline = snap && snap.status === 'offline';
+        if (realOffline && typeof window.showOfflineBlockedModal === 'function') {
+          try { window.showOfflineBlockedModal(); } catch (_) {}
+        }
       }
       // Re-render status line in place.
       try { networkConfigPanelRefresh(slotEl); } catch (_) {}
