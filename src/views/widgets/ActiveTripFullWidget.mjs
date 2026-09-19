@@ -3284,10 +3284,8 @@ function mountActiveTripFull(slotEl, props) {
   // textContent (an output boundary), never interpolated into markup.
   function _wireSosCoords(overlayEl) {
     if (!overlayEl || typeof overlayEl.querySelector !== 'function') return;
-    var locateBtn = overlayEl.querySelector('#atf-sos-locate');
     var copyBtn = overlayEl.querySelector('#atf-sos-copy');
     var C = (typeof window !== 'undefined' && window.CoordFormatter) || null;
-    if (!C) return;
 
     function showToast(msg, type) {
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
@@ -3295,41 +3293,37 @@ function mountActiveTripFull(slotEl, props) {
       }
     }
 
-    if (locateBtn) {
-      locateBtn.addEventListener('click', function () {
-        if (typeof navigator === 'undefined' || !navigator.geolocation ||
-            typeof navigator.geolocation.getCurrentPosition !== 'function') {
-          showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
-          return;
-        }
-        locateBtn.textContent = '…';
-        navigator.geolocation.getCurrentPosition(function (pos) {
-          try {
-            locateBtn.textContent = _t('widget.activeTrip.sos.locate', '📍 Get my coordinates');
-            var coords = pos.coords || {};
-            var b = C.bundle(coords.latitude, coords.longitude, {
-              altitudeM: (typeof coords.altitude === 'number' && isFinite(coords.altitude)) ? coords.altitude : undefined
-            });
-            var dd = overlayEl.querySelector('[data-sos-dd]');
-            var dms = overlayEl.querySelector('[data-sos-dms]');
-            var utm = overlayEl.querySelector('[data-sos-utm]');
-            var mgrs = overlayEl.querySelector('[data-sos-mgrs]');
-            var alt = overlayEl.querySelector('[data-sos-alt]');
-            if (dd) dd.textContent = b.dd;
-            if (dms) dms.textContent = b.dms;
-            if (utm) utm.textContent = (b.utm && b.utm.label) || '—';
-            if (mgrs) mgrs.textContent = b.mgrs;
-            if (alt) alt.textContent = b.altitude || '—';
-          } catch (e) {
-            locateBtn.textContent = _t('widget.activeTrip.sos.locate', '📍 Get my coordinates');
-            showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
-          }
-        }, function () {
-          locateBtn.textContent = _t('widget.activeTrip.sos.locate', '📍 Get my coordinates');
-          showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
-        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
-      });
+    // Auto-fetch coordinates on dialog open — the "Get my coordinates" button
+    // was removed; geolocation runs immediately so the user sees DD/DMS/UTM/MGRS
+    // without an extra tap.
+    function _fetchCoords() {
+      if (typeof navigator === 'undefined' || !navigator.geolocation ||
+          typeof navigator.geolocation.getCurrentPosition !== 'function') {
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        try {
+          if (!C) return;
+          var coords = pos.coords || {};
+          var b = C.bundle(coords.latitude, coords.longitude, {
+            altitudeM: (typeof coords.altitude === 'number' && isFinite(coords.altitude)) ? coords.altitude : undefined
+          });
+          var dd = overlayEl.querySelector('[data-sos-dd]');
+          var dms = overlayEl.querySelector('[data-sos-dms]');
+          var utm = overlayEl.querySelector('[data-sos-utm]');
+          var mgrs = overlayEl.querySelector('[data-sos-mgrs]');
+          var alt = overlayEl.querySelector('[data-sos-alt]');
+          if (dd) dd.textContent = b.dd;
+          if (dms) dms.textContent = b.dms;
+          if (utm) utm.textContent = (b.utm && b.utm.label) || '—';
+          if (mgrs) mgrs.textContent = b.mgrs;
+          if (alt) alt.textContent = b.altitude || '—';
+        } catch (_) {}
+      }, function () {
+        showToast(_t('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     }
+    _fetchCoords();
 
     if (copyBtn) {
       var altLabel = _t('widget.activeTrip.sos.altitude', 'Altitude');
@@ -3376,27 +3370,6 @@ function mountActiveTripFull(slotEl, props) {
         } catch (_) { fallback(); }
       });
     }
-    // PR-TF.18: safety beacon — opens the live-location share dialog from
-    // the SOS card. i18n'd labels passed through; no-op when the module is
-    // absent (partial shell degrade).
-    var beaconBtn = overlayEl.querySelector('#atf-sos-beacon');
-    if (beaconBtn && typeof window !== 'undefined' && window.SafetyBeacon &&
-        typeof window.SafetyBeacon.openBeaconDialog === 'function') {
-      beaconBtn.addEventListener('click', function () {
-        window.SafetyBeacon.openBeaconDialog({
-          labels: {
-            title: _t('widget.activeTrip.sos.beaconTitle', 'Share live location'),
-            start: _t('widget.activeTrip.sos.beaconStart', 'Start sharing'),
-            stop: _t('widget.activeTrip.sos.beaconStop', 'Stop sharing'),
-            copied: _t('widget.activeTrip.sos.beaconCopied', 'Share link copied'),
-            stopped: _t('widget.activeTrip.sos.beaconStopped', 'Location sharing stopped'),
-            privacyNote: _t('widget.activeTrip.sos.beaconNote', 'Anyone with the link can see your live location until you stop or it expires (72h). Share it only with people you trust.'),
-            close: _t('widget.activeTrip.sos.beaconClose', 'Close')
-          },
-          onToast: function (msg, kind) { showToast(msg, kind); }
-        });
-      });
-    }
   }
 
   // Emergency SOS action — shared with the Active Trip hero chip (user
@@ -3431,8 +3404,6 @@ function mountActiveTripFull(slotEl, props) {
             + '<span class="atf-sos-coords-title">' + _esc(_t('widget.activeTrip.sos.rawCoords', 'Raw coordinates')) + '</span>'
             + '<span class="atf-sos-cta-row">'
             + '<button type="button" class="atf-sos-mini" id="atf-sos-copy">📋 ' + _esc(_t('widget.activeTrip.sos.copy', 'Copy')) + '</button>'
-            + '<button type="button" class="atf-sos-mini atf-sos-mini--primary" id="atf-sos-locate">' + _esc(_t('widget.activeTrip.sos.locate', '📍 Get my coordinates')) + '</button>'
-            + '<button type="button" class="atf-sos-mini" id="atf-sos-beacon" style="color:#6ee7b7;border-color:rgba(110,231,183,0.4);">📡 ' + _esc(_t('widget.activeTrip.sos.shareLive', 'Share live location')) + '</button>'
             + '</span>'
             + '</div>'
             + '<div class="atf-sos-grid">'
