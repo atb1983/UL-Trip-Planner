@@ -2125,6 +2125,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'network.offlineSupport.blocked.retry': '↻ Retry',
     'network.offlineSupport.blocked.stillOffline': 'Still offline — check your connection and try again.',
     'panel.savedRoutes.offlineDisabled': 'Offline support is disabled. Enable it in Network settings.',
+    'network.offlineSupport.toastDisabled': 'Offline features disabled — the app will require a connection.',
     // Rail sheet chrome (InspectorSlot.mjs) — Back / fullscreen / Close
     'shell.sheet.back': 'Back',
     'shell.sheet.backToRoutes': '← Routes',
@@ -7400,6 +7401,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'network.offlineSupport.blocked.retry': '↻ Reintentar',
     'network.offlineSupport.blocked.stillOffline': 'Sigues sin conexión: comprueba tu conexión e inténtalo de nuevo.',
     'panel.savedRoutes.offlineDisabled': 'El soporte sin conexión está deshabilitado. Habilítalo en la configuración de red.',
+    'network.offlineSupport.toastDisabled': 'Funciones sin conexión deshabilitadas — la app requerirá conexión a internet.',
     // Chrome de la hoja lateral (InspectorSlot.mjs) — Atrás / pantalla completa / Cerrar
     'shell.sheet.back': 'Atrás',
     'shell.sheet.backToRoutes': '← Rutas',
