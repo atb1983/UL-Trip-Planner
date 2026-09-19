@@ -9188,7 +9188,10 @@ function atHydrateHeaderFromDraft(canvas) {
   atHydrateCurrentLoc(canvas, draft);
   atSyncCurrentLocChip(canvas, draft);
   atHydrateChipsHint(canvas, draft);
-  var intensityVal = draft && draft.intensity ? String(draft.intensity) : '';
+  // Effort grade: use the canonical _atIntensityOf resolver (mirrors tdIntensityFor)
+  // so the badge is never blank when the activity implies a grade (walk→low,
+  // hike→mod, run/cycle→high) even if the user never explicitly chose intensity.
+  var intensityVal = _atIntensityOf(draft) || '';
   // Day chip: the trip day derived from draft.todayDay (defaults to 1,
   // same fallback as the Today card) — the hero Day badge lives in the
   // canonical chip row now (user request), not as a standalone Row-1 pill.

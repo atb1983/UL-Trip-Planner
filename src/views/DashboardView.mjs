@@ -2497,7 +2497,11 @@ function globalMountDashboardView(canvasEl, props) {
     // stay hidden (the AT hydrators hide empty stats).
     try {
       if (typeof window.atHydrateHeroStat === 'function') {
-        const intensityVal = atDraft && atDraft.intensity ? String(atDraft.intensity) : '';
+        // Effort grade: use the canonical tdIntensityFor resolver so the badge
+        // is never blank when the activity implies a grade.
+        const intensityVal = (typeof window.tdIntensityFor === 'function')
+          ? window.tdIntensityFor(atDraft || {})
+          : (atDraft && atDraft.intensity ? String(atDraft.intensity) : '');
         window.atHydrateHeroStat(heroRoot, 'intensity', intensityVal
           ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
         window.atHydrateHeroStat(heroRoot, 'distance', atDraft && typeof atDraft.distance === 'number' && atDraft.distance > 0
