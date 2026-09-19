@@ -1932,6 +1932,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elevGain': 'elevation gain',
     'widget.activeTrip.status.elevLoss': 'elevation loss',
     'widget.activeTrip.status.elevation': 'elevation',
+    'widget.activeTrip.myLocation': 'My Location',
+    'widget.activeTrip.role.start': 'Start',
+    'widget.activeTrip.role.destination': 'Destination',
+    'widget.activeTrip.role.trip': 'Trip',
     'widget.activeTrip.quickLog.journalGroup': 'Journal',
     // The completion ring's accessible name. It is a BUTTON now (it opens the
     // journal at the first section still missing), so it owes a name that says
@@ -7225,6 +7229,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elevGain': 'desnivel positivo',
     'widget.activeTrip.status.elevLoss': 'desnivel negativo',
     'widget.activeTrip.status.elevation': 'altitud',
+    'widget.activeTrip.myLocation': 'Mi ubicación',
+    'widget.activeTrip.role.start': 'Inicio',
+    'widget.activeTrip.role.destination': 'Destino',
+    'widget.activeTrip.role.trip': 'Viaje',
     'widget.activeTrip.quickLog.journalGroup': 'Diario',
     'widget.activeTrip.quickLog.ringOpen': 'Abrir el diario',
     'widget.activeTrip.quickLog.momentsGroup': 'Momentos',
