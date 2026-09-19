@@ -318,7 +318,7 @@
       + '</div>';
   }
 
-  function _drawMap(slotEl, points, stops) {
+  function _drawMap(slotEl, points, stops, tripData, tripStats) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var wrap = slotEl.querySelector('.trf-map');
     if (!wrap) return;
@@ -336,15 +336,64 @@
     var drawn = false;
     // `stops` are already ON the line (RouteUiHelpers.routeStopPositions resolved
     // each one to the geometry vertex the route passes through) — the panel draws
-    // them, it does not decide where they belong.
+    // them, it does not decide where they belong. Enrich with day + arrival time
+    // so each numbered chip states when that stop is reached.
+    var enrichedStops = stops;
+    try {
+      if (ml.enrichStopsWithDayAndTime && tripData) {
+        var totalKm = 0;
+        if (tripData && typeof tripData.distance === 'number' && tripData.distance > 0) totalKm = tripData.distance;
+        // Attach cumulative distance to each stop from the stats legs array,
+        // so the enrichment can compute the precise arrival time.
+        var legs = (tripStats && Array.isArray(tripStats.legs)) ? tripStats.legs : [];
+        if (stops && stops.length && legs.length) {
+          for (var si = 0; si < stops.length; si++) {
+            if (typeof stops[si].index === 'number' && typeof legs[stops[si].index] === 'number') {
+              stops[si].alongKm = legs[stops[si].index];
+            }
+          }
+        }
+        enrichedStops = ml.enrichStopsWithDayAndTime(stops, {
+          state: { startDate: tripData.startDate, durationDays: tripData.durationDays },
+          totalKm: totalKm,
+          totalSec: tripData.duration || 0
+        });
+      }
+    } catch (_) {}
     try {
       drawn = ml.renderMiniRouteMap({
-        host: host, points: points, stops: stops, fitPadding: [30, 30], weight: 4
+        host: host, points: points, stops: enrichedStops, fitPadding: [30, 30], weight: 4
       });
     } catch (_) { drawn = false; }
     // A <2-point route has no line to draw — surface the reason, not a blank box.
     if (empty) empty.style.display = drawn ? 'none' : 'flex';
     if (drawn) host.hidden = false;
+    // Stop-pin clicks: tapping a numbered chip on the mini map scrolls to the
+    // corresponding waypoint row in the list below (user request).
+    if (host && drawn) {
+      host.removeEventListener('td-stop-pin-click', host._trfStopPinHandler);
+      host._trfStopPinHandler = function (ev) {
+        var detail = ev && ev.detail;
+        if (!detail) return;
+        var wps = slotEl.querySelector('.trf-wps');
+        if (!wps) return;
+        var rows = wps.querySelectorAll('.trf-wp');
+        var target = null;
+        for (var i = 0; i < rows.length; i++) {
+          var idx = rows[i].querySelector('.trf-wp-idx');
+          if (idx && String(idx.textContent).trim() === String(detail.ordinal)) {
+            target = rows[i]; break;
+          }
+        }
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.style.transition = 'background 200ms ease';
+          target.style.background = 'rgba(6,182,212,0.18)';
+          setTimeout(function () { target.style.background = ''; }, 1200);
+        }
+      };
+      host.addEventListener('td-stop-pin-click', host._trfStopPinHandler);
+    }
   }
 
   function _teardownMap(slotEl) {
@@ -586,7 +635,7 @@
     try {
       if (RH && typeof RH.routeStopPositions === 'function') stopPositions = RH.routeStopPositions(data);
     } catch (_) { stopPositions = null; }
-    _drawMap(slotEl, linePts, stopPositions);
+    _drawMap(slotEl, linePts, stopPositions, data, stats);
   }
 
   function unmountTripRouteFull(slotEl) {

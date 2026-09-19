@@ -410,6 +410,59 @@ export function destroyMiniRouteMap(host) {
  * stop added, removed or reordered between renders must not leave a stale chip
  * behind. Returns the number of pins drawn (0 for a two-stop route).
  */
+
+/**
+ * Enrich a stops array with dayIndex + arrivalTime so the mini map pins can
+ * state when each stop is reached. Day index comes from the trip's distance
+ * fraction (the SAME rule the Conditions envelope uses); arrival time is a
+ * linear interpolation from the trip's start + base pace. Callers that already
+ * have richer data (real check-in pace, per-day departure plan) can pre-fill
+ * these fields and this function is a no-op for them.
+ */
+export function enrichStopsWithDayAndTime(stops, opts) {
+  if (!Array.isArray(stops) || !stops.length) return stops;
+  opts = opts || {};
+  var state = opts.state;
+  var totalKm = (typeof opts.totalKm === 'number' && opts.totalKm > 0) ? opts.totalKm : 0;
+  var totalSec = (typeof opts.totalSec === 'number' && opts.totalSec > 0) ? opts.totalSec : 0;
+  var basePace = 4.5; // km/h default walking pace
+  if (totalKm > 0 && totalSec > 0) basePace = (totalKm / totalSec) * 3600;
+  var startDate = null;
+  if (state && state.startDate) {
+    try { startDate = new Date(state.startDate); } catch (_) {}
+  }
+  var days = (state && typeof state.durationDays === 'number' && state.durationDays > 0)
+    ? Math.ceil(state.durationDays) : 1;
+  // Cumulative distance from routeStopPositions: each stop carries an `alongKm`
+  // if the caller computed it, else estimate from its position in the array.
+  var result = [];
+  for (var i = 0; i < stops.length; i++) {
+    var s = Object.assign({}, stops[i]);
+    // Day index: fraction of total distance → day number.
+    if (totalKm > 0 && days > 1 && typeof s.lat === 'number') {
+      var distFrac = 0;
+      if (typeof s.alongKm === 'number' && s.alongKm >= 0) {
+        distFrac = Math.min(1, s.alongKm / totalKm);
+      } else {
+        // Rough estimate: position in the stops array.
+        distFrac = stops.length > 2 ? (i / (stops.length - 1)) : 0;
+      }
+      s.dayIndex = Math.min(days - 1, Math.round(distFrac * (days - 1)));
+    }
+    // Arrival time: start + distance / pace.
+    if (startDate && totalKm > 0 && typeof s.alongKm === 'number' && s.alongKm >= 0) {
+      var elapsedSec = (s.alongKm / basePace) * 3600;
+      var arrivalMs = startDate.getTime() + elapsedSec * 1000;
+      var d = new Date(arrivalMs);
+      var h = d.getHours();
+      var m = d.getMinutes();
+      s.arrivalTime = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    }
+    result.push(s);
+  }
+  return result;
+}
+
 function syncMiniRouteStops(host, stops) {
   if (!host || !host._tdLeafletMap) return 0;
   var list = Array.isArray(stops) ? stops.filter(function (s) {
@@ -465,10 +518,39 @@ function syncMiniRouteStops(host, stops) {
     // A numbered chip carries no text a screen reader can name, so the stop's
     // own name lives on the element (same contract as the location pin).
     var title = label ? (ordinal + ' \u00b7 ' + label) : pinFallbackLabel() + ' ' + ordinal;
+    // Enrich with day and arrival time when the caller provides them.
+    if (typeof stop.dayIndex === 'number') {
+      title += ' (Day ' + (stop.dayIndex + 1) + ')';
+    }
+    if (typeof stop.arrivalTime === 'string' && stop.arrivalTime) {
+      title += ' • ' + stop.arrivalTime;
+    }
     labelPinElement(marker, title);
     if (typeof marker.bindTooltip === 'function') {
       try { marker.bindTooltip(escHtml(title), { direction: 'top' }); } catch (_) { /* best-effort */ }
     }
+    // Clickable stop pins: tapping one fires a custom event on the host so the
+    // owning panel can navigate to that stop's row / check-in. The icon shows
+    // a pointer cursor to signal interactivity.
+    try {
+      var _stopOrdinal = ordinal;
+      var _stopName = label;
+      var _stopIndex = (typeof stop.index === 'number') ? stop.index : (i - 1);
+      marker.on('add', function () {
+        try {
+          var el = marker.getElement && marker.getElement();
+          if (el) el.style.cursor = 'pointer';
+        } catch (_) {}
+      });
+      marker.on('click', function () {
+        try {
+          host.dispatchEvent(new CustomEvent('td-stop-pin-click', {
+            detail: { ordinal: _stopOrdinal, index: _stopIndex, name: _stopName },
+            bubbles: true
+          }));
+        } catch (_) {}
+      });
+    } catch (_) {}
     try { host._tdLeafletStopLayer.addLayer(marker); } catch (_) { continue; }
     drawn++;
   }

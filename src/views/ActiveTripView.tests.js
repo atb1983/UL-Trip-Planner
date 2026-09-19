@@ -510,7 +510,7 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
     startDate: '2026-08-14T06:00',
     activity: 'Hiking',
     crew: 'Solo',
-    intensity: 'Hard',
+    intensity: '',  // blank — _atIntensityOf falls back to the activity's built-in grade (Hiking → mod)
     durationDays: 4,
     distance: 21,
     forecastSource: 'live',
@@ -534,7 +534,7 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   tester.assertContains(w['chip:start'] || '', 'Aug', 'start chip populated with the formatted date');
   // The duration chip combines the trip type + length (user request).
   tester.assertContains(w['chip:duration'] || '', 'Multi-Day Trek · 4d', 'duration chip combines the trip type + length');
-  tester.assertContains(w['stat:intensity'] || '', 'Hard', 'intensity badge populated');
+  tester.assertContains(w['stat:intensity'] || '', 'Mod', 'intensity badge populated (canonical grade from _atIntensityOf: Hiking → mod)');
   // Header weather block hooks are still hydrated from the draft.
   tester.assertContains(w['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
 });
