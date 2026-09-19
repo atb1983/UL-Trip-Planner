@@ -2572,7 +2572,7 @@ function mountActiveTripFull(slotEl, props) {
       // is disabled are omitted entirely, mirroring the stepper skipping
       // the step and the rail dropping the button.
       '<div class="atf-tabs-bar">' +
-        '<button type="button" class="atf-tab active" data-atf-tab="briefing">📋 Briefing</button>' +
+        '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + (state === 'active' ? '📊 Status' : (state === 'complete' ? '📊 Summary' : '📋 Briefing')) + '</button>' +
         (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>' : '') +
         (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button>' : '') +
       '</div>' +
