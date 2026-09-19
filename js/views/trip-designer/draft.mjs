@@ -10,6 +10,44 @@ globalThis.tdSaveDraft = function tdSaveDraft(state, keyChanged, valChanged) {
   return;
 };
 
+/**
+ * The trip's SHAPE as a restored draft states it (user report: an overnight
+ * plan reopened for editing came back as a same-day trip — its Conditions
+ * range read 07:46 → 19:47 instead of the next morning's sunrise). The saved
+ * payload carries the designer's own `durationSource` plus the app-wide
+ * `tripType` alias; the restore paths called `tdSetDuration(days)` with no
+ * source, which reset the shape to '' — and an overnight plan's stored length
+ * is the FRACTIONAL distance to sunrise, so the length-based ladder then
+ * re-read it as a day trip. Drafts saved before the shape existed carry
+ * neither value → '' (the length ladder, unchanged).
+ */
+globalThis.tdDraftDurationSource = function tdDraftDurationSource(draft) {
+  if (!draft || typeof draft !== 'object') return '';
+  return (draft.durationSource === 'overnight' || draft.tripType === 'overnight')
+    ? 'overnight' : '';
+};
+
+/**
+ * Re-apply a restored trip's duration AND its shape. For a shape that is not
+ * derived from the stored length (overnight = the distance from the trip's
+ * start to that start's sunrise), the length is RE-MEASURED from the restored
+ * start, so the fraction always measures the window the When pill and the
+ * Conditions card state — a stale draft whose start moved must not leave a
+ * length belonging to the old one.
+ *
+ * Returns the applied length (the caller's toast/state reads it back).
+ */
+globalThis.tdRestoreDuration = function tdRestoreDuration(canvasEl, draft, days) {
+  var source = tdDraftDurationSource(draft);
+  var len = days;
+  if (source === 'overnight' && typeof tdOvernightDays === 'function') {
+    var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+    if (st && st.startDate) len = tdOvernightDays(st);
+  }
+  tdSetDuration(canvasEl, len, source);
+  return len;
+};
+
 globalThis.resetDraft = function resetDraft(canvasEl) {
   if (!canvasEl) return;
   if (typeof window !== 'undefined') window.__tdIsMounted = false;
@@ -98,9 +136,10 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
     tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
     tdHydrateCustomPack(canvasEl, st);
     tdRenderCrewMembers(canvasEl);
-    // Duration — reuse tdSetDuration (P5.0 dedup: was inline dup). The
-    // inline canonical pickers re-seed themselves on open.
-    tdSetDuration(canvasEl, st.durationDays);
+    // Duration — reuse tdSetDuration (P5.0 dedup: was inline dup) and keep the
+    // trip's SHAPE (tdRestoreDuration). The inline canonical pickers re-seed
+    // themselves on open. st.startDate is already restored above.
+    st.durationDays = tdRestoreDuration(canvasEl, draft, st.durationDays);
     // Always-LIVE weather service.
     tdSetWeatherService('live');
     // Completion refresh. Suppress the amber flash — a restored draft is
@@ -157,9 +196,9 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
     tdHydrateCustomPack(canvasEl, st);
   }
 
-  // When — duration (chips + state via the canonical setter).
+  // When — duration + shape (chips + state via the canonical setter).
   if (typeof draft.durationDays === 'number') {
-    tdSetDuration(canvasEl, draft.durationDays);
+    tdRestoreDuration(canvasEl, draft, draft.durationDays);
   }
 
   // Details — distance + trip name.
@@ -262,11 +301,13 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   st.crew = draft.crew || '';
   tdRenderCrewMembers(canvasEl);
 
-  // When — duration + start date (canonical pickers re-seed on open).
-  if (typeof draft.durationDays === 'number') {
-    tdSetDuration(canvasEl, draft.durationDays);
-  }
+  // When — start FIRST, then duration + shape (canonical pickers re-seed on
+  // open): an overnight restore re-measures its length from the restored
+  // start, so the start has to be in state before the shape is applied.
   st.startDate = draft.startDate || '';
+  if (typeof draft.durationDays === 'number') {
+    tdRestoreDuration(canvasEl, draft, draft.durationDays);
+  }
 
   // Details — distance + trip name + notes.
   if (typeof draft.distance === 'number' && draft.distance > 0) {

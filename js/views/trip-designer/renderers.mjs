@@ -183,9 +183,12 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
       + (isSelected ? '<div class="check">✓</div>' : '')
       + '</div>';
   }
-  html += '<div class="crew-member crew-add" role="button" aria-pressed="false" tabindex="0" aria-label="Add person or pet companion" id="td-add-crew-member">'
+  // Localized through the designer's own resolver (tdI18nText), with the
+  // English literal as the fallback — same seam the Dedup labels above use.
+  html += '<div class="crew-member crew-add" role="button" aria-pressed="false" tabindex="0" aria-label="'
+    + _tdEsc(tdI18nText('designer.who.addAria', 'Add person or pet companion')) + '" id="td-add-crew-member">'
     + '<div class="avatar">+</div>'
-    + '<div class="name">Add</div>'
+    + '<div class="name">' + _tdEsc(tdI18nText('designer.who.add', 'Add')) + '</div>'
     + '</div>';
 
   container.innerHTML = html;
@@ -193,7 +196,9 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
   // Update badge
   const badge = canvasEl.querySelector('[data-badge="who"]');
   if (badge) {
-    badge.textContent = '✓ ' + selectedIds.size + ' selected';
+    // tdResolveBadgeText is the badge seam (the inspector's own badge state
+    // machine writes this same span — one key, one resolver for both writers).
+    badge.textContent = '✓ ' + selectedIds.size + ' ' + tdResolveBadgeText('designer.who.selected', 'selected');
     badge.classList.toggle('complete', selectedIds.size > 0);
   }
 
@@ -299,11 +304,17 @@ function _tdDedText(label) {
 
 globalThis.tdEscapeHtml = function tdEscapeHtml(str) {
   if (typeof str !== 'string') return '';
+  // & first (so an escaped entity is not double-escaped), then both quote
+  // characters: every attribute in this view is double-quoted today, so the
+  // single-quote arm is defence in depth for the day one is written with
+  // '...' — the escaping boundary must not depend on the quoting style of
+  // each call site.
   return str
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 };
 
 /** Shared rich confirm for time changes (user request): the SAME compare
@@ -352,8 +363,17 @@ globalThis.tdCurrentReturnLabel = function tdCurrentReturnLabel(s) {
     if (!s || !s.startDate) return '';
     var start = new Date(s.startDate);
     if (isNaN(start.getTime())) return '';
-    var dur = (typeof s.durationDays === 'number' && s.durationDays > 0) ? s.durationDays : 1;
-    var end = new Date(start.getTime() + dur * 86400000);
+    // The trip's OWN return (see tdTripEndDate) — this used to be
+    // `start + durationDays·24h`, which stated a return the plan does not
+    // have: a 1-day trip read as +24h (the next morning) instead of the same
+    // evening, and an overnight read the next EVENING instead of its morning.
+    // It is the "Your return" value in the apply-confirmation dialog, so it
+    // has to be the same end the pill and the trip range state.
+    var end = (typeof tdTripEndDate === 'function') ? tdTripEndDate(s) : null;
+    if (!end) {
+      var dur = (typeof s.durationDays === 'number' && s.durationDays > 0) ? s.durationDays : 1;
+      end = new Date(start.getTime() + dur * 86400000);
+    }
     if (isNaN(end.getTime())) return '';
     return (typeof tdFormatDateSmart === 'function')
       ? tdFormatDateSmart(end.toISOString())
@@ -474,35 +494,14 @@ globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
   var startMs = Date.parse(state.startDate);
   if (isNaN(startMs)) { hide(); return; }
   var start = new Date(startMs);
-  var dur = Number(state.durationDays);
-  var end;
-  if (dur < 1) {
-    // Quick / sub-day trip (< 1 day): start + duration hours later the same day
-    end = new Date(startMs + dur * 86400000);
-  } else if (dur <= 1 || Math.round(dur) === 1) {
-    // Day trip (1 day): lands on the SAME day as the start, ending before sunset
-    // ideally (never +24h / tomorrow).
-    var sun = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(start) : null;
-    var sunsetMin = (sun && typeof sun.sunset === 'number') ? sun.sunset : 18 * 60 + 30;
-    var endMin = sunsetMin - 30; // 30 min before sunset ideally
-    var startMin = start.getHours() * 60 + start.getMinutes();
-    if (endMin <= startMin) {
-      if (startMin < sunsetMin) endMin = sunsetMin;
-      else endMin = Math.min(1439, startMin + 60);
-    }
-    var endH = Math.floor(endMin / 60);
-    var endM = endMin % 60;
-    end = new Date(start.getFullYear(), start.getMonth(), start.getDate(), endH, endM, 0, 0);
-  } else {
-    // Multi-day trip (2+ days): runs across calendar days to the final day
-    var wholeDays = Math.round(dur);
-    var lastDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (wholeDays - 1));
-    var sunLast = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(lastDay) : null;
-    var sunsetLast = (sunLast && typeof sunLast.sunset === 'number') ? sunLast.sunset : 18 * 60 + 30;
-    var endLastMin = sunsetLast - 30;
-    end = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(),
-      Math.floor(endLastMin / 60), endLastMin % 60, 0, 0);
-  }
+  // ONE owner for the trip's planned end (tdTripEndDate — the same rule the
+  // When pill reads). This card used to carry its own copy, which derived the
+  // end from `start + durationDays`: for an overnight plan that fraction is the
+  // 2-dp distance to sunrise, so the card reported a slightly different return
+  // than the pill — and a shape it cannot express (the overnight return) was
+  // silently rounded into a same-day one.
+  var end = tdTripEndDate(state);
+  if (!end) { hide(); return; }
   var partsOf = function (d) {
     var s = String(tdFormatDate(d)); // 'Sep 4, 06:11'
     var i = s.indexOf(', ');
@@ -833,6 +832,17 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
           Math.floor(_sun.sunset / 60), _sun.sunset % 60, 0, 0);
       }
       if (!isNaN(ret.getTime())) arriveIso = tdFormatDateToISO(ret);
+    }
+    // OVERNIGHT (user request): the plan already says when it ends — the next
+    // morning, "back as soon as the sun is up" (see tdTripEndDate). The
+    // duration-based derivation above has no overnight branch, so it reported
+    // a return built from the RECOMMENDED duration (a 2h sub-day window) and
+    // could land the "Recommended return" BEFORE the trip even started. Read
+    // the one rule instead, so the pill states the overnight plan's own
+    // morning return.
+    if (state && state.durationSource === 'overnight' && typeof tdTripEndDate === 'function') {
+      var overnightEnd = tdTripEndDate(state);
+      if (overnightEnd && !isNaN(overnightEnd.getTime())) arriveIso = tdFormatDateToISO(overnightEnd);
     }
   } catch (_) { /* fall through to sun best times */ }
   var best = tdEnvComputeBestTimes(sun, state);

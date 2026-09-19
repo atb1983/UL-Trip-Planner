@@ -248,6 +248,24 @@
     return Array.isArray(pts) ? pts : [];
   }
 
+  // Where each stop sits ON the drawn line — the shared rule the Trip Route
+  // panel and the Map panel read too (RouteUiHelpers.routeStopPositions), so
+  // the same stop cannot be pinned in two different places. Degraded boot (no
+  // bridge yet): pin each located stop at its own coordinates rather than
+  // dropping the pins, since the line is drawn from these same points.
+  function routeStopPositions(route, pts) {
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    if (RU && typeof RU.routeStopPositions === 'function') {
+      try {
+        var pos = RU.routeStopPositions(route);
+        if (pos && pos.length) return pos;
+      } catch (_) { /* fall through */ }
+    }
+    return (Array.isArray(pts) ? pts : []).map(function (p, i) {
+      return { lat: p.lat, lon: p.lon, name: p.name || '', index: i, snapped: false };
+    });
+  }
+
   // The card's real-map host markup — the CANONICAL preview host with a
   // caller-owned id and NO #map-inline-container id (see the template note).
   // Falls back to the plain host div when the shared map module has not
@@ -904,6 +922,10 @@
           staleHost._tdLeafletMap = null;
           staleHost._tdLeafletPolyline = null;
           staleHost._tdLeafletMarkers = null;
+          // The stop pins' layer group belongs to the instance being dropped
+          // (the shared renderer recreates it for whatever map comes next).
+          staleHost._tdLeafletStopLayer = null;
+          staleHost._tdLeafletStopLayerMap = null;
         }
         staleHost.hidden = true;
       }
@@ -950,6 +972,9 @@
     return ml.renderMiniRouteMap({
       host: host,
       points: linePts.length >= 2 ? linePts : routePts,
+      // The stops BETWEEN the ends, pinned on the geometry the route passes
+      // through (user request). The ends keep their 📍/🏁 glyphs.
+      stops: routeStopPositions(route, routePts),
       fitPadding: [24, 24]
     });
   }

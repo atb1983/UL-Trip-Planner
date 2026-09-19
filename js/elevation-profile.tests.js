@@ -33,9 +33,26 @@ function loadElevationProfile() {
     module: { exports: {} },
   };
   vm.createContext(sb);
+  // The stop marks consume the SHARED resolver (RouteUiHelpers.
+  // routeStopPositions) — load the real module into the same sandbox, so these
+  // tests assert the chart against the map's own answer instead of a stub of
+  // it. `.mjs` in plain Node is ESM; the module has no imports, only the
+  // `export` keyword, so strip it and run as a script (same loader as
+  // js/route-ui-helpers.tests.js).
+  const helpers = fs.readFileSync(path.join(__dirname, 'route-ui-helpers.mjs'), 'utf8');
+  vm.runInContext(helpers.replace(/^export /gm, ''), sb);
   vm.runInContext(src, sb);
   return win.ElevationProfile;
 }
+
+/** The shared resolver the chart must agree with (the map pins' own rule). */
+const sharedResolver = (() => {
+  const win = {};
+  const sb = { console: console, window: win, module: { exports: {} } };
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'route-ui-helpers.mjs'), 'utf8').replace(/^export /gm, ''), sb);
+  return win.RouteUiHelpers;
+})();
 
 const ElevationProfile = loadElevationProfile();
 const { extractPoints, computeAscentDescent, sampleBars, computeSegments, remainingGainLoss, nextSteepSegment, avgAbsGrade, scrubberGeometry, buildScrubChart } = ElevationProfile;
@@ -356,12 +373,6 @@ group('stopsAlongRoute: geometry stops sit where the map says they do', (t) => {
     pts, route.distance);
   assert(t, projected.length === 3 && Math.abs(projected[2].frac - 1) < 1e-9,
     'projection resolves the same stop positions without the router indices');
-  assert(t, ElevationProfile.nearestVertexIndex(geometry.coordinates, 40.021, -3.021) === 2,
-    'the nearest-vertex lookup picks the closest geometry point');
-  assert(t, ElevationProfile.nearestVertexIndex(geometry.coordinates, 99, 99) === 4,
-    'and always returns a real index (a far-away stop lands at the closest end)');
-  assert(t, ElevationProfile.nearestVertexIndex([], 40, -3) === -1,
-    'no geometry → no index, never a throw');
 
   // A route whose profile comes from WAYPOINT elevations (an imported track):
   // a stop is located by its own sample, and one with no sample is dropped.
@@ -392,6 +403,57 @@ group('stopsAlongRoute: geometry stops sit where the map says they do', (t) => {
   const noKm = ElevationProfile.stopsAlongRoute(route, pts, 0);
   assert(t, noKm.length === 3 && noKm[0].km === null,
     'without a route distance the positions stay, the km readout does not fabricate');
+
+  // ── Agreement with the MAP (the point of this contract) ────────────────
+  // "Where does this stop sit" is RouteUiHelpers.routeStopPositions' answer —
+  // the same call the Map panel's details page and the designer's mini-map
+  // make. The chart may only convert that answer into a chart fraction, so for
+  // every located stop the vertex its mark lands on IS the vertex the pins use.
+  const placedByMap = sharedResolver.routeStopPositions(route, route.waypoints);
+  assert(t, placedByMap.length === stops.length,
+    'both surfaces place the same number of stops (got ' + placedByMap.length + ' vs ' + stops.length + ')');
+  for (let i = 0; i < placedByMap.length; i++) {
+    const vertex = geometry.coordinates[placedByMap[i].geoIndex];
+    const chartIdx = Math.round(stops[i].frac * (pts.length - 1));
+    assert(t, placedByMap[i].geoIndex >= 0 && chartIdx === placedByMap[i].geoIndex,
+      'stop ' + i + ': the chart marks the vertex the map pins ('
+        + placedByMap[i].geoIndex + ' vs ' + chartIdx + ')');
+    assert(t, pts[chartIdx].dist === placedByMap[i].geoIndex,
+      'stop ' + i + ': and the profile sample under the mark carries that ordinal');
+    assert(t, vertex && vertex[1] === placedByMap[i].lat && vertex[0] === placedByMap[i].lon,
+      'stop ' + i + ': the marked vertex is the coordinate the pin uses');
+  }
+
+  // A PARTIAL router list is refused by the shared resolver (never attributed
+  // to the wrong vertex) and the chart must follow that refusal, not re-derive
+  // its own answer: both project onto the same vertex.
+  const mismatchedWp = [0, 4]; // three located stops → refuses the list
+  const mismatchedRoute = Object.assign({}, route, {
+    routeFeature: { type: 'Feature', geometry: geometry, properties: { way_points: mismatchedWp } },
+  });
+  const mismatchedPlaced = sharedResolver.routeStopPositions(mismatchedRoute, mismatchedRoute.waypoints);
+  const mismatchedStops = ElevationProfile.stopsAlongRoute(mismatchedRoute, pts, route.distance);
+  assert(t, mismatchedPlaced.length === 3 && mismatchedStops.length === 3,
+    'a partial way_points list still places all three stops (via projection)');
+  assert(t, mismatchedStops[1].frac === stops[1].frac
+    && mismatchedPlaced[1].geoIndex === 2,
+    'and the chart lands on the SAME projected vertex the map does (got '
+      + mismatchedStops[1].frac + ' vs ' + stops[1].frac + ')');
+
+  // No shared resolver loaded (a partial boot) → no marks. Never a private
+  // second implementation of the projection rule.
+  const bare = (() => {
+    const src = fs.readFileSync(path.join(__dirname, 'elevation-profile.mjs'), 'utf8');
+    const win = {};
+    const sb = { console: console, window: win, module: { exports: {} } };
+    vm.createContext(sb);
+    vm.runInContext(src, sb); // no RouteUiHelpers in this window
+    return win.ElevationProfile;
+  })();
+  assert(t, bare.stopsAlongRoute(route, pts, route.distance).length === 0,
+    'without RouteUiHelpers the chart marks no stops (no private fallback)');
+  assert(t, typeof ElevationProfile.nearestVertexIndex === 'undefined',
+    'the private projection copy is gone (one rule, in route-ui-helpers.mjs)');
 });
 
 group('nearestStop: only the stop you are actually on', (t) => {
@@ -462,9 +524,15 @@ group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof ElevationProfile.attachScrubber === 'function', 'attachScrubber exported');
   assert(t, typeof ElevationProfile.stopsAlongRoute === 'function', 'stopsAlongRoute exported');
   assert(t, typeof ElevationProfile.nearestStop === 'function', 'nearestStop exported');
-  assert(t, typeof ElevationProfile.nearestVertexIndex === 'function', 'nearestVertexIndex exported');
+  // Stop PLACEMENT is the shared resolver's, so this file exports no
+  // projection helper of its own — a private copy is what let the chart and the
+  // map pins mark different vertices.
+  assert(t, typeof ElevationProfile.nearestVertexIndex === 'undefined',
+    'no private nearest-vertex helper (RouteUiHelpers owns the rule)');
   const src = fs.readFileSync(path.join(__dirname, 'elevation-profile.mjs'), 'utf8');
   assert(t, /window\.ElevationProfile\s*=/.test(src), 'attaches window.ElevationProfile');
+  assert(t, /RU\.routeStopPositions\(route, wps\)/.test(src),
+    'stopsAlongRoute consumes the shared resolver (never a private projection)');
   assert(t, !/^\s*import\s+/m.test(src), 'no ESM import statements (GAS include-pipeline safe)');
   assert(t, !/^\s*export\s+(default|function|const|let|var|class)/m.test(src),
     'no ESM export statements (GAS include-pipeline safe)');

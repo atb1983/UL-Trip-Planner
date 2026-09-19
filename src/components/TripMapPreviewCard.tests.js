@@ -810,6 +810,11 @@ tester.group('initRouteMap — delegates the private map to the shared renderer'
   t.assert(bootCalls === 1 && lastBootOpts && lastBootOpts.points.length === 2
     && lastBootOpts.host === bySel['#td-canvas-leaflet-host'],
     'the card hands its host + coordinate points to the shared renderer');
+  // The stops ride along too, resolved by the shared rule, so the card pins the
+  // same points the Trip Route panel does (user request).
+  t.assert(Array.isArray(lastBootOpts.stops) && lastBootOpts.stops.length === 2
+    && lastBootOpts.stops[1].name === 'Waypoint 2' && lastBootOpts.stops[1].index === 1,
+    'the card hands the renderer its stops: ' + JSON.stringify(lastBootOpts.stops));
   // Teardown path (no route / <2 coord waypoints) must NOT boot a map.
   const beforeTeardown = bootCalls;
   win.TripMapPreviewCard.initRouteMap(canvas, { waypoints: [{ name: 'Only' }] });

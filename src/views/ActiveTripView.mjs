@@ -10583,11 +10583,6 @@ function atHydrateHeroGearPacked(canvas) {
   atHydrateHeroStat(canvas, 'gear', text);
 }
 
-// Journal chip (📓, user request): entry count from the live journal — the
-// SAME read as the sc-journal tool chip (atJournalEntryCount), so the two
-// surfaces never disagree. Shown only once the trip is journaled (entries
-// exist); hidden while there are none (the tool chip owns the nudge) and
-// hidden when the journal plugin is off.
 function atFormatDate(value) {
   if (!value) return '';
   try {

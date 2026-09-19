@@ -390,7 +390,118 @@ export function destroyMiniRouteMap(host) {
   host._tdLeafletMap = null;
   host._tdLeafletPolyline = null;
   host._tdLeafletMarkers = null;
+  host._tdLeafletStopLayer = null;
+  host._tdLeafletStopLayerMap = null;
   host.hidden = true;
+}
+
+/**
+ * Repaint the stop pins of a private preview.
+ *
+ * The route's two ends already wear their 📍 / 🏁 glyphs, so the pins are the
+ * INTERMEDIATE stops: one ordinal chip per stop, sitting on the geometry
+ * vertex the route actually passes through. Where that vertex is comes from
+ * `RouteUiHelpers.routeStopPositions` and is resolved by the CALLER — this
+ * seam draws, it does not decide where a stop belongs (that rule has one owner,
+ * so the Trip Route panel, the designer card and the Map panel mark the same
+ * point for the same stop).
+ *
+ * Pins live in their own layer group, rebuilt from scratch on every call: a
+ * stop added, removed or reordered between renders must not leave a stale chip
+ * behind. Returns the number of pins drawn (0 for a two-stop route).
+ */
+function syncMiniRouteStops(host, stops) {
+  if (!host || !host._tdLeafletMap) return 0;
+  var list = Array.isArray(stops) ? stops.filter(function (s) {
+    return s && typeof s.lat === 'number' && typeof s.lon === 'number'
+      && isFinite(s.lat) && isFinite(s.lon);
+  }) : [];
+  // The group must belong to the CURRENT instance: a host whose map was torn
+  // down and rebuilt elsewhere (a route applied after a teardown nulls
+  // `_tdLeafletMap` but cannot know about a layer group) would otherwise keep
+  // painting into a detached one — pins that simply never appear again.
+  if (!host._tdLeafletStopLayer || host._tdLeafletStopLayerMap !== host._tdLeafletMap) {
+    // The LINE is this preview's contract; the pins are annotation on it. A
+    // Leaflet build (or a host that stubbed one) without a layer group must
+    // therefore cost the pins and NOT the map — a preview that silently
+    // disappears is far worse than one missing its numbers.
+    try {
+      host._tdLeafletStopLayer = window.L.layerGroup();
+      host._tdLeafletStopLayer.addTo(host._tdLeafletMap);
+      host._tdLeafletStopLayerMap = host._tdLeafletMap;
+    } catch (_) {
+      host._tdLeafletStopLayer = null;
+      host._tdLeafletStopLayerMap = null;
+      globalThis._Logger?.warn('[mapLeaflet] stop pins unavailable — this Leaflet has no layer group');
+      return 0;
+    }
+  }
+  try { host._tdLeafletStopLayer.clearLayers(); } catch (_) {}
+  // The ends are marked already (📍 / 🏁), so only what sits between them is a pin.
+  if (list.length < 3) return 0;
+  var drawn = 0;
+  for (var i = 1; i < list.length - 1; i++) {
+    var stop = list[i];
+    // The ordinal is the stop's position in the WHOLE chain (1-based), matching
+    // the row numbers the panels list — a pin reading "3" must be the third
+    // stop, so `index` (the position the caller gave it) wins over this loop's
+    // own position, which shifts when an unlocatable stop is dropped.
+    var ordinal = (typeof stop.ordinal === 'number') ? stop.ordinal
+      : ((typeof stop.index === 'number') ? stop.index + 1 : (i + 1));
+    var label = (stop.name && String(stop.name).trim()) ? String(stop.name).trim() : '';
+    var marker;
+    try {
+      marker = window.L.marker([stop.lat, stop.lon], {
+        icon: window.L.divIcon({
+          className: 'td-leaflet-stop-icon',
+          html: '<span>' + ordinal + '</span>',
+          // Centred on the vertex: these sit ON the line, they do not point at it.
+          iconSize: [20, 20],
+          iconAnchor: [10, 10]
+        })
+      });
+    } catch (_) { continue; }
+    if (!marker) continue;
+    // A numbered chip carries no text a screen reader can name, so the stop's
+    // own name lives on the element (same contract as the location pin).
+    var title = label ? (ordinal + ' \u00b7 ' + label) : pinFallbackLabel() + ' ' + ordinal;
+    labelPinElement(marker, title);
+    if (typeof marker.bindTooltip === 'function') {
+      try { marker.bindTooltip(escHtml(title), { direction: 'top' }); } catch (_) { /* best-effort */ }
+    }
+    try { host._tdLeafletStopLayer.addLayer(marker); } catch (_) { continue; }
+    drawn++;
+  }
+  return drawn;
+}
+
+/** Put the pin's accessible name + hover title on its element once it exists. */
+function labelPinElement(marker, title) {
+  try {
+    marker.on('add', function () {
+      try {
+        var el = marker.getElement && marker.getElement();
+        if (!el || typeof el.setAttribute !== 'function') return;
+        el.setAttribute('role', 'img');
+        el.setAttribute('aria-label', title);
+        el.setAttribute('title', title);
+      } catch (_) { /* the name is best-effort — the pin still renders */ }
+    });
+  } catch (_) { /* no event API (mock Leaflet) — the pin still renders */ }
+}
+
+/** The unnamed-stop fallback ("Waypoint 3"), resolved without hard-wiring the
+ *  dictionary: the ordinal alone still reads as a stop when none is loaded. */
+function pinFallbackLabel() {
+  var key = 'panel.map.waypointLabel';
+  var UH = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (UH && typeof UH.t === 'function') {
+    try { return UH.t(key, 'Waypoint') || 'Waypoint'; } catch (_) { /* fall through */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    try { return window.globalT(key) || 'Waypoint'; } catch (_) { /* fall through */ }
+  }
+  return 'Waypoint';
 }
 
 /**
@@ -402,10 +513,17 @@ export function destroyMiniRouteMap(host) {
  * shared map, so one route renders one shape everywhere.
  *
  * Creates, updates or tears the instance down in place; the host's
- * `_tdLeafletMap` / `_tdLeafletPolyline` / `_tdLeafletMarkers` slots are
- * the canonical handles for caller-side teardown.
+ * `_tdLeafletMap` / `_tdLeafletPolyline` / `_tdLeafletMarkers` /
+ * `_tdLeafletStopLayer` slots are the canonical handles for caller-side
+ * teardown.
  *
- * opts: { host: Element, points: [{lat,lon}], fitPadding?: [n,n], weight?: number }
+ * opts: {
+ *   host: Element,
+ *   points: [{lat,lon}],
+ *   stops?: [{lat,lon,name?,ordinal?}]  intermediate stops to pin ON the line
+ *                                       (positions from routeStopPositions),
+ *   fitPadding?: [n,n], weight?: number
+ * }
  * Returns true when a live map is showing.
  */
 export function renderMiniRouteMap(opts) {
@@ -458,6 +576,8 @@ export function renderMiniRouteMap(opts) {
       host._tdLeafletMarkers[0].setLatLng(latlngs[0]);
       host._tdLeafletMarkers[1].setLatLng(latlngs[latlngs.length - 1]);
     }
+    // The stops between the ends, on their own vertices (see syncMiniRouteStops).
+    syncMiniRouteStops(host, opts.stops);
     var pad = Array.isArray(opts.fitPadding) ? opts.fitPadding : [24, 24];
     host._tdLeafletMap.fitBounds(window.L.latLngBounds(latlngs), { padding: pad });
     return true;

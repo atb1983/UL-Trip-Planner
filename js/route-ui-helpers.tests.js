@@ -63,7 +63,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -925,6 +925,84 @@ async function runTests() {
     t.assert(typeof b.routeLinePoints === 'function' && typeof b.routeLineLatLngs === 'function'
       && typeof b.routeSteps === 'function' && typeof b.routeStepsHtml === 'function',
       'the line + step seams ride the window bridge');
+  });
+
+  // Where a stop sits ON the line — ONE rule for every surface that pins stops
+  // (user request: the Trip Route panel, the designer card and the Map panel
+  // must mark the same points). The router's `properties.way_points` is the
+  // authority — it is the vertex the route actually passes through — with
+  // projection and the stop's own coordinate as the honest fallbacks.
+  await tester.group('routeStopPositions — where each stop sits on the line', (t) => {
+    const { exports: h } = loadHelpers();
+    const geo = [[-3.10, 40.10], [-3.20, 40.20], [-3.30, 40.30], [-3.90, 40.90]];
+    const stops = [
+      { lat: 40.10, lon: -3.10, name: 'Trailhead' },
+      { lat: 40.21, lon: -3.21, name: 'Spring' },
+      { lat: 40.90, lon: -3.90, name: 'Summit' }
+    ];
+    const feature = (wayPoints) => ({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: geo },
+      // ORS: one geometry index per waypoint it was sent, in request order.
+      properties: wayPoints ? { way_points: wayPoints } : {}
+    });
+    const routed = { routeFeature: feature([0, 1, 3]), waypoints: stops };
+
+    const pos = h.routeStopPositions(routed);
+    t.assert(pos.length === 3, 'every located stop is resolved');
+    t.assert(pos[0].role === h.ROUTE_ROLE.ORIGIN && pos[2].role === h.ROUTE_ROLE.DEST
+      && pos[1].role === h.ROUTE_ROLE.WAYPOINT,
+      'the ends wear origin/dest and the stop between them is a waypoint');
+    t.assert(pos[1].lat === 40.20 && pos[1].lon === -3.20 && pos[1].snapped === true,
+      'the router\u2019s own index wins — the stop sits on the vertex the route passes '
+        + 'through, not on the coordinate that was typed (' + pos[1].lat + ', ' + pos[1].lon + ')');
+    t.assert(pos[1].name === 'Spring' && pos[1].index === 1,
+      'a position keeps its name and its place in the caller\u2019s list (the ordinal a pin shows)');
+    // geoIndex is the vertex the position was resolved to — the ordinal a
+    // surface that places marks BY VERTEX needs (the elevation profile puts its
+    // stop mark on the vertex the pin uses), so it is part of this contract.
+    t.assert(pos[0].geoIndex === 0 && pos[1].geoIndex === 1 && pos[2].geoIndex === 3,
+      'the router\u2019s own indices are reported as geoIndex (got '
+        + pos.map((p) => p.geoIndex).join(',') + ')');
+
+    // A length mismatch means those indices describe a DIFFERENT stop list:
+    // refuse them and project the stop onto the nearest vertex instead.
+    const mismatched = { routeFeature: feature([0, 1]), waypoints: stops };
+    const projected = h.routeStopPositions(mismatched);
+    t.assert(projected[1].lat === 40.20 && projected[1].snapped === true,
+      'a partial way_points list is refused (never attributed to the wrong vertex), '
+        + 'and the stop is projected onto the line');
+    t.assert(projected[1].geoIndex === 1,
+      'the projected vertex is reported too, so a by-ordinal surface lands on '
+        + 'the same one (got ' + projected[1].geoIndex + ')');
+
+    // No geometry at all (an imported track, a straight-line trip chain): the
+    // stop\u2019s own coordinate is the honest answer, and it says so.
+    const own = h.routeStopPositions({ waypoints: stops });
+    t.assert(own.length === 3 && own[1].lat === 40.21 && own[1].snapped === false,
+      'without geometry a stop keeps its own coordinate, marked unsnapped');
+    t.assert(own[0].geoIndex === -1 && own[1].geoIndex === -1,
+      'and reports NO vertex (-1) rather than a fabricated ordinal');
+
+    // Unlocatable stops are dropped — and the survivors keep their ORIGINAL
+    // index, so a pin reading \u201c3\u201d is still the third stop.
+    const sparse = { waypoints: [stops[0], { name: 'No coords' }, stops[1], stops[2]] };
+    const kept = h.routeStopPositions(sparse);
+    t.assert(kept.length === 3 && kept[1].index === 2 && kept[2].index === 3,
+      'a coordinate-less stop is dropped, never placed by guesswork, and the ordinals do not shift');
+
+    // An out-of-range router index falls back to projection rather than a crash.
+    const wild = { routeFeature: feature([0, 99, -1]), waypoints: stops };
+    const safe = h.routeStopPositions(wild);
+    t.assert(safe.length === 3 && safe[1].snapped === true && safe[1].lat === 40.20,
+      'an index outside the geometry is repaired by projection (no crash, no wrong pin)');
+
+    t.assert(h.routeStopPositions({ waypoints: [] }).length === 0
+      && h.routeStopPositions(null).length === 0
+      && h.routeStopPositions({}).length === 0,
+      'an empty or missing route resolves to nothing');
+    t.assert(typeof loadHelpers().win.RouteUiHelpers.routeStopPositions === 'function',
+      'the rule rides the window bridge for the classic consumers');
   });
 
   await tester.group('file parses cleanly', (t) => {

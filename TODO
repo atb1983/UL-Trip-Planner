@@ -1,17 +1,56 @@
-- <div class="atf-card" style="--atf-acc:#06b6d4; padding:12px 14px;"><div class="atf-card-head"><span class="atf-card-title"><span class="atf-chip">📓</span> Quick Log</span><span class="atf-card-action" style="cursor:default;text-decoration:none;">6/8 sections</span></div><div style="display:flex; align-items:center; gap:14px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;"><div style="position:relative; width:52px; height:52px; flex-shrink:0;"><svg viewBox="0 0 36 36" style="width:100%; height:100%; transform:rotate(-90deg);"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5"></circle><circle cx="18" cy="18" r="15.9" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-dasharray="75 100" stroke-linecap="round"></circle></svg><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;">6/8</div></div><div><div style="font-size:11px; font-weight:700; color:#fff;">Day Readiness</div><div style="font-size:10px; color:#94a3b8; margin-top:2px;">2 sections remaining</div></div></div><div style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.5px; margin-top:4px;">Moments (2)</div><div id="atf-ql-moments" style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;"><div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.04); border-radius:6px; padding:6px 8px;"><span style="flex-shrink:0;">⚡</span><span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Felt strong &amp; energized</span><span style="flex-shrink:0; font-size:9px; color:var(--text-tertiary,#64748b); font-family:monospace;">07:15</span></div><div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.04); border-radius:6px; padding:6px 8px;"><span style="flex-shrink:0;">💧</span><span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Clean cold spring refilled</span><span style="flex-shrink:0; font-size:9px; color:var(--text-tertiary,#64748b); font-family:monospace;">07:15</span></div></div><div style="display:flex; align-items:center; gap:6px; margin-top:4px;"><input type="text" id="atf-ql-input" placeholder="Log a moment..." style="flex:1; min-width:0; margin:0; width:auto; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11px; font-family:inherit; box-sizing:border-box;"><button type="button" id="atf-ql-add" style="flex-shrink:0; margin:0; width:auto; padding:7px 12px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer; box-sizing:border-box;">+ Add</button></div><button type="button" id="atf-ql-open-journal" style="width:100%; margin-top:8px; padding:10px; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">📓 Open Full Journal →</button></div> remove duplicated info and separate a bit the journal completion parts from the moments so it is clear to the user that there are 2 things . right now we show journal completion related at the top and then open full jorunal at the bottom, but we put the moments in between
-- <span class="trip-chip-pair is-highlight" data-chip-pair="activity-dist">
-      <span class="trip-chip" data-chip="activity"><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt">hike</span></span>
-      <!-- Intensity belongs with activity + distance (user request): the
-           pair reads "activity · intensity · distance" so the effort grade
-           sits with the activity it grades. Hydrated by atHydrateHeroStat
-           (data-stat contract); the pair visibility is generic in
-           atSyncChipPairs. -->
-      <span class="trip-chip ha-stat" data-stat="intensity" hidden=""><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-      <span class="trip-chip ha-stat" data-stat="distance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance">7.7242 km</span></span>
-    </span>.  here i think there is an extra span that shouldn´t be there
-    - Show each past trip day's actual vs planned times in the weather timeline, using the check-ins as the record of what happened.
-
-x
-
-
+- Make the elevation profile's stop placement consume the same shared stop-position resolver the map pins use, so the chart and the map provably cannot disagree about where a stop sits.
+- Put each stop's planned day and arrival time from the per-day departure plan onto its map pin, so the line and the timeline tell one story.
+- Split the route line into covered and remaining segments using the check-ins, so a live trip shows how much of the track is actually behind the user.
+- Make a route's stop pins on the private preview maps clickable, so tapping one takes you to that stop's row (and its check-in) in the Trip Route panel and the designer card.
+- id="td-canvas-offline" we need our canonical toggle for collapsing and expanding. we need to persist it too
+- caching a map (downloading) should be done in bg , we need like a permanet toast at the bottom of the screen . in that way if we close the map we are still downloading.
+- read → partial 127.0.0.1:3000:171801:39
+[offline-map] delete start 
+Object { target: null, opts: {…} }
+127.0.0.1:3000:171802:20
+[offline-map] delete done 
+Object { deleted: 210, total: 33236, cacheUnavailable: false }
+127.0.0.1:3000:171802:20
+[offline-map] settled 
+Object { kind: "delete", ok: true }
+127.0.0.1:3000:171802:20
+[offline-map] coverage read → missing 127.0.0.1:3000:171801:39
+[offline-map] download start 
+Object { target: null, opts: {…}, estimate: "~6% · ~35 MB", storedBefore: false }
+127.0.0.1:3000:171802:20
+[tile-cache] coverage read {"state":"missing","cached":0,"missing":33236,"total":33236,"cacheUnavailable":false} tile-cache.mjs:37:17
+[tile-cache] warm queue {"queued":2000,"alreadyCached":0,"skipped":31236,"capped":true,"maxTiles":2000,"tileId":"satellite","swControlled":true} tile-cache.mjs:37:17
+[tile-cache] warm done {"attempted":2000,"skipped":31236,"failed":0,"cached":2000,"total":33236,"capped":true,"swControlled":true,"coverage":6,"verified":2000,"verifiedAll":false} tile-cache.mjs:37:17
+[offline-map] warm result 
+Object { loaded: 2000, failed: 0, result: {…} }
+127.0.0.1:3000:171802:20
+[offline-map] download verdict: OK (partial — the area is bigger than maxTiles) · coverage 6% · stored 2000 127.0.0.1:3000:171801:39
+[offline-map] settled 
+Object { kind: "download", ok: true }
+127.0.0.1:3000:171802:20
+[offline-map] coverage read → partial"
+- <div class="td-insp-summary-row incomplete" data-field="distance" tabindex="0" role="button" aria-label="Edit distance">
+      <span class="sr-l"><span class="sr-ico">📏</span><span class="sr-name">Distance</span></span>
+      <span class="sr-status" data-bind="insp-sum-distance">Optional</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
+    </div> but I got <div class="td-details-group">
+          <label class="td-field-label">Distance</label>
+          <!-- Compact pill → popover with the canonical TripDistancePicker
+               (mockup pattern, same as the 📐 Start & End range pill). -->
+          <button type="button" class="td-detail-pill" id="td-distance-pill" aria-haspopup="dialog" aria-expanded="false">
+            <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
+            <span class="td-detail-pill-val" id="td-distance-pill-val">160.5 km</span>
+            <span class="td-pill-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" hidden="">
+            <div id="td-inline-distance-host"></div>
+          </div>
+        </div>.  I think the distance was removed when I remove teh ´destination´
+- remove <span class="td-env-fresh-sep-dot" aria-hidden="true">·</span><span class="td-env-fresh-temp td-env-fresh-min warm">17°</span><span class="td-env-fresh-sep" aria-hidden="true">–</span><span class="td-env-fresh-temp td-env-fresh-max warm">30°C</span>
+- <button type="button" class="td-env-day-chip wt-mn-tab active" data-date="2026-09-25T12:41" aria-label="Fri Sep 25"><span class="td-env-day-name">Fri</span><span class="td-env-day-month">Sep</span><span class="td-env-day-num">25</span></button><button type="button" class="td-env-day-chip wt-mn-tab" data-date="2026-09-26T12:41" aria-label="Sat Sep 26"><span class="td-env-day-name">Sat</span><span class="td-env-day-month">Sep</span><span class="td-env-day-num">26</span></button><button type="button" class="td-env-day-chip wt-mn-tab" data-date="2026-09-27T12:41" aria-label="Sun Sep 27"><span class="td-env-day-name">Sun</span><span class="td-env-day-month">Sep</span><span class="td-env-day-num">27</span></button>  add a ALL pill if multiday. this shows the Variable conditions across the window.  the hazards for across the window, etc.  if the user taps on any day, we show the conditions for that day individually including hazards
+- Make the Quick Log completion ring open the journal straight at the first section still missing, so the percentage becomes actionable.
+- Port the preset/deploy intensity fix into the other checkout at .kilo/worktrees/toothsome-technosaurus so the running app stops showing the blank ⚡ badge.
+- Reconcile the Active Trip hero's chip row with the documented pairing: decide whether the activity·intensity·distance trio is one merged pill on both heroes or flat on both, and make the markup, comment and CSS agree.
+- Show the trip's effort grade consistently everywhere it matters: make the Conditions card, the hero badge, hydration and pace all read one shared grade, and expose it whenever the trip's activity or intensity changes after deploy.
+- Add a one-line per-day summary of planned vs actual for a finished day (start and end deltas at a glance), and use it wherever a day is listed rather than only in the weather timeline.
 

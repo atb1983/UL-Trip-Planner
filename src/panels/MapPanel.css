@@ -1224,6 +1224,26 @@
 }
 .mp-wp-map-marker-icon { border: 2px solid rgba(255,255,255,0.28); }
 .mp-wp-map-marker:hover { transform: scale(1.15); z-index: 999 !important; }
+
+/* ── Intermediate STOP pins of a private route preview (preview.mjs) ──────
+   renderMiniRouteMap draws a route's two ends with the 📍/🏁 glyphs and every
+   stop BETWEEN them as an ordinal chip on the geometry vertex the route
+   passes through. This class is that chip's styling contract on BOTH surfaces
+   hosting a private preview (the Trip Route panel and the designer's Trip Map
+   Preview card), which is why it lives in the shell-wide map stylesheet
+   rather than in either consumer. The pin is CENTRED on the vertex it marks
+   (iconAnchor 10,10), so it has no tail. */
+.td-leaflet-stop-icon {
+  background: var(--surface-2, #0f1624);
+  border: 2px solid var(--accent, #06b6d4);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  color: var(--text-primary, #f8fafc);
+  font-family: var(--font-display, 'Sora', sans-serif);
+  font-size: 10px; font-weight: 800; line-height: 16px; text-align: center;
+  transition: transform 0.15s;
+}
+.td-leaflet-stop-icon:hover { transform: scale(1.15); z-index: 999 !important; }
 /* ── Waypoint label CARD (tap/hover tooltip next to a marker) ──── */
 /* The body comes from the SHARED builder (mapLeaflet.waypointTooltipHtml),
    so these classes style both the Map panel's markers and the Saved Routes

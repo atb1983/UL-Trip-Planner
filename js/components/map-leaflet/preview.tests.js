@@ -294,4 +294,135 @@ check(surface.locationPinIcon(null) === null
     'the per-render size check repairs the instance on the next render');
 }
 
+// ── A private route preview pins the stops BETWEEN the ends ─────────────
+//
+// User request: "pin the intermediate stops on the shared route line". The
+// POSITIONS arrive from the caller (RouteUiHelpers.routeStopPositions owns that
+// rule, so the Trip Route panel, the designer card and the Map panel mark the
+// same vertex for the same stop); this seam only has to DRAW what it is handed:
+// one ordinal chip per stop between the ends, the ends' 📍/🏁 left alone, and
+// no stale chip left behind when the list changes between renders.
+{
+  const created = { groups: [], markers: [], maps: [] };
+  function makeGroup() {
+    const g = {
+      layers: [], addedTo: null, cleared: 0,
+      addTo(m) { this.addedTo = m; return this; },
+      // Real Leaflet fires the marker's own `add` when a group that is already
+      // on the map takes it — the seam's element labelling depends on that.
+      addLayer(l) { this.layers.push(l); if (l && l.handlers && l.handlers.add) l.handlers.add(); return this; },
+      clearLayers() { this.layers = []; this.cleared++; return this; }
+    };
+    created.groups.push(g);
+    return g;
+  }
+  const Leaflet = {
+    map: () => { const m = { fitted: null, fitBounds(b, o) { this.fitted = { b, o }; return this; }, remove() { this.removed = true; } }; created.maps.push(m); return m; },
+    tileLayer: () => ({ addTo() { return this; } }),
+    polyline: (latlngs) => ({ latlngs, addTo() { return this; }, setLatLngs(l) { this.latlngs = l; return this; } }),
+    divIcon: (opts) => ({ opts }),
+    marker: (latlng, o) => {
+      const el = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+      const m = {
+        latlng, icon: o && o.icon, handlers: {}, tooltips: [], el,
+        addTo(map) { this.addedTo = map; if (this.handlers.add) this.handlers.add(); return this; },
+        setLatLng(l) { this.latlng = l; return this; },
+        on(ev, fn) { this.handlers[ev] = fn; return this; },
+        bindTooltip(t, opts) { this.tooltips.push({ t, opts }); return this; },
+        getElement() { return el; }
+      };
+      created.markers.push(m);
+      return m;
+    },
+    layerGroup: () => makeGroup(),
+    latLngBounds: (ll) => ({ ll })
+  };
+  const win = loadSeam('js/components/map-leaflet/preview.mjs',
+    coreWindow({
+      createBaseLayer: () => ({ addTo() { return this; } }),
+      getConfig: () => ({ tiles: [{ id: 'osm', url: 'https://tile/{z}/{x}/{y}.png', maxZoom: 19 }] }),
+    }),
+    { L: Leaflet });
+  const psurface = win.mapLeaflet;
+  const host = { hidden: true, isConnected: true, _tdLeafletMap: null };
+
+  // Three stops BETWEEN the ends: their positions are whatever the caller
+  // resolved (here: deliberately not on the drawn line, to prove the seam does
+  // not re-derive them), each carrying its chain position.
+  const line = [{ lat: 40.0, lon: -3.0 }, { lat: 40.1, lon: -3.1 }, { lat: 40.9, lon: -3.9 }];
+  const stops = [
+    { lat: 40.0, lon: -3.0, name: 'Trailhead', index: 0 },
+    { lat: 40.05, lon: -3.05, name: 'Spring', index: 1 },
+    { lat: 40.06, lon: -3.06, name: '', index: 2 },
+    { lat: 40.07, lon: -3.07, name: 'Ridge camp', index: 3 },
+    { lat: 40.9, lon: -3.9, name: 'Summit', index: 4 }
+  ];
+
+  check(psurface.renderMiniRouteMap({ host, points: line, stops: stops }) === true,
+    'a route with stops renders');
+  let group = host._tdLeafletStopLayer;
+  check(!!group && group.addedTo === host._tdLeafletMap,
+    'the pins live in their ONE layer group on the instance (the teardown handle)');
+  check(group.layers.length === 3,
+    'exactly the INTERMEDIATE stops are pinned — the ends keep their 📍/🏁 (' + group.layers.length + ')');
+  const pinned = group.layers.map((m) => ({ latlng: m.latlng, html: m.icon && m.icon.opts && m.icon.opts.html, cls: m.icon && m.icon.opts && m.icon.opts.className }));
+  check(pinned.length === 3 && pinned[0].latlng[0] === 40.05 && pinned[2].latlng[0] === 40.07,
+    'each pin sits on the position the CALLER resolved, not on the line ends');
+  check(pinned.every((p) => p.cls === 'td-leaflet-stop-icon'),
+    'the pins carry the shared class the shell stylesheet owns (MapPanel.css)');
+  check(pinned[0].html === '<span>2</span>' && pinned[1].html === '<span>3</span>' && pinned[2].html === '<span>4</span>',
+    'the ordinal is the stop\u2019s position in the WHOLE chain, so a pin reading 3 is the third stop (got '
+      + pinned.map((p) => p.html).join(' / ') + ')');
+  const named = created.markers.filter((m) => m.icon && m.icon.opts && m.icon.opts.className === 'td-leaflet-stop-icon');
+  check(named.length === 3 && named[0].handlers.add,
+    'every pin wires its element labelling on add (a numbered chip names nothing on its own)');
+  check(!!named[0].getElement().attrs['aria-label'] && /Spring/.test(named[0].getElement().attrs['aria-label']),
+    'the pin names its stop for a screen reader (' + named[0].getElement().attrs['aria-label'] + ')');
+  check(/\b3$/.test(named[1].getElement().attrs['aria-label']),
+    'an unnamed stop falls back to its ordinal, not an empty name (' + named[1].getElement().attrs['aria-label'] + ')');
+  check(named[0].tooltips.length === 1, 'the pin also carries a hover tooltip');
+  check(created.markers.filter((m) => m.icon && m.icon.opts.className === 'td-leaflet-start-icon').length === 1
+    && created.markers.filter((m) => m.icon && m.icon.opts.className === 'td-leaflet-dest-icon').length === 1,
+    'the route ends are still drawn as the 📍 start and 🏁 destination');
+
+  // A stop removed between renders must not leave its chip behind.
+  psurface.renderMiniRouteMap({ host, points: line, stops: [stops[0], stops[1], stops[4]] });
+  group = host._tdLeafletStopLayer;
+  // One group for the host's lifetime, cleared on EVERY render (create + each
+  // repaint) — that is what keeps a removed stop's chip from surviving.
+  check(created.groups.length === 1 && group.cleared === 2,
+    'a re-render REPLACES the pins in the same group (no second layer, no stale chip) — groups='
+      + created.groups.length + ' clears=' + group.cleared);
+  check(group.layers.length === 1
+    && group.layers[0].icon.opts.html === '<span>2</span>',
+    'the surviving stop keeps its own ordinal after the list shrank (got '
+      + group.layers.length + ' pin(s))');
+
+  // Two located stops = the ends themselves: nothing in between to pin.
+  psurface.renderMiniRouteMap({ host, points: line, stops: [stops[0], stops[4]] });
+  check(host._tdLeafletStopLayer.layers.length === 0,
+    'a two-stop route pins nothing (the ends are already marked)');
+
+  // A caller that hands no stops keeps the previous behaviour exactly.
+  psurface.renderMiniRouteMap({ host, points: line });
+  check(host._tdLeafletStopLayer.layers.length === 0,
+    'a preview with no stop list draws the line and its ends only');
+
+  // A host whose map was replaced under it (a teardown that nulls the instance
+  // handle cannot know about the pin layer) must not keep drawing into the
+  // detached group — the pins would silently never appear again.
+  psurface.renderMiniRouteMap({ host, points: line, stops: stops });
+  const beforeReplace = host._tdLeafletStopLayer;
+  host._tdLeafletMap = { fitBounds() { return this; }, remove() {} };
+  psurface.renderMiniRouteMap({ host, points: line, stops: [stops[0], stops[1], stops[4]] });
+  const afterReplace = host._tdLeafletStopLayer;
+  check(afterReplace !== beforeReplace && afterReplace.addedTo === host._tdLeafletMap
+    && afterReplace.layers.length === 1,
+    'a replaced map gets its OWN pin layer (the stale group is not painted into)');
+
+  psurface.destroyMiniRouteMap(host);
+  check(host._tdLeafletStopLayer === null && host._tdLeafletStopLayerMap === null,
+    'teardown releases the pin layer too (nothing survives the instance)');
+}
+
 report('map-leaflet/preview');

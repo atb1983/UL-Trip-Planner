@@ -1112,6 +1112,8 @@
     font-weight: 800;
     letter-spacing: 0;
     text-transform: none;
+    /* The value carries the emphasis (there is no tint to do it now). */
+    color: var(--td-text-primary, #f8fafc);
   }
   .td-env-pill:hover {
     filter: brightness(1.25);
@@ -1120,15 +1122,17 @@
   .td-env-pill:active {
     transform: translateY(0);
   }
-  .td-env-pill-depart {
-    background: rgba(6,182,212,0.12);
-    color: #67e8f9;
-    border-color: rgba(6,182,212,0.28);
-  }
+  /* Neutral surfaces (user request: "remove the colorful bg colors"): the
+     recommended start / return pair are two quiet info pills now, told apart
+     by their icon and label instead of a cyan/purple tint that competed with
+     the weather grades around them. Same surface/border as the When chips
+     (.td-when-chip), so the two strips read as one family; the time value keeps
+     the emphasis through --td-text-primary while the label stays secondary. */
+  .td-env-pill-depart,
   .td-env-pill-arrive {
-    background: rgba(168,85,247,0.12);
-    color: #c084fc;
-    border-color: rgba(168,85,247,0.28);
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.10);
+    color: var(--td-text-secondary, #94a3b8);
   }
   /* Trip-started lock (user request): once the trip is live the
      recommended start/return pills are read-only — the start is fixed
@@ -2237,6 +2241,13 @@
     transition: color 0.15s ease;
   }
 
+  /* Touch: the banner header IS the collapse/expand control (role="button",
+     tabindex="0"), so it owes the 44px floor on touch viewports. Desktop keeps
+     the dense 28px row — the same split .td-cma-btn / .td-route-action use. */
+  @media (max-width: 720px), (pointer: coarse) {
+    .presets-banner-h { min-height: 44px; }
+  }
+
   .presets-banner-h .td-sec-chevron {
     margin-left: auto;
   }
@@ -3068,7 +3079,7 @@
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .td-custom-name:focus {
+  .td-custom-name:focus-visible {
     border-color: var(--td-accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
   }
@@ -5655,7 +5666,7 @@
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .td-form-input:focus {
+  .td-form-input:focus-visible {
     border-color: var(--td-accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
   }
@@ -8070,7 +8081,7 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .td-custom-name:focus {
+    .td-custom-name:focus-visible {
       border-color: var(--td-accent-purple);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 15%, transparent);
     }
@@ -8095,7 +8106,7 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .td-custom-intensity:focus {
+    .td-custom-intensity:focus-visible {
       border-color: var(--td-accent-purple);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 15%, transparent);
     }
@@ -8455,6 +8466,12 @@
     background: none;
     border: 0;
   }
+  /* The quiet link keeps its 44px target, so ~15px of that box sits empty under
+     its 13px line; the bar's 10px separator then stacked on top of it into a
+     dead band (measured: 25.5px from the link's text to the pills row — "it got
+     too much bottom gap"). The dashed CTA over an empty chain still owes that
+     separator, so it is scoped off here rather than removed. */
+  .td-route-bar--manual { margin-bottom: 0; }
 
   /* Route lifecycle actions — Calculate + Save to Routes, now in the section
      that takes the input (right under the straight-line strip) instead of a
@@ -8856,7 +8873,7 @@
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  .td-route-search:focus {
+  .td-route-search:focus-visible {
     border-color: var(--td-accent, #06b6d4);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
   }
@@ -9359,6 +9376,16 @@
     'designer.action.reset.confirm': { en: '⚠ Click again to confirm', es: '⚠ Pulsa otra vez para confirmar' },
     'designer.action.cancel': { en: '× Cancel', es: '× Cancelar' },
     'designer.ai.title': { en: 'What kind of trip are you in the mood for?', es: '¿Qué tipo de viaje te apetece?' },
+    // Surprise-Me modal body (user report: the title was translated but the
+    // mood grid + CTA were English literals). Resolved through tdI18nText by
+    // ai-modal.mjs, which rebuilds the body per open so a language switch
+    // before opening is respected.
+    'designer.ai.desc': { en: 'Pick a mood and we will set up a trip suited to it.', es: 'Elige un estilo y prepararemos un viaje a tu medida.' },
+    'designer.ai.opt.weekendRelax': { en: 'A relaxing weekend', es: 'Un fin de semana relajado' },
+    'designer.ai.opt.peakChallenge': { en: 'A challenging peak', es: 'Un pico desafiante' },
+    'designer.ai.opt.scenicViews': { en: 'Something with great views', es: 'Algo con grandes vistas' },
+    'designer.ai.opt.multiDay': { en: 'A multi-day trek', es: 'Una travesía de varios días' },
+    'designer.ai.generate': { en: 'Generate Trip', es: 'Generar viaje' },
     'designer.action.create': { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
     // CTA label + next-step micro-caption (handoff UX doc Task 1): the
     // CREATE TRIP button names the prep workflow so the mode switch to
@@ -9508,6 +9535,9 @@
     // reads "Required" (amber) until the user fills it (A1 of the flow).
     'designer.badge.required': { en: 'Required', es: 'Obligatorio' },
     'designer.badge.pastStart': { en: '⏰ In the past', es: '⏰ En el pasado' },
+    // The generic "section is set" badge (inspector.mjs) was the last badge
+    // literal; every sibling state already goes through this resolver.
+    'designer.badge.set': { en: '✓ Set', es: '✓ Configurado' },
     'designer.badge.pastTime': { en: '⏰ Past • ', es: '⏰ Pasado • ' },
     'designer.preset.info.trip': { en: 'Trip: ', es: 'Viaje: ' },
     'designer.preset.info.dest': { en: 'Destination: ', es: 'Destino: ' },
@@ -9595,9 +9625,10 @@
     'designer.where.distTotal': { en: '≈ {km} km total', es: '≈ {km} km en total' },
     'designer.where.distHint': { en: 'Straight-line distance between your selected points', es: 'Distancia en línea recta entre los puntos seleccionados' },
     // Saved-route loading (Route bar above the pills + light picker).
-    'designer.where.loadRoute': { en: 'Choose a saved route', es: 'Elige una ruta guardada' },
-    'designer.where.loadRouteQuiet': { en: 'or build one manually', es: 'o construye una manualmente' },
-    'designer.where.loadRouteHint': { en: 'Sets origin · stops · destination', es: 'Establece origen · paradas · destino' },
+    'designer.where.loadRoute': { en: 'Load a saved route', es: 'Cargar una ruta guardada' },
+    'designer.where.loadRouteQuiet': { en: 'Load a saved route instead', es: 'O cargar una ruta guardada' },
+    'designer.where.loadRouteHint': { en: 'Fills in the start, stops and end point', es: 'Rellena el inicio, las paradas y el destino' },
+    'designer.where.loadRouteAria': { en: 'Load a saved route into this trip', es: 'Cargar una ruta guardada en este viaje' },
     'designer.where.routeApplied': { en: '✓ Route', es: '✓ Ruta' },
     'designer.where.routeClear': { en: 'Clear route', es: 'Quitar ruta' },
     'designer.where.routeSwap': { en: 'Change route', es: 'Cambiar ruta' },
@@ -9705,6 +9736,14 @@
     'designer.what.intensity.high': { en: 'High', es: 'Alta' },
     'designer.what.crewLabel': { en: 'Adventure Crew', es: 'Equipo de aventura' },
     'designer.who.keepOne': { en: 'Keep at least one adventurer', es: 'Mantén al menos un aventurero' },
+    // Who section: the Crew cards are built in JS (renderers.mjs), so these
+    // resolve through tdI18nText rather than [data-i18n] attributes.
+    'designer.who.add': { en: 'Add', es: 'Añadir' },
+    'designer.who.addAria': { en: 'Add person or pet companion', es: 'Añadir persona o mascota' },
+    // The member COUNT is interpolated OUTSIDE this string ("✓ 2 selected"),
+    // so the Spanish value is a number-neutral phrase — a bare adjective
+    // would disagree with 1 ("1 seleccionados").
+    'designer.who.selected': { en: 'selected', es: 'en el equipo' },
     'designer.what.crew.solo': { en: 'Solo', es: 'Solo' },
     'designer.what.crew.team': { en: 'Team', es: 'Equipo' },
     'designer.what.crew.config': { en: 'Crew configuration', es: 'Configuración del equipo' },
@@ -9734,6 +9773,23 @@
     // (`globalReapplyI18n` merges window.i18nDict last), so BOTH must carry
     // it — keep js/i18n-dict.mjs in step.
     'designer.when.duration.overnight': { en: '🌙 Overnight', es: '🌙 Pernocta' },
+
+    // ── When chips + group labels (user report: Spanish users saw English
+    // chips). The chips carry [data-i18n], so the icon lives in the VALUE
+    // (see the 🌙 note above) — the markup's own text is only the no-dict
+    // fallback. Values are byte-identical to the markup's fallback label.
+    'designer.when.chip.soon': { en: '⚡ SOON', es: '⚡ PRONTO' },
+    'designer.when.chip.today': { en: '☀️ TODAY', es: '☀️ HOY' },
+    'designer.when.chip.tomorrow': { en: '🌅 TOMORROW', es: '🌅 MAÑANA' },
+    'designer.when.chip.plus2': { en: '📅 +2d', es: '📅 +2d' },
+    'designer.when.chip.quick': { en: '⚡ Quick (2-3h)', es: '⚡ Rápido (2-3 h)' },
+    'designer.when.chip.daytrip': { en: '🥾 Day Trip', es: '🥾 Excursión de día' },
+    'designer.when.chip.2day': { en: '⛺ 2-Day', es: '⛺ 2 días' },
+    'designer.when.chip.3day': { en: '🏔️ 3-Day', es: '🏔️ 3 días' },
+    'designer.when.group.start': { en: 'Trip Start', es: 'Inicio del viaje' },
+    'designer.when.group.duration': { en: 'Trip Duration', es: 'Duración del viaje' },
+    'designer.when.seg.startAria': { en: 'Quick start', es: 'Inicio rápido' },
+    'designer.when.seg.durationAria': { en: 'Quick duration', es: 'Duración rápida' },
 
     // ── ✨ Triggers quick list (moved from the Active Trip) ──────────
     // The rows are built by js/views/trip-designer/triggers.mjs through

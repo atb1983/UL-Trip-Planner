@@ -318,7 +318,7 @@
       + '</div>';
   }
 
-  function _drawMap(slotEl, points) {
+  function _drawMap(slotEl, points, stops) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var wrap = slotEl.querySelector('.trf-map');
     if (!wrap) return;
@@ -334,7 +334,14 @@
     var empty = wrap.querySelector('[data-bind="trf-map-empty"]');
     if (!host || !ml || typeof ml.renderMiniRouteMap !== 'function') return;
     var drawn = false;
-    try { drawn = ml.renderMiniRouteMap({ host: host, points: points, fitPadding: [30, 30], weight: 4 }); } catch (_) { drawn = false; }
+    // `stops` are already ON the line (RouteUiHelpers.routeStopPositions resolved
+    // each one to the geometry vertex the route passes through) — the panel draws
+    // them, it does not decide where they belong.
+    try {
+      drawn = ml.renderMiniRouteMap({
+        host: host, points: points, stops: stops, fitPadding: [30, 30], weight: 4
+      });
+    } catch (_) { drawn = false; }
     // A <2-point route has no line to draw — surface the reason, not a blank box.
     if (empty) empty.style.display = drawn ? 'none' : 'flex';
     if (drawn) host.hidden = false;
@@ -572,7 +579,14 @@
       }
     }
 
-    _drawMap(slotEl, linePts);
+    // The stop pins: one shared resolution for every surface that marks stops
+    // (RouteUiHelpers.routeStopPositions), so a stop cannot be pinned here and
+    // somewhere else at once. A boot without the bridge draws the line alone.
+    var stopPositions = null;
+    try {
+      if (RH && typeof RH.routeStopPositions === 'function') stopPositions = RH.routeStopPositions(data);
+    } catch (_) { stopPositions = null; }
+    _drawMap(slotEl, linePts, stopPositions);
   }
 
   function unmountTripRouteFull(slotEl) {

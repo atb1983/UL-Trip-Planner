@@ -23,6 +23,7 @@
  *     now,                  // ms — injected clock (tests, offline replay)
  *     startedAt,            // ms — the trip's deployment marker, or null
  *     moving,               // true once a real check-in exists (see the header)
+ *     checkins,             // [{ timestamp, wpId }] — the movement RECORD
  *     base: { lat, lon },   // fallback place for a day that has no own point
  *     sunTimesFor,          // (lat, lon, date) → { sunrise, sunset } minutes
  *     days: [{ index, date, lat, lon, latEnd, lonEnd, high, wind, rain, km,
@@ -32,11 +33,20 @@
  * Output: { days: [{
  *   index, date, startMin, endMin, startIso, endIso, endKind, state,
  *   reasonKey, notes: [{ code, value }], hot, daylightShortMin,
- *   plannedStartIso, nowIso, delayMin, notLeftYet, projectedEndIso, lateMin
+ *   plannedStartIso, nowIso, delayMin, notLeftYet, projectedEndIso, lateMin,
+ *   actual
  * }] } — `endKind` is 'camp' (a night on the trail), 'return' (the trip ends
  * today) or 'none' (no day to plan). `state` is 'planned' | 'today' | 'past'.
  * The trailing fields describe the DEPLOYED-BUT-NOT-DEPARTED case (see the
  * rules below) and are null/false on any other day.
+ *
+ * `actual` is the day's RECORD — what the check-ins say happened — and it is a
+ * second answer, not a second plan: `{ count, startIso, startMin, endIso,
+ * endMin, startDeltaMin, endDeltaMin, plannedStartIso, plannedEndIso,
+ * endKind }`, or null on a day nobody checked in. The deltas are SIGNED
+ * against the plan this module just built (positive = later than planned), so
+ * a surface can say "departed 08:20 — planned 07:35, 45 min later" without
+ * doing arithmetic of its own.
  *
  * Rules (each one is a decision this module owns, and only this module):
  *   - Sunrise comes from the day's OWN start point (`lat`/`lon`) and sunset
@@ -59,6 +69,18 @@
  *     and wind become NOTES. Inventing a delay from a daily aggregate would be
  *     guesswork — the hourly profile lives in the widget, not in this input.
  *   - A day already past is reported as `past` and is never re-advised.
+ *   - A check-in belongs to the day its OWN timestamp falls on (local
+ *     calendar day): a record is a clock reading, so no distance or
+ *     waypoint-order heuristic decides where it goes. The day's earliest
+ *     record is its actual start and its latest is its actual end — the
+ *     journey between them is not reconstructed here.
+ *   - ONE record is a sighting, not a departure plus an arrival: it reports
+ *     the start (and the delta against the planned start) and leaves the day's
+ *     end unreported, because where the day got to is exactly what one
+ *     record cannot say.
+ *   - Records outside the trip's own days are ignored, and so are malformed
+ *     ones. `actual` is null wherever the record is silent — never a
+ *     fabricated time.
  */
 
 'use strict';
@@ -85,6 +107,43 @@ function _toDate(v) {
 
 function _dayStart(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Local calendar-day key ('Y-M-D') — the key a record is attributed by. */
+function _dayKey(date) {
+  return date.getFullYear() + '-' + (date.getMonth() + 1) + '-' + date.getDate();
+}
+
+/** Timestamp of a check-in record (number or { timestamp }), or null. */
+function _checkinMs(c) {
+  if (typeof c === 'number') return isFinite(c) && c > 0 ? c : null;
+  var t = c && Number(c.timestamp);
+  return (isFinite(t) && t > 0) ? t : null;
+}
+
+/** Minutes from midnight (local) for a timestamp. */
+function _minOfDay(ms) {
+  var d = new Date(ms);
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+/**
+ * Bucket the injected check-ins by the local calendar day their own timestamp
+ * falls on: { first, last, count } per day. A record is a clock reading, so the
+ * day it belongs to is a calendar question, never a distance/order heuristic.
+ */
+function _checkinsByDay(checkins) {
+  var byDay = {};
+  for (var i = 0; i < (checkins || []).length; i++) {
+    var ms = _checkinMs(checkins[i]);
+    if (ms == null) continue;
+    var key = _dayKey(new Date(ms));
+    var slot = byDay[key] || (byDay[key] = { first: ms, last: ms, count: 0 });
+    if (ms < slot.first) slot.first = ms;
+    if (ms > slot.last) slot.last = ms;
+    slot.count++;
+  }
+  return byDay;
 }
 
 /** `HH:MM` (24h) from minutes-from-midnight, wrapped and clamped safely. */
@@ -130,6 +189,7 @@ export function buildDayPlan(input) {
   var now = _num(input.now);
   var startedAt = _num(input.startedAt);
   var moving = !!input.moving;
+  var byDay = _checkinsByDay(input.checkins);
   var quickTrip = !!input.quickTrip;
   var overnight = !!input.overnight;
   var highEffort = _highEffort(input.activity, input.intensity);
@@ -195,6 +255,33 @@ export function buildDayPlan(input) {
 
     var endKind = _isLastDay(i, dayCount, quickTrip, overnight) ? 'return' : 'camp';
     var endMin = sunset;
+
+    // ── What actually happened (the check-ins are the record) ────────────
+    // The plan above is an intention; this is the day's record, and it is
+    // deliberately a COMPARISON against that plan rather than a replacement
+    // for it. Days the record is silent about stay null.
+    var actual = null;
+    var rec = date ? byDay[_dayKey(date)] : null;
+    if (rec) {
+      var aStart = _minOfDay(rec.first);
+      var hasEnd = rec.count >= 2;
+      var aEnd = hasEnd ? _minOfDay(rec.last) : null;
+      actual = {
+        count: rec.count,
+        startMin: aStart,
+        startIso: minutesToIso(aStart),
+        endMin: aEnd,
+        endIso: hasEnd ? minutesToIso(aEnd) : null,
+        // Signed on purpose: positive = later than planned, negative = early.
+        // Rounded to whole minutes — a record and a sun time are clock
+        // readings, and neither is meaningful below a minute.
+        startDeltaMin: Math.round(aStart - startMin),
+        endDeltaMin: hasEnd ? Math.round(aEnd - endMin) : null,
+        plannedStartIso: minutesToIso(startMin),
+        plannedEndIso: minutesToIso(endMin),
+        endKind: endKind,
+      };
+    }
 
     // Weather notes — advisory only (see the header).
     var rain = _num(src.rain);
@@ -263,6 +350,7 @@ export function buildDayPlan(input) {
       notLeftYet: notLeftYet,
       projectedEndIso: (projectedEndMin == null) ? null : minutesToIso(projectedEndMin),
       lateMin: lateMin,
+      actual: actual,
     });
   }
 

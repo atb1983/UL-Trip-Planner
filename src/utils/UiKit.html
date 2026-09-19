@@ -125,6 +125,16 @@
     svgMap: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path>'
       + '<path d="M9 3v15"></path><path d="M15 6v15"></path></svg>',
+    // A ROUTE as a picture: an end point, the line that connects it, and the
+    // other end. Deliberately not the map above — "open my saved ROUTES" and
+    // "this trip's map area" are different subjects, and a map sheet beside a
+    // route name (or on the button that opens the route library) reads as
+    // "show me a map" (user report: "we show an icon of a map but what it
+    // means?"). Straight-ish strokes in a 24-box survive the 11–14px these
+    // render at.
+    svgRoute: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<circle cx="6" cy="19" r="2.5"></circle><circle cx="18" cy="5" r="2.5"></circle>'
+      + '<path d="M8.5 19h7.5a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"></path></svg>',
     // 🏕 U+1F3D5 (camp/pitch) and 🏖 U+1F3D6 (beach) are the same text-default
     // family as the mountain — the pitch guide, campsite rows and the trip
     // designer's mood picker all drew them as font glyphs.

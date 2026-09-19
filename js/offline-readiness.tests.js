@@ -12,9 +12,10 @@
  *      and tells saved vs outdated vs none apart
  *   2. readTripData counts local-first rows through TripDialedStorage, with the
  *      flat-key fallback
- *   3. estimateArea prices tiles with the download CTA's own average tile size
+ *   3. estimateArea prices tiles with the download CTA's own average tile size,
+ *      at the zoom window that FITS the area (fitZoomWindow + its warm budget)
  *   4. readMapArea maps the coverage seam's vocabulary (cached → ready) and
- *      fails soft (unknown) when the seam is missing
+ *      fails soft (unknown) when the seam is missing — at the SAME window
  *   5. verdict names exactly what is missing, per level
  *   6. fetchStamp prefers the device copy's store time
  *
@@ -190,6 +191,85 @@ async function main() {
     t('an oversized area is flagged (the warm path would refuse it)', () => {
       global.window = makeWindow({ mapLeaflet: { countTilesForBbox: () => 200000 } });
       assert.strictEqual(R.estimateArea([1, 2, 3, 4]).tooLarge, true);
+    });
+  });
+
+  await group('fitZoomWindow: an area is priced at the zoom levels that FIT it', async () => {
+    // The reported bug: a fixed 12–16 window priced a 160 km trip at ~95,000
+    // tiles (~1.7 GB) and the manual-trip area came back "Area too large —
+    // zoom in or reduce distance", which the user could not act on.
+    const small = [38.974, -3.941, 39.005, -3.849];   // a 7.7 km hop
+    const mid = [38.959, -3.965, 39.175, -3.665];     // a 30 km leg
+    const long = [38.772, -3.963, 40.631, -3.670];    // Madrid → Ciudad Real
+
+    t('a small trip keeps the historical deep window (12–16)', () => {
+      const win = R.fitZoomWindow(small);
+      assert.strictEqual(win.minZoom, 12);
+      assert.strictEqual(win.maxZoom, 16);
+    });
+    t('a bigger area slides DOWN, and never widens past the deep end', () => {
+      const m = R.fitZoomWindow(mid);
+      const l = R.fitZoomWindow(long);
+      assert.ok(m.maxZoom < 16 && m.maxZoom > l.maxZoom,
+        'max zoom falls as the area grows (mid ' + m.maxZoom + ', long ' + l.maxZoom + ')');
+      assert.ok(l.fitZoom >= R.FIT_MIN_ZOOM && l.maxZoom <= R.FIT_MAX_ZOOM);
+    });
+    t('the window always carries its own fit level + at least one level deeper', () => {
+      const l = R.fitZoomWindow(long);
+      assert.ok(l.minZoom <= l.fitZoom && l.fitZoom < l.maxZoom,
+        'window ' + l.minZoom + '-' + l.maxZoom + ' around fit ' + l.fitZoom);
+      assert.ok(l.fitZoom <= 10 && l.fitZoom >= 6, 'a 160 km area fits around z7-10 (got ' + l.fitZoom + ')');
+    });
+    t('the deep end stops where one warm can still store the window', () => {
+      // FIT_TILE_BUDGET is the download's own URL cap expressed in screen
+      // tiles, so "deeper detail" can never price a download the warm gives up
+      // on half way (which is what the card then had to call partial).
+      [small, mid, long].forEach((b) => {
+        const win = R.fitZoomWindow(b);
+        let tiles = 0;
+        for (let z = win.minZoom; z <= win.maxZoom; z++) tiles += R.tilesAtZoom(b, z);
+        assert.ok(tiles <= R.FIT_TILE_BUDGET,
+          'window ' + win.minZoom + '-' + win.maxZoom + ' is ' + tiles + ' tiles (budget ' + R.FIT_TILE_BUDGET + ')');
+      });
+    });
+    t('explicit zooms win — a route with its own persisted window keeps it', () => {
+      assert.deepStrictEqual(R.fitZoomWindow(long, { minZoom: 14, maxZoom: 15 }),
+        { minZoom: 14, maxZoom: 15, fitZoom: 14 });
+      assert.deepStrictEqual(R.fitZoomWindow(null, { minZoom: 10, maxZoom: 12 }),
+        { minZoom: 10, maxZoom: 12, fitZoom: 10 });
+    });
+    t('no area / malformed bounds → the historical window, never a crash', () => {
+      assert.strictEqual(R.fitZoomWindow(null).minZoom, 12);
+      assert.strictEqual(R.fitZoomWindow([1, 2]).maxZoom, 16);
+      assert.strictEqual(R.fitZoomWindow([NaN, 2, 3, 4]).maxZoom, 16);
+    });
+
+    // The price, the coverage probe and the download must read ONE window, or
+    // the card can promise tiles the warm never stores.
+    let priceOpts = null;
+    let coverageOpts = null;
+    global.window = makeWindow({
+      mapLeaflet: {
+        countTilesForBbox: (bbox, o) => { priceOpts = o; return 10; },
+        checkCacheCoverage: (bbox, o) => { coverageOpts = o; return Promise.resolve({ state: 'cached' }); }
+      }
+    });
+    R.estimateArea(long);
+    await R.readMapArea(long);
+    t('estimateArea prices at the fitted window', () => {
+      const win = R.fitZoomWindow(long);
+      assert.strictEqual(priceOpts.minZoom, win.minZoom);
+      assert.strictEqual(priceOpts.maxZoom, win.maxZoom);
+    });
+    t('readMapArea probes the SAME window it was priced at', () => {
+      assert.strictEqual(coverageOpts.minZoom, priceOpts.minZoom);
+      assert.strictEqual(coverageOpts.maxZoom, priceOpts.maxZoom);
+    });
+    t('a caller with an explicit window still gets that window in both', async () => {
+      R.estimateArea(long, { minZoom: 10, maxZoom: 12 });
+      await R.readMapArea(long, { minZoom: 10, maxZoom: 12 });
+      assert.deepStrictEqual([priceOpts.minZoom, priceOpts.maxZoom], [10, 12]);
+      assert.deepStrictEqual([coverageOpts.minZoom, coverageOpts.maxZoom], [10, 12]);
     });
   });
 

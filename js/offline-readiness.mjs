@@ -16,7 +16,11 @@
  *   • readTripData()        — how many routes / saved places are local-first.
  *   • estimateArea(bbox)    — tiles + bytes for the trip's map area, priced
  *                             with the same average tile size the download CTA
- *                             uses (OfflineMapAction.AVG_TILE_BYTES).
+ *                             uses (OfflineMapAction.AVG_TILE_BYTES) and the
+ *                             zoom window that FITS the area
+ *                             (`fitZoomWindow`, shared with the coverage read
+ *                             and the download itself).
+ *   • fitZoomWindow(bbox)   — which zoom levels this area needs ("zoom to fit").
  *   • readMapArea(bbox)     — the REAL service-worker tile coverage.
  *   • verdict({...})        — ready / partial / not-ready + exactly what is
  *                             missing, so one seam paints every surface.
@@ -49,6 +53,131 @@ export const FALLBACK_TILE_BYTES = 18 * 1024;
 /** Area download beyond this is refused by the warm path, so the card reports
  *  it as "too large" instead of offering an action that will bounce. */
 export const AREA_TOO_LARGE_BYTES = 200 * 1024 * 1024;
+
+/* ── The area's zoom window: "zoom to fit" ──────────────────────────────
+ *
+ * WHY this exists (user report): a trip area was priced at the FIXED 12–16
+ * window no matter how large it was, so a 160 km Madrid → Ciudad Real trip
+ * asked for ~96,000 tiles (~1.7 GB) and the manual-trip area came back "Area
+ * too large — zoom in or reduce distance" — a dead end the user could do
+ * nothing about, because the area IS the trip they are planning. The window is
+ * now derived from the AREA.
+ *
+ * The rule, in two parts:
+ *   1. the whole area must fit on one small map screen (3×2 tiles) at the
+ *      window's DEEPEST level — that is the area's fit level, so a long trip
+ *      cannot be priced at street zoom across hundreds of km;
+ *   2. from there the window takes the deepest levels that still fit inside ONE
+ *      warm (the download path's own URL cap), because deeper detail is the
+ *      point of an offline map and the cap is what a download can finish.
+ *
+ * Measured on the app's default OSM basemap: a 7.7 km walk keeps today's 12–16
+ * byte for byte (~11 MB), a 30 km leg prices 10–14 (~16 MB), a 160 km trip
+ * 7–12 (~11 MB) — instead of 1.7 GB and a download the card refused to offer.
+ *
+ * The split of responsibility matters: this function decides WHICH zoom levels
+ * an area needs (policy, pure, unit-testable in Node), while
+ * `mapLeaflet.countTilesForBbox` remains the authority on what those levels
+ * COST (the tile math, including per-host subdomains). Pricing, probing and
+ * warming must all resolve their window here, or the card and the download
+ * disagree.
+ */
+/** Never price below this — a continental context level. */
+export const FIT_MIN_ZOOM = 6;
+/** The deepest level any area is priced at (the historical window's top). */
+export const FIT_MAX_ZOOM = 16;
+/** One small map screen, in 256px tiles (768×512). */
+export const FIT_SCREEN_TILES_X = 3;
+export const FIT_SCREEN_TILES_Y = 2;
+/** The band is as tall as the fixed window it replaces (12–16 = 5 levels), so
+ *  an area that fits at walk zoom keeps exactly the window it always had. */
+export const FIT_BAND_LEVELS = 4;
+/** The download path's own cap (warmTilesForBbox's default `maxTiles`, in tile
+ *  URLS) with a little headroom, converted to screen tiles for the app's
+ *  default 3-subdomain tile hosts: the deepest window a download can store. */
+export const FIT_WARM_URL_CAP = 1800;
+export const FIT_TILE_HOST_SUBDOMAINS = 3;
+export const FIT_TILE_BUDGET = Math.floor(FIT_WARM_URL_CAP / FIT_TILE_HOST_SUBDOMAINS);
+
+/** Web Mercator lat/lon → tile index at zoom z (the standard slippy-map
+ *  formula). Mirrors the tile seam's own conversion so the fit is measured in
+ *  the same units as the price; subdomains are deliberately NOT counted — a
+ *  screen is a screen whichever host serves it. */
+function _tileXY(lat, lon, z) {
+  const latRad = lat * Math.PI / 180;
+  const n = Math.pow(2, z);
+  const x = Math.floor((lon + 180) / 360 * n);
+  const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+  return { x, y };
+}
+
+/** The tile index window a bbox covers at one zoom, clamped to the world. */
+function _tileSpan(bbox, z) {
+  const n = Math.pow(2, z);
+  const sw = _tileXY(bbox[0], bbox[1], z);
+  const ne = _tileXY(bbox[2], bbox[3], z);
+  const x0 = Math.max(0, Math.min(sw.x, ne.x));
+  const x1 = Math.min(n - 1, Math.max(sw.x, ne.x));
+  const y0 = Math.max(0, Math.min(sw.y, ne.y));
+  const y1 = Math.min(n - 1, Math.max(sw.y, ne.y));
+  return { x: (x1 - x0 + 1), y: (y1 - y0 + 1) };
+}
+
+/** Screen tiles the whole area covers at one zoom (no subdomains) — the unit
+ *  the window policy measures in, exported so its budget is testable. */
+export function tilesAtZoom(bbox, z) {
+  if (!bbox || bbox.length < 4) return 0;
+  const span = _tileSpan(bbox, z);
+  return span.x * span.y;
+}
+
+/**
+ * The zoom window an area is priced, probed and warmed at.
+ *
+ * Explicit `opts.minZoom` / `opts.maxZoom` always win: a caller with its own
+ * contract (a route's persisted `mapCacheZoomMin/Max`) keeps it.
+ *
+ * @param {number[]} bbox — [south, west, north, east]
+ * @param {{minZoom?:number, maxZoom?:number}} [opts]
+ * @returns {{ minZoom:number, maxZoom:number, fitZoom:number }}
+ */
+export function fitZoomWindow(bbox, opts) {
+  opts = opts || {};
+  const fallback = { minZoom: 12, maxZoom: 16, fitZoom: 13 };
+  const hasMin = typeof opts.minZoom === 'number' && isFinite(opts.minZoom);
+  const hasMax = typeof opts.maxZoom === 'number' && isFinite(opts.maxZoom);
+  if (hasMin || hasMax) {
+    const minZoom = hasMin ? Math.round(opts.minZoom) : 12;
+    const maxZoom = hasMax ? Math.round(opts.maxZoom) : 16;
+    return { minZoom: Math.min(minZoom, maxZoom), maxZoom: Math.max(minZoom, maxZoom), fitZoom: minZoom };
+  }
+  if (!bbox || bbox.length < 4) return fallback;
+  const s = Number(bbox[0]), w = Number(bbox[1]), n = Number(bbox[2]), e = Number(bbox[3]);
+  if (!isFinite(s) || !isFinite(w) || !isFinite(n) || !isFinite(e)) return fallback;
+  const box = [s, w, n, e];
+  let fit = FIT_MIN_ZOOM;
+  for (let z = FIT_MAX_ZOOM; z >= FIT_MIN_ZOOM; z--) {
+    const span = _tileSpan(box, z);
+    if (span.x <= FIT_SCREEN_TILES_X && span.y <= FIT_SCREEN_TILES_Y) { fit = z; break; }
+  }
+  // Deepen while the WHOLE window still fits in one warm, always keeping the
+  // fit level itself (the deepest zoom where the whole trip is on screen) and
+  // at least one level of detail above it. The area's own fit level is also the
+  // shallowest level the window may include: below it every tile is one the fit
+  // level already covers.
+  let maxZoom = fit;
+  let tiles = tilesAtZoom(box, fit);
+  while (maxZoom < FIT_MAX_ZOOM) {
+    const add = tilesAtZoom(box, maxZoom + 1);
+    // One level of detail above the fit level is always kept; anything deeper
+    // has to fit the warm budget with the rest of the window.
+    if (maxZoom > fit && tiles + add > FIT_TILE_BUDGET) break;
+    maxZoom += 1;
+    tiles += add;
+  }
+  const minZoom = Math.max(FIT_MIN_ZOOM, Math.min(fit, maxZoom - FIT_BAND_LEVELS));
+  return { minZoom: minZoom, maxZoom: maxZoom, fitZoom: fit };
+}
 
 /** Keys the counts read. `td_poi_places` is PoiStore's own cache key. */
 export const ROUTES_KEY = 'td_saved_routes';
@@ -163,10 +292,11 @@ export function estimateArea(bbox, opts) {
   if (!bbox || !w || !w.mapLeaflet || typeof w.mapLeaflet.countTilesForBbox !== 'function') return empty;
   let tiles = 0;
   try {
+    const win = fitZoomWindow(bbox, opts);
     tiles = w.mapLeaflet.countTilesForBbox(bbox, {
       tileId: opts.tileId || 'osm',
-      minZoom: opts.minZoom != null ? opts.minZoom : 12,
-      maxZoom: opts.maxZoom != null ? opts.maxZoom : 16
+      minZoom: win.minZoom,
+      maxZoom: win.maxZoom
     }) || 0;
   } catch (_) { return empty; }
   const bytes = tiles * avgTileBytes();
@@ -186,10 +316,11 @@ export function readMapArea(bbox, opts) {
   if (!w || !w.mapLeaflet || typeof w.mapLeaflet.checkCacheCoverage !== 'function') {
     return Promise.resolve(Object.assign({ state: 'unknown' }, est));
   }
+  const win = fitZoomWindow(bbox, opts);
   return Promise.resolve(w.mapLeaflet.checkCacheCoverage(bbox, {
     tileId: opts.tileId || 'osm',
-    minZoom: opts.minZoom != null ? opts.minZoom : 12,
-    maxZoom: opts.maxZoom != null ? opts.maxZoom : 16
+    minZoom: win.minZoom,
+    maxZoom: win.maxZoom
   })).then(function (cov) {
     const raw = (cov && cov.state) || 'missing';
     // The coverage seam says cached/partial/missing; the card says ready/partial/

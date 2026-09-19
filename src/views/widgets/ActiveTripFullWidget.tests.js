@@ -1961,6 +1961,31 @@ async function runTests() {
       'Open Full Journal CTA still present in the card');
     t.assert(html.indexOf('atf-notes-host') > html.indexOf('Quick Log'),
       'quick-log card renders ABOVE the My Notes host');
+
+    // User request: "separate a bit the journal completion parts from the
+    // moments so it is clear to the user that there are 2 things" — the card
+    // now states each subject in its OWN labelled group, and the way into the
+    // journal belongs to the journal group instead of trailing the moments.
+    const quickLogAt = html.indexOf('Quick Log');
+    const journalGroupAt = html.indexOf('atf-ql-group', quickLogAt);
+    const momentsLabelAt = html.indexOf('atf-ql-glabel">Moments', quickLogAt);
+    const openJournalAt = html.indexOf('atf-ql-open-journal', quickLogAt);
+    t.assert((html.match(/atf-ql-glabel/g) || []).length === 2
+      && journalGroupAt !== -1 && momentsLabelAt > journalGroupAt,
+      'the card carries TWO labelled groups (journal progress, then moments)');
+    t.assert(openJournalAt > journalGroupAt && openJournalAt < momentsLabelAt,
+      'the journal CTA sits WITH the journal group — not down among the moments');
+    t.assert(journalGroupAt < html.indexOf('atf-ql-input', quickLogAt),
+      'the moments list + its add-row are inside the SECOND group');
+
+    // No duplicated completion copy: the head states no figure of its own and
+    // the fraction appears exactly once (inside the ring).
+    const headSlice = html.slice(quickLogAt, journalGroupAt);
+    t.assert(!/\d+\s*\/\s*\d+/.test(headSlice) && headSlice.indexOf('sections') === -1,
+      'the card head states no completion figure of its own: ' + headSlice.slice(0, 120));
+    t.assert((html.match(/>1\/8</g) || []).length === 1,
+      'the completion fraction is stated exactly once (the ring), got '
+        + (html.match(/>\d+\/\d+</g) || []).length + ' occurrence(s)');
   });
 
   await tester.group('live conditions card: sun chips + hourly trip-window strip + notes host on ACTIVE trips', (t) => {

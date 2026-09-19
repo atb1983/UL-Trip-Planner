@@ -25,6 +25,14 @@
  *   - TD_TEST_CONCURRENCY=<n> forwards `--test-concurrency=<n>` to the
  *     runner (isolation cap for port/state-sensitive suites). When
  *     unset, node's default scheduling applies.
+ *   - TD_TEST_HEAP_MB=<n> (default 4096) raises the V8 old-space ceiling for
+ *     the runner AND every test process it spawns, via NODE_OPTIONS. A file's
+ *     heap need is its own harness's, not a leak signal: the big view suites
+ *     build a fresh mock canvas + vm sandbox per group and accumulate past
+ *     Node's default ~2 GB ceiling (8 GB box) around group 100 of ~130, which
+ *     crashed the whole file as OOM instead of reporting its assertions. This
+ *     only raises a CEILING — no check is skipped, weakened or reordered, and
+ *     an existing NODE_OPTIONS in the environment is preserved.
  */
 
 import { readdirSync } from 'node:fs';
@@ -75,7 +83,17 @@ args.push(...files);
 
 console.error(`[run-all-tests] discovered ${files.length} test files -> node --test`);
 
-const result = spawnSync(process.execPath, args, { stdio: 'inherit' });
+// Heap headroom for the large view suites (see the header contract). The
+// ceiling is inherited by node --test's per-file processes through
+// NODE_OPTIONS, so a file that legitimately needs more than the default can
+// still report its own assertions.
+const heapMb = Number.parseInt(process.env.TD_TEST_HEAP_MB ?? '', 10);
+const heapFlag = `--max-old-space-size=${Number.isInteger(heapMb) && heapMb > 0 ? heapMb : 4096}`;
+const env = Object.assign({}, process.env, {
+  NODE_OPTIONS: [process.env.NODE_OPTIONS, heapFlag].filter(Boolean).join(' '),
+});
+
+const result = spawnSync(process.execPath, args, { stdio: 'inherit', env });
 if (result.error) {
   console.error(`[run-all-tests] failed to spawn node --test: ${result.error.message}`);
   process.exit(1);

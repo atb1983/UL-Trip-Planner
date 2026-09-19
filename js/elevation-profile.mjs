@@ -99,33 +99,58 @@
   // ── Stops ON the profile (user request: identify the stop at an
   //    elevation point) ──────────────────────────────────────────────────
   // The chart's x-axis spreads the route's distance UNIFORMLY over the
-  // profile points (see computeSegments), so a stop's position is a fraction:
-  // geometryIndex / (coords - 1). Two ways to resolve that index, in order:
-  //   1. the router's own `properties.way_points` (geometry indices aligned
-  //      with the routing stops) — the SAME rule MapPanel's details page uses,
-  //      so the map and the profile cannot disagree about where a stop sits;
-  //   2. nearest-vertex projection of the stop onto the geometry (longitude
-  //      scaled by cos(lat) so the metric isn't stretched by latitude).
-  // An imported route has no ORS geometry: its profile is built from the
-  // WAYPOINTS' own elevations, so a stop is located by its own profile sample
-  // (`pts[i].dist === waypoint index`) — the point the chart already draws for
-  // it. A stop that cannot be located is DROPPED, never placed by guesswork.
+  // profile points (see computeSegments), so a stop's position is a fraction
+  // of the profile's own samples.
+  //
+  // WHICH stop sits where is NOT decided here. `RouteUiHelpers.
+  // routeStopPositions` (js/route-ui-helpers.mjs) is the ONE resolver — the
+  // same call the Map panel's details page and the designer's mini-map make —
+  // and this function only converts its answer into a chart fraction: the
+  // vertex the map pins the stop to (`geoIndex`) becomes the profile sample
+  // carrying that ordinal.
+  //
+  // The KEY is chosen to match the profile's OWN ordinal space, because a
+  // lookup in the wrong space marks an unrelated sample — and that is the one
+  // way the chart could still disagree with the map after both read the same
+  // resolver. `extractPoints` has two sources and its samples are keyed by the
+  // one it used:
+  //   · geometry z-values → `pts[i].dist` is the GEOMETRY coordinate index, so
+  //     only `geoIndex` may key a mark. A stop the resolver could not snap (it
+  //     sits at its own coordinate on the map, off the line) is DROPPED: the
+  //     chart has no vertex to put it on, and its waypoint ordinal names a
+  //     different sample entirely;
+  //   · no geometry z-values (an imported GPX/KML track) → `pts[i].dist` is the
+  //     WAYPOINT index, so the stop's own `index` keys the mark. A `geoIndex`
+  //     here is a geometry ordinal the chart's axis cannot express, so it is
+  //     ignored rather than approximated.
+  // A stop with no sample in the right space is DROPPED, never guessed — and
+  // with no shared resolver loaded there are no marks at all, rather than a
+  // private second implementation of the projection rule.
 
-  /** Nearest geometry vertex to a coordinate, or -1. Longitude is scaled by
-   *  cos(lat) so east-west degrees are comparable to north-south ones. */
-  function nearestVertexIndex(coords, lat, lon) {
-    if (!coords || !coords.length) return -1;
-    var scale = Math.cos((lat * Math.PI) / 180);
-    var best = -1, bestD = Infinity;
-    for (var i = 0; i < coords.length; i++) {
-      var c = coords[i];
-      if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
-      var dLat = c[1] - lat;
-      var dLon = (c[0] - lon) * scale;
-      var d = dLat * dLat + dLon * dLon;
-      if (d < bestD) { bestD = d; best = i; }
+  /** Profile-sample ordinal → its position in `pts` (the chart's own space).
+   *  `extractPoints` stamps each sample with the geometry index it came from
+   *  (`dist`), or the waypoint index for a route with no per-point elevations. */
+  function _sampleIndexByOrdinal(pts) {
+    var map = {};
+    for (var p = 0; p < pts.length; p++) {
+      var d = pts[p] && pts[p].dist;
+      if (typeof d === 'number' && map[d] === undefined) map[d] = p;
     }
-    return best;
+    return map;
+  }
+
+  /** Did `extractPoints` key this profile by GEOMETRY coordinate index?
+   *  It does exactly when the route's geometry carries at least one numeric
+   *  z-value — the same condition `extractPoints` branches on, kept beside it
+   *  so the extraction and the placement can never pick different spaces. */
+  function _profileFromGeometry(route) {
+    var coords = route && route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    if (!Array.isArray(coords)) return false;
+    for (var i = 0; i < coords.length; i++) {
+      if (coords[i] && typeof coords[i][2] === 'number') return true;
+    }
+    return false;
   }
 
   /**
@@ -141,42 +166,37 @@
    */
   function stopsAlongRoute(route, pts, totalKm) {
     if (!route || !pts || pts.length < 2) return [];
+    // The ONE stop-position resolver (js/route-ui-helpers.mjs). No resolver,
+    // no marks: a second private copy of "where does this stop sit" is exactly
+    // how the chart and the map end up marking different vertices.
+    var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (!RU || typeof RU.routeStopPositions !== 'function') return [];
     var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
-    var coords = (route.routeFeature && route.routeFeature.geometry
-      && route.routeFeature.geometry.coordinates) || null;
-    var hasGeo = Array.isArray(coords) && coords.length >= 2;
+    var placed = RU.routeStopPositions(route, wps) || [];
+    if (!placed.length) return [];
     var kmTotal = Number(totalKm);
     if (!isFinite(kmTotal) || kmTotal <= 0) kmTotal = 0;
-    // The router's own stop indices, when they line up with the located stops.
-    var wayPoints = (route.routeFeature && route.routeFeature.properties
-      && route.routeFeature.properties.way_points) || null;
-    var located = [];
-    for (var i = 0; i < wps.length; i++) {
-      var w = wps[i];
-      if (w && typeof w.lat === 'number' && typeof w.lon === 'number'
-          && isFinite(w.lat) && isFinite(w.lon)) located.push({ wp: w, wpIdx: i });
-    }
-    if (!located.length) return [];
-    var routerIdx = (hasGeo && Array.isArray(wayPoints) && wayPoints.length === located.length)
-      ? wayPoints : null;
+    var byOrdinal = _sampleIndexByOrdinal(pts);
+    // Which ordinal space the marks live in (see the note above).
+    var geoKeyed = _profileFromGeometry(route);
 
     var out = [];
-    for (var s = 0; s < located.length; s++) {
-      var frac = null;
-      if (hasGeo) {
-        var cIdx = routerIdx ? routerIdx[s] : nearestVertexIndex(coords, located[s].wp.lat, located[s].wp.lon);
-        if (typeof cIdx === 'number' && cIdx >= 0 && cIdx < coords.length) {
-          frac = coords.length > 1 ? (cIdx / (coords.length - 1)) : 0;
-        }
+    for (var s = 0; s < placed.length; s++) {
+      var stop = placed[s];
+      var sample;
+      if (geoKeyed) {
+        // Geometry-keyed profile: the vertex the MAP pins it to, or no mark.
+        if (typeof stop.geoIndex !== 'number' || stop.geoIndex < 0) continue;
+        sample = byOrdinal[stop.geoIndex];
       } else {
-        for (var p = 0; p < pts.length; p++) {
-          if (pts[p] && pts[p].dist === located[s].wpIdx) { frac = p / (pts.length - 1); break; }
-        }
+        // Waypoint-keyed profile (an imported track): the stop's own ordinal.
+        sample = byOrdinal[stop.index];
       }
-      if (frac == null) continue;
+      if (sample === undefined || sample === null) continue;
+      var frac = pts.length > 1 ? (sample / (pts.length - 1)) : 0;
       var idx = Math.max(0, Math.min(pts.length - 1, Math.round(frac * (pts.length - 1))));
       out.push({
-        name: (located[s].wp.name && String(located[s].wp.name)) || 'Stop ' + (s + 1),
+        name: (stop.name && String(stop.name).trim()) || 'Stop ' + (s + 1),
         frac: frac,
         idx: idx,
         km: kmTotal > 0 ? frac * kmTotal : null,
@@ -544,7 +564,9 @@
     // Stops placed on the profile (identify the stop at an elevation point)
     stopsAlongRoute: stopsAlongRoute,
     nearestStop: nearestStop,
-    nearestVertexIndex: nearestVertexIndex,
+    // (No nearest-vertex helper here: which vertex a stop sits on is
+    // RouteUiHelpers.routeStopPositions' answer, shared with the map pins. A
+    // private projection copy is how the two surfaces drift apart.)
     // PR-TF.1 scrubber surface
     computeSegments: computeSegments,
     remainingGainLoss: remainingGainLoss,

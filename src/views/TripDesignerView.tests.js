@@ -1529,6 +1529,68 @@ async function runTests() {
       'a non-overnight plan sends no shape');
   });
 
+  // User report: an overnight plan reopened for editing came back as a
+  // same-day trip — the Conditions range read 07:46 → 19:47 (sunset − 30, i.e.
+  // the DAY branch) while the saved plan was a night out. Root cause: every
+  // restore path called `tdSetDuration(days)` with NO source, so the shape was
+  // wiped and the length-based ladder re-read the fractional length.
+  await tester.group('overnight restore: the shape survives every draft round-trip', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // (a) The shape resolver reads both spellings and ignores neither-value
+    //     legacy drafts.
+    t.assert(sb.sandbox.tdDraftDurationSource({ durationSource: 'overnight' }) === 'overnight',
+      'durationSource="overnight" resolves');
+    t.assert(sb.sandbox.tdDraftDurationSource({ tripType: 'overnight' }) === 'overnight',
+      'the app-wide tripType alias resolves on its own');
+    t.assert(sb.sandbox.tdDraftDurationSource({ durationDays: 1 }) === '',
+      'a legacy draft with no shape key stays a length plan');
+    t.assert(sb.sandbox.tdDraftDurationSource(null) === '', 'a null draft is safe');
+
+    // (b) Restoring an overnight plan re-measures the stored fraction from the
+    //     RESTORED start (a stale saved fraction must not survive), and a
+    //     legacy length is passed through untouched.
+    st.startDate = FUTURE_START;
+    const applied = sb.sandbox.tdRestoreDuration(sb.canvas, { durationSource: 'overnight' }, 0.4);
+    t.assert(st.durationSource === 'overnight',
+      'tdRestoreDuration sets the shape (got ' + st.durationSource + ')');
+    t.assert(Math.abs(applied - sb.sandbox.tdOvernightDays(st)) < 0.001 && applied !== 0.4,
+      'the overnight length is re-measured from the restored start (got ' + applied + ')');
+    const legacyLen = sb.sandbox.tdRestoreDuration(sb.canvas, { durationDays: 2 }, 2);
+    t.assert(legacyLen === 2 && st.durationSource === '',
+      'a legacy draft keeps its length and clears the shape (got ' + legacyLen + '/' + st.durationSource + ')');
+
+    // (c) The production edit round-trip (deploy → reopen) restores the shape
+    //     and the 🌙 chip, not just the number.
+    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Lone Pine, CA', activity: 'hike', crew: 'solo',
+      startDate: FUTURE_START, durationDays: 0.4,
+      durationSource: 'overnight', tripType: 'overnight',
+    }));
+    sb.sandbox.tdHydrateEditDraft(sb.canvas);
+    t.assert(st.durationSource === 'overnight',
+      'tdHydrateEditDraft restores the shape (got ' + st.durationSource + ')');
+    sb.sandbox.tdSyncWhenChips(sb.canvas);
+    const pressed = sb.canvas.querySelectorAll('.td-when-chip[data-duration-days]')
+      .filter((n) => n.getAttribute('aria-pressed') === 'true')
+      .map((n) => n.getAttribute('data-duration-days'));
+    t.assert(pressed.length === 1 && pressed[0] === 'overnight',
+      'the 🌙 chip reads pressed after the round-trip (got ' + pressed.join(',') + ')');
+    t.assert(Math.abs(st.durationDays - sb.sandbox.tdOvernightDays(st)) < 0.001,
+      'the restored length measures the restored start → sunrise window (got ' + st.durationDays + ')');
+
+    // (d) No restore path may call the bare setter with a saved length again:
+    //     a bare call is what erased the shape.
+    const draftSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'draft.mjs'), 'utf8');
+    t.assert(!/tdSetDuration\(canvasEl, (st|draft)\.durationDays\)/.test(draftSrc),
+      'no restore path calls tdSetDuration with a saved length and no source');
+  });
+
   // Group 8 — Mount does NOT flip the shell mode (mode is flipped by
   // the button handler BEFORE mount fires; the mount function is pure).
   await tester.group('globalMountTripDesignerView does not flip shellMode (p2.10-fix v3)', (t) => {
@@ -2722,6 +2784,116 @@ async function runTests() {
     const when2 = sb2.canvas.querySelector('#td-sec-when');
     t.assert(when2 && when2.classList.contains('collapsed'),
       'relax chip: When stays collapsed (smart start date filled)');
+  });
+
+  // Preset trips carry a REAL effort grade (user report: the hero's ⚡ badge
+  // rendered an EMPTY chip on a preset-built trip — a chip spanning nothing).
+  // A quick preset carries no grade, so its fill (the SUGGESTED chip handler
+  // — the main presets row only carries Custom) left state.intensity at its
+  // blank mount value; the handoff stored '' and the ⚡ badge stayed empty while
+  // the picker (what.mjs), the Conditions summary (renderers.mjs) and the
+  // Active Trip's heat/cold + hydration ladders all grade the trip from its
+  // activity. The deployed hero badge reads draft.intensity RAW, so the
+  // stored value must agree.
+  await tester.group('preset trips store the canonical intensity (hero ⚡ badge never blank)', async (t) => {
+    const i18n = minimalI18nDict();
+
+    // Each pick needs its OWN mount: the first one collapses the presets
+    // banner, and a collapsed banner deliberately refuses further picks.
+    const boot = async () => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      runDesigner(sb);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      const st = sb.sandbox.window.__tripDesignerState;
+      await new Promise(function (r) { setTimeout(r, 10); });
+      const pick = (id) => {
+        const container = sb.canvas.querySelector('#td-suggested-presets');
+        const chip = ((container && container._children) || []).filter(function (c) {
+          return c.getAttribute && c.getAttribute('data-suggested') === id;
+        })[0];
+        t.assert(chip !== undefined, 'suggestion chip rendered: ' + id);
+        if (chip) (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      };
+      const deploy = async () => {
+        const btn = sb.canvas.querySelector('#td-btn-deploy-sticky');
+        t.assert(btn && (btn._clickHandlers.click || []).length > 0,
+          'CREATE TRIP is wired to a click handler');
+        (btn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+        await new Promise(function (r) { setTimeout(r, 10); });
+        const raw = sb.win.localStorage.getItem('td_shell_designer_draft');
+        return raw ? JSON.parse(raw) : null;
+      };
+      return { sb: sb, st: st, pick: pick, deploy: deploy };
+    };
+
+    // (a) A suggested quick-preset pick fills the grade the canonical mapping
+    //     gives its activity — never undefined / ''.
+    const bootHike = await boot();
+    bootHike.pick('challenge');
+    t.assert(bootHike.st.activity === 'hike' && bootHike.st.intensity === 'mod',
+      'suggestion challenge → hike/mod (got ' + bootHike.st.activity + '/'
+      + JSON.stringify(bootHike.st.intensity) + ')');
+    t.assert(bootHike.st.intensity === bootHike.sb.sandbox.tdIntensityFor(bootHike.st),
+      'the stored grade IS the canonical one');
+
+    const bootWalk = await boot();
+    bootWalk.pick('relax');
+    t.assert(bootWalk.st.activity === 'walk' && bootWalk.st.intensity === 'low',
+      'suggestion relax → walk/low (got ' + bootWalk.st.activity + '/'
+      + JSON.stringify(bootWalk.st.intensity) + ')');
+
+    // (b) CREATE TRIP hands that grade to the Active Trip — an empty spelling
+    //     is a permanently blank ⚡ chip, since the deployed hero reads the
+    //     raw field.
+    bootHike.st.origin = 'Lone Pine, CA';
+    bootHike.sb.sandbox.tdRefreshCompletion(bootHike.sb.canvas, bootHike.st);
+    const draftA = await bootHike.deploy();
+    t.assert(draftA && draftA.activity === 'hike' && draftA.intensity === 'mod',
+      'a preset trip deploys the canonical grade (got activity '
+      + JSON.stringify(draftA && draftA.activity) + ' / intensity '
+      + JSON.stringify(draftA && draftA.intensity) + ')');
+
+    // (c) The same hole reached from a NON-preset path: a blank intensity is
+    //     normalized at deploy instead of riding into the handoff as ''.
+    const sbB = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbB);
+    sbB.sandbox.window.globalMountTripDesignerView(sbB.canvas);
+    const stB = sbB.sandbox.window.__tripDesignerState;
+    stB.origin = 'Lone Pine, CA';
+    stB.activity = 'walk';
+    stB.intensity = '';
+    stB.crew = 'solo';
+    stB.startDate = FUTURE_START;
+    stB.durationDays = 1;
+    stB.forecastSource = 'live';
+    const deployB = sbB.canvas.querySelector('#td-btn-deploy-sticky');
+    (deployB._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const rawB = sbB.win.localStorage.getItem('td_shell_designer_draft');
+    const draftB = rawB ? JSON.parse(rawB) : null;
+    t.assert(draftB && draftB.intensity === 'low',
+      'a blank intensity deploys as the canonical grade for a walk (got '
+      + JSON.stringify(draftB && draftB.intensity) + ')');
+
+    // (d) An EXPLICIT grade is never overwritten by the mapping.
+    const sbC = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbC);
+    sbC.sandbox.window.globalMountTripDesignerView(sbC.canvas);
+    const stC = sbC.sandbox.window.__tripDesignerState;
+    stC.origin = 'Lone Pine, CA';
+    stC.activity = 'walk';
+    stC.intensity = 'high';
+    stC.crew = 'solo';
+    stC.startDate = FUTURE_START;
+    stC.durationDays = 1;
+    stC.forecastSource = 'live';
+    const deployC = sbC.canvas.querySelector('#td-btn-deploy-sticky');
+    (deployC._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const rawC = sbC.win.localStorage.getItem('td_shell_designer_draft');
+    const draftC = rawC ? JSON.parse(rawC) : null;
+    t.assert(draftC && draftC.intensity === 'high',
+      'an explicit intensity rides through unchanged (got ' + JSON.stringify(draftC && draftC.intensity) + ')');
   });
 
   // Group 23a2b — Quick presets are ACTIVITY-AWARE (user request): with the
@@ -5568,6 +5740,123 @@ async function runTests() {
       'fallback toast shows the clean time (got ' + (toasts[2] && toasts[2].msg) + ')');
   });
 
+  // Group 15b2b — ONE trip-end rule (user report: "overnight is not working
+  // as expected. overnight should see when is the start date and then the user
+  // will stay that night and return early in the morning (based on the
+  // recommended return)"). An overnight plan ends at the NEXT day's sunrise;
+  // the When pill, the Conditions trip range, the recommended-return pill and
+  // the dialog's "Your return" all read `tdTripEndDate`, so the four surfaces
+  // that state the same window cannot drift (they each carried a private copy
+  // of this maths — the range derived it from `start + durationDays`, i.e. the
+  // 2-dp distance to sunrise, and the duration-based recommended return could
+  // land BEFORE the trip started).
+  await tester.group('trip end: one rule for the pill, the trip range and the return pill', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const pad = (n) => String(n).padStart(2, '0');
+    const clockOf = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
+    const iso = (d) => sb.sandbox.tdFormatDateToISO(d);
+    const refresh = () => {
+      if (typeof sb.sandbox.tdRefreshRangePillLabel === 'function') sb.sandbox.tdRefreshRangePillLabel(sb.canvas);
+      sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    };
+    // The pill renders with innerHTML (nested spans), so the sandbox reads it
+    // from the canvas markup from its own fingerprint onward — same approach
+    // the duration-chip group uses.
+    const pillText = () => String(sb.canvas._innerHTML || '')
+      .substring(String(sb.canvas._innerHTML || '').indexOf('td-range-val'));
+    const bindText = (name) => {
+      const el = sb.canvas.querySelector('[data-bind="' + name + '"]');
+      return el ? String(el.textContent || '') : null;
+    };
+
+    // ── The rule itself, across every shape ──────────────────────────
+    const start = new Date(Date.now() + 7 * 86400000);
+    start.setHours(18, 30, 0, 0);
+    const startIso = iso(start);
+    const nextDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+    const sunrise = sb.sandbox.tdComputeSunTimes(nextDay).sunrise;
+    const sunriseAt = new Date(nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate(),
+      Math.floor(sunrise / 60), Math.round(sunrise % 60));
+    const overnightDays = Math.round(((sunriseAt.getTime() - start.getTime()) / 86400000) * 100) / 100;
+
+    st.startDate = startIso;
+    st.durationSource = 'overnight';
+    st.durationDays = overnightDays;
+    const end = sb.sandbox.tdTripEndDate(st);
+    t.assert(!!end && end.getDate() === nextDay.getDate() && end.getMonth() === nextDay.getMonth(),
+      'the overnight end lands on the NEXT calendar day (got ' + (end && end.toString()) + ')');
+    t.assert(!!end && clockOf(end) === clockOf(sunriseAt),
+      'scheduled at the next day\u2019s sunrise (got ' + (end && clockOf(end)) + ')');
+    t.assert(!!end && end.getTime() > Date.parse(startIso),
+      'never before the trip starts');
+
+    // A quick plan still ends at start + its hours; a day trip at its own
+    // evening; a 2-day trip on its own last day — unchanged by the rule.
+    st.durationSource = '';
+    st.durationDays = 0.1;
+    const quick = sb.sandbox.tdTripEndDate(st);
+    t.assert(!!quick && Math.abs(quick.getTime() - (Date.parse(startIso) + 0.1 * 86400000)) < 60000,
+      'a sub-day plan still ends at start + its hours');
+    st.durationDays = 1;
+    const dayTrip = sb.sandbox.tdTripEndDate(st);
+    const sunStart = sb.sandbox.tdComputeSunTimes(start);
+    t.assert(!!dayTrip && dayTrip.getDate() === start.getDate()
+      && Math.abs((dayTrip.getHours() * 60 + dayTrip.getMinutes()) - (sunStart.sunset - 30)) <= 1,
+      'a day trip still ends on its OWN day, half an hour inside daylight');
+    st.durationDays = 2;
+    const twoDay = sb.sandbox.tdTripEndDate(st);
+    t.assert(!!twoDay && twoDay.getDate() === nextDay.getDate()
+      && Math.abs((twoDay.getHours() * 60 + twoDay.getMinutes()) - (sunStart.sunset - 30)) <= 1,
+      'a 2-day trip still ends on its own last day');
+    t.assert(sb.sandbox.tdTripEndDate({}) === null && sb.sandbox.tdTripEndDate(null) === null,
+      'an unsized plan reports no end instead of inventing one');
+
+    // ── The three surfaces agree for an overnight plan ───────────────
+    st.startDate = startIso;
+    st.durationSource = 'overnight';
+    st.durationDays = overnightDays;
+    refresh();
+    const sunriseClock = clockOf(sunriseAt);
+    const pill = pillText();
+    t.assert(pill.indexOf(sunriseClock) !== -1,
+      'the When pill states the morning return (got "' + pill + '")');
+    t.assert(bindText('env-range-end-time') === sunriseClock,
+      'the Conditions trip range states the same clock (got '
+      + bindText('env-range-end-time') + ' vs ' + sunriseClock + ')');
+    t.assert(bindText('env-range-start-time') === '18:30'
+      && bindText('env-range-end-day') !== bindText('env-range-start-day'),
+      'the range still starts at the chosen clock and crosses into the next day (got '
+      + bindText('env-range-start-day') + ' ' + bindText('env-range-start-time') + ' \u2192 '
+      + bindText('env-range-end-day') + ')');
+    const arriveVal = bindText('env-best-arrive');
+    t.assert(!!arriveVal && arriveVal.indexOf(sunriseClock) !== -1,
+      'the recommended return states the morning return, not a duration-derived one (got '
+      + arriveVal + ')');
+    const arrivePill = sb.canvas.querySelector('#td-env-pill-arrive');
+    t.assert(arrivePill && arrivePill._applyIso
+      && Date.parse(arrivePill._applyIso) > Date.parse(startIso),
+      'the recommended return it offers is after the trip starts (got '
+      + (arrivePill && arrivePill._applyIso) + ')');
+    t.assert(sb.sandbox.tdCurrentReturnLabel(st).indexOf(sunriseClock) !== -1,
+      'the dialog\u2019s "Your return" reads the same end (got '
+      + sb.sandbox.tdCurrentReturnLabel(st) + ')');
+
+    // Control: a 2-day plan keeps its last-day return on all three.
+    st.durationSource = '';
+    st.durationDays = 2;
+    refresh();
+    const endOfLastDay = sunStart.sunset - 30;
+    const lastDayAt = new Date(nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate(),
+      Math.floor(endOfLastDay / 60), endOfLastDay % 60);
+    t.assert(bindText('env-range-end-time') === clockOf(lastDayAt),
+      'a 2-day plan\u2019s range end is its last day\u2019s evening, unchanged (got '
+      + bindText('env-range-end-time') + ' vs ' + clockOf(lastDayAt) + ')');
+  });
+
   // Group 15b3 — Quick Risks chips: each derived advisory renders as a
   // colored chunk box (icon roundel + label + severity tag), grouped into
   // the section list (user request: "less detail, more visual — combine
@@ -8026,6 +8315,56 @@ async function runTests() {
     t.assert(st.distance === 42,
       'clear: a distance the user set after loading the route is kept (got ' + st.distance + ')');
     t.assert(st.activity === '', 'clear: the untouched activity still restores (got ' + st.activity + ')');
+  });
+
+  // Group 23b3b — The applied-route detail row states each fact ONCE (user
+  // report: "we are repeating data"). Two duplications are gone:
+  //   · the stop count (waypoints − 2) counted the same waypoint list as the
+  //     counter beside it, so a tagged route read "2 stops 4 waypoints";
+  //   · the per-type breakdown restated the total when nothing was tagged
+  //     ("2 waypoints · 📍2");
+  // and the cache state is stated by exactly one control in the row: the
+  // shared offline control when it is visible, else the status chips.
+  await tester.group('applied route: the detail row states each fact once', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const rd = (sel) => sb.canvas.querySelector(sel);
+    const txt = (sel) => String((rd(sel) || {}).textContent || '');
+    const untyped = {
+      id: 'r-untyped', name: 'Two Pins', activity: 'hiking', distance: 7.7, duration: 5580,
+      waypoints: [{ name: 'Start', lat: 38.98, lon: -3.92 }, { name: 'Camp', lat: 39.05, lon: -3.99 }]
+    };
+    sb.sandbox.tdApplyRoute(sb.canvas, untyped);
+    t.assert(rd('#td-route-detail-stops') === null,
+      'the row carries no stop counter (the waypoint counter owns the count)');
+    t.assert(txt('#td-route-detail-waypoints') === '2 waypoints',
+      'an all-untyped route states the count ONCE (got "' + txt('#td-route-detail-waypoints') + '")');
+    const title = (rd('#td-route-detail-waypoints') || {}).getAttribute
+      ? rd('#td-route-detail-waypoints').getAttribute('title') : '';
+    t.assert(String(title || '').indexOf('2 waypoints') === 0 && String(title || '').indexOf('📍') !== -1,
+      'the types still travel in the accessible title (got "' + title + '")');
+
+    // A TAGGED route keeps the breakdown — there it carries real information.
+    const tagged = {
+      id: 'r-tagged', name: 'Tagged', activity: 'hiking', distance: 12.4, duration: 5400,
+      waypoints: [
+        { name: 'A', lat: 38.98, lon: -3.92 },
+        { name: 'Spring', lat: 39.0, lon: -3.94, pointType: 'water' },
+        { name: 'B', lat: 39.02, lon: -3.96 },
+        { name: 'C', lat: 39.05, lon: -3.99 }
+      ]
+    };
+    sb.sandbox.tdApplyRoute(sb.canvas, tagged);
+    const taggedTxt = txt('#td-route-detail-waypoints');
+    t.assert(taggedTxt.indexOf('4 waypoints') === 0 && taggedTxt.indexOf('💧1') !== -1,
+      'a tagged route keeps the per-type breakdown (got "' + taggedTxt + '")');
+
+    // The cache half of the rule (chips stand down while the shared
+    // OfflineMapAction control states the state on its own label) is proven in
+    // the SERVED app — `.freebuff/route-detail-dedupe.cjs` — because it turns
+    // on that controller's real `hidden` state, which no DOM stub models.
   });
 
   // Group 23b4 — Demo-data badge on the Conditions Preview (canonical widget
@@ -10616,6 +10955,7 @@ async function runTests() {
     // ── Static: i18n en/es for every new string ────────────────────
     const routeKeys = [
       'designer.where.loadRoute', 'designer.where.loadRouteHint',
+      'designer.where.loadRouteQuiet', 'designer.where.loadRouteAria',
       'designer.where.routeApplied', 'designer.where.routeClear',
       'designer.where.stopsHint', 'designer.where.badge.route',
       'designer.routePicker.title', 'designer.routePicker.backAria',
@@ -10905,14 +11245,16 @@ async function runTests() {
     const stSolo = sb.sandbox.window.__tripDesignerState;
     t.assert(stSolo && stSolo.destination === '' && stSolo.routeId === 'sr-solo',
       'apply: single-waypoint route clears the stale destination (got: ' + (stSolo && stSolo.destination) + ')');
-    // Zero stats hide under the chip — no "· 0 stops" noise, no dangling
+    // Zero stats hide under the chip — no "+ 0 m" noise, no dangling
     // separator (the dot is a sibling ::before, so it hides with its stat).
+    // The row no longer carries a STOP count at all (user report: it counted
+    // the same list as the waypoint counter, with a different number).
     const soloApplied = sb.canvas.querySelector('#td-route-applied');
     t.assert(soloApplied
       && soloApplied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
-      && soloApplied.querySelector('#td-route-detail-stops').hidden === true
+      && soloApplied.querySelector('#td-route-detail-stops') === null
       && soloApplied.querySelector('#td-route-detail-ascent').hidden === true,
-      'apply: zero stops + zero ascent stats are hidden (activity still shown)');
+      'apply: no stop counter, and a zero ascent stat hides (activity still shown)');
     sandbox.tdClearRoute(sb.canvas);
     sandbox.tdApplyRoute(sb.canvas, savedRoute);
 
@@ -10926,12 +11268,12 @@ async function runTests() {
       // F2: route.duration is seconds (5400 → 1h 30m) — never days.
       && applied.querySelector('#td-route-meta').textContent.indexOf('1h 30m') !== -1
       && applied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
-      && applied.querySelector('#td-route-detail-stops').textContent === '2 stops'
+      && applied.querySelector('#td-route-detail-waypoints').textContent.indexOf('4 waypoints') === 0
       // Ascent goes through the SHARED RouteUiHelpers.fmtRouteElev (the module
       // the page loads at boot), which groups thousands — so assert the VALUE,
       // not the ICU grouping style ('1,240 m' vs '1240 m' is the locale's call).
       && /^\+ 1,?240 m$/.test(applied.querySelector('#td-route-detail-ascent').textContent),
-      'apply: applied chip is filled — name · meta (dist · dur) · activity · stops · ascent (no repeated path)');
+      'apply: applied chip is filled — name · meta (dist · dur) · activity · waypoints · ascent (no repeated path)');
     t.assert(details && details.hidden === false
       && details.querySelector('#td-route-details-name') && details.querySelector('#td-route-details-name').textContent === 'Sierra Grand Loop',
       'apply: map card saved-route mode shows the route name');
@@ -11043,8 +11385,9 @@ async function runTests() {
       'online save keeps the scoped getTripDraft copy fresh (offline-app §4.2)');
   });
 
-  await tester.group('TripDesignerView: trip-area cache helpers (offline-map §12)', (t) => {
+  await tester.group('TripDesignerView: trip-area cache helpers (offline-map §12)', async (t) => {
     const i18n = minimalI18nDict();
+    let warmOpts = null;
     const mapLeaflet = {
       bboxForPoints(pts) {
         if (!pts || !pts.length) return null;
@@ -11062,6 +11405,12 @@ async function runTests() {
       // Pricing lives in js/offline-readiness.mjs → countTilesForBbox (documented
       // equal to tilesForBbox().length) × AVG_TILE_BYTES.
       countTilesForBbox() { return 10; },
+      // The warm records the window it was asked for, so the test can prove the
+      // download and the price agree.
+      warmTilesForBbox(bbox, opts) {
+        warmOpts = opts || {};
+        return Promise.resolve({ attempted: 0, skipped: 0, failed: 0, cached: 0, total: 0, verified: 0 });
+      },
     };
     // Attach mapLeaflet via bracket access — a literal `window.mapLeaflet
     // =` write is a new global the repo-wide window-namespace gate blocks
@@ -11069,14 +11418,18 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     // This stub owns the surface for the group: the classic core skips itself
     // (its idempotence guard) and the ESM seams leave an unstamped surface
-    // alone, so the designer reads exactly these two methods.
+    // alone, so the designer reads exactly these methods.
     sb.sandbox.window['mapLeaflet'] = mapLeaflet;
     runDesigner(sb);
+    // The trip's chain resolver is a shell-loaded bridge (index-shell.html);
+    // load the real module so the group exercises the resolver the route
+    // calculation uses, not the partial-bootstrap fallback.
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
     const sandbox = sb.sandbox;
     sandbox.window.globalMountTripDesignerView(sb.canvas);
 
-    // Applied route → bbox from its waypoints (manual route case: origin +
-    // destination coords from state instead).
+    // Applied route → bbox from its waypoints (manual route case: the trip's
+    // own chain from state instead).
     sb.canvas._tdRoute = { waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] };
     const routeBbox = sandbox.tdTripCacheBbox(sb.canvas);
     t.assert(Array.isArray(routeBbox) && routeBbox.length === 4 && routeBbox[0] <= 40 && routeBbox[2] >= 40.1,
@@ -11092,6 +11445,36 @@ async function runTests() {
     t.assert(Array.isArray(manualBbox) && manualBbox.length === 4,
       'tdTripCacheBbox: manual origin/dest/stops → a bbox');
 
+    // The trip's chain comes from the SHARED resolver the route calculation
+    // uses (RouteUiHelpers.orderedTripPoints) — the hand-rolled one read the
+    // destination through `_resolveDestCoords`, a [lat, lon] ARRAY, via
+    // `dest.lat`, so a manual destination never contributed and the area (and
+    // the card beside it) stayed origin-only however the user edited Where.
+    st.origin = 'Madrid'; st.originLat = 40.4168; st.originLon = -3.7038;
+    st.destination = 'Ciudad Real'; st.destinationLat = 38.9863; st.destinationLon = -3.9291;
+    st.destinations = [];
+    const destBbox = sandbox.tdTripCacheBbox(sb.canvas);
+    t.assert(destBbox && destBbox[0] <= 38.9863 && destBbox[2] >= 40.4168,
+      'tdTripCacheBbox: the manual destination is IN the area (got ' + JSON.stringify(destBbox) + ')');
+    // …and it must MOVE when the user changes it (the card's "not updated").
+    st.destinationLat = 41.65; st.destinationLon = -4.72;
+    const movedBbox = sandbox.tdTripCacheBbox(sb.canvas);
+    t.assert(movedBbox && movedBbox[2] >= 41.65 && destBbox[2] < 40.6,
+      'tdTripCacheBbox: editing the destination moves the area (got ' + JSON.stringify(movedBbox) + ')');
+    // A coordinate pair typed into the field (no numeric keys) is a point too —
+    // that is exactly the shape `_resolveDestCoords` returned.
+    st.destinationLat = null; st.destinationLon = null;
+    st.destination = '38.9863, -3.9291';
+    const strBbox = sandbox.tdTripCacheBbox(sb.canvas);
+    t.assert(strBbox && strBbox[0] <= 38.9863,
+      'tdTripCacheBbox: a coordinate-string destination is a point (got ' + JSON.stringify(strBbox) + ')');
+    // …and so is a coordinate-string STOP.
+    st.destination = '';
+    st.destinations = ['39.3901, -3.2106'];
+    const stopBbox = sandbox.tdTripCacheBbox(sb.canvas);
+    t.assert(stopBbox && stopBbox[0] <= 39.3901 && stopBbox[2] >= 40.4168,
+      'tdTripCacheBbox: a coordinate-string stop is a point (got ' + JSON.stringify(stopBbox) + ')');
+
     // Estimate: tile count × AVG_TILE_BYTES. The designer no longer owns a
     // second formula at 15 KB/tile — it delegates to the shared pricing seam,
     // so the readiness card and the notice beside it cannot quote different
@@ -11100,14 +11483,39 @@ async function runTests() {
     t.assert(est.count === 10 && est.kb === 180 && est.tooLarge === false,
       'tdCacheEstimate: delegates to the shared pricing (count × 18 KB) (got ' + JSON.stringify(est) + ')');
 
+    // "Zoom to fit" (user report: a 160 km trip priced at the fixed 12–16
+    // window asked for ~95,000 tiles / ~1.7 GB and came back "Area too large —
+    // zoom in or reduce distance"): the window is derived from the AREA now.
+    const smallWin = sandbox.tdCacheEstimate([38.974, -3.941, 39.005, -3.849]);
+    const longWin = sandbox.tdCacheEstimate([38.772, -3.963, 40.631, -3.670]);
+    t.assert(smallWin.minZoom === 12 && smallWin.maxZoom === 16,
+      'a small trip keeps the historical 12–16 window (got ' + smallWin.minZoom + '-' + smallWin.maxZoom + ')');
+    t.assert(longWin.maxZoom < smallWin.maxZoom && longWin.minZoom >= 6,
+      'a long trip prices at the levels that fit it (got ' + longWin.minZoom + '-' + longWin.maxZoom + ')');
+
     // Manifest round-trip (td_trip_area_cache) through the sandbox storage.
     sandbox.tdAreaCacheWrite({ bbox: [40, -3, 40.1, -3], cachedAt: 1234 });
     const rec = sandbox.tdAreaCacheRead();
     t.assert(rec && rec.cachedAt === 1234, 'area-cache manifest persists (td_trip_area_cache)');
 
+    // The DOWNLOAD warms the window the card priced — never its own fixed
+    // 12–16 (a price the warm doesn't honour is a promise the card can't keep).
+    sb.canvas._tdRoute = { waypoints: [{ lat: 40.4168, lon: -3.7038 }, { lat: 38.9863, lon: -3.9291 }] };
+    const pricedWin = sandbox.tdCacheEstimate(sandbox.tdTripCacheBbox(sb.canvas));
+    await sandbox.tdCacheTripArea(sb.canvas);
+    t.assert(warmOpts && warmOpts.minZoom === pricedWin.minZoom && warmOpts.maxZoom === pricedWin.maxZoom,
+      'tdCacheTripArea warms the priced window (got ' + JSON.stringify(warmOpts && [warmOpts.minZoom, warmOpts.maxZoom])
+        + ' vs ' + JSON.stringify([pricedWin.minZoom, pricedWin.maxZoom]) + ')');
+    t.assert(pricedWin.minZoom !== 12 || pricedWin.maxZoom !== 16,
+      'the 160 km route area is priced below the fixed window (got ' + pricedWin.minZoom + '-' + pricedWin.maxZoom + ')');
+    const warmedRec = sandbox.tdAreaCacheRead();
+    t.assert(warmedRec && warmedRec.zoomMin === pricedWin.minZoom && warmedRec.zoomMax === pricedWin.maxZoom,
+      'the manifest records the window that was actually warmed (got ' + JSON.stringify(warmedRec) + ')');
+
     // Nothing to cache → null (no origin yet).
     delete sb.canvas._tdRoute;
     st.origin = '';
+    st.originLat = null;
     st.destination = '';
     st.destinations = [];
     t.assert(sandbox.tdTripCacheBbox(sb.canvas) === null,
@@ -11340,6 +11748,36 @@ async function runTests() {
     const boomVerdict = sbBoom.canvas.querySelector('[data-bind="td-off-verdict"]');
     t.assert(boomVerdict.getAttribute('data-level') !== 'ready',
       'and the verdict never claims ready off an unmeasured area (got ' + boomVerdict.getAttribute('data-level') + ')');
+
+    // A trip with NO places has no area to size: the row asks for a location
+    // and the notice stays HIDDEN. It used to paint the notice's too-large copy
+    // ("Area too large — zoom in or reduce distance") — advice with nothing to
+    // act on once the Where chain is empty (user report: clearing the chain /
+    // Reset while a probe for the previous area was still settling).
+    st.origin = ''; st.originLat = null; st.originLon = null;
+    st.destination = ''; st.destinationLat = null; st.destinationLon = null;
+    st.destinations = [];
+    sb.canvas._tdRoute = null;
+    sandbox.tdRefreshCacheReadiness(sb.canvas);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(mapChip.getAttribute('data-state') === 'none'
+      && /Add a location/.test(sb.canvas.querySelector('[data-bind="td-off-map-sub"]').textContent),
+      'no places: the map row asks for a location instead of quoting coverage (got '
+        + mapChip.getAttribute('data-state') + ' / '
+        + sb.canvas.querySelector('[data-bind="td-off-map-sub"]').textContent + ')');
+    t.assert(notice.hidden === true,
+      'no places: the cache notice stays hidden — nothing to size, nothing to warn about');
+    const mapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+    const paintFn = mapSrc.slice(mapSrc.indexOf('function _tdPaintCacheNotice'));
+    t.assert(/var bbox = tdTripCacheBbox\(canvasEl\);\n\s*if \(!bbox\) \{ banner\.hidden = true; return; \}/
+      .test(paintFn.slice(0, paintFn.indexOf('var state ='))),
+      'the painter bails on a null area BEFORE it can quote the too-large copy');
+    const labelFn = mapSrc.slice(mapSrc.indexOf('function _tdCacheEstimateLabel'), mapSrc.indexOf('// Wire the banner'));
+    t.assert(labelFn.indexOf("if (!est) return '';") !== -1
+      && labelFn.indexOf("if (est.tooLarge) return") !== -1
+      && !/if \(!est \|\| est\.tooLarge\)/.test(labelFn),
+      'an absent estimate no longer borrows the too-large copy (the two states stay apart)');
 
     // Map plugin off → the row says so instead of pretending to be ready.
     const sbOff = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -11944,6 +12382,36 @@ async function runTests() {
     t.assert(/data-i18n="designer\.where\.loadRoute"/.test(mjsSrc)
       && /data-i18n="designer\.where\.loadRouteQuiet"/.test(mjsSrc),
       'the load trigger carries both labels (full call-to-action + quiet link), each i18n-keyed');
+    // Clarity (user request: "we show an icon of a map but what it means? and
+    // then we say that or load route"): the control opens the saved ROUTES, so
+    // it wears the ROUTE glyph rather than the map sheet, both labels name the
+    // SAME action (the quiet one offers it "instead" instead of naming the
+    // choice the button does not make), and the action is stated once as the
+    // accessible name instead of being the visible labels + hint concatenated.
+    // The button's own element: from its id to its closing tag (comment blocks
+    // inside the markup do not count against a fixed window).
+    const triggerStart = mjsSrc.indexOf('id="td-route-open"');
+    const triggerMarkup = mjsSrc.slice(triggerStart, mjsSrc.indexOf('</button>', triggerStart));
+    t.assert(/data-i18n-aria-label="designer\.where\.loadRouteAria"/.test(triggerMarkup.slice(0, 200))
+      && /class="td-route-ico" aria-hidden="true">\$\{\(window\.UL_ICONS \|\| \{\}\)\.svgRoute/.test(triggerMarkup),
+      'the trigger states its action once and wears the ROUTE glyph (never the map sheet)');
+    t.assert(/data-i18n="designer\.where\.loadRoute">Load a saved route</.test(mjsSrc)
+      && /data-i18n="designer\.where\.loadRouteQuiet">Load a saved route instead</.test(mjsSrc)
+      && !/data-i18n="designer\.where\.loadRouteQuiet">or build one manually</.test(mjsSrc),
+      'both labels name the action; the quiet one says "instead" rather than the other choice');
+    // The applied-route chip + the picker it opens read the same family: a
+    // route name beside a map sheet was the same misunderstanding one level in.
+    t.assert(/id="td-route-applied-btn"[\s\S]{0,200}svgRoute/.test(mjsSrc)
+      && /td-picker-title["'][^>]*>[\s\S]{0,120}svgRoute/.test(mjsSrc),
+      'the applied-route chip and the saved-routes picker title wear the same route glyph');
+    // "It got too much bottom gap": the quiet link keeps its 44px target, so
+    // ~15px of that box already sits empty under its 13px line — the bar's 10px
+    // separator stacked on top of it (measured 25.5px from the link text to the
+    // pills row). Scoped off for the quiet state only; the dashed CTA over an
+    // empty chain still owes the separator.
+    t.assert(/\.td-route-bar--manual \{ margin-bottom: 0; \}/.test(htmlSrc)
+      && /\.td-route-bar \{[\s\S]*?margin-bottom: 10px/.test(htmlSrc),
+      'the quiet state drops the bar separator while the full CTA keeps it');
     t.assert(/tdRefreshRouteBarMode = function/.test(tdRouteActionsSrc)
       && /classList\.toggle\('td-route-bar--manual', quiet\)/.test(tdRouteActionsSrc),
       'the mode refresh toggles the demotion CLASS only (never the hidden flag apply/clear own)');
@@ -12083,6 +12551,59 @@ async function runTests() {
       'actionState is the single owner of the rule (two located points to calculate, an unsaved route to save)');
     t.assert(api.actionState({ calcReady: true, points: [{ lat: 1, lon: 2 }, { name: 'unlocated stop' }] }).canCalculate === false,
       'an unlocated stop does not count as a drawable point');
+
+    // ── Runtime: a chain CLEAR drops the derived route ───────────────
+    // A calculated line is DERIVED from the chain, so it must not outlive the
+    // edit that broke the chain — with the end point gone the card went on
+    // drawing it, the pair offered "Save to Routes" for a route with no end
+    // point, and the Offline & freshness card measured that stale route's area
+    // (user report: "if I remove the destination or change the start point or
+    // add stops, we need to update this button and the map card and the
+    // offline section"). tdSetField always applied this rule; the two
+    // chain-CLEARING paths did not.
+    st.routeId = '';
+    st.route = {
+      id: '', inline: true, name: 'Derived',
+      waypoints: [{ lat: 37.7456, lon: -119.5337 }, { lat: 37.72, lon: -119.46 }]
+    };
+    sb.canvas._tdRoute = st.route;
+    sandbox.tdRefreshRouteActions(sb.canvas, st);
+    t.assert(saveBtn.hidden === false && calcBtn.hidden === true,
+      'precondition: the derived route is applied (Save offered, Calculate not)');
+    const destClearBtn = sb.canvas.querySelector('#td-pill-dest-clear');
+    t.assert(destClearBtn !== null, 'precondition: the end-point clear control is rendered');
+    (destClearBtn._clickHandlers.click || []).forEach(function (fn) {
+      fn({ stopPropagation: function () {} });
+    });
+    t.assert(sb.canvas._tdRoute === null && st.route === null,
+      'clearing the end point drops the derived route (canvas + state), got route='
+        + JSON.stringify(st.route));
+    t.assert(calcBtn.hidden === true && saveBtn.hidden === true && box.hidden === true,
+      'and the mirrored pair recomputes for the one-point chain (nothing to route or save)');
+
+    // …but a LIBRARY route is not a derived artefact: it is the trip's chosen
+    // route, with its own Remove affordance, so a chain edit never drops it.
+    st.destination = 'Glacier Point'; st.destinationLat = 37.72; st.destinationLon = -119.46;
+    sb.canvas._tdRoute = { id: 'sr-7', name: 'Library route' };
+    st.routeId = 'sr-7';
+    (destClearBtn._clickHandlers.click || []).forEach(function (fn) {
+      fn({ stopPropagation: function () {} });
+    });
+    t.assert(sb.canvas._tdRoute && sb.canvas._tdRoute.id === 'sr-7' && st.routeId === 'sr-7',
+      'a library-applied route survives a chain edit (only a DERIVED route is invalidated)');
+    sb.canvas._tdRoute = null; st.routeId = '';
+    sandbox.tdRefreshRouteActions(sb.canvas, st);
+
+    // The other chain-clearing path is the stop pill's ✕: it removes a point
+    // the derived route was measured through, so it owes the same call before
+    // the pill list renumbers (the renumber's own pills render then refreshes
+    // the pair, and the state emit re-measures the offline card).
+    t.assert(/if \(typeof tdInvalidateInlineRoute === 'function'\) tdInvalidateInlineRoute\(canvasEl\);\s*\n\s*tdRenumberExtraDestinations\(canvasEl\);/.test(tdWiringSrc),
+      'removing a stop drops the derived route before the chain renumbers');
+    const destClearBlock = locationSrc.slice(locationSrc.indexOf("var destClear = canvasEl.querySelector('#td-pill-dest-clear')"));
+    t.assert(destClearBlock.length > 0
+      && /tdInvalidateInlineRoute\(canvasEl\)/.test(destClearBlock.slice(0, destClearBlock.indexOf('var destPill ='))),
+      'the end-point clear calls the invalidation (pinned at the handler, not just the file)');
   });
 
   // Group — the Conditions card's Stale chip IS the refresh affordance.
@@ -12340,6 +12861,223 @@ async function runTests() {
     t.assert(emptyPop.innerHTML.indexOf('No trip data yet') !== -1,
       'the empty pop explains itself through the dictionary' +
       ' (got ' + emptyPop.innerHTML.slice(0, 90) + ')');
+  });
+
+  // Group 40 (i18n + a11y review follow-ups) — the When chips, the Surprise-Me
+  // modal body and the Crew "Add" card were English literals while their
+  // siblings were keyed, the presets-banner collapse toggle had a SECOND dead
+  // wiring block that drove the wrong ARIA attribute and a second encoding of
+  // td_presets_collapsed, and the shared escaper ignored single quotes.
+  await tester.group('i18n review: When chips, Surprise-Me body + Crew cards localize; no dead toggle wiring', async (t) => {
+    // ── (1) Source contract: every When chip carries a key, and the key's
+    //        EN value is BYTE-IDENTICAL to the chip's fallback label — an
+    //        icon that drifts (a bare ☀ without U+FE0F) would otherwise ship
+    //        a boxed hex code the first time the i18n walker rewrote the chip.
+    const viewDict = {};
+    const viewRe = /'(designer\.[a-zA-Z0-9.]+)': \{ en: '([^']*)', es: '([^']*)' \}/g;
+    let vm2;
+    while ((vm2 = viewRe.exec(htmlSrc)) !== null) viewDict[vm2[1]] = { en: vm2[2], es: vm2[3] };
+    const bridgeDictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    const bridgeValues = {};
+    const bridgeRe = /'(designer\.when\.[a-zA-Z0-9.]+)': '([^']*)'/g;
+    let bm;
+    while ((bm = bridgeRe.exec(bridgeDictSrc)) !== null) {
+      if (!bridgeValues[bm[1]]) bridgeValues[bm[1]] = [];
+      if (bridgeValues[bm[1]].indexOf(bm[2]) === -1) bridgeValues[bm[1]].push(bm[2]);
+    }
+    const chipSpecs = [
+      ['data-start-segment="recommended"', 'designer.when.rec.start'],
+      ['data-start-segment="now"', 'designer.when.chip.soon'],
+      ['data-start-segment="today"', 'designer.when.chip.today'],
+      ['data-start-segment="tomorrow"', 'designer.when.chip.tomorrow'],
+      ['data-start-segment="+2"', 'designer.when.chip.plus2'],
+      ['data-duration-days="recommended"', 'designer.when.rec.duration'],
+      ['data-duration-days="0.1"', 'designer.when.chip.quick'],
+      ['data-duration-days="1"', 'designer.when.chip.daytrip'],
+      ['data-duration-days="overnight"', 'designer.when.duration.overnight'],
+      ['data-duration-days="2"', 'designer.when.chip.2day'],
+      ['data-duration-days="3"', 'designer.when.chip.3day']
+    ];
+    for (const spec of chipSpecs) {
+      const attrPattern = spec[0].replace(/[+*?.[\](){}|^$\\]/g, '\\$&');
+      const chipRe = new RegExp(attrPattern + '[^>]*data-i18n="' + spec[1] + '"[^>]*>([^<]*)<');
+      const hit = chipRe.exec(mjsSrc);
+      t.assert(!!hit, spec[0] + ' is keyed (' + spec[1] + ')');
+      if (!hit) continue;
+      const view = viewDict[spec[1]];
+      t.assert(!!view, spec[1] + ' is in the view dict');
+      if (!view) continue;
+      t.assert(view.en === hit[1],
+        spec[1] + ' EN value is byte-identical to the chip label (got dict "' + view.en + '" vs markup "' + hit[1] + '")');
+      t.assert(typeof view.es === 'string' && view.es.length > 1, spec[1] + ' has a Spanish value');
+      const bvs = bridgeValues[spec[1]] || [];
+      t.assert(bvs.indexOf(view.en) !== -1 && bvs.indexOf(view.es) !== -1,
+        spec[1] + ' is mirrored in js/i18n-dict.mjs (got ' + JSON.stringify(bvs) + ')');
+    }
+    // The group labels + the two group aria-labels are keyed too, and the
+    // bridge attribute hooks are the ones the shell walker resolves.
+    t.assert(/class="td-when-group-label" data-i18n="designer.when.group.start"/.test(mjsSrc)
+      && /class="td-when-group-label" data-i18n="designer.when.group.duration"/.test(mjsSrc),
+      'both When group labels carry data-i18n');
+    t.assert(/data-i18n-aria-label="designer.when.seg.startAria"/.test(mjsSrc)
+      && /data-i18n-aria-label="designer.when.seg.durationAria"/.test(mjsSrc),
+      'both When chip groups carry a keyed aria-label');
+    for (const k of ['designer.when.group.start', 'designer.when.group.duration',
+      'designer.when.seg.startAria', 'designer.when.seg.durationAria',
+      'designer.ai.desc', 'designer.ai.opt.weekendRelax', 'designer.ai.generate',
+      'designer.who.add', 'designer.who.addAria', 'designer.who.selected']) {
+      t.assert(!!viewDict[k] && typeof viewDict[k].es === 'string' && viewDict[k].es.length > 1,
+        k + ' exists in both locales (view dict)');
+    }
+
+    // ── (2) Behaviour: the mounted chips carry those keys, the Surprise-Me
+    //        body is rebuilt per open in the ACTIVE locale, and the Crew cards
+    //        render their localized copy into the Who list.
+    const i18n = minimalI18nDict();
+    i18n['designer.when.chip.soon'] = { en: '⚡ SOON', es: '⚡ PRONTO' };
+    i18n['designer.when.chip.today'] = { en: '☀️ TODAY', es: '☀️ HOY' };
+    i18n['designer.when.chip.quick'] = { en: '⚡ Quick (2-3h)', es: '⚡ Rápido (2-3 h)' };
+    i18n['designer.when.group.start'] = { en: 'Trip Start', es: 'Inicio del viaje' };
+    i18n['designer.when.group.duration'] = { en: 'Trip Duration', es: 'Duración del viaje' };
+    i18n['designer.when.seg.startAria'] = { en: 'Quick start', es: 'Inicio rápido' };
+    i18n['designer.ai.desc'] = { en: 'Pick a mood and we will set up a trip suited to it.', es: 'Elige un estilo y prepararemos un viaje a tu medida.' };
+    i18n['designer.ai.opt.weekendRelax'] = { en: 'A relaxing weekend', es: 'Un fin de semana relajado' };
+    i18n['designer.ai.generate'] = { en: 'Generate Trip', es: 'Generar viaje' };
+    i18n['designer.who.add'] = { en: 'Add', es: 'Añadir' };
+    i18n['designer.who.addAria'] = { en: 'Add person or pet companion', es: 'Añadir persona o mascota' };
+    i18n['designer.who.selected'] = { en: 'selected', es: 'en el equipo' };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.__tripDesignerLocale = 'es';
+    let aiBody = null;
+    sb.sandbox.window.globalShowSharedModal = function (cfg) {
+      aiBody = cfg && cfg.bodyHtml;
+      return {
+        querySelectorAll() { return []; },
+        querySelector() { return null; }
+      };
+    };
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
+
+    // The mount's presets/crew wiring runs in its deferred setTimeout — flush
+    // one macrotask before reading rendered output (Group 14's pattern).
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const mounted = sb.canvas._innerHTML;
+
+    // The mounted chips carry the KEY at mount and the shared walker replaces
+    // it with the active locale (and strips the marker), which is exactly the
+    // path a Spanish user hits — so assert the RENDERED labels.
+    t.assert(mounted.indexOf('data-i18n="designer.when.chip.soon"') !== -1
+      || mounted.indexOf('⚡ PRONTO') !== -1,
+      'the When chips are keyed at mount (walker may already have consumed the marker)');
+    t.assert(mounted.indexOf('⚡ PRONTO') !== -1 && mounted.indexOf('☀️ HOY') !== -1
+      && mounted.indexOf('⚡ Rápido (2-3 h)') !== -1,
+      'every When chip renders its Spanish label');
+    t.assert(mounted.indexOf('⚡ SOON') === -1 && mounted.indexOf('Quick (2-3h)') === -1,
+      'no English When chip label survives in the Spanish render');
+    t.assert(mounted.indexOf('>Inicio del viaje<') !== -1 && mounted.indexOf('>Duración del viaje<') !== -1,
+      'both When group labels render in Spanish');
+    // data-i18n-aria-label is resolved by the SHELL walker (applyI18nBridge),
+    // which the sandbox does not mount — the designer's own tdApplyI18n pass
+    // only handles [data-i18n] text nodes, so pin the hook + the dict value
+    // (asserted above) rather than a rendered attribute here.
+
+    // Crew cards are built in JS (no [data-i18n]), so they resolve through
+    // tdI18nText at render time — read the whole canvas (the container's own
+    // innerHTML getter stops at the first nested </div>).
+    t.assert(mounted.indexOf('class="name">Añadir<') !== -1,
+      'the Crew Add card renders the localized label');
+    t.assert(mounted.indexOf('aria-label="Añadir persona o mascota"') !== -1,
+      'the Crew Add card renders the localized aria-label');
+    const whoBadge = sb.canvas.querySelector('[data-badge="who"]');
+    t.assert(String(whoBadge.textContent).indexOf('en el equipo') !== -1,
+      'the Who badge word localizes (got "' + whoBadge.textContent + '")');
+
+    // Attribute hooks on this view's own markup resolve in the designer's
+    // TEMPLATE pass (tdApplyI18n) — a host that mounts the designer after the
+    // shell's last locale walk must not leave the English aria-label behind.
+    t.assert(sb.sandbox.tdApplyI18n(
+      '<div class="td-when-segments" role="group" aria-label="Quick start" data-i18n-aria-label="designer.when.seg.startAria"></div>',
+      'es').indexOf('aria-label="Inicio rápido"') !== -1,
+      'tdApplyI18n resolves data-i18n-aria-label in the template pass');
+    t.assert(sb.sandbox.tdApplyI18n(
+      '<div class="td-when-segments" role="group" aria-label="Quick start" data-i18n-aria-label="designer.when.seg.startAria"></div>',
+      'en').indexOf('aria-label="Quick start"') !== -1,
+      'tdApplyI18n leaves the English attribute in the en locale');
+    t.assert(sb.sandbox.tdApplyI18n('<span aria-label="x" data-i18n-aria-label="missing.key"></span>', 'es')
+      .indexOf('aria-label="x"') !== -1,
+      'an unknown attribute key is left alone (no blank attribute)');
+    // Markup ORDER must not decide whether the attribute translates. The pass
+    // matches the real `aria-label`, and `\b` also matches between the `-` and
+    // the `aria-label` inside `data-i18n-aria-label` — so with the hook written
+    // FIRST (the order most of this view's controls use) the pass rewrote the
+    // HOOK's value into the translated sentence and left the English fallback on
+    // the element. That also destroyed the key for the shell walker, which then
+    // looked the sentence up, found nothing, and kept the English attribute — an
+    // English accessible name on a Spanish page that no later walk could fix.
+    const hookFirst = sb.sandbox.tdApplyI18n(
+      '<button data-i18n-aria-label="designer.when.seg.startAria" aria-label="Quick start">x</button>', 'es');
+    t.assert(hookFirst.indexOf('aria-label="Inicio rápido"') !== -1,
+      'the real aria-label translates when the hook is written first (got ' + hookFirst + ')');
+    t.assert(hookFirst.indexOf('data-i18n-aria-label="designer.when.seg.startAria"') !== -1,
+      'and the hook keeps its KEY, so a later shell walk still resolves it');
+    // The same contract for -title (the Stale chip / refresh affordance) and for
+    // a hook with no fallback attribute of its own (Add stop): the key survives.
+    const titleFirst = sb.sandbox.tdApplyI18n(
+      '<button data-i18n-title="designer.when.seg.startAria" title="Quick start">x</button>', 'es');
+    t.assert(titleFirst.indexOf('title="Inicio rápido"') !== -1
+      && titleFirst.indexOf('data-i18n-title="designer.when.seg.startAria"') !== -1,
+      'data-i18n-title translates the real title and keeps its key (got ' + titleFirst + ')');
+    // A hook with no fallback attribute of its own (the Add-stop trigger's
+    // aria-label comes from tdResolveBadgeText at render time) has nothing to
+    // translate — and must keep its key rather than be rewritten.
+    const noFallback = sb.sandbox.tdApplyI18n(
+      '<button data-i18n-aria-label="designer.when.seg.startAria">x</button>', 'es');
+    t.assert(noFallback === '<button data-i18n-aria-label="designer.when.seg.startAria">x</button>',
+      'a hook with no fallback attribute is left completely alone (got ' + noFallback + ')');
+
+    const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
+    t.assert(!!aiChip, 'the Surprise Me chip is mounted');
+    if (aiChip) (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(!!aiBody, 'opening Surprise Me produced a modal body');
+    if (aiBody) {
+      t.assert(aiBody.indexOf('Elige un estilo') !== -1 && aiBody.indexOf('Un fin de semana relajado') !== -1
+        && aiBody.indexOf('Generar viaje') !== -1,
+        'the Surprise-Me body is Spanish (desc + moods + CTA)');
+      t.assert(aiBody.indexOf('A relaxing weekend') === -1 && aiBody.indexOf('Generate Trip') === -1,
+        'no English mood/CTA string survives in the Spanish body');
+      t.assert((aiBody.match(/aria-pressed="false"/g) || []).length === 4,
+        'each mood option carries aria-pressed (single-select state is not colour-only)');
+    }
+
+    // ── (3) The dead presets-banner toggle must not come back: the live owner
+    //        is presets.mjs (aria-expanded + .collapsed on the banner).
+    t.assert(tdWiringSrc.indexOf("'#td-presets-section'") === -1
+      && tdWiringSrc.indexOf("'#td-presets-header'") === -1,
+      'wiring.mjs no longer looks up the retired #td-presets-section/header ids');
+    t.assert(!/presetsToggle[^\n]*aria-checked/.test(tdWiringSrc),
+      'wiring.mjs no longer drives aria-checked on the presets disclosure');
+    const presetsSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'presets.mjs'), 'utf8');
+    t.assert(/tdTogglePresetsBanner/.test(presetsSrc)
+      && /setAttribute\('aria-expanded'/.test(presetsSrc)
+      && /localStorage\.setItem\('td_presets_collapsed'/.test(presetsSrc),
+      'presets.mjs still owns the toggle (aria-expanded + the single storage encoding)');
+
+    // ── (4) The shared escaper covers BOTH quote characters, so the boundary
+    //        does not depend on each call site quoting its attributes the same
+    //        way. & is escaped first (no double-escaping of entities).
+    t.assert(sb.sandbox.tdEscapeHtml('He said "hi" & it\'s <b>') === 'He said &quot;hi&quot; &amp; it&#39;s &lt;b&gt;',
+      'tdEscapeHtml escapes single quotes too (got ' + sb.sandbox.tdEscapeHtml('He said "hi" & it\'s <b>') + ')');
+    t.assert(sb.sandbox.tdEscapeHtml(12) === '', 'tdEscapeHtml still rejects non-strings');
+
+    // ── (5) Focus rings: a text input is focus-visible on any focus, so the
+    //        designer's own inputs no longer use the always-on :focus ring.
+    t.assert(!/[\n\r]\s*\.td-custom-name:focus\s*\{/.test(htmlSrc)
+      && !/[\n\r]\s*\.td-form-input:focus\s*\{/.test(htmlSrc)
+      && !/[\n\r]\s*\.td-route-search:focus\s*\{/.test(htmlSrc),
+      'the designer inputs use :focus-visible, not :focus');
+    t.assert((htmlSrc.match(/:focus-visible/g) || []).length >= 60,
+      'the :focus-visible convention is intact across the view');
   });
 
   return tester.report();

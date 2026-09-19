@@ -93,7 +93,7 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var state = tdGetState();
   var start = state.startDate;
   var days = state.durationDays;
-  if (!start || typeof days !== 'number' || days < DURATION_MIN) {
+  var planPending = function () {
     pillVal.textContent = tdResolveBadgeText('designer.when.startEnd', 'Start & End');
     if (pill && pill.classList && typeof pill.classList.remove === 'function') {
       pill.classList.remove('td-rng-past');
@@ -101,42 +101,22 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
     if (pill && typeof pill.removeAttribute === 'function') {
       pill.removeAttribute('aria-invalid');
     }
+  };
+  if (!start || typeof days !== 'number' || days < DURATION_MIN) {
+    planPending();
     return;
   }
-  var startD = new Date(start);
-  var startMs = startD.getTime();
-  var durDays = Number(days);
-  var endISO;
-  if (state.durationSource === 'overnight') {
-    // OVERNIGHT (user request): the trip ends as soon as the NEXT day's sun is
-    // up, so the end is anchored to tomorrow's sunrise — not to the stored
-    // fractional duration (which is only the distance to that moment, kept so
-    // every other surface can size the trip). Same calculator the topbar and
-    // the Conditions card read, so the pill cannot disagree with them.
-    endISO = tdOvernightEndDate(startD);
-  } else if (durDays < 1) {
-    endISO = new Date(startMs + durDays * 86400000);
-  } else if (durDays <= 1 || Math.round(durDays) === 1) {
-    var sun = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(startD) : null;
-    var sunsetMin = (sun && typeof sun.sunset === 'number') ? sun.sunset : 18 * 60 + 30;
-    var endMin = sunsetMin - 30;
-    var startMin = startD.getHours() * 60 + startD.getMinutes();
-    if (endMin <= startMin) {
-      if (startMin < sunsetMin) endMin = sunsetMin;
-      else endMin = Math.min(1439, startMin + 60);
-    }
-    endISO = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate(),
-      Math.floor(endMin / 60), endMin % 60, 0, 0);
-  } else {
-    var wholeDays = Math.round(durDays);
-    var lastDay = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate() + (wholeDays - 1));
-    var sunLast = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(lastDay) : null;
-    var sunsetLast = (sunLast && typeof sunLast.sunset === 'number') ? sunLast.sunset : 18 * 60 + 30;
-    var endLastMin = sunsetLast - 30;
-    endISO = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(),
-      Math.floor(endLastMin / 60), endLastMin % 60, 0, 0);
+  // ONE owner for "when does this trip end" (see tdTripEndDate): the pill and
+  // the Conditions card's trip range both read it, so the two surfaces that
+  // state the same window cannot drift apart — they carried private copies of
+  // this maths, and an overnight plan read a different end time on each.
+  var endISO = tdTripEndDate(state);
+  if (!endISO) {
+    planPending();
+    return;
   }
   var pad = function (n) { return String(n).padStart(2, '0'); };
+  var startMs = Date.parse(start);
   var endStr = pad(endISO.getMonth() + 1) + '/' + pad(endISO.getDate())
     + ' ' + pad(endISO.getHours()) + ':' + pad(endISO.getMinutes());
   var durStr = tdFormatDuration(days);
@@ -555,6 +535,53 @@ globalThis.tdWireWhen = function tdWireWhen(canvasEl) {
 
   // Start/End range pill trigger + popover dismissal wiring.
   tdWireRangePicker(canvasEl);
+};
+
+/**
+ * THE TRIP'S PLANNED END — one rule, every surface. The When pill and the
+ * Conditions card's trip range both state the same window, and an overnight
+ * plan (user request) must read its NEXT-MORNING return on both: they used to
+ * carry private copies of this maths, and the range copy derived the end from
+ * `start + durationDays` — which for an overnight is the rounded fractional
+ * distance to sunrise, so the two surfaces disagreed by a few minutes and the
+ * recommended-return pill (a third copy) could even land BEFORE the trip
+ * started.
+ *
+ * Shapes: an overnight plan ends at the next day's sunrise (see
+ * tdOvernightEndDate — "back as soon as the sun is up"); a sub-day plan ends
+ * at start + its hours; a day trip ends half an hour inside the start day's
+ * daylight; a multi-day trip ends the same way on its OWN last day.
+ *
+ * Returns a Date, or null when the plan is not yet sized.
+ */
+globalThis.tdTripEndDate = function tdTripEndDate(state) {
+  if (!state || !state.startDate) return null;
+  if (typeof state.durationDays !== 'number' || !(state.durationDays > 0)) return null;
+  var start = new Date(state.startDate);
+  if (isNaN(start.getTime())) return null;
+  var dur = Number(state.durationDays);
+  if (state.durationSource === 'overnight') return tdOvernightEndDate(start);
+  if (dur < 1) return new Date(start.getTime() + dur * 86400000);
+  var sun = function (d) {
+    var s = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(d) : null;
+    var sunset = (s && typeof s.sunset === 'number') ? s.sunset : 18 * 60 + 30;
+    return sunset - 30;
+  };
+  if (dur <= 1 || Math.round(dur) === 1) {
+    var endMin = sun(start);
+    var startMin = start.getHours() * 60 + start.getMinutes();
+    var sunsetMin = endMin + 30;
+    if (endMin <= startMin) {
+      if (startMin < sunsetMin) endMin = sunsetMin;
+      else endMin = Math.min(1439, startMin + 60);
+    }
+    return new Date(start.getFullYear(), start.getMonth(), start.getDate(),
+      Math.floor(endMin / 60), endMin % 60, 0, 0);
+  }
+  var lastDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (Math.round(dur) - 1));
+  var endLastMin = sun(lastDay);
+  return new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(),
+    Math.floor(endLastMin / 60), endLastMin % 60, 0, 0);
 };
 
 /**
