@@ -369,12 +369,31 @@ function atComputeSeasonPenalty(draft, wData, now) {
 // array (peak/cold/start slots per day) is reduced to the trip window and
 // then to the SINGLE worst day — the day whose own slots produce the
 // highest total penalty using the same thresholds as the canonical score —
-// returned as `current`. This is deliberately NOT a “worst-per-hazard”
+// returned as `current`. This is deliberately NOT a "worst-per-hazard"
 // fold: combining day 1's wind, day 2's rain and day 3's cold would
 // fabricate a day that never existed and over-penalize (user report:
-// Wind −73 · Rain −20 · Temp −20 all on one 0/100 row). Payloads that
+// Wind -73 · Rain -20 · Temp -20 all on one 0/100 row). Payloads that
 // cannot be windowed (missing `dt`, missing trip start) fall back to the
 // full range so nothing silently disappears.
+function atIsOvernightPlan(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  if (draft.durationSource === 'overnight'
+      || draft.tripType === 'overnight'
+      || draft.duration === 'overnight'
+      || draft.isOvernight || draft.stayOvernight) {
+    return true;
+  }
+  var days = draft.durationDays;
+  if (typeof days !== 'number' || !isFinite(days) || days <= 0 || days >= 1) return false;
+  if (!draft.startDate) return false;
+  var start = new Date(draft.startDate);
+  if (isNaN(start.getTime())) return false;
+  var end = new Date(start.getTime() + Math.round(days * 1440) * 60000);
+  var sameDay = end.getFullYear() === start.getFullYear()
+    && end.getMonth() === start.getMonth() && end.getDate() === start.getDate();
+  return !sameDay && end.getHours() >= 4 && end.getHours() < 12;
+}
+
 function atTripWindowDays(days, draft) {
   try {
     if (!Array.isArray(days) || !days.length) return days;
@@ -382,6 +401,7 @@ function atTripWindowDays(days, draft) {
     var start = new Date(draft.startDate);
     if (isNaN(start.getTime())) return days; // no trip start → full range
     var duration = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+    if (atIsOvernightPlan(draft)) duration = 2;
     // Trip days are CALENDAR days: align to local midnight of the start
     // date so a 10:00 start still includes its own calendar day, and the
     // window is exactly [startDay, startDay + duration).
@@ -8820,6 +8840,12 @@ function globalActiveTripOnModeChange(mode) {
       activeTripSummary: true,
       showConfirm: false,
       compact: true,
+      routeId: (function () {
+        try {
+          var d = atReadTripDraft();
+          return (d && d.routeId) ? d.routeId : null;
+        } catch (_) { return null; }
+      })(),
     };
     // Step-aware Focus/Everything-Else split: at the GEAR step (weather
     // confirmed, gear not packed) the Focus grid shows only GearPack and
@@ -8978,7 +9004,10 @@ function globalActiveTripOnModeChange(mode) {
   // canonical hydration surface and the only one mounted.
   try { if (window.mountHydrationTrackerFull) window.mountHydrationTrackerFull(document.getElementById('at-insp-hydration-tracker')); } catch (_) {}
   try { if (window.mountPackWeightSummaryFull) window.mountPackWeightSummaryFull(document.getElementById('at-insp-pack-weight')); } catch (_) {}
-  try { if (window.mountElevationProfileFull) window.mountElevationProfileFull(document.getElementById('at-insp-elevation')); } catch (_) {}
+  try {
+    var _epDraft = atReadTripDraft() || {};
+    if (window.mountElevationProfileFull) window.mountElevationProfileFull(document.getElementById('at-insp-elevation'), { routeId: _epDraft.routeId || null });
+  } catch (_) {}
   try { if (window.mountGearFull) window.mountGearFull(document.getElementById('at-insp-gear')); } catch (_) {}
   try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
   // Legacy DebriefFull retired (user request): the routed 'summary' panel

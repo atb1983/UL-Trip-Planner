@@ -220,7 +220,28 @@
     slotEl.innerHTML = TEMPLATE;
 
     var routes = _loadRoutes();
-    var route = routes.length > 0 ? routes[0] : null;
+    var route = null;
+    // Primary: resolve the active trip's route via the canonical seam.
+    var draft = props.draft || (typeof window !== 'undefined' && window.localStorage && (function () {
+      try {
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    })());
+    var targetRouteId = props.routeId || (draft && draft.routeId);
+    if (targetRouteId && typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.findSavedRoute === 'function') {
+      try { route = window.RouteUiHelpers.findSavedRoute(targetRouteId); } catch (_) { route = null; }
+    }
+    // Fallback: manual search, then first saved route only when no active trip.
+    if (!route && targetRouteId) {
+      for (var r = 0; r < routes.length; r++) {
+        if (routes[r].id === targetRouteId || routes[r]._id === targetRouteId) {
+          route = routes[r]; break;
+        }
+      }
+    }
+    if (!route && !targetRouteId && routes.length > 0) route = routes[0];
 
     if (!route) {
       setBind(slotEl, 'at-insp-elev-route', 'No saved routes');

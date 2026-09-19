@@ -199,7 +199,6 @@
     props = props || {};
     if (!slotEl) return;
 
-    var routes = _loadRoutes();
     var route = null;
     var draft = props.draft || (typeof window !== 'undefined' && window.localStorage && (function () {
       try {
@@ -207,8 +206,16 @@
         return raw ? JSON.parse(raw) : null;
       } catch (_) { return null; }
     })());
+    // Primary: resolve the active trip's route via the canonical seam
+    // (RouteUiHelpers.findSavedRoute) — every other AT surface uses this.
     var targetRouteId = props.routeId || (draft && draft.routeId);
-    if (targetRouteId && routes.length > 0) {
+    if (targetRouteId && typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.findSavedRoute === 'function') {
+      try { route = window.RouteUiHelpers.findSavedRoute(targetRouteId); } catch (_) { route = null; }
+    }
+    // Fallback: manual search through localStorage routes (legacy path).
+    if (!route && targetRouteId) {
+      var routes = _loadRoutes();
       for (var r = 0; r < routes.length; r++) {
         if (routes[r].id === targetRouteId || routes[r]._id === targetRouteId) {
           route = routes[r];
@@ -216,7 +223,11 @@
         }
       }
     }
-    if (!route && routes.length > 0) route = routes[0];
+    // Last resort: first saved route (only when no active trip route exists).
+    if (!route && !targetRouteId) {
+      var routes = _loadRoutes();
+      if (routes.length > 0) route = routes[0];
+    }
 
     var h = window.BaseWidget.header('⛰️', 'Elevation', null, { titleId: 'ep-widget-title', i18nKey: 'widget.title.elevation' });
 
