@@ -1061,7 +1061,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // two-row strip) — short deliberately: "Transport mode" is tooltip copy.
     'widget.tripRoute.mode': 'Mode',
     'widget.tripRoute.startOnly': 'Trip start',
-    'widget.tripRoute.startOnlyDesc': 'Head out from here — add a destination or saved route to see the full track.',
+    'widget.tripRoute.startOnlyDesc': 'Set a destination to calculate and display the full route.',
     'widget.tripRoute.startOnlyMiniName': 'Start set — no route yet',
     'widget.tripRoute.startOnlyMiniSub': '📍 Trip start set — add a destination',
     // Check-in row (user request 2026-09: the Waypoint Check-In card's action
@@ -6342,7 +6342,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRoute.transportMode': 'Modo de transporte',
     'widget.tripRoute.mode': 'Modo',
     'widget.tripRoute.startOnly': 'Inicio del viaje',
-    'widget.tripRoute.startOnlyDesc': 'Sal desde aquí: añade un destino o una ruta guardada para ver el recorrido completo.',
+    'widget.tripRoute.startOnlyDesc': 'Establece un destino para calcular y mostrar la ruta completa.',
     'widget.tripRoute.startOnlyMiniName': 'Inicio fijado — sin ruta aún',
     'widget.tripRoute.startOnlyMiniSub': '📍 Inicio fijado — añade un destino',
     'widget.tripRoute.dest': 'Destino',
