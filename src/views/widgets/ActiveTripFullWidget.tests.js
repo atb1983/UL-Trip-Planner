@@ -349,6 +349,38 @@ async function runTests() {
     t.assert(slotOne._innerHTML.indexOf('jfs-day-pills') === -1,
       'a one-day window renders no day row');
 
+    // An overnight plan spans 2 calendar days, so the conditions card shows
+    // All + D1 + D2 even though durationDays is fractional.
+    const sbOvernight = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Overnight Loop', origin: 'Sierra', activity: 'hike',
+          startDate: '2026-08-16T12:46', durationDays: 0.83, durationSource: 'overnight',
+          distance: 24,
+        }),
+      },
+    });
+    sbOvernight.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 14, condition: 'Clear', rain: 0, wind: 6 },
+          days: [
+            { dt: dayMs(2026, 7, 16), peak: { temp: 18 }, cold: { temp: 6 } },
+            { dt: dayMs(2026, 7, 17), peak: { temp: 19 }, cold: { temp: 7 } },
+          ],
+        };
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbOvernight.sandbox);
+    const slotOvernight = buildMockSlot();
+    sbOvernight.sandbox.window.mountActiveTripFull(slotOvernight, {});
+    const overnightPills = slotOvernight._innerHTML.match(/jfs-pill-btn[^>]*>/g) || [];
+    t.assert(overnightPills.length === 3,
+      'overnight trip renders 3 pills: All + D1 + D2 (got ' + overnightPills.length + ')');
+    t.assert(/data-atf-bday="0"/.test(slotOvernight._innerHTML)
+      && /data-atf-bday="1"/.test(slotOvernight._innerHTML),
+      'both trip days are present in the pill row');
+
     // ...and the classes it reuses must actually be styled somewhere that
     // ships: the guard against "markup class with no CSS" coming back.
     const journalCss = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'styles', 'JournalWidget.css'), 'utf8');

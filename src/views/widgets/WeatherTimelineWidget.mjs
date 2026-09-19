@@ -1278,7 +1278,11 @@ function _resolveMultiDayData(props) {
   }
   var tripDayCount = 3;
   if (draft && typeof draft.durationDays === 'number' && draft.durationDays > 0) {
-    tripDayCount = Math.max(1, Math.ceil(draft.durationDays));
+    if (_wtIsOvernightPlan(draft)) {
+      tripDayCount = 2;
+    } else {
+      tripDayCount = Math.max(1, Math.ceil(draft.durationDays));
+    }
   }
   // Per-day advice (see _wtDayPlan). A quick out-and-back keeps the window the
   // user picked (that IS the trip), so the plan is skipped for those.

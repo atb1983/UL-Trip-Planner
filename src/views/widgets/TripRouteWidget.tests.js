@@ -557,23 +557,13 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('class="tr-empty"') === -1,
       'single-start trips do NOT render the empty state (CSS rule still present, element omitted)');
     t.assert(html.indexOf('--') !== -1, 'un-derivable stats stay -- (never fabricated)');
-    // The check-in row SURVIVES start-only on purpose (merge 2026-09): the
-    // single waypoint is the current one, so the trailhead can be checked in.
-    // The Trip Dialer's nudge fires at >= 1 route waypoint and the hero band's
-    // current-location chip routes here, so hiding the row would dead-end both.
-    const g1 = checkinGlobals(null);
-    const s1 = runSandbox({ L: fakeLeaflet(), localStorage: g1.localStorage, WaypointCheckins: g1.WaypointCheckins });
-    const slotStart = createMockElement('div');
-    slotStart.setAttribute('data-widget-state', 'expanded');
-    s1.sandbox.mountTripRouteWidget(slotStart, {
-      routeData: {
-        routeId: null, routeName: '', routeFeature: null, transportMode: 'walk',
-        waypoints: [{ lat: 40.0, lon: -3.0, name: 'Base Camp' }]
-      }
-    });
-    t.assert(slotStart.innerHTML.indexOf('data-tr-here') !== -1
-      && slotStart.innerHTML.indexOf('data-tr-checkin="0"') !== -1,
-      'start-only keeps the check-in row on its one waypoint (no dead-end CTAs)');
+    // When the trip starts at the user's current location (start-only mode),
+    // the tr-startonly block already shows that location, so the "You are here"
+    // check-in row would duplicate it with a meaningless Check-in button.
+    // The row is suppressed here; the waypoint pill below still identifies the
+    // start point.
+    t.assert(slot.innerHTML.indexOf('data-tr-here') === -1,
+      'start-only hides the duplicate here/check-in row when the start is the current location');
     const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="tr-widget-root"'));
     t.assert(mini.indexOf('Start set') !== -1, 'mini preview reflects the start-only state');
     // The start-only map boots with a single pin (setView, not fitBounds).

@@ -1557,7 +1557,7 @@
   };
 
   function globalShowToast(message, type, duration) {
-    let title, body, variant, ms;
+    let title, body, variant, ms, sticky = false;
     const knownVariants = ['info', 'success', 'error', 'warn', 'warning', 'ready', 'neutral', 'positive', 'negative'];
     const typeStr = (typeof type === 'string' ? type.toLowerCase() : '');
     const isKnownVariant = knownVariants.indexOf(typeStr) !== -1;
@@ -1565,6 +1565,7 @@
     if (typeof type === 'object' && type !== null) {
       variant = (type.variant || 'info').toLowerCase();
       ms = (typeof type.duration === 'number') ? type.duration : 3500;
+      sticky = !!type.sticky;
       title = message;
       body = type.message || '';
     } else if (typeof type === 'string' && !isKnownVariant) {
@@ -1574,12 +1575,15 @@
       if (typeof duration === 'object' && duration !== null) {
         variant = (duration.variant || 'info').toLowerCase();
         ms = (typeof duration.duration === 'number') ? duration.duration : 3500;
+        sticky = !!duration.sticky;
       } else {
         ms = (typeof duration === 'number') ? duration : 3500;
+        if (duration === 0) sticky = true;
       }
     } else {
       variant = isKnownVariant ? typeStr : 'info';
       ms = (typeof duration === 'number') ? duration : 3500;
+      if (duration === 0) sticky = true;
       body = message;
     }
     const meta = _TOAST_META[variant] || _TOAST_META.info;
@@ -1593,7 +1597,7 @@
       document.body.appendChild(toast);
     }
 
-    toast.className = 'toast-notification toast-' + variant;
+    toast.className = 'toast-notification toast-' + variant + (sticky ? ' toast-sticky' : '');
     toast.setAttribute('role', 'status');
     toast.setAttribute('aria-live', 'polite');
     toast.innerHTML =
@@ -1604,7 +1608,6 @@
       '</span>' +
       '<button type="button" class="toast-close" aria-label="Dismiss">✕</button>';
 
-    // Toast scrim — dims the background to draw focus.
     let scrim = document.getElementById('toast-scrim');
     if (!scrim) {
       scrim = document.createElement('div');
@@ -1618,18 +1621,53 @@
       scrim.classList.remove('show');
     };
     const closeBtn = toast.querySelector('.toast-close');
-    if (closeBtn) closeBtn.addEventListener('click', dismiss);
+    if (closeBtn) {
+      closeBtn.onclick = dismiss;
+      closeBtn.style.display = sticky ? '' : '';
+    }
 
-    // Force reflow so the entrance transition runs on repeated calls.
     void toast.offsetWidth;
     scrim.classList.add('show');
     toast.classList.add('show');
     clearTimeout(toast._hideTimer);
-    toast._hideTimer = setTimeout(dismiss, ms);
-    toast.onmouseenter = () => clearTimeout(toast._hideTimer);
-    toast.onmouseleave = () => { toast._hideTimer = setTimeout(dismiss, ms); };
+    if (!sticky) {
+      toast._hideTimer = setTimeout(dismiss, ms);
+      toast.onmouseenter = () => clearTimeout(toast._hideTimer);
+      toast.onmouseleave = () => { toast._hideTimer = setTimeout(dismiss, ms); };
+    } else {
+      toast.onmouseenter = null;
+      toast.onmouseleave = null;
+    }
+    toast._dismiss = dismiss;
   }
   window.globalShowToast = globalShowToast;
+
+  function globalUpdateToast(message, type) {
+    const toast = document.getElementById('app-toast');
+    if (!toast || !toast.classList.contains('show')) return;
+    const knownVariants = ['info', 'success', 'error', 'warn', 'warning', 'ready', 'neutral', 'positive', 'negative'];
+    const variant = (typeof type === 'string' && knownVariants.indexOf(type.toLowerCase()) !== -1) ? type.toLowerCase() : 'info';
+    const meta = _TOAST_META[variant] || _TOAST_META.info;
+    const msgEl = toast.querySelector('.toast-msg');
+    const iconEl = toast.querySelector('.toast-icon');
+    if (msgEl) msgEl.textContent = String(message || '');
+    if (iconEl) iconEl.textContent = meta.icon;
+    toast.className = 'toast-notification toast-' + variant + (toast.classList.contains('toast-sticky') ? ' toast-sticky' : '');
+  }
+  window.globalUpdateToast = globalUpdateToast;
+
+  function globalDismissToast() {
+    const toast = document.getElementById('app-toast');
+    if (!toast) return;
+    clearTimeout(toast._hideTimer);
+    if (typeof toast._dismiss === 'function') toast._dismiss();
+    else {
+      toast.classList.remove('show');
+      const scrim = document.getElementById('toast-scrim');
+      if (scrim) scrim.classList.remove('show');
+    }
+  }
+  window.globalDismissToast = globalDismissToast;
 
   /**
    * Granular loader-progress API for the dashboard overlay.

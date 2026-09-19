@@ -115,9 +115,13 @@ function load(overrides) {
   const button = o.button || makeControl();
   const label = o.label || makeControl();
   const toasts = [];
+  const updates = [];
+  const dismisses = [];
   const win = Object.assign({
     console: console,
-    globalShowToast: (m, l) => toasts.push({ m, l }),
+    globalShowToast: (m, l, d) => toasts.push({ m, l, d: d !== undefined ? d : undefined }),
+    globalUpdateToast: (m, l) => updates.push({ m, l }),
+    globalDismissToast: () => dismisses.push(1),
   }, o.window || {});
   if (o.mapLeaflet !== null) {
     win.mapLeaflet = Object.assign({
@@ -138,7 +142,7 @@ function load(overrides) {
     label: label,
     getTarget: () => TARGET,
   }, o.opts || {}));
-  return { win, controller, button, label, toasts };
+  return { win, controller, button, label, toasts, updates, dismisses };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -183,7 +187,7 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     const clearCalls = [];
     const coverageCalls = [];
     let cacheState = 'missing';
-    const { controller, button, label, toasts } = load({
+    const { controller, button, label, toasts, updates, dismisses } = load({
       mapLeaflet: {
         activeTileId: () => 'cycle',
         isRouteCached: (route, opts) => { coverageCalls.push({ route, opts }); return Promise.resolve(cacheState); },
@@ -225,8 +229,14 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     t.assert(controller.state() === 'cached', 'controller state reflects the cache');
     t.assert(button.getAttribute('aria-label') === 'Delete cached map',
       'the cached indicator announces the delete action');
+    // Sticky background toast: download shows a permanent bottom toast (duration:0)
+    // so the user still sees progress after closing the map panel.
+    t.assert(toasts.some((x) => x.d === 0),
+      'download starts a sticky toast (duration:0 = no auto-dismiss)');
+    t.assert(dismisses.length === 1,
+      'sticky toast is dismissed when the warm completes');
     t.assert(toasts.some((x) => x.m === 'Map cached for offline use' && x.l === 'success'),
-      'success is announced once');
+      'success is announced once after the sticky toast is cleared');
 
     controller.toggle();
     await tick();
@@ -293,7 +303,7 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     let warmOpts = null;
     let warmed = false;
     const progress = makeControl();
-    const { controller, button, label, toasts } = load({
+    const { controller, button, label, toasts, updates } = load({
       mapLeaflet: {
         // The controller re-reads the REAL cache after a warm, so the stub has
         // to report the stored state once the download completed.
@@ -314,7 +324,7 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     t.assert(label.textContent === '⏳ Caching… 5/10', 'per-tile progress rides the label');
     warmOpts.onProgress(2, 10, 'verifying');
     t.assert(label.textContent === '⏳ Caching… Verifying…', 'the verification pass has its own label');
-    t.assert(toasts.some((x) => x.m === 'Verifying…'), 'the verification pass is announced once');
+    t.assert(updates.some((x) => x.m === 'Verifying…'), 'the verification pass updates the sticky toast');
     warmed = true;
     warmOpts.onComplete(10, 0, { attempted: 10, cached: 10, total: 10, coverage: 100, verified: 10, verifiedAll: true });
     await tick();

@@ -456,10 +456,12 @@ function _renderMiniPreview(nextSrc) {
     + '</div>';
 }
 
-function _renderCategoryTabs(activeId) {
+function _renderCategoryTabs(activeId, populatedCats) {
+  if (!populatedCats || !populatedCats.length) return '';
+  var activeCat = populatedCats.some(function(c) { return c.id === activeId; }) ? activeId : populatedCats[0].id;
   return '<div class="wr-tabs" role="tablist" aria-label="Resource categories">'
-    + POI_CATEGORIES.map(function (cat) {
-      var active = cat.id === activeId;
+    + populatedCats.map(function (cat) {
+      var active = cat.id === activeCat;
       return '<button type="button" class="wr-tab' + (active ? ' active' : '') + '" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-wr-cat="' + cat.id + '" title="' + _esc(cat.label) + '">'
         + '<span aria-hidden="true">' + cat.icon + '</span> ' + _esc(cat.label)
         + '</button>';
@@ -506,7 +508,13 @@ function _renderPoiList(cat, sources) {
 }
 
 function _renderBody(catId, props) {
+  var populated = POI_CATEGORIES.filter(function(cat) {
+    return _buildCategorySources(cat.id, props || {}).length > 0;
+  });
   var cat = catId || 'water';
+  if (populated.length > 0 && !populated.some(function(c) { return c.id === cat; })) {
+    cat = populated[0].id;
+  }
   var catMeta = POI_CATEGORIES.reduce(function (found, c) { return c.id === cat ? c : found; }, POI_CATEGORIES[0]);
   var sources = (props && props.poi && Array.isArray(props.poi[cat]))
     ? props.poi[cat]
@@ -588,7 +596,7 @@ function _renderBody(catId, props) {
   }
 
   return '<div class="wr-body">'
-    + _renderCategoryTabs(cat)
+    + _renderCategoryTabs(cat, populated)
     + hero
     + intakeHtml
     + _renderPoiList(cat, sources)

@@ -1776,12 +1776,8 @@ import {
       // open-elsewhere links, which read.
       + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
       + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
-      // A viewer has no pinned Create/Save CTA (see .mp-actions-pin), so the way
-      // to ACT on the route it is looking at lives here — the same designer
-      // handoff Saved Routes' "Plan Trip" runs (user request: "expect import or
-      // plan trip options"). Only offered when the mount knows WHICH saved route
-      // it shows (_viewerRouteId): without an id there is nothing to hand over.
-      + ((_readOnlyMode && _viewerRouteId) ? '<div class="mp-popover-item" data-action="plan-trip" id="mp-more-plan-trip" role="menuitem" tabindex="0" data-i18n="panel.map.planTripFromRoute">🧭 Plan a trip</div>' : '')
+      // A viewer has no pinned Create/Save CTA (see .mp-actions-pin). Map view
+      // is view-only, so it does not offer a plan-trip handoff either.
       // Divider between the route-owning actions and the "open elsewhere"
       // links (map sidebar v2 mockup). The rule went away when the standalone
       // Export button moved into this menu, which left the items reading as
@@ -5387,21 +5383,16 @@ import {
         if (sig && sig === _stopSignature(rec.waypoints)) {
           return {
             waypoints: wps,
-            // The record's saved geometry wins when it has one (that is the
-            // area its offline copy was measured against); falling back to the
-            // live polyline keeps a route whose record predates geometry from
-            // caching the stops' bbox only.
             feature: (rec.routeFeature && rec.routeFeature.geometry) ? rec.routeFeature : liveFeature,
-            // The basemap stays the one ON SCREEN (a deliberate switch is what
-            // the user wants offline); the recorded window only fixes the zooms.
-            tileId: _panelState.activeTileId || 'osm',
+            tileId: rec.mapCacheTileId || _panelState.activeTileId || 'osm',
             minZoom: win.minZoom,
             maxZoom: win.maxZoom
           };
         }
       }
       return {
-        waypoints: wps, feature: liveFeature, tileId: _panelState.activeTileId || 'osm',
+        waypoints: wps, feature: liveFeature,
+        tileId: (rec && rec.mapCacheTileId) ? rec.mapCacheTileId : (_panelState.activeTileId || 'osm'),
         minZoom: win.minZoom, maxZoom: win.maxZoom
       };
     }
