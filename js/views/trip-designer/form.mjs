@@ -65,6 +65,52 @@ globalThis.tdFormatRouteDist = function tdFormatRouteDist(km) {
   return km.toFixed(1) + ' km';
 };
 
+/**
+ * The trip's OWN distance, as a display label — the ONE answer to "what
+ * distance does this trip have?" for every surface that states it.
+ *
+ * The Trip Summary row and the Details pill are the two that do, and they used
+ * to answer it with two separate implementations: the summary re-parsed the
+ * origin/destination coordinates itself (originLat/destinationLat → originObj →
+ * destinationObj → raw "lat,lon" strings → `destinations`), while the pill went
+ * through RouteUiHelpers. Two readings of one fact is how they end up quoting
+ * different kilometres for the same trip.
+ *
+ * Order: the trip's own `state.distance` first — the Details picker, the
+ * suggested presets and an applied route all write it — then the MANUAL chain,
+ * measured through `RouteUiHelpers.orderedTripPoints` (the same resolver the map
+ * card and the offline area use, so this cannot disagree with the map about
+ * which points the trip declares). Both paths format through
+ * `tdFormatRouteDist`, so the unit preference applies to a manual trip too.
+ * Returns '' when the trip has no distance at all — the caller decides which
+ * empty-state copy fits ("Optional" in the summary, "No distance set" on the
+ * pill).
+ */
+globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
+  if (!state) return '';
+  var fmt = function (km) {
+    return (typeof tdFormatRouteDist === 'function')
+      ? tdFormatRouteDist(km)
+      : (Number(km).toFixed(1) + ' km');
+  };
+  if (typeof state.distance === 'number' && state.distance > 0) return fmt(state.distance);
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (!RU || typeof RU.orderedTripPoints !== 'function'
+      || typeof RU.haversineKm !== 'function') return '';
+  var pts = [];
+  try { pts = RU.orderedTripPoints(state) || []; } catch (_) { pts = []; }
+  pts = pts.filter(function (p) {
+    return p && typeof p.lat === 'number' && typeof p.lon === 'number'
+      && isFinite(p.lat) && isFinite(p.lon);
+  });
+  if (pts.length < 2) return '';
+  var totalKm = 0;
+  for (var i = 1; i < pts.length; i++) {
+    totalKm += RU.haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+  }
+  return fmt(totalKm);
+};
+
 globalThis.tdFormatRouteElev = function tdFormatRouteElev(metres) {
   if (typeof metres !== 'number' || !isFinite(metres)) return '—';
   if (typeof window !== 'undefined' && window.RouteUiHelpers

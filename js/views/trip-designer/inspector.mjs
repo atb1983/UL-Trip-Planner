@@ -1583,78 +1583,12 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   if (!tdIsPluginEnabled('activities')) hiddenFields.push('activity');
   if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
   function fmtDistance() {
-    // Prefer the user-set distance from the Details section over Haversine.
-    // Formatted through the ONE distance formatter: a calculated route stores
-    // full precision (7.7242), and printing it raw made the summary row
-    // disagree with the pill and the map card (user request: round it).
-    if (typeof state.distance === 'number' && state.distance > 0) {
-      return (typeof tdFormatRouteDist === 'function')
-        ? tdFormatRouteDist(state.distance)
-        : (state.distance.toFixed(1) + ' km');
-    }
-    var originLat = state.originLat;
-    var originLon = state.originLon;
-    var destLat = state.destinationLat;
-    var destLon = state.destinationLon;
-    if (typeof originLat !== 'number' || typeof originLon !== 'number'
-        || typeof destLat !== 'number' || typeof destLon !== 'number') {
-      // Try originObj / destinationObj first (set when place names are resolved).
-      if (typeof originLat !== 'number') {
-        var originObj = state.originObj;
-        if (originObj && typeof originObj.lat === 'number' && typeof originObj.lon === 'number') {
-          originLat = originObj.lat;
-          originLon = originObj.lon;
-        }
-      }
-      if (typeof destLat !== 'number') {
-        var destObj = state.destinationObj;
-        if (destObj && typeof destObj.lat === 'number' && typeof destObj.lon === 'number') {
-          destLat = destObj.lat;
-          destLon = destObj.lon;
-        }
-      }
-      // Fallback: parse from raw coordinate strings.
-      if (typeof originLat !== 'number' && state.origin && typeof state.origin === 'string') {
-        var om = state.origin.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
-        if (om) { originLat = parseFloat(om[1]); originLon = parseFloat(om[2]); }
-      }
-      if (typeof destLat !== 'number' && state.destination && typeof state.destination === 'string') {
-        var dm = state.destination.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
-        if (dm) { destLat = parseFloat(dm[1]); destLon = parseFloat(dm[2]); }
-      }
-    }
-    if (typeof originLat !== 'number' || typeof originLon !== 'number'
-        || typeof destLat !== 'number' || typeof destLon !== 'number') {
-      return '';
-    }
-    var distKm = tdComputeHaversineDistance(originLat, originLon, destLat, destLon);
-    // Route: include extra destinations for cumulative distance.
-    var extraStops = state.destinations;
-    if (extraStops && extraStops.length > 0) {
-      var prevLat = destLat;
-      var prevLon = destLon;
-      for (var di = 0; di < extraStops.length; di++) {
-        var stopMatch = extraStops[di] && typeof extraStops[di] === 'string'
-          ? extraStops[di].match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/) : null;
-        if (stopMatch) {
-          var sLat = parseFloat(stopMatch[1]);
-          var sLon = parseFloat(stopMatch[2]);
-          distKm += tdComputeHaversineDistance(prevLat, prevLon, sLat, sLon);
-          prevLat = sLat;
-          prevLon = sLon;
-        }
-      }
-    }
-    // RT-3: honour the distance-unit preference. Metric keeps the existing
-    // sub-kilometre metres form; imperial delegates to the canonical Units
-    // module (the same formatter the map card and Saved Routes panel use) so
-    // the inspector's straight-line readout never contradicts the route card.
-    if (typeof window !== 'undefined' && window.Units
-        && typeof window.Units.isImperial === 'function' && window.Units.isImperial()) {
-      try { return window.Units.formatDistance(distKm, { inKm: true }); } catch (_) { /* fall through */ }
-    }
-    if (distKm < 1) return (distKm * 1000).toFixed(0) + ' m';
-    return distKm.toFixed(1) + ' km';
+    // The trip’s OWN distance, through the ONE resolver (form.mjs
+    // tdTripDistanceLabel) that the Details pill also reads: this row used to
+    // re-parse the origin/destination coordinates itself, so the row and the
+    // pill were two implementations of one answer.
+    return (typeof tdTripDistanceLabel === 'function')
+      ? tdTripDistanceLabel(state) : '';
   }
   var fields = [
     // Canonical origin label (user request): raw coords never appear —

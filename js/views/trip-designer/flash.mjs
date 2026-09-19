@@ -226,35 +226,13 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   var state = tdGetState();
   var distPill = canvasEl.querySelector('#td-distance-pill-val');
   if (!distPill) return;
-  if (typeof state.distance === 'number' && state.distance > 0) {
-    // ONE distance formatter (tdFormatRouteDist → Units.fmtRouteDist): the raw
-    // number used to be printed verbatim, so a calculated route's 7.7242 read
-    // as "7.7242 km" on the Details pill (user request: round it).
-    distPill.textContent = (typeof tdFormatRouteDist === 'function')
-      ? tdFormatRouteDist(state.distance)
-      : (state.distance.toFixed(1) + ' km');
-    return;
-  }
-  // Manual trip: state.distance is 0 (only set by presets/apply). Fall back
-  // to Haversine from the origin→destination chain so the pill always shows
-  // a distance when the coordinates are available.
-  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
-  var pts = [];
-  if (RU && typeof RU.orderedTripPoints === 'function') {
-    try { pts = RU.orderedTripPoints(state) || []; } catch (_) { pts = []; }
-  }
-  pts = pts.filter(function (p) {
-    return p && typeof p.lat === 'number' && typeof p.lon === 'number';
-  });
-  if (pts.length >= 2 && RU && typeof RU.haversineKm === 'function') {
-    var totalKm = 0;
-    for (var i = 1; i < pts.length; i++) {
-      totalKm += RU.haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
-    }
-    distPill.textContent = totalKm.toFixed(1) + ' km';
-  } else {
-    distPill.textContent = 'No distance set';
-  }
+  // ONE distance reading for this pill AND the Trip Summary row
+  // (tdTripDistanceLabel, form.mjs): the trip's own distance first, then the
+  // manual chain. Private copies of that rule are how the two surfaces ended up
+  // quoting different kilometres for one trip.
+  var label = (typeof tdTripDistanceLabel === 'function')
+    ? tdTripDistanceLabel(state) : '';
+  distPill.textContent = label || 'No distance set';
 };
 
 globalThis.tdSetField = function tdSetField(canvasEl, field, value) {

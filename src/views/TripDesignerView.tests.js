@@ -8864,6 +8864,95 @@ async function runTests() {
       'out-of-window selection is dropped (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
   });
 
+  // User report: the Trip Summary's Distance row said "Optional" while the
+  // Details pill showed a distance, and clearing the end point changed the
+  // answer. They were two implementations of one question; one resolver now
+  // answers for both (tdTripDistanceLabel, form.mjs).
+  await tester.group('Trip distance: ONE resolver for the summary row and the Details pill', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    // The chain measurement goes through the canonical modules, not a double.
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
+    loadModuleIntoWindow('js/units.mjs', sb.sandbox.window);
+    // A plain state object is enough: the resolver reads the trip, it does not
+    // touch the DOM (which is what lets both surfaces call the same function).
+    const st = { distance: 0, origin: '', destination: '', destinations: [] };
+    const label = () => sb.sandbox.tdTripDistanceLabel(st);
+
+    t.assert(typeof sb.sandbox.tdTripDistanceLabel === 'function',
+      'the shared resolver exists');
+    t.assert(sb.sandbox.tdTripDistanceLabel(null) === '',
+      'no state → the empty answer (never a throw)');
+
+    // (a) The trip's OWN distance wins — the picker, the suggested presets and
+    //     an applied route all write state.distance, and the Map card, the
+    //     itinerary and the exporters read it as the trip's number.
+    st.distance = 160.5;
+    t.assert(label() === '161 km', 'the trip\u2019s own distance wins (got ' + label() + ')');
+
+    // (b) A MANUAL trip (state.distance 0, the designer's default): measured
+    //     from the declared chain, in the same unit formatter as (a).
+    st.distance = 0;
+    st.origin = 'Madrid';
+    st.originLat = 40.4168;
+    st.originLon = -3.7038;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.8628;
+    st.destinationLon = -4.0273;
+    const manual = label();
+    t.assert(/^\d+(\.\d+)? km$/.test(manual), 'a manual chain is measured (got ' + manual + ')');
+
+    // (c) The chain resolves through the SHARED orderedTripPoints resolver, so
+    //     a trip whose points live in another shape measures the same (this is
+    //     what the summary's own coordinate parsing used to miss).
+    st.originObj = { lat: 40.4168, lon: -3.7038 };
+    st.destinationObj = { lat: 39.8628, lon: -4.0273 };
+    st.originLat = null;
+    st.originLon = null;
+    st.destinationLat = null;
+    st.destinationLon = null;
+    t.assert(label() === manual,
+      'an originObj/destinationObj chain measures the same (got ' + label() + ' vs ' + manual + ')');
+
+    // (d) No chain at all → the EMPTY answer: the callers own the copy
+    //     ("Optional" on the summary row, "No distance set" on the pill).
+    st.originObj = null;
+    st.destinationObj = null;
+    st.origin = '';
+    st.destination = '';
+    t.assert(label() === '', 'no points → the empty answer (got ' + JSON.stringify(label()) + ')');
+    st.distance = 12.34;
+    t.assert(label() === '12.3 km',
+      'with no chain the trip\u2019s own distance still wins (got ' + label() + ')');
+
+    // (e) The unit preference reaches BOTH paths — a manual trip used to print
+    //     kilometres beside an imperial everywhere-else. The preference goes
+    //     through the store Units actually reads (pref_dist_unit), so this
+    //     exercises the production formatter chain.
+    st.distance = 0;
+    st.origin = 'Madrid';
+    st.originLat = 40.4168;
+    st.originLon = -3.7038;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.8628;
+    st.destinationLon = -4.0273;
+    sb.sandbox.window.localStorage.setItem('pref_dist_unit', 'imperial');
+    t.assert(/mi$/.test(label()), 'imperial: a manual chain reads miles (got ' + label() + ')');
+    st.distance = 100;
+    t.assert(/mi$/.test(label()), 'imperial: the trip\u2019s own distance reads miles (got ' + label() + ')');
+    sb.sandbox.window.localStorage.removeItem('pref_dist_unit');
+    t.assert(/km$/.test(label()), 'metric: back to kilometres (got ' + label() + ')');
+
+    // (f) Static pin — NEITHER surface may carry a private copy again.
+    t.assert(/tdTripDistanceLabel\(state\)/.test(inspectorSrc)
+      && inspectorSrc.indexOf('tdComputeHaversineDistance') === -1,
+      'the Trip Summary row delegates to the ONE resolver (no private measurement)');
+    t.assert(/tdTripDistanceLabel\(state\)/.test(tdFlashSrc)
+      && tdFlashSrc.indexOf('haversineKm') === -1,
+      'the Details pill delegates to the ONE resolver (no private haversine copy)');
+  });
+
   // Group 24d — Conditions Preview location selector: with a destination or
   // waypoint the dropdown lists them (🏠 Home / 🏔️ Destination / ⛰️
   // Waypoint), the selection drives which location weather is fetched for,
