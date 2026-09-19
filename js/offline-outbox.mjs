@@ -299,6 +299,10 @@
      */
     flush: function () {
       if (_flushPromise) return _flushPromise;
+      // Gate: offline support disabled — skip flush, items stay queued.
+      if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+        return Promise.resolve({ replayed: 0, failed: 0 });
+      }
       if (typeof window === 'undefined' || typeof window.API === 'undefined' ||
           typeof window.API.rpc !== 'function') {
         return Promise.resolve({ replayed: 0, failed: 0 });

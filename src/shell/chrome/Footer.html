@@ -618,4 +618,91 @@
       transition: none !important;
     }
   }
+
+  /* ── Offline Blocked Modal ─────────────────────────────────────────────
+     Full-screen blocking modal shown when offline support is disabled
+     and the app is offline. Higher z-index than the banner (5000). */
+  #offline-blocked-modal {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 6000 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  }
+
+  #offline-blocked-modal[hidden] {
+    display: none !important;
+  }
+
+  #offline-blocked-modal .obm-backdrop {
+    position: absolute !important;
+    inset: 0 !important;
+    background: rgba(0, 0, 0, 0.7) !important;
+    backdrop-filter: blur(4px) !important;
+  }
+
+  #offline-blocked-modal .obm-panel {
+    position: relative !important;
+    z-index: 1 !important;
+    max-width: min(400px, calc(100vw - 32px)) !important;
+    padding: 28px 24px !important;
+    border-radius: 14px !important;
+    background: var(--bg, #0b0f19) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6) !important;
+    text-align: center !important;
+  }
+
+  #offline-blocked-modal .obm-icon {
+    font-size: 36px !important;
+    margin-bottom: 12px !important;
+  }
+
+  #offline-blocked-modal .obm-title {
+    margin: 0 0 8px !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    color: var(--text-primary, #f8fafc) !important;
+  }
+
+  #offline-blocked-modal .obm-body {
+    margin: 0 0 20px !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    color: var(--text-secondary, #94a3b8) !important;
+  }
+
+  #offline-blocked-modal .obm-retry {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 10px 24px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(6, 182, 212, 0.4) !important;
+    background: rgba(6, 182, 212, 0.12) !important;
+    color: #22d3ee !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    transition: background 0.15s ease, border-color 0.15s ease !important;
+  }
+
+  #offline-blocked-modal .obm-retry:hover {
+    background: rgba(6, 182, 212, 0.22) !important;
+    border-color: rgba(6, 182, 212, 0.6) !important;
+  }
+
+  #offline-blocked-modal .obm-retry:focus-visible {
+    outline: 2px solid rgba(6, 182, 212, 0.55) !important;
+    outline-offset: 2px !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #offline-blocked-modal .obm-retry {
+      transition: none !important;
+    }
+  }
 </style>
