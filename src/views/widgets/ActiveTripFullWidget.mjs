@@ -441,8 +441,15 @@ function _injectActiveTripStyles() {
     '.atf-ql-group + .atf-ql-group { margin-top:10px; }' +
     '.atf-ql-glabel { display:flex; align-items:center; gap:6px; font-size:9.5px; font-weight:800; letter-spacing:0.6px; text-transform:uppercase; color:var(--text-tertiary, #64748b); margin-bottom:8px; }' +
     '.atf-ql-jrow { display:flex; align-items:center; gap:12px; margin-bottom:10px; }' +
-    '.atf-ql-ring { position:relative; width:52px; height:52px; flex-shrink:0; }' +
-    '.atf-ql-ring svg { width:100%; height:100%; transform:rotate(-90deg); }' +
+    // The ring is a BUTTON (user request: the percentage should be actionable),
+    // so it owes the resets a bare element cannot inherit from `.atf-ql-ring`
+    // alone — no UA background/border/padding, and a visible focus ring.
+    '.atf-ql-ring { position:relative; width:52px; height:52px; flex-shrink:0; padding:0; margin:0; border:0; background:none; color:inherit; font:inherit; display:block; }' +
+    '.atf-ql-ring--action { cursor:pointer; }' +
+    '.atf-ql-ring--action:hover svg { transform:rotate(-90deg) scale(1.06); }' +
+    '.atf-ql-ring--action:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; border-radius:50%; }' +
+    '.atf-ql-ring svg { width:100%; height:100%; transform:rotate(-90deg); transition:transform 0.15s ease; }' +
+    '@media (prefers-reduced-motion: reduce) { .atf-ql-ring svg { transition:none; } .atf-ql-ring--action:hover svg { transform:rotate(-90deg); } }' +
     '.atf-ql-ring-val { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:var(--text-primary, #f8fafc); }' +
     '.atf-ql-jtxt { min-width:0; }' +
     '.atf-ql-jtitle { font-size:11px; font-weight:700; color:var(--text-primary, #f8fafc); }' +
@@ -1814,8 +1821,14 @@ function mountActiveTripFull(slotEl, props) {
   var _jState = null;
   var _jDayData = {};
   var _jMoments = [];
+  // NO fabricated denominator: the fraction is only stated when the canonical
+  // model has answered (a pre-load race leaves it at 0 and the ring reads "—",
+  // never a made-up "0/9" for a journal that actually has ten sections).
   var _jCompleted = 0;
-  var _jTotal = 9;
+  var _jTotal = 0;
+  // The first section the day still owes, as `{ id: 'sec-<num>', label }` —
+  // what the completion ring opens the journal AT (null: no target).
+  var _jFirstMissing = null;
   if (journalOn && typeof window !== 'undefined') {
     try {
       if (window.JournalService && typeof window.JournalService.readJournalState === 'function') {
@@ -1829,20 +1842,35 @@ function mountActiveTripFull(slotEl, props) {
       var _jDayKey = _jState.activeDay || 'D0';
       _jDayData = (_jState.days && _jState.days[_jDayKey]) || {};
       _jMoments = Array.isArray(_jDayData.moments) ? _jDayData.moments : [];
-      // Evaluate section completion (mirrors JournalFullWidget._evaluateSectionsStatus)
-      var _jFmt = function (v) { if (v === '' || v == null) return null; var n = parseFloat(String(v).replace(/[^0-9.-]/g, '').trim()); return isNaN(n) ? null : n; };
-      var _js = [
-        !!(_jDayData.rating > 0 || _jDayData.mood || _jDayData.sleep || _jDayData.energy),
-        !!(_jFmt(_jDayData.distance) != null || _jFmt(_jDayData.elevation) != null || _jFmt(_jDayData.movingTime) != null),
-        !!(_jMoments.length > 0),
-        !!(_jDayData.crewMorale || _jDayData.crewNotes),
-        !!(_jDayData.notes && _jDayData.notes.trim().length > 0),
-        !!(_jDayData.actualCondition || _jDayData.weatherNotes || _jFmt(_jDayData.actualMinTemp) != null || _jFmt(_jDayData.actualMaxTemp) != null),
-        !!(_jFmt(_jDayData.plannedWeight) != null || _jFmt(_jDayData.actualWeight) != null || _jDayData.gearNotes),
-        !!(_jFmt(_jDayData.waterConsumed) != null || _jFmt(_jDayData.electrolytes) != null || _jDayData.hydrationNotes)
-      ];
-      _jCompleted = _js.filter(Boolean).length;
-      _jTotal = _js.length;
+      // Section completion comes from the ONE canonical model
+      // (JournalService.sectionStatusForDay) — NOT a local mirror of it. This
+      // card used to carry its own eight hand-rolled predicates with its own
+      // fixed denominator, so the SAME day reported one fraction here and
+      // another in the journal (and neither knew about a plugin being off).
+      // The canonical answer also names the sections, which is what lets the
+      // ring open the journal AT the first one still missing.
+      // `_jFirstMissing` stays null when the journal plugin bridge has not
+      // loaded yet (or every section is done): no target, and the ring stays a
+      // plain readout rather than sending the user somewhere arbitrary.
+      try {
+        var _jSvc = (typeof window !== 'undefined') ? window.JournalService : null;
+        if (_jSvc && typeof _jSvc.sectionStatusForDay === 'function') {
+          var _jStatus = _jSvc.sectionStatusForDay(_jDayData, function (gateId) {
+            return _pluginEnabled(gateId);
+          });
+          _jCompleted = _jStatus.done;
+          _jTotal = _jStatus.total;
+          for (var _jsi = 0; _jsi < _jStatus.sections.length; _jsi++) {
+            var _jsec = _jStatus.sections[_jsi];
+            if (!_jsec.done) {
+              // The anchor is the section's CANONICAL number (sec-<num>), the
+              // same ids the editor's articles and the journal's own pills use.
+              _jFirstMissing = { id: 'sec-' + _jsec.num, label: _jsec.label };
+              break;
+            }
+          }
+        }
+      } catch (_) { /* pre-load race: report the default denominator, no target */ }
     }
   }
   var cs = _getConfirm();
@@ -2556,17 +2584,29 @@ function mountActiveTripFull(slotEl, props) {
             '<div class="atf-ql-group">' +
               '<div class="atf-ql-glabel">' + _esc(_t('widget.activeTrip.quickLog.journalGroup', 'Journal')) + '</div>' +
               '<div class="atf-ql-jrow">' +
-                '<div class="atf-ql-ring">' +
+                // The ring is the ONE place the fraction appears (above), and it
+                // is the whole point of it: a real button that opens the journal
+                // at the first section still missing, so "6/9" is not a number
+                // the user has to hunt for a way to fix. No target (nothing
+                // missing, or the journal bridge is not up yet) → it stays a
+                // readout: a plain div, never a button that opens nothing.
+                (_jFirstMissing
+                  ? '<button type="button" class="atf-ql-ring atf-ql-ring--action" id="atf-ql-ring"'
+                    + ' aria-label="' + _esc(_t('widget.activeTrip.quickLog.ringOpen', 'Open the journal')) + '"'
+                    + ' title="' + _esc(_t('widget.activeTrip.quickLog.ringOpen', 'Open the journal')) + '">'
+                  : '<div class="atf-ql-ring">') +
                   '<svg viewBox="0 0 36 36" aria-hidden="true" focusable="false">' +
                     '<circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5"/>' +
-                    '<circle cx="18" cy="18" r="15.9" fill="none" stroke="' + (_jCompleted === _jTotal ? '#10b981' : '#06b6d4') + '" stroke-width="2.5" stroke-dasharray="' + (_jCompleted / _jTotal * 100) + ' 100" stroke-linecap="round"/>' +
+                    '<circle cx="18" cy="18" r="15.9" fill="none" stroke="' + (_jTotal > 0 && _jCompleted === _jTotal ? '#10b981' : '#06b6d4') + '" stroke-width="2.5" stroke-dasharray="' + (_jTotal > 0 ? (_jCompleted / _jTotal * 100) : 0) + ' 100" stroke-linecap="round"/>' +
                   '</svg>' +
-                  '<div class="atf-ql-ring-val">' + _jCompleted + '/' + _jTotal + '</div>' +
-                '</div>' +
+                  '<div class="atf-ql-ring-val">' + (_jTotal > 0 ? (_jCompleted + '/' + _jTotal) : '—') + '</div>' +
+                (_jFirstMissing ? '</button>' : '</div>') +
                 '<div class="atf-ql-jtxt">' +
                   '<div class="atf-ql-jtitle">Day Readiness</div>' +
                   '<div class="atf-ql-jsub">' +
-                    (_jCompleted === _jTotal ? 'All sections logged ✓' : (_jCompleted > 0 ? (_jTotal - _jCompleted) + ' sections remaining' : 'Start logging your day')) +
+                    (_jTotal === 0 ? 'Journal sections loading…'
+                      : (_jCompleted === _jTotal ? 'All sections logged ✓'
+                        : (_jCompleted > 0 ? (_jTotal - _jCompleted) + ' sections remaining' : 'Start logging your day'))) +
                   '</div>' +
                 '</div>' +
               '</div>' +
@@ -2957,19 +2997,30 @@ function mountActiveTripFull(slotEl, props) {
         if (e && e.key === 'Enter') { e.preventDefault(); _qlAddMoment(); }
       });
     }
+    // ONE opener for the Quick Log's two journal controls (the ring and the
+    // CTA): same canonical globalShowPanel path (it routes to the inline journal
+    // side panel or the journal FullWidget bridge), same `opener` for focus
+    // restoration. The ring passes `jumpSec` — the panel forwards its props
+    // straight to mountJournalFull, which scrolls to that section — while the
+    // CTA opens the journal as a whole ("Open Full Journal", not "go here").
+    // globalRightInspector.openPanel is NOT part of that API, so never rely on it.
+    var _qlOpenJournal = function (jumpSec) {
+      var props = { tool: true, opener: qlOpenBtn };
+      if (jumpSec) props.jumpSec = jumpSec;
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        try { window.globalShowPanel('journal', props); return; } catch (_) {}
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('journal', props); } catch (_) {}
+      }
+    };
     if (qlOpenBtn && qlOpenBtn.addEventListener) {
-      qlOpenBtn.addEventListener('click', function () {
-        // Open the full journal panel — canonical AT path is globalShowPanel
-        // (same call the ActiveTripView "Add notes" hint uses; it routes to
-        // the inline journal side panel or the journal FullWidget bridge).
-        // globalRightInspector.openPanel is NOT part of that API, so never
-        // rely on it.
-        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-          try { window.globalShowPanel('journal', { tool: true, opener: qlOpenBtn }); return; } catch (_) {}
-        }
-        if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          try { window.globalRightInspector.mountPanel('journal'); } catch (_) {}
-        }
+      qlOpenBtn.addEventListener('click', function () { _qlOpenJournal(null); });
+    }
+    var qlRingBtn = slotEl.querySelector('#atf-ql-ring');
+    if (qlRingBtn && qlRingBtn.addEventListener) {
+      qlRingBtn.addEventListener('click', function () {
+        _qlOpenJournal(_jFirstMissing ? _jFirstMissing.id : null);
       });
     }
   }

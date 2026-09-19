@@ -1931,6 +1931,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elevLoss': 'elevation loss',
     'widget.activeTrip.status.elevation': 'elevation',
     'widget.activeTrip.quickLog.journalGroup': 'Journal',
+    // The completion ring's accessible name. It is a BUTTON now (it opens the
+    // journal at the first section still missing), so it owes a name that says
+    // what it does — the visible fraction alone names nothing.
+    'widget.activeTrip.quickLog.ringOpen': 'Open the journal',
     'widget.activeTrip.quickLog.momentsGroup': 'Moments',
     'widget.gearPack.strategyDeltaSave': 'You save {wt} — pack now weighs {total}.',
     'widget.gearPack.strategyDeltaAdd': 'You add {wt} — pack now weighs {total}.',
@@ -7204,6 +7208,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elevLoss': 'desnivel negativo',
     'widget.activeTrip.status.elevation': 'altitud',
     'widget.activeTrip.quickLog.journalGroup': 'Diario',
+    'widget.activeTrip.quickLog.ringOpen': 'Abrir el diario',
     'widget.activeTrip.quickLog.momentsGroup': 'Momentos',
     'widget.gearPack.strategyDeltaSave': 'Ahorras {wt} — el equipo ahora pesa {total}.',
     'widget.gearPack.strategyDeltaAdd': 'Añades {wt} — el equipo ahora pesa {total}.',

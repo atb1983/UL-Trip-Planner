@@ -189,6 +189,41 @@ var JF_SECTION_CHROMA = [
 // and no title section, so the same day reported a different state here and in
 // the Active-Trip chip (audit 2026-09 J3). The `gearOn` argument is retained
 // for call-site compatibility and folds into the plugin predicate.
+/**
+ * Scroll the journal to ONE section and flash it — the single jump
+ * implementation, used by the quick-jump pills AND by a host that opened the
+ * panel AT a section (`props.jumpSec`, e.g. the Active Trip's completion ring,
+ * so "6/9" lands on the section that would make it 7).
+ *
+ * A host-supplied id becomes a CSS selector, so it is squeezed to the shape
+ * every anchor actually uses (`sec-<num>`): the value crosses a boundary, and a
+ * selector built from arbitrary text is how one surface's data reaches
+ * another's DOM. Returns true when a target was found.
+ */
+function _jfJumpToSection(secId) {
+  var safe = String(secId == null ? '' : secId).replace(/[^A-Za-z0-9_-]/g, '');
+  if (!safe || typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+  var target = document.querySelector('#' + safe);
+  if (!target) return false;
+  if (target.classList && target.classList.contains('collapsed')) {
+    target.classList.remove('collapsed');
+    var head = target.querySelector('.jcard-head');
+    if (head && head.setAttribute) head.setAttribute('aria-expanded', 'true');
+  }
+  if (typeof target.scrollIntoView === 'function') {
+    try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { /* no smooth scroll */ }
+  }
+  if (target.style) {
+    target.style.outline = '2px solid var(--accent, #06b6d4)';
+    target.style.boxShadow = '0 0 24px rgba(6, 182, 212, 0.4)';
+    setTimeout(function () {
+      target.style.outline = '';
+      target.style.boxShadow = '';
+    }, 1400);
+  }
+  return true;
+}
+
 function _evaluateSectionsStatus(dayData, gearOn) {
   var svc = (typeof window !== 'undefined' && window.JournalService) ? window.JournalService : null;
   if (!svc || typeof svc.sectionStatusForDay !== 'function') {
@@ -2099,23 +2134,10 @@ function mountJournalFull(slotEl, props) {
   if (slotEl.querySelectorAll) {
     slotEl.querySelectorAll('[data-jump-sec]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var secId = btn.getAttribute('data-jump-sec');
-        if (!secId) return;
-        var target = document.querySelector('#' + secId);
-        if (target) {
-          if (target.classList.contains('collapsed')) {
-            target.classList.remove('collapsed');
-            var head = target.querySelector('.jcard-head');
-            if (head) head.setAttribute('aria-expanded', 'true');
-          }
-          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          target.style.outline = '2px solid var(--accent, #06b6d4)';
-          target.style.boxShadow = '0 0 24px rgba(6, 182, 212, 0.4)';
-          setTimeout(function () {
-            target.style.outline = '';
-            target.style.boxShadow = '';
-          }, 1400);
-        }
+        // ONE jump implementation (see _jfJumpToSection) — a host that opens
+        // this panel at a section and a user tapping a pill must land the same
+        // way, expands-and-flashes included.
+        _jfJumpToSection(btn.getAttribute('data-jump-sec'));
       });
     });
   }
@@ -2176,6 +2198,18 @@ function mountJournalFull(slotEl, props) {
         }
       });
     }
+  }
+
+  // Opened AT a section (props.jumpSec): reuse the pills' own jump, deferred by
+  // a frame so the panel's show transition has committed its layout —
+  // scrollIntoView against a host that is still animating in scrolls to where
+  // the section is about to be, not where it is.
+  if (props && props.jumpSec) {
+    var _jfJump = function () { _jfJumpToSection(props.jumpSec); };
+    try {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(_jfJump);
+      else setTimeout(_jfJump, 0);
+    } catch (_) { _jfJump(); }
   }
 }
 
