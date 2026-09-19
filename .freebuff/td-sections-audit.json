@@ -1,0 +1,5209 @@
+{
+ "empty": {
+  "snap": {
+   "st": {
+    "origin": "51.5074,-0.1278",
+    "destination": "",
+    "activity": "",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in London",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "originName": "London",
+    "extraStops": 0,
+    "stopKeys": [],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row complete",
+     "status": "My Location",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge complete",
+     "text": "✓ Origin set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "London",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [],
+   "where": {
+    "originPill": "My Location",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar td-route-bar--manual",
+    "routeName": "",
+    "routeMeta": "",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "",
+     "",
+     ""
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in London",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Not cached",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "originOnly": {
+  "snap": {
+   "st": {
+    "origin": "Madrid",
+    "destination": "",
+    "activity": "",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in London",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "originName": "Madrid",
+    "extraStops": 0,
+    "stopKeys": [],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Madrid",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge complete",
+     "text": "✓ Origin set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Madrid",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [],
+   "where": {
+    "originPill": "Madrid",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar td-route-bar--manual",
+    "routeName": "",
+    "routeMeta": "",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "",
+     "",
+     ""
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in London",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Not cached",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "withDest": {
+  "snap": {
+   "st": {
+    "origin": "Madrid",
+    "destination": "Toledo",
+    "activity": "",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "originName": "Madrid",
+    "destinationName": "Toledo",
+    "extraStops": 0,
+    "stopKeys": [],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Madrid",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Toledo",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row complete",
+     "status": "67.5 km",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Madrid ➔ Toledo",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [],
+   "where": {
+    "originPill": "Madrid",
+    "destPill": "Toledo",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar td-route-bar--manual",
+    "routeName": "",
+    "routeMeta": "",
+    "extras": 0,
+    "addStopHidden": false,
+    "distTotal": "≈ 67 km total",
+    "distLegs": "",
+    "distWrapHidden": false,
+    "calcHidden": false,
+    "routeDetail": [
+     "",
+     "",
+     ""
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "67.5 km",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Not cached",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "addStopEnabled": true,
+ "addStops": {
+  "adds": 2,
+  "snap": {
+   "st": {
+    "origin": "Madrid",
+    "destination": "Toledo",
+    "activity": "",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "originName": "Madrid",
+    "destinationName": "Toledo",
+    "extraStops": 2,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-1Lat",
+     "destination-1Lon",
+     "destination-2Name",
+     "destination-2Lat",
+     "destination-2Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Madrid",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Toledo",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row complete",
+     "status": "72.2 km",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Madrid ➔ Toledo",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [],
+   "where": {
+    "originPill": "Madrid",
+    "destPill": "Toledo",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar td-route-bar--manual",
+    "routeName": "",
+    "routeMeta": "",
+    "extras": 2,
+    "addStopHidden": false,
+    "distTotal": "≈ 70 km total",
+    "distLegs": "1.6 + 69 km",
+    "distWrapHidden": false,
+    "calcHidden": false,
+    "routeDetail": [
+     "",
+     "",
+     ""
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "72.2 km",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Partial",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "stopPillCount": 2,
+ "afterStopRemove": {
+  "snap": {
+   "st": {
+    "origin": "Madrid",
+    "destination": "Toledo",
+    "activity": "",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "originName": "Madrid",
+    "destinationName": "Toledo",
+    "extraStops": 1,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-1Lat",
+     "destination-1Lon",
+     "destination-2Name"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Madrid",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Toledo",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row complete",
+     "status": "72.2 km",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Madrid ➔ Toledo",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [],
+   "where": {
+    "originPill": "Madrid",
+    "destPill": "Toledo",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar td-route-bar--manual",
+    "routeName": "",
+    "routeMeta": "",
+    "extras": 1,
+    "addStopHidden": false,
+    "distTotal": "≈ 72 km total",
+    "distLegs": "2.9 + 69 km",
+    "distWrapHidden": false,
+    "calcHidden": false,
+    "routeDetail": [
+     "",
+     "",
+     ""
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "72.2 km",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Partial",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  },
+  "pills": 1
+ },
+ "clearFound": true,
+ "afterDestClear": {
+  "snap": {
+   "st": {
+    "origin": "Madrid",
+    "destination": "",
+    "activity": "",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "originName": "Madrid",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Madrid",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge complete",
+     "text": "✓ Origin set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Madrid",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [],
+   "where": {
+    "originPill": "Madrid",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar td-route-bar--manual",
+    "routeName": "",
+    "routeMeta": "",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 72 km total",
+    "distLegs": "2.9 + 69 km",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "",
+     "",
+     ""
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Not cached",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "routeApplied": {
+  "applyErr": null,
+  "snap": {
+   "st": {
+    "origin": "Start",
+    "destination": "End",
+    "activity": "hike",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Ridge Loop",
+    "distance": 7.7242,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "audit-route-1",
+    "routeName": "Ridge Loop",
+    "originName": "Start",
+    "destinationName": "End",
+    "extraStops": 1,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": true
+   },
+   "counter": "5/5 REQ'D · 1 OPTIONAL",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Start",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row complete",
+     "status": "End",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row complete",
+     "status": "7.7 km",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge complete",
+     "text": "✓ Route",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "🗺️ Ridge Loop · 1 stops",
+    "what": "Hike · Mod",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Start",
+    "destPill": "End",
+    "chainHidden": true,
+    "appliedHidden": false,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 1,
+    "addStopHidden": false,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": false,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Ridge Loop",
+    "distance": "7.7 km",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Partly ready",
+    "forecast": "Needs signal",
+    "map": "Checking…",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "routeClearFound": true,
+ "routeCleared": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "3/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "hikeChipFound": true,
+ "activityPicked": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Not cached",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "customChipFound": true,
+ "customDrawer": true,
+ "customCancelled": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "",
+    "intensity": "mod",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "3/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "namelessCustom": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "custom",
+    "intensity": "mod",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "3/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Custom · Mod",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "namedCustom": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "custom",
+    "intensity": "mod",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Kayaking · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Kayaking · Mod",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "activityCleared": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "",
+    "intensity": "",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "3/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Not set",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "crewCardCount": 2,
+ "crewInitial": "audit-a",
+ "crewPicked": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  },
+  "clicked": "audit-b"
+ },
+ "crewToggled": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "A",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 1 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  },
+  "crew": "audit-a"
+ },
+ "crewBeforeLeader": "audit-a,audit-b",
+ "crewLeaderClick": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-19T15:33",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 15:33",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section collapsed td-sec-set",
+     "expanded": "false"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 19, 15:33 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1915:33→🏁09/1917:57⚡ Quick Trip · 2h⏳ soon",
+    "startChip": "now",
+    "durChip": "0.1",
+    "heroStart": "Departing · 15:33 4m Fix",
+    "fixPastHidden": false,
+    "countdown": "4m"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 15:33 → 🏁 Sep 19 17:57",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C feels like 18°C Clear"
+   },
+   "errors": []
+  },
+  "leader": "audit-a"
+ },
+ "whenChipsFound": true,
+ "startToday": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-19T16:58",
+    "startSource": "today",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 19, 16:58",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 19, 16:58 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 1916:58→🏁09/1919:22⚡ Quick Trip · 2h⏳ in 1h",
+    "startChip": "today",
+    "durChip": "0.1",
+    "heroStart": "Departing · 16:58 1h Fix",
+    "fixPastHidden": false,
+    "countdown": "1h"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 19 16:58 → 🏁 Sep 19 19:22",
+    "emptyHidden": true,
+    "banner": "☀️ 19°C feels like 16°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "startTomorrow": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-20T08:00",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 20, 08:00",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 20, 08:00 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2008:00→🏁09/2010:24⚡ Quick Trip · 2h⏳ in 17h",
+    "startChip": "tomorrow",
+    "durChip": "0.1",
+    "heroStart": "Departing · 08:00 16h Fix",
+    "fixPastHidden": false,
+    "countdown": "16h"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 20 08:00 → 🏁 Sep 20 10:24",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "startPlus2": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-21T08:00",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 21, 08:00",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 21, 08:00 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2110:24⚡ Quick Trip · 2h⏳ in 2 days",
+    "startChip": "+2",
+    "durChip": "0.1",
+    "heroStart": "Departing · 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 21 08:00 → 🏁 Sep 21 10:24",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "dur_0_1": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-21T08:00",
+    "startSource": "",
+    "durationDays": 0.1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 21, 08:00",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2h · Quick Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 21, 08:00 · Quick Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2110:24⚡ Quick Trip · 2h⏳ in 2 days",
+    "startChip": "+2",
+    "durChip": "0.1",
+    "heroStart": "Departing · 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 21 08:00 → 🏁 Sep 21 10:24",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "dur_1": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-21T08:00",
+    "startSource": "",
+    "durationDays": 1,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 21, 08:00",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "1d · Day Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 21, 08:00 · Day Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2119:29🥾 Day Trip · 1d⏳ in 2 days",
+    "startChip": "+2",
+    "durChip": "1",
+    "heroStart": "Departing · 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 21 08:00 → 🏁 Sep 21 19:29",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "dur_overnight": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-21T08:00",
+    "startSource": "",
+    "durationDays": 1,
+    "durationSource": "overnight",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 21, 08:00",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "1d · 🌙 Overnight",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 21, 08:00 · 🌙 Overnight"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2208:01🌙 Overnight · 1d⏳ in 2 days",
+    "startChip": "+2",
+    "durChip": "overnight",
+    "heroStart": "Departing · 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 21 08:00 → 🏁 Sep 22 08:01",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "dur_2": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-21T08:00",
+    "startSource": "",
+    "durationDays": 2,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 21, 08:00",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "2d · 2-Day Trip",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 21, 08:00 · 2-Day Trip"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2219:29⛺ 2-Day Trip · 2d⏳ in 2 days",
+    "startChip": "+2",
+    "durChip": "2",
+    "heroStart": "Departing · 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 21 08:00 → 🏁 Sep 22 19:29",
+    "emptyHidden": true,
+    "banner": "☀️ 14–22°C Variable conditions across the window"
+   },
+   "errors": []
+  }
+ },
+ "dur_3": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-09-21T08:00",
+    "startSource": "",
+    "durationDays": 3,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Sep 21, 08:00",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "3d · Multi-Day Trek",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Sep 21, 08:00 · Multi-Day Trek"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2319:27🏔️ Multi-Day Trek · 3d⏳ in 2 days",
+    "startChip": "+2",
+    "durChip": "3",
+    "heroStart": "Departing · 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Sep 21 08:00 → 🏁 Sep 23 19:27",
+    "emptyHidden": true,
+    "banner": "☀️ 14–22°C Variable conditions across the window"
+   },
+   "errors": []
+  }
+ },
+ "startInPast": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2020-01-02T08:00",
+    "startSource": "",
+    "durationDays": 3,
+    "durationSource": "",
+    "tripName": "Outing in Toledo",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "3/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row incomplete past-start",
+     "status": "⏰ In the past Fix",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "3d · Multi-Day Trek",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge",
+     "text": "⏰ In the past",
+     "secCls": "td-form-section td-sec-past-start td-sec-missing",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Jan 2, 08:00 · Multi-Day Trek"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2319:27🏔️ Multi-Day Trek · 3d⏳ in 2 days",
+    "startChip": null,
+    "durChip": "3",
+    "heroStart": "Departing · ⏰ Past • 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Outing in Toledo",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Jan 2 08:00 → 🏁 Jan 4 16:23",
+    "emptyHidden": true,
+    "banner": "☀️ 14–22°C Variable conditions across the window"
+   },
+   "errors": []
+  }
+ },
+ "nameTyped": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "",
+    "startSource": "",
+    "durationDays": 3,
+    "durationSource": "",
+    "tripName": "Audit Ridge Overnighter",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "3/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "3d · Multi-Day Trek",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Multi-Day Trek"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2319:27🏔️ Multi-Day Trek · 3d⏳ in 2 days",
+    "startChip": "now",
+    "durChip": "3",
+    "heroStart": "Departing · ⏰ Past • 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Audit Ridge Overnighter",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Jan 2 08:00 → 🏁 Jan 4 16:23",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "distanceSet": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "",
+    "startSource": "",
+    "durationDays": 3,
+    "durationSource": "",
+    "tripName": "Audit Ridge Overnighter",
+    "distance": 12.34,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "3/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "3d · Multi-Day Trek",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row complete",
+     "status": "12.3 km",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Multi-Day Trek"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2319:27🏔️ Multi-Day Trek · 3d⏳ in 2 days",
+    "startChip": "now",
+    "durChip": "3",
+    "heroStart": "Departing · ⏰ Past • 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Audit Ridge Overnighter",
+    "distance": "12.3 km",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Jan 2 08:00 → 🏁 Jan 4 16:23",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "notesTyped": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "",
+    "startSource": "",
+    "durationDays": 3,
+    "durationSource": "",
+    "tripName": "Audit Ridge Overnighter",
+    "distance": 12.34,
+    "notes": "Audit note",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Name",
+     "destination-2Name",
+     "destination-1",
+     "destination-1Lat",
+     "destination-1Lon"
+    ],
+    "hasRoute": false
+   },
+   "counter": "3/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "3d · Multi-Day Trek",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row complete",
+     "status": "12.3 km",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Multi-Day Trek"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Sep 2108:00→🏁09/2319:27🏔️ Multi-Day Trek · 3d⏳ in 2 days",
+    "startChip": "now",
+    "durChip": "3",
+    "heroStart": "Departing · ⏰ Past • 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "Audit Ridge Overnighter",
+    "distance": "12.3 km",
+    "notes": "Audit note"
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Jan 2 08:00 → 🏁 Jan 4 16:23",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "draftBeforeReset": "absent",
+ "resetBtnFound": true,
+ "afterReset": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "",
+    "intensity": "",
+    "crew": "",
+    "startDate": "",
+    "startSource": "",
+    "durationDays": "",
+    "durationSource": "",
+    "tripName": "",
+    "distance": 0,
+    "notes": "",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [],
+    "hasRoute": false
+   },
+   "counter": "0/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section collapsed td-sec-missing",
+     "expanded": "false"
+    },
+    "what": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing collapsed",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing collapsed",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing collapsed",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Not set",
+    "who": "Not set",
+    "when": "Not set"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg",
+     "on": false
+    },
+    {
+     "label": "AAudit B74kg",
+     "on": false
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 3m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 8.7 km total",
+    "distLegs": "",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     "+ 420 m"
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "Start & End",
+    "startChip": "now",
+    "durChip": null,
+    "heroStart": "Departing · ⏰ Past • 08:00 1d Fix",
+    "fixPastHidden": false,
+    "countdown": "1d"
+   },
+   "details": {
+    "name": "",
+    "distance": "No distance set",
+    "notes": ""
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Jan 2 08:00 → 🏁 Jan 4 16:23",
+    "emptyHidden": true,
+    "banner": "☀️ 20°C Clear"
+   },
+   "errors": []
+  }
+ },
+ "draftAfterReset": "absent",
+ "editHydrated": {
+  "snap": {
+   "st": {
+    "origin": "Madrid",
+    "destination": "Toledo",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-10-05T07:30",
+    "startSource": "",
+    "durationDays": 1.04,
+    "durationSource": "overnight",
+    "tripName": "Audit Overnighter",
+    "distance": 7.7242,
+    "notes": "round trip note",
+    "forecastSource": "live",
+    "routeId": "audit-route-9",
+    "routeName": "Ridge Loop",
+    "originName": "Madrid",
+    "destinationName": "Toledo",
+    "extraStops": 1,
+    "stopKeys": [
+     "destination-1Lat",
+     "destination-1Lon",
+     "destination-1Name",
+     "destination-1"
+    ],
+    "hasRoute": true
+   },
+   "counter": "5/5 REQ'D · 1 OPTIONAL",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Madrid",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Toledo",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Oct 5, 07:30",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "1.04d · 🌙 Overnight",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row complete",
+     "status": "7.7 km",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge complete",
+     "text": "✓ Route",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "🗺️ Ridge Loop · 1 stops",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Oct 5, 07:30 · 🌙 Overnight"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Madrid",
+    "destPill": "Toledo",
+    "chainHidden": true,
+    "appliedHidden": false,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 2h 30m",
+    "extras": 2,
+    "addStopHidden": false,
+    "distTotal": "≈ 302 km total",
+    "distLegs": "139 + 163 km",
+    "distWrapHidden": false,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     ""
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Oct 507:30→🏁10/0608:29🌙 Overnight · 1.04d⏳ in 16 days",
+    "startChip": null,
+    "durChip": "overnight",
+    "heroStart": "Departing · 07:30 15d Fix",
+    "fixPastHidden": false,
+    "countdown": "15d"
+   },
+   "details": {
+    "name": "Audit Overnighter",
+    "distance": "7.7 km",
+    "notes": "round trip note"
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Partial",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Oct 5 07:30 → 🏁 Oct 6 08:29",
+    "emptyHidden": true,
+    "banner": "☀️ 14–22°C Variable conditions across the window"
+   },
+   "errors": []
+  }
+ },
+ "editRouteBackup": {
+  "distance": 23.4,
+  "activity": "hike",
+  "tripName": "Audit Overnighter",
+  "tripNameAuto": false
+ },
+ "editAfterRouteClear": {
+  "snap": {
+   "st": {
+    "origin": "",
+    "destination": "",
+    "activity": "hike",
+    "intensity": "mod",
+    "crew": "audit-a,audit-b",
+    "startDate": "2026-10-05T07:30",
+    "startSource": "",
+    "durationDays": 1.04,
+    "durationSource": "overnight",
+    "tripName": "Audit Overnighter",
+    "distance": 23.4,
+    "notes": "round trip note",
+    "forecastSource": "live",
+    "routeId": "",
+    "routeName": "",
+    "originName": "",
+    "destinationName": "",
+    "extraStops": 0,
+    "stopKeys": [
+     "destination-1Lat",
+     "destination-1Lon",
+     "destination-1Name",
+     "destination-1"
+    ],
+    "hasRoute": false
+   },
+   "counter": "4/5 required",
+   "rows": {
+    "origin": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Pending",
+     "tabbable": "0"
+    },
+    "destination": {
+     "cls": "td-insp-summary-row incomplete",
+     "status": "Optional",
+     "tabbable": "0"
+    },
+    "activity": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Hike · Mod",
+     "tabbable": "0"
+    },
+    "crew": {
+     "cls": "td-insp-summary-row complete",
+     "status": "AA",
+     "tabbable": "0"
+    },
+    "start": {
+     "cls": "td-insp-summary-row complete",
+     "status": "Oct 5, 07:30",
+     "tabbable": "0"
+    },
+    "duration": {
+     "cls": "td-insp-summary-row complete",
+     "status": "1.04d · 🌙 Overnight",
+     "tabbable": "0"
+    },
+    "distance": {
+     "cls": "td-insp-summary-row complete",
+     "status": "23.4 km",
+     "tabbable": "0"
+    }
+   },
+   "badges": {
+    "where": {
+     "cls": "badge",
+     "text": "",
+     "secCls": "td-form-section td-sec-missing",
+     "expanded": "true"
+    },
+    "what": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "who": {
+     "cls": "badge complete",
+     "text": "✓ 2 selected",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    },
+    "when": {
+     "cls": "badge complete",
+     "text": "✓ Set",
+     "secCls": "td-form-section td-sec-set",
+     "expanded": "true"
+    }
+   },
+   "peeks": {
+    "where": "Not set",
+    "what": "Hike · Mod",
+    "who": "Audit A + Audit B",
+    "when": "Oct 5, 07:30 · 🌙 Overnight"
+   },
+   "chips": [],
+   "pressed": [
+    {
+     "label": "AAudit A70kg✓",
+     "on": true
+    },
+    {
+     "label": "AAudit B74kg✓",
+     "on": true
+    },
+    {
+     "label": "+Add",
+     "on": false
+    }
+   ],
+   "activitySelected": [
+    "hike"
+   ],
+   "where": {
+    "originPill": "Set start point",
+    "destPill": "Add end point (optional)",
+    "chainHidden": false,
+    "appliedHidden": true,
+    "routeBarCls": "td-route-bar",
+    "routeName": "Ridge Loop",
+    "routeMeta": "7.7 km · 2h 30m",
+    "extras": 0,
+    "addStopHidden": true,
+    "distTotal": "≈ 302 km total",
+    "distLegs": "139 + 163 km",
+    "distWrapHidden": true,
+    "calcHidden": true,
+    "routeDetail": [
+     "🥾 Hike",
+     "3 waypoints",
+     ""
+    ]
+   },
+   "what": {
+    "oppHidden": false
+   },
+   "when": {
+    "rangeVal": "📅Oct 507:30→🏁10/0608:29🌙 Overnight · 1.04d⏳ in 16 days",
+    "startChip": null,
+    "durChip": "overnight",
+    "heroStart": "Departing · 07:30 15d Fix",
+    "fixPastHidden": false,
+    "countdown": "15d"
+   },
+   "details": {
+    "name": "Audit Overnighter",
+    "distance": "23.4 km",
+    "notes": "round trip note"
+   },
+   "offline": {
+    "verdict": "Needs connection",
+    "forecast": "Needs signal",
+    "map": "Needs signal",
+    "data": "Saved",
+    "cached": false
+   },
+   "env": {
+    "range": "📅 Oct 5 07:30 → 🏁 Oct 6 08:29",
+    "emptyHidden": true,
+    "banner": "☀️ 14–22°C Variable conditions across the window"
+   },
+   "errors": []
+  }
+ },
+ "editDraftRead": 24
+}
