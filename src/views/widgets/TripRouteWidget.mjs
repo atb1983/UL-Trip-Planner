@@ -789,7 +789,7 @@
       null,
       { labelledBy: 'trip-route-widget-title' }
     );
-    _wire(slotEl, props, data);
+    _wire(slotEl, props, data, opts);
     _wireCheckinSync(slotEl, data);
     // Deferred so the synchronous AT step-layout mini pass (which runs right
     // after mountProfile) has applied data-widget-state="mini" before we
@@ -1067,13 +1067,13 @@
 
   // ── Wiring ─────────────────────────────────────────────────────────
 
-  function _watchExpand(slotEl, data) {
+  function _watchExpand(slotEl, data, opts) {
     if (!slotEl || typeof MutationObserver === 'undefined') return;
     if (slotEl.__trStateObs) return;
     try {
       var obs = new MutationObserver(function () {
         if (slotEl.getAttribute('data-widget-state') !== 'mini') {
-          _ensureMap(slotEl, data);
+          _ensureMap(slotEl, data, opts);
         }
       });
       obs.observe(slotEl, { attributes: true, attributeFilter: ['data-widget-state'] });
@@ -1148,9 +1148,9 @@
     }
   }
 
-  function _wire(slotEl, props, data) {
+  function _wire(slotEl, props, data, opts) {
     if (!slotEl) return;
-    _watchExpand(slotEl, data);
+    _watchExpand(slotEl, data, opts);
     _wireCheckin(slotEl, data);
     _wireCardTap(slotEl);
     var pillRow = slotEl.querySelector('.tr-wp-row');
