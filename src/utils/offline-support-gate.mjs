@@ -21,5 +21,3 @@ function isOfflineSupportAllowed() {
 if (typeof window !== 'undefined') {
   window.isOfflineSupportAllowed = isOfflineSupportAllowed;
 }
-
-export { isOfflineSupportAllowed };
