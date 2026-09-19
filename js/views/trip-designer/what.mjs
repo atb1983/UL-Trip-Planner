@@ -45,18 +45,35 @@ globalThis.tdWireWhat = function tdWireWhat(canvasEl) {
   const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
   for (let i = 0; i < activityOpts.length; i++) {
     activityOpts[i].addEventListener('click', function () {
+      const a = activityOpts[i].getAttribute('data-activity');
+      const state = tdGetState();
+      // CUSTOM is an activity only once it HAS a definition. Clicking the ✏️
+      // option opens the drawer and leaves the trip alone until it SAVES
+      // (tdApplyCustomActivity owns that write), so cancelling the drawer is a
+      // true cancel: nothing selected, nothing pending, the section still
+      // incomplete. Marking it selected first is how a cancelled drawer left a
+      // phantom `activity: 'custom'` with no name — a value the deploy gate
+      // rejects while the chip (and, before, the badge) claimed the What
+      // section was set. A SAVED definition is a real answer, so it selects
+      // immediately and the drawer opens on it for editing.
+      const isCustom = a === 'custom';
+      const hasDefinition = !!(state.customActivityName || '').trim();
+      if (isCustom && !hasDefinition) {
+        tdOpenCustomPackPanel(canvasEl);
+        tdRefreshCompletion(canvasEl, state);
+        tdScheduleInspectorRefresh(canvasEl);
+        return;
+      }
       for (let j = 0; j < activityOpts.length; j++) {
         activityOpts[j].setAttribute('aria-checked', 'false');
       }
       activityOpts[i].setAttribute('aria-checked', 'true');
-      const a = activityOpts[i].getAttribute('data-activity');
-      const state = tdGetState();
-      const intensity = a === 'custom'
+      const intensity = isCustom
         ? (state.customIntensity || 'mod')
         : tdIntensityFor(a);
       state.activity = a;
       state.intensity = intensity;
-      if (a === 'custom') {
+      if (isCustom) {
         tdOpenCustomPackPanel(canvasEl);
       }
       tdRefreshCompletion(canvasEl, state);

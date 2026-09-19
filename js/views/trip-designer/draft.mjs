@@ -37,6 +37,36 @@ globalThis.tdDraftDurationSource = function tdDraftDurationSource(draft) {
  *
  * Returns the applied length (the caller's toast/state reads it back).
  */
+/**
+ * Restore a trip's NAME and its provenance flag together (user report: a
+ * reopened trip came back renamed).
+ *
+ * `tripNameAuto` is not decoration: it says whether the name is a placeholder
+ * the autofill derived ("Outing in Toledo") or a name the user — or a loaded
+ * route — owns. A restore that writes `st.tripName` alone leaves whatever the
+ * MOUNT's own autofill pass wrote, which is `true` for a fresh mount, so the
+ * restored name is then read as a placeholder. The consequences are visible:
+ * a later autofill pass re-derives over it, and on the EDIT path `tdApplyRoute`
+ * runs AFTER the name is restored and sees "this trip has no name" — so a trip
+ * loaded with a route ("Ridge Loop") came back under the route's name instead
+ * of the user's. Both halves travel together at every restore site, like the
+ * duration's shape does (`tdRestoreDuration`).
+ */
+globalThis.tdRestoreTripName = function tdRestoreTripName(canvasEl, draft) {
+  if (!draft || !draft.tripName) return '';
+  var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (st) {
+    st.tripName = draft.tripName;
+    // A draft saved before the flag existed, carrying a name, is the user's
+    // (the autofill always writes the flag with its placeholder).
+    st.tripNameAuto = draft.tripNameAuto === true;
+  }
+  var nameInput = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-trip-name') : null;
+  if (nameInput) nameInput.value = draft.tripName;
+  return draft.tripName;
+};
+
 globalThis.tdRestoreDuration = function tdRestoreDuration(canvasEl, draft, days) {
   var source = tdDraftDurationSource(draft);
   var len = days;
@@ -206,11 +236,8 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
     st.distance = draft.estimatedDistance;
     tdSetDistanceValue(canvasEl, st.distance);
   }
-  if (draft.tripName) {
-    st.tripName = draft.tripName;
-    var nameInput = canvasEl.querySelector('#td-trip-name');
-    if (nameInput) nameInput.value = draft.tripName;
-  }
+  // Name + its provenance flag, together (tdRestoreTripName).
+  if (typeof tdRestoreTripName === 'function') tdRestoreTripName(canvasEl, draft);
 
   // Completion refresh. Suppress the amber flash — a prefill is not a
   // manual edit (same as the draft resume path).
@@ -314,11 +341,10 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
     st.distance = draft.distance;
     tdSetDistanceValue(canvasEl, st.distance);
   }
-  if (draft.tripName) {
-    st.tripName = draft.tripName;
-    var nameInput = canvasEl.querySelector('#td-trip-name');
-    if (nameInput) nameInput.value = draft.tripName;
-  }
+  // Name + its provenance flag, together (tdRestoreTripName) — a restored
+  // USER name must not be read as an autofill placeholder, or the route this
+  // edit re-applies below would take the trip's name.
+  if (typeof tdRestoreTripName === 'function') tdRestoreTripName(canvasEl, draft);
   if (draft.notes) {
     st.notes = draft.notes;
     var notesInput = canvasEl.querySelector('#td-notes');

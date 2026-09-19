@@ -293,11 +293,18 @@ globalThis.tdClearForm = function tdClearForm(canvasEl) {
   // unnamed and unpinned. The coords are keyed by stop slot, so a leftover
   // pair would otherwise be read as belonging to whatever stop lands in that
   // slot next (wrong legs on the route-distance strip).
-  for (var dn = 1; dn <= 5; dn++) {
-    if (!state) break;
-    if (state['destination-' + dn + 'Name']) state['destination-' + dn + 'Name'] = '';
-    delete state['destination-' + dn + 'Lat'];
-    delete state['destination-' + dn + 'Lon'];
+  //
+  // EVERY slot is swept, not the first five: the trip's stop ceiling is
+  // TD_STOP_HARD_CAP (15), so a trip using more than five stops kept slots
+  // 6..15 — and the next trip's stop 6 was read back with the previous trip's
+  // name and coordinates. Sweep the keys that actually exist (a stop also
+  // carries `destination-<n>PointType` and a `destination-<n>` value), rather
+  // than a hand-written range that a future cap change would silently miss.
+  for (var key in state) {
+    if (!Object.prototype.hasOwnProperty.call(state, key)) continue;
+    if (!/^destination-\d+/.test(key)) continue;
+    if (typeof state[key] === 'string') state[key] = '';
+    else delete state[key];
   }
   if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state);
 

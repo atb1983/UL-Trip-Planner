@@ -99,16 +99,19 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
   tdRefreshTrendsAndChips(canvasEl, state);
   // Trip preview sentence is debounced via tdScheduleInspectorRefresh
   // to prevent jitter on every keystroke.
+  // Every "is this field answered?" answer comes from the ONE rule
+  // (tdFieldFilled, required.mjs) so a section badge can never claim `✓ Set`
+  // while the summary counter below it still counts the field as missing —
+  // the reported case was an unnamed CUSTOM activity (the badge said set, the
+  // counter said 4/5 required). The strip's own extras keep a plain truthiness
+  // read: they are status readouts, not the required-field question.
   const filled = {
-    origin: !!state.origin,
-    destination: !!state.destination, // optional — never blocks
-    activity: !!state.activity,
-    crew: !!state.crew,
-    // A start in the past is not "filled" — the When section badge/chip
-    // must read as incomplete so the red section + disabled CTA stay
-    // consistent with tdRequiredComplete.
-    startDate: !!state.startDate && !tdWhenStartIsPast(state),
-    durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
+    origin: tdFieldFilled(state, 'origin'),
+    destination: tdFieldFilled(state, 'destination'), // optional — never blocks
+    activity: tdFieldFilled(state, 'activity'),
+    crew: tdFieldFilled(state, 'crew'),
+    startDate: tdFieldFilled(state, 'startDate'),
+    durationDays: tdFieldFilled(state, 'durationDays'),
     forecastSource: !!state.forecastSource,
     apikey: tdHasOpenWeatherKey(),
   };
@@ -1526,15 +1529,23 @@ globalThis.tdWireSummaryCardToggle = function tdWireSummaryCardToggle(rootEl) {
   _tdApplySummaryCollapsed(card);
 };
 
+// Summary ROW key → the state field it answers for. The row names are the
+// user-facing ones ('start', 'duration'), the state fields are the canonical
+// ones ('startDate', 'durationDays'); the two disagreed once already.
+var ROW_STATE_KEY = { start: 'startDate', duration: 'durationDays', forecast: 'forecastSource' };
+
 globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   if (!rootEl || !state) return;
+  // The rows' completeness comes from the SAME rule as the counter and the
+  // section badges (tdFieldFilled, required.mjs) — a row that says complete
+  // while the counter does not count it is one fact with two owners.
   var filled = {
-    origin: !!state.origin,
-    destination: !!state.destination,
-    activity: !!state.activity,
-    crew: !!state.crew,
-    startDate: !!state.startDate && !tdWhenStartIsPast(state),
-    durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
+    origin: tdFieldFilled(state, 'origin'),
+    destination: tdFieldFilled(state, 'destination'),
+    activity: tdFieldFilled(state, 'activity'),
+    crew: tdFieldFilled(state, 'crew'),
+    startDate: tdFieldFilled(state, 'startDate'),
+    durationDays: tdFieldFilled(state, 'durationDays'),
     forecastSource: !!state.forecastSource,
   };
   function fmtTripName() {
@@ -1597,7 +1608,11 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     { key: 'destination', val: state.destination || '',            optional: true  },
     { key: 'tripName',    val: state.tripName || '',               optional: true  },
     { key: 'distance',    val: fmtDistance(),                      optional: true  },
-    { key: 'activity',    val: fmtActivity(),                      optional: false },
+    // An activity that does not satisfy the ONE filled rule (an unnamed custom
+    // activity) states nothing here either — otherwise the row would print the
+    // generic label of an answer the counter and the section badge do not
+    // accept, which is how the badge/counter disagreement read to the user.
+    { key: 'activity',    val: filled.activity ? fmtActivity() : '', optional: false },
     { key: 'crew',        val: state.crew
                              ? (state.crew.charAt(0).toUpperCase() + state.crew.slice(1))
                              : '',                                  optional: false },
@@ -1619,7 +1634,14 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     var parent = (el.parentNode && el.parentNode.classList) ? el.parentNode : null;
     if (parent) {
       parent.classList.remove('complete', 'incomplete', 'past-start');
-      var isComplete = !!field.val;
+      // The graded rule owns every field it covers; only the summary's own
+      // extras (trip name, distance) fall back to "has a value". A row's key is
+      // the ROW's name, not always the state key it reads (start ⇄ startDate,
+      // duration ⇄ durationDays, forecast ⇄ forecastSource), so the row → state
+      // mapping is explicit rather than assumed.
+      var stateKey = ROW_STATE_KEY[field.key] || field.key;
+      var isComplete = Object.prototype.hasOwnProperty.call(filled, stateKey)
+        ? filled[stateKey] : !!field.val;
       parent.classList.add(isComplete ? 'complete' : 'incomplete');
       // User request: a start date in the past turns the summary row red
       // with a distinct '⏰ In the past' status + fix button.
