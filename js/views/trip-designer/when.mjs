@@ -115,10 +115,8 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
     planPending();
     return;
   }
-  var pad = function (n) { return String(n).padStart(2, '0'); };
   var startMs = Date.parse(start);
-  var endStr = pad(endISO.getMonth() + 1) + '/' + pad(endISO.getDate())
-    + ' ' + pad(endISO.getHours()) + ':' + pad(endISO.getMinutes());
+  var endStr = tdFormatDate(endISO); // 'Sep 20, 08:13' — same format as start
   var durStr = tdFormatDuration(days);
   var isOvernight = state.durationSource === 'overnight';
   // Overnight is a SHAPE, not a length: the stored fraction (e.g. 0.6d) would
@@ -138,7 +136,7 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var startParts = startStr.split(', ');
   var startDay = startParts[0];
   var startTime = startParts.length > 1 ? startParts[1] : '';
-  var endParts = endStr.split(' ');
+  var endParts = endStr.split(', ');
   var endDay = endParts[0];
   var endTime = endParts.length > 1 ? endParts[1] : '';
   // Trip-type icon mirrors the duration chips (⚡ quick / 🥾 day / ⛺ weekend
