@@ -737,7 +737,7 @@
       startOnlyHtml = '<div class="tr-startonly">'
         + '<span class="tr-startonly-lbl">📍 ' + _esc(_t('widget.tripRoute.startOnly', 'Trip start')) + '</span>'
         + '<span class="tr-startonly-name">' + _esc(startLabel) + '</span>'
-        + '<span class="tr-startonly-desc">' + _esc(_t('widget.tripRoute.startOnlyDesc', 'Head out from here — add a destination or saved route to see the full track.')) + '</span>'
+        + '<span class="tr-startonly-desc">' + _esc(_t('widget.tripRoute.startOnlyDesc', 'Set a destination to calculate and display the full route.')) + '</span>'
         + '</div>';
     }
     var mapPlaceholder = '';
