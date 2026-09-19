@@ -318,7 +318,7 @@
       + '</div>';
   }
 
-  function _drawMap(slotEl, points, stops, tripData, tripStats) {
+  function _drawMap(slotEl, points, stops, tripData, tripStats, coveredEndIndex) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var wrap = slotEl.querySelector('.trf-map');
     if (!wrap) return;
@@ -362,7 +362,8 @@
     } catch (_) {}
     try {
       drawn = ml.renderMiniRouteMap({
-        host: host, points: points, stops: enrichedStops, fitPadding: [30, 30], weight: 4
+        host: host, points: points, stops: enrichedStops, fitPadding: [30, 30], weight: 4,
+        coveredEndIndex: (typeof coveredEndIndex === 'number' && coveredEndIndex > 0) ? coveredEndIndex : -1
       });
     } catch (_) { drawn = false; }
     // A <2-point route has no line to draw — surface the reason, not a blank box.
@@ -635,7 +636,28 @@
     try {
       if (RH && typeof RH.routeStopPositions === 'function') stopPositions = RH.routeStopPositions(data);
     } catch (_) { stopPositions = null; }
-    _drawMap(slotEl, linePts, stopPositions, data, stats);
+    // Covered / remaining split: find the geometry vertex closest to the
+    // last checked waypoint so the map shows a solid teal line behind the
+    // user and a dashed grey line ahead.
+    var coveredEndIdx = -1;
+    try {
+      var _ciState = _checkinState(data);
+      if (_ciState && _ciState.done > 0 && _ciState.currentId && linePts && linePts.length > 2) {
+        var _wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+        var _ciWpIdx = -1;
+        for (var _w = 0; _w < _wps.length; _w++) {
+          var _wid = (typeof _wpId === 'function') ? _wpId(WC, _wps[_w], _w) : String(_w);
+          if (_wid === _ciState.currentId) { _ciWpIdx = _w; break; }
+        }
+        if (_ciWpIdx >= 0 && stopPositions && stopPositions.length > _ciWpIdx && stopPositions[_ciWpIdx]) {
+          var _stop = stopPositions[_ciWpIdx];
+          if (typeof _stop.geoIndex === 'number' && _stop.geoIndex >= 0 && _stop.geoIndex < linePts.length) {
+            coveredEndIdx = _stop.geoIndex;
+          }
+        }
+      }
+    } catch (_) { coveredEndIdx = -1; }
+    _drawMap(slotEl, linePts, stopPositions, data, stats, coveredEndIdx);
   }
 
   function unmountTripRouteFull(slotEl) {

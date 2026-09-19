@@ -389,6 +389,10 @@ export function destroyMiniRouteMap(host) {
   if (host._tdLeafletMap) { try { host._tdLeafletMap.remove(); } catch (_) {} }
   host._tdLeafletMap = null;
   host._tdLeafletPolyline = null;
+  host._tdLeafletPolyCovered = null;
+  host._tdLeafletPolyRemaining = null;
+  host._tdLeafletSplitIndex = -1;
+  host._tdLeafletPosMarker = null;
   host._tdLeafletMarkers = null;
   host._tdLeafletStopLayer = null;
   host._tdLeafletStopLayerMap = null;
@@ -640,21 +644,96 @@ export function renderMiniRouteMap(opts) {
         keyboard: false, tap: false, touchZoom: false
       });
       surface.createBaseLayer(window.L, activeTileId()).addTo(map);
-      var poly = createRoutePolyline(latlngs, { weight: weight });
-      if (!poly) poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: weight, opacity: 0.9 });
-      poly.addTo(map);
+      // Covered / remaining split: when opts.coveredEndIndex is set and there
+      // are check-ins, the route is drawn as TWO polylines — a solid teal
+      // segment for the covered portion and a lighter dashed line for the rest.
+      var splitIdx = (typeof opts.coveredEndIndex === 'number' && opts.coveredEndIndex > 0 && opts.coveredEndIndex < latlngs.length - 1)
+        ? opts.coveredEndIndex : -1;
+      var polyCovered = null;
+      var polyRemaining = null;
+      var poly = null;
+      if (splitIdx > 0) {
+        polyCovered = createRoutePolyline(latlngs.slice(0, splitIdx + 1), { weight: weight });
+        if (!polyCovered) polyCovered = window.L.polyline(latlngs.slice(0, splitIdx + 1), { color: '#06b6d4', weight: weight, opacity: 0.9 });
+        polyCovered.addTo(map);
+        polyRemaining = window.L.polyline(latlngs.slice(splitIdx), { color: '#94a3b8', weight: Math.max(2, weight - 1), opacity: 0.5, dashArray: '8 6' });
+        polyRemaining.addTo(map);
+      } else {
+        poly = createRoutePolyline(latlngs, { weight: weight });
+        if (!poly) poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: weight, opacity: 0.9 });
+        poly.addTo(map);
+      }
       var startM = window.L.marker(latlngs[0], {
         icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
       }).addTo(map);
       var endM = window.L.marker(latlngs[latlngs.length - 1], {
         icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 24] })
       }).addTo(map);
+      // Current-position marker at the split vertex: a pulsing dot so the
+      // user sees exactly where they are on the route.
+      var posMarker = null;
+      if (splitIdx > 0) {
+        posMarker = window.L.marker(latlngs[splitIdx], {
+          icon: window.L.divIcon({
+            className: 'td-leaflet-pos-icon',
+            html: '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#06b6d4;border:2px solid #fff;box-shadow:0 0 6px rgba(6,182,212,0.6);"></span>',
+            iconSize: [12, 12], iconAnchor: [6, 6]
+          }),
+          zIndexOffset: 1000
+        }).addTo(map);
+      }
       host._tdLeafletMap = map;
-      host._tdLeafletPolyline = poly;
+      host._tdLeafletPolyline = poly || polyCovered;
+      host._tdLeafletPolyCovered = polyCovered;
+      host._tdLeafletPolyRemaining = polyRemaining;
+      host._tdLeafletSplitIndex = splitIdx;
       host._tdLeafletMarkers = [startM, endM];
+      host._tdLeafletPosMarker = posMarker;
     } else {
       host.hidden = false;
-      host._tdLeafletPolyline.setLatLngs(latlngs);
+      // Re-render with split support when updating an existing map.
+      var newSplit = (typeof opts.coveredEndIndex === 'number' && opts.coveredEndIndex > 0 && opts.coveredEndIndex < latlngs.length - 1)
+        ? opts.coveredEndIndex : -1;
+      // Tear old polylines if the split state changed.
+      if (host._tdLeafletSplitIndex !== newSplit) {
+        try { if (host._tdLeafletPolyline) host._tdLeafletPolyline.remove(); } catch (_) {}
+        try { if (host._tdLeafletPolyCovered) host._tdLeafletPolyCovered.remove(); } catch (_) {}
+        try { if (host._tdLeafletPolyRemaining) host._tdLeafletPolyRemaining.remove(); } catch (_) {}
+        host._tdLeafletPolyline = null;
+        host._tdLeafletPolyCovered = null;
+        host._tdLeafletPolyRemaining = null;
+        var c = (newSplit > 0) ? latlngs.slice(0, newSplit + 1) : latlngs;
+        var nc = (newSplit > 0) ? latlngs.slice(newSplit) : null;
+        var pc = createRoutePolyline(c, { weight: weight });
+        if (!pc) pc = window.L.polyline(c, { color: '#06b6d4', weight: weight, opacity: 0.9 });
+        pc.addTo(host._tdLeafletMap);
+        host._tdLeafletPolyline = pc;
+        host._tdLeafletPolyCovered = newSplit > 0 ? pc : null;
+        if (nc) {
+          var pr = window.L.polyline(nc, { color: '#94a3b8', weight: Math.max(2, weight - 1), opacity: 0.5, dashArray: '8 6' });
+          pr.addTo(host._tdLeafletMap);
+          host._tdLeafletPolyRemaining = pr;
+        }
+        host._tdLeafletSplitIndex = newSplit;
+      } else {
+        if (host._tdLeafletPolyline) host._tdLeafletPolyline.setLatLngs(latlngs);
+        if (host._tdLeafletPolyCovered && newSplit > 0) host._tdLeafletPolyCovered.setLatLngs(latlngs.slice(0, newSplit + 1));
+        if (host._tdLeafletPolyRemaining && newSplit > 0) host._tdLeafletPolyRemaining.setLatLngs(latlngs.slice(newSplit));
+      }
+      // Update or remove the position marker to match the split.
+      try {
+        if (host._tdLeafletPosMarker) { host._tdLeafletPosMarker.remove(); host._tdLeafletPosMarker = null; }
+        if (newSplit > 0) {
+          host._tdLeafletPosMarker = window.L.marker(latlngs[newSplit], {
+            icon: window.L.divIcon({
+              className: 'td-leaflet-pos-icon',
+              html: '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#06b6d4;border:2px solid #fff;box-shadow:0 0 6px rgba(6,182,212,0.6);"></span>',
+              iconSize: [12, 12], iconAnchor: [6, 6]
+            }),
+            zIndexOffset: 1000
+          }).addTo(host._tdLeafletMap);
+        }
+      } catch (_) {}
       host._tdLeafletMarkers[0].setLatLng(latlngs[0]);
       host._tdLeafletMarkers[1].setLatLng(latlngs[latlngs.length - 1]);
     }
