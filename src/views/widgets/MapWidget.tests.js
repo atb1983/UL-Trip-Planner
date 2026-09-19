@@ -203,9 +203,14 @@ function buildSandbox(opts) {
     },
     cachedRpc: function() { return Promise.resolve(''); },
     mapLeaflet: fakeMapLeaflet,
+    // Registrations are RECORDED so a test can invoke the exact lifecycle hook
+    // the dashboard invokes (the collapse/expand repair) instead of re-typing
+    // it. `has` answers from the same store, so a double load in one sandbox
+    // cannot register twice.
     WidgetRegistry: {
-      register: function() {},
-      has: function() { return false; }
+      _registered: {},
+      register: function(name, lifecycle) { this._registered[name] = lifecycle; },
+      has: function(name) { return !!this._registered[name]; }
     },
     globalShowPanel: function() {},
     // Supplied per test (null by default): the Active Trip's canonical
@@ -730,6 +735,64 @@ async function runTests() {
       'the card paints no layer of its own (a second basemap call is how this drifts)');
     t.assert(!/basemaps\.cartocdn|tile\.openstreetmap\.org/.test(mjsSrc),
       'no hardcoded tile server remains (SW tile whitelist)');
+  });
+
+  // Collapse → expand repair. The collapsed card hides the preview with
+  // display:none, so an instance MEASURED while collapsed keeps a 0×0 box and
+  // draws a cut-off map when the box comes back. A location preview cannot
+  // recover on its own the way a route preview can (fitBounds re-derives the
+  // view from the live size; setView does not), and the collapsed state is the
+  // one moment the host has no box at all — so the widget declares the state
+  // change as the repair signal, through the registry's own hook.
+  await tester.group('a collapse → expand repairs the preview (WidgetRegistry onStateChange)', (t) => {
+    const sb = buildSandbox({ home: { name: 'Madrid', lat: 38.9838, lon: -3.9305 } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const lifecycle = sb.sandbox.window.WidgetRegistry._registered['DashboardMap'];
+    t.assert(!!lifecycle && typeof lifecycle.onStateChange === 'function',
+      'DashboardMap registers an onStateChange hook (the dashboard calls it on every collapse/expand)');
+    t.assert(lifecycle && typeof lifecycle.mount === 'function'
+      && typeof lifecycle.unmount === 'function' && typeof lifecycle.refresh === 'function',
+      'the hook rides the existing lifecycle (mount/unmount/refresh unchanged)');
+
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountMapWidget(slot, {});
+    const base = sb.seam.renders.length;
+
+    lifecycle.onStateChange(slot, 'mini', 'expanded');
+    t.assert(sb.seam.renders.length === base,
+      'collapsing re-renders nothing (no box to measure, and the seam owns "nothing to repair")');
+
+    lifecycle.onStateChange(slot, 'expanded', 'mini');
+    t.assert(sb.seam.renders.length === base + 1,
+      'expanding asks the seam for the preview again (the deterministic repair moment)');
+    const last = sb.seam.renders[sb.seam.renders.length - 1];
+    t.assert(!!last && last.lat === 38.9838 && last.lon === -3.9305 && last.zoom === 13
+      && last.interactive === false,
+      'the repair re-renders the SAME place, zoom and passive contract as the mount');
+    t.assert(!!last && !!last.host,
+      'the repair targets the slot\u2019s own preview host (the seam re-measures that host)');
+
+    // A slot that never rendered a place has nothing to repair, and the host
+    // it would measure may not exist yet — never throw on either.
+    const bare = buildMockSlot();
+    const before = sb.seam.renders.length;
+    lifecycle.onStateChange(bare, 'expanded', 'mini');
+    t.assert(sb.seam.renders.length === before,
+      'a slot with no rendered place is left alone (no phantom render, no throw)');
+    lifecycle.onStateChange(null, 'expanded');
+    t.assert(sb.seam.renders.length === before, 'a missing slot is a no-op, not a crash');
+
+    // The empty card renders no place either: expanding it must not draw.
+    const emptySb = buildSandbox({ home: null });
+    vm.runInContext(stripEsm(mjsSrc), emptySb.sandbox);
+    const emptyLifecycle = emptySb.sandbox.window.WidgetRegistry._registered['DashboardMap'];
+    const empty = buildMockSlot();
+    emptySb.sandbox.window.mountMapWidget(empty, {});
+    const wasEmpty = empty._innerHTML.indexOf('No location set') !== -1;
+    const beforeEmpty = emptySb.seam.renders.length;
+    emptyLifecycle.onStateChange(empty, 'expanded', 'mini');
+    t.assert(wasEmpty && emptySb.seam.renders.length === beforeEmpty,
+      'the empty card (no location set) draws nothing on expand');
   });
 
   return tester.report();
