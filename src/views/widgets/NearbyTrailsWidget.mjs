@@ -528,8 +528,8 @@ function _renderBody(catId, props) {
         ? 'Next ' + heroNoun + ': ' + _esc(next.name) + (next.km != null ? ' (' + _fmtKm(next.km) + ' ahead)' : '')
         : 'Not started — first ' + heroNoun + ': ' + _esc(next.name) + (next.km != null ? ' (~' + _fmtKm(next.km) + ' from the trailhead)' : ''))
     : (started
-        ? 'No ' + _esc(cat) + ' points on this route yet. Tag waypoints on the map or add one below.'
-        : 'No ' + _esc(cat) + ' points tagged yet. Before you leave, mark sources on the route map or add one below.');
+        ? 'No ' + _esc(cat) + ' points on this route yet. Tag waypoints on the map.'
+        : 'No ' + _esc(cat) + ' points tagged yet. Before you leave, mark sources on the route map.');
 
   var carryTxt = '';
   if ((cat === 'water' || cat === 'food') && next && typeof next.km === 'number' && next.km > 0) {
