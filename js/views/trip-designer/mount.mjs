@@ -364,6 +364,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   if (typeof tdWireOfflineReadiness === 'function') {
     try { tdWireOfflineReadiness(canvasEl); } catch (_) { /* best-effort */ }
   }
+  // …and re-apply its persisted disclosure state: the card is rebuilt with the
+  // canvas on every step switch, so the collapsed flag has to survive a mount
+  // (same contract as tdRestorePresetsBannerState below).
+  if (typeof tdRestoreOfflineCardState === 'function') {
+    try { tdRestoreOfflineCardState(canvasEl); } catch (_) { /* best-effort */ }
+  }
   tdWireWhat(canvasEl);
   tdWireWho(canvasEl);
   tdRenumberSections(canvasEl);

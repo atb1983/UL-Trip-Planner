@@ -336,6 +336,75 @@ function _paintVerdict(card, forecastRead, mapState) {
   if (checked) checked.textContent = _t('designer.offline.checked', 'Checked {when}', { when: _clock(Date.now()) });
 }
 
+/* ── The card's collapse/expand toggle ───────────────────────────────
+   ONE owner for the state: the header IS the toggle (`.td-insp-head` +
+   role=button, the canonical pattern the Conditions / sun / Quick-Risks cards
+   use), and the collapsed flag lives in exactly two places — the card's
+   `.collapsed` class and the header's `aria-expanded` — plus one persisted
+   key. Same 'true'/'' encoding as the presets banner (`td_presets_collapsed`),
+   so the two persisted disclosures in this view are read and written the same
+   way. Restored at MOUNT (`tdRestoreOfflineCardState`, mount.mjs) because the
+   canvas is rebuilt on every step switch while the class is not. */
+var OFFLINE_CARD_KEY = 'td_offline_collapsed';
+
+/**
+ * Apply the collapsed state to the card (and persist it).
+ *
+ * The VERDICT badge travels with the toggle — the header keeps it visible, so
+ * a collapsed card still states whether the trip is ready to leave the signal
+ * behind; only the three rows + the Re-check foot hide.
+ */
+/**
+ * Paint the collapsed state onto the card WITHOUT persisting it — the one
+ * place the class and `aria-expanded` are written, so they can never drift.
+ * Applied BOTH ways on purpose: a mount that reuses a card (a step switch
+ * rebuilds the canvas in some paths, not the card) must be able to EXPAND a
+ * card the previous mount collapsed, which "only ever add the class" cannot.
+ */
+function _applyOfflineCardState(canvasEl, collapsed) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var card = canvasEl.querySelector('#td-canvas-offline');
+  if (!card || !card.classList) return;
+  var isCollapsed = !!collapsed;
+  card.classList.toggle('collapsed', isCollapsed);
+  var header = card.querySelector('#td-off-head-toggle');
+  if (header && typeof header.setAttribute === 'function') {
+    header.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+  }
+}
+
+globalThis.tdSetOfflineCard = function tdSetOfflineCard(canvasEl, collapsed) {
+  var isCollapsed = !!collapsed;
+  _applyOfflineCardState(canvasEl, isCollapsed);
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) {
+      localStorage.setItem(OFFLINE_CARD_KEY, isCollapsed ? 'true' : '');
+    }
+  } catch (_) { /* storage unavailable — the state still applies in-session */ }
+};
+
+/** Flip from what the header says it is now (never from a local mirror). */
+globalThis.tdToggleOfflineCard = function tdToggleOfflineCard(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var header = canvasEl.querySelector('#td-off-head-toggle');
+  if (!header || typeof header.getAttribute !== 'function') return;
+  tdSetOfflineCard(canvasEl, header.getAttribute('aria-expanded') !== 'false');
+};
+
+/** Re-apply the persisted state on a freshly built canvas (mount / step switch). */
+globalThis.tdRestoreOfflineCardState = function tdRestoreOfflineCardState(canvasEl) {
+  if (!canvasEl) return;
+  var collapsed = false;
+  try {
+    collapsed = typeof localStorage !== 'undefined' && localStorage &&
+      localStorage.getItem(OFFLINE_CARD_KEY) === 'true';
+  } catch (_) { /* storage unavailable — the card stays expanded */ }
+  // Never written back: a mount reads this key, it does not own it. Applying
+  // both directions also means a reused card cannot keep a collapsed class the
+  // persisted state no longer asks for.
+  _applyOfflineCardState(canvasEl, collapsed);
+};
+
 /**
  * Wire the card: the Re-check action plus the events that change its answer
  * (a new forecast, a reconnect, a reconnect from the OS). Idempotent — mount
@@ -343,6 +412,21 @@ function _paintVerdict(card, forecastRead, mapState) {
  */
 globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
   if (!canvasEl) return;
+  // The header disclosure: wired here with the card's other controls (this is
+  // the function mount calls), guarded per element so a re-wire cannot stack
+  // listeners. Click AND Enter/Space, because the header is a div with
+  // role=button, not a native control.
+  var head = canvasEl.querySelector('#td-off-head-toggle');
+  if (head && head.getAttribute('data-wired') === null) {
+    head.setAttribute('data-wired', '');
+    head.addEventListener('click', function () { tdToggleOfflineCard(canvasEl); });
+    head.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        tdToggleOfflineCard(canvasEl);
+      }
+    });
+  }
   // A fresh mount measures for real; never inherit the previous canvas's read.
   _lastMapState = null;
   _lastBboxKey = '';
