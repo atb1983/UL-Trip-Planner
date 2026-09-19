@@ -2,7 +2,7 @@
 - Put each stop's planned day and arrival time from the per-day departure plan onto its map pin, so the line and the timeline tell one story.
 - Split the route line into covered and remaining segments using the check-ins, so a live trip shows how much of the track is actually behind the user.
 - Make a route's stop pins on the private preview maps clickable, so tapping one takes you to that stop's row (and its check-in) in the Trip Route panel and the designer card.
-- id="td-canvas-offline" we need our canonical toggle for collapsing and expanding. we need to persist it too
+- ✅ DONE (Offline & freshness collapse — implemented, see the entry at the bottom of this file): id="td-canvas-offline" has the canonical .td-insp-head toggle, aria-expanded + aria-controls, and persists td_offline_collapsed.
 - caching a map (downloading) should be done in bg , we need like a permanet toast at the bottom of the screen . in that way if we close the map we are still downloading.
 - read → partial 127.0.0.1:3000:171801:39
 [offline-map] delete start 
