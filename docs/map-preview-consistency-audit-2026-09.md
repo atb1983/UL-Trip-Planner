@@ -177,6 +177,49 @@ would be a small trap. Pinned by `MapWidget.tests.js` (the seam call and its arg
 move, the unmount teardown, and a source contract forbidding a local map/pin/basemap vocabulary) and
 by `mapLeaflet.tests.js` (`interactive` forwarding, forward-compatible default).
 
+### 5.5b A collapsed widget's preview stayed measured at 0×0 (`dash-map-expand-2026-09`)
+
+Reported twice: *"if this widget was collapsed and then we expand it, the map shows cutoff"* — the DOM
+pasted both times is a Leaflet instance whose **marker and map pane sit at `translate3d(0,0,0)`**,
+whose tile container holds one tile, on a visible 200px-tall host. That is the signature of a map
+MEASURED at a 0×0 box: the collapsed card hides the preview with `display:none` (the widget's own
+`[data-widget-state="mini"]` rule plus the registry's `data-widget-state-hidden` marker on
+`.dash-map-root`), so any instance created — or re-created by a render — while the widget is collapsed
+is laid out for nothing, and the tiles/marker then have to be re-derived when the box returns.
+
+The first fix (`07698608`) made the **seam** re-measure itself: `renderLocationPreview` compares
+`map.getSize()` against `host.clientWidth/Height` on every render, and a per-host `ResizeObserver`
+re-measures when the box changes. That is correct, and measured in the real app
+(`.freebuff/dash-map-remeasure.cjs`, 10/10 in headless Chromium). It is also **not sufficient on its
+own**, because it makes a visible defect depend on an observation being delivered: the widget's own
+collapse/expand is a state change, and that is a signal the app owns regardless of the browser.
+
+The rule now: **a widget's state change is the deterministic repair moment.** `MapWidget` registers
+`onStateChange` on its `WidgetRegistry` lifecycle, and on any non-mini state it re-renders the preview
+through the same seam call the mount uses — the seam does the repair (re-measure + re-apply the stored
+view), the widget only says "now". The collapsed half is a no-op, and a slot with no rendered place
+(or the empty card) is left alone rather than drawn.
+
+Why the location preview needed this and the ROUTE previews did not: `renderMiniRouteMap` calls
+`fitBounds` on every render, which re-derives the view from the **live** container size, so a stale
+measurement is corrected by the next render. A location preview `setView`s a fixed centre/zoom, which
+`invalidateSize()` cannot fix on its own (it re-measures, then re-centres on the OLD box) — the seam's
+`remeasurePreview` exists for exactly that, and something has to call it.
+
+**Reproduced, not inferred.** `.freebuff/dash-map-expand.cjs` walks the orders the earlier harness did
+not (expanded-first mount, real header taps, the grid-span width change a mini slot takes, a re-mount
+while collapsed, a hidden host revealed) and reports each one in step. Its last scenario neuters
+`ResizeObserver` so no observation can arrive: **before the hook the instance stays 0×0 on a visible
+1224×198 host — byte for byte the reported DOM — and after it the same sequence is repaired to
+1224×198.** Pinned by `MapWidget.tests.js` (the registered hook, the mini no-op, the same
+target/zoom/place, and the two no-place cases) with both halves mutation-checked.
+
+**Still open, deliberately:** a collapsed dashboard SECTION (`.dw-section.collapsed
+.dashboard-widget-grid { display:none }`) is not a widget state change, so a map inside it still
+relies on the seam's own observation — and the same is true of any other ancestor-driven hide. The
+canonical fix for that is a shared "re-measure the previews under this root" seam call the section
+toggle can make; it is not added here because the report is the widget's own collapse.
+
 ### 5.6 The detail place previews painted a fixed OSM raster (`map-preview-consistency-2026-09`)
 
 See 6.4. Favourites and Discovery drew a static `tile.openstreetmap.org` background instead of a map,
@@ -354,6 +397,7 @@ fails if the path reappears. Comments that named the panel as a peer consumer
 | the designer/Briefing/AT preview draws a real route (and its geometry) | `TripRouteWidget.tests.js`, `TripRouteFullWidget.tests.js`, `TripMapPreviewCard.tests.js` |
 | one map surface, one seam | `js/components/map-leaflet/index.tests.js` (static cross-seam imports) |
 | a preview shares the basemap, pin and teardown contract | `MapWidget.tests.js` ("the preview is drawn by the canonical location seam"), `mapLeaflet.tests.js`, `js/components/map-leaflet/preview.tests.js` |
+| a collapsed widget's preview is repaired when it is expanded | `MapWidget.tests.js` ("a collapse → expand repairs the preview (WidgetRegistry onStateChange)"); real-browser proof in `.freebuff/dash-map-expand.cjs` |
 | the configured basemap list is the ONE source of the tile picker | `js/components/map-leaflet/tile-cache.tests.js` (`tileOptions`), `MapPanel.tests.js` 41, `src/components/mapLeaflet.tests.js` (`tileOptions` on the real stack) |
 | every configured basemap is actually cacheable offline | `js/offline-cache.tests.js` ("every configured basemap host is on the tile allowlist") |
 

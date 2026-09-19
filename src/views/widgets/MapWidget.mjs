@@ -419,6 +419,37 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     });
   }
 
+  /**
+   * Repair the preview when THIS widget is expanded again (WidgetRegistry
+   * `onStateChange`).
+   *
+   * A state change is the one DETERMINISTIC moment the preview's host gains a
+   * box, and it is the only signal that arrives whether or not the browser has
+   * delivered a resize observation. The seam owns the actual repair
+   * (`renderLocationPreview` re-measures its host and re-applies the stored
+   * view) — this hook only says "now".
+   *
+   * Why it is needed on top of the seam's own observation: the collapsed card
+   * hides the preview with `display:none` (MapWidget's CSS + the registry's
+   * child marker), so a Leaflet instance that is created, or re-created by a
+   * render, while the widget is collapsed is measured at a 0×0 box and draws a
+   * cut-off map once the box returns. A LOCATION preview cannot recover on its
+   * own the way the route previews can: they `fitBounds` on every render, which
+   * re-derives the view from the live size, while this one `setView`s a fixed
+   * centre/zoom into whatever size Leaflet cached.
+   *
+   * The collapsed half is a no-op: there is no box to measure, and the seam's
+   * per-host check already treats "no box" as "nothing to repair" rather than
+   * as a stale size.
+   */
+  function onMapWidgetStateChange(slotEl, newState) {
+    if (!slotEl || newState === 'mini') return;
+    var place = slotEl._dashMapPlace;
+    if (!place || typeof place.lat !== 'number' || typeof place.lon !== 'number') return;
+    var preview = slotEl.querySelector('#dash-map-preview');
+    if (preview) _renderPreview(preview, place.lat, place.lon);
+  }
+
   // ── Render helpers ───────────────────────────────────────────
 
   function setText(slotEl, bind, val) {
@@ -687,7 +718,11 @@ import { resolveText } from '/js/i18n-bridge.mjs';
         window.WidgetRegistry.register('DashboardMap', {
           mount: mountMapWidget,
           unmount: unmountMapWidget,
-          refresh: refreshMapWidget
+          refresh: refreshMapWidget,
+          // Collapse/expand repair — see onMapWidgetStateChange. Without it the
+          // card depends on a resize observation arriving for a box that was
+          // hidden the moment the map was measured.
+          onStateChange: onMapWidgetStateChange
         });
       }
     }
