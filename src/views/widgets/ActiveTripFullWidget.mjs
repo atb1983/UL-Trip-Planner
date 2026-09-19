@@ -431,6 +431,39 @@ function _injectActiveTripStyles() {
     // with a matching border + soft glow instead of a neutral grey box.
     '.atf-chip { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:7px; font-size:12px; line-height:1; flex-shrink:0; background:color-mix(in srgb, var(--atf-acc, #06b6d4) 16%, transparent); border:1px solid color-mix(in srgb, var(--atf-acc, #06b6d4) 38%, transparent); box-shadow:0 0 10px color-mix(in srgb, var(--atf-acc, #06b6d4) 22%, transparent); }' +
 
+    // Quick Log card: TWO labelled groups — the JOURNAL's own completion (ring
+    // + what is still missing + the ONE way into the journal) and the day's
+    // MOMENTS log. They are two different subjects, and they used to be
+    // interleaved (ring → moments → journal CTA), so the CTA read as if it
+    // belonged to the moments (user request). No rule here zeroes a
+    // form-control margin: the global reset owns that (AGENTS §5.1).
+    '.atf-ql-group { background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:11px 12px; }' +
+    '.atf-ql-group + .atf-ql-group { margin-top:10px; }' +
+    '.atf-ql-glabel { display:flex; align-items:center; gap:6px; font-size:9.5px; font-weight:800; letter-spacing:0.6px; text-transform:uppercase; color:var(--text-tertiary, #64748b); margin-bottom:8px; }' +
+    '.atf-ql-jrow { display:flex; align-items:center; gap:12px; margin-bottom:10px; }' +
+    '.atf-ql-ring { position:relative; width:52px; height:52px; flex-shrink:0; }' +
+    '.atf-ql-ring svg { width:100%; height:100%; transform:rotate(-90deg); }' +
+    '.atf-ql-ring-val { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:var(--text-primary, #f8fafc); }' +
+    '.atf-ql-jtxt { min-width:0; }' +
+    '.atf-ql-jtitle { font-size:11px; font-weight:700; color:var(--text-primary, #f8fafc); }' +
+    '.atf-ql-jsub { font-size:10px; color:var(--text-secondary, #94a3b8); margin-top:2px; }' +
+    '.atf-ql-cta { width:100%; padding:9px; border-radius:8px; box-sizing:border-box; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
+    '.atf-ql-cta:hover { background:rgba(6,182,212,0.2); }' +
+    '.atf-ql-cta:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
+    '.atf-ql-moments { display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto; }' +
+    '.atf-ql-empty { font-size:11px; color:var(--text-tertiary, #64748b); font-style:italic; }' +
+    '.atf-ql-moment { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary, #f8fafc); background:rgba(255,255,255,0.04); border-radius:6px; padding:6px 8px; }' +
+    '.atf-ql-moment-ico { flex-shrink:0; }' +
+    '.atf-ql-moment-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }' +
+    '.atf-ql-moment-time { flex-shrink:0; font-size:9px; color:var(--text-tertiary, #64748b); font-family:monospace; }' +
+    '.atf-ql-addrow { display:flex; align-items:center; gap:6px; margin-top:8px; }' +
+    '.atf-ql-input { flex:1; min-width:0; padding:7px 10px; border-radius:8px; box-sizing:border-box; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:var(--text-primary, #f8fafc); font-size:11px; font-family:inherit; }' +
+    '.atf-ql-input::placeholder { color:var(--text-tertiary, #64748b); }' +
+    '.atf-ql-input:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:1px; }' +
+    '.atf-ql-add { flex-shrink:0; padding:7px 12px; border-radius:8px; box-sizing:border-box; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer; }' +
+    '.atf-ql-add:hover { background:rgba(16,185,129,0.3); }' +
+    '.atf-ql-add:focus-visible { outline:2px solid var(--success, #10b981); outline-offset:2px; }' +
+
     // Go/No-Go Pillars
     '.atf-gonogo-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
     '.atf-pillar { background:rgba(8, 14, 28, 0.6); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; padding:10px 4px; text-align:center; cursor:pointer; transition:all 0.2s ease; }' +
@@ -2508,61 +2541,66 @@ function mountActiveTripFull(slotEl, props) {
           // became a card in the Briefing column, directly above My Notes —
           // the completion ring + moments + add-moment input stay live
           // there instead of hiding behind a second tab.
-          (journalOn ? '<div class="atf-card" style="--atf-acc:#06b6d4; padding:12px 14px;">' +
+          // data-atf-card names the card for its own harnesses/tests (the Trip
+          // Status card does the same) — a `.atf-card` lookup alone can land on
+          // a wrapper and read the wrong head.
+          (journalOn ? '<div class="atf-card" data-atf-card="quicklog" style="--atf-acc:#06b6d4; padding:12px 14px;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">📓</span> Quick Log</span>' +
             '</div>' +
 
-            // Journal completion block
-            '<div style="display:flex; align-items:center; gap:14px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
-              '<div style="position:relative; width:52px; height:52px; flex-shrink:0;">' +
-                '<svg viewBox="0 0 36 36" style="width:100%; height:100%; transform:rotate(-90deg);">' +
-                  '<circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5"/>' +
-                  '<circle cx="18" cy="18" r="15.9" fill="none" stroke="' + (_jCompleted === _jTotal ? '#10b981' : '#06b6d4') + '" stroke-width="2.5" stroke-dasharray="' + (_jCompleted / _jTotal * 100) + ' 100" stroke-linecap="round"/>' +
-                '</svg>' +
-                '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;">' + _jCompleted + '/' + _jTotal + '</div>' +
-              '</div>' +
-              '<div>' +
-                '<div style="font-size:11px; font-weight:700; color:#fff;">Day Readiness</div>' +
-                '<div style="font-size:10px; color:#94a3b8; margin-top:2px;">' +
-                  (_jCompleted === _jTotal ? 'All sections logged ✓' : (_jCompleted > 0 ? (_jTotal - _jCompleted) + ' sections remaining' : 'Start logging your day')) +
+            // GROUP 1 — the JOURNAL's own completion. The ring states the ONE
+            // fraction (nothing else repeats it), the subline states what is
+            // still missing, and the CTA that opens the journal sits with them
+            // instead of below the moments, where it read as theirs.
+            '<div class="atf-ql-group">' +
+              '<div class="atf-ql-glabel">' + _esc(_t('widget.activeTrip.quickLog.journalGroup', 'Journal')) + '</div>' +
+              '<div class="atf-ql-jrow">' +
+                '<div class="atf-ql-ring">' +
+                  '<svg viewBox="0 0 36 36" aria-hidden="true" focusable="false">' +
+                    '<circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5"/>' +
+                    '<circle cx="18" cy="18" r="15.9" fill="none" stroke="' + (_jCompleted === _jTotal ? '#10b981' : '#06b6d4') + '" stroke-width="2.5" stroke-dasharray="' + (_jCompleted / _jTotal * 100) + ' 100" stroke-linecap="round"/>' +
+                  '</svg>' +
+                  '<div class="atf-ql-ring-val">' + _jCompleted + '/' + _jTotal + '</div>' +
+                '</div>' +
+                '<div class="atf-ql-jtxt">' +
+                  '<div class="atf-ql-jtitle">Day Readiness</div>' +
+                  '<div class="atf-ql-jsub">' +
+                    (_jCompleted === _jTotal ? 'All sections logged ✓' : (_jCompleted > 0 ? (_jTotal - _jCompleted) + ' sections remaining' : 'Start logging your day')) +
+                  '</div>' +
                 '</div>' +
               '</div>' +
+              '<button type="button" id="atf-ql-open-journal" class="atf-ql-cta">' +
+                '📓 Open Full Journal →</button>' +
             '</div>' +
 
-            // Moments block
-            '<div style="margin-top:10px;">' +
-              '<div style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Moments (' + _jMoments.length + ')</div>' +
-              '<div id="atf-ql-moments" style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;">' +
+            // GROUP 2 — the day's MOMENTS, its own labelled block. The label
+            // carries the count, so the group says what it is and how much.
+            '<div class="atf-ql-group">' +
+              '<div class="atf-ql-glabel">' + _esc(_t('widget.activeTrip.quickLog.momentsGroup', 'Moments')) + ' (' + _jMoments.length + ')</div>' +
+              '<div id="atf-ql-moments" class="atf-ql-moments">' +
                 (_jMoments.length === 0
-                  ? '<div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No moments yet. Add one below.</div>'
+                  ? '<div class="atf-ql-empty">No moments yet. Add one below.</div>'
                   : (function () {
                       var h = '';
                       var start = Math.max(0, _jMoments.length - 5);
                       for (var qi = start; qi < _jMoments.length; qi++) {
                         var qm = _jMoments[qi];
-                        h += '<div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.04); border-radius:6px; padding:6px 8px;">' +
-                          '<span style="flex-shrink:0;">' + _esc(qm.icon || '📍') + '</span>' +
-                          '<span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + _esc(qm.text || '') + '</span>' +
-                          '<span style="flex-shrink:0; font-size:9px; color:var(--text-tertiary,#64748b); font-family:monospace;">' + _esc(qm.time || '') + '</span>' +
+                        h += '<div class="atf-ql-moment">' +
+                          '<span class="atf-ql-moment-ico">' + _esc(qm.icon || '📍') + '</span>' +
+                          '<span class="atf-ql-moment-text">' + _esc(qm.text || '') + '</span>' +
+                          '<span class="atf-ql-moment-time">' + _esc(qm.time || '') + '</span>' +
                         '</div>';
                       }
                       return h;
                     })()) +
               '</div>' +
               // Add moment input
-              '<div style="display:flex; align-items:center; gap:6px; margin-top:6px;">' +
-                '<input type="text" id="atf-ql-input" placeholder="Log a moment..." ' +
-                  'style="flex:1; min-width:0; margin:0; width:auto; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11px; font-family:inherit; box-sizing:border-box;" />' +
-                '<button type="button" id="atf-ql-add" ' +
-                  'style="flex-shrink:0; margin:0; width:auto; padding:7px 12px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer; box-sizing:border-box;">+ Add</button>' +
+              '<div class="atf-ql-addrow">' +
+                '<input type="text" id="atf-ql-input" class="atf-ql-input" placeholder="Log a moment..." />' +
+                '<button type="button" id="atf-ql-add" class="atf-ql-add">+ Add</button>' +
               '</div>' +
             '</div>' +
-
-            // Open full journal CTA
-            '<button type="button" id="atf-ql-open-journal" ' +
-              'style="width:100%; margin-top:10px; padding:10px; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
-              '📓 Open Full Journal →</button>' +
           '</div>' : '') +
           // My Notes mirror (user request): the same canonical notes card
           // the Briefing side panel shows rides with the mission panel in

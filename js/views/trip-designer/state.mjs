@@ -122,17 +122,26 @@ globalThis.WHERE_TEMPLATE = `
            While a route is loaded the chain is hidden — the chip carries
            the details (start → end point · stops · km). -->
       <div class="td-route-bar" id="td-route-bar">
-        <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
-          <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span>
-          <!-- Two labels, one visible: the full call-to-action while the chain
-               is still empty, and a quiet link once the user has committed a
-               starting point (tdRefreshRouteBarMode sets .td-route-bar--manual)
-               so the library entry point stops competing with the manual form
-               the user is filling in. Both carry data-i18n, so a language
-               switch translates the hidden one too. -->
-          <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Choose a saved route</span>
-          <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">or build one manually</span>
-          <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">Sets origin · stops · destination</span>
+        <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">
+          <!-- svgRoute, not svgMap: this control opens the saved ROUTES, and a
+               map sheet beside a route name reads as "show me a map" (user
+               report: "we show an icon of a map but what it means?"). -->
+          <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
+          <!-- Two labels, one visible, and BOTH name the same action: the full
+               call-to-action while the chain is still empty, and a quiet link
+               once the user has committed a starting point
+               (tdRefreshRouteBarMode sets .td-route-bar--manual) so the library
+               entry point stops competing with the manual form the user is
+               filling in. The quiet label says "instead" rather than naming
+               the OTHER choice — "or build one manually" described what the
+               button does not do, so it read as a second, different action
+               (user report: "we say that or load route"). Both carry
+               data-i18n, so a language switch translates the hidden one too;
+               the aria-label states the action once and never flips with the
+               visual demotion. -->
+          <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Load a saved route</span>
+          <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">Load a saved route instead</span>
+          <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">Fills in the start, stops and end point</span>
           <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </button>
         <div class="td-route-applied" id="td-route-applied" hidden>
@@ -142,7 +151,7 @@ globalThis.WHERE_TEMPLATE = `
                separate sibling control (no nested-interactive violation). -->
           <div class="td-route-applied-row">
             <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
-              <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span>
+              <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
               <span class="td-route-name" id="td-route-name"></span>
               <span class="td-route-meta" id="td-route-meta"></span>
               <span class="td-route-check">✓ Route</span>
@@ -150,15 +159,21 @@ globalThis.WHERE_TEMPLATE = `
             <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
           </div>
           <div class="td-route-applied-detail">
-            <!-- Non-repeating stats under the chip: activity · stops · ascent.
-                 The start → end path is NOT shown here (it duplicates the
-                 route name when the name is auto-generated from waypoints;
-                 the map card's saved-route mode carries the path). Stats
-                 are hidden when zero so the row stays compact. Separators
-                 come from .td-route-stat + .td-route-stat::before, so a
-                 hidden stat never leaves a dangling dot. -->
+            <!-- ONE statement per fact (user report: "we are repeating data").
+                 The row reads: activity · waypoints (+ the per-type breakdown
+                 only when a waypoint is actually TAGGED, so it never restates
+                 the total) · ascent · the calculated marker · the offline
+                 control. Facts this row deliberately does NOT state a second
+                 time: the start → end path (the route name already reads
+                 "Waypoint 1 → Waypoint 2" when auto-named, and the map card's
+                 saved-route mode carries the path), the STOP count (a second
+                 count of the same waypoint list — the counter below is its one
+                 owner), and the cache state when the shared offline control in
+                 this row states it on its own label. Stats are hidden when
+                 zero so the row stays compact; separators come from
+                 .td-route-stat + .td-route-stat::before, so a hidden stat
+                 never leaves a dangling dot. -->
             <span class="td-route-stat" id="td-route-detail-act"></span>
-            <span class="td-route-stat" id="td-route-detail-stops"></span>
             <!-- Waypoint counter with the per-type breakdown (user request):
                  "4 waypoints · 🥾1 💧1 ⛰️1". The type vocabulary is the
                  shared RouteUiHelpers.POINT_TYPES catalog, so a waypoint
@@ -356,29 +371,34 @@ globalThis.WHEN_TEMPLATE = `
     </div>
     <div class="td-section-body">
       <div class="td-when-group">
-        <div class="td-when-group-label">Trip Start</div>
-        <div class="td-when-segments" role="group" aria-label="Quick start">
+        <div class="td-when-group-label" data-i18n="designer.when.group.start">Trip Start</div>
+        <div class="td-when-segments" role="group" aria-label="Quick start" data-i18n-aria-label="designer.when.seg.startAria">
           <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.start">🪄</button>
-          <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ SOON</button>
-          <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
-          <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
-          <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
+          <!-- Chip labels are i18n'd (user report: Spanish users saw English
+               chips). The icon belongs in the DICT VALUE, not the markup —
+               a [data-i18n] node is rewritten to textContent, so an icon
+               left in the button is stripped on the first i18n walk (the
+               🌙 Overnight chip's lesson, see the view dict). -->
+          <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false" data-i18n="designer.when.chip.soon">⚡ SOON</button>
+          <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false" data-i18n="designer.when.chip.today">☀️ TODAY</button>
+          <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false" data-i18n="designer.when.chip.tomorrow">🌅 TOMORROW</button>
+          <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false" data-i18n="designer.when.chip.plus2">📅 +2d</button>
         </div>
       </div>
       <div class="td-when-group">
-        <div class="td-when-group-label">Trip Duration</div>
-        <div class="td-when-segments" role="group" aria-label="Quick duration">
+        <div class="td-when-group-label" data-i18n="designer.when.group.duration">Trip Duration</div>
+        <div class="td-when-segments" role="group" aria-label="Quick duration" data-i18n-aria-label="designer.when.seg.durationAria">
           <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.duration">🪄</button>
-          <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false">⚡ Quick (2-3h)</button>
-          <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
+          <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false" data-i18n="designer.when.chip.quick">⚡ Quick (2-3h)</button>
+          <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false" data-i18n="designer.when.chip.daytrip">🥾 Day Trip</button>
           <!-- Overnight (user request): back as soon as the NEXT day's sun is
                up — a night out that ends at sunrise, not at a fixed day
                count. Its duration is therefore computed from the chosen
                start (see tdOvernightDays), so the chip carries a segment key
                rather than a days value. -->
           <button type="button" class="td-when-chip" data-duration-days="overnight" aria-pressed="false" data-i18n="designer.when.duration.overnight">🌙 Overnight</button>
-          <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ 2-Day</button>
-          <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
+          <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false" data-i18n="designer.when.chip.2day">⛺ 2-Day</button>
+          <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false" data-i18n="designer.when.chip.3day">🏔️ 3-Day</button>
         </div>
       </div>
       <!-- Start/End range pill — the canonical TripRangePicker (7-day
@@ -571,13 +591,19 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            aria-label/title reuse the ↻ button's own key so the two refresh
            entry points can never be described differently. -->
       <button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" data-i18n-aria-label="designer.env.refresh.aria" data-i18n-title="designer.env.refresh.aria" aria-label="Refresh forecast" title="Refresh forecast" hidden>Stale</button>
-      <!-- Full forecast (user request): the glyph is the DETAIL-view chart,
-           not the cloud-sun — the card title beside it already wears the
-           weather identity, and the three-ray cloud blurs at this size.
-           (The old markup also kept a stray U+FE0F after the inline SVG: the
-           orphan of the emoji this button used to be, left behind by the
-           chrome→SVG migration and invisible to the presentation audit.) -->
-      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">${(window.UL_ICONS || {}).svgForecast || ''}</button>
+      <!-- Full forecast (user request — an emoji, not the detail-view chart
+           the chrome→SVG migration left here). The sun-behind-cloud U+26C5 is
+           the glyph this app can actually ship in an emoji position: it is a
+           fully-emoji pictograph (no U+FE0F owed to it) and it sits OUTSIDE
+           the weather family MIGRATED_TO_SVG covers (U+1F321‑U+1F32C). The
+           cloud-sun the button used to wear (U+1F324) is not usable here: it
+           is text-default, so bare it asks for a text glyph no font carries,
+           and carrying U+FE0F still fails the emoji-presentation audit as
+           an element's only content (a hand-written escape does not help:
+           the audit reads the rendered markup). Do not swap in a member of
+           that
+           family. -->
+      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">⛅</button>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
   </div>
@@ -1003,7 +1029,7 @@ globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
 globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
 <aside class="td-picker-panel td-route-picker-panel td-route-picker-card" id="td-route-picker" role="dialog" aria-label="Saved routes" hidden>
   <header class="td-picker-head">
-    <span class="td-picker-title"><span aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span> <span data-i18n="designer.routePicker.title">Saved routes</span></span>
+    <span class="td-picker-title"><span aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span> <span data-i18n="designer.routePicker.title">Saved routes</span></span>
     <button type="button" class="td-route-picker-back" id="td-route-picker-back" aria-label="Close saved routes" data-i18n-aria-label="designer.routePicker.backAria">✕</button>
   </header>
   <div class="td-picker-body td-route-picker-body">

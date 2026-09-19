@@ -417,6 +417,14 @@ globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {
       // go with it (user request) — otherwise orphaned waypoints kept
       // counting toward the route and the stop cap.
       if (typeof tdClearExtraStops === 'function') tdClearExtraStops(canvasEl);
+      // A chain edit must not leave a DERIVED route behind — the same rule
+      // tdSetField applies on every point write. Without this, the cleared
+      // trip kept its calculated line: the map card went on drawing it, the
+      // WHERE pair offered "Save to Routes" for a route with no end point,
+      // and the Offline & freshness card measured that stale route's area.
+      // Library routes (an id) are untouched by design — they are the trip's
+      // chosen route with their own Remove affordance.
+      if (typeof tdInvalidateInlineRoute === 'function') tdInvalidateInlineRoute(canvasEl);
       if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, st);
       if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
       if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);

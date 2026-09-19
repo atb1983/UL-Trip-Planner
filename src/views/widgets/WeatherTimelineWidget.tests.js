@@ -1683,6 +1683,152 @@ const tester = new SimpleTester();
       noEnvDays['2'].departTime + ', km ' + noEnvDays['1'].plan.km + ')');
   });
 
+  // ── Past days: actual vs planned (the check-ins are the record) ────────
+  // User request: a finished day must state what ACTUALLY happened against the
+  // plan, and the check-ins are the record. The seam attributes each record to
+  // its own calendar day and returns signed deltas; the widget states the
+  // record on that day's rows and stats cells instead of re-advising a day that
+  // is already over.
+  await tester.group('13b. Past days show actual vs planned from the check-ins', (t) => {
+    const SEAM = stripEsm(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'trip-day-plan.mjs'), 'utf8'));
+    const sunTimesFor = (lat, lon, date) => {
+      const byLat = (typeof lat === 'number' ? (lat - 40) * 60 : 0);
+      const byMonth = ((date && date.getMonth) ? date.getMonth() % 3 : 0) * 5;
+      return { sunrise: 360 + byLat + byMonth, sunset: 1200 + byLat + byMonth };
+    };
+    // Sep 16 → 18: days 1-2 are PAST, day 3 is today.
+    const NOW = '2026-09-18T12:00:00';
+    const draft = {
+      origin: 'Mock City', originObj: { lat: 40, lon: -3 },
+      startDate: '2026-09-16T07:00', durationDays: 3, activity: 'hike'
+    };
+    const envelope = {
+      entries: [
+        { dayIndex: 0, distKm: 0, lat: 40, lon: -3 },
+        { dayIndex: 0, distKm: 6, lat: 40.05, lon: -3 },
+        { dayIndex: 1, distKm: 12, lat: 40.1, lon: -3.1 },
+        { dayIndex: 1, distKm: 18, lat: 40.15, lon: -3.1 },
+        { dayIndex: 2, distKm: 24, lat: 40.2, lon: -3.2 },
+        { dayIndex: 2, distKm: 30, lat: 40.25, lon: -3.2 }
+      ]
+    };
+    const mkStore = (extra) => {
+      const store = Object.assign({ td_shell_designer_draft: JSON.stringify(draft) }, extra || {});
+      return {
+        getItem: (k) => (store[k] === undefined ? null : store[k]),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; }
+      };
+    };
+    const mkCtx = (checkins) => {
+      const { ctx } = runSandbox({
+        TripTimeAdvisor: { sunTimesFor },
+        PaceEngine: { DEFAULT_BASE_KPH: 4 },
+        __tdTripEnvelope: envelope,
+        WaypointCheckins: { loadCheckins: () => checkins },
+        localStorage: mkStore({ mission_deployed_at: String(new Date(2026, 8, 16, 6, 30).getTime()) })
+      }, { fixedNow: NOW });
+      vm.runInContext(SEAM, ctx);
+      return ctx;
+    };
+    const roster = (ctx) => JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx));
+    const eventsOf = (ctx, day) => JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day) + ').events)', ctx));
+
+    // Day 1 (Sep 16) record: on the trail at 08:30 — 80 min after the plan's
+    // own 07:10 — and in camp at 19:10, 63 min before the plan's 20:13.
+    const twoRecords = [
+      { wpId: 'wp-1', timestamp: new Date(2026, 8, 16, 8, 30).getTime() },
+      { wpId: 'wp-2', timestamp: new Date(2026, 8, 16, 19, 10).getTime() }
+    ];
+    const ctx = mkCtx(twoRecords);
+    const d1 = roster(ctx)['1'];
+    t.assert(d1.planState === 'past' && d1.plan.actual && d1.plan.actual.count === 2,
+      'the past day carries its check-in record (rows: '
+      + (d1.plan && d1.plan.actual ? d1.plan.actual.count : 'none') + ')');
+    t.assert(d1.plan.actual.startIso === '08:30' && d1.plan.actual.endIso === '19:10',
+      'the record reads 08:30 → 19:10 (got ' + d1.plan.actual.startIso + ' → ' + d1.plan.actual.endIso + ')');
+    t.assert(d1.plan.actual.startDeltaMin === 80 && d1.plan.actual.endDeltaMin === -63,
+      'deltas are signed against the plan (got ' + d1.plan.actual.startDeltaMin
+      + ' / ' + d1.plan.actual.endDeltaMin + ')');
+    t.assert(d1.departTime === '07:10' && d1.campTime === '20:13',
+      'the PLAN is untouched by the record (got ' + d1.departTime + ' / ' + d1.campTime + ')');
+
+    const ev1 = eventsOf(ctx, d1);
+    const dep1 = ev1.find((e) => e.time === '08:30');
+    t.assert(dep1 && dep1.title === 'Departed 80 min later',
+      'the depart row states the record + the delta (got ' + (dep1 && dep1.title) + ')');
+    t.assert(dep1 && dep1.sub === 'Planned 07:10 · 80 min later' && dep1.pin === undefined,
+      'the planned clock rides its tooltip and the row stops being an apply-able pin (sub: '
+      + (dep1 && dep1.sub) + ')');
+    const camp1 = ev1.find((e) => e.time === '19:10');
+    t.assert(camp1 && camp1.title === 'Reached camp 63 min earlier',
+      'the day-end row states the record too (got ' + (camp1 && camp1.title) + ')');
+    t.assert(camp1 && camp1.sub === 'Planned 20:13 · 63 min earlier',
+      'with its own planned clock (got ' + (camp1 && camp1.sub) + ')');
+    t.assert(ev1.filter((e) => e.title === 'Recommended depart').length === 0,
+      'a reported day never also claims "Recommended depart"');
+
+    // The mini row shows a headline only, so the comparison must survive as its
+    // tooltip — and a record offers nothing to "apply".
+    const rows1 = vm.runInContext('_renderMiniNextRows(' + JSON.stringify([dep1]) + ', 0)', ctx);
+    t.assert(/title="Planned 07:10 · 80 min later"/.test(rows1),
+      'the mini row carries the plan as a tooltip (got: ' + rows1.slice(0, 160) + ')');
+    t.assert(rows1.indexOf('data-wt-apply') === -1, 'a recorded day renders no Apply button');
+
+    // The mini list paints from `_allDaysEvents`, not from buildEvents: the
+    // multi-day projection is a SECOND seam the plan has to cross, and a key
+    // missing there renders the row's headline with no comparison behind it
+    // (found live — the unit row above passed while the app's rows were bare).
+    const allDays = JSON.parse(vm.runInContext(
+      'JSON.stringify(_allDaysEvents(' + JSON.stringify(roster(ctx)) + '))', ctx));
+    const allDep = allDays.find((e) => e.title === 'Departed 80 min later');
+    t.assert(allDep && allDep.tip === 'Planned 07:10 · 80 min later',
+      'the multi-day projection carries the record\u2019s plan (tip: '
+      + JSON.stringify(allDep && allDep.tip) + ')');
+    t.assert(allDays.filter((e) => e.title === 'Recommended depart').length > 0,
+      'while the trip\u2019s later days keep their own recommendations');
+    const projRows = vm.runInContext(
+      '_renderMiniNextRows(' + JSON.stringify(allDep ? [allDep] : []) + ', 0)', ctx);
+    t.assert(/title="Planned 07:10 · 80 min later"/.test(projRows),
+      'and the painted row states the plan in its tooltip (got: ' + projRows.slice(0, 170) + ')');
+
+    // The stats cells state the record with a past-tense label.
+    const mini1 = vm.runInContext('_renderMiniBody(' + JSON.stringify(d1) + ', "")', ctx);
+    t.assert(/<b>08:30<\/b><em>Departed<\/em>/.test(mini1),
+      'the stats row reads the actual start (got: ' + mini1.slice(0, 220) + ')');
+    t.assert(/<b>19:10<\/b><em>At camp<\/em>/.test(mini1),
+      'and the actual day end (got: ' + mini1.slice(0, 260) + ')');
+    t.assert(/title="Planned 07:10 · 80 min later"/.test(mini1),
+      'with the plan + delta as the cell tooltip');
+
+    // ONE record is a sighting, not a departure: the day's end stays the plan.
+    const oneCtx = mkCtx([{ wpId: 'wp-1', timestamp: new Date(2026, 8, 16, 8, 30).getTime() }]);
+    const oneDay = roster(oneCtx)['1'];
+    const oneEv = eventsOf(oneCtx, oneDay);
+    const oneDep = oneEv.find((e) => e.time === '08:30');
+    t.assert(oneDep && oneDep.title === 'On trail 80 min later',
+      'one record says when the user was first seen, never "Departed" (got '
+      + (oneDep && oneDep.title) + ')');
+    t.assert(oneEv.some((e) => e.title === 'Recommended camp'),
+      'and the day\u2019s end keeps the plan: one record cannot say where the day got to');
+    t.assert(oneDay.plan.actual.endIso === null && oneDay.plan.actual.endDeltaMin === null,
+      'the seam reports no end for a single record');
+
+    // A past day nobody logged keeps the plain plan; another day's record never
+    // reaches a different day or the trip range.
+    const noneDays = roster(mkCtx([]));
+    t.assert(noneDays['1'].planState === 'past' && noneDays['1'].plan.actual === null,
+      'a past day with no check-ins reports no record');
+    const noneEv = eventsOf(mkCtx([]), noneDays['1']);
+    t.assert(noneEv.some((e) => e.title === 'Recommended depart' && e.pin === 'depart'),
+      'and keeps the plain plan rows');
+    t.assert(noneDays['3'].planState === 'today' && noneDays['3'].plan.actual === null,
+      'day 1\u2019s records never reach day 3');
+    const outDays = roster(mkCtx([{ wpId: 'w', timestamp: new Date(2026, 8, 25, 9, 0).getTime() }]));
+    t.assert(outDays['1'].plan.actual === null && outDays['3'].plan.actual === null,
+      'records outside the trip range are ignored');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

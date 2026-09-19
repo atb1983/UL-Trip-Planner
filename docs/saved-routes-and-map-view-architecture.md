@@ -2449,3 +2449,53 @@ injected chart markup is observable at all).
 **Left alone on purpose:** the Map panel's own "Details and Elevation" strip (`js/route-details.mjs`
 `paintElevationProfile`) draws its own profile with its own cursor and no stop marks — it reads a different input
 (stats + series rather than the widget's route record), so adopting the marks there is its own change.
+
+## Addendum (2026-09-19) — the stops are pinned ON the line, by one rule
+
+**Where the gap was.** Once a route's *line* became the calculated geometry (addendum 2026-09-18), the read-only route
+previews drew that line with its two ends only: the inspector **Trip Route** full panel and the designer's
+**Trip Map Preview** card showed a track whose stops were invisible, while the AT Trip Route card and the Map panel
+pinned every stop. So the same trip marked its stops on two surfaces and not on the other two.
+
+**`RouteUiHelpers.routeStopPositions(route, stops)` is now the one answer** to "where does this stop sit on that line?"
+(`stops` defaults to `route.waypoints`). It returns `[{ wp, index, lat, lon, role, snapped, name }]` in the caller's own
+order, resolving each located stop in this order:
+
+1. **the router's own `properties.way_points`** — one geometry index per waypoint the router was sent, in request order
+   — when its length lines up one-for-one with the located stops. A **partial match is refused** rather than guessed:
+   attributing a stop to the wrong vertex moves its pin (and its forecast) to the wrong place;
+2. **the nearest geometry vertex**, longitude scaled by `cos(lat)` — the same fallback `ElevationProfile` uses;
+3. **the stop's own coordinate**, marked `snapped: false`, when the route carries no geometry at all (an imported
+   track, a straight-line trip chain).
+
+A stop with no finite coordinate is **dropped, never placed**, and each survivor keeps its `index` in the caller's list,
+so a pin reading “3” is always the third stop even when a neighbour could not be located.
+
+**Who draws them.** `mapLeaflet.renderMiniRouteMap({ host, points, stops })` — the shared private-preview renderer —
+now paints one ordinal chip per stop **between** the ends (`td-leaflet-stop-icon`, centred on the vertex with no tail,
+`role="img"` + the stop's name on the element, plus a hover tooltip) and leaves the ends their 📍/🏁 glyphs. The pins
+live in their own layer group on the host (`host._tdLeafletStopLayer`, released by `destroyMiniRouteMap`) and that group
+is **rebuilt on every render**, so a stop added, removed or reordered between renders cannot leave a stale chip behind.
+Positions are resolved by the CALLER, deliberately: the seam draws, it does not decide where a stop belongs — which is
+what keeps the panel and the card from drifting apart. The chip's styling is a single rule in the shell-wide
+`MapPanel.css` (it is not owned by either consumer), and a Leaflet without a layer group loses the pins, never the map.
+
+**The Map panel is deliberately not a consumer of the snapped positions.** Its pins are the **editable** waypoints
+(`_renderWaypointMarkers`) and sit on the user's own coordinates — a marker you can drag and delete must not move
+itself onto a road; it lists the same stops and marks them on the same line. The elevation profile's stop marks use the
+same resolution order in its own `stopsAlongRoute` because it needs a chart fraction (plus a branch for profiles built
+from waypoint elevations), and its doc records that.
+
+**Measured in the built app** (`.freebuff/trf-full-panel.cjs`, headless Chromium against the served bundle, **22/22**):
+with `way_points: [0, 1, 3]` the middle stop's pin lands exactly on geometry vertex `v1` instead of the coordinate that
+was typed; the rendered chip reads `2` with the label `2 · Canyon View`; no vertex of the line gains a pin; the pin and
+the drawn line both survive a check-in (no remount); and the **designer card marks the identical point**
+(`[40.45, -3.55]` on both surfaces). Unit: `route-ui-helpers.tests.js` **230/0** (way_points path, refused partial
+match, projection, no-geometry, dropped stop, out-of-range index, the window bridge),
+`js/components/map-leaflet/preview.tests.js` **70/0** (pins between the ends only, ordinals that do not shift, the layer
+group reused and cleared, the accessible name, teardown), `TripRouteFullWidget.tests.js` **85/0**,
+`TripMapPreviewCard.tests.js` **147/0**.
+
+**Not folded in, on purpose:** `MapPanel._routeStopPoints` maps a *geometry index back to a stop* for the details page's
+step attribution — the inverse question, with the refusal rule the shared resolver also applies — and the trip-designer
+canvas map reaches the pins through `TripMapPreviewCard.initRouteMap`, so it is covered without a second call site.

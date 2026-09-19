@@ -270,5 +270,84 @@ group('guards: nothing throws, nothing is fabricated', (t) => {
   'isoToMinutes is strict about a real clock time');
 });
 
+// ── The check-ins are the day's record ────────────────────────────────────
+// The plan says what the day is FOR; the check-ins say what happened. These
+// pin the attribution rule (a record belongs to the day its own timestamp falls
+// on), the comparison (signed deltas against the plan that was just built) and
+// the silences (one record is not a departure+arrival; a bad record and a day
+// outside the trip produce nothing at all).
+group('the check-ins are the day\u2019s record (actual vs planned)', (t) => {
+  const days = [
+    { index: 0, date: D0, lat: 40, lon: -3, high: 20 },
+    { index: 1, date: D1, lat: 40, lon: -3, high: 20 },
+  ];
+  const base = { durationDays: 2, activity: 'hike', now: 0, sunTimesFor, days };
+  // The stub's window for this place/month is sunrise 06:20 + the 60-min dawn
+  // buffer = 07:20, sunset 20:20 — asserted below, not assumed.
+  const plain = buildDayPlan(Object.assign({}, base));
+  t(plain.days[1].startIso === '07:20' && plain.days[1].endIso === '20:20',
+    'control: the plan for this place/month is 07:20 → 20:20 (got '
+    + plain.days[1].startIso + ' → ' + plain.days[1].endIso + ')');
+  t(plain.days[0].actual === null && plain.days[1].actual === null,
+    'no check-ins → no record (never a fabricated time)');
+
+  const late = new Date(2026, 8, 19, 8, 20).getTime();   // day 2, 60 min late
+  const early = new Date(2026, 8, 19, 19, 40).getTime(); // day 2, 40 min early
+  const withRec = buildDayPlan(Object.assign({}, base, {
+    checkins: [{ timestamp: late, wpId: 'wp-1' }, { timestamp: early, wpId: 'wp-2' }],
+  }));
+  const d2 = withRec.days[1];
+  t(d2.actual && d2.actual.count === 2, 'both records on day 2 are day 2\u2019s (got '
+    + (d2.actual && d2.actual.count) + ')');
+  t(withRec.days[0].actual === null,
+    'day 1 stays silent: the records happened on day 2\u2019s own calendar day');
+  t(d2.actual.startIso === '08:20' && d2.actual.endIso === '19:40',
+    'the earliest record is the day\u2019s start, the latest is its end (got '
+    + d2.actual.startIso + ' / ' + d2.actual.endIso + ')');
+  t(d2.actual.startDeltaMin === 60 && d2.actual.endDeltaMin === -40,
+    'deltas are SIGNED against the plan (later positive, earlier negative — got '
+    + d2.actual.startDeltaMin + ' / ' + d2.actual.endDeltaMin + ')');
+  t(d2.actual.plannedStartIso === '07:20' && d2.actual.plannedEndIso === '20:20'
+    && d2.actual.endKind === 'return',
+    'the record carries the plan it was compared against (and the day\u2019s own end kind)');
+  t(d2.startIso === '07:20' && d2.endIso === '20:20',
+    'the RECORD never rewrites the plan it is compared to');
+
+  const outOfRange = buildDayPlan(Object.assign({}, base, {
+    checkins: [{ timestamp: new Date(2026, 8, 25, 9, 0).getTime(), wpId: 'w' }],
+  }));
+  t(outOfRange.days[0].actual === null && outOfRange.days[1].actual === null,
+    'records outside the trip\u2019s own days are ignored, not parked on the nearest day');
+
+  const single = buildDayPlan(Object.assign({}, base, {
+    checkins: [{ timestamp: new Date(2026, 8, 19, 9, 5).getTime(), wpId: 'w' }],
+  }));
+  t(single.days[1].actual.count === 1 && single.days[1].actual.startIso === '09:05'
+    && single.days[1].actual.startDeltaMin === 105,
+    'one record reports the day\u2019s start and its delta (got '
+    + JSON.stringify(single.days[1].actual && single.days[1].actual.startIso) + ')');
+  t(single.days[1].actual.endIso === null && single.days[1].actual.endDeltaMin === null,
+    'ONE record is a sighting, not an arrival: the day\u2019s end stays unreported');
+
+  const earlyStart = buildDayPlan(Object.assign({}, base, {
+    checkins: [{ timestamp: new Date(2026, 8, 19, 6, 0).getTime(), wpId: 'w' }],
+  }));
+  t(earlyStart.days[1].actual.startDeltaMin === -80,
+    'an early start reports a negative delta (got '
+    + earlyStart.days[1].actual.startDeltaMin + ')');
+
+  const numeric = buildDayPlan(Object.assign({}, base, {
+    checkins: [new Date(2026, 8, 19, 9, 5).getTime()],
+  }));
+  t(numeric.days[1].actual && numeric.days[1].actual.count === 1,
+    'a bare timestamp counts as a record (the store\u2019s own shape is { timestamp })');
+
+  const junk = buildDayPlan(Object.assign({}, base, {
+    checkins: [null, undefined, {}, { timestamp: 'nope' }, { timestamp: -5 }, 0, 'x'],
+  }));
+  t(junk.days[0].actual === null && junk.days[1].actual === null,
+    'malformed records are ignored instead of producing a clock time');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);

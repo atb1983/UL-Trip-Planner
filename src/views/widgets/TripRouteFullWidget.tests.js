@@ -370,6 +370,14 @@ async function runTests() {
       'it was handed the route points');
     t.assert(calls[0] && Array.isArray(calls[0].fitPadding),
       'it was handed the fit padding (the panel owns its framing)');
+    // The STOPS, resolved by the one shared rule — the panel pins them on the
+    // line instead of drawing the ends alone (user request).
+    t.assert(calls[0] && Array.isArray(calls[0].stops) && calls[0].stops.length === 3,
+      'it was handed the route\u2019s stops, so they can be pinned on the line');
+    t.assert(calls[0].stops[1].lat === 40.20 && calls[0].stops[1].index === 1
+      && calls[0].stops[1].role === 'waypt' && calls[0].stops[1].snapped === false,
+      'each stop arrives resolved (position + role + its own ordinal); without geometry it '
+        + 'keeps its own coordinate: ' + JSON.stringify(calls[0].stops[1]));
 
     // Degraded env: no shared map module → NO host, just the explanation.
     const bare = runSandbox({ mapLeaflet: null });
@@ -420,6 +428,12 @@ async function runTests() {
       'GeoJSON [lon,lat] resolves to { lat, lon } in route order');
     t.assert(!(pts.length === ROUTE.waypoints.length && pts[1].lat === ROUTE.waypoints[1].lat),
       'the line is NOT the three-stop straight chain');
+    // The pins follow the same authority: with geometry, a stop sits on the
+    // vertex the route passes through rather than on the coordinate typed.
+    t.assert(calls[0].stops.length === 3 && calls[0].stops[1].snapped === true,
+      'a stop on a calculated route is placed ON the line (snapped), not beside it');
+    t.assert(calls[0].stops[0].role === 'origin' && calls[0].stops[2].role === 'dest',
+      'the ends keep their roles, so only the stops between them become pins');
 
     // Real geometry with no located stops: still a route, still drawn.
     const headless = Object.assign({}, ROUTED, {

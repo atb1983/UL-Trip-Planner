@@ -2,7 +2,7 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
-import { estimateArea, formatBytes } from '../../offline-readiness.mjs';
+import { estimateArea, formatBytes, fitZoomWindow } from '../../offline-readiness.mjs';
 globalThis.tdReadSavedSuggestionRoutes = function tdReadSavedSuggestionRoutes() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return [];
@@ -227,10 +227,21 @@ globalThis.tdAreaCacheWrite = function tdAreaCacheWrite(rec) {
   } catch (_) { /* best-effort */ }
 };
 
-// Resolve the trip's cache bbox: applied route → its waypoints; otherwise
-// origin + destination + extra stops coords; otherwise origin alone with a
-// modest pad (the §12.5 start-point+distance expansion). Returns
-// [south, west, north, east] or null when there is nothing to cache yet.
+// Resolve the trip's cache bbox: applied route → its waypoints; otherwise the
+// trip's own chain (origin → intermediate stops → destination) through the SAME
+// resolver the route calculation uses; otherwise origin alone with a modest pad
+// (the §12.5 start-point+distance expansion). Returns [south, west, north,
+// east] or null when there is nothing to cache yet.
+//
+// The chain comes from RouteUiHelpers.orderedTripPoints (user report: "when I
+// change the Where section with manual start and destination it doesn't seem to
+// be updated"). The hand-rolled resolution that used to live here read the
+// destination through `_resolveDestCoords`, which returns a [lat, lon] ARRAY,
+// while the caller tested `dest.lat`/`dest.lon` — so the destination was ALWAYS
+// dropped, every named place was dropped with it (only `destinationLat/Lon`
+// existed), and the bbox stayed origin-only however the user edited Where. One
+// resolver means the area we cache is the chain we route — stop types, numeric
+// strings, `destinationObj`/`originObj` and `destination-N*` keys included.
 globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
   if (!canvasEl) return null;
   var pts = [];
@@ -240,17 +251,18 @@ globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
   } else {
     var state = tdGetState();
     if (state) {
-      var origin = tdResolveOriginCoords(state);
-      if (origin && isFinite(origin.lat) && isFinite(origin.lon)) {
-        pts.push({ lat: origin.lat, lon: origin.lon });
+      var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+      if (RU && typeof RU.orderedTripPoints === 'function') {
+        try { pts = RU.orderedTripPoints(state) || []; } catch (_) { pts = []; }
       }
-      // Destination + extra stops carry { lat, lon, name } from the picker.
-      var dest = state.destination ? _resolveDestCoords(state) : null;
-      if (dest && isFinite(dest.lat) && isFinite(dest.lon)) pts.push({ lat: dest.lat, lon: dest.lon });
-      var extras = state.destinations || [];
-      for (var i = 0; i < extras.length; i++) {
-        var e = extras[i];
-        if (e && isFinite(Number(e.lat)) && isFinite(Number(e.lon))) pts.push({ lat: Number(e.lat), lon: Number(e.lon) });
+      // Partial bootstrap (no RouteUiHelpers yet): the origin chain still
+      // resolves through the designer's own helper, so a manual trip is not
+      // silently uncacheable.
+      if (!pts.length && typeof tdResolveOriginCoords === 'function') {
+        var origin = tdResolveOriginCoords(state);
+        if (origin && isFinite(origin.lat) && isFinite(origin.lon)) {
+          pts.push({ lat: origin.lat, lon: origin.lon });
+        }
       }
       // Nothing but an origin: expand by the trip distance (route-length
       // proxy) so the cached area covers the walking radius.
@@ -282,9 +294,16 @@ globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
 // same area (user request: one offline section that agrees with itself).
 // countTilesForBbox is documented as equal to tilesForBbox().length, so only
 // the price changed.
+// The window is part of the answer, not an implementation detail: the warm, the
+// coverage probe and the manifest must all use the one the price was measured
+// at, or the card can promise what the download never stores.
 globalThis.tdCacheEstimate = function tdCacheEstimate(bbox) {
   var est = estimateArea(bbox);
-  return { count: est.tiles, kb: Math.round(est.bytes / 1024), tooLarge: est.tooLarge };
+  var win = fitZoomWindow(bbox);
+  return {
+    count: est.tiles, kb: Math.round(est.bytes / 1024), tooLarge: est.tooLarge,
+    minZoom: win.minZoom, maxZoom: win.maxZoom, fitZoom: win.fitZoom
+  };
 };
 
 // Warm the trip area + persist the manifest. Reports progress on the
@@ -299,12 +318,15 @@ globalThis.tdCacheTripArea = function tdCacheTripArea(canvasEl, opts) {
   }
   var bbox = tdTripCacheBbox(canvasEl);
   if (!bbox) return Promise.reject(new Error('Nothing to cache yet'));
-  var est = tdCacheEstimate(bbox);
+  // The SAME window the card priced and probed this area at (fit), unless the
+  // caller knows better.
+  var win = fitZoomWindow(bbox, opts);
+  var est = estimateArea(bbox, win);
   if (est.tooLarge) return Promise.reject(new Error('Area too large'));
   return window.mapLeaflet.warmTilesForBbox(bbox, {
     tileId: opts.tileId || 'osm',
-    minZoom: opts.minZoom != null ? opts.minZoom : 12,
-    maxZoom: opts.maxZoom != null ? opts.maxZoom : 16,
+    minZoom: win.minZoom,
+    maxZoom: win.maxZoom,
     onProgress: onProgress,
     onError: function (err) {
       if (typeof opts.onError === 'function') opts.onError(err);
@@ -314,8 +336,8 @@ globalThis.tdCacheTripArea = function tdCacheTripArea(canvasEl, opts) {
     tdAreaCacheWrite({
       bbox: bbox,
       cachedAt: Date.now(),
-      zoomMin: opts.minZoom != null ? opts.minZoom : 12,
-      zoomMax: opts.maxZoom != null ? opts.maxZoom : 16,
+      zoomMin: win.minZoom,
+      zoomMax: win.maxZoom,
       tileId: opts.tileId || 'osm',
     });
     return result;
@@ -346,6 +368,14 @@ function _tdPaintCacheNotice(canvasEl, cov) {
   var action = canvasEl.querySelector('#td-cache-readiness-action');
   if (!ico || !text || !est) return;
   var suffix = canvasEl.querySelector('[data-bind="td-cache-readiness-suffix"]');
+  // No area → nothing to warn about. The card's row carries the "Add a location
+  // to size the area" copy, and this notice's only honest sentence ("… {size}
+  // needed.") has no size to quote: painting it anyway fell through to the
+  // too-large copy below, so an EMPTY trip was told to "zoom in or reduce
+  // distance" — advice with nothing to act on (user report, seen after clearing
+  // the Where chain / Reset while a probe for the previous area was in flight).
+  var bbox = tdTripCacheBbox(canvasEl);
+  if (!bbox) { banner.hidden = true; return; }
   var state = (cov && cov.state) || 'missing';
   if (state === 'ready') state = 'cached'; // the card's vocabulary → the notice's
   if (state === 'cached') {
@@ -431,7 +461,8 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl, 
       banner.hidden = true;
       return;
     }
-    window.mapLeaflet.checkCacheCoverage(bbox, { minZoom: 12, maxZoom: 16 })
+    var win = fitZoomWindow(bbox);
+    window.mapLeaflet.checkCacheCoverage(bbox, { minZoom: win.minZoom, maxZoom: win.maxZoom })
       .then(function (cov) { _tdPaintCacheNotice(canvasEl, cov); })
       .catch(function () { _tdPaintCacheNotice(canvasEl, { state: 'unknown' }); });
   }, 60);
@@ -459,9 +490,13 @@ function _tdBannerText(textEl, estEl, suffixEl, sentence, estLabel) {
 // SHARED seam (js/offline-readiness.mjs → formatBytes), so this notice and the
 // readiness card's map row always print the same size for the same area.
 function _tdCacheEstimateLabel(est) {
-  if (!est || est.tooLarge) return tdResolveBadgeText('designer.where.cacheTooLarge', 'Area too large — zoom in or reduce distance');
-  var label = formatBytes((est.kb || 0) * 1024);
-  return label || tdResolveBadgeText('designer.where.cacheTooLarge', 'Area too large — zoom in or reduce distance');
+  // "Too large" and "nothing measured" are different answers, and only one of
+  // them is advice: an absent estimate must NOT borrow the too-large copy (that
+  // is how an empty trip was told to zoom in — see the caller's no-area guard,
+  // which is the real fix; this keeps the two apart for any future caller).
+  if (!est) return '';
+  if (est.tooLarge) return tdResolveBadgeText('designer.where.cacheTooLarge', 'Area too large — zoom in or reduce distance');
+  return formatBytes((est.kb || 0) * 1024) || '';
 }
 
 // Wire the banner's Download + dismiss actions (called once from tdWireWhere).
@@ -916,20 +951,16 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
 globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvasEl, route) {
   if (!canvasEl || !route) return;
   var meta = tdRouteActivityMeta(route.activity);
-  var wps = route.waypoints || [];
-  var stops = Math.max(0, wps.length - 2);
   var distTxt = (typeof tdFormatRouteDist === 'function')
     ? tdFormatRouteDist(route.distance)
     : (((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km');
   var durTxt = tdRouteDurationText(route);
-  var startLabel = wps.length ? tdRouteWaypointLabel(wps[0]) : '';
-  var endLabel = wps.length >= 2 ? tdRouteWaypointLabel(wps[wps.length - 1]) : '';
   var set = function (root, sel, txt) {
     var el = root.querySelector(sel);
     if (el) el.textContent = txt;
   };
   // (1) WHERE applied chip — name + meta (dist · dur) + non-repeating
-  //     stats (activity · stops · ascent). The start → end path is NOT
+  //     stats (activity · waypoints · ascent). The start → end path is NOT
   //     repeated here: when the route name is auto-generated from the
   //     waypoints it already reads "Waypoint 1 → Waypoint 2". The path
   //     lives in the map card's saved-route mode. Zero stats hide (the
@@ -940,11 +971,11 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     set(chip, '#td-route-meta', (distTxt + ' · ' + durTxt));
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
-    var stopsEl = chip.querySelector('#td-route-detail-stops');
-    if (stopsEl) {
-      stopsEl.textContent = stops > 0 ? (stops === 1 ? tdI18nFmt('designer.route.stopsOne', '{n} stop', { n: stops }) : tdI18nFmt('designer.route.stopsMany', '{n} stops', { n: stops })) : '';
-      stopsEl.hidden = stops <= 0;
-    }
+    // The STOP count (waypoints − 2) is GONE from this row (user report: "we
+    // are repeating data"): it counted the same waypoint list as the counter
+    // below with a different number, so the row read "2 stops 4 waypoints" for
+    // one route. The counter is the one owner of the count.
+    //
     // Waypoint counter + per-type breakdown (user request: a badge counter
     // with the waypoints and their type). Counts every waypoint, then groups
     // the TAGGED ones by point type using the shared catalog icons; untyped
@@ -969,7 +1000,11 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       for (var _oi = 0; _oi < order.length; _oi++) {
         parts.push(order[_oi] + counts[order[_oi]]);
       }
-      if (untyped) parts.push('📍' + untyped);
+      // The breakdown is only worth stating when a waypoint is actually
+      // TAGGED: with nothing tagged, every waypoint falls in the generic 📍
+      // bucket and the breakdown just repeated the total back ("2 waypoints ·
+      // 📍2", user report). The types still travel in the accessible title.
+      if (untyped && order.length) parts.push('📍' + untyped);
       wpsEl.textContent = _allWps.length
         ? ((_allWps.length === 1
           ? tdI18nFmt('designer.route.waypointsOne', '{n} waypoint', { n: 1 })
@@ -1010,7 +1045,12 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       var cacheText = cacheBtn ? cacheBtn.textContent : '';
       var isCached = cacheText.indexOf('\uD83D\uDCBE') !== -1 || cacheText.toLowerCase().indexOf('cached') !== -1;
       var isPartial = cacheText.indexOf('\u26A0') !== -1 || cacheText.toLowerCase().indexOf('partial') !== -1;
-      if (cacheItem) cacheItem.hidden = !isCached;
+      // ONE cache chip, not two (user report: "we are repeating data").
+      // Partial coverage ALREADY means cached, so the row used to state the
+      // same fact twice ("\uD83D\uDCBE Cached" + "\u26A0\uFE0F Partial") plus a third
+      // time on the shared offline control's own label. The partial chip is
+      // the more precise state and wins; its title spells the detail out.
+      if (cacheItem) cacheItem.hidden = isPartial || !isCached;
       if (partialItem) partialItem.hidden = !isPartial;
     }
     // No calculated line yet (user request): a hand-drawn start → end chain
@@ -1046,6 +1086,25 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   var _cacheAction = _tdRouteCacheAction(canvasEl);
   if (_cacheAction && typeof _cacheAction.refresh === 'function') {
     try { _cacheAction.refresh(true); } catch (_) { /* best-effort */ }
+  }
+  // ONE statement of the cache state per row (user report: "we are repeating
+  // data"). The shared OfflineMapAction control states it on its own label
+  // ("💾 Cached", "💾 Cached (partial)") whenever it is visible; the status
+  // chips state it when that control is NOT shown — they are then the row's
+  // only cache answer, and they carry the ⚠️ partial flag. The control's
+  // visibility is decided by its own refresh() above, so this sync runs AFTER
+  // it and reads the real `hidden` state instead of guessing.
+  if (chip) {
+    var _cacheBtnEl = chip.querySelector('[data-bind="td-route-cache"]');
+    var _btnVisible = !!(_cacheBtnEl && !_cacheBtnEl.hidden);
+    var _cacheStatEl = chip.querySelector('#td-route-detail-status');
+    if (_cacheStatEl && _btnVisible) {
+      var _cacheItems = [_cacheStatEl.querySelector('.td-route-status-item.is-cache'),
+        _cacheStatEl.querySelector('.td-route-status-item.is-partial')];
+      for (var _ci = 0; _ci < _cacheItems.length; _ci++) {
+        if (_cacheItems[_ci]) _cacheItems[_ci].hidden = true;
+      }
+    }
   }
   // (2) Map card saved-route mode — delegated to the shared module so
   // the route-details strip is the same surface in both hosts.

@@ -148,7 +148,16 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // empty string (user report: finished trip missing from history
           // because the strict draft gate rejected an empty activity).
           activity: state.activity || 'hike',
-          intensity: state.intensity || '',
+          // Same normalization for the effort grade: a trip deployed without
+          // an explicit intensity stores the CANONICAL one instead of ''.
+          // The empty spelling used to ride into the handoff (and the archived
+          // history entry) and the deployed hero's ⚡ badge reads
+          // `draft.intensity` raw — so a preset/deploy path that left the
+          // field blank showed an empty chip while the heat/cold ladders,
+          // hydration and route multipliers all graded the trip from the
+          // activity anyway.
+          intensity: state.intensity
+            || ((typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : ''),
           // Custom activity sidecar fields — only meaningful when
           // activity === 'custom', but always included for shape
           // stability so consumers can check draft.customActivityName
@@ -382,35 +391,16 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
     });
   }
 
-  // Quick presets collapse / expand toggle
-  const presetsToggle = canvasEl.querySelector('#td-presets-toggle');
-  const presetsSection = canvasEl.querySelector('#td-presets-section');
-  const presetsHeader = canvasEl.querySelector('#td-presets-header');
-
-  // Restore persisted collapsed state from previous session.
-  var wasCollapsed = false;
-  try { if (typeof localStorage !== 'undefined') wasCollapsed = localStorage.getItem('td_presets_collapsed') === '1'; } catch (_) {}
-  if (wasCollapsed && presetsSection) {
-    presetsSection.classList.add('collapsed');
-    if (presetsToggle) presetsToggle.setAttribute('aria-checked', 'false');
-  }
-
-  if (presetsSection && (presetsToggle || presetsHeader)) {
-    const doToggle = function (e) {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      const isCollapsed = presetsSection.classList.toggle('collapsed');
-      if (presetsToggle) presetsToggle.setAttribute('aria-checked', isCollapsed ? 'false' : 'true');
-      // Persist the collapsed state across sessions.
-      try { if (typeof localStorage !== 'undefined') localStorage.setItem('td_presets_collapsed', isCollapsed ? '1' : '0'); } catch (_) {}
-    };
-    if (presetsToggle) presetsToggle.addEventListener('click', doToggle);
-    if (presetsHeader) {
-      presetsHeader.addEventListener('click', function (e) {
-        if (e && e.target && typeof e.target.closest === 'function' && e.target.closest('#td-presets-toggle')) return;
-        doToggle(e);
-      });
-    }
-  }
+  // NOTE: the presets-banner collapse toggle is owned by ONE place —
+  // presets.mjs::tdTogglePresetsBanner / tdSetPresetsBanner (wired in
+  // mount.mjs, restored by tdRestorePresetsBannerState). A second wiring
+  // block lived here and was removed because it could never run and, if
+  // someone had "fixed" its selector, it would have fought the live one:
+  //  · it targeted #td-presets-section / #td-presets-header, ids the 07-22
+  //    PRESETS_BANNER_TEMPLATE replaced (#td-presets-banner/#td-presets-toggle);
+  //  · it drove aria-checked on a disclosure that declares aria-expanded;
+  //  · it wrote '1'/'0' into td_presets_collapsed while the live owner reads
+  //    and writes 'true'/'' — two encodings of one key.
   tdSetupAiModal(canvasEl);
 
 };;
@@ -461,6 +451,12 @@ globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {
     removeBtn.addEventListener('click', function (ev) {
       ev.stopPropagation();
       pill.remove();
+      // Removing a stop changes the chain an inline route was derived from,
+      // so the route goes with it (one rule, shared with tdSetField and the
+      // end-point clear): otherwise the map card kept drawing the old line and
+      // the WHERE pair kept offering Save for a route describing a stop the
+      // user just deleted. Library routes (an id) are never touched.
+      if (typeof tdInvalidateInlineRoute === 'function') tdInvalidateInlineRoute(canvasEl);
       tdRenumberExtraDestinations(canvasEl);
       // Removing a stop invalidates the Conditions Preview's selected
       // forecast location (a cleared 'destination-N' key must not linger)

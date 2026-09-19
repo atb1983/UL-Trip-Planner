@@ -473,6 +473,111 @@ export function routeLineLatLngs(route, fallbackLatLngs) {
   return Array.isArray(fallbackLatLngs) ? fallbackLatLngs : [];
 }
 
+/** Nearest geometry vertex to a coordinate, or -1. Longitude is scaled by
+ *  cos(lat) so east-west degrees are comparable to north-south ones. */
+function _nearestGeometryVertex(coords, lat, lon) {
+  if (!Array.isArray(coords) || !coords.length) return -1;
+  var scale = Math.cos((lat * Math.PI) / 180);
+  var best = -1, bestD = Infinity;
+  for (var i = 0; i < coords.length; i++) {
+    var c = coords[i];
+    if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+    var dLat = c[1] - lat;
+    var dLon = (c[0] - lon) * scale;
+    var d = dLat * dLat + dLon * dLon;
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+/**
+ * Where each of a route's stops SITS ON ITS LINE — the ONE rule for every
+ * surface that marks stops, so the Trip Route panel, the designer card and the
+ * Map panel cannot mark the same trip's stops in different places.
+ *
+ * The router answers with `properties.way_points`: one geometry index per
+ * waypoint it was sent, in request order — the vertex the route actually
+ * passes through, which is where a stop belongs on the drawn line (the
+ * coordinate the user typed can sit a few metres off the road). Resolution
+ * order:
+ *
+ *   1. the router's own index, when its list lines up one-for-one with the
+ *      located stops. A partial match is REFUSED — attributing a stop to the
+ *      wrong vertex puts its pin, and its forecast, in the wrong valley;
+ *   2. the nearest geometry vertex to the stop's own coordinate (longitude
+ *      scaled by cos(lat), mirroring how the profile places a stop);
+ *   3. the stop's own coordinate, when the route carries no geometry at all
+ *      (an imported track, a straight-line trip chain).
+ *
+ * A stop with no finite coordinate is DROPPED, never placed by guesswork.
+ *
+ * `stops` defaults to `route.waypoints`. Returns, in the order given:
+ *   [{ wp, index, lat, lon, role, snapped, name, geoIndex }]
+ * `index` is the stop's position in the list the caller passed (so a row can be
+ * found again), `role` is the ROUTE_ROLE its marker should wear, and `snapped`
+ * says whether the position came from the line rather than from the stop.
+ * `geoIndex` is the GEOMETRY VERTEX the position was resolved to — the ordinal
+ * a surface that places things by vertex needs, so the elevation profile puts
+ * its stop mark on the same vertex the map pins (see `stopsAlongRoute` in
+ * `js/elevation-profile.mjs`, the one consumer that resolves by ordinal). It is
+ * `-1` whenever the position did not come from the line (no geometry, or a stop
+ * that could not be projected) — never a fabricated index.
+ */
+export function routeStopPositions(route, stops) {
+  var list = Array.isArray(stops) ? stops
+    : ((route && Array.isArray(route.waypoints)) ? route.waypoints : []);
+  if (!list.length) return [];
+  var raw = (route && route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates)
+    || (route && route.feature && route.feature.geometry
+      && route.feature.geometry.coordinates) || null;
+  var geo = Array.isArray(raw) ? raw : null;
+  var located = [];
+  for (var i = 0; i < list.length; i++) {
+    var wp = list[i];
+    if (!wp || typeof wp !== 'object') continue;
+    var la = _num(wp.lat), lo = _num(wp.lon);
+    if (la === null || lo === null) continue;
+    located.push({ wp: wp, index: i, lat: la, lon: lo });
+  }
+  if (!located.length) return [];
+  var wpIdx = (route && route.routeFeature && route.routeFeature.properties
+    && route.routeFeature.properties.way_points) || null;
+  // Only an EXACT length match may be trusted (see the note above).
+  var routerIdx = (geo && Array.isArray(wpIdx) && wpIdx.length === located.length)
+    ? wpIdx : null;
+  var ends = routeEndpoints(list);
+  var out = [];
+  for (var s = 0; s < located.length; s++) {
+    var stop = located[s];
+    var lat = stop.lat, lon = stop.lon, snapped = false;
+    var geoIndex = -1;
+    if (geo) {
+      var cIdx = routerIdx ? routerIdx[s] : -1;
+      if (typeof cIdx !== 'number' || cIdx < 0 || cIdx >= geo.length) {
+        cIdx = _nearestGeometryVertex(geo, lat, lon);
+      }
+      var c = (cIdx >= 0) ? geo[cIdx] : null;
+      if (c && _num(c[0]) !== null && _num(c[1]) !== null) {
+        lon = c[0]; lat = c[1]; snapped = true;
+        geoIndex = cIdx;
+      }
+    }
+    out.push({
+      wp: stop.wp,
+      index: stop.index,
+      lat: lat,
+      lon: lon,
+      snapped: snapped,
+      geoIndex: geoIndex,
+      role: stop.index === ends.originIdx ? ROUTE_ROLE.ORIGIN
+        : (stop.index === ends.destIdx ? ROUTE_ROLE.DEST : ROUTE_ROLE.WAYPOINT),
+      name: (stop.wp.name && String(stop.wp.name).trim()) || '',
+    });
+  }
+  return out;
+}
+
 /**
  * The route's turn-by-turn steps, flattened across segments — the router
  * returns one `steps` array per segment, and every reader wants them in
@@ -1249,6 +1354,7 @@ if (typeof window !== 'undefined') {
     routeStatsAreEstimated: routeStatsAreEstimated,
     routeLinePoints: routeLinePoints,
     routeLineLatLngs: routeLineLatLngs,
+    routeStopPositions: routeStopPositions,
     routeSteps: routeSteps,
     routeStepDistanceLabel: routeStepDistanceLabel,
     routeStepsHtml: routeStepsHtml,

@@ -227,11 +227,23 @@ function _stateLabel(stateKey) {
 }
 
 /** Identity of an area, so a reading is reused only for the SAME bbox (a new
- *  location moves the bounds object, and its coverage is a different fact). */
+ *  location moves the bounds, and its coverage is a different fact).
+ *
+ *  The bbox is the [south, west, north, east] ARRAY mapLeaflet.bboxForPoints
+ *  returns — the object form below is kept for any future producer. Reading only
+ *  `bbox.south`/`bbox.west` on an array yielded '?,?,?,?' for EVERY area, so one
+ *  reading was reused across all of them and the card kept painting the previous
+ *  area's measured state after the user moved the trip (user report: "when I
+ *  change the Where section … it doesn't seem to be updated"). */
 function _bboxKey(bbox) {
-  if (!bbox || typeof bbox !== 'object') return '';
-  var n = function (v) { return (typeof v === 'number' && isFinite(v)) ? v.toFixed(4) : '?'; };
-  return [n(bbox.south), n(bbox.west), n(bbox.north), n(bbox.east)].join(',');
+  if (!bbox) return '';
+  var pick = function (idx, key) {
+    var v = (bbox[key] != null) ? bbox[key] : bbox[idx];
+    return (typeof v === 'number' && isFinite(v)) ? v.toFixed(4) : '?';
+  };
+  var key = [pick(0, 'south'), pick(1, 'west'), pick(2, 'north'), pick(3, 'east')].join(',');
+  // An area we could not read is not an identity: never reuse a reading on it.
+  return key === '?,?,?,?' ? '' : key;
 }
 
 /** Paint the measured map state on the row + the verdict, and remember it for

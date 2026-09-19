@@ -31,28 +31,38 @@ globalThis._tdSafeBg = function _tdSafeBg(bg) {
 };;
 
 globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
-  // ── Build the modal body HTML inline (2×2 mood grid + Generate CTA) ──
-  var bodyHtml = '' +
+  // ── Build the modal body HTML (2×2 mood grid + Generate CTA) ──
+  // Localized through tdI18nText (the designer's own resolver, same as the
+  // modal title above) and built PER OPEN, so the current locale applies even
+  // when the user switched language after the panel mounted. Every string
+  // keeps its English literal as the fallback, so a missing dict key renders
+  // today's copy instead of a raw key.
+  function buildBodyHtml() {
+    var tt = function (key, fallback) {
+      return (typeof globalThis.tdI18nText === 'function') ? globalThis.tdI18nText(key, fallback) : fallback;
+    };
+    return '' +
 '<div class="ai-smc-body">' +
-  '<div class="ai-smc-body-desc">Pick a mood and we will set up a trip suited to it.</div>' +
+  '<div class="ai-smc-body-desc">' + tt('designer.ai.desc', 'Pick a mood and we will set up a trip suited to it.') + '</div>' +
   '<div class="ai-smc-opt-grid">' +
-    '<button type="button" class="ai-smc-option" data-preset="weekend-relax">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBeach || '') + '</span>A relaxing weekend' +
+    '<button type="button" class="ai-smc-option" data-preset="weekend-relax" aria-pressed="false">' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBeach || '') + '</span>' + tt('designer.ai.opt.weekendRelax', 'A relaxing weekend') +
     '</button>' +
-    '<button type="button" class="ai-smc-option" data-preset="peak-challenge">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>A challenging peak' +
+    '<button type="button" class="ai-smc-option" data-preset="peak-challenge" aria-pressed="false">' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>' + tt('designer.ai.opt.peakChallenge', 'A challenging peak') +
     '</button>' +
-    '<button type="button" class="ai-smc-option" data-preset="scenic-views">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">🌄</span>Something with great views' +
+    '<button type="button" class="ai-smc-option" data-preset="scenic-views" aria-pressed="false">' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">🌄</span>' + tt('designer.ai.opt.scenicViews', 'Something with great views') +
     '</button>' +
-    '<button type="button" class="ai-smc-option" data-preset="multi-day">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">🥾</span>A multi-day trek' +
+    '<button type="button" class="ai-smc-option" data-preset="multi-day" aria-pressed="false">' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">🥾</span>' + tt('designer.ai.opt.multiDay', 'A multi-day trek') +
     '</button>' +
   '</div>' +
   '<button type="button" class="ai-smc-generate" disabled aria-disabled="true">' +
-    'Generate Trip' +
+    tt('designer.ai.generate', 'Generate Trip') +
   '</button>' +
 '</div>';
+  }
 
   var overlay = null;
   var selectedPreset = null;
@@ -63,7 +73,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
       id: 'smc-surprise-me',
       icon: '🪄',
       title: tdResolveBadgeText('designer.ai.title', 'What kind of trip are you in the mood for?'),
-      bodyHtml: bodyHtml
+      bodyHtml: buildBodyHtml()
     });
     if (!overlay) return;
 
@@ -72,8 +82,14 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
     var genBtn = overlay.querySelector('.ai-smc-generate');
     opts.forEach(function (opt) {
       opt.addEventListener('click', function () {
-        opts.forEach(function (o) { o.classList.remove('selected'); });
+        // Single-select mood grid: the state is carried by aria-pressed as
+        // well as the .selected tint, so the choice is not colour-only.
+        opts.forEach(function (o) {
+          o.classList.remove('selected');
+          o.setAttribute('aria-pressed', 'false');
+        });
         opt.classList.add('selected');
+        opt.setAttribute('aria-pressed', 'true');
         selectedPreset = opt.getAttribute('data-preset');
         if (genBtn) { genBtn.disabled = false; genBtn.setAttribute('aria-disabled', 'false'); genBtn.style.opacity = '1'; }
       });

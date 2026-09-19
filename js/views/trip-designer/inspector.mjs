@@ -176,7 +176,9 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       } else if (sec === 'who') {
         // Section 3 (Who) partial state: crew count shown once selected.
         const count = state.crew ? state.crew.split(',').filter(Boolean).length : 0;
-        badgeText = count > 0 ? ('✓ ' + count + ' selected') : '';
+        badgeText = count > 0
+          ? ('✓ ' + count + ' ' + tdResolveBadgeText('designer.who.selected', 'selected'))
+          : '';
       } else if (sec === 'where' && state.routeId) {
         // Loaded route: the chain is hidden, so the badge reads "✓ Route"
         // (the route fills origin + stops + end point together).
@@ -184,7 +186,7 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       } else if (sec === 'where' && on && !filled.destination) {
         badgeText = tdResolveBadgeText('designer.where.badge.originOnly', '✓ Origin set');
       } else if (on) {
-        badgeText = '✓ Set';
+        badgeText = tdResolveBadgeText('designer.badge.set', '✓ Set');
       }
       // User request: a section with NO data must not carry a fake "Set"
       // badge — empty badges are hidden entirely (the peek + red accent

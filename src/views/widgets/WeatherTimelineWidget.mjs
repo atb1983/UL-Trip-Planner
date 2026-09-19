@@ -600,7 +600,17 @@ function buildEvents(d) {
   var departSub = isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.';
   if (planNote) departSub = planNote;
   if (notLeftNote) departSub = notLeftNote;
-  ev.push({ time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: departSub, pill: 'start', dot: 'depart', pin: 'depart', startedLate: !!(d.plan && d.plan.notLeftYet) });
+  // A PAST day with check-ins states the RECORD instead of the advice: the
+  // plan's clock is history, so the row reads when the day actually started and
+  // how far off the plan that was, with the planned time in its tooltip. It
+  // also stops being the plan's PIN row — a record is not a recommendation, so
+  // there is nothing to "apply" and nothing for _futureEvents to re-pin.
+  var actual = _wtActual(d);
+  var actualStart = (actual && actual.startIso) ? _wtActualCopy('start', actual) : null;
+  var actualEnd = (actual && actual.endIso) ? _wtActualCopy('end', actual) : null;
+  ev.push(actualStart
+    ? { time: actual.startIso, ico: '🚀', title: actualStart.title, sub: actualStart.tip, tip: actualStart.tip, dot: 'depart' }
+    : { time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: departSub, pill: 'start', dot: 'depart', pin: 'depart', startedLate: !!(d.plan && d.plan.notLeftYet) });
   if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn, sev: rainSev });
   if (showRainPeak) ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: rainWarn ? 'Peak precipitation hour — seek shelter if exposed.' : 'Wettest hour of the day — otherwise mostly dry.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
   if (!isQuick) {
@@ -617,10 +627,14 @@ function buildEvents(d) {
     // the per-day plan says so (endKind 'return') and the row must say so too,
     // or the final day advised "settle before nightfall" for a day that ends
     // in the car park.
-    ev.push({ time: d.returnTime || d.campTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark.', pill: 'return', dot: 'return', pin: 'return' });
+    ev.push(actualEnd
+      ? { time: actual.endIso, ico: '🏁', title: actualEnd.title, sub: actualEnd.tip, tip: actualEnd.tip, dot: 'return' }
+      : { time: d.returnTime || d.campTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark.', pill: 'return', dot: 'return', pin: 'return' });
     ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — aim to be back before full dark.', val: '', cls: 'empty', dot: 'cyan' });
   } else {
-    ev.push({ time: d.campTime, ico: '⛺', title: 'Recommended camp', sub: 'Target camp time — settle before nightfall.', pill: 'camp', dot: 'camp', pin: 'camp' });
+    ev.push(actualEnd
+      ? { time: actual.endIso, ico: '⛺', title: actualEnd.title, sub: actualEnd.tip, tip: actualEnd.tip, dot: 'camp' }
+      : { time: d.campTime, ico: '⛺', title: 'Recommended camp', sub: 'Target camp time — settle before nightfall.', pill: 'camp', dot: 'camp', pin: 'camp' });
     ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — aim to be in camp before full dark.', val: '', cls: 'empty', dot: 'cyan' });
   }
 
@@ -963,13 +977,27 @@ function _wtDeployedAt() {
   } catch (_) { return null; }
 }
 
-/** Has anyone actually moved? A check-in is the app's movement marker. */
-function _wtHasCheckins() {
+/**
+ * The trip's check-in records. They answer two questions at once: whether
+ * anyone has actually moved (the app's movement marker — see the deployed-but-
+ * not-departed rule) and WHAT HAPPENED on each day (the record the per-day
+ * plan compares against).
+ *
+ * Read from the SAME route-scoped bucket every check-in surface writes and
+ * reads (`RouteUiHelpers.activeRouteKey(draft)`), so the timeline can never
+ * attribute another trip's records to this one — the previous all-routes read
+ * was only ever asked "has anything moved". Empty array when the store isn't
+ * loaded (pre-boot / sandbox).
+ */
+function _wtCheckins(draft) {
   try {
     var C = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    if (!C || typeof C.loadCheckins !== 'function' || !window.localStorage) return false;
-    return C.loadCheckins(window.localStorage, null).length > 0;
-  } catch (_) { return false; }
+    if (!C || typeof C.loadCheckins !== 'function' || !window.localStorage) return [];
+    var R = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var key = (R && typeof R.activeRouteKey === 'function') ? R.activeRouteKey(draft)
+      : ((draft && draft.routeId) ? String(draft.routeId) : 'default');
+    return C.loadCheckins(window.localStorage, key) || [];
+  } catch (_) { return []; }
 }
 
 function _wtDayPlan(opts) {
@@ -1004,6 +1032,10 @@ function _wtDayPlan(opts) {
   if (!isFinite(baseLon)) baseLon = null;
   var count = Math.max(1, Math.round(opts.dayCount || 1));
   var slices = _wtDayRouteSlices();
+  // The movement record rides along: the seam attributes each check-in to its
+  // own calendar day (see js/trip-day-plan.mjs) and hands back the day's
+  // actual start/end with the deltas against this plan.
+  var checkins = _wtCheckins(draft);
   // The day's hours of work need a pace; the app's own walking base is the
   // canon (PaceEngine.DEFAULT_BASE_KPH), never a locally invented speed.
   var paceKmh = null;
@@ -1044,7 +1076,8 @@ function _wtDayPlan(opts) {
       sunTimesFor: sunTimesFor,
       now: Date.now(),
       startedAt: _wtDeployedAt(),
-      moving: _wtHasCheckins(),
+      moving: checkins.length > 0,
+      checkins: checkins,
       days: days
     });
   } catch (_) { return null; }
@@ -1071,6 +1104,77 @@ function _wtPlanNoteText(notes) {
   var text = _t(copy[0], copy[1]);
   if (note.value != null) text = String(text).replace('{v}', String(note.value));
   return String(text).replace(/\{v\}/g, '').trim();
+}
+
+/**
+ * The day's ACTUAL movement record — the check-ins attributed to this day by
+ * the plan seam (`plan.actual`) — or null.
+ *
+ * Only a PAST day reports it: a finished day is history, so the record is what
+ * the plan gets compared against. Today keeps its own machinery (the plan, the
+ * "Depart now" re-pin, the not-left sentence) and the check-in surfaces already
+ * own "where am I now".
+ */
+function _wtActual(d) {
+  var plan = d && d.plan;
+  if (!plan || plan.state !== 'past' || !plan.actual) return null;
+  return plan.actual;
+}
+
+/** '45 min later' / '20 min earlier' / 'right on time' — the ONE delta phrase
+ *  the record rows and the stats tooltip both read. '' when the seam carried no
+ *  comparable time. */
+function _wtDeltaPhrase(deltaMin) {
+  if (typeof deltaMin !== 'number' || !isFinite(deltaMin)) return '';
+  var v = Math.round(deltaMin);
+  if (Math.abs(v) <= 5) return _t('weatherTimeline.actual.onTime', 'right on time');
+  if (v > 0) return _wtI18n('weatherTimeline.actual.later', '{v} min later', { v: v });
+  return _wtI18n('weatherTimeline.actual.earlier', '{v} min earlier', { v: -v });
+}
+
+/**
+ * The record row's copy: a PAST-TENSE label carrying the delta plus the planned
+ * clock for the tooltip. ONE record never claims a departure — it says when the
+ * user was first seen on the trail ("On trail 45 min later"), because a single
+ * check-in cannot know when they left the car park.
+ */
+function _wtActualCopy(kind, actual) {
+  var start = kind === 'start';
+  var delta = _wtDeltaPhrase(start ? actual.startDeltaMin : actual.endDeltaMin);
+  var key, fallback;
+  if (start) {
+    if (actual.count === 1) { key = 'weatherTimeline.actual.firstCheckin'; fallback = 'On trail {d}'; }
+    else { key = 'weatherTimeline.actual.departed'; fallback = 'Departed {d}'; }
+  } else if (actual.endKind === 'return') {
+    key = 'weatherTimeline.actual.returned'; fallback = 'Back at the trailhead {d}';
+  } else {
+    key = 'weatherTimeline.actual.reachedCamp'; fallback = 'Reached camp {d}';
+  }
+  var title = _wtI18n(key, fallback, { d: delta }).replace(/\s+/g, ' ').trim();
+  var planned = start ? actual.plannedStartIso : actual.plannedEndIso;
+  var tip = _wtI18n('weatherTimeline.actual.plannedAt', 'Planned {t}', { t: planned || '' });
+  if (delta) tip += ' \u00b7 ' + delta;
+  return { title: title, tip: tip };
+}
+
+/**
+ * A mini stats-row cell: the plan's own clock, or — on a PAST day with records —
+ * the time it actually happened, labelled in the past tense, with the plan and
+ * the delta in the tooltip. The plan stays the fallback, so every other day
+ * renders exactly as before.
+ */
+function _wtStatsCell(kind, d, planTime, planKey, planFallback) {
+  var act = _wtActual(d);
+  var iso = act ? (kind === 'start' ? act.startIso : act.endIso) : null;
+  if (!iso) return { time: planTime, label: _t(planKey, planFallback), title: '' };
+  var isReturn = act.endKind === 'return';
+  return {
+    time: iso,
+    label: _t(kind === 'start' ? 'weatherTimeline.actual.departedLabel'
+      : (isReturn ? 'weatherTimeline.actual.returnLabel' : 'weatherTimeline.actual.campLabel'),
+    kind === 'start' ? 'Departed' : (isReturn ? 'Returned' : 'At camp')),
+    title: _wtActualCopy(kind, act).tip,
+  };
 }
 
 /**
@@ -1633,6 +1737,13 @@ function _renderMiniBody(d, tabsHtml) {
   var path = buildTempPath(d);
   var dots = tempDots(d);
   var endTime = d.quickTrip ? d.returnTime : d.campTime;
+  // The stats cells state the plan — or, on a past day with check-ins, what
+  // actually happened (title carries the plan + delta). The BAND below stays the
+  // plan's window on purpose: it marks the trekkable daylight, not the record.
+  var startCell = _wtStatsCell('start', d, d.departTime, 'weatherTimeline.recommendedDepart', 'Recommended depart');
+  var endCell = _wtStatsCell('end', d, endTime,
+    d.quickTrip ? 'weatherTimeline.recommendedReturn' : 'weatherTimeline.recommendedCamp',
+    d.quickTrip ? 'Recommended return' : 'Recommended camp');
   var bandLeft = timePct(d.departTime);
   var bandWidth = timePct(endTime) - bandLeft;
 
@@ -1651,8 +1762,8 @@ function _renderMiniBody(d, tabsHtml) {
     +   '<div class="mn-readout" id="wt-mn-readout" hidden></div>'
     + '</div>'
     + '<div class="wt-stats">'
-    +   '<span class="wt-stat"><i aria-hidden="true">🚀</i><b>' + _esc(d.departTime) + '</b><em>' + _esc(_t('weatherTimeline.recommendedDepart', 'Recommended depart')) + '</em></span>'
-    +   '<span class="wt-stat ' + (d.quickTrip ? 'wt-return' : 'wt-camp') + '"><i aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + _esc(endTime) + '</b><em>' + _esc(_t(d.quickTrip ? 'weatherTimeline.recommendedReturn' : 'weatherTimeline.recommendedCamp', d.quickTrip ? 'Recommended return' : 'Recommended camp')) + '</em></span>'
+    +   '<span class="wt-stat"' + (startCell.title ? ' title="' + _esc(startCell.title) + '"' : '') + '><i aria-hidden="true">🚀</i><b>' + _esc(startCell.time) + '</b><em>' + _esc(startCell.label) + '</em></span>'
+    +   '<span class="wt-stat ' + (d.quickTrip ? 'wt-return' : 'wt-camp') + '"' + (endCell.title ? ' title="' + _esc(endCell.title) + '"' : '') + '><i aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + _esc(endCell.time) + '</b><em>' + _esc(endCell.label) + '</em></span>'
     +   '<span class="wt-stat wt-cold"><i aria-hidden="true">🥶</i><b>' + _esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
     +   '<span class="wt-stat wt-hot"><i aria-hidden="true">☀️</i><b>' + _esc(d.hottest.temp) + '</b><em>Hottest</em></span>'
     + '</div>'
@@ -1899,9 +2010,11 @@ function _renderMiniNextRows(events, offset, dayLabel) {
     var dotCls = 'wtf-ev-dot ' + (e.warn ? (e.outsideTrip ? 'warn' : (e.sev === 'red' ? 'warn-red' : 'warn')) : (e.dot || 'cyan'));
     // The mini row shows the headline only, so a LIVE trip that has not moved
     // carries its full sentence (the plan's start, the clock, where leaving NOW
-    // lands) as the row's tooltip rather than losing it to the compact card.
+    // lands) as the row's tooltip rather than losing it to the compact card —
+    // and a PAST day carries the plan behind its record the same way.
+    var rowTip = e.tip || (e.startedLate ? e.sub : '');
     rows += '<div class="' + cls + '" role="listitem"'
-      + (e.startedLate ? ' title="' + _esc(e.sub) + '"' : '') + '>'
+      + (rowTip ? ' title="' + _esc(rowTip) + '"' : '') + '>'
       + (lbl ? '<span class="mn-next-day">' + _esc(lbl) + '</span>' : '')
       + '<span class="mn-next-time">' + _esc(e.time) + '</span>'
       + '<span class="wtf-ev-dot-rail"><span class="' + dotCls + '"></span></span>'
@@ -2201,6 +2314,11 @@ function _allDaysEvents(multiDayData) {
       out.push({
         time: e.time, ico: e.ico, title: e.title, sub: e.sub,
         pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, sev: e.sev, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val,
+        // The row's tooltip travels with the event or it is lost: this builder
+        // is the only path from buildEvents to the mini rows, and a missing
+        // key here silently strips the plan/clock sentence off a row that had
+        // one (the past day's record carries its plan this way).
+        tip: e.tip, startedLate: e.startedLate,
         dayLabel: dayLabel, dayKey: k, date: d.date
       });
     }

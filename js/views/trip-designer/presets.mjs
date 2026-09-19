@@ -455,6 +455,18 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         // resume (Reset's blank-slate suppression ends here).
         globalThis.tdAutoNameDisabled = false;
         state.activity = suggest.activity;
+        // Intensity follows the CANONICAL mapping — the same rule the
+        // activity picker applies (what.mjs) and the Conditions summary
+        // reads (tdIntensityFor in renderers.mjs). A quick preset carries no
+        // grade, and without this the pick left state.intensity at its blank
+        // mount value (mount.mjs), so the deployed draft stored '' and the
+        // hero's ⚡ grade badge on the Active Trip + Dashboard (both reading
+        // draft.intensity RAW) stayed permanently hidden — an empty chip in
+        // the activity · intensity · distance pill — while every other
+        // surface (heat/cold ladders, hydration, route multipliers) graded
+        // the trip from its activity anyway.
+        state.intensity = suggest.intensity
+          || ((typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : '');
         // Destination is applied below — the origin pill is filled FIRST,
         // and the destination only when it's a real place (never an
         // auto-generated waypoint label like "Waypoint 1 → Waypoint 2").

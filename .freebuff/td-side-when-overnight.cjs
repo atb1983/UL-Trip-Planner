@@ -32,7 +32,13 @@ const PORT = 4923;
 const MADRID = { name: 'Madrid', lat: 38.9733, lon: -3.9198 };
 
 async function launchAny() {
-  const tries = [{}, { channel: 'msedge' }, { channel: 'chrome' }];
+  // The bundled Playwright browser lives in the user cache on this machine; the
+  // channels below are only fallbacks (no system Chrome is installed here).
+  const CACHED = '/Users/alex/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/'
+    + 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+  const tries = [];
+  if (require('fs').existsSync(CACHED)) tries.push({ executablePath: CACHED });
+  tries.push({}, { channel: 'msedge' }, { channel: 'chrome' });
   let last = null;
   for (const a of tries) {
     try { return await chromium.launch(Object.assign({ headless: true }, a)); }
@@ -148,6 +154,10 @@ const READ_PILLS = (arg) => {
   st.startDate = window.tdFormatDateToISO(base);
   const days = arg.days;
   st.durationDays = days;
+  // The fixture states a plain duration, so the trip's SHAPE must be cleared:
+  // leaving an earlier click's 'overnight' source on makes this a different
+  // plan, and the overnight readers then (correctly) answer for THAT plan.
+  st.durationSource = '';
   window.tdRefreshEnvironmentPreview(canvas, st);
   const txt = (bind) => {
     const el = canvas.querySelector('[data-bind="' + bind + '"]');

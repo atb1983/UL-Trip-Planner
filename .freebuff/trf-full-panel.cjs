@@ -37,6 +37,10 @@ const ROUTE = {
     type: 'Feature',
     geometry: { type: 'LineString', coordinates: GEO },
     properties: {
+      // ORS answers with one geometry index per waypoint it was sent, in request
+      // order — the vertex the route actually passes through. It is what decides
+      // where a stop's pin sits (RouteUiHelpers.routeStopPositions).
+      way_points: [0, 1, 3],
       segments: [{ steps: [
         { instruction: 'Head <b>north</b> on the ridge trail', distance: 640 },
         { instruction: 'Turn right toward the col', distance: 1250 },
@@ -109,12 +113,35 @@ async function readPanel(page) {
     }
     const poly = host && host._tdLeafletPolyline;
     const drawn = poly && typeof poly.getLatLngs === 'function' ? poly.getLatLngs() : null;
+    // The stop pins, read BOTH ways: the layer's own markers (where they are)
+    // and the rendered chips (what the user sees). A pin that exists only in
+    // one of the two is not a pin.
+    const layer = host && host._tdLeafletStopLayer;
+    const pins = (layer && typeof layer.getLayers === 'function')
+      ? layer.getLayers().map((m) => {
+          const ll = m.getLatLng();
+          const el = m.getElement && m.getElement();
+          return {
+            lat: ll.lat, lon: ll.lng,
+            text: el ? String(el.textContent || '').trim() : '',
+            label: el ? (el.getAttribute('aria-label') || '') : '',
+          };
+        })
+      : [];
+    const domPins = host
+      ? Array.from(host.querySelectorAll('.td-leaflet-stop-icon')).map((el) => ({
+          text: String(el.textContent || '').trim(),
+          label: el.getAttribute('aria-label') || '',
+        }))
+      : [];
     const details = slot && slot.querySelector('[data-bind="trf-details"]');
     const body = slot && slot.querySelector('[data-bind="trf-details-body"]');
     return {
       rows: slot ? slot.querySelector('[data-bind="trf-wps"]').innerHTML : '',
       sub: slot ? String(slot.querySelector('[data-bind="trf-sub"]').textContent) : '',
       drawn: drawn ? drawn.map((ll) => [ll.lat, ll.lng]) : null,
+      pins: pins,
+      domPins: domPins,
       detailsHidden: details ? details.hidden : null,
       detailsCount: (() => {
         const c = slot && slot.querySelector('[data-bind="trf-details-count"]');
@@ -168,6 +195,41 @@ async function main() {
       drawn.length > 1 && Math.abs(drawn[1][0] - GEO[1][1]) < 1e-6
         && Math.abs(drawn[1][1] - GEO[1][0]) < 1e-6,
       JSON.stringify(drawn[1] || null));
+    // ── The stops ON the line (user request) ────────────────────────────────
+    // One pin per INTERMEDIATE stop, sitting on the geometry vertex the router
+    // went through (way_points = [0,1,3], so the middle stop belongs on v1 —
+    // NOT on the coordinate typed, which is off the routed line).
+    ok('the stop between the ends is pinned on the map',
+      first.pins.length === 1 && first.domPins.length === 1,
+      'layer=' + JSON.stringify(first.pins) + ' dom=' + JSON.stringify(first.domPins));
+    ok('and it sits ON the drawn line, not on the coordinate typed',
+      first.pins.length === 1
+        && Math.abs(first.pins[0].lat - GEO[1][1]) < 1e-6
+        && Math.abs(first.pins[0].lon - GEO[1][0]) < 1e-6,
+      JSON.stringify(first.pins[0] || null) + ' want ' + JSON.stringify([GEO[1][1], GEO[1][0]]));
+    ok('the pin reads as the stop\u2019s ordinal in the chain',
+      first.domPins[0] && first.domPins[0].text === '2',
+      JSON.stringify(first.domPins[0] || null));
+    ok('and names the stop it marks, so a numbered chip is not a mystery',
+      first.domPins[0] && /Canyon View/.test(first.domPins[0].label),
+      JSON.stringify((first.domPins[0] || {}).label || null));
+    // The chip must be STYLED where it renders (the shell-wide rule), not an
+    // unstyled Leaflet box — the whole point of a numbered pin.
+    const pinStyle = await page.evaluate(() => {
+      const el = document.querySelector('#trf-harness-slot .td-leaflet-stop-icon');
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return { radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, weight: cs.fontWeight, w: Math.round(r.width) };
+    });
+    ok('the pin is styled by the shell stylesheet (circular chip, not a bare box)',
+      !!pinStyle && parseFloat(pinStyle.radius) >= 9 && parseFloat(pinStyle.border) >= 1
+        && pinStyle.weight === '800' && pinStyle.w >= 18,
+      JSON.stringify(pinStyle));
+    ok('and no VERTEX of the line gained a pin — only stops are pinned',
+      first.domPins.length === 1 && (first.drawn || []).length === GEO.length,
+      'pins=' + first.domPins.length + ' vertices=' + (first.drawn || []).length);
+
     ok('the stop rows still list every stop',
       (first.rows.match(/class="trf-wp[ "]/g) || []).length === 3,
       'rows=' + ((first.rows.match(/class="trf-wp[ "]/g) || []).length));
@@ -215,6 +277,39 @@ async function main() {
     ok('the drawn line survived the check-in (no remount, no rebuilt map)',
       (after.drawn || []).length === GEO.length,
       'drawn=' + ((after.drawn || []).length));
+    ok('and so did the stop pin (the re-render never rebuilds the map)',
+      (after.domPins || []).length === 1 && after.domPins[0].text === '2',
+      JSON.stringify(after.domPins || []));
+
+    // ── The SAME stop, marked by the OTHER surface (user request: the Trip
+    // Route panel and the designer card mark the same points) ─────────────
+    const card = await page.evaluate(async (r) => {
+      const root = document.createElement('div');
+      root.id = 'tmc-harness-root';
+      root.innerHTML = '<div id="td-canvas-map-card"><div class="td-insp-map"></div></div>';
+      document.body.appendChild(root);
+      const init = (typeof window.TripMapPreviewCard === 'object'
+        && typeof window.TripMapPreviewCard.initRouteMap === 'function')
+        ? window.TripMapPreviewCard.initRouteMap(root, r) : 'no-card';
+      const host = root.querySelector('#td-canvas-leaflet-host');
+      for (let i = 0; i < 40 && !(host && host._tdLeafletMap); i++) {
+        await new Promise((res) => setTimeout(res, 100));
+      }
+      const layer = host && host._tdLeafletStopLayer;
+      const pins = (layer && typeof layer.getLayers === 'function')
+        ? layer.getLayers().map((m) => { const ll = m.getLatLng(); return [ll.lat, ll.lng]; })
+        : [];
+      const chips = host ? Array.from(host.querySelectorAll('.td-leaflet-stop-icon')) : [];
+      return { init: init, pins: pins, chips: chips.map((el) => String(el.textContent || '').trim()) };
+    }, ROUTE);
+    ok('the designer card pins the same stop from the same rule',
+      card.pins.length === 1 && card.chips.length === 1 && card.chips[0] === '2',
+      JSON.stringify(card));
+    ok('and it marks the SAME point the panel does',
+      card.pins.length === 1 && first.pins.length === 1
+        && Math.abs(card.pins[0][0] - first.pins[0].lat) < 1e-9
+        && Math.abs(card.pins[0][1] - first.pins[0].lon) < 1e-9,
+      JSON.stringify({ card: card.pins[0] || null, panel: first.pins[0] || null }));
 
     await page.screenshot({ path: path.join(__dirname, 'trf-full-panel.png') });
     ok('no page errors during the run', errors.length === 0, errors.join(' | '));
