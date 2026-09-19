@@ -2552,6 +2552,57 @@ tester.group('Group 13-C3 — atSyncChipPairs merges hero chip pairs into one pi
   tester.assert(emptyPair._hidden === true, 'fully empty pair stays hidden');
 });
 
+// ─── Group 13-C4: the merged pills are the SAME pairing on BOTH heroes ──
+// User request: the dashboard hero wrapped activity · intensity · distance in
+// one activity-dist pill while the Active Trip hero rendered the same three
+// chips FLAT (its own comment claimed the pair, and atSyncChipPairs' tint
+// comment assumed it) — so one deployed trip read as one pill on the
+// dashboard and three on the Active Trip. The dashboard markup is the
+// reference; this pins the two together so they cannot drift again.
+tester.group('Group 13-C4 — both heroes pair activity · intensity · distance into one pill', function () {
+  const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const dashSrc = fs.readFileSync(__dirname + '/DashboardView.mjs', 'utf8');
+  // The pair's own block: from its marker to the first close that follows the
+  // last hook it wraps. A fixed window is enough and keeps this a source
+  // assertion rather than a parser.
+  // Anchored on the MARKUP, not the comments that also name the pair.
+  function pairBlock(src, label) {
+    const at = src.indexOf('class="trip-chip-pair" data-chip-pair="activity-dist"');
+    tester.assert(at !== -1, label + ' carries an activity-dist pair');
+    if (at === -1) return '';
+    // Up to the NEXT pair (the when pill) — the two heroes pad their pair
+    // with per-chip titles and comments, so a fixed window is not enough.
+    const next = src.indexOf('data-chip-pair="when"', at);
+    return src.slice(at, next > at ? next : at + 2000);
+  }
+  const atBlock = pairBlock(atSrc, 'the Active Trip hero');
+  const dashBlock = pairBlock(dashSrc, 'the dashboard hero');
+  ['data-chip="activity"', 'data-bind="at-hero-intensity"', 'data-bind="at-hero-distance"']
+    .forEach(function (hook) {
+      tester.assert(atBlock.indexOf(hook) !== -1,
+        'the Active Trip pair wraps ' + hook);
+      tester.assert(dashBlock.indexOf(hook) !== -1,
+        'the dashboard pair wraps ' + hook);
+    });
+  // Order matters for the pill's reading: activity · intensity · distance.
+  tester.assert(atBlock.indexOf('data-chip="activity"') < atBlock.indexOf('data-bind="at-hero-intensity"')
+    && atBlock.indexOf('data-bind="at-hero-intensity"') < atBlock.indexOf('data-bind="at-hero-distance"'),
+    'the Active Trip pair reads activity · intensity · distance');
+  // And the hero row must NOT also render a flat copy of any of the three:
+  // the chip hooks live once, inside the pair.
+  const rowStart = atSrc.indexOf('id="at-hero-chips"');
+  const rowEnd = atSrc.indexOf('</div><!-- /.ha-top-grid -->', rowStart);
+  const row = (rowStart !== -1 && rowEnd > rowStart) ? atSrc.slice(rowStart, rowEnd) : '';
+  tester.assert(countOccurrences(row, 'data-chip="activity"') === 1
+    && countOccurrences(row, 'data-bind="at-hero-distance"') === 1,
+    'the hero row states each of the three hooks exactly once (inside the pair)');
+  function countOccurrences(hay, needle) {
+    let n = 0, i = hay.indexOf(needle);
+    while (i !== -1) { n++; i = hay.indexOf(needle, i + needle.length); }
+    return n;
+  }
+});
+
 // ─── Group 13-C2: hero BPW chip (mockup v2 🎒 highlight) ───────────────
 // atHydrateHeroBpw computes base pack weight from the REAL pack
 // (lastApiResult.totalList + td_gear_checklist + td_gear_worn_state) and

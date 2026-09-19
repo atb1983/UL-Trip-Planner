@@ -908,15 +908,20 @@ var AT_HERO_TEMPLATE = `
   </div>
   <div class="ha-row2" id="at-hero-chips">
     <!-- User request: the hero shows FEWER pills — date + duration merge
-         into one pill (data-chip-pair="when") and activity + distance into
-         another (data-chip-pair="activity-dist"). The child chips keep the
-         canonical data-chip/data-stat hooks so TripSummaryChips.syncChips
-         and atHydrateHeroStat still hydrate them; atSyncChipPairs toggles
-         each pair's visibility + the highlight tint. -->
+         into one pill (data-chip-pair="when") and activity · intensity ·
+         distance into another (data-chip-pair="activity-dist"), the SAME
+         pairing the dashboard hero renders (user request: one trip must not
+         read as one pill on the dashboard and three flat pills here). The
+         child chips keep the canonical data-chip/data-stat hooks so
+         TripSummaryChips.syncChips and atHydrateHeroStat still hydrate them;
+         atSyncChipPairs toggles each pair's visibility + the highlight tint.
+         The dashboard's markup is the reference — keep the two in step. -->
     <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
-    <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt"></span></span>
-    <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-    <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+    <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
+      <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt"></span></span>
+      <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
+      <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+    </span>
     <span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
     <span class="trip-chip-pair" data-chip-pair="when" hidden>
       <span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
@@ -9258,10 +9263,12 @@ function atHydrateHeaderFromDraft(canvas) {
 }
 
 // ── Merged hero pills (user request) ──────────────────────────────────
-// The hero chip row renders date+duration and activity+distance as ONE
-// pill each (.trip-chip-pair). Each pair's visibility follows its children
-// (a pair with only one populated chip still shows as a single pill); the
-// highlighted activity chip tints the whole activity-dist pair green.
+// The hero chip row renders date+duration and activity · intensity · distance
+// as ONE pill each (.trip-chip-pair) — the same pairing on BOTH heroes
+// (dashboard markup is the reference). Each pair's visibility follows its
+// children (a pair with only one populated chip still shows as a single
+// pill); the highlighted activity chip tints the whole activity-dist pair
+// green.
 function atSyncChipPairs(canvas) {
   // Shared by the Active Trip hero (#at-hero-chips) and the Dashboard hero
   // (#dashboard-trip-chips) — the dashboard passes its heroRoot, which
