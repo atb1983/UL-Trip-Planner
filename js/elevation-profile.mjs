@@ -488,7 +488,6 @@
       if (pts[pi].elev > peakE) { peakE = pts[pi].elev; peakIdx = pi; }
     }
     var pX = geo.xOf(peakIdx).toFixed(1), pY = geo.yOf(peakIdx).toFixed(1);
-    var pLabelY = Math.max(12, parseFloat(pY) - 4).toFixed(1);
 
     // Stops ON the curve (user request): a tick from the profile point down to
     // the baseline, a dot on the curve, and a numbered legend below — the chart
@@ -542,7 +541,6 @@
         + '<path class="ep-spark-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
         + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
         + '<circle cx="' + pX + '" cy="' + pY + '" r="3" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.4"/>'
-        + '<text class="ep-spark-peak-label" x="' + (parseFloat(pX) + 4).toFixed(1) + '" y="' + pLabelY + '" aria-hidden="true">▲ ' + Math.round(peakE) + 'm</text>'
         + stopMarks
         + '<line class="ep-scrub-line" x1="5" y1="4" x2="5" y2="' + (h - 4) + '"/>'
         + '<circle class="ep-scrub-dot" cx="5" cy="' + geo.yOf(0).toFixed(1) + '" r="3.5"/>'

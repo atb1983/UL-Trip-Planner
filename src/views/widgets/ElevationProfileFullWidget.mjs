@@ -61,7 +61,6 @@
     // class names (each widget ships its own style block).
     // Same load-bearing fill as the dashboard sparkline: without it the label
     // falls back to the SVG default (black) on a dark card.
-    + '.at-insp-elev-chart .ep-spark-peak-label{fill:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-size:9px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
     + '.at-insp-elev-chart .ep-spark-area{opacity:0;animation:epSparkFade 0.5s ease 0.25s forwards}'
     + '.at-insp-elev-chart .ep-spark-line{stroke-dasharray:1200;stroke-dashoffset:1200;animation:epSparkDraw 0.9s cubic-bezier(0.16,1,0.3,1) 0.1s forwards}'
     + '@keyframes epSparkDraw{to{stroke-dashoffset:0}}'
@@ -198,8 +197,6 @@
     var tY = yOf(troughIdx).toFixed(1);
     var pTxt = Math.round(pts[peakIdx].elev);
     var tTxt = Math.round(pts[troughIdx].elev);
-    var pLabelY = Math.max(12, parseFloat(pY) - 5).toFixed(1);
-    var tLabelY = Math.min(height - 4, parseFloat(tY) + 11).toFixed(1);
     return '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" role="img" aria-label="Elevation profile: peak ' + (Number.isFinite(pTxt) ? pTxt : '?') + ' m, low ' + (Number.isFinite(tTxt) ? tTxt : '?') + ' m">'
       + '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">'
         + '<stop offset="0%" stop-color="rgba(6,182,212,0.35)"/>'
@@ -208,9 +205,7 @@
       + '<path class="ep-spark-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
       + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
       + '<circle cx="' + pX + '" cy="' + pY + '" r="3.5" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.6"/>'
-      + '<text class="ep-spark-peak-label" x="' + (parseFloat(pX) + 5).toFixed(1) + '" y="' + pLabelY + '" aria-hidden="true">' + '▲' + " " + pTxt + 'm</text>'
       + '<circle cx="' + tX + '" cy="' + tY + '" r="3.5" fill="rgba(245,158,11,0.95)" stroke="#0f172a" stroke-width="1.6"/>'
-      + '<text class="ep-spark-peak-label" x="' + (parseFloat(tX) + 5).toFixed(1) + '" y="' + tLabelY + '" aria-hidden="true">' + '▼' + " " + tTxt + 'm</text>'
     + '</svg>';
   }
 

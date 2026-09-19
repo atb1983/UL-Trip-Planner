@@ -223,24 +223,22 @@ async function runTests() {
     t.assert(/'\u25BC'/i.test(mjsSrc) || /\u25BC/.test(mjsSrc), 'downward triangle marker emitted in label');
   });
 
-  await tester.group('SVG a11y: role=img + aria-label + aria-hidden on decorative text', (t) => {
+  await tester.group('SVG a11y: role=img + aria-label', (t) => {
     t.assert(/role="img"/.test(mjsSrc), 'SVG carries role="img"');
     t.assert(/aria-label="Elevation profile:/.test(mjsSrc), 'SVG carries an Elevation profile aria-label');
-    t.assert(/aria-hidden="true"/.test(mjsSrc), 'decorative <text> labels carry aria-hidden="true"');
   });
 
-  await tester.group('peak/trough labels declare a fill (SVG default black was invisible)', (t) => {
-    // Same defect as the dashboard sparkline: an SVG <text> with no `fill`
-    // inherits the SVG default (black) on a dark card. This widget's rule is
-    // scoped under .at-insp-elev-chart, so assert the scoped rule itself.
+  await tester.group('peak/trough labels removed from SVG (preserveAspectRatio=none stretches text)', (t) => {
+    // User report: the ▲ 656m / ▼ readouts stretched up depending on screen
+    // size because the chart uses preserveAspectRatio="none" — SVG text
+    // positions scale with the container but font-size does not. The peak
+    // and valley elevations are already shown in the High/Low tiles below,
+    // so the redundant SVG labels are removed entirely.
+    t.assert(!/class="ep-spark-peak-label"/.test(mjsSrc),
+      'no SVG <text class="ep-spark-peak-label"> elements remain');
     const labelRule = (mjsSrc.match(/\.at-insp-elev-chart \.ep-spark-peak-label\{[^}]*\}/) || [''])[0];
-    t.assert(labelRule.length > 0, 'precondition: the scoped .ep-spark-peak-label rule exists');
-    t.assert(/fill:\s*(var\(--text-primary[^)]*\)|#f8fafc)/.test(labelRule),
-      'the label rule declares a light fill (text-primary) instead of falling back to SVG black');
-    t.assert(/stroke:/.test(labelRule),
-      'the dark stroke halo is kept — the fill is ink, the stroke is contrast');
-    t.assert(!/class="ep-spark-peak-label"[^>]*fill=/.test(mjsSrc),
-      'the label carries no inline fill attribute (the class rule is the single owner)');
+    t.assert(labelRule.length === 0,
+      'the scoped .ep-spark-peak-label CSS rule is removed (no SVG text labels)');
   });
 
   await tester.group('route stops are placed ON the profile (user request)', (t) => {
