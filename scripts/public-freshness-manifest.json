@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d5b71455ed5a7e4c",
+      "dest": "7b42535d9f983a6a",
       "inputs": {
         "Utils/Cache.mjs": "6201970c4d365015",
         "fixtures/advice-content.json5": "231cf9caa97caa5f",
@@ -232,7 +232,7 @@
         "src/views/EnvironmentView.html": "fcaee086dad0651c",
         "src/views/JournalView.html": "7e89ab04a9941da2",
         "src/views/PackingView.html": "e4fe5a4054ca01b0",
-        "src/views/TripDesignerView.html": "a474bc232b6235a9",
+        "src/views/TripDesignerView.html": "bfa59db3b9a22463",
         "src/views/active-trip/calculations.mjs": "25e240d4f4a91499",
         "src/views/active-trip/state.mjs": "078805716c63fb95",
         "src/views/index-shell.html": "dffb7cda7cb11507",
