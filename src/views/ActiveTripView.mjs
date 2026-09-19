@@ -9124,7 +9124,9 @@ function atHydrateHeaderFromDraft(canvas) {
   var draft = atReadRawTripDraft();
   // Cover photo banner: only render when draft.photoUrl is a validated
   // http(s) URL. The banner sits behind the hero content with a bottom
-  // scrim so the title/chips stay readable on any photo.
+  // scrim so the title/chips stay readable on any photo. The journal
+  // stores its cover photo on a separate localStorage key (journal_draft),
+  // so fall back there when the main draft has no photo.
   var heroEl = canvas && typeof canvas.querySelector === 'function'
     ? canvas.querySelector('.at-hero')
     : null;
@@ -9133,6 +9135,21 @@ function atHydrateHeaderFromDraft(canvas) {
     var safePhoto = '';
     if (typeof photoUrl === 'string' && /^https?:\/\//i.test(photoUrl.trim())) {
       safePhoto = photoUrl.trim();
+    }
+    // Journal cover photo fallback (journal_draft.photoUrl).
+    if (!safePhoto && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        var jRaw = window.localStorage.getItem('journal_draft');
+        if (jRaw) {
+          var jDraft = JSON.parse(jRaw);
+          if (jDraft && typeof jDraft === 'object') {
+            var jPhoto = jDraft.photoUrl || jDraft.coverPhoto || '';
+            if (typeof jPhoto === 'string' && /^https?:\/\//i.test(jPhoto.trim())) {
+              safePhoto = jPhoto.trim();
+            }
+          }
+        }
+      } catch (_) { /* malformed journal draft — ignore */ }
     }
     var banner = canvas.querySelector('#at-hero-banner');
     var bannerImg = canvas.querySelector('#at-hero-banner-img');
