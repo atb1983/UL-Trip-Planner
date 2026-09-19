@@ -130,6 +130,15 @@ function networkConfigPanelMount(slotEl) {
         var realOffline = snap && snap.status === 'offline';
         if (realOffline && typeof window.showOfflineBlockedModal === 'function') {
           try { window.showOfflineBlockedModal(); } catch (_) {}
+        } else if (typeof window.globalShowToast === 'function') {
+          try {
+            var toastMsg = 'Offline features disabled — the app will require a connection.';
+            if (typeof window.globalT === 'function') {
+              var translated = window.globalT('network.offlineSupport.toastDisabled');
+              if (translated && translated !== 'network.offlineSupport.toastDisabled') toastMsg = translated;
+            }
+            window.globalShowToast(toastMsg, 'info');
+          } catch (_) {}
         }
       }
       // Re-render status line in place.
