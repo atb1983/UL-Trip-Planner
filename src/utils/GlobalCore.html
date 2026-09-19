@@ -1604,12 +1604,25 @@
       '</span>' +
       '<button type="button" class="toast-close" aria-label="Dismiss">✕</button>';
 
-    const dismiss = () => toast.classList.remove('show');
+    // Toast scrim — dims the background to draw focus.
+    let scrim = document.getElementById('toast-scrim');
+    if (!scrim) {
+      scrim = document.createElement('div');
+      scrim.id = 'toast-scrim';
+      scrim.className = 'toast-scrim';
+      document.body.appendChild(scrim);
+    }
+
+    const dismiss = () => {
+      toast.classList.remove('show');
+      scrim.classList.remove('show');
+    };
     const closeBtn = toast.querySelector('.toast-close');
     if (closeBtn) closeBtn.addEventListener('click', dismiss);
 
     // Force reflow so the entrance transition runs on repeated calls.
     void toast.offsetWidth;
+    scrim.classList.add('show');
     toast.classList.add('show');
     clearTimeout(toast._hideTimer);
     toast._hideTimer = setTimeout(dismiss, ms);
