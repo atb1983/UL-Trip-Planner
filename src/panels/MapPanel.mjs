@@ -1753,20 +1753,27 @@ import {
       // route it was handed.
       + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute">📥 Import</div>')
       + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export</div>'
-      // Offline map (user request): same warm/check/clear path as Saved
-      // Routes, scoped to the route being edited here. Label flips to
-      // "💾 Cached (click to delete)" when the waypoint bbox is already in
-      // the REAL SW tile cache (refreshed async every render).
-      // Offline-map item: the shared OfflineMapAction controller paints the
+      // Offline map: same warm/check/clear path as Saved Routes, scoped to the
+      // route being edited here. Label flips to "💾 Cached (click to delete)"
+      // when the waypoint bbox is already in the REAL SW tile cache (refreshed
+      // async every render). The shared OfflineMapAction controller paints the
       // label AND the area's cost ([data-cache-hint]) — the popover is only
       // 180px wide, so the price rides its own sub-line (see MapPanel.css).
-      + '<div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">'
+      // EDITOR ONLY (user request): warming an area is a WRITE — it stores
+      // tiles and records their window on the route's record
+      // (`_persistMapCacheHint`) — so a reader's map does not offer it. The
+      // saved route a viewer is reading already has its own Download / "💾
+      // Cached" control on the Saved Routes detail, which owns the record (and
+      // the F10 tile hint) for the flows that mean to change it.
+      + (_readOnlyMode ? '' :
+        '<div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">'
       + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
       + '<span data-cache-hint hidden></span>'
-      + '</div>'
+      + '</div>')
       // The GPS breadcrumb recorder is an EDITING/tooling surface, so it stays
-      // out of a viewer's menu (the reader actions above are what a viewer can
-      // actually do: take the route away, or park it offline).
+      // out of a viewer's menu — as does everything above it that writes
+      // (Import, Download map); what a viewer keeps is Export and the
+      // open-elsewhere links, which read.
       + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
       + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
       // A viewer has no pinned Create/Save CTA (see .mp-actions-pin), so the way
@@ -5118,8 +5125,10 @@ import {
         });
       }
       // Reflect the real SW-cache state on the Download-map item (async; flips
-      // to "💾 Cached" when the waypoint bbox is already stored offline).
-      _refreshDownloadMapItem();
+      // to "💾 Cached" when the waypoint bbox is already stored offline). An
+      // editor-only item, so a viewer spends nothing on it and never attaches
+      // the controller.
+      if (!_readOnlyMode) _refreshDownloadMapItem();
     }
     // ── Import helpers (shared with the guided route importer) ──
     // ONE import cap for BOTH panels (F6) — the shared importer owns the
@@ -5346,9 +5355,10 @@ import {
     // — changes the stop signature, and the panel goes back to reading its own
     // live draft, because then the area on screen genuinely IS a different one.
     /**
-     * The route record this mount's Download-map item belongs to: the edited
-     * route, or — in a viewer — the saved route being shown. Returns null for a
-     * fresh draw / places viewer, where the panel's own default window applies.
+     * The route record this mount's Download-map item belongs to: the route
+     * being EDITED (the item is editor-only — see the markup note on it).
+     * Returns null for a fresh draw, where the panel's own default window
+     * applies.
      */
     function _cacheRouteRecord() {
       return _routeRecordById(_attachedRouteId());
@@ -7276,17 +7286,15 @@ import {
   // it is the ONE lookup every "does this panel know the record?" question
   // goes through (stats fallback, offline-map area, plan-trip handoff).
   /**
-   * The saved route THIS mount is attached to, editor or viewer: an editor owns
-   * it (`_editRouteId`), a VIEWER only displays it (`_viewerRouteId`). The
-   * offline-map flow is about the ROUTE either way — a download started from a
-   * viewer stores tiles for the same area Saved Routes measures — so both halves
-   * (`_cacheTargetForMap`, `_persistMapCacheHint`) ask for the attached route,
-   * never for the edit target alone. That is what keeps one route's cache state
-   * saying the same thing on every surface; a viewer used to warm the area and
-   * leave the record silent about it.
+   * The saved route this mount's offline-map flow belongs to: the route being
+   * EDITED. Both halves of that flow (`_cacheTargetForMap` and
+   * `_persistMapCacheHint`) ask for it, so the area warmed here and the tile
+   * hint recorded with it describe ONE route and agree with what Saved Routes
+   * measures. A reader's mount has no download item at all (markup), so it has
+   * nothing to warm and nothing to record.
    */
   function _attachedRouteId() {
-    return _editRouteId || _viewerRouteId || null;
+    return _editRouteId || null;
   }
 
   /** Look one saved route up by id (the ONE reader both accessors below use). */
