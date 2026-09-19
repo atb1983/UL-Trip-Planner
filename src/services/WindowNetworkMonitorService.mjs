@@ -51,7 +51,7 @@
  *   window.NetworkMonitor.getSnapshot()
  *   window.NetworkMonitor.onUpdate(snap => renderUI(snap))
  */
-const DEFAULT_MODE = { allowMobileData: true };
+const DEFAULT_MODE = { allowMobileData: true, allowOfflineSupport: true };
 const FLUSH_INTERVAL_MS = 5000;
 const SAMPLE_INTERVAL_MS = 1000;
 const NETWORK_GATED_CODE = 'NETWORK_GATED';

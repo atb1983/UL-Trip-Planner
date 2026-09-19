@@ -118,6 +118,11 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
   var card = canvasEl.querySelector('#td-canvas-offline');
   if (!card) return;
+  // Gate: offline support disabled — hide the entire offline readiness card.
+  if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+    card.hidden = true;
+    return;
+  }
   state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
 
   var mapOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('map') : true;

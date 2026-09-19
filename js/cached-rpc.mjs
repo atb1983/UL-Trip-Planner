@@ -275,6 +275,12 @@
         // never stored and must never surface stale user data from a shared
         // cache (R1.7 fail-closed). The 'stale-data' event on PluginEventBus
         // lets surfaces render a "last synced X ago" hint (§3.3 indicator).
+        // Gate: offline support disabled — skip stale fallback, reject hard.
+        if (!neverCache && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+          _cacheLog('FAIL', method, err.message + ' (offline support disabled)');
+          reject(err);
+          return;
+        }
         if (!neverCache && typeof window.AppCache !== 'undefined' &&
             typeof window.AppCache.peek === 'function') {
           var staleEntry = window.AppCache.peek(method, params);

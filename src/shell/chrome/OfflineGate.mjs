@@ -180,11 +180,25 @@ function _offRetry(epoch) {
 
 function _offHandleSnapshot(snap) {
   if (snap && snap.status === 'offline') {
+    // When offline support is disabled, show the blocking modal instead
+    // of the dismissible banner.
+    var nm = window.NetworkMonitor;
+    var mode = (nm && typeof nm.getMode === 'function') ? nm.getMode() : null;
+    if (mode && mode.allowOfflineSupport === false) {
+      if (typeof window.showOfflineBlockedModal === 'function') {
+        try { window.showOfflineBlockedModal(); } catch (_) {}
+      }
+      return;
+    }
     _offShowBanner();
   } else {
     _offlineEpoch += 1;
     _offDismissed = false; // new online period resets the dismiss latch
     _offHideBanner();
+    // Dismiss the blocking modal when back online.
+    if (typeof window.hideOfflineBlockedModal === 'function') {
+      try { window.hideOfflineBlockedModal(); } catch (_) {}
+    }
   }
 }
 
@@ -202,7 +216,16 @@ function globalInitOfflineGate() {
     const snap = (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.getSnapshot === 'function')
       ? window.ConnectionMonitor.getSnapshot() : null;
     if (snap && snap.status === 'offline') {
-      _offShowBanner();
+      // Check if offline support is disabled — show blocking modal.
+      var nm = window.NetworkMonitor;
+      var mode = (nm && typeof nm.getMode === 'function') ? nm.getMode() : null;
+      if (mode && mode.allowOfflineSupport === false) {
+        if (typeof window.showOfflineBlockedModal === 'function') {
+          try { window.showOfflineBlockedModal(); } catch (_) {}
+        }
+      } else {
+        _offShowBanner();
+      }
     } else if (!snap && typeof navigator !== 'undefined' && navigator.onLine === false) {
       // No monitor (test sandbox / pre-boot): fall back to navigator.onLine.
       _offShowBanner();
