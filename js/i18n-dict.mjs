@@ -4570,6 +4570,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.darkness': 'Darkness left',
     'designer.env.date.aria': 'Select preview day',
     'designer.env.day.tomorrow': 'tomorrow',
+    // The day strip's ALL chip — the scope that describes the whole trip
+    // window instead of one day. Its aria-label says "days" because a bare
+    // "All" names nothing on its own.
+    'designer.env.day.all': 'All',
+    'designer.env.day.allAria': 'All days',
     'designer.env.empty.noForecast.desc': 'Hit Refresh to fetch conditions for {loc}.',
     'designer.env.empty.noForecast.descNoLoc': 'Pick a location and hit Refresh to fetch conditions.',
     'designer.env.empty.noForecast.title': 'No forecast for this location yet',
@@ -9673,6 +9678,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.darkness': 'Oscuridad restante',
     'designer.env.date.aria': 'Seleccionar día de vista previa',
     'designer.env.day.tomorrow': 'mañana',
+    'designer.env.day.all': 'Todo',
+    'designer.env.day.allAria': 'Todos los días',
     'designer.env.empty.noForecast.desc': 'Pulsa Actualizar para obtener las condiciones de {loc}.',
     'designer.env.empty.noForecast.descNoLoc': 'Elige una ubicación y pulsa Actualizar para obtener las condiciones.',
     'designer.env.empty.noForecast.title': 'Aún no hay pronóstico para esta ubicación',

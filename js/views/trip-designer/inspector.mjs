@@ -482,20 +482,15 @@ globalThis.tdWireSummaryRowClicks = function tdWireSummaryRowClicks(canvasEl) {
 
 globalThis.tdEnvPreviewDate = function tdEnvPreviewDate(state) {
   if (!state || !state.startDate) { globalThis._tdEnvPreviewDay = null; return ''; }
-  if (!_tdEnvPreviewDay) return state.startDate;
-  var tripDay = (state.startDate || '').slice(0, 10);
-  var pDay = String(_tdEnvPreviewDay).slice(0, 10);
-  if (tripDay && pDay && pDay !== tripDay) {
-    var t0 = new Date(tripDay + 'T00:00:00');
-    var p0 = new Date(pDay + 'T00:00:00');
-    if (!isNaN(t0.getTime()) && !isNaN(p0.getTime())) {
-      var diff = Math.round((p0 - t0) / 86400000);
-      var days = (typeof state.durationDays === 'number')
-        ? Math.max(1, Math.ceil(state.durationDays)) : 1;
-      if (diff >= 0 && diff < days) return _tdEnvPreviewDay;
-    }
+  // ONE scope resolver (environment.mjs) answers "which day is on screen": a
+  // 0-based trip-day index, or -1 for the whole window. Selecting the trip's
+  // FIRST day is a real selection now — the day strip's All chip carries "no
+  // narrowing", so a day-1 tap must not clear the selection (that made All and
+  // day 1 the same state, which is exactly the distinction the All chip draws).
+  if (typeof globalThis.tdEnvPreviewDayIndex === 'function'
+      && globalThis.tdEnvPreviewDayIndex(state) >= 0) {
+    return globalThis._tdEnvPreviewDay;
   }
-  globalThis._tdEnvPreviewDay = null;
   return state.startDate;
 };
 
@@ -960,11 +955,26 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // covers the SELECTED forecast location (real, or the demo payload
   // resolved for it) — a cached payload for another place must never feed
   // the window summary.
-  var winAgg = wxAll ? tdEnvWindowAggregate(state, (hasReal && hasForLoc) ? wx : wxDemo, wxAll) : null;
+  // SCOPE (user request): the day strip's explicit selection narrows the card
+  // to ONE day (its own high/low, wind, rain, humidity + its own condition);
+  // with none — the All chip — it is the whole trip window. Both aggregates
+  // return the SAME shape, so every reader below switches scope without
+  // switching code (`scopeAgg.days` is the scope's own day count).
+  var _aggRaw = (hasReal && hasForLoc) ? wx : wxDemo;
+  var _scopeDayIdx = (typeof tdEnvPreviewDayIndex === 'function') ? tdEnvPreviewDayIndex(state) : -1;
+  var scopeAgg = null;
+  if (wxAll) {
+    scopeAgg = (_scopeDayIdx >= 0)
+      ? tdEnvDayAggregate(state, _aggRaw, wxAll, _scopeDayIdx)
+      : tdEnvWindowAggregate(state, _aggRaw, wxAll);
+    // A selected day the payload cannot describe leaves the card UN-narrowed
+    // (the caller's wxAll values) rather than borrowing another day's numbers
+    // or a window range that would be mislabelled as this day's.
+  }
   // Sub-day trip window scoping (< 1 day): tiles should reflect the trip window
   // rather than whole-day peaks or out-of-window extremes when hourly data is available.
   var subDayAgg = null;
-  if (!winAgg && state && state.startDate && wxAll) {
+  if (!scopeAgg && state && state.startDate && wxAll) {
     var _durDays = (typeof state.durationDays === 'number' && isFinite(state.durationDays)) ? state.durationDays : 1;
     if (_durDays > 0 && _durDays < 1) {
       var _whH = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
@@ -987,22 +997,20 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var condTxt = wxAll.condition;
     if (condTxt) {
       setText('env-cond', condTxt);
-      setText('env-cond-ico', condTxt === 'Rain' ? '🌧️'
-        : (condTxt === 'Snow' ? '🌨️' : (condTxt === 'Thunderstorm' ? '⛈️'
-        : (condTxt === 'Clouds' ? '☁️' : '☀️'))));
+      setText('env-cond-ico', tdEnvCondIcon(condTxt));
     }
     // Temperature (user requests): multi-day trips show the window lo–hi
     // range (coldest low to warmest high) directly in the banner temp —
     // the old #td-env-wx-range line was removed; single-day keeps the
     // current/in-window temp. Color-graded by the warmest value.
-    var dispTemp = (winAgg && winAgg.lo != null && winAgg.hi != null)
-      ? winAgg.lo + '–' + winAgg.hi + '°C'
+    var dispTemp = (scopeAgg && scopeAgg.lo != null && scopeAgg.hi != null)
+      ? scopeAgg.lo + '–' + scopeAgg.hi + '°C'
       : (subDayAgg && subDayAgg.temp != null
         ? Math.round(subDayAgg.temp) + '°C'
         : Math.round(wxAll.temp) + '°C');
     setText('env-temp-now', dispTemp);
-    setGrad('env-temp-now', 'temp', tempColor((winAgg && winAgg.hi != null)
-      ? winAgg.hi
+    setGrad('env-temp-now', 'temp', tempColor((scopeAgg && scopeAgg.hi != null)
+      ? scopeAgg.hi
       : (subDayAgg && subDayAgg.tempMax != null ? subDayAgg.tempMax : wxAll.temp)));
     var dispFeel = (subDayAgg && subDayAgg.feel != null)
       ? subDayAgg.feel
@@ -1032,14 +1040,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // drives the color grading.
     var dispWind = (subDayAgg && typeof subDayAgg.wind === 'number') ? subDayAgg.wind : wxAll.wind;
     var dispHum = (subDayAgg && typeof subDayAgg.humidity === 'number') ? subDayAgg.humidity : wxAll.humidity;
-    var windVal = (winAgg && winAgg.windHi != null) ? winAgg.windHi : dispWind;
-    var humVal = (winAgg && winAgg.humHi != null) ? winAgg.humHi : dispHum;
-    var rainVal = (winAgg && winAgg.rainHi != null) ? winAgg.rainHi : rainProb;
+    var windVal = (scopeAgg && scopeAgg.windHi != null) ? scopeAgg.windHi : dispWind;
+    var humVal = (scopeAgg && scopeAgg.humHi != null) ? scopeAgg.humHi : dispHum;
+    var rainVal = (scopeAgg && scopeAgg.rainHi != null) ? scopeAgg.rainHi : rainProb;
     // Direction renders as a rotated arrow so it survives the narrow tile;
     // the exact degrees ride on the tile title (hover).
     var _hasWindDeg = wxAll.windDeg != null && isFinite(Number(wxAll.windDeg));
-    var _windLabel = winAgg && winAgg.windLo != null && winAgg.windHi != null
-      ? winAgg.windLo + '–' + winAgg.windHi + ' km/h'
+    var _windLabel = scopeAgg && scopeAgg.windLo != null && scopeAgg.windHi != null
+      ? scopeAgg.windLo + '–' + scopeAgg.windHi + ' km/h'
       : (dispWind !== null ? Math.round(dispWind) + ' km/h' : '\u2014');
     var windTileEl = q('[data-bind="env-wind"]');
     if (windTileEl) {
@@ -1053,17 +1061,17 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       }
       if (typeof windTileEl.setAttribute === 'function') {
         windTileEl.setAttribute('title',
-          (winAgg && winAgg.windLo != null && winAgg.windHi != null
-            ? winAgg.windLo + '–' + winAgg.windHi
+          (scopeAgg && scopeAgg.windLo != null && scopeAgg.windHi != null
+            ? scopeAgg.windLo + '–' + scopeAgg.windHi
             : (dispWind !== null ? Math.round(dispWind) : ''))
           + ' km/h' + (_hasWindDeg ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
       }
     }
-    setText('env-humidity', winAgg && winAgg.humLo != null && winAgg.humHi != null
-      ? winAgg.humLo + '–' + winAgg.humHi + '%'
+    setText('env-humidity', scopeAgg && scopeAgg.humLo != null && scopeAgg.humHi != null
+      ? scopeAgg.humLo + '–' + scopeAgg.humHi + '%'
       : (dispHum !== null ? Math.round(dispHum) + '%' : '\u2014'));
-    setText('env-rain', winAgg && winAgg.rainLo != null && winAgg.rainHi != null
-      ? winAgg.rainLo + '–' + winAgg.rainHi + '%'
+    setText('env-rain', scopeAgg && scopeAgg.rainLo != null && scopeAgg.rainHi != null
+      ? scopeAgg.rainLo + '–' + scopeAgg.rainHi + '%'
       : (rainProb !== null ? Math.round(rainProb) + '%' : na));
     setGrad('env-wind', 'wind', windVal != null ? windColor(windVal) : null);
     setGrad('env-rain', 'rain', rainVal != null ? rainColor(rainVal) : null);
@@ -1082,15 +1090,23 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setGrad('env-rain', '', null);
     setGrad('env-humidity', '', null);
   }
-  // Multi-day window aggregate (user requirement): for trips spanning 2+
-  // days the banner cond line becomes "Variable conditions across the
-  // window" (the temp lo–hi range now lives in env-temp-now; the old
-  // #td-env-wx-range line was removed per user request). Skipped when the
-  // card shows no data for the selected location (wxAll null), so a cached
-  // payload for ANOTHER place can never masquerade as the selected window.
+  // The banner CAPTION follows the scope (user request): the All chip states
+  // "Variable conditions across the window" (one caption cannot describe 3
+  // days), while ONE selected day states that day's OWN condition instead of
+  // the payload's current weather. Skipped when the card shows no data for the
+  // selected location (wxAll null), so a cached payload for ANOTHER place can
+  // never masquerade as the selected window.
   var wxCondEl = q('[data-bind="env-cond"]');
-  if (winAgg && wxCondEl) {
-    wxCondEl.textContent = tdI18nText('designer.env.window.variable', 'Variable conditions across the window');
+  if (scopeAgg && wxCondEl) {
+    if (scopeAgg.days > 1) {
+      wxCondEl.textContent = tdI18nText('designer.env.window.variable', 'Variable conditions across the window');
+      // The ICON is deliberately left as the payload's own here: the caption
+      // is about the window, not about one condition.
+    } else if (scopeAgg.condition) {
+      wxCondEl.textContent = scopeAgg.condition;
+      var wxCondIcoEl = q('[data-bind="env-cond-ico"]');
+      if (wxCondIcoEl) wxCondIcoEl.textContent = tdEnvCondIcon(scopeAgg.condition);
+    }
   }
   // Weather grid visibility: a live card must have a real payload for the
   // selected location before its data grid is shown. Sun times alone are

@@ -449,7 +449,114 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
     rainHi: rainHi != null ? Math.round(rainHi) : null,
     humLo: humLo != null ? Math.round(humLo) : null,
     humHi: humHi != null ? Math.round(humHi) : null,
+    // `days` is the SCOPE's own day count: > 1 means the whole trip window
+    // (the All chip), 1 means ONE selected day. Callers switch their copy on
+    // it rather than on a second flag — and tdEnvDayAggregate returns 1.
     days: daysCount
+  };
+};;
+
+/**
+ * The day strip's EXPLICIT selection as a 0-based TRIP-day index, or -1 when
+ * the card is showing the whole window (the All chip, or a single-day trip).
+ *
+ * ONE resolver for the scope, so the chip highlight, the conditions card and
+ * the hazard window can never disagree about which day is on screen: the
+ * selection is validated against the trip's own day count (a stored day that
+ * belongs to a previous trip / falls outside the window is dropped, exactly as
+ * tdEnvPreviewDate always did) and then handed back as an index.
+ */
+globalThis.tdEnvPreviewDayIndex = function tdEnvPreviewDayIndex(state) {
+  if (!state || !state.startDate) { globalThis._tdEnvPreviewDay = null; return -1; }
+  var raw = globalThis._tdEnvPreviewDay;
+  if (!raw) return -1;
+  var tripDay = String(state.startDate).slice(0, 10);
+  var pDay = String(raw).slice(0, 10);
+  var t0 = new Date(tripDay + 'T00:00:00');
+  var p0 = new Date(pDay + 'T00:00:00');
+  if (isNaN(t0.getTime()) || isNaN(p0.getTime())) { globalThis._tdEnvPreviewDay = null; return -1; }
+  var days = (typeof state.durationDays === 'number')
+    ? Math.max(1, Math.ceil(state.durationDays)) : 1;
+  var diff = Math.round((p0 - t0) / 86400000);
+  if (diff < 0 || diff >= days) { globalThis._tdEnvPreviewDay = null; return -1; }
+  return diff;
+};;
+
+/**
+ * ONE day of the trip window, in the SAME shape tdEnvWindowAggregate returns —
+ * so a caller switches SCOPE (All ⇄ a day) without switching shape.
+ *
+ * Reads that day's own slots AND its hourly list (the hourly entries are what
+ * describe a day's real spread; start/peak/cold alone are three moments), and
+ * names the day's condition from its peak slot (the representative moment),
+ * falling back to the first slot that carries one.
+ *
+ * Returns null when the payload cannot describe that day (no days[], a
+ * demo/seasonal payload, or an index past the forecast horizon) — the caller
+ * then leaves the card un-narrowed rather than borrowing another day's numbers
+ * or a window range that would be mislabelled as this day's.
+ *
+ * The index is TRIP-relative (see tdEnvPreviewDayIndex) and is read against
+ * wxRaw.days[] the same way the window aggregate reads its own — payload day 0
+ * is the trip's first day.
+ */
+globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, dayIndex) {
+  var idx = Math.floor(Number(dayIndex));
+  if (!isFinite(idx) || idx < 0) return null;
+  var rawDays = (wxRaw && Array.isArray(wxRaw.days)) ? wxRaw.days : [];
+  var day = rawDays[idx];
+  if (!day || typeof day !== 'object') return null;
+  var lows = [], highs = [], winds = [], rains = [], hums = [];
+  var firstCond = '';
+  var push = function (s) {
+    if (!s || typeof s !== 'object') return;
+    if (typeof s.temp === 'number') { lows.push(s.temp); highs.push(s.temp); }
+    if (typeof s.wind === 'number') winds.push(s.wind);
+    if (typeof s.rain === 'number') rains.push(s.rain);
+    if (typeof s.humidity === 'number') hums.push(s.humidity);
+    if (!firstCond && s.condition) firstCond = String(s.condition);
+  };
+  push(day.start);
+  push(day.peak);
+  push(day.cold);
+  var hours = Array.isArray(day.hourly) ? day.hourly : [];
+  for (var hi = 0; hi < hours.length; hi++) {
+    var entry = hours[hi];
+    push((entry && entry.slot && typeof entry.slot === 'object') ? entry.slot : entry);
+  }
+  // The day's own high/low describe the day even when its slots do not carry a
+  // temperature (some payloads keep the numbers on the day only).
+  if (typeof day.actualLow === 'number') lows.push(day.actualLow);
+  if (typeof day.actualHigh === 'number') highs.push(day.actualHigh);
+  if (!lows.length && !highs.length && !winds.length && !rains.length && !hums.length) return null;
+  var lo = null, hi = null, windLo = null, windHi = null;
+  var rainLo = null, rainHi = null, humLo = null, humHi = null;
+  if (lows.length) { lo = Math.min.apply(null, lows); hi = Math.max.apply(null, lows); }
+  if (highs.length) { hi = (hi == null) ? Math.max.apply(null, highs) : Math.max(hi, Math.max.apply(null, highs)); }
+  if (winds.length) { windLo = Math.min.apply(null, winds); windHi = Math.max.apply(null, winds); }
+  if (rains.length) { rainLo = Math.min.apply(null, rains); rainHi = Math.max.apply(null, rains); }
+  if (hums.length) { humLo = Math.min.apply(null, hums); humHi = Math.max.apply(null, hums); }
+  if (lo == null && wxAll && typeof wxAll.temp === 'number') lo = Math.round(wxAll.temp);
+  if (hi == null && wxAll && typeof wxAll.temp === 'number') hi = Math.round(wxAll.temp);
+  var start = new Date(state.startDate);
+  var dayDate = isNaN(start.getTime()) ? null : new Date(start.getTime() + idx * 86400000);
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return {
+    dateRange: dayDate ? months[dayDate.getMonth()] + ' ' + dayDate.getDate() : '',
+    lo: lo != null ? Math.round(lo) : null,
+    hi: hi != null ? Math.round(hi) : null,
+    wind: windHi != null ? Math.round(windHi) : null,
+    windLo: windLo != null ? Math.round(windLo) : null,
+    windHi: windHi != null ? Math.round(windHi) : null,
+    rainLo: rainLo != null ? Math.round(rainLo) : null,
+    rainHi: rainHi != null ? Math.round(rainHi) : null,
+    humLo: humLo != null ? Math.round(humLo) : null,
+    humHi: humHi != null ? Math.round(humHi) : null,
+    // The day's own representative condition — its PEAK slot (the moment the
+    // day is about), else the first slot that carries one — so a narrowed card
+    // stops captioning this day with the payload's CURRENT weather.
+    condition: (day.peak && day.peak.condition) ? String(day.peak.condition) : firstCond,
+    days: 1
   };
 };;
 
@@ -480,6 +587,23 @@ globalThis.tdEnvRelativeDayLabel = function tdEnvRelativeDayLabel(iso) {
 globalThis.tdEnvGradeValue = function tdEnvGradeValue(el, value, type) {
   if (!el || typeof value !== 'number') return;
   el.classList.add(type === 'temp' ? 'td-env-temp-grad' : 'td-env-wind-grad');
+};;
+
+/**
+ * Condition → icon for the Conditions banner. ONE map, because the banner's
+ * caption and its icon must never disagree: the caption is the payload's
+ * condition, the window's "variable conditions" line, or a SELECTED day's own
+ * condition (tdEnvDayAggregate), and each of those has to paint the glyph that
+ * goes with it. Unknown/empty conditions fall back to the generic weather
+ * glyph the banner has always shown.
+ */
+globalThis.tdEnvCondIcon = function tdEnvCondIcon(cond) {
+  var c = String(cond == null ? '' : cond);
+  if (c === 'Rain') return '🌧️';
+  if (c === 'Snow') return '🌨️';
+  if (c === 'Thunderstorm') return '⛈️';
+  if (c === 'Clouds') return '☁️';
+  return '☀️';
 };;
 
 // Canonical weather-hazard thresholds for the Quick Risks card — keep in
