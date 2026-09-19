@@ -1915,6 +1915,45 @@ function mountActiveTripFull(slotEl, props) {
   var tripName = (draft && (draft.name || draft.title || draft.destination)) ||
     (draft && draft.origin ? String(draft.origin) : 'My Trip');
 
+  // When the trip name is raw coordinates that match the user's home location,
+  // show "My Location" instead of the coordinate string (same logic as the
+  // Active Trip hero in ActiveTripView.mjs).
+  var _tripNameIsCoords = false;
+  var _tripNameCoordMatch = tripName.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
+  if (_tripNameCoordMatch) {
+    var _tnLat = parseFloat(_tripNameCoordMatch[1]);
+    var _tnLon = parseFloat(_tripNameCoordMatch[2]);
+    if (!isNaN(_tnLat) && !isNaN(_tnLon)) {
+      _tripNameIsCoords = true;
+      try {
+        if (typeof tdResolveHomeLocation === 'function') {
+          var _home = tdResolveHomeLocation();
+          if (_home && typeof _home.lat === 'number' && typeof _home.lon === 'number' &&
+              Math.abs(_home.lat - _tnLat) < 0.005 && Math.abs(_home.lon - _tnLon) < 0.005) {
+            tripName = _t('widget.activeTrip.myLocation', 'My Location');
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  // Waypoint role badge — shows whether the displayed name is the trip's start,
+  // destination, or an intermediate stop. Derived from which draft field won
+  // the tripName priority chain.
+  var _wpRole = 'start';
+  var _wpRoleIco = '🅰️';
+  if (draft && draft.destination && !draft.name && !draft.title) {
+    _wpRole = 'destination';
+    _wpRoleIco = '🏁';
+  } else if (_tripNameIsCoords) {
+    _wpRole = 'start';
+    _wpRoleIco = '🅰️';
+  } else if (draft && draft.name) {
+    // Named trip — could be the destination name; check if destination differs
+    _wpRole = 'trip';
+    _wpRoleIco = '🚀';
+  }
+
   // Real Go/No-Go values (no fabricated telemetry):
   var cur = (wData && wData.current) ? wData.current : null;
   var weatherVal = cur
@@ -2450,10 +2489,11 @@ function mountActiveTripFull(slotEl, props) {
   // widget's classes/styles. The full tabbed panel is reserved for the
   // right inspector (which mounts without props.compact).
   if (props.compact) {
+    var _roleLabel = _wpRole === 'destination' ? _t('widget.activeTrip.role.destination', 'Destination') : (_wpRole === 'trip' ? _t('widget.activeTrip.role.trip', 'Trip') : _t('widget.activeTrip.role.start', 'Start'));
     var compactHtml =
       '<div class="atf-widget atf-compact">' +
         '<div class="atf-head">' +
-          '<div class="atf-title"><span class="emoji">🚀</span> ' + _esc(tripName) + '</div>' +
+          '<div class="atf-title"><span class="emoji">' + _wpRoleIco + '</span> ' + _esc(tripName) + '</div>' +
           '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
         '</div>' +
         '<div class="atf-body">' +
@@ -2518,12 +2558,13 @@ function mountActiveTripFull(slotEl, props) {
   // renders at the top of the briefing column in every trip state.
   var companionCardHtml = _companionCardHtml(draft, state, wData);
 
+  var _roleLabelFull = _wpRole === 'destination' ? _t('widget.activeTrip.role.destination', 'Destination') : (_wpRole === 'trip' ? _t('widget.activeTrip.role.trip', 'Trip') : _t('widget.activeTrip.role.start', 'Start'));
   var html =
     '<div class="atf-widget">' +
       
       // Header
       '<div class="atf-head">' +
-        '<div class="atf-title"><span class="emoji">🚀</span> ' + _esc(tripName) + '</div>' +
+        '<div class="atf-title"><span class="emoji">' + _wpRoleIco + '</span> ' + _esc(tripName) + '</div>' +
         '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
       '</div>' +
 
