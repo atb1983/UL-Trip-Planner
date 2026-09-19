@@ -1843,6 +1843,39 @@
     outline-offset: 2px;
   }
 
+  /* Offline & freshness card toggle (collapse/expand) — the same canonical
+     pattern as the Conditions / sun / Quick-Risks cards: the .td-insp-head is
+     the role=button toggle, .collapsed rotates the chevron and hides the three
+     rows + the Re-check foot. The VERDICT badge stays in the header, so a
+     collapsed card still reads whether the trip is ready offline (that is the
+     card's whole answer). Wired + persisted by offline.mjs. */
+  .td-canvas-off-card .td-off-head-toggle {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .td-canvas-off-card .td-off-head-toggle:hover .td-sec-chevron {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+  }
+  .td-canvas-off-card .td-off-head-toggle:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  /* The header IS the disclosure, so it owes the 44px touch floor on a coarse
+     pointer / narrow screen (the same rule the presets banner's own toggle
+     carries). Desktop keeps the dense 35px card-head row. */
+  @media (max-width: 720px), (pointer: coarse) {
+    .td-canvas-off-card .td-off-head-toggle { min-height: 44px; }
+  }
+  .td-canvas-off-card.collapsed .td-sec-chevron {
+    transform: rotate(-90deg);
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-canvas-off-card.collapsed .td-off-body {
+    display: none;
+  }
+
   /* Conditions Preview toggle (collapse/expand) — uses the shared
      .td-sec-chevron chip + .collapsed class (same canonical pattern as the
      form sections + presets banner; no native <details>/<summary>). The

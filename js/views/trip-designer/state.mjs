@@ -848,12 +848,24 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
  * dismiss latch keep working unchanged. */
 globalThis.OFFLINE_READINESS_TEMPLATE = `
 <div class="td-insp-card td-canvas-off-card" id="td-canvas-offline">
-  <div class="td-insp-head">
+  <!-- Canonical collapsible header (user request: "id='td-canvas-offline' we
+       need our canonical toggle for collapsing and expanding. we need to
+       persist it too"): the .td-insp-head IS the role=button toggle, exactly
+       like the Conditions card / sun card / Quick Risks — title + chevron in
+       the header, body hidden under .collapsed, aria-expanded carrying the
+       state. The VERDICT stays in the header so a collapsed card still reads
+       "Offline & freshness · Ready offline", which is the whole reason the
+       card exists. Owned by tdSetOfflineCard / tdToggleOfflineCard /
+       tdRestoreOfflineCardState (offline.mjs); the state persists in
+       td_offline_collapsed, the same 'true'/'' encoding the presets banner
+       uses. -->
+  <div class="td-insp-head td-off-head-toggle" id="td-off-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-off-body">
     <div class="h">
       <span class="emoji" aria-hidden="true">📶</span>
       <span class="title" data-i18n="designer.offline.title">Offline & freshness</span>
     </div>
     <span class="td-off-verdict" id="td-off-verdict" data-bind="td-off-verdict" data-level="unknown">—</span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-off-body" id="td-off-body">
     <!-- Verdict lead: one sentence naming exactly what needs a signal, so a

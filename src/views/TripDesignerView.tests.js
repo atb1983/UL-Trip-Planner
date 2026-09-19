@@ -11797,6 +11797,131 @@ async function runTests() {
       'map plugin off: the cache notice stays hidden');
   });
 
+  // The Offline & freshness card's own disclosure (user request: "we need our
+  // canonical toggle for collapsing and expanding. we need to persist it too").
+  // The header IS the toggle — the same role=button + chevron + .collapsed
+  // pattern the Conditions / sun / Quick-Risks cards use — the VERDICT stays in
+  // the header (a collapsed card must still answer "am I ready to go"), and the
+  // state persists under one key with the presets banner's 'true'/'' encoding.
+  await tester.group('TripDesignerView: the Offline & freshness card collapses, expands and remembers', async (t) => {
+    const offlineSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'offline.mjs'), 'utf8');
+    const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    const presetsSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'presets.mjs'), 'utf8');
+
+    // ── Static contract ───────────────────────────────────────────
+    const offMarkup = stateSrc.slice(stateSrc.indexOf('globalThis.OFFLINE_READINESS_TEMPLATE'),
+      stateSrc.indexOf('globalThis.SUN_PREVIEW_TEMPLATE'));
+    t.assert(/class="td-insp-head td-off-head-toggle" id="td-off-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-off-body"/.test(offMarkup),
+      'the card header is the canonical role=button disclosure (aria-controls → its body)');
+    t.assert(offMarkup.indexOf('<span class="td-sec-chevron" aria-hidden="true">') !== -1,
+      'the header carries the shared .td-sec-chevron (never a bespoke arrow)');
+    // The verdict must live in the HEADER, not the body: collapsing the card may
+    // not hide the one thing it exists to say.
+    const headEnd = offMarkup.indexOf('id="td-off-body"');
+    t.assert(offMarkup.indexOf('data-bind="td-off-verdict"') !== -1
+      && headEnd !== -1 && offMarkup.indexOf('data-bind="td-off-verdict"') < headEnd,
+      'the verdict badge stays in the header (a collapsed card still answers)');
+    t.assert(offMarkup.indexOf('id="td-off-body"') !== -1
+      && offMarkup.indexOf('id="td-off-body"') < offMarkup.indexOf('data-bind="td-off-lead"'),
+      'the body owns the lead + rows (wrapped, so one rule hides them all)');
+
+    // ONE owner per concern: the three offline.mjs functions, no local mirror.
+    t.assert(/globalThis\.tdSetOfflineCard = function/.test(offlineSrc)
+      && /globalThis\.tdToggleOfflineCard = function/.test(offlineSrc)
+      && /globalThis\.tdRestoreOfflineCardState = function/.test(offlineSrc),
+      'offline.mjs owns the card disclosure (set / toggle / restore)');
+    t.assert(/header\.getAttribute\('aria-expanded'\) !== 'false'/.test(offlineSrc),
+      'the toggle flips from what the header SAYS, never from a second mirror');
+    t.assert(/localStorage\.setItem\(OFFLINE_CARD_KEY, isCollapsed \? 'true' : ''\)/.test(offlineSrc)
+      && /var OFFLINE_CARD_KEY = 'td_offline_collapsed'/.test(offlineSrc),
+      'one key, the presets banner\u2019s encoding (\'true\'/\'\')');
+    t.assert(/localStorage\.setItem\('td_presets_collapsed'/.test(presetsSrc),
+      'precondition: the sibling disclosure persists the same way');
+    t.assert(/tdWireOfflineReadiness = function[\s\S]{0,2600}?head\.addEventListener\('click'/.test(offlineSrc)
+      && /head\.setAttribute\('data-wired', ''\)/.test(offlineSrc)
+      && /e\.key === 'Enter' \|\| e\.key === ' '/.test(offlineSrc),
+      'the header is wired once per canvas, with Enter/Space (it is a div, not a native control)');
+    t.assert(/tdRestoreOfflineCardState\(canvasEl\)/.test(mjsSrc),
+      'mount re-applies the persisted state (the canvas is rebuilt per step)');
+    // ONE writer for the visual state, and the restore must not write the key it
+    // only read (the mount owns wiring, not the user's preference).
+    const restoreSrc = offlineSrc.slice(offlineSrc.indexOf('globalThis.tdRestoreOfflineCardState'),
+      offlineSrc.indexOf('globalThis.tdWireOfflineReadiness'));
+    t.assert(/function _applyOfflineCardState\(canvasEl, collapsed\)/.test(offlineSrc)
+      && (offlineSrc.match(/classList\.toggle\('collapsed', isCollapsed\)/g) || []).length === 1
+      && /_applyOfflineCardState\(canvasEl, isCollapsed\)/.test(offlineSrc)
+      && /_applyOfflineCardState\(canvasEl, collapsed\)/.test(restoreSrc),
+      'ONE writer of the class + aria-expanded (set and restore both go through it)');
+    t.assert(restoreSrc.indexOf('localStorage.setItem') === -1
+      && /localStorage\.getItem\(OFFLINE_CARD_KEY\) === 'true'/.test(restoreSrc),
+      'restore reads the key and never writes it (a mount does not own the state)');
+
+    // ── CSS: the same shape every sibling card uses ────────────────
+    t.assert(/\.td-canvas-off-card \.td-off-head-toggle \{[^}]*cursor: pointer/.test(htmlSrc)
+      && /\.td-canvas-off-card\.collapsed \.td-sec-chevron \{[^}]*rotate\(-90deg\)/.test(htmlSrc)
+      && /\.td-canvas-off-card\.collapsed \.td-off-body \{[^}]*display: none/.test(htmlSrc),
+      'collapsed rotates the chevron and hides the body (one rule, the same pattern as its siblings)');
+    t.assert(/\.td-canvas-off-card \.td-off-head-toggle:focus-visible \{[^}]*outline: 2px solid/.test(htmlSrc),
+      'the disclosure keeps a visible focus ring (keyboard users can see where they are)');
+
+    // ── Behaviour: click → class + aria + the key; remount → restored ──
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const card = sb.canvas.querySelector('#td-canvas-offline');
+    const head = sb.canvas.querySelector('#td-off-head-toggle');
+    const body = sb.canvas.querySelector('#td-off-body');
+    t.assert(!!card && !!head && !!body, 'the mounted canvas exposes the card, its header and its body');
+    t.assert(head.getAttribute('aria-expanded') === 'true' && !card.classList.contains('collapsed'),
+      'a fresh mount is expanded (the persisted default)');
+
+    head._clickHandlers.click[0]();
+    t.assert(card.classList.contains('collapsed') && head.getAttribute('aria-expanded') === 'false',
+      'clicking the header collapses the card (class + aria-expanded move together)');
+    t.assert(sb.win.localStorage.getItem('td_offline_collapsed') === 'true',
+      'the collapsed state is persisted (got ' + sb.win.localStorage.getItem('td_offline_collapsed') + ')');
+
+    head._clickHandlers.click[0]();
+    t.assert(!card.classList.contains('collapsed') && head.getAttribute('aria-expanded') === 'true',
+      'clicking again expands it (one control, both directions)');
+    t.assert(sb.win.localStorage.getItem('td_offline_collapsed') === '',
+      'expanding clears the key rather than writing a third value');
+
+    // Keyboard: a role=button div owes Enter/Space.
+    head._clickHandlers.keydown[0]({ key: ' ', preventDefault() {} });
+    t.assert(card.classList.contains('collapsed'), 'Space toggles the disclosure too');
+
+    // A remount (step switch) MUST re-apply it: the class lives on the canvas,
+    // which is rebuilt while the persisted key is not.
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const card2 = sb.canvas.querySelector('#td-canvas-offline');
+    const head2 = sb.canvas.querySelector('#td-off-head-toggle');
+    t.assert(card2.classList.contains('collapsed') && head2.getAttribute('aria-expanded') === 'false',
+      'a remount restores the persisted collapse (the user\u2019s choice survives a step switch)');
+
+    // …and an expanded user is not re-collapsed by a stale key. This is also
+    // the restore's OTHER direction: the card must be expandable back, so a
+    // reused card cannot keep a class the persisted state no longer asks for.
+    sb.win.localStorage.setItem('td_offline_collapsed', '');
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    t.assert(!sb.canvas.querySelector('#td-canvas-offline').classList.contains('collapsed')
+      && sb.canvas.querySelector('#td-off-head-toggle').getAttribute('aria-expanded') === 'true',
+      'no key → expanded, so a dismissed/collapsed state is never resurrected');
+
+    // A render (weather event, state change) must not fight the user: the class
+    // is on the card, which the render never replaces.
+    const head3 = sb.canvas.querySelector('#td-off-head-toggle');
+    head3._clickHandlers.click[0]();
+    t.assert(sb.canvas.querySelector('#td-canvas-offline').classList.contains('collapsed'),
+      'precondition: the click collapsed it again');
+    sb.sandbox.tdRefreshCacheReadiness(sb.canvas);
+    t.assert(sb.canvas.querySelector('#td-canvas-offline').classList.contains('collapsed')
+      && sb.canvas.querySelector('#td-off-head-toggle').getAttribute('aria-expanded') === 'false',
+      'a re-render keeps the card collapsed (the toggle state is not a render output)');
+    sb.sandbox.window.globalUnmountTripDesignerView();
+  });
+
   await tester.group('TripDesignerView: restart-safe Conditions Preview weather hydration', (t) => {
     const wiringSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
     t.assert(/originLat:\s*\(typeof state\.originLat === 'number'\) \? state\.originLat : null/.test(wiringSrc)
