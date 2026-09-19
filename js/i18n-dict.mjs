@@ -667,6 +667,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.sidebar.buttons': 'Sidebar buttons',
     'preferences.colorTint': 'Theme',
     'preferences.colorTint.desc': 'Choose a background color tint for the app.',
+    'preferences.offlineSupport': 'Offline Support',
+    'preferences.offlineSupport.desc': 'Allow the app to cache maps, forecasts and data for use without a connection.',
     // ── Theme picker (ColorTintPanel) — full picker localization ──
     'preferences.colorTint.tab.tint': 'Color Tint',
     'preferences.colorTint.tab.backdrop': 'Backdrop',
@@ -5962,6 +5964,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.sidebar.buttons': 'Botones de la barra lateral',
     'preferences.colorTint': 'Tema',
     'preferences.colorTint.desc': 'Elige un tinte de color de fondo para la aplicación.',
+    'preferences.offlineSupport': 'Soporte sin conexión',
+    'preferences.offlineSupport.desc': 'Permitir que la app almacene mapas, pronósticos y datos para usar sin conexión.',
     // ── Selector de tema (ColorTintPanel) — localización completa ──
     'preferences.colorTint.tab.tint': 'Tono de color',
     'preferences.colorTint.tab.backdrop': 'Fondo',

@@ -79,7 +79,7 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-     charcountMax:   661_000, // raised 660K → 661K (2026-09): Offline Support toggle + blocked modal (network.offlineSupport.*, EN+ES)
+      charcountMax:   662_000, // raised 661K → 662K (2026-09): Preferences offlineSupport tile (EN+ES)
     // Trip Designer's ✨ Triggers rows (designer.triggers.*: button/title/aria,
     // empty state, activity + intensity, the two trip-shape rows, gear/journal,
     // weather tags, warnings, route state, EN+ES) — measured 652,629 at the
