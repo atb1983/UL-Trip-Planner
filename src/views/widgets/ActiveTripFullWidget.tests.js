@@ -56,6 +56,11 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ActiveTripFullWidget.mjs')
 // index-shell.html — the panel reads the trip's route bucket through this
 // bridge, so the harness mirrors the include order.
 const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+// The journal's canonical completeness model (window.JournalService) is the ONE
+// source of the Quick Log ring's fraction, so the harness loads the real
+// service rather than letting the widget fall back to a made-up denominator.
+const journalServiceSrc = fs.readFileSync(
+  path.join(WIDGET_DIR, '..', '..', 'services', 'JournalService.mjs'), 'utf8');
 
 /** Slot mock: captures innerHTML + a card with addEventListener/fire. */
 function buildMockSlot() {
@@ -90,8 +95,10 @@ function buildMockSlot() {
 function buildSandbox(opts) {
   opts = opts || {};
   const storage = opts.storage || {};
-  const deployCalls = { count: 0 };
-  const panelCalls = [];
+  const deployCalls = { count: 0 };  const panelCalls = [];
+  // The props half of a showPanel call — needed to assert that the completion
+  // ring opens the journal AT the missing section (jumpSec).
+  const panelProps = [];
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },
@@ -99,7 +106,7 @@ function buildSandbox(opts) {
       removeItem(k) { delete storage[k]; },
     },
     globalDeployMission: opts.deployMission !== false ? function () { deployCalls.count++; } : undefined,
-    globalShowPanel: function (p) { panelCalls.push(p); },
+    globalShowPanel: function (p, props) { panelCalls.push(p); panelProps.push(props); },
     // RT-3: an injected Units stand-in mirrors js/units.mjs's contract so the
     // imperial branch is testable without a browser localStorage.
     Units: opts.units === 'imperial' ? {
@@ -137,7 +144,8 @@ function buildSandbox(opts) {
   };
   vm.createContext(sb);
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
-  return { sandbox: sb, deployCalls: deployCalls, panelCalls: panelCalls, storage: storage };
+  vm.runInContext(stripEsm(journalServiceSrc), sb);
+  return { sandbox: sb, deployCalls: deployCalls, panelCalls: panelCalls, panelProps: panelProps, storage: storage };
 }
 
 async function runTests() {
@@ -1983,9 +1991,75 @@ async function runTests() {
     const headSlice = html.slice(quickLogAt, journalGroupAt);
     t.assert(!/\d+\s*\/\s*\d+/.test(headSlice) && headSlice.indexOf('sections') === -1,
       'the card head states no completion figure of its own: ' + headSlice.slice(0, 120));
-    t.assert((html.match(/>1\/8</g) || []).length === 1,
+    // The fraction comes from the CANONICAL model now (window.JournalService
+    // is loaded into this sandbox): one moment logged = 1 of the 10 gated
+    // sections, NOT the old local mirror's fixed /8.
+    t.assert((html.match(/>1\/10</g) || []).length === 1,
       'the completion fraction is stated exactly once (the ring), got '
         + (html.match(/>\d+\/\d+</g) || []).length + ' occurrence(s)');
+  });
+
+  await tester.group('quick log: the completion ring is the way IN to the journal (jumps to the missing section)', (t) => {
+    // User request: the fraction is the ONLY place the completion figure
+    // appears — so it should be actionable: tapping it opens the journal AT the
+    // first section still missing (so a user who reads "1/10" lands on the
+    // section that would make it 2), never a button that opens nothing.
+    const journalState = JSON.stringify({
+      tripName: 'Sierra Loop',
+      activeDay: 'D0',
+      days: { D0: { moments: [{ icon: '📍', text: 'River crossing', time: '09:15' }] } },
+    });
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_journal': journalState,
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // The ring + the CTA are both looked up on the slot, so register both.
+    const fired = {};
+    const makeBtn = (key) => ({
+      addEventListener(type, fn) { if (type === 'click') fired[key] = fn; },
+    });
+    const slot = buildMockSlot();
+    slot._els['.atf-notes-host'] = { innerHTML: '' };
+    slot._els['#atf-ql-open-journal'] = makeBtn('cta');
+    slot._els['#atf-ql-ring'] = makeBtn('ring');
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+
+    t.assert(/<button type="button" class="atf-ql-ring atf-ql-ring--action" id="atf-ql-ring"/.test(html),
+      'the ring renders as a real button when a section is still missing');
+    t.assert(html.indexOf('aria-label="Open the journal"') !== -1,
+      'the ring button carries an accessible name (the visible fraction names nothing)');
+
+    t.assert(typeof fired.ring === 'function', 'the ring button is wired');
+    if (typeof fired.ring === 'function') {
+      fired.ring();
+      t.assert(sb.panelCalls.indexOf('journal') !== -1, 'the ring opens the journal panel');
+      const props = sb.panelProps[sb.panelProps.length - 1] || {};
+      // Moments is the only done section, so the first missing is Vibe (sec-2)
+      // — the canonical `sec-<num>` anchor, not a renumbered array index.
+      t.assert(props.jumpSec === 'sec-2',
+        'the ring opens the journal AT the first missing section, got ' + props.jumpSec);
+    }
+
+    // With no canonical service the ring must NOT become a button that opens an
+    // arbitrary place: no target, so it stays the readout it is.
+    delete sb.sandbox.window.JournalService;
+    const slot2 = buildMockSlot();
+    slot2._els['.atf-notes-host'] = { innerHTML: '' };
+    slot2._els['#atf-ql-open-journal'] = makeBtn('cta');
+    slot2._els['#atf-ql-ring'] = makeBtn('ring');
+    sb.sandbox.window.mountActiveTripFull(slot2, {});
+    const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('id="atf-ql-ring"') === -1,
+      'without the canonical model the ring stays a plain readout, never a button');
+    t.assert(html2.indexOf('atf-ql-ring--action') === -1,
+      'no action styling without a target');
+    t.assert(html2.indexOf('>—<') !== -1 && !/>0\/\d+</.test(html2),
+      'the pre-load fallback states no fabricated fraction (it reads —)');
   });
 
   await tester.group('live conditions card: sun chips + hourly trip-window strip + notes host on ACTIVE trips', (t) => {

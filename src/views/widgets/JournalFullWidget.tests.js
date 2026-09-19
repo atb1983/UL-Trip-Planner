@@ -1348,6 +1348,65 @@ async function runTests() {
       'and the pill renders its done mark');
   });
 
+  // User request: the Active Trip's completion ring opens the journal AT the
+  // section still missing ("6/9" should land on the section that makes it 7).
+  // The host hands the panel a section id and the panel reuses the pills' ONE
+  // jump — a host-supplied id becomes a CSS selector, so it is squeezed to the
+  // anchor shape every section actually uses.
+  await tester.group('mountJournalFull: props.jumpSec jumps to that section (one shared implementation)', (t) => {
+    const state = { version: 1, tripName: 'Jump Trip', activeDay: 'D0', days: { D0: { moments: [], links: [] } } };
+    const store = {};
+    store[JOURNAL_KEY] = JSON.stringify(state);
+
+    const scrolled = [];
+    const selects = [];
+    const target = {
+      classList: { _c: { collapsed: true }, contains(c) { return !!this._c[c]; }, remove(c) { delete this._c[c]; } },
+      querySelector() { return { setAttribute() {} }; },
+      scrollIntoView(opts) { scrolled.push(opts); },
+      style: {},
+    };
+
+    function mountWith(jumpSec) {
+      const sb = buildSandbox({ localStorage: store });
+      // The module calls these BARE (not via window), so they belong on the
+      // sandbox global. rAF fires inline so the deferred jump is deterministic.
+      sb.requestAnimationFrame = function (fn) { fn(); };
+      sb.setTimeout = setTimeout;
+      // The panel resolves a section against the DOCUMENT, so the sandbox's
+      // own document answers — and records every selector it was asked for.
+      sb.document.querySelector = function (sel) { selects.push(sel); return target; };
+      loadService(sb);
+      vm.runInContext(stripEsm(mjsSrc), sb);
+      const props = {};
+      if (jumpSec) props.jumpSec = jumpSec;
+      sb.window.mountJournalFull(buildMockSlot(), props);
+      return sb;
+    }
+
+    mountWith('sec-2');
+    t.assert(selects.indexOf('#sec-2') !== -1,
+      'the host section is resolved as its canonical anchor, got ' + JSON.stringify(selects));
+    t.assert(scrolled.length === 1 && scrolled[0] && scrolled[0].block === 'center',
+      'the section is scrolled into view (the pill behaviour, reused)');
+    t.assert(target.classList.contains('collapsed') === false,
+      'a collapsed section is expanded before it is shown');
+
+    // A host id is NOT trusted as a selector: anything outside the anchor shape
+    // is squeezed out before it reaches querySelector.
+    selects.length = 0;
+    mountWith('#sec-7 .evil');
+    t.assert(selects.length === 0 || selects.every(function (s) {
+      return s === '#sec-7evil';
+    }), 'a host id cannot smuggle selector syntax, got ' + JSON.stringify(selects));
+
+    // No props.jumpSec → no jump at all (a plain open, not a jump to nowhere).
+    selects.length = 0;
+    mountWith(null);
+    t.assert(selects.indexOf('#sec-2') === -1 && selects.indexOf('#sec-7') === -1,
+      'opening without a target never jumps');
+  });
+
   // User request (2026-09-18): "if no pitch or gear plugins enabled or used
   // during the trip do not export that info" + "we need to export the conditions
   // per each day" + the day's date on the PDF's day pill.
