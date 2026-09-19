@@ -20,7 +20,7 @@
 
 function _esc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // RT-3/RT-4: every distance label in this companion goes through the
@@ -992,8 +992,11 @@ function _atfSunsetMs(wData) {
 // window at a glance — neutral while daylight is plentiful, amber (warn)
 // under 2h, red (danger) under 45m, and the night chip once sunset passes.
 function _atfDaylightChipState(setMs) {
+  if (!isFinite(setMs)) {
+    return { text: '🌙 ' + _t('widget.activeTrip.conditions.dark', 'Dark'), cls: 'dark' };
+  }
   var min = Math.floor((setMs - Date.now()) / 60000);
-  if (!isFinite(setMs) || min <= 0) {
+  if (min <= 0) {
     return { text: '🌙 ' + _t('widget.activeTrip.conditions.dark', 'Dark'), cls: 'dark' };
   }
   var hh = Math.floor(min / 60);
@@ -1496,6 +1499,7 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
 // only then does deployment run. Falls back to a direct deploy when the AT
 // seams are absent (non-AT contexts / early boot).
 function _atfDeployOrReview() {
+  var _seamsOk = true;
   try {
     if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function' && window.atHazardsNeedAcknowledgement()) {
       if (typeof window.atReviewHazards === 'function') { window.atReviewHazards(); return; }
@@ -1503,8 +1507,26 @@ function _atfDeployOrReview() {
     if (typeof window !== 'undefined' && typeof window.atWeatherStepSatisfied === 'function' && !window.atWeatherStepSatisfied()) {
       if (typeof window.globalConfirmWeather === 'function') { window.globalConfirmWeather(); return; }
     }
-  } catch (_) { /* seams unavailable — deploy directly */ }
-  if (typeof window !== 'undefined' && typeof window.globalDeployMission === 'function') window.globalDeployMission();
+  } catch (_) {
+    // A thrown exception from a prerequisite check is a bug, not "seam unavailable".
+    // Log it and block deploy so a broken hazard check can't silently let a trip deploy.
+    _seamsOk = false;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast('⚠️ Deploy prerequisites unavailable — try again.', 'error');
+      }
+    } catch (_) {}
+    return;
+  }
+  if (typeof window !== 'undefined' && typeof window.globalDeployMission === 'function') {
+    window.globalDeployMission();
+  } else {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast('⚠️ Deploy unavailable — try again.', 'error');
+      }
+    } catch (_) {}
+  }
 }
 
 // Compact Focus-card conditions strip (2026-09 audit pass): one glanceable
@@ -1945,11 +1967,7 @@ function mountActiveTripFull(slotEl, props) {
   if (draft && draft.destination && !draft.name && !draft.title) {
     _wpRole = 'destination';
     _wpRoleIco = '🏁';
-  } else if (_tripNameIsCoords) {
-    _wpRole = 'start';
-    _wpRoleIco = '🅰️';
   } else if (draft && draft.name) {
-    // Named trip — could be the destination name; check if destination differs
     _wpRole = 'trip';
     _wpRoleIco = '🚀';
   }
@@ -3004,10 +3022,47 @@ function mountActiveTripFull(slotEl, props) {
             window.globalShowToast('✅ Checked in: ' + (wp ? wp.name : 'Waypoint ' + (wpIdx + 1)), 'success');
           }
         } catch (_) {}
-        // Re-mount to reflect updated progress
-        if (typeof mountActiveTripFull === 'function') {
-          mountActiveTripFull(slotEl, props);
-        }
+        // In-place update: refresh progress bar + next waypoint without full re-mount
+        try {
+          var _freshCheckins = window.WaypointCheckins ? window.WaypointCheckins.loadCheckins(window.localStorage, _routeKey) : [];
+          var _newChecked = {};
+          for (var _ci2 = 0; _ci2 < _freshCheckins.length; _ci2++) {
+            if (_freshCheckins[_ci2] && _freshCheckins[_ci2].wpId) _newChecked[_freshCheckins[_ci2].wpId] = true;
+          }
+          var _newCount = Object.keys(_newChecked).length;
+          var _newPct = _totalWps > 0 ? Math.round((_newCount / _totalWps) * 100) : 0;
+          // Update progress bar
+          var _pFill = slotEl.querySelector('#atf-status-bar-fill');
+          if (_pFill && _pFill.style) _pFill.style.width = _newPct + '%';
+          var _pBar = slotEl.querySelector('#atf-status-bar');
+          if (_pBar) _pBar.setAttribute('aria-valuenow', _newPct);
+          var _pLbl = slotEl.querySelector('#atf-status-bar-lbl');
+          if (_pLbl) _pLbl.textContent = _newPct + '% elapsed';
+          // Update next waypoint row
+          var _nextIdx = -1;
+          for (var _nwi = 0; _nwi < _totalWps; _nwi++) {
+            var _nwId = (_routeKey ? _routeKey + '-' : '') + _nwi;
+            if (!_newChecked[_nwId] && !_newChecked['wp-' + _nwi]) { _nextIdx = _nwi; break; }
+          }
+          if (_nextIdx === -1 && _totalWps > 0) _nextIdx = _totalWps - 1;
+          var _nextNameEl = slotEl.querySelector('#atf-status-next-name');
+          if (_nextNameEl && routeWps[_nextIdx]) _nextNameEl.textContent = routeWps[_nextIdx].name;
+          var _subEl = slotEl.querySelector('#atf-status-sub');
+          if (_subEl && _nextIdx >= 0 && routeWps[_nextIdx]) {
+            _subEl.textContent = 'Next: ' + routeWps[_nextIdx].name;
+          }
+          // Check in button: update to next waypoint or hide if all checked
+          var _checkinBtn = slotEl.querySelector('#atf-route-checkin');
+          if (_checkinBtn) {
+            if (_nextIdx >= 0 && routeWps[_nextIdx]) {
+              _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx);
+              _checkinBtn.textContent = '✅ Check in: ' + routeWps[_nextIdx].name;
+            } else {
+              _checkinBtn.textContent = '✅ Route complete';
+              _checkinBtn.disabled = true;
+            }
+          }
+        } catch (_) {}
       });
     }
   }
@@ -3052,10 +3107,26 @@ function mountActiveTripFull(slotEl, props) {
       // Dispatch event so the companion updates
       try { window.dispatchEvent(new CustomEvent('journal:saved', { detail: { day: dayKey, data: dd } })); } catch (_) {}
       qlInput.value = '';
-      // Re-mount the widget to reflect the new moment in the list
-      if (typeof mountActiveTripFull === 'function') {
-        mountActiveTripFull(slotEl, props);
-      }
+      // In-place update: add the new moment to the list without full re-mount
+      try {
+        var momentsEl = slotEl.querySelector('#atf-ql-moments');
+        if (momentsEl) {
+          // Remove "No moments yet" empty state if present
+          var emptyEl = momentsEl.querySelector('.atf-ql-empty');
+          if (emptyEl) emptyEl.remove();
+          // Add the new moment row
+          var momentDiv = document.createElement('div');
+          momentDiv.className = 'atf-ql-moment';
+          momentDiv.textContent = timeStr + ' ' + text;
+          momentsEl.appendChild(momentDiv);
+          // Update the group label count
+          var gLabel = slotEl.querySelector('.atf-ql-glabel');
+          if (gLabel) {
+            var count = momentsEl.querySelectorAll('.atf-ql-moment').length;
+            gLabel.textContent = 'Moments (' + count + ')';
+          }
+        }
+      } catch (_) {}
     }
 
     if (qlAddBtn && qlAddBtn.addEventListener) {
@@ -3159,10 +3230,10 @@ function mountActiveTripFull(slotEl, props) {
     if (progFill) progFill.style.width = pct + '%';
     if (pillarGearVal) pillarGearVal.textContent = pct + '% Pkd';
 
-    if (gTot) gTot.textContent = (totalG / 1000).toFixed(2) + ' kg';
-    if (gBase) gBase.textContent = (baseG / 1000).toFixed(2) + ' kg';
-    if (gWorn) gWorn.textContent = (wornG / 1000).toFixed(2) + ' kg';
-    if (gCons) gCons.textContent = (consG / 1000).toFixed(2) + ' kg';
+    if (gTot) gTot.textContent = _fmtWt(totalG);
+    if (gBase) gBase.textContent = _fmtWt(baseG);
+    if (gWorn) gWorn.textContent = _fmtWt(wornG);
+    if (gCons) gCons.textContent = _fmtWt(consG);
   }
 
   function setRowChecked(row, checked, persist) {
@@ -3538,7 +3609,7 @@ function mountActiveTripFull(slotEl, props) {
         try {
           var dlChip = slotEl.querySelector ? slotEl.querySelector('#atf-daylight-chip') : null;
           if (dlChip) {
-            var setMs = _atfSunsetMs(wData);
+            var setMs = _atfSunsetMs(_getWeather());
             if (setMs != null) {
               var dlSt = _atfDaylightChipState(setMs);
               dlChip.className = 'atf-sun-chip atf-daylight-chip' + (dlSt.cls ? ' ' + dlSt.cls : '');
