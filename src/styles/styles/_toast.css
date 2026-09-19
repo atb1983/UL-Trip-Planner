@@ -172,6 +172,14 @@
   color: #fbbf24;
 }
 
+/* Sticky toast — no auto-dismiss; user closes manually. */
+.toast-notification.toast-sticky .toast-close {
+  display: flex;
+}
+.toast-notification.toast-sticky {
+  border-bottom: 2px solid var(--accent, #06b6d4);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast-notification {
     transition: opacity 0.15s ease;

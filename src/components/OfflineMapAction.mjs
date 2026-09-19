@@ -610,9 +610,15 @@
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
       paint('warming');
-      // Say what is being fetched — the same cost the action showed before the
-      // click, so the toast and the control agree.
-      toast(t('panel.savedRoutes.caching', 'Caching…') + (estimate ? ' · ' + estimate.short : ''), 'info');
+      // Persistent bottom toast — survives panel close because the warm
+      // itself runs in-page (Cache Storage + fetch), independent of any
+      // panel. duration: 0 = sticky; dismissed manually on completion.
+      var stickyMsg = t('panel.savedRoutes.caching', 'Caching…') + (estimate ? ' · ' + estimate.short : '');
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(stickyMsg, 'info', 0);
+        }
+      } catch (_) { /* toast is best-effort */ }
       var usedOpts = cacheOpts(api, tg);
       diag('download start', { target: targetLabel(tg), opts: usedOpts,
         estimate: estimate ? estimate.short : null, storedBefore: stored() });
@@ -622,6 +628,9 @@
       function failedHard() {
         diag('download failed hard — the seam threw, its promise rejected, or it called onError');
         retryReason = t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection');
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalDismissToast === 'function') window.globalDismissToast();
+        } catch (_) {}
         toast(retryReason, 'error');
         retryPending = true;
         settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
@@ -638,16 +647,28 @@
             if (phase === 'verifying') {
               if (!verifying) {
                 verifying = true;
-                toast(t('panel.savedRoutes.verifying', 'Verifying…'), 'info');
+                try {
+                  if (typeof window !== 'undefined' && typeof window.globalUpdateToast === 'function') {
+                    window.globalUpdateToast(t('panel.savedRoutes.verifying', 'Verifying…'), 'info');
+                  }
+                } catch (_) {}
+                paint('warming', t('panel.savedRoutes.verifying', 'Verifying…'));
               }
-              paint('warming', t('panel.savedRoutes.verifying', 'Verifying…'));
             } else {
+              try {
+                if (typeof window !== 'undefined' && typeof window.globalUpdateToast === 'function') {
+                  window.globalUpdateToast(t('panel.savedRoutes.caching', 'Caching…') + ' ' + done + '/' + total, 'info');
+                }
+              } catch (_) {}
               paint('warming', done + '/' + total);
             }
           },
           onComplete: function (loaded, failed, result) {
             var ok = report(loaded, failed, result);
             if (!ok) retryPending = true;
+            try {
+              if (typeof window !== 'undefined' && typeof window.globalDismissToast === 'function') window.globalDismissToast();
+            } catch (_) {}
             settle({ kind: 'download', ok: ok, result: result, opts: usedOpts });
           },
           onError: function () { failedHard(); }

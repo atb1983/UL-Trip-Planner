@@ -66,6 +66,7 @@ function createMockElement(tag) {
     style: {},
     className: '',
     _innerHTML: '',
+    _allTabs: undefined,
     classList: {
       add(c) { classes.add(c); },
       remove(c) { classes.delete(c); },
@@ -77,7 +78,7 @@ function createMockElement(tag) {
       }
     },
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); },
+    set innerHTML(v) { this._innerHTML = String(v); this._allTabs = undefined; },
     get textContent() { return this._textContent !== undefined ? this._textContent : this._innerHTML.replace(/<[^>]+>/g, ''); },
     set textContent(v) { this._textContent = String(v); },
     setAttribute(k, v) { attrs[k] = String(v); },
@@ -93,12 +94,13 @@ function createMockElement(tag) {
     querySelector(selector) {
       if (selector === '#wr-report-flow-btn') return this._reportBtn || (this._reportBtn = createMockElement('button'));
       if (selector === '.wr-body') return this._body || (this._body = createMockElement('div'));
-      if (selector === '[data-wr-cat="shelter"]') return this._allTabs ? this._allTabs[2] : null;
-      if (selector === '[data-wr-cat="food"]') return this._allTabs ? this._allTabs[3] : null;
-      if (selector === '[data-wr-cat="landmark"]') return this._allTabs ? this._allTabs[0] : null;
-      if (selector === '[data-wr-cat="summit"]') return this._allTabs ? this._allTabs[4] : null;
-      if (selector === '[data-wr-cat="trailhead"]') return this._allTabs ? this._allTabs[5] : null;
-      if (selector === '[data-wr-cat="hazard"]') return this._allTabs ? this._allTabs[6] : null;
+      if (selector.startsWith('[data-wr-cat="')) {
+        var catId = selector.match(/data-wr-cat="([^"]+)"/)?.[1];
+        if (catId && this._allTabs) {
+          return this._allTabs.find(function(t) { return t.getAttribute('data-wr-cat') === catId; }) || null;
+        }
+        return null;
+      }
       if (selector === '#wr-add-name') return this._addName || (this._addName = _mockInput(''));
       if (selector === '#wr-add-note') return this._addNote || (this._addNote = _mockInput(''));
       if (selector === '#wr-add-source-toggle') return this._addToggle || (this._addToggle = createMockElement('button'));
@@ -108,13 +110,19 @@ function createMockElement(tag) {
       return null;
     },
     querySelectorAll(selector) {
-      if (selector === '[data-wr-cat]' && this._allTabs) return this._allTabs;
-      if (this._allTabs === undefined && selector === '[data-wr-cat]') {
-        this._allTabs = ['landmark', 'water', 'shelter', 'food', 'summit', 'trailhead', 'hazard'].map(function (id) {
-          const b = createMockElement('button');
-          b.setAttribute('data-wr-cat', id);
-          return b;
-        });
+      if (selector === '[data-wr-cat]') {
+        if (this._allTabs === undefined) {
+          this._allTabs = [];
+          if (this._innerHTML) {
+            var re = /data-wr-cat="([^"]+)"/g;
+            var m;
+            while ((m = re.exec(this._innerHTML)) !== null) {
+              var b = createMockElement('button');
+              b.setAttribute('data-wr-cat', m[1]);
+              this._allTabs.push(b);
+            }
+          }
+        }
         return this._allTabs;
       }
       if (selector === '[data-wr-intake-add]') {
@@ -243,9 +251,18 @@ const tester = new SimpleTester();
   });
 
   await tester.group('4. PR-TF.4 resource category tabs', (t) => {
+    // Dynamic tabs: only categories that have POIs are rendered.
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
-    sandbox.mountNearbyTrailsWidget(slot);
+    sandbox.mountNearbyTrailsWidget(slot, {
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+        { lat: 40.02, lon: -3.02, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
+        { lat: 40.03, lon: -3.03, name: 'Ridge Hut', type: 'waypt', pointType: 'shelter' },
+        { lat: 40.04, lon: -3.04, name: 'General Store', type: 'waypt', pointType: 'food' },
+        { lat: 40.05, lon: -3.05, name: 'Old Tower', type: 'waypt', pointType: 'landmark' }
+      ]
+    });
 
     t.assert(slot.innerHTML.includes('wr-tab'), 'Renders category tab bar');
     // Legacy-leak neutralization (AGENTS.md §5.2): the unscoped global
@@ -254,24 +271,23 @@ const tester = new SimpleTester();
     // self-neutralize with margin/width/height resets.
     t.assert(/\.wr-tab\{margin:0;width:auto;height:auto;padding:5px 9px/.test(mjsSrc),
       '.wr-tab neutralizes the legacy button margin/width leak (no downward push, no full-width stretch)');
-    t.assert(slot.innerHTML.includes('data-wr-cat="water"'), 'Water tab present');
-    t.assert(slot.innerHTML.includes('data-wr-cat="shelter"'), 'Shelter tab present');
-    t.assert(slot.innerHTML.includes('data-wr-cat="food"'), 'Food tab present');
-    t.assert(slot.innerHTML.includes('data-wr-cat="landmark"'), 'Landmark tab present');
-    // Water is the default active category; with no typed waypoints it
-    // shows the honest empty state.
-    t.assert(slot.innerHTML.includes('No water waypoints on this route yet'),
-      'Water tab shows the honest empty state on default');
+    t.assert(slot.innerHTML.includes('data-wr-cat="water"'), 'Water tab present (has POIs)');
+    t.assert(slot.innerHTML.includes('data-wr-cat="shelter"'), 'Shelter tab present (has POIs)');
+    t.assert(slot.innerHTML.includes('data-wr-cat="food"'), 'Food tab present (has POIs)');
+    t.assert(slot.innerHTML.includes('data-wr-cat="landmark"'), 'Landmark tab present (has POIs)');
+    // Categories with no POIs are hidden.
+    t.assert(!slot.innerHTML.includes('data-wr-cat="summit"'), 'Summit tab hidden (no POIs)');
+    t.assert(!slot.innerHTML.includes('data-wr-cat="trailhead"'), 'Trailhead tab hidden (no POIs)');
+    t.assert(!slot.innerHTML.includes('data-wr-cat="hazard"'), 'Hazard tab hidden (no POIs)');
 
-    // Clicking the Shelter tab swaps the rendered list (the handler
-    // re-renders the .wr-body element in place) to its own empty state.
+    // Clicking the Shelter tab shows the shelter waypoint.
     const shelterTab = slot.querySelector('[data-wr-cat="shelter"]');
     t.assert(shelterTab != null, 'Found shelter tab');
     shelterTab.trigger('click');
     const body = slot.querySelector('.wr-body');
-    t.assert(body.innerHTML.includes('No shelter waypoints on this route yet'),
-      'Shelter tab shows its own empty state after switching');
-    t.assert(/data-wr-cat="shelter"/.test(body.innerHTML) || body.innerHTML.includes('wr-tab'),
+    t.assert(body && body.innerHTML.includes('Ridge Hut'),
+      'Shelter tab shows shelter waypoint after switching');
+    t.assert(body && (/data-wr-cat="shelter"/.test(body.innerHTML) || body.innerHTML.includes('wr-tab')),
       'Re-rendered body carries the tab bar' );
   });
 

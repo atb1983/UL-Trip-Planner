@@ -877,7 +877,8 @@ const tester = new SimpleTester();
       'a 01:30 finish stays a sub-day quick trip');
 
     // No weather data at all → the trip-range fallback must not synthesise the
-    // demo quick day either.
+    // demo quick day either. An overnight plan spans 2 calendar days, so both
+    // days are present (user report: Sep 19 → Sep 20 showed only one day).
     const { ctx: ctxNoData } = runSandbox({
       localStorage: {
         getItem: (k) => k === 'td_shell_designer_draft'
@@ -886,8 +887,13 @@ const tester = new SimpleTester();
       }
     });
     const resNoData = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxNoData));
+    var noDataKeys = Object.keys(resNoData);
+    t.assert(noDataKeys.length === 2 && noDataKeys[0] === '1' && noDataKeys[1] === '2',
+      'no-weather overnight roster has 2 days (got keys: ' + noDataKeys.join(',') + ')');
     t.assert(resNoData['1'] && resNoData['1'].quickTrip !== true,
-      'the no-weather overnight roster is not a quick day either');
+      'the no-weather overnight day 1 is not a quick day');
+    t.assert(resNoData['2'] && resNoData['2'].quickTrip !== true,
+      'the no-weather overnight day 2 is not a quick day either');
   });
 
   // User request: the timeline range must follow the TRIP, not today — a

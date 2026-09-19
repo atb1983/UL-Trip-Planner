@@ -752,7 +752,11 @@
       + '</div>'
       + _statsStripHtml(stats, modeHtml, data)
       + startOnlyHtml
-      + _hereRowHtml(data, stats, state)
+      // In start-only mode the trip begins where the user already is, so
+      // the "You are here / Check in" row would duplicate the start location
+      // and offer a meaningless check-in. The start-only block above is the
+      // right place to read that location.
+      + (opts.startOnly ? '' : _hereRowHtml(data, stats, state))
       + '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>'
       + '</div>';
     return { body: body, name: name, stats: stats };

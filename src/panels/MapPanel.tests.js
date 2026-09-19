@@ -7237,10 +7237,11 @@ async function runTests() {
   t.assert(activityPill.indexOf('\u25be') === -1 && activityPill.indexOf('aria-haspopup') === -1,
     '...and it drops the ▾ arrow + aria-haspopup that promised a menu it never had');
 
-  // The ⋮ menu keeps the reader actions and drops the DEV tooling.
-  t.assert(viewerHtml.indexOf('data-action="plan-trip"') !== -1
-    && viewerHtml.indexOf('panel.map.planTripFromRoute') !== -1,
-    'the ⋮ menu hands the viewed route to the trip designer (Plan a trip)');
+  // The ⋮ menu keeps the reader actions and drops the DEV tooling and the
+  // plan-trip handoff (map view is view-only).
+  t.assert(viewerHtml.indexOf('data-action="plan-trip"') === -1
+    && viewerHtml.indexOf('panel.map.planTripFromRoute') === -1,
+    'the ⋮ menu does not offer Plan a trip in map view');
   t.assert(viewerHtml.indexOf('data-action="gps-trail"') === -1
     && viewerHtml.indexOf('data-action="gps-trail-clear"') === -1,
     '...while the DEV GPS-trail tooling stays out of a viewer\u2019s menu');
