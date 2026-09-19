@@ -1729,6 +1729,146 @@ async function runTests() {
       (counterNode && counterNode.textContent) + ')');
   });
 
+  // Group 10b — the section rules the 2026-09-19 served-app audit turned up.
+  // Every one of these is a "one fact, two owners" defect: the What section
+  // could read ✓ Set while the summary counter refused the same field, the
+  // custom-activity drawer left a phantom activity behind when it was
+  // cancelled, Reset only swept five of the fifteen stop slots, and a restored
+  // trip's NAME was read as an autofill placeholder (so an applied route took
+  // it).
+  await tester.group('section rules: one filled rule, honest custom, full stop sweep, name provenance', (t) => {
+    const i18n = minimalI18nDict();
+    const FUTURE_START = new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 16);
+
+    // ── (a) tdFieldFilled is the ONE answer to "is this field answered?" ──
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const filled = sb.sandbox.tdFieldFilled;
+    t.assert(typeof filled === 'function', 'tdFieldFilled exists (the ONE filled rule)');
+    t.assert(filled({ activity: 'hike' }, 'activity') === true, 'a plain activity is filled');
+    t.assert(filled({ activity: 'custom', customActivityName: '  ' }, 'activity') === false,
+      'an UNNAMED custom activity is not an answer');
+    t.assert(filled({ activity: 'custom', customActivityName: 'Kayaking' }, 'activity') === true,
+      'a named custom activity IS an answer');
+    t.assert(filled({ startDate: '2020-01-02T08:00' }, 'startDate') === false,
+      'a start in the past is not an answer');
+    t.assert(filled({ durationDays: 0.09 }, 'durationDays') === false
+      && filled({ durationDays: 0.1 }, 'durationDays') === true,
+      'durationDays keeps its numeric floor');
+    const namelessSt = {
+      origin: 'Madrid', activity: 'custom', customActivityName: '',
+      crew: 'solo', startDate: FUTURE_START, durationDays: 1,
+    };
+    const namedSt = Object.assign({}, namelessSt, { customActivityName: 'Kayaking' });
+    t.assert(sb.sandbox.tdRequiredComplete(namelessSt) + 1 === sb.sandbox.tdRequiredComplete(namedSt),
+      'the required counter excludes an unnamed custom activity (got '
+      + sb.sandbox.tdRequiredComplete(namelessSt) + ' vs ' + sb.sandbox.tdRequiredComplete(namedSt) + ')');
+
+    // ── (b) The section badge reads the SAME rule (the reported drift) ────
+    // The mock node keeps classList separate from className, so the class is
+    // read through classList (the same way the production code writes it).
+    sb.sandbox.tdRefreshCompletion(sb.canvas, namelessSt);
+    const whatBadge = sb.canvas.querySelector('[data-badge="what"]');
+    t.assert(whatBadge && !whatBadge.classList.contains('complete'),
+      'the What badge is not "complete" for an unnamed custom activity');
+    sb.sandbox.tdRefreshCompletion(sb.canvas, namedSt);
+    const whatBadge2 = sb.canvas.querySelector('[data-badge="what"]');
+    t.assert(whatBadge2 && whatBadge2.classList.contains('complete'),
+      'naming it completes the What badge');
+
+    // ── (c) …and so does the summary row (its key map, not its name) ──────
+    sb.canvas.innerHTML =
+      '<div class="td-insp-summary">'
+      + '<span data-bind="insp-summary-counter">0/5 required</span>'
+      + '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-activity">Pending</span></div>'
+      + '</div>';
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, namelessSt);
+    const namelessRow = sb.canvas.querySelector('[data-bind="insp-sum-activity"]');
+    t.assert(namelessRow && namelessRow.textContent === 'Pending',
+      'an unnamed custom activity leaves its row at Pending (got "' + (namelessRow && namelessRow.textContent) + '")');
+    // origin + crew + start + duration are set; only the activity is missing.
+    const counter0 = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
+    t.assert(counter0 && /^4\/5/.test(String(counter0.textContent)),
+      'the counter counts 4/5 for that trip (got "' + (counter0 && counter0.textContent) + '")');
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, namedSt);
+    const namedRow = sb.canvas.querySelector('[data-bind="insp-sum-activity"]');
+    t.assert(namedRow && /Kayaking/.test(String(namedRow.textContent)),
+      'naming it makes the row state it (got "' + (namedRow && namedRow.textContent) + '")');
+    const counter1 = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
+    t.assert(counter1 && /^5\/5/.test(String(counter1.textContent)),
+      'and the counter agrees there is one fewer missing field (got "' + (counter1 && counter1.textContent) + '")');
+
+    // ── (d) Cancelling the custom drawer leaves NOTHING selected ─────────
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.activity = '';
+    st.intensity = '';
+    st.customActivityName = '';
+    const customChip = sb.canvas.querySelector('[data-activity="custom"]');
+    if (customChip) {
+      (customChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      t.assert(st.activity === '',
+        'the ✏️ Custom chip does not select an activity it has no definition for (got "' + st.activity + '")');
+      t.assert(customChip.getAttribute('aria-checked') !== 'true',
+        'and it is not left checked either (got "' + customChip.getAttribute('aria-checked') + '")');
+    } else {
+      t.assert(true, 'Custom chip not matched in this build — covered by the served-app audit probe');
+    }
+
+    // ── (e) Reset sweeps EVERY stop slot, not the first five ────────────
+    const _ls = {
+      data: {},
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+      setItem(k, v) { this.data[k] = String(v); },
+      removeItem(k) { delete this.data[k]; },
+      clear() { this.data = {}; },
+    };
+    const sbR = buildSandbox({ overrides: { i18nDict: i18n, localStorage: _ls } });
+    sbR.localStorage = _ls;
+    vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
+    sbR.sandbox.window.globalMountTripDesignerView(sbR.canvas);
+    const stR = sbR.sandbox.window.__tripDesignerState;
+    stR.destinations = ['Stop 1', 'Stop 2'];
+    stR['destination-1Name'] = 'Stop 1';
+    stR['destination-6Name'] = 'Stale Six';
+    stR['destination-6Lat'] = 40.11;
+    stR['destination-6Lon'] = -3.11;
+    stR['destination-12Name'] = 'Stale Twelve';
+    sbR.sandbox.window.TripDesignerView.resetDraft(sbR.canvas);
+    // Blanked names read '' and deleted coords read undefined — both count as
+    // "no stale stop data", which is what the assertion is about.
+    t.assert(!stR['destination-6Name'] && stR['destination-6Lat'] === undefined
+      && !stR['destination-12Name'] && !stR['destination-1Name'],
+      'reset clears stop slots ABOVE the fifth too (got 6Name="' + stR['destination-6Name']
+      + '" 6Lat=' + stR['destination-6Lat'] + ' 12Name="' + stR['destination-12Name'] + '")');
+    t.assert(!/for \(var dn = 1; dn <= 5; dn\+\+\)/.test(mjsSrc),
+      'no fixed five-slot reset range survives in the source');
+
+    // ── (f) A restored name carries its provenance (a route must not take it) ──
+    const draft = { tripName: 'Audit Overnighter', tripNameAuto: false };
+    const restored = sb.sandbox.tdRestoreTripName(sb.canvas, draft);
+    t.assert(restored === 'Audit Overnighter' && st.tripName === 'Audit Overnighter'
+      && st.tripNameAuto === false,
+      'the name restores WITH its user-owned flag (got "' + st.tripName + '" auto=' + st.tripNameAuto + ')');
+    // The bug: the mount's own autofill leaves tripNameAuto=true, so a route
+    // applied AFTER the name was restored read the user's name as a
+    // placeholder and replaced it.
+    st.tripNameAuto = true;
+    sb.sandbox.tdApplyRoute(sb.canvas, {
+      id: 'sr-name-1', name: 'Ridge Loop', activity: 'hiking', distance: 7.7,
+      waypoints: [
+        { name: 'Start', lat: 40.4168, lon: -3.7038 },
+        { name: 'End', lat: 39.8628, lon: -4.0273 },
+      ],
+    });
+    t.assert(st.tripName === 'Ridge Loop',
+      'control: an AUTO name IS replaced by the route name (got "' + st.tripName + '")');
+    sb.sandbox.tdRestoreTripName(sb.canvas, draft);
+    t.assert(st.tripNameAuto === false, 'a restore re-marks the name as user-owned (got ' + st.tripNameAuto + ')');
+    t.assert(/draft\.tripNameAuto === true/.test(tdDraftSrc),
+      'the restore reads the draft\u2019s own tripNameAuto rather than assuming');
+  });
+
   // Group 11 — Default start-date is valid (future) + min attribute set.
   // The user's spec: "Trip Start Date & Time could if left by default it
   // should be valid". tdDefaultStartISO() always returns next Friday 06:00

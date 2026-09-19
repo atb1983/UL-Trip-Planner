@@ -51,25 +51,36 @@ globalThis.tdScrollToMissingSection = function tdScrollToMissingSection(first) {
   }, 1300);
 };;
 
+/**
+ * "Is this trip field ANSWERED?" — the ONE rule, for every surface that
+ * states it (section badges, the status strip, the Trip Summary rows and the
+ * required-field counter). Reading it as `!!state[field]` in one place and as
+ * the graded rule in another is how a section badge claimed `✓ Set` while the
+ * counter below it still read `4/5 required`: an unnamed CUSTOM activity is
+ * not an answer (the Active Trip briefing would show the generic "Custom
+ * activity" label instead of the user's own name — graceful but lossy), and a
+ * start date in the PAST is not one either (the Create CTA stays disabled
+ * until the user picks a future start, and the save-time guard is defense in
+ * depth). `durationDays` keeps its numeric floor for the same reason: the
+ * designer defaults it to a fraction, so a truthy check would call a trip with
+ * no real duration complete.
+ */
+globalThis.tdFieldFilled = function tdFieldFilled(state, field) {
+  if (!state || !field) return false;
+  var v = state[field];
+  if (field === 'durationDays') return typeof v === 'number' && v >= DURATION_MIN;
+  if (field === 'startDate') return !!v && !tdWhenStartIsPast(state);
+  if (field === 'activity' && v === 'custom') {
+    return !!(state.customActivityName || '').trim();
+  }
+  return !!v;
+};
+
 globalThis.tdRequiredComplete = function tdRequiredComplete(state) {
   if (!state) return 0;
   let n = 0;
   for (const f of tdGetActiveRequiredFields()) {
-    const v = state[f];
-    let filled = f === 'durationDays' ? (typeof v === 'number' && v >= DURATION_MIN) : (!!v);
-    // Custom activity MUST have a non-empty name (else the active-trip
-    // briefing renders the generic "Custom activity" label instead of
-    // the user's typed name — graceful but lossy).
-    if (f === 'activity' && state.activity === 'custom' && !(state.customActivityName || '').trim()) {
-      filled = false;
-    }
-    // A start in the past is NOT a filled mandatory field: the Create/
-    // Update CTA stays disabled until the user picks a future start (the
-    // save-time guard remains as defense in depth).
-    if (f === 'startDate' && tdWhenStartIsPast(state)) {
-      filled = false;
-    }
-    if (filled) n++;
+    if (tdFieldFilled(state, f)) n++;
   }
   return n;
 };;
