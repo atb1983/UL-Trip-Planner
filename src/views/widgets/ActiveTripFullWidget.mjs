@@ -839,6 +839,28 @@ function _atfForecastStartDay(days, draft) {
   }
 }
 
+// Overnight plan detection (partial-boot fallback — same shape rule the
+// WeatherTimelineWidget uses). An overnight plan stores a fractional
+// durationDays (< 1) and crosses midnight, ending in the early morning.
+function _isOvernightPlan(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  if (draft.durationSource === 'overnight'
+      || draft.tripType === 'overnight'
+      || draft.duration === 'overnight'
+      || draft.isOvernight || draft.stayOvernight) {
+    return true;
+  }
+  var days = draft.durationDays;
+  if (typeof days !== 'number' || !isFinite(days) || days <= 0 || days >= 1) return false;
+  if (!draft.startDate) return false;
+  var start = new Date(draft.startDate);
+  if (isNaN(start.getTime())) return false;
+  var end = new Date(start.getTime() + Math.round(days * 1440) * 60000);
+  var sameDay = end.getFullYear() === start.getFullYear()
+    && end.getMonth() === start.getMonth() && end.getDate() === start.getDate();
+  return !sameDay && end.getHours() >= 4 && end.getHours() < 12;
+}
+
 // Forecast days INSIDE the trip window, in order (calendar-day window from
 // draft.startDate, mirroring atTripWindowDays in ActiveTripView). Empty
 // when the draft has no usable start date or no days fall in-window.
@@ -849,6 +871,7 @@ function _atfTripWindowDays(days, draft) {
     var start = new Date(draft.startDate);
     if (isNaN(start.getTime())) return days;
     var duration = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+    if (_isOvernightPlan(draft)) duration = 2;
     var dayStart = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
     var endMs = dayStart + duration * 86400000;
     var out = [];
@@ -905,6 +928,7 @@ function _atfWeatherAdvisories() {
     for (var i = 0; i < list.length; i++) {
       var a = list[i];
       if (!a || (a.severity !== 'high' && a.severity !== 'med')) continue;
+      if (a.outsideTrip) continue;
       out.push(a);
     }
     return out;
@@ -1269,7 +1293,11 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
     }
     var tripDayCount = 1;
     if (draft && typeof draft.durationDays === 'number' && isFinite(draft.durationDays) && draft.durationDays > 0) {
-      tripDayCount = Math.max(1, Math.ceil(draft.durationDays));
+      if (_isOvernightPlan(draft)) {
+        tripDayCount = 2;
+      } else {
+        tripDayCount = Math.max(1, Math.ceil(draft.durationDays));
+      }
     }
     var coveredTripDays = tripDayIdx >= 0 ? Math.max(0, Math.min(tripDayCount, horizonDays - tripDayIdx)) : 0;
     var partialCoverage = tripDayIdx >= 0 && coveredTripDays < tripDayCount;
