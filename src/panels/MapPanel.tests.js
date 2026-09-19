@@ -926,10 +926,10 @@ async function runTests() {
   // own the route from the "open elsewhere" links, and it needs a rule — the
   // separator class was left behind when Export moved into this menu.
   // The window is generous on purpose: the menu gained a read-only-only entry
-  // (🧭 Plan a trip) with its rationale comment, which pushed the divider past
-  // the old 2400-char slice — the ORDER is what this pins, not the distance.
+  // (🧭 Plan a trip) and then a gate + rationale on Download map, each pushing
+  // the divider further out — the ORDER is what this pins, not the distance.
   const moreMenu = dlSrc.slice(dlSrc.indexOf('id="mp-more-popover"'),
-    dlSrc.indexOf('id="mp-more-popover"') + 3400);
+    dlSrc.indexOf('id="mp-more-popover"') + 4400);
   t.assert(/mp-popover-separator/.test(moreMenu)
     && moreMenu.indexOf('mp-popover-separator') < moreMenu.indexOf('data-action="google-maps"')
     && moreMenu.indexOf('mp-popover-separator') > moreMenu.indexOf('data-action="download-map"'),
@@ -966,17 +966,12 @@ async function runTests() {
   // F10: a download from the Map panel must record WHICH basemap it warmed, so
   // the Saved Routes badge check (which reads mapCacheTileId) agrees instead of
   // checking the 'osm' default and reporting a non-OSM download missing. Only
-  // a download that REALLY stored tiles records it.
-  // …and it records that hint on the route THIS mount is attached to, which in
-  // a read-only viewer is the route it merely DISPLAYS (`_attachedRouteId` =
-  // edit target || `_viewerRouteId`). Recording it for the edit target alone
-  // left a viewer-warmed area unrecorded: Saved Routes and the trip designer
-  // would then measure a window nobody had warmed, and the route read as not
-  // downloaded on the surface the user had just downloaded it from.
+  // a download that REALLY stored tiles records it — and it records it on the
+  // route this mount edits (`_attachedRouteId`), the one the other surfaces
+  // measure, so "downloaded here" and "cached there" are the same route.
   t.assert(/function _persistMapCacheHint\(usedOpts\)/.test(dlSrc)
     && /var id = _attachedRouteId\(\);/.test(dlSrc)
     && /SRP\.updateRouteCacheInfo\(id, \{/.test(dlSrc)
-    && /function _attachedRouteId\(\) \{[\s\S]{0,160}_editRouteId \|\| _viewerRouteId/.test(dlSrc)
     && /outcome\.kind === 'download' && outcome\.ok\) _persistMapCacheHint\(outcome\.opts\);/.test(dlSrc)
     // The window recorded is the one the warm USED (tileId/zoomMin/zoomMax off
     // the settled outcome), not the panel's live guesses: replaying a different
@@ -1001,12 +996,25 @@ async function runTests() {
     && (dlSrc.match(/function _routeRecordById\(id\)/g) || []).length === 1
     && (dlSrc.match(/_routeRecordById\(/g) || []).length === 3,
     'ONE saved-route lookup serves both the edit target and the viewer\u2019s route');
-  // The item is a ROUTE action, so it is offered wherever a route is shown —
-  // unlike Import / GPS trail, which are editing surfaces and stay withheld.
-  t.assert(!/_readOnlyMode \? '' : '[^']*data-action="download-map"/.test(dlSrc)
+  // Download map is an EDITING action too (user request) — the last of the
+  // writes to leave a reader's menu. It stores tiles AND records their window
+  // on the route's record, so it leaves with Import and the GPS-trail tooling;
+  // the record's own Download / "💾 Cached" control is Saved Routes' detail
+  // CTA, which is the surface that owns the saved route in the first place.
+  t.assert(/_readOnlyMode \? '' :\r?\n\s*'<div class="mp-popover-item" data-action="download-map"/.test(dlSrc)
     && /data-action="import-route"/.test(dlSrc)
     && /isDevUser && !_readOnlyMode/.test(dlSrc),
-    'the viewer keeps Download map while the editing entries stay withheld');
+    'the viewer is offered no Download map, Import or GPS-trail entry');
+  // A viewer never attaches the shared controller either: the item it binds to
+  // does not exist, so the refresh (an async SW-cache read) is skipped rather
+  // than run against nothing.
+  t.assert(/if \(!_readOnlyMode\) _refreshDownloadMapItem\(\);/.test(dlSrc),
+    'a viewer spends no cache read on a Download-map item it does not render');
+  // …and with the item editor-only, the record the flow belongs to is the EDIT
+  // target alone: there is no viewer half left to keep in step.
+  t.assert(/function _attachedRouteId\(\) \{\r?\n\s*return _editRouteId \|\| null;/.test(dlSrc)
+    && !/_editRouteId \|\| _viewerRouteId/.test(dlSrc),
+    'the offline-map flow belongs to the edited route only (a viewer has nothing to warm)');
   // F5: never fabricate per-waypoint elevation from the route summary — the
   // ramp was overwritten real profiles and fed the exports invented data.
   t.assert(!/wps\[w\.\]?\.elev = w \* stepElev/.test(dlSrc)
@@ -7240,10 +7248,15 @@ async function runTests() {
   // offered it (its confirm handler assigns _panelState.waypoints outright).
   t.assert(viewerHtml.indexOf('data-action="import-route"') === -1,
     'no Import item in a viewer (importing would overwrite the route it is showing)');
+  // Download map left the reader's menu too (user request): it is a WRITE
+  // (tiles stored + the route's tile hint recorded), and the saved route this
+  // viewer is reading has that control on the Saved Routes detail already.
+  t.assert(viewerHtml.indexOf('data-action="download-map"') === -1
+    && viewerHtml.indexOf('id="mp-more-dlmap"') === -1,
+    'no Download map item in a viewer (warming an area writes to the route record)');
   t.assert(viewerHtml.indexOf('data-action="export-route"') !== -1
-    && viewerHtml.indexOf('data-action="download-map"') !== -1
     && viewerHtml.indexOf('data-action="google-maps"') !== -1,
-    '...while Export, Download map and the open-elsewhere links stay');
+    '...while Export and the open-elsewhere links stay');
 
   // Nothing that WRITES to the route is rendered at all.
   t.assert(viewerHtml.indexOf('mp-add-poi-wrap') === -1

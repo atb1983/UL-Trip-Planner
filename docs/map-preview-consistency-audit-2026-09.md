@@ -62,11 +62,19 @@ A surface that shows a *thing* (a place, a route, a trip) hands off a **reader**
 | Trip Dialer on-trail Map actions | the same seam as the rail tab (§5.3) |
 | Saved Routes → New Route, Discovery/Favourites → Create route, the designer route ✎ | **editable** — these are drafting entries, not previews |
 
-The reader gets the *reading half* of the map: basemap picker, ⋮ (import withheld) export /
-download-for-offline / "Plan a trip", the **POIs list** (always — it is what the map is drawing),
-the **Stops list only when the mount carries a route** (§5.7), Details & Elevation. It gets no
-waypoint tools, no commit CTA, no drag handles, and it marks itself with an element (`· VIEW ONLY`),
-not a pseudo-element. `scripts/audit-map-overlay-ownership.mjs` and `MapPanel.tests.js` groups 38–39
+The reader gets the *reading half* of the map: basemap picker, ⋮ with export / "Plan a trip", the
+**POIs list** (always — it is what the map is drawing), the **Stops list only when the mount carries
+a route** (§5.7), Details & Elevation. It gets no waypoint tools, no commit CTA, no drag handles,
+and it marks itself with an element (`· VIEW ONLY`), not a pseudo-element.
+
+**What leaves the reader's ⋮ menu is a WRITE, not a feature.** Import was withheld first (its confirm
+handler assigns the panel's waypoint list outright). Download map followed (user request): warming an
+area stores tiles *and* records their window on the route's record (`_persistMapCacheHint`), so a
+reader's map neither offers it nor attaches the shared controller (`_attachedRouteId` is the edit
+target alone now). The saved route a reader is looking at still has its own Download / "💾 Cached"
+control on the Saved Routes detail — the surface that owns that record — and the trip designer's
+preview keeps the card's own action bar. Withholding it in the *markup* is the whole guard:
+`_wireMorePopover` / `OfflineMapAction` are null-safe, so a missing item is inert everywhere. `scripts/audit-map-overlay-ownership.mjs` and `MapPanel.tests.js` groups 38–39
 pin the split; 39b pins the sidebar.
 
 ---
