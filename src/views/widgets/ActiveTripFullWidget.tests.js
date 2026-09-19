@@ -736,8 +736,8 @@ async function runTests() {
     bareSb.sandbox.window.mountActiveTripFull(bareSlot, {});
     t.assert(bareSlot._innerHTML.indexOf('atf-status-chip') === -1,
       'bare pre-deploy: no endpoint fallback chip');
-    t.assert(bareSlot._innerHTML.indexOf('🏁') === -1,
-      'bare pre-deploy: no 🏁 pin anywhere in the status card');
+    t.assert(bareSlot._innerHTML.indexOf('atf-status-next') === -1,
+      'bare pre-deploy: no next-waypoint row in the status card');
 
     // Active: the sub names the NEXT waypoint (trip state), never the end.
     // Active: the sub states the phase (the 'Next: <waypoint>' half is pinned
@@ -1627,8 +1627,9 @@ async function runTests() {
       'Edit contact routes to the profile panel with section:emergency');
 
     // With CoordFormatter available (PR-TF.8) the dialog gains the raw-
-    // coordinates section: a "Get my coordinates" button, the DD/DMS/UTM/MGRS
-    // grid cells, the SOS protocol line, and an onOpen post-render hook.
+    // coordinates section: the DD/DMS/UTM/MGRS grid cells, the SOS protocol
+    // line, and an onOpen post-render hook that auto-fires geolocation
+    // (the "Get my coordinates" button was removed — coords populate on open).
     const dialogsC = [];
     const sbC = buildSandbox({
       storage: {
@@ -1648,7 +1649,8 @@ async function runTests() {
     sosBtnC.fire();
     const dC = dialogsC[0];
     t.assert(dC.type === 'danger' && dC.title.indexOf('Emergency SOS') !== -1, 'coords dialog keeps danger SOS title');
-    t.assert(dC.messageHtml.indexOf('atf-sos-locate') !== -1, 'coords section renders the Get my coordinates button');
+    t.assert(dC.messageHtml.indexOf('atf-sos-locate') === -1,
+      'coords section no longer renders the removed Get my coordinates button');
     t.assert(dC.messageHtml.indexOf('data-sos-dd') !== -1 && dC.messageHtml.indexOf('data-sos-mgrs') !== -1,
       'coords grid renders all four format cells');
     t.assert(dC.messageHtml.indexOf('atf-sos-protocol') !== -1, 'SOS protocol line rendered');
