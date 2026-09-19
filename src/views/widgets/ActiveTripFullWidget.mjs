@@ -2281,7 +2281,7 @@ function mountActiveTripFull(slotEl, props) {
       + '</button>'
     : '';
   var statusCardHtml =
-    '<div class="atf-card" data-atf-card="status" style="--atf-acc:#06b6d4;">' +
+    '<div class="atf-card" data-atf-card="status" style="--atf-acc:#10b981;">' +
       '<div class="atf-card-head">' +
         '<span class="atf-card-title"><span class="atf-chip">🧭</span> ' + _t('widget.activeTrip.status.title', 'Trip Status') + '</span>' +
         // Canonical ▾/▸ collapse toggle (same control + contract as the
@@ -2600,7 +2600,7 @@ function mountActiveTripFull(slotEl, props) {
           // data-atf-card names the card for its own harnesses/tests (the Trip
           // Status card does the same) — a `.atf-card` lookup alone can land on
           // a wrapper and read the wrong head.
-          (journalOn ? '<div class="atf-card" data-atf-card="quicklog" style="--atf-acc:#06b6d4; padding:12px 14px;">' +
+          (journalOn ? '<div class="atf-card" data-atf-card="quicklog" style="--atf-acc:#f59e0b; padding:12px 14px;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">📓</span> Quick Log</span>' +
             '</div>' +
