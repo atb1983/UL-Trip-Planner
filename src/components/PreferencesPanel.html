@@ -1507,6 +1507,21 @@
       wrapAttrs: 'data-open-inspector="color-tint" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
+      icon: '📶',
+      title: '<span data-i18n="preferences.offlineSupport">Offline Support</span>',
+      desc: '<span data-i18n="preferences.offlineSupport.desc">Allow the app to cache maps, forecasts and data for use without a connection.</span>',
+      control: (function () {
+        var allowed = true;
+        try {
+          if (typeof window !== 'undefined' && window.NetworkMonitor && typeof window.NetworkMonitor.getMode === 'function') {
+            var mode = window.NetworkMonitor.getMode();
+            if (mode.allowOfflineSupport === false) allowed = false;
+          }
+        } catch (_) {}
+        return '<button type="button" role="switch" data-pref-key="allowOfflineSupport" aria-checked="' + (allowed ? 'true' : 'false') + '" class="pref-switch"></button>';
+      })(),
+    })}
+          ${renderPrefTile({
       icon: '📌',
       title: '<span data-i18n="preferences.sidebar.title">Sidebar</span>',
       desc: '<span data-i18n="preferences.sidebar.desc">Control the left sidebar: visibility, auto-hide, and icon labels. Open the right-panel configuration for the same options as the sidebar ⋯ menu.</span>',
@@ -3291,6 +3306,20 @@
         flashSaved(root, btn);
       });
     });
+
+    // Offline Support toggle — wires to NetworkMonitor.setMode({ allowOfflineSupport }).
+    var offlineCb = root.querySelector('button[data-pref-key="allowOfflineSupport"]');
+    if (offlineCb) {
+      offlineCb.addEventListener('click', function () {
+        var wasChecked = offlineCb.getAttribute('aria-checked') === 'true';
+        var desired = !wasChecked;
+        offlineCb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        if (window.NetworkMonitor && typeof window.NetworkMonitor.setMode === 'function') {
+          try { window.NetworkMonitor.setMode({ allowOfflineSupport: desired }); } catch (_) {}
+        }
+        flashSaved(root, offlineCb);
+      });
+    }
 
     // Ultralight + Trip & Search History toggles (rendered in the
     // Preferences section). Ultralight stays Basic-locked, so the "locked
