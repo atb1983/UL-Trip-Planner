@@ -557,116 +557,6 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   fresh.hidden = false;
   var stateKey = tdEnvFreshState(state, wx);
   var loc = tdEnvSelectedLocLabel(state) || state.origin || '';
-  // Color-graded trip-window temp range, rendered into its own
-  // [data-bind="env-fresh-temps"] span (user request): the min is cool
-  // blue, the max grades warm→red, and the pair lives OUTSIDE the
-  // ellipsizing fresh-text span so it never gets truncated away.
-  var tempHtml = '';
-  var hasForLoc = tdEnvHasForecastFor(state, wx);
-  if (hasForLoc && typeof wx.temp === 'number') {
-    // The range must be the payload's REAL min–max across the WHOLE TRIP
-    // RANGE — not the first forecast day, and not the daily low–high either
-    // (user report: a Sep 5 11:08 → 19:22 trip read "24°–24°C" from a day
-    // summary while the window really runs 28° → 34°; the daily low
-    // includes pre-trip hours and the day fields can carry degenerate
-    // values). Preferred source: the HOURLY slots inside the trip window
-    // (WeatherHazards windowing — the same [start, start+duration) real
-    // hours the score + risks use). Without in-window hourly, fall back to
-    // actualLow/actualHigh across the TRIP's days only (never post-trip
-    // days), then the legacy anchor so the bar never reads blank.
-    var daysArr = (wx && Array.isArray(wx.days)) ? wx.days : [];
-    var _whF = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
-    var _tWinF = (state && state.startDate && _whF && typeof _whF.tripWindowFromDraft === 'function')
-      ? _whF.tripWindowFromDraft(state) : null;
-    var lo = null, hi = null;
-    // 1) In-window hourly slots → true min/max for the trip's real hours.
-    if (_tWinF) {
-      for (var hi1 = 0; hi1 < daysArr.length; hi1++) {
-        var d1 = daysArr[hi1];
-        if (!d1 || typeof d1 !== 'object' || !Array.isArray(d1.hourly) || !d1.hourly.length) continue;
-        var dKey1 = (typeof d1.dt === 'number' && _whF && typeof _whF.dateKeyOfDate === 'function')
-          ? _whF.dateKeyOfDate(new Date(d1.dt * 1000)) : _tWinF.startKey;
-        var inSlots1 = (_whF && typeof _whF.filterHourlySlotsInWindow === 'function')
-          ? _whF.filterHourlySlotsInWindow(d1.hourly, _tWinF, dKey1) : [];
-        for (var si1 = 0; si1 < inSlots1.length; si1++) {
-          var s1 = (inSlots1[si1] && inSlots1[si1].slot && typeof inSlots1[si1].slot === 'object')
-            ? inSlots1[si1].slot : inSlots1[si1];
-          var t1 = Number(s1 && s1.temp);
-          if (!isFinite(t1)) continue;
-          if (lo == null || t1 < lo) lo = t1;
-          if (hi == null || t1 > hi) hi = t1;
-        }
-      }
-    }
-    // 2) No in-window hourly → daily low/high across the TRIP's days only
-    //    (calendar-window filter for dt-carrying payloads; count-based
-    //    first-N for legacy/dt-less shapes whose list starts at the trip's
-    //    first day — same day-count math as the day strip).
-    if (lo == null) {
-      var winDays = [];
-      if (state && state.startDate) {
-        var winStart = new Date(state.startDate);
-        if (!isNaN(winStart.getTime())) {
-          winStart.setHours(0, 0, 0, 0);
-          var wholeDays = Math.max(1, Math.ceil(typeof state.durationDays === 'number' ? state.durationDays : 1));
-          var hasDt = false;
-          var inWin = [];
-          for (var di2 = 0; di2 < daysArr.length; di2++) {
-            var dd2 = daysArr[di2];
-            if (!dd2 || typeof dd2 !== 'object') continue;
-            if (typeof dd2.dt === 'number') {
-              hasDt = true;
-              var ms2 = dd2.dt * 1000;
-              if (ms2 >= winStart.getTime() && ms2 < winStart.getTime() + wholeDays * 86400000) inWin.push(dd2);
-            }
-          }
-          // Zero in-window days on a dt-carrying payload (trip beyond the
-          // forecast horizon) → NO trip-day data: fall through to the
-          // anchor rather than reading a post-trip day (user report:
-          // "24°–24°" came from a day outside the trip).
-          if (!hasDt && daysArr.length) winDays = daysArr.slice(0, wholeDays);
-          else winDays = inWin;
-        }
-      }
-      for (var wi2 = 0; wi2 < winDays.length; wi2++) {
-        var wd2 = winDays[wi2];
-        if (!wd2 || typeof wd2 !== 'object') continue;
-        if (typeof wd2.actualLow === 'number') lo = (lo == null) ? wd2.actualLow : Math.min(lo, wd2.actualLow);
-        if (typeof wd2.actualHigh === 'number') hi = (hi == null) ? wd2.actualHigh : Math.max(hi, wd2.actualHigh);
-      }
-    }
-    if (lo == null || hi == null) {
-      // No per-day data (demo/seasonal payload) — keep the legacy anchor
-      // so the bar never reads blank.
-      hi = Math.round(wx.temp + 5);
-      lo = Math.round(wx.temp - 8);
-    } else {
-      lo = Math.round(lo);
-      hi = Math.round(hi);
-    }
-    // Same canonical temp grading the Forecast widget uses
-    // (freezing/cold/mild/warm/hot) so the status row agrees with the
-    // forecast cards. The seam is the Forecast widget's own
-    // forecastTempGrade (window bridge); the inline fallback mirrors its
-    // thresholds so the bar never silently grades a 40°C day "mild" when
-    // the seam is missing (e.g. test sandboxes / partial plugin load).
-    var gradeTemp = function (t) {
-      try {
-        if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
-          return window.forecastTempGrade(t);
-        }
-      } catch (_) {}
-      if (typeof t !== 'number' || !isFinite(t)) return 'mild';
-      if (t <= 0) return 'freezing';
-      if (t <= 10) return 'cold';
-      if (t <= 20) return 'mild';
-      if (t <= 30) return 'warm';
-      return 'hot';
-    };
-    tempHtml = '<span class="td-env-fresh-temp td-env-fresh-min ' + gradeTemp(lo) + '">' + lo + '°</span>'
-      + '<span class="td-env-fresh-sep" aria-hidden="true">–</span>'
-      + '<span class="td-env-fresh-temp td-env-fresh-max ' + gradeTemp(hi) + '">' + hi + '°C</span>';
-  }
   // The bar keeps ONE class set in every mode: the cache-state tint
   // (.td-env-loc-row.cached/.stale) went with the copy it coloured.
   fresh.className = 'td-env-loc-row td-env-fresh';
@@ -680,7 +570,7 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   // truth about the DATA): when there is no forecast for the selected
   // location AND the empty strip is hidden (no live key / demo seam to
   // justify its "hit Refresh" guidance), the bar must still say so — a bare
-  // location line beside a "—" temperature reads as a loaded card.
+  // location line beside nothing reads as a loaded card.
   // Everything about the CACHE (Cached / Stale / ages / tint) stays retired.
   var emptyEl = (typeof card.querySelector === 'function') ? card.querySelector('#td-env-empty') : null;
   var emptyOwns = !!(emptyEl && emptyEl.hidden === false);
@@ -692,23 +582,10 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     ? tdI18nText('designer.env.fresh.noForecast', 'No forecast yet')
     : '';
   if (textEl) {
-    // The line names WHICH place the numbers describe — the only thing left
+    // The line names WHICH place the forecast describes — the only thing left
     // for it to say now that freshness lives on the Offline & freshness card
     // (the empty-state block still owns its own "no forecast" guidance).
     textEl.textContent = label ? (label + ' \u00b7 ' + (loc || '\u2014')) : (loc || '\u2014');
-  }
-  // Fill the graded temp range span (safe numbers only — innerHTML is
-  // fine here; the location stays on textContent above).
-  var tempsEl = (typeof card.querySelector === 'function')
-    ? card.querySelector('[data-bind="env-fresh-temps"]') : null;
-  if (tempsEl) {
-    if (tempHtml) {
-      tempsEl.innerHTML = '<span class="td-env-fresh-sep-dot" aria-hidden="true">·</span>' + tempHtml;
-      tempsEl.hidden = false;
-    } else {
-      tempsEl.hidden = true;
-      tempsEl.innerHTML = '';
-    }
   }
 };
 

@@ -645,13 +645,10 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     <div class="td-env-loc-row" id="td-env-loc-row" hidden>
       <div class="td-env-status-row">
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
-        <!-- Color-graded trip-window temperature range (user request): the
-             min/max are accented (cool blue min / warm-to-red max) in
-             their own span so the status line never ellipsizes them away.
-             Filled by tdEnvRenderFreshness (innerHTML of safe numbers). It
-             is also what entitles the line to exist: the location plus the
-             temps it describes. -->
-        <span class="td-env-fresh-temps" data-bind="env-fresh-temps" hidden></span>
+        <!-- The graded trip-window min/max that used to sit here is retired
+             (user request): the row states the PLACE the forecast describes,
+             and the numbers themselves belong to the forecast surfaces that
+             own them. -->
         <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
       </div>
       <!-- Empty-state guidance (moved INTO the freshness bar — user

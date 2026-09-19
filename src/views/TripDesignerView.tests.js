@@ -6359,146 +6359,6 @@ async function runTests() {
       'walk + 34°: never a SEVERE Heatwave');
   });
 
-  // Group 15b3c — Freshness bar temp range is the payload's REAL daily
-  // low–high (user report: "31°–44°C" — the 44° is made up; today's real
-  // max is 40°). The old temp+5/−8 anchor around the current temp is only
-  // a fallback for payloads without per-day data.
-  await tester.group('Conditions Preview: freshness bar shows the real daily range', (t) => {
-    const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    runDesigner(sb);
-    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const st = sb.sandbox.window.__tripDesignerState;
-    st.origin = 'Mock City';
-    st.startDate = '2026-08-07T12:00';
-    const freshText = () => {
-      const el = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
-      return el ? el.textContent : '';
-    };
-    // The graded temp range lives in its own [data-bind="env-fresh-temps"]
-    // span (user request: accent the min/max so they never ellipsize) — the
-    // mock DOM doesn't aggregate innerHTML into textContent, so assert on
-    // the patched canvas HTML. Numbers render as “>31°</span>” / “40°C</span>”
-    // inside td-env-fresh-min / td-env-fresh-max spans.
-    const tempsHtml = () => sb.canvas._innerHTML || '';
-    const tempsPieces = () => (tempsHtml().match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ');
-
-    // (a) Real per-day data present → the range reads the real low–high
-    //     (31°–40°C here), never the fabricated +5/−8 (31°–44°C).
-    sb.sandbox.window.__tdForecastOrigin = undefined;
-    sb.sandbox.window.__tdLastWeatherData = {
-      temp: 39, wind: 9, _fetchedAt: Date.now() - 60000,
-      days: [{ actualLow: 31, actualHigh: 40 }],
-    };
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(tempsHtml().indexOf('>31°</span>') !== -1 && tempsHtml().indexOf('40°C</span>') !== -1,
-      'freshness temps show the real daily range 31°–40°C (got "' + tempsPieces() + '")');
-    t.assert(tempsHtml().indexOf('44°C</span>') === -1,
-      'fabricated +5 max (44°C) is gone (got "' + tempsPieces() + '")');
-    t.assert(tempsHtml().indexOf('td-env-fresh-max hot') !== -1,
-      'max temp carries the hot accent grade (color-graded, got "' + tempsPieces() + '")');
-
-    // (b) No per-day data → legacy heuristic anchor stays (never blank).
-    sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 60000 };
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(tempsHtml().indexOf('>13°</span>') !== -1 && tempsHtml().indexOf('26°C</span>') !== -1,
-      'no day data: heuristic range still fills the temps (got "' + tempsPieces() + '")');
-
-    // (c) Multi-day trip (user report: the bar showed ONLY day 0's low–high
-    //     "26°–27°C" — the min and max across the trip's forecast days were
-    //     never aggregated). With dt-timestamped days the range is the
-    //     coldest low → warmest high across the TRIP days, and forecast days
-    //     beyond the trip end (08-11) never contribute.
-    st.durationDays = 3;
-    const dt = (iso) => Math.floor(new Date(iso + 'T00:00:00').getTime() / 1000);
-    sb.sandbox.window.__tdLastWeatherData = {
-      temp: 26, wind: 9, _fetchedAt: Date.now() - 60000,
-      days: [
-        { dt: dt('2026-08-07'), actualLow: 26, actualHigh: 27 },
-        { dt: dt('2026-08-08'), actualLow: 24, actualHigh: 31 },
-        { dt: dt('2026-08-09'), actualLow: 25, actualHigh: 30 },
-        { dt: dt('2026-08-11'), actualLow: 10, actualHigh: 15 }, // after the trip
-      ],
-    };
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(tempsHtml().indexOf('>24°</span>') !== -1 && tempsHtml().indexOf('31°C</span>') !== -1,
-      'multi-day: temps aggregate the coldest low–warmest high across the trip days (got "' + tempsPieces() + '")');
-    t.assert(tempsHtml().indexOf('>10°</span>') === -1 && tempsHtml().indexOf('15°C</span>') === -1,
-      'multi-day: forecast days AFTER the trip end never narrow/widen the range (got "' + tempsPieces() + '")');
-
-    // (d) Multi-day with the legacy dt-less day shape (list starts at the
-    //     trip's first day): first-N count-based window matches (banner
-    //     aggregate 4–18°C from Group 15b4b style payloads).
-    sb.sandbox.window.__tdLastWeatherData = {
-      temp: 10, wind: 9, _fetchedAt: Date.now() - 60000,
-      days: [
-        { actualLow: 4, actualHigh: 12 },
-        { actualLow: 6, actualHigh: 15 },
-        { actualLow: 8, actualHigh: 18 },
-      ],
-    };
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(tempsHtml().indexOf('>4°</span>') !== -1 && tempsHtml().indexOf('18°C</span>') !== -1,
-      'multi-day dt-less payload: first-N days aggregate the window range (got "' + tempsPieces() + '")');
-
-    // (e) Back to a single-day trip → the range is just that day (day 0).
-    st.durationDays = 1;
-    sb.sandbox.window.__tdLastWeatherData = {
-      temp: 26, wind: 9, _fetchedAt: Date.now() - 60000,
-      days: [
-        { dt: dt('2026-08-07'), actualLow: 26, actualHigh: 27 },
-        { dt: dt('2026-08-08'), actualLow: 24, actualHigh: 31 },
-      ],
-    };
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(tempsHtml().indexOf('>26°</span>') !== -1 && tempsHtml().indexOf('27°C</span>') !== -1,
-      'single-day: temps keep that day\'s own range (got "' + tempsPieces() + '")');
-
-    // (f) Single-day trip with in-window hourly (user report: the bar read
-    //     "24°–24°C" from a degenerate day summary while the trip window
-    //     (11:08 → 19:22) really runs 28° → 34°). With hourly slots the bar
-    //     must read the WINDOWED hourly min/max — the true range for the
-    //     trip's real hours — never the day summary. Loads the canonical
-    //     WeatherHazards windowing (loaded app-wide in the shell) so the
-    //     hourly window filter resolves.
-    const sbF = buildSandbox({ overrides: { i18nDict: i18n } });
-    const whSrc = fs.readFileSync(path.join(__dirname, '../services/WeatherHazards.mjs'), 'utf8');
-    vm.runInContext(stripEsm(whSrc), sbF.sandbox);
-    runDesigner(sbF);
-    sbF.sandbox.window.globalMountTripDesignerView(sbF.canvas);
-    const stF = sbF.sandbox.window.__tripDesignerState;
-    stF.origin = 'Mock City';
-    stF.startDate = '2026-08-07T11:08';
-    stF.durationDays = 1;
-    const freshTextF = () => {
-      const el = sbF.canvas.querySelector('[data-bind="env-fresh-text"]');
-      return el ? el.textContent : '';
-    };
-    const tempsHtmlF = () => sbF.canvas._innerHTML || '';
-    sbF.sandbox.window.__tdForecastOrigin = undefined;
-    const dayBaseF = new Date(2026, 7, 7, 0, 0, 0).getTime();
-    sbF.sandbox.window.__tdLastWeatherData = {
-      temp: 28, wind: 9, _fetchedAt: Date.now() - 60000,
-      days: [{
-        dt: Math.floor(dayBaseF / 1000),
-        actualLow: 24, actualHigh: 24, // degenerate day summary (the reported bug)
-        // 11:00 (28°) falls 8 min BEFORE the 11:08 start → correctly out of
-        // window; 12:00 (28°), 14:00 (31°) and 19:00 (34°) are in.
-        hourly: [
-          { dt: (dayBaseF + 11 * 3600000) / 1000, time: '11:00', slot: { temp: 28 } },
-          { dt: (dayBaseF + 12 * 3600000) / 1000, time: '12:00', slot: { temp: 28 } },
-          { dt: (dayBaseF + 14 * 3600000) / 1000, time: '14:00', slot: { temp: 31 } },
-          { dt: (dayBaseF + 19 * 3600000) / 1000, time: '19:00', slot: { temp: 34 } },
-        ],
-      }],
-    };
-    sbF.sandbox.tdRefreshEnvironmentPreview(sbF.canvas, stF);
-    t.assert(tempsHtmlF().indexOf('>28°</span>') !== -1 && tempsHtmlF().indexOf('34°C</span>') !== -1,
-      'single-day + hourly: temps read the WINDOWED min–max 28°–34°C, not the degenerate 24°–24° (got "' + (tempsHtmlF().match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ') + '")');
-    t.assert(tempsHtmlF().indexOf('24°</span>') === -1,
-      'degenerate day summary no longer drives the temps (got "' + (tempsHtmlF().match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ') + '")');
-  });
-
   // Group 15b4 — Weather grid tiles: the Conditions Preview shows the FULL
   // field set the weather service provides (condition banner + feels-like +
   // humidity + UV + clouds + wind direction), color-graded by value — not
@@ -7019,13 +6879,15 @@ async function runTests() {
     t.assert(fresh && fresh.hidden === false, 'cached: location bar visible');
     t.assert(fresh.className === 'td-env-loc-row td-env-fresh',
       'cached: the bar carries no cache-state tint — got "' + fresh.className + '"');
-    // The graded temp range lives in its own span now (user request:
-    // accent the min/max) — assert it from the patched canvas HTML.
+    // The graded min/max that used to sit beside the location is retired
+    // (user request): the row states the PLACE only. Assert that from the
+    // patched canvas HTML (the mock DOM does not aggregate innerHTML).
     const cachedHtml = sb.canvas._innerHTML || '';
     t.assert(freshText && freshText.textContent === 'Mock City',
       'cached: the line names the location and nothing about the cache (got "' + (freshText && freshText.textContent) + '")');
-    t.assert(cachedHtml.indexOf('>13°</span>') !== -1 && cachedHtml.indexOf('26°C</span>') !== -1,
-      'cached: graded temps span carries the heuristic range 13°–26°C (got "' + (cachedHtml.match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ') + '")');
+    t.assert(cachedHtml.indexOf('td-env-fresh-temps') === -1
+      && cachedHtml.indexOf('td-env-fresh-max') === -1,
+      'cached: no temperature range is rendered on the row any more');
     t.assert(staleBadge && staleBadge.hidden !== false,
       'cached: header Stale chip hidden');
 

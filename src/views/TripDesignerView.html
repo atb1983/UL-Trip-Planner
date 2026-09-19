@@ -695,39 +695,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* Color-graded trip-window temp range (user request): the min reads
-     cool blue, the max grades warm→red — same vocabulary as the Forecast
-     widget's fc-grade-* classes (freezing/cold/mild/warm/hot), so the
-     status row agrees with the forecast cards. Lives outside the
-     ellipsizing fresh-text span so it never truncates. */
-  .td-env-fresh-temps {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 2px;
-    flex-shrink: 0;
-  }
-  .td-env-fresh-temps[hidden] {
-    display: none;
-  }
-  .td-env-fresh-sep-dot {
-    margin-right: 2px;
-    color: inherit;
-    opacity: 0.6;
-  }
-  .td-env-fresh-temp {
-    font-weight: 800;
-    letter-spacing: 0.2px;
-  }
-  .td-env-fresh-sep {
-    opacity: 0.6;
-  }
-  /* Canonical temp grading — matches forecastTempGrade + hero wx-temp
-     palette: freezing ≤0 · cold ≤10 · mild ≤20 · warm ≤30 · hot >30 */
-  .td-env-fresh-temp.freezing { color: #7dd3fc; }
-  .td-env-fresh-temp.cold { color: #60a5fa; }
-  .td-env-fresh-temp.mild { color: #2dd4bf; }
-  .td-env-fresh-temp.warm { color: #fbbf24; }
-  .td-env-fresh-temp.hot { color: #f87171; }
   .td-env-loc-row-inner {
     display: flex;
     align-items: center;
