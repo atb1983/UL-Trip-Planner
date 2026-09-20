@@ -39,6 +39,24 @@
   var DEFAULT_TTL = 10800; // 3 hours (10800s)
   var OPTS_KEYS = ['forceRefresh', 'ttl'];
   var PENDING_TIMEOUT = 30000;
+
+  // ── Post-resolve recent results cache ─────────────────────
+  // After a successful RPC resolves, the result is stored for a short grace
+  // period so concurrent callers (e.g. the designer + the forecast widget +
+  // the AT bridge) that fire within that window get the same data without a
+  // second RPC. The key is method + params (NOT the full extraArgs) so
+  // different callers with different opts (ttl, forceRefresh) still share
+  // one result. This bridges the gap between the in-flight _pending dedup
+  // (which covers only concurrent calls) and AppCache (which persists but
+  // has its own lookup delay and key-matching constraints).
+  var _recent = {};
+  var DEDUP_GRACE_MS = 5000; // 5 seconds
+
+  function _recentKey(method, params) {
+    if (!params || typeof params !== 'object') return null;
+    try { return method + '::' + JSON.stringify(params, Object.keys(params).sort()); }
+    catch (_) { return method + '::' + String(params); }
+  }
   if (typeof window !== 'undefined' && window.__cacheLogEnabled === undefined) {
     window.__cacheLogEnabled = false;
   }
@@ -224,6 +242,24 @@
       return _pending[dedupKey];
     }
 
+    // ── Recent results check (cross-caller dedup) ─────────────
+    // After a successful RPC resolved, the result lives here for a short
+    // grace window keyed by method + params only. A second caller that
+    // fires within that window — even with different opts or a different
+    // dedup key — gets the same data instantly. This is the seam that
+    // prevents the designer, forecast widget, and AT bridge from each
+    // firing their own RPC when a location changes.
+    // SECURITY: private methods (neverCache) must NOT use the recent cache —
+    // a user switch changes the scope key but the recent cache has no scope
+    // awareness, so user B would see user A's data (R1.7 fail-closed).
+    if (!forceRefresh && !neverCache) {
+      var rk = _recentKey(method, params);
+      if (rk && _recent[rk] && (Date.now() - _recent[rk].ts) < DEDUP_GRACE_MS) {
+        _cacheLog('RECENT', method, 'age=' + (Date.now() - _recent[rk].ts) + 'ms');
+        return Promise.resolve(_recent[rk].data);
+      }
+    }
+
     // Check cache (unless force-refresh or never-cache method)
     if (!forceRefresh && !neverCache && typeof window.AppCache !== 'undefined') {
       var cached = window.AppCache.get(method, params);
@@ -263,6 +299,19 @@
         if (typeof window.PluginEventBus !== 'undefined' &&
             typeof window.PluginEventBus.emitRpcData === 'function') {
           try { window.PluginEventBus.emitRpcData(method, data); } catch (_) {}
+        }
+        // Store in the recent results cache so concurrent callers within
+        // the grace window get the same data without a second RPC.
+        // SECURITY: user-private methods (scope: 'user') must NEVER enter
+        // the recent cache — it has no scope awareness, so a user switch
+        // would leak A's data to B (R1.7 fail-closed). Only public/shared
+        // methods benefit from the grace window.
+        var rk = _recentKey(method, params);
+        if (rk && !neverCache && !(policy && policy.scope === 'user')) {
+          _recent[rk] = { data: data, ts: Date.now() };
+          (function (key) {
+            setTimeout(function () { delete _recent[key]; }, DEDUP_GRACE_MS + 100);
+          })(rk);
         }
         delete _pending[dedupKey];
         resolve(data);
