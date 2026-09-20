@@ -3015,7 +3015,12 @@ async function runTests() {
       'a blank intensity deploys as the canonical grade for a walk (got '
       + JSON.stringify(draftB && draftB.intensity) + ')');
 
-    // (d) An EXPLICIT grade is never overwritten by the mapping.
+    // (d) The stored grade is a MIRROR for a built-in activity, and the
+    //     activity decides (audit: it used to outvote the mapping). No
+    //     picker can set it for a built-in — the only intensity control is
+    //     `#td-custom-intensity-panel`, inside the CUSTOM drawer — so a stale
+    //     'high' is never user intent. Letting it win is how a trip whose
+    //     custom activity was deleted deployed a walk graded high-output.
     const sbC = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sbC);
     sbC.sandbox.window.globalMountTripDesignerView(sbC.canvas);
@@ -3032,8 +3037,33 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const rawC = sbC.win.localStorage.getItem('td_shell_designer_draft');
     const draftC = rawC ? JSON.parse(rawC) : null;
-    t.assert(draftC && draftC.intensity === 'high',
-      'an explicit intensity rides through unchanged (got ' + JSON.stringify(draftC && draftC.intensity) + ')');
+    t.assert(draftC && draftC.intensity === 'low',
+      'a built-in activity grades from its activity, not a stale mirror (got '
+      + JSON.stringify(draftC && draftC.intensity) + ')');
+
+    // (e) A CUSTOM activity is the one place the stored grade IS the user's
+    //     choice — its own picker sets customIntensity, and the deployed
+    //     draft must carry exactly that.
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbD);
+    sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
+    const stD = sbD.sandbox.window.__tripDesignerState;
+    stD.origin = 'Lone Pine, CA';
+    stD.activity = 'custom';
+    stD.customActivityName = 'Packraft';
+    stD.customIntensity = 'high';
+    stD.crew = 'solo';
+    stD.startDate = FUTURE_START;
+    stD.durationDays = 1;
+    stD.forecastSource = 'live';
+    const deployD = sbD.canvas.querySelector('#td-btn-deploy-sticky');
+    (deployD._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const rawD = sbD.win.localStorage.getItem('td_shell_designer_draft');
+    const draftD = rawD ? JSON.parse(rawD) : null;
+    t.assert(draftD && draftD.intensity === 'high',
+      'a custom activity deploys its own intensity (got '
+      + JSON.stringify(draftD && draftD.intensity) + ')');
   });
 
   // Group 23a2b — Quick presets are ACTIVITY-AWARE (user request): with the

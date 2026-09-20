@@ -313,13 +313,18 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   }
 
   // What — the deployed draft stores CANONICAL designer activity ids (the
-  // designer's own createHandler writes state.activity), so restore
-  // directly; intensity follows the canonical mapping when absent.
+  // designer's own createHandler writes state.activity), so restore directly.
+  // The effort grade is DERIVED from the restored activity, never read back
+  // from the draft: `intensity` is a written-through mirror, and trusting it
+  // meant a stale value round-tripped into the form and re-graded the trip on
+  // the way out (a deleted custom activity's 'high' beside a walk — audit
+  // 2026-09-20). The sidecar fields are restored FIRST so a custom activity is
+  // graded by its own choice, not by its fallback.
   if (draft.activity) {
     st.activity = draft.activity;
-    st.intensity = draft.intensity || tdIntensityFor(draft.activity);
     st.customActivityName = draft.customActivityName || '';
     st.customIntensity = draft.customIntensity || '';
+    st.intensity = tdIntensityFor(st);
     tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
     tdHydrateCustomPack(canvasEl, st);
   }

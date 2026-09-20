@@ -2,21 +2,24 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+import { effortGrade } from '/js/services/EffortGrade.mjs';
+
+/**
+ * The trip's effort grade — the designer's name for the ONE shared resolver.
+ *
+ * This used to be a private copy of the activity table (with the table itself
+ * living in ./state.mjs as ACTIVITY_INTENSITY). Both are retired: the rule
+ * lives in js/services/EffortGrade.mjs, which the Active Trip, the hydration
+ * services, the opportunity engine and the Conditions card all read as well, so
+ * one trip can no longer be graded two ways (see that module's header for the
+ * audit). The function name and its answers are unchanged for built-in
+ * activities; what changed is that a stale `intensity` mirror no longer
+ * outvotes the activity (a deleted custom activity used to leave a walk graded
+ * High), and a custom activity is graded by `customIntensity` however it is
+ * read.
+ */
 globalThis.tdIntensityFor = function tdIntensityFor(activityOrState) {
-  var activity, customIntensity;
-  if (activityOrState && typeof activityOrState === 'object') {
-    activity = activityOrState.activity;
-    customIntensity = activityOrState.customIntensity;
-  } else {
-    activity = activityOrState;
-  }
-  if (activity === 'custom') {
-    return customIntensity || 'mod';
-  }
-  if (activity && Object.prototype.hasOwnProperty.call(ACTIVITY_INTENSITY, activity)) {
-    return ACTIVITY_INTENSITY[activity];
-  }
-  return 'mod';
+  return effortGrade(activityOrState);
 };
 
 globalThis.tdMountCrewSeed = function tdMountCrewSeed() {

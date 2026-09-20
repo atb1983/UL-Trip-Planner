@@ -1,6 +1,8 @@
 /* ai-modal.mjs — TripDesigner helpers (split from misc.mjs).
  * Functions attach to globalThis; shared state lives in ./state.mjs.
  */
+import { activityGrade } from '/js/services/EffortGrade.mjs';
+
 
 globalThis._tdPopEsc = function _tdPopEsc(s) {
   return String(s == null ? '' : s)
@@ -135,7 +137,11 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         // preset's own activity, occasionally the user's most-used one
         // from trip history (so a "surprise" can nod to their favorite
         // without repeating it every time). ~1 in 4 picks the favorite.
-        if (history && history.topActivity && ACTIVITY_INTENSITY[history.topActivity]
+        // A REAL built-in activity, asked of the ONE shared grade table
+        // (`activityGrade` is empty for anything the app does not know, which
+        // is exactly the membership test this used to run against the retired
+        // ACTIVITY_INTENSITY global).
+        if (history && history.topActivity && activityGrade(history.topActivity)
             && tdActivityAvailable(history.topActivity)
             && Math.random() < SURPRISE_FAVORITE_CHANCE) {
           presetData.activity = history.topActivity;

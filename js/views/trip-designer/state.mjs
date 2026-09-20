@@ -1139,15 +1139,14 @@ globalThis.DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
 globalThis.tdEditModeActive = false;
 globalThis.TD_STICKY_DEPLOY_KEY = 'td_sticky_deploy';
 globalThis.SURPRISE_FAVORITE_CHANCE = 0.25;
-globalThis.ACTIVITY_INTENSITY = {
-  walk:  'low',
-  hike:  'mod',
-  run:   'high',
-  cycle: 'high',
-  // 'custom' is intentionally NOT a key: its intensity is set by
-  // the user via the inline Custom pack (draft.customIntensity) and
-  // read via tdIntensityFor(state) — NOT via this lookup table.
-};
+// The activity → effort grade table MOVED to js/services/EffortGrade.mjs
+// (ACTIVITY_GRADE): it was a private copy here plus another in
+// conditions.mjs, and the Active Trip's hero badge and hydration graded the
+// same trip differently because of it. Read it through the shared resolver
+// (`tdIntensityFor` / `window.EffortGrade` / the service import) — never
+// reintroduce this global. 'custom' is still deliberately NOT a key: its
+// intensity is the user's own choice (draft.customIntensity) and the resolver
+// reads it from there.
 globalThis.PRESETS = {
   custom:      null, // no-op — user builds from scratch
 };

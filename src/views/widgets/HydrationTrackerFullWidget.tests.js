@@ -12,9 +12,16 @@ const path = require('path');
 const vm = require('vm');
 
 // The widget imports the shared scenario math from the services module; the
-// sandbox injects raw source, so inline the service (minus its export line)
-// in place of the import — same pattern as the GearPack test harnesses.
+// sandbox injects raw source, so inline the service (minus its export line and
+// its OWN imports) in place of the import — same pattern as the GearPack test
+// harnesses. HydrationScenario pulls the effort grade from the shared service
+// (src/services/EffortGrade.mjs), which has no module loader here either, so
+// that module is inlined AHEAD of it: the grade is what water/calorie bands
+// are scaled by, and a missing binding would silently fall back to mod.
+const effortGradeSource = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'EffortGrade.mjs'), 'utf8')
+  .replace(/^\s*export\s+/gm, '');
 const scenarioSource = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'HydrationScenario.mjs'), 'utf8')
+  .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 // The widget's gear writes go through GearPackCore's canonical seam
 // (_writeChecklist): inline the real module source (minus its export line) in
@@ -22,7 +29,7 @@ const scenarioSource = fs.readFileSync(path.join(__dirname, '..', '..', 'service
 const gearCoreSource = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const source = fs.readFileSync(path.join(__dirname, 'HydrationTrackerFullWidget.mjs'), 'utf8')
-  .replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/m, scenarioSource + '\n')
+  .replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/m, effortGradeSource + '\n' + scenarioSource + '\n')
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/GearPackCore\.mjs'\s*;?\s*/m, gearCoreSource + '\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {

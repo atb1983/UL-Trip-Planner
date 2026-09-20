@@ -37,8 +37,19 @@ function makeSandbox(draft, confirm) {
   const document = { getElementById: () => null, querySelector: () => null };
   const sandbox = { window, document, console, setTimeout, clearTimeout };
   vm.createContext(sandbox);
-  const source = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  vm.runInContext(source.replace(/^\s*export\s+/gm, ''), sandbox);
+  // The include order index-shell.html uses: the ONE effort grade
+  // (src/services/EffortGrade.mjs, read through its `window.EffortGrade`
+  // bridge), then the extracted active-trip modules, then the view. Loading
+  // the view alone left `effortGradeOf` undefined, so `atDeriveAdvisories`
+  // threw into its own catch and EVERY hazard assertion in this file passed
+  // vacuously — a zero-advisory trip whether or not it had RED conditions.
+  const strip = (src) => src.split('\n')
+    .filter((line) => !/^\s*import\b/.test(line))
+    .join('\n')
+    .replace(/^\s*export\s+/gm, '');
+  for (const rel of ['/../services/EffortGrade.mjs', '/active-trip/state.mjs', '/active-trip/calculations.mjs', '/ActiveTripView.mjs']) {
+    vm.runInContext(strip(fs.readFileSync(__dirname + rel, 'utf8')), sandbox);
+  }
   return { sandbox, window, store, toasts, get modal() { return modal; } };
 }
 
@@ -100,7 +111,7 @@ assert(!source.includes('data-rm-step="gear"') && !source.includes('data-rm-step
 assert(source.includes('packedComplete = true') && source.includes('Gear is a tool, not a phase gate'),
   'Gear remains a tool and its existing completion seam is retained');
 
-let ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' });
+let ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'walk', startDate: '2026-08-20', intensity: 'low' });
 assert(JSON.stringify(ctx.window.atStepOrderKeys()) === JSON.stringify(['weather', 'ontrail', 'summary']),
   'canonical roadmap order is Brief → On Trail → Wrap');
 assert(ctx.window.atResolveActiveStep() === 'weather', 'pre-deploy trips resolve to Brief');
@@ -120,20 +131,20 @@ assert(ctx.window.atStepOrderKeys().length === 3, 'tool surfaces do not add road
 
 // Zero hazards auto-satisfy the Brief step (production rule — no confirm
 // dialog for a clear forecast), so Starting DOES depart from pre-deploy.
-ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' });
+ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'walk', startDate: '2026-08-20', intensity: 'low' });
 ctx.window.globalDeployMission();
 state = JSON.parse(ctx.store.td_active_trip_confirm_state);
 assert(state.tripState === 'active' && state.weatherConfirmed === true,
   'zero-hazard trips auto-satisfy the Brief step — Start Trip proceeds');
 // The REAL bypass protection: RED/unacknowledged hazards block Start and
 // open the hazard-review surface instead (never silently starts).
-ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'high' });
+ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'run', startDate: '2026-08-20', intensity: 'high' });
 ctx.window.globalDeployMission();
 state = JSON.parse(ctx.store.td_active_trip_confirm_state);
 assert(state.tripState === 'pre-deploy' && ctx.modal !== null,
   'Start Trip cannot bypass hazard acknowledgment (RED opens the review surface)');
 
-ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'high', durationDays: 1 });
+ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'run', startDate: '2026-08-20', intensity: 'high', durationDays: 1 });
 assert(ctx.window.atDeriveAdvisories({ intensity: 'high' }).some((item) => item.severity === 'high'), 'high conditions derive a RED advisory');
 assert(ctx.window.atHasRedHazards() === true, 'high conditions are classified as RED by the production gate');
 assert(ctx.window.atHazardsNeedAcknowledgement() === true, 'RED conditions are unacknowledged initially');
@@ -152,7 +163,7 @@ assert(JSON.parse(ctx.store.td_active_trip_confirm_state).tripState === 'active'
   'RED flow starts after the labeled acknowledge-and-confirm action');
 assert(ctx.window.atIsStepBackLocked('weather'), 'RED departure still back-locks Brief');
 
-ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' }, { weatherConfirmed: true, packedComplete: false, tripState: 'active' });
+ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'walk', startDate: '2026-08-20', intensity: 'low' }, { weatherConfirmed: true, packedComplete: false, tripState: 'active' });
 ctx.window.globalFinishMission = () => {};
 assert(ctx.window.atResolveActiveStep() === 'ontrail', 'live state remains On Trail regardless of Gear readiness');
 assert(JSON.parse(ctx.store.td_active_trip_confirm_state).packedComplete === false,
@@ -163,7 +174,7 @@ assert(JSON.parse(ctx.store.td_active_trip_confirm_state).packedComplete === fal
 // gearManager. Disabled plugins hide the chip — a tool that cannot open
 // never teases the user. Mirrors the optional sidebar sections.
 {
-  const gctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' });
+  const gctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'walk', startDate: '2026-08-20', intensity: 'low' });
   gctx.window.globalIsPluginEnabled = (id) => id !== 'journal';
   const styles = {};
   const mkEl = (id) => {
@@ -192,7 +203,7 @@ assert(JSON.parse(ctx.store.td_active_trip_confirm_state).packedComplete === fal
   assert(styles['sc-journal'].display === 'none', 'Journal chip hidden when the journal plugin is disabled');
   assert(styles['at-hero-tools'].display !== 'none', 'tool cluster stays when at least one tool is enabled');
 
-  const gctx2 = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' });
+  const gctx2 = makeSandbox({ origin: 'Alpine Basecamp', activity: 'walk', startDate: '2026-08-20', intensity: 'low' });
   gctx2.window.globalIsPluginEnabled = (id) => id !== 'journal' && id !== 'gearManager';
   const styles2 = {};
   const mkEl2 = (id) => {

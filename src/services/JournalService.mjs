@@ -13,6 +13,8 @@
 
 'use strict';
 
+import { effortGrade } from './EffortGrade.mjs';
+
 var STORAGE_KEY = 'td_active_trip_journal';
 // Canonical destination for Active-Trip quick notes. This key belongs to
 // ActiveTripView (AT_JOURNAL_NOTES_KEY); JournalService only ever migrates a
@@ -950,7 +952,11 @@ function generateSocialShareHtml(draft, lastApiResult) {
   var location = draft.origin || '';
   var activity = draft.activity || '';
   var activityLabel = activity ? activity.charAt(0).toUpperCase() + activity.slice(1) : 'Adventure';
-  var intensity = draft.intensity || 'mod';
+  // The shared effort grade (js/services/EffortGrade.mjs), not the stored
+  // mirror: the exported/social score below is graded from this, and a blank
+  // mirror on a run (or a stale one beside a renamed activity) published the
+  // wrong rating on a share card the user cannot correct afterwards.
+  var intensity = effortGrade(draft);
 
   var date = '';
   if (draft.startDate) {

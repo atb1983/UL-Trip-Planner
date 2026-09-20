@@ -457,6 +457,40 @@
 
   // Canonical trip-route assembler (same source as the AT map button).
   // props.routeData overrides the live read for tests / pre-assembled hosts.
+  /**
+   * The geometry vertex where the WALKED track ends, or -1 when nothing is
+   * behind the user yet — the ONE shared rule
+   * (RouteUiHelpers.routeCoveredEndIndex), fed by the check-ins this card
+   * already renders (the pills' own state, so the line can never disagree with
+   * them). The stop indices come from the canonical id derivation
+   * (WaypointCheckins.waypointId) under the same rule the store writes with.
+   */
+  function _coveredEndIndex(data, lineLatLngs, state) {
+    try {
+      var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (!RH || typeof RH.routeCoveredEndIndex !== 'function') return -1;
+      if (!lineLatLngs || lineLatLngs.length < 3) return -1;
+      if (!state || !state.done) return -1;
+      var wps = (data && data.waypoints) || [];
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var stops = (typeof RH.routeStopPositions === 'function') ? RH.routeStopPositions(data) : [];
+      var done = [];
+      for (var i = 0; i < wps.length; i++) {
+        if (state.passed[_wpId(WC, wps[i], i)]) done.push(i);
+      }
+      return RH.routeCoveredEndIndex({
+        stopPositions: stops,
+        doneIndices: done,
+        lineLength: lineLatLngs.length,
+        complete: !!state.complete,
+        // A manual route is drawn from its located stops, so the split is a
+        // position on that chain rather than a vertex of a geometry it has not
+        // got. Same predicate the line resolver itself branches on.
+        stopChain: !_hasRouteGeometry(data)
+      });
+    } catch (_) { return -1; }
+  }
+
   function _readRoute(props) {
     props = props || {};
     if (props.routeData && props.routeData.waypoints) return props.routeData;
@@ -951,19 +985,28 @@
       // Start-only mode: a single route start has no polyline — the map
       // shows the origin pin alone (user request: at least use the start
       // point info instead of a dead empty state).
-      // The line is the canonical route line (mapLeaflet.createRoutePolyline):
-      // the SAME cyan every other route surface draws, instead of a private
-      // emerald (v10 colour unification). Fallback keeps the widget
+      // The line is the canonical route line, drawn through the shared track
+      // seam (mapLeaflet.drawRouteTrack) so a LIVE trip shows the covered /
+      // remaining split here exactly as the Trip Route panel does — this card
+      // used to build one private solid polyline, so the trip's own map was the
+      // one place the walked track was invisible. Fallback keeps the widget
       // self-contained before the bridge is loaded.
+      var checkState = _checkinState(data);
+      var coveredEndIdx = _coveredEndIndex(data, lineLatLngs, checkState);
+      var track = null;
       var poly = null;
       if (lineLatLngs.length >= 2) {
-        poly = (window.mapLeaflet && typeof window.mapLeaflet.createRoutePolyline === 'function')
-          ? window.mapLeaflet.createRoutePolyline(lineLatLngs, { weight: 3 })
-          : window.L.polyline(lineLatLngs, { color: '#06b6d4', weight: 3, opacity: 0.9 });
-        if (poly && typeof poly.addTo === 'function') poly.addTo(map);
+        if (window.mapLeaflet && typeof window.mapLeaflet.drawRouteTrack === 'function') {
+          track = window.mapLeaflet.drawRouteTrack(map, lineLatLngs, { weight: 3, coveredEndIndex: coveredEndIdx });
+          poly = track ? (track.line || track.covered) : null;
+        } else {
+          poly = (window.mapLeaflet && typeof window.mapLeaflet.createRoutePolyline === 'function')
+            ? window.mapLeaflet.createRoutePolyline(lineLatLngs, { weight: 3 })
+            : window.L.polyline(lineLatLngs, { color: '#06b6d4', weight: 3, opacity: 0.9 });
+          if (poly && typeof poly.addTo === 'function') poly.addTo(map);
+        }
       }
       var markers = [];
-      var checkState = _checkinState(data);
       var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
       for (var i = 0; i < wps.length; i++) {
         var mid = _wpId(WC, wps[i], i);
@@ -984,6 +1027,7 @@
       var bounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
       host._trMap = map;
       host._trPolyline = poly;
+      host._trTrack = track;
       host._trMarkers = markers;
       host._trBounds = bounds;
       try {
@@ -997,11 +1041,19 @@
     } else {
       // Update in place (route swap after refresh while still expanded).
       try {
-        if (host._trPolyline && typeof host._trPolyline.setLatLngs === 'function') {
-          host._trPolyline.setLatLngs(lineLatLngs);
-        }
         var restate = _checkinState(data);
         var rWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+        // The split belongs to the same refresh as the line: a check-in added
+        // while the card was collapsed must grow the covered track on the next
+        // mount, not on the one after it.
+        var nextCovered = _coveredEndIndex(data, lineLatLngs, restate);
+        if (host._trTrack && window.mapLeaflet && typeof window.mapLeaflet.updateRouteTrack === 'function') {
+          host._trTrack = window.mapLeaflet.updateRouteTrack(host._trMap, host._trTrack, lineLatLngs,
+            { weight: 3, coveredEndIndex: nextCovered });
+          host._trPolyline = host._trTrack.line || host._trTrack.covered;
+        } else if (host._trPolyline && typeof host._trPolyline.setLatLngs === 'function') {
+          host._trPolyline.setLatLngs(lineLatLngs);
+        }
         for (var mi = 0; mi < host._trMarkers.length && mi < wps.length; mi++) {
           var rid = _wpId(rWC, wps[mi], mi);
           host._trMarkers[mi].setLatLng(latlngs[mi]);
@@ -1028,6 +1080,7 @@
       try { host._trMap.remove(); } catch (_) {}
       host._trMap = null;
       host._trPolyline = null;
+      host._trTrack = null;
       host._trMarkers = null;
       host._trBounds = null;
     }

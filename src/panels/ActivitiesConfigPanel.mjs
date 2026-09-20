@@ -41,11 +41,19 @@ function _activitiesConfigBuildBodyHtml() {
   // low|mod|high tokens the Trip Designer's add-custom pack uses
   // (tdIntensityFor + the data-intensity match in TripDesignerView), so a
   // selection here is honored end-to-end. Legacy <select> values stored as
-  // rest/easy/moderate/hard/extreme are migrated onto the new scale.
-  var INTENSITY_LEGACY_MAP = { rest: 'low', easy: 'low', moderate: 'mod', hard: 'high', extreme: 'high' };
-  var intensityValue = INTENSITY_LEGACY_MAP[customIntensity] || customIntensity;
+  // rest/easy/moderate/hard/extreme are migrated onto the new scale — by the
+  // ONE shared table (js/services/EffortGrade.mjs GRADE_ALIASES), not a copy
+  // here, so a new spelling lands in every reader at once. `normalizeGrade`
+  // answers '' for an unknown/blank value, which is the default-mod case.
+  var EG = (typeof window !== 'undefined') ? window.EffortGrade : null;
+  var intensityValue = (EG && typeof EG.normalizeGrade === 'function')
+    ? EG.normalizeGrade(customIntensity)
+    // A partial boot that never loaded the service: an ALREADY-canonical value
+    // is read verbatim (the identity case, not a second alias table), so a
+    // stored 'high' can never be shown — and then re-saved — as mod.
+    : ((customIntensity === 'low' || customIntensity === 'mod' || customIntensity === 'high') ? customIntensity : '');
   if (intensityValue !== 'low' && intensityValue !== 'mod' && intensityValue !== 'high') {
-    intensityValue = 'mod';
+    intensityValue = (EG && EG.DEFAULT_EFFORT) || 'mod';
   }
   var intensityOpts = [
     { value: 'low', label: 'LOW', icon: '🐢' },

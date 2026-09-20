@@ -579,6 +579,72 @@ export function routeStopPositions(route, stops) {
 }
 
 /**
+ * Where the COVERED track ends on the drawn route line, as a geometry-vertex
+ * index — or -1 when nothing is behind the user yet.
+ *
+ * This is the one answer to "which part of this line is actually walked?", and
+ * it exists because two surfaces drew the same live trip two ways. The rule is
+ * the CHECK-INS and nothing else: a check-in is a fact the user asserted, so the
+ * covered track runs to the vertex of the LAST stop they checked in — not to the
+ * NEXT one (that stop is the pointer `WaypointCheckins.currentWaypoint`
+ * returns, i.e. the one still ahead, and ending the covered track there painted
+ * the leg being walked as already behind the user).
+ *
+ * A stop with no recorded check-in is never counted, and neither is a stop the
+ * line cannot place (`routeStopPositions` marks those `geoIndex: -1`) — the
+ * covered track stops at the last vertex the data supports rather than
+ * guessing, and a partial split is still honest about what it covers.
+ *
+ * `complete` short-circuits to the LAST vertex: with every stop checked in,
+ * nothing remains, so the whole line reads covered instead of leaving the tail
+ * dashed behind the destination.
+ *
+ * The index it returns is an index INTO THE DRAWN LINE, so the caller must say
+ * how that line was built:
+ *
+ *   stopChain: false (the usual case) — the line is the route's geometry, and
+ *     the answer is the last done stop's `.geoIndex`. `routeStopPositions`
+ *     drops stops with no coordinates and marks unplaceable ones `geoIndex:
+ *     -1`, so those stops are matched by their ORIGINAL waypoint index
+ *     (`.index`) and answer -1 (no split) rather than guessing a vertex.
+ *   stopChain: true — the line IS the located stops themselves (a manual
+ *     chain with no calculated geometry, which is what
+ *     RouteUiHelpers.routeLinePoints falls back to), so the answer is the
+ *     stop's position on that line. Using `geoIndex` here would always be -1
+ *     and a checked-in train on a hand-built route would show no track at all.
+ *
+ * @param {object} opts
+ * @param {Array} opts.stopPositions   RouteUiHelpers.routeStopPositions(route)
+ * @param {Array<number>} opts.doneIndices  waypoint-list index of each check-in
+ * @param {number} opts.lineLength     how many vertices the drawn line has
+ * @param {boolean} [opts.complete]    every stop checked in
+ * @param {boolean} [opts.stopChain]   the line is the stop chain (no geometry)
+ * @returns {number} an index into the drawn line, or -1 for "no split".
+ */
+export function routeCoveredEndIndex(opts) {
+  opts = opts || {};
+  var stopPositions = opts.stopPositions;
+  var doneIndices = opts.doneIndices;
+  var n = (typeof opts.lineLength === 'number' && opts.lineLength > 0) ? opts.lineLength : 0;
+  if (opts.complete) return n ? n - 1 : -1;
+  if (!Array.isArray(stopPositions) || !stopPositions.length || !Array.isArray(doneIndices)) return -1;
+  var lastDone = -1;
+  for (var i = 0; i < doneIndices.length; i++) {
+    var d = doneIndices[i];
+    if (typeof d === 'number' && isFinite(d) && d > lastDone) lastDone = d;
+  }
+  if (lastDone < 0) return -1;
+  for (var p = 0; p < stopPositions.length; p++) {
+    var pos = stopPositions[p];
+    if (!pos || pos.index !== lastDone) continue;
+    if (opts.stopChain) return (n && p >= n) ? -1 : p;
+    var geo = pos.geoIndex;
+    return (typeof geo === 'number' && geo >= 0 && (!n || geo < n)) ? geo : -1;
+  }
+  return -1;
+}
+
+/**
  * The route's turn-by-turn steps, flattened across segments — the router
  * returns one `steps` array per segment, and every reader wants them in
  * travel order. Empty when the route was never calculated, which is the
@@ -1355,6 +1421,7 @@ if (typeof window !== 'undefined') {
     routeLinePoints: routeLinePoints,
     routeLineLatLngs: routeLineLatLngs,
     routeStopPositions: routeStopPositions,
+    routeCoveredEndIndex: routeCoveredEndIndex,
     routeSteps: routeSteps,
     routeStepDistanceLabel: routeStepDistanceLabel,
     routeStepsHtml: routeStepsHtml,

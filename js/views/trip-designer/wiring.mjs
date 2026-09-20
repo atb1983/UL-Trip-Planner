@@ -148,16 +148,18 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // empty string (user report: finished trip missing from history
           // because the strict draft gate rejected an empty activity).
           activity: state.activity || 'hike',
-          // Same normalization for the effort grade: a trip deployed without
-          // an explicit intensity stores the CANONICAL one instead of ''.
-          // The empty spelling used to ride into the handoff (and the archived
-          // history entry) and the deployed hero's ⚡ badge reads
-          // `draft.intensity` raw — so a preset/deploy path that left the
-          // field blank showed an empty chip while the heat/cold ladders,
-          // hydration and route multipliers all graded the trip from the
-          // activity anyway.
-          intensity: state.intensity
-            || ((typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : ''),
+          // The effort grade, DERIVED and written through. It is the trip's
+          // canonical grade (`tdIntensityFor` = the ONE resolver in
+          // js/services/EffortGrade.mjs), never `state.intensity` raw: the
+          // stored field is a mirror, and letting it win is how a stale 'high'
+          // (a deleted custom activity) rode into the handoff and graded a walk
+          // as high-output in the deployed view while the Conditions card
+          // graded it low. It also can never be blank — the mirror used to ship
+          // '' for a preset/deploy path that never touched it, and the deployed
+          // hero's ⚡ badge (which read the field raw) rendered an empty chip.
+          intensity: (typeof tdIntensityFor === 'function')
+            ? tdIntensityFor(state)
+            : (state.intensity || ''),
           // Custom activity sidecar fields — only meaningful when
           // activity === 'custom', but always included for shape
           // stability so consumers can check draft.customActivityName

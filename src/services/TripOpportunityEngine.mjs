@@ -38,6 +38,8 @@
  * and vm sandboxes run identically.
  */
 
+import { effortGrade } from './EffortGrade.mjs';
+
 // ── Canonical thresholds (mirror of fixtures/score-thresholds.json5) ────
 var TH = {
   THERMAL_CRITICAL_HIGH: 35,
@@ -131,12 +133,19 @@ function _badge(tagKey) {
  */
 export function normalizeActivity(activityRaw) {
   var act = String(activityRaw || '').toLowerCase().trim();
-  if (act.includes('run')) return { id: 'run', intensity: 'high', label: 'Running' };
-  if (act.includes('cycl') || act.includes('bik')) return { id: 'cycle', intensity: 'high', label: 'Cycling' };
-  if (act.includes('hik') || act.includes('pack')) return { id: 'hike', intensity: 'mod', label: 'Hiking' };
-  if (act.includes('walk') || act.includes('stroll')) return { id: 'walk', intensity: 'low', label: 'Walking' };
-  return { id: 'walk', intensity: 'low', label: 'Walking' };
+  if (act.includes('run')) return { id: 'run', label: 'Running' };
+  if (act.includes('cycl') || act.includes('bik')) return { id: 'cycle', label: 'Cycling' };
+  if (act.includes('hik') || act.includes('pack')) return { id: 'hike', label: 'Hiking' };
+  if (act.includes('walk') || act.includes('stroll')) return { id: 'walk', label: 'Walking' };
+  return { id: 'walk', label: 'Walking' };
 }
+// This used to carry its own `intensity` per id (run/cycle high, hike mod,
+// walk low) — a THIRD copy of the activity→grade table, re-derived from a
+// substring of the activity name, and wrong for a custom activity (it fell
+// through to walk/low while the user may have graded it High). The grade now
+// comes from the ONE resolver (js/services/EffortGrade.mjs); `normalizeActivity`
+// answers the ID and the label only, so no caller can take a second opinion
+// from it.
 
 /**
  * Maps Celsius temperature to canonical band key:
@@ -383,7 +392,7 @@ var WINDOW_MIN_SLOTS = 2;   // a window needs ≥ 2 consecutive good hours
  */
 export function findOpportunityWindow(draft, weatherData, opts) {
   var actInfo = normalizeActivity((draft || {}).activity || (draft || {}).customActivityName);
-  var intensity = (draft || {}).customIntensity || actInfo.intensity;
+  var intensity = effortGrade(draft || {});
   var slots = _inWindowSlots(draft || {}, weatherData);
   return _scanWindow(slots, actInfo.id, intensity);
 }
@@ -450,7 +459,7 @@ export function evaluateOpportunities(draft, weatherData, opts) {
 
   var actInfo = normalizeActivity(draft.activity || draft.customActivityName);
   var actId = actInfo.id;
-  var intensity = draft.customIntensity || actInfo.intensity;
+  var intensity = effortGrade(draft);
 
   // In-window hourly slots: used for metric enrichment AND window scanning.
   var slots = _inWindowSlots(draft, weatherData);

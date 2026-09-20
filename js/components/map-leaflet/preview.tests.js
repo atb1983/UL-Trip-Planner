@@ -492,4 +492,109 @@ check(surface.locationPinIcon(null) === null
     'teardown releases the pin layer too (nothing survives the instance)');
 }
 
+// ── The covered / remaining route track ───────────────────────────────────
+//
+// A live trip draws TWO polylines: the walked track solid, what is left dashed.
+// WHERE the split sits is RouteUiHelpers.routeCoveredEndIndex's answer (the
+// check-ins); this seam owns how it is drawn, and it is the ONE place both the
+// inspector's Trip Route panel and the Active Trip Trip Route card draw a live
+// line from — the card used to build a private solid polyline, so the trip's
+// own map was the one surface the walked track was invisible on.
+{
+  const created = { markers: [], maps: [] };
+  const Leaflet = {
+    map: () => { const m = { fitBounds(b, o) { this.fitted = { b, o }; return this; }, remove() { this.removed = true; } }; created.maps.push(m); return m; },
+    tileLayer: () => ({ addTo() { return this; } }),
+    polyline: (latlngs, style) => ({
+      kind: 'polyline', latlngs, style, addedTo: null,
+      addTo(m) { this.addedTo = m; return this; },
+      setLatLngs(l) { this.latlngs = l; return this; },
+      remove() { this.removed = true; }
+    }),
+    divIcon: (opts) => ({ opts }),
+    marker: (latlng, o) => ({
+      kind: 'marker', latlng, icon: o && o.icon,
+      addTo(m) { this.addedTo = m; return this; },
+      setLatLng(l) { this.latlng = l; return this; },
+      remove() { this.removed = true; }
+    }),
+    latLngBounds: (ll) => ({ ll })
+  };
+  const win = loadSeam('js/components/map-leaflet/preview.mjs',
+    coreWindow({
+      createBaseLayer: () => ({ addTo() { return this; } }),
+      getConfig: () => ({ tiles: [{ id: 'osm', url: 'https://tile/{z}/{x}/{y}.png', maxZoom: 19 }] }),
+    }),
+    { L: Leaflet });
+  const psurface = win.mapLeaflet;
+  // The track helpers take Leaflet latlng ARRAYS (the shape every map seam and
+  // RouteUiHelpers.routeLineLatLngs hands around).
+  const line = [[40.0, -3.0], [40.1, -3.1], [40.2, -3.2], [40.3, -3.3]];
+  const points = line.map((ll) => ({ lat: ll[0], lon: ll[1] }));
+  const map = Leaflet.map();
+
+  // A split at the first or last vertex is not a split: one of the two halves
+  // would be empty. Those read as "no split" so the plain line is drawn.
+  check(psurface.normalizeRouteSplitIndex(2, 4) === 2, 'a mid-line index is a usable split');
+  check(psurface.normalizeRouteSplitIndex(0, 4) === -1 && psurface.normalizeRouteSplitIndex(3, 4) === -1,
+    'a split at either end is no split at all (an empty half is not a segment)');
+  check(psurface.normalizeRouteSplitIndex(-1, 4) === -1
+    && psurface.normalizeRouteSplitIndex(undefined, 4) === -1,
+    'no index (or a negative one) means "draw the whole line"');
+
+  const plain = psurface.drawRouteTrack(map, line, {});
+  check(!!plain.line && !plain.covered && !plain.remaining && !plain.position,
+    'without a split the route is ONE line and no position dot');
+  check(plain.line.addedTo === map, 'the line lands on the map it was built for');
+
+  const split = psurface.drawRouteTrack(map, line, { coveredEndIndex: 2 });
+  check(!split.line && !!split.covered && !!split.remaining && !!split.position,
+    'with a split there is no single line — a covered half, a remaining half and a dot');
+  check(split.covered.latlngs.length === 3 && split.remaining.latlngs.length === 2,
+    'the two halves share the split vertex (3 + 2 over 4 points), so the line has no gap — got '
+      + split.covered.latlngs.length + ' + ' + split.remaining.latlngs.length);
+  check(split.covered.latlngs[2][0] === line[2][0] && split.remaining.latlngs[0][0] === line[2][0],
+    'both halves pivot on the SAME vertex (the last stop behind the user)');
+  check(!!split.remaining.style && split.remaining.style.dashArray === '8 6'
+    && split.remaining.style.opacity < split.covered.style.opacity,
+    'the remaining track is the dashed, lighter one (covered reads solid)');
+  check(split.position.latlng[0] === line[2][0] && split.position.latlng[1] === line[2][1],
+    'the position dot sits on the split vertex — the only place a check-in can put the user');
+
+  // Moving the split REBUILDS the halves (their vertex ranges moved with it) and
+  // releases the old ones; the same split only re-points them.
+  const same = psurface.updateRouteTrack(map, split, line, { coveredEndIndex: 2 });
+  check(same.covered === split.covered && same.covered.removed !== true,
+    'an unchanged split re-points the halves in place (no rebuild, no flicker)');
+  const moved = psurface.updateRouteTrack(map, same, line, { coveredEndIndex: 1 });
+  check(moved !== same && moved.splitIndex === 1 && same.covered.removed === true
+    && same.remaining.removed === true && same.position.removed === true,
+    'a moved split rebuilds the track and releases every layer it replaced');
+  const cleared = psurface.updateRouteTrack(map, moved, line, { coveredEndIndex: -1 });
+  check(!!cleared.line && !cleared.covered && moved.position.removed === true,
+    'clearing the split (every check-in undone) restores the single line and drops the dot');
+  psurface.removeRouteTrackLayers(cleared);
+  check(cleared.line.removed === true, 'removeRouteTrackLayers releases the plain line too');
+
+  // Through renderMiniRouteMap, the host state every consumer reads stays the
+  // same shape it always was, so destroyMiniRouteMap keeps working untouched.
+  const host = { hidden: true, isConnected: true, _tdLeafletMap: null };
+  psurface.renderMiniRouteMap({ host, points: points, coveredEndIndex: 2 });
+  check(host._tdLeafletPolyCovered && host._tdLeafletPolyRemaining && host._tdLeafletPosMarker
+    && host._tdLeafletSplitIndex === 2 && host._tdLeafletPolyline === host._tdLeafletPolyCovered,
+    'the preview stores the split on the host (polyline = the covered half, as before) — got '
+      + JSON.stringify({ covered: !!host._tdLeafletPolyCovered, remaining: !!host._tdLeafletPolyRemaining,
+        dot: !!host._tdLeafletPosMarker, idx: host._tdLeafletSplitIndex,
+        line: !!host._tdLeafletPolyline, same: host._tdLeafletPolyline === host._tdLeafletPolyCovered }));
+  psurface.renderMiniRouteMap({ host, points: points, coveredEndIndex: 1 });
+  check(host._tdLeafletSplitIndex === 1,
+    'a re-render with a moved split updates the host state (the dot follows the last check-in)');
+  psurface.renderMiniRouteMap({ host, points: points });
+  check(host._tdLeafletSplitIndex === -1 && !host._tdLeafletPolyRemaining && !host._tdLeafletPosMarker
+    && !!host._tdLeafletPolyline,
+    'a re-render with no split returns to the single line and clears the dot — got '
+      + JSON.stringify({ idx: host._tdLeafletSplitIndex, remaining: !!host._tdLeafletPolyRemaining,
+        dot: !!host._tdLeafletPosMarker, line: !!host._tdLeafletPolyline }));
+}
+
 report('map-leaflet/preview');

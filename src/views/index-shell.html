@@ -345,6 +345,20 @@
        hazard downgrade was dead. Must boot before ActiveTripView scores
        and the Insights/Timeline widgets grade hazards. -->
   <script type="module" src="/js/services/WeatherHazards.mjs"></script>
+  <!-- EffortGrade (EffortGrade.mjs) — the ONE "how hard is this trip?"
+       resolver (activity → walk low / hike mod / run+cycle high; `custom`
+       reads customIntensity; a bare draft reads the `intensity` mirror). Its
+       consumers are of two kinds: ESM imports (the designer modules, the
+       hydration/opportunity/journal services, ScoreWidget,
+       HydrationTrackerWidget) and include-pipeline files that cannot import
+       (ActiveTripView + active-trip/state.mjs, TripTimeAdvisor,
+       ActivitiesConfigPanel, DashboardView), which read the same answers off
+       window.EffortGrade. Both paths evaluate THIS module, so the include must
+       boot before ActiveTripView mounts or the hero/hydration/pace readers
+       degrade to their mod fallback while the designer grades the trip its own
+       way — the one-trip-two-grades defect the module header documents.
+       Sanctioned bridge, recorded in scripts/window-namespace-repo-baseline.json. -->
+  <script type="module" src="/js/services/EffortGrade.mjs"></script>
   <script type="module" src="/js/elevation-profile.mjs"></script>
   <script type="module" src="/js/pace-engine.mjs"></script>
   <!-- Shared routing seam (F19): one key probe, one coordinate cap, one

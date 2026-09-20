@@ -637,6 +637,124 @@ function pinFallbackLabel() {
  * }
  * Returns true when a live map is showing.
  */
+// ── The ONE covered/remaining route track ────────────────────────────────
+//
+// A live trip draws its line as TWO polylines: a solid cyan track behind the
+// user and a lighter dashed line ahead. The rule for WHERE the split is lives
+// in RouteUiHelpers.routeCoveredEndIndex (the check-ins decide it); this seam
+// owns HOW it is drawn, so the inspector's Trip Route panel and the Active Trip
+// Trip Route card cannot paint the same trip two ways — the card used to draw
+// one solid line, because it built its own polylines instead of asking here.
+//
+// The remaining colour is deliberately the same slate every other
+// "ahead of you" affordance uses, and the position dot marks the split vertex:
+// the last stop the user checked in, which is the only place a check-in can
+// honestly put them.
+var ROUTE_TRACK_REMAINING_COLOR = '#94a3b8';
+var ROUTE_TRACK_REMAINING_DASH = '8 6';
+var ROUTE_TRACK_POS_CLASS = 'td-leaflet-pos-icon';
+var ROUTE_TRACK_POS_HTML = '<span style="display:inline-block;width:12px;height:12px;'
+  + 'border-radius:50%;background:#06b6d4;border:2px solid #fff;'
+  + 'box-shadow:0 0 6px rgba(6,182,212,0.6);"></span>';
+
+/**
+ * Is this a usable split for a line of `pointCount` vertices? A split at the
+ * first or last vertex is not a split at all (one of the two segments would be
+ * empty), so those read as "no split" and the caller draws the plain line.
+ */
+export function normalizeRouteSplitIndex(coveredEndIndex, pointCount) {
+  var i = (typeof coveredEndIndex === 'number') ? coveredEndIndex : -1;
+  if (!(i > 0)) return -1;
+  if (typeof pointCount === 'number' && i >= pointCount - 1) return -1;
+  return i;
+}
+
+/**
+ * Build (but do not add) the route's track layers for a map instance:
+ * `{ line, covered, remaining, position, splitIndex }`.
+ *
+ * With a split, `line` is null and `covered`/`remaining` carry the two halves;
+ * without one, `line` carries the whole route and the others are null. A caller
+ * only ever needs `line || covered` as "the route line" — which is what
+ * `renderMiniRouteMap` stores as the host's polyline.
+ */
+export function buildRouteTrackLayers(L, latlngs, opts) {
+  opts = opts || {};
+  var weight = (typeof opts.weight === 'number') ? opts.weight : 3;
+  var splitIndex = normalizeRouteSplitIndex(opts.coveredEndIndex, latlngs.length);
+  var line = null, covered = null, remaining = null, position = null;
+  if (splitIndex > 0) {
+    covered = createRoutePolyline(latlngs.slice(0, splitIndex + 1), { weight: weight });
+    if (!covered) covered = L.polyline(latlngs.slice(0, splitIndex + 1), { color: '#06b6d4', weight: weight, opacity: 0.9 });
+    remaining = L.polyline(latlngs.slice(splitIndex), {
+      color: ROUTE_TRACK_REMAINING_COLOR,
+      weight: Math.max(2, weight - 1),
+      opacity: 0.5,
+      dashArray: ROUTE_TRACK_REMAINING_DASH
+    });
+    position = L.marker(latlngs[splitIndex], {
+      icon: L.divIcon({ className: ROUTE_TRACK_POS_CLASS, html: ROUTE_TRACK_POS_HTML, iconSize: [12, 12], iconAnchor: [6, 6] }),
+      zIndexOffset: 1000
+    });
+  } else {
+    line = createRoutePolyline(latlngs, { weight: weight });
+    if (!line) line = L.polyline(latlngs, { color: '#06b6d4', weight: weight, opacity: 0.9 });
+  }
+  return { line: line, covered: covered, remaining: remaining, position: position, splitIndex: splitIndex, weight: weight };
+}
+
+/** Add a track's layers to a map (the position dot draws above the line). */
+export function addRouteTrackLayers(map, layers) {
+  if (!map || !layers) return layers;
+  if (layers.line) layers.line.addTo(map);
+  if (layers.covered) layers.covered.addTo(map);
+  if (layers.remaining) layers.remaining.addTo(map);
+  if (layers.position) layers.position.addTo(map);
+  return layers;
+}
+
+/** Release a track's layers. Safe on a partially-built or already-removed set. */
+export function removeRouteTrackLayers(layers) {
+  if (!layers) return;
+  var each = [layers.line, layers.covered, layers.remaining, layers.position];
+  for (var i = 0; i < each.length; i++) {
+    if (each[i] && typeof each[i].remove === 'function') { try { each[i].remove(); } catch (_) {} }
+  }
+}
+
+/**
+ * The public one-shot: build a track for `latlngs` and add it to `map`.
+ * Consumers that own their own preview instance (the Active Trip Trip Route
+ * card) call this instead of building a private polyline, so the covered /
+ * remaining vocabulary is stated once for the whole app.
+ */
+export function drawRouteTrack(map, latlngs, opts) {
+  var layers = buildRouteTrackLayers(window.L, latlngs, opts);
+  return addRouteTrackLayers(map, layers);
+}
+
+/**
+ * Re-point an existing track at new vertices (a refreshed route) and move its
+ * position dot. Rebuilds the layers when the SPLIT changed, because the two
+ * halves are separate polylines and their vertex ranges move with it.
+ */
+export function updateRouteTrack(map, layers, latlngs, opts) {
+  opts = opts || {};
+  var next = normalizeRouteSplitIndex(opts.coveredEndIndex, latlngs.length);
+  if (!layers || layers.splitIndex !== next) {
+    removeRouteTrackLayers(layers);
+    return addRouteTrackLayers(map, buildRouteTrackLayers(window.L, latlngs, opts));
+  }
+  if (layers.line) layers.line.setLatLngs(latlngs);
+  if (layers.covered) layers.covered.setLatLngs(latlngs.slice(0, next + 1));
+  if (layers.remaining) layers.remaining.setLatLngs(latlngs.slice(next));
+  if (layers.position) {
+    if (next > 0) layers.position.setLatLng(latlngs[next]);
+    else { removeRouteTrackLayers(layers); return addRouteTrackLayers(map, buildRouteTrackLayers(window.L, latlngs, opts)); }
+  }
+  return layers;
+}
+
 export function renderMiniRouteMap(opts) {
   opts = opts || {};
   var host = opts.host;
@@ -669,96 +787,47 @@ export function renderMiniRouteMap(opts) {
         keyboard: false, tap: false, touchZoom: false
       });
       surface.createBaseLayer(window.L, activeTileId()).addTo(map);
-      // Covered / remaining split: when opts.coveredEndIndex is set and there
-      // are check-ins, the route is drawn as TWO polylines — a solid teal
-      // segment for the covered portion and a lighter dashed line for the rest.
-      var splitIdx = (typeof opts.coveredEndIndex === 'number' && opts.coveredEndIndex > 0 && opts.coveredEndIndex < latlngs.length - 1)
-        ? opts.coveredEndIndex : -1;
-      var polyCovered = null;
-      var polyRemaining = null;
-      var poly = null;
-      if (splitIdx > 0) {
-        polyCovered = createRoutePolyline(latlngs.slice(0, splitIdx + 1), { weight: weight });
-        if (!polyCovered) polyCovered = window.L.polyline(latlngs.slice(0, splitIdx + 1), { color: '#06b6d4', weight: weight, opacity: 0.9 });
-        polyCovered.addTo(map);
-        polyRemaining = window.L.polyline(latlngs.slice(splitIdx), { color: '#94a3b8', weight: Math.max(2, weight - 1), opacity: 0.5, dashArray: '8 6' });
-        polyRemaining.addTo(map);
-      } else {
-        poly = createRoutePolyline(latlngs, { weight: weight });
-        if (!poly) poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: weight, opacity: 0.9 });
-        poly.addTo(map);
-      }
+      // The route line: one plain polyline, or the covered/remaining pair when
+      // opts.coveredEndIndex says where the walked track ends (see
+      // buildRouteTrackLayers — it also draws the position dot at that vertex).
+      var track = addRouteTrackLayers(map, buildRouteTrackLayers(window.L, latlngs, {
+        weight: weight,
+        coveredEndIndex: opts.coveredEndIndex
+      }));
       var startM = window.L.marker(latlngs[0], {
         icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
       }).addTo(map);
       var endM = window.L.marker(latlngs[latlngs.length - 1], {
         icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 24] })
       }).addTo(map);
-      // Current-position marker at the split vertex: a pulsing dot so the
-      // user sees exactly where they are on the route.
-      var posMarker = null;
-      if (splitIdx > 0) {
-        posMarker = window.L.marker(latlngs[splitIdx], {
-          icon: window.L.divIcon({
-            className: 'td-leaflet-pos-icon',
-            html: '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#06b6d4;border:2px solid #fff;box-shadow:0 0 6px rgba(6,182,212,0.6);"></span>',
-            iconSize: [12, 12], iconAnchor: [6, 6]
-          }),
-          zIndexOffset: 1000
-        }).addTo(map);
-      }
       host._tdLeafletMap = map;
-      host._tdLeafletPolyline = poly || polyCovered;
-      host._tdLeafletPolyCovered = polyCovered;
-      host._tdLeafletPolyRemaining = polyRemaining;
-      host._tdLeafletSplitIndex = splitIdx;
+      host._tdLeafletPolyline = track.line || track.covered;
+      host._tdLeafletPolyCovered = track.covered;
+      host._tdLeafletPolyRemaining = track.remaining;
+      host._tdLeafletSplitIndex = track.splitIndex;
       host._tdLeafletMarkers = [startM, endM];
-      host._tdLeafletPosMarker = posMarker;
+      host._tdLeafletPosMarker = track.position;
     } else {
       host.hidden = false;
-      // Re-render with split support when updating an existing map.
-      var newSplit = (typeof opts.coveredEndIndex === 'number' && opts.coveredEndIndex > 0 && opts.coveredEndIndex < latlngs.length - 1)
-        ? opts.coveredEndIndex : -1;
-      // Tear old polylines if the split state changed.
-      if (host._tdLeafletSplitIndex !== newSplit) {
-        try { if (host._tdLeafletPolyline) host._tdLeafletPolyline.remove(); } catch (_) {}
-        try { if (host._tdLeafletPolyCovered) host._tdLeafletPolyCovered.remove(); } catch (_) {}
-        try { if (host._tdLeafletPolyRemaining) host._tdLeafletPolyRemaining.remove(); } catch (_) {}
-        host._tdLeafletPolyline = null;
-        host._tdLeafletPolyCovered = null;
-        host._tdLeafletPolyRemaining = null;
-        var c = (newSplit > 0) ? latlngs.slice(0, newSplit + 1) : latlngs;
-        var nc = (newSplit > 0) ? latlngs.slice(newSplit) : null;
-        var pc = createRoutePolyline(c, { weight: weight });
-        if (!pc) pc = window.L.polyline(c, { color: '#06b6d4', weight: weight, opacity: 0.9 });
-        pc.addTo(host._tdLeafletMap);
-        host._tdLeafletPolyline = pc;
-        host._tdLeafletPolyCovered = newSplit > 0 ? pc : null;
-        if (nc) {
-          var pr = window.L.polyline(nc, { color: '#94a3b8', weight: Math.max(2, weight - 1), opacity: 0.5, dashArray: '8 6' });
-          pr.addTo(host._tdLeafletMap);
-          host._tdLeafletPolyRemaining = pr;
-        }
-        host._tdLeafletSplitIndex = newSplit;
-      } else {
-        if (host._tdLeafletPolyline) host._tdLeafletPolyline.setLatLngs(latlngs);
-        if (host._tdLeafletPolyCovered && newSplit > 0) host._tdLeafletPolyCovered.setLatLngs(latlngs.slice(0, newSplit + 1));
-        if (host._tdLeafletPolyRemaining && newSplit > 0) host._tdLeafletPolyRemaining.setLatLngs(latlngs.slice(newSplit));
-      }
-      // Update or remove the position marker to match the split.
-      try {
-        if (host._tdLeafletPosMarker) { host._tdLeafletPosMarker.remove(); host._tdLeafletPosMarker = null; }
-        if (newSplit > 0) {
-          host._tdLeafletPosMarker = window.L.marker(latlngs[newSplit], {
-            icon: window.L.divIcon({
-              className: 'td-leaflet-pos-icon',
-              html: '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#06b6d4;border:2px solid #fff;box-shadow:0 0 6px rgba(6,182,212,0.6);"></span>',
-              iconSize: [12, 12], iconAnchor: [6, 6]
-            }),
-            zIndexOffset: 1000
-          }).addTo(host._tdLeafletMap);
-        }
-      } catch (_) {}
+      // Re-render the track in place (updateRouteTrack rebuilds the two halves
+      // when the split moved, and just re-points them when it did not).
+      var prevTrack = {
+        line: (host._tdLeafletPolyline && host._tdLeafletPolyline !== host._tdLeafletPolyCovered)
+          ? host._tdLeafletPolyline : null,
+        covered: host._tdLeafletPolyCovered || null,
+        remaining: host._tdLeafletPolyRemaining || null,
+        position: host._tdLeafletPosMarker || null,
+        splitIndex: (typeof host._tdLeafletSplitIndex === 'number') ? host._tdLeafletSplitIndex : -1
+      };
+      var nextTrack = updateRouteTrack(host._tdLeafletMap, prevTrack, latlngs, {
+        weight: weight,
+        coveredEndIndex: opts.coveredEndIndex
+      });
+      host._tdLeafletPolyline = nextTrack.line || nextTrack.covered;
+      host._tdLeafletPolyCovered = nextTrack.covered;
+      host._tdLeafletPolyRemaining = nextTrack.remaining;
+      host._tdLeafletSplitIndex = nextTrack.splitIndex;
+      host._tdLeafletPosMarker = nextTrack.position;
       host._tdLeafletMarkers[0].setLatLng(latlngs[0]);
       host._tdLeafletMarkers[1].setLatLng(latlngs[latlngs.length - 1]);
     }
@@ -967,6 +1036,16 @@ provide({
   collapseMapPreview: collapseMapPreview,
   renderMiniRouteMap: renderMiniRouteMap,
   destroyMiniRouteMap: destroyMiniRouteMap,
+  // The covered/remaining route track: the ONE place that decides how a live
+  // trip's walked-vs-remaining line is drawn (the WHERE rule is
+  // RouteUiHelpers.routeCoveredEndIndex). Owned by the Active Trip Trip Route
+  // card and the inspector's Trip Route panel — never re-implemented locally.
+  drawRouteTrack: drawRouteTrack,
+  buildRouteTrackLayers: buildRouteTrackLayers,
+  addRouteTrackLayers: addRouteTrackLayers,
+  removeRouteTrackLayers: removeRouteTrackLayers,
+  updateRouteTrack: updateRouteTrack,
+  normalizeRouteSplitIndex: normalizeRouteSplitIndex,
   renderLocationPreview: renderLocationPreview,
   destroyLocationPreview: destroyLocationPreview,
   // Styling contract constants (the host exposed them as getters; the values

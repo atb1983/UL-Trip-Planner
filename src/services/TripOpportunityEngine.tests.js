@@ -235,6 +235,11 @@ test('engine copy falls back to English without a translation seam', () => {
 });
 
 test('engine localizes copy and badges through window.globalT (ES)', () => {
+  // The engine grades a trip through the shared resolver
+  // (js/services/EffortGrade.mjs), so the sandbox gets the REAL service — not a
+  // test double — before the engine source runs.
+  const effortSrc = fs.readFileSync(path.join(__dirname, 'EffortGrade.mjs'), 'utf8')
+    .replace(/^\s*export\s+/gm, '');
   const src = fs.readFileSync(path.join(__dirname, 'TripOpportunityEngine.mjs'), 'utf8')
     .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
     .replace(/^\s*export\s+/gm, '');
@@ -251,6 +256,7 @@ test('engine localizes copy and badges through window.globalT (ES)', () => {
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext(effortSrc, sandbox, { filename: 'EffortGrade.mjs' });
   vm.runInContext(src, sandbox);
 
   const opps = sandbox.TripOpportunityEngine.evaluateOpportunities(

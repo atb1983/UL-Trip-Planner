@@ -7,8 +7,14 @@
  * or uses sensible defaults.
  *
  * Mount: window.mountHydrationTrackerWidget(slotEl, props)
- * NO `import`/`export` — GAS include-pipeline gotcha.
+ *
+ * Loaded by the shell as a real module (`import '/js/widgets/
+ * HydrationTrackerWidget.mjs'`), so the effort grade comes straight from the
+ * shared service — the ONE resolver (js/services/EffortGrade.mjs), never the
+ * draft's `intensity` mirror. Same read the full planner's scenario math uses.
  */
+
+import { effortGrade } from '/js/services/EffortGrade.mjs';
 
   'use strict';
 
@@ -277,7 +283,11 @@
 
   function getHydrationData(draft) {
     draft = draft || {};
-    var intensity = draft.intensity || 'mod';
+    // The trip's ONE shared effort grade (js/services/EffortGrade.mjs) — this
+    // read used to be `draft.intensity || 'mod'`, so a run whose mirror was
+    // never written was watered as a moderate hike, and a stale mirror
+    // over-watered the activity that replaced it.
+    var intensity = effortGrade(draft);
     var activity = draft.activity || 'Hiking';
     var crew = draft.crew || 'Solo';
     var tempC = _resolveWeatherTemp(draft);
@@ -317,7 +327,7 @@
   // present water + fuel side by side from the same trip draft.
   function getNutritionData(draft, hData) {
     draft = draft || {};
-    var intensity = draft.intensity || 'mod';
+    var intensity = effortGrade(draft);   // the shared grade — same read as the hydration model above
     var activity = draft.activity || 'Hiking';
     var crew = draft.crew || 'Solo';
     var tempC = (hData && typeof hData.tempC === 'number') ? hData.tempC : _resolveWeatherTemp(draft);

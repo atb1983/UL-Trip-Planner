@@ -50,6 +50,15 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ScoreWidget.mjs'), 'utf8')
 // evaluation time, so the real BaseWidget must be loaded into the sandbox
 // first (mirrors the app's include order).
 const baseWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'BaseWidget.mjs'), 'utf8');
+// The widget grades the trip through the ONE shared resolver
+// (js/services/EffortGrade.mjs); the stripEsm loader removes its import, so the
+// sandbox gets the REAL service — not a test double — before the widget runs.
+const effortGradeSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'EffortGrade.mjs'), 'utf8');
+
+function loadWidget(sandbox) {
+  vm.runInContext(stripEsm(effortGradeSrc), sandbox, { filename: 'EffortGrade.mjs' });
+  vm.runInContext(stripEsm(mjsSrc), sandbox);
+}
 
 function buildMockSlot() {
   const slotListeners = {};
@@ -168,7 +177,15 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('ScoreWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    // One import, and it is the shared effort grade: the score is graded from
+    // the activity (never the draft's written-through `intensity` mirror), so
+    // this card cannot disagree with the Active Trip hero beside it.
+    const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []);
+    t.assert(imports.length === 1 && /from '\/js\/services\/EffortGrade\.mjs'/.test(imports[0]),
+      'exactly one import: the shared effort grade (' + imports.join(' | ') + ')');
+    t.assert(!/var intensity = draft\.intensity/.test(mjsSrc)
+      && !/var _swInten = \(draft && \(draft\.intensity/.test(mjsSrc),
+      'no reader rebuilds the grade from the raw intensity mirror');
     t.assert(/window\.mountScoreWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
       'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');
@@ -188,7 +205,7 @@ async function runTests() {
   await tester.group('mount renders score card markup', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(slot._innerHTML.indexOf('class="widget"') !== -1, 'renders widget container');
@@ -217,7 +234,7 @@ async function runTests() {
       atComputeWeatherScore: function () { return 42; },
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'high' } });
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '77',
@@ -254,7 +271,7 @@ async function runTests() {
       },
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '82',
@@ -292,7 +309,7 @@ async function runTests() {
     });
     sb.sandbox.window.globalT = function (key) { return esDict[key] || null; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'mod' } });
     const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
@@ -334,7 +351,7 @@ async function runTests() {
       },
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(received.length === 1, 'canonical score called with the live draft');
@@ -358,7 +375,7 @@ async function runTests() {
       atComputeTripScore: function (draft) { received.push(draft); return { score: 90, hasLiveWeather: true, deductions: [] }; },
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(received.length === 1 && received[0] && received[0].origin === 'Persisted City' && received[0].intensity === 'low',
@@ -372,7 +389,7 @@ async function runTests() {
     // how ScoreFullWidget computes it without live weather.
     sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '90',
@@ -387,7 +404,7 @@ async function runTests() {
     // "Model adjustment-5" text (label and value spans glued together).
     sb.sandbox.window.atComputeWeatherScore = function () { return 95; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
@@ -410,7 +427,7 @@ async function runTests() {
         }
       });
       vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      loadWidget(sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'mod' } });
       return slot._textByFingerprint['#ov-score-breakdown'] || '';
@@ -441,7 +458,7 @@ async function runTests() {
     });
     sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     const demoNode = slot._nodesByFp['#ov-score-demo'];
@@ -481,7 +498,7 @@ async function runTests() {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
     sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     const demoNode = slot._nodesByFp['#ov-score-demo'];
@@ -502,7 +519,7 @@ async function runTests() {
       atTripRangeLabel: function() { return 'Aug 23 – Aug 25'; }
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', startDate: '2026-08-23T10:00', durationDays: 3 } });
     const chip = slot.querySelector('#ov-score-range');
@@ -515,7 +532,7 @@ async function runTests() {
       atComputeTripScore: function() { return { score: 85, hasLiveWeather: true, deductions: [] }; }
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb2.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    loadWidget(sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountScoreWidget(slot2, { draft: { origin: 'Test City', durationDays: 3 } });
     const chip2 = slot2.querySelector('#ov-score-range');
@@ -538,7 +555,7 @@ async function runTests() {
       };
     };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     const head = slot.querySelector('#ov-score-breakdown-head');
@@ -577,7 +594,7 @@ async function runTests() {
       return { score: 77, hasLiveWeather: true, deductions: [{ icon: '💨', label: 'Wind impact', val: 18, pct: 100 }] };
     };
     vm.runInContext(stripEsm(baseWidgetSrc), sb2.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    loadWidget(sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountScoreWidget(slot2);
     const head2 = slot2.querySelector('#ov-score-breakdown-head');
@@ -593,7 +610,7 @@ async function runTests() {
       getWeatherData: function () { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; }
     };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     const demoNode = slot._nodesByFp['#ov-score-demo'];
@@ -614,7 +631,7 @@ async function runTests() {
       globalOpenWidgetFullPanel: function (name) { calls.push(name); }
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     // Card-background tap → full panel.
@@ -655,7 +672,7 @@ async function runTests() {
       atComputeWeatherScore: function () { return 75; } // must NOT win over the canonical
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'mod' } });
     const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
@@ -686,7 +703,7 @@ async function runTests() {
       }
     });
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'mod' } });
     const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
@@ -700,7 +717,7 @@ async function runTests() {
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');
