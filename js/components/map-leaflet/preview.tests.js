@@ -310,7 +310,7 @@ check(surface.locationPinIcon(null) === null
       addTo(m) { this.addedTo = m; return this; },
       // Real Leaflet fires the marker's own `add` when a group that is already
       // on the map takes it — the seam's element labelling depends on that.
-      addLayer(l) { this.layers.push(l); if (l && l.handlers && l.handlers.add) l.handlers.add(); return this; },
+      addLayer(l) { this.layers.push(l); if (l && l._fire) l._fire('add'); return this; },
       clearLayers() { this.layers = []; this.cleared++; return this; }
     };
     created.groups.push(g);
@@ -322,12 +322,16 @@ check(surface.locationPinIcon(null) === null
     polyline: (latlngs) => ({ latlngs, addTo() { return this; }, setLatLngs(l) { this.latlngs = l; return this; } }),
     divIcon: (opts) => ({ opts }),
     marker: (latlng, o) => {
-      const el = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+      const el = { attrs: {}, style: {}, setAttribute(k, v) { this.attrs[k] = v; } };
       const m = {
         latlng, icon: o && o.icon, handlers: {}, tooltips: [], el,
-        addTo(map) { this.addedTo = map; if (this.handlers.add) this.handlers.add(); return this; },
+        addTo(map) { this.addedTo = map; this._fire('add'); return this; },
         setLatLng(l) { this.latlng = l; return this; },
-        on(ev, fn) { this.handlers[ev] = fn; return this; },
+        // Real Leaflet APPENDS handlers per type; replacing them here once
+        // hid a marker's accessible name behind whichever `on('add')` ran
+        // last, so this list contract is part of the stub's fidelity.
+        on(ev, fn) { (this.handlers[ev] = this.handlers[ev] || []).push(fn); return this; },
+        _fire(ev, arg) { (this.handlers[ev] || []).forEach((fn) => fn(arg)); },
         bindTooltip(t, opts) { this.tooltips.push({ t, opts }); return this; },
         getElement() { return el; }
       };
@@ -337,14 +341,26 @@ check(surface.locationPinIcon(null) === null
     layerGroup: () => makeGroup(),
     latLngBounds: (ll) => ({ ll })
   };
+  // The seam announces a pin press with a real CustomEvent, so the sandbox
+  // needs one: the announcement is the WHOLE contract the destination panel
+  // consumes, and a silently-swallowed one would leave pins inert.
+  function CustomEvent(type, init) {
+    this.type = type;
+    this.detail = init && init.detail;
+    this.bubbles = !!(init && init.bubbles);
+  }
   const win = loadSeam('js/components/map-leaflet/preview.mjs',
     coreWindow({
       createBaseLayer: () => ({ addTo() { return this; } }),
       getConfig: () => ({ tiles: [{ id: 'osm', url: 'https://tile/{z}/{x}/{y}.png', maxZoom: 19 }] }),
     }),
-    { L: Leaflet });
+    { L: Leaflet, CustomEvent });
   const psurface = win.mapLeaflet;
-  const host = { hidden: true, isConnected: true, _tdLeafletMap: null };
+  const announced = [];
+  const host = {
+    hidden: true, isConnected: true, _tdLeafletMap: null,
+    dispatchEvent(e) { announced.push(e); return true; }
+  };
 
   // Three stops BETWEEN the ends: their positions are whatever the caller
   // resolved (here: deliberately not on the drawn line, to prove the seam does
@@ -374,7 +390,7 @@ check(surface.locationPinIcon(null) === null
     'the ordinal is the stop\u2019s position in the WHOLE chain, so a pin reading 3 is the third stop (got '
       + pinned.map((p) => p.html).join(' / ') + ')');
   const named = created.markers.filter((m) => m.icon && m.icon.opts && m.icon.opts.className === 'td-leaflet-stop-icon');
-  check(named.length === 3 && named[0].handlers.add,
+  check(named.length === 3 && (named[0].handlers.add || []).length === 1,
     'every pin wires its element labelling on add (a numbered chip names nothing on its own)');
   check(!!named[0].getElement().attrs['aria-label'] && /Spring/.test(named[0].getElement().attrs['aria-label']),
     'the pin names its stop for a screen reader (' + named[0].getElement().attrs['aria-label'] + ')');
@@ -419,6 +435,57 @@ check(surface.locationPinIcon(null) === null
   check(afterReplace !== beforeReplace && afterReplace.addedTo === host._tdLeafletMap
     && afterReplace.layers.length === 1,
     'a replaced map gets its OWN pin layer (the stale group is not painted into)');
+
+  // ── A pin press ANNOUNCES the stop it names ────────────────────────
+  //
+  // User request: "tapping a stop pin opens that stop's row and check-in".
+  // This seam's half is the ANNOUNCEMENT — one bubbled event on the host
+  // carrying the ordinal the chip itself paints. Which surface answers it is
+  // not this seam's business (TripRouteFullWidget.tests.js pins the answer),
+  // and keeping it that way is what lets a pin on ANY private preview reach
+  // the same row without every preview learning about the panel.
+  psurface.renderMiniRouteMap({ host, points: line, stops: stops });
+  const fresh = created.markers.slice(-3)
+    .filter((m) => m.icon && m.icon.opts && m.icon.opts.className === 'td-leaflet-stop-icon');
+  check(fresh.length === 3 && fresh.every((m) => (m.handlers.click || []).length === 1),
+    'every stop pin takes a press handler (' + fresh.length + ')');
+  check(fresh.every((m) => m.el.style.cursor === 'pointer'),
+    'the pins look pressable (the shared icon style carries the pointer cursor)');
+
+  announced.length = 0;
+  let hostTapReached = true;
+  fresh[0]._fire('click', { originalEvent: { stopPropagation() { hostTapReached = false; } } });
+  check(announced.length === 1 && announced[0].type === 'td-stop-pin-click'
+    && announced[0].bubbles === true,
+    'a pin press announces ONE bubbled td-stop-pin-click on its host');
+  check(announced[0].detail.ordinal === 2 && announced[0].detail.index === 1
+    && announced[0].detail.name === 'Spring',
+    'the announcement names the stop by its chain ORDINAL (the number the chip paints) — got '
+      + JSON.stringify(announced[0].detail));
+  check(hostTapReached === false,
+    "the press does NOT reach the host's own tap (one press must not open two panels)");
+
+  // An unnamed stop still announces an ordinal: the row it stands for is
+  // matched by number, so a missing name must cost the tooltip and nothing else.
+  announced.length = 0;
+  fresh[1]._fire('click', {});
+  check(announced.length === 1 && announced[0].detail.ordinal === 3
+    && announced[0].detail.name === '',
+    'an unnamed stop still announces its ordinal ('
+      + JSON.stringify(announced.length ? announced[0].detail : null) + ')');
+  // Every chip answers for ITSELF. A shared closure (a `var` in the caller's
+  // loop) would have all three announce the last stop — the press would take
+  // the user to stop 4 from every chip.
+  announced.length = 0;
+  fresh[2]._fire('click', {});
+  check(announced.length === 1 && announced[0].detail.ordinal === 4
+    && announced[0].detail.name === 'Ridge camp',
+    'each chip announces its OWN stop, not the list\u2019s last one ('
+      + JSON.stringify(announced.length ? announced[0].detail : null) + ')');
+  // A Leaflet click with no DOM event behind it (a programmatic fire) is not
+  // an error — there is simply nothing to stop propagating.
+  check(announced.length === 1,
+    'a press without an original DOM event is tolerated');
 
   psurface.destroyMiniRouteMap(host);
   check(host._tdLeafletStopLayer === null && host._tdLeafletStopLayerMap === null,

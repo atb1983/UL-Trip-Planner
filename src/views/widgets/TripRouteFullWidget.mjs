@@ -12,6 +12,12 @@
  * `<card tap>` → `globalOpenWidgetFullPanel('TripRoute')` → the
  * `TripRouteFull` WidgetRegistry variant registered below.
  *
+ * It is ALSO the destination for a stop pin: the shared preview seam
+ * announces `td-stop-pin-click` from whichever host draws the numbered chip,
+ * and the one document-level listener here opens the sheet (when it is not
+ * already up) and reveals that stop's row and check-in. Pins on other private
+ * previews therefore need no knowledge of this panel — see `_onStopPinClick`.
+ *
  * ONE data path, like the card: the shared trip-route assembler
  * (`props.routeData`, else `window.globalGetActiveTripRoute()`), the shared
  * stat seam (`window.RouteUiHelpers.computeRouteStats`) and the shared
@@ -369,32 +375,115 @@
     // A <2-point route has no line to draw — surface the reason, not a blank box.
     if (empty) empty.style.display = drawn ? 'none' : 'flex';
     if (drawn) host.hidden = false;
-    // Stop-pin clicks: tapping a numbered chip on the mini map scrolls to the
-    // corresponding waypoint row in the list below (user request).
-    if (host && drawn) {
-      host.removeEventListener('td-stop-pin-click', host._trfStopPinHandler);
-      host._trfStopPinHandler = function (ev) {
-        var detail = ev && ev.detail;
-        if (!detail) return;
-        var wps = slotEl.querySelector('.trf-wps');
-        if (!wps) return;
-        var rows = wps.querySelectorAll('.trf-wp');
-        var target = null;
-        for (var i = 0; i < rows.length; i++) {
-          var idx = rows[i].querySelector('.trf-wp-idx');
-          if (idx && String(idx.textContent).trim() === String(detail.ordinal)) {
-            target = rows[i]; break;
-          }
-        }
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          target.style.transition = 'background 200ms ease';
-          target.style.background = 'rgba(6,182,212,0.18)';
-          setTimeout(function () { target.style.background = ''; }, 1200);
-        }
-      };
-      host.addEventListener('td-stop-pin-click', host._trfStopPinHandler);
+    // Stop-pin navigation is NOT wired here: it is one document-level listener
+    // (`_onStopPinClick`) so a pin on ANY private preview reaches this panel,
+    // and so this panel's own map and another surface's map cannot disagree
+    // about what a pin press does.
+  }
+
+  // ── Stop-pin activation: ONE owner for every private preview ─────
+  //
+  // A numbered stop chip is drawn by the shared preview seam
+  // (`mapLeaflet.renderMiniRouteMap` → `syncMiniRouteStops`), which
+  // announces the stop it names as `td-stop-pin-click` on its host. That
+  // event is the whole contract, and this panel is its one destination: a
+  // pin on this panel's map, on the trip designer's preview card or on any
+  // future private preview all land on the SAME row here, and no surface
+  // re-implements "where does stop 3 live".
+  //
+  // The press is a pointer SHORTCUT, not a control: the chip stays an
+  // annotation (`role="img"` + the stop's name) exactly as it is on every
+  // other preview, and the keyboard path to a check-in is the row list
+  // below, which is a real list of real buttons.
+
+  /** Every mounted panel root. The widget gallery can carry a template copy
+   *  of this markup, so a single query is not enough to call the panel open. */
+  function _mountedPanelRoots() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return [];
+    try { return document.querySelectorAll('[data-panel-name="trip-route"]'); } catch (_) { return []; }
+  }
+
+  /** The ordinal a pin press names — its own number, else the chain index. */
+  function _detailOrdinal(detail) {
+    if (!detail) return null;
+    if (typeof detail.ordinal === 'number' && isFinite(detail.ordinal)) return detail.ordinal;
+    if (typeof detail.index === 'number' && isFinite(detail.index)) return detail.index + 1;
+    return null;
+  }
+
+  /**
+   * Bring one stop's row into view and hand it the focus. Matching is by
+   * ORDINAL: the row prints `i + 1` and the pin prints its chain position,
+   * and those are the same number by contract (the pin's ordinal is the
+   * stop's position in the whole chain, not this loop's position). Returns
+   * true when a mounted panel actually carried that row.
+   */
+  function _revealStopRow(detail) {
+    var ordinal = _detailOrdinal(detail);
+    if (ordinal == null) return false;
+    var roots = _mountedPanelRoots();
+    for (var r = 0; r < roots.length; r++) {
+      var root = roots[r];
+      if (!root || typeof root.querySelectorAll !== 'function') continue;
+      var rows;
+      try { rows = root.querySelectorAll('.trf-wp'); } catch (_) { continue; }
+      for (var i = 0; i < rows.length; i++) {
+        var idx = rows[i].querySelector ? rows[i].querySelector('.trf-wp-idx') : null;
+        if (!idx || String(idx.textContent).trim() !== String(ordinal)) continue;
+        _highlightRow(rows[i]);
+        return true;
+      }
     }
+    return false;
+  }
+
+  /** Scroll a row into view, flash it, and put the focus on its action. */
+  function _highlightRow(row) {
+    try {
+      if (typeof row.scrollIntoView === 'function') {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    } catch (_) { /* an unstyleable row still gets the flash below */ }
+    try {
+      if (row.style) {
+        row.style.transition = 'background 200ms ease';
+        row.style.background = 'rgba(6,182,212,0.18)';
+      }
+      setTimeout(function () { try { if (row.style) row.style.background = ''; } catch (_) {} }, 1200);
+    } catch (_) {}
+    // "...and check-in": a stop that has not been checked in yet offers the
+    // action, so the focus lands on it. One already checked in has no button
+    // — the row itself takes the focus rather than the press landing nowhere.
+    try {
+      var btn = row.querySelector ? row.querySelector('.trf-wp-checkin') : null;
+      if (btn && typeof btn.focus === 'function') {
+        btn.focus({ preventScroll: true });
+      } else if (typeof row.focus === 'function') {
+        if (typeof row.setAttribute === 'function') row.setAttribute('tabindex', '-1');
+        row.focus({ preventScroll: true });
+      }
+    } catch (_) { /* focus is an enhancement — the row is already in view */ }
+  }
+
+  /**
+   * The single listener, on `document` so it catches every private preview's
+   * pin without those surfaces knowing this panel exists. The sheet is opened
+   * ONLY when it is not already showing: re-mounting it to reach a row it
+   * already carries would rebuild the Leaflet preview underneath the user.
+   */
+  function _onStopPinClick(ev) {
+    var detail = ev && ev.detail;
+    if (!detail || _detailOrdinal(detail) == null) return;
+    if (_revealStopRow(detail)) return;
+    var opened = false;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        opened = window.globalOpenWidgetFullPanel('TripRoute') === true;
+      }
+    } catch (_) { opened = false; }
+    // `mountPanel()` mounts synchronously, so the rows exist the moment this
+    // returns — there is nothing to poll for and nothing to clean up.
+    if (opened) _revealStopRow(detail);
   }
 
   function _teardownMap(slotEl) {
@@ -672,6 +761,13 @@
     slotEl._trfRenderRows = null;
     slotEl._trfToggleDetails = null;
     slotEl.innerHTML = '';
+  }
+
+  // Installed once, at load, and never removed: the sheet mounts and unmounts
+  // many times, but the pins that reach it live on OTHER surfaces too, so the
+  // listener cannot belong to a panel lifetime.
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('td-stop-pin-click', _onStopPinClick);
   }
 
   if (typeof window !== 'undefined') {
