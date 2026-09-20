@@ -182,16 +182,30 @@
     } catch (_) { return null; }
   }
 
-  // Duration formatter — delegates to the canonical TripMapPreviewCard.formatDuration
-  // (exposed on window.TripMapPreviewCard) so both components share the same
-  // "2d" / "3h" vocabulary. Falls back to inline logic if the bridge is missing.
-  var formatDuration = (typeof window !== 'undefined' && window.TripMapPreviewCard && typeof window.TripMapPreviewCard.formatDuration === 'function')
-    ? window.TripMapPreviewCard.formatDuration
-    : function (days) {
-        if (typeof days !== 'number' || days <= 0) return '';
-        if (days < 1) return Math.round(days * 24) + 'h';
-        return days + 'd';
-      };
+  // Duration formatter — the ONE trip-length vocabulary for every surface that
+  // states how long a trip is (this chip row, the Trip Designer's summary row
+  // and its trip-preview sentence, which delegate here through
+  // tdFormatDuration). HOURS below a day, whole DAYS above it: a raw fractional
+  // day count is a stored number, not copy. An overnight plan whose sunrise
+  // lands 25h out printed "1.06d" and a picker-confirmed 54h trip printed
+  // "2.24d" (user request: "do not say 1.06d … we need a better format").
+  //
+  // The day count is the same one the trip's END date derives from —
+  // tdTripEndDate takes Math.round of the length as the trip's calendar-day
+  // count — so a surface can never state a length and an ending that disagree
+  // about how many days the trip has.
+  //
+  // (This used to delegate to TripMapPreviewCard.formatDuration, which that
+  // component does not expose — the check never passed and every caller got the
+  // inline fallback, so the "shared vocabulary" it documented was one copy.)
+  function formatDuration(days) {
+    if (typeof days !== 'number' || !isFinite(days) || days <= 0) return '';
+    if (days < 1) return Math.round(days * 24) + 'h';
+    var whole = Math.round(days);
+    return whole === 1
+      ? _chipT('designer.chip.durationDay', '1 day')
+      : _chipT('designer.chip.durationDays', '{n} days', { n: whole });
+  }
 
   // Trip-type label + icon for the duration chip (mirrors the Trip
   // Designer's tdDurationLabel / type icons so every surface reads the same

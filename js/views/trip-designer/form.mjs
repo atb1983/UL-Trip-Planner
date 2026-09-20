@@ -34,13 +34,28 @@ globalThis.tdFormatDateToISO = function tdFormatDateToISO(date) {
     'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
 };
 
+/**
+ * A TRIP's length as display copy — the designer's door to the ONE vocabulary
+ * (user request: "do not say 1.06d … we need a better format"). Hours below a
+ * day, whole days above it: an overnight plan whose sunrise is 25h out printed
+ * "1.06d", and the pill/summary carried the raw stored fraction rather than a
+ * length a person reads.
+ *
+ * The rule itself lives on the canonical chip component
+ * (TripSummaryChips.formatDuration) — the shell include loads it BEFORE this
+ * view, and the summary row, the When pill and the trip-preview sentence have
+ * to agree with the chips — and the body below is the documented partial-boot
+ * fallback with the SAME rule (EN only, like every other pre-bridge fallback).
+ */
 globalThis.tdFormatDuration = function tdFormatDuration(days) {
-  if (typeof days !== 'number' || days <= 0) return '';
-  if (days < 1) {
-    var hours = Math.round(days * 24);
-    return hours + 'h';
+  var tsc = (typeof window !== 'undefined') ? window.TripSummaryChips : null;
+  if (tsc && typeof tsc.formatDuration === 'function') {
+    try { return tsc.formatDuration(days); } catch (_) { /* fall through */ }
   }
-  return days + 'd';
+  if (typeof days !== 'number' || !isFinite(days) || days <= 0) return '';
+  if (days < 1) return Math.round(days * 24) + 'h';
+  var whole = Math.round(days);
+  return whole === 1 ? '1 day' : whole + ' days';
 };
 
 // Route DURATIONS are formatted by tdRouteDurationText (js/views/trip-designer/

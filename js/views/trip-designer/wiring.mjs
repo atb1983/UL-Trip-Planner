@@ -263,13 +263,13 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
     if (typeof window !== 'undefined' && window.globalShowToast &&
         typeof window.globalShowToast === 'function') {
       try {
-        // Sub-day drafts store durationDays as a fraction of a day (0.1d /
-        // 0.25d) — render those as hours ("6h") instead of "0.1d" so the
-        // handoff toast reads naturally (user request).
+        // The toast states the trip's length in the ONE vocabulary
+        // (tdFormatDuration → hours below a day, whole days above it): a draft
+        // stores a fraction of a day, so this read "0.1d" for a quick loop and
+        // "1.06d" for an overnight (user request: "do not say 1.06d … we need
+        // a better format"). A draft with no length keeps the old "1 day".
         var durNum = Number(state.durationDays);
-        var durLabel = (!isFinite(durNum) || durNum <= 0)
-          ? '1d'
-          : (durNum < 1 ? Math.max(1, Math.round(durNum * 24)) + 'h' : durNum + 'd');
+        var durLabel = tdFormatDuration(durNum) || '1 day';
         if (_tdQuotaSave) {
           // Quota full: the trip is saved locally, but the upload queue
           // could NOT store it — the trip will NOT sync later. Honest,
