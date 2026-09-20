@@ -305,7 +305,7 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
     mapChip = { state: 'off', label: _t('designer.offline.state.off', 'Unavailable') };
     mapSub = _t('designer.offline.map.off', 'Map plugin is off');
   } else if (!bbox) {
-    mapChip = { state: 'none', label: _t('designer.offline.state.none', 'Needs signal') };
+    mapChip = { state: 'empty', label: _t('designer.offline.state.empty', 'No location') };
     mapSub = _t('designer.offline.map.none', 'Add a location to size the area');
   } else {
     mapChip = known
@@ -324,7 +324,7 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   // Computed from the FORECAST row we already resolved plus the map row's
   // state; the map state arrives async, so the verdict starts from the
   // last-known coverage and is re-rendered when the probe settles.
-  var mapState = known || (bbox && mapOn ? 'checking' : (mapOn ? 'none' : 'off'));
+  var mapState = known || (bbox && mapOn ? 'checking' : (!bbox ? 'empty' : (mapOn ? 'none' : 'off')));
   _paintVerdict(card, fc, mapState);
 
   // The checked stamp is written when a full pass completes (see _paintVerdict
@@ -516,17 +516,21 @@ function _paintVerdict(card, forecastRead, mapState) {
     chip.setAttribute('data-level', v.level);
     chip.textContent = v.level === 'ready'
       ? _t('designer.offline.verdict.ready', 'Ready offline')
-      : v.level === 'partial'
-        ? _t('designer.offline.verdict.partial', 'Partly ready')
-        : _t('designer.offline.verdict.none', 'Needs connection');
+      : v.level === 'empty'
+        ? _t('designer.offline.verdict.empty', 'No trip set')
+        : v.level === 'partial'
+          ? _t('designer.offline.verdict.partial', 'Partly ready')
+          : _t('designer.offline.verdict.none', 'Needs connection');
   }
   var lead = card.querySelector('[data-bind="td-off-lead"]');
   if (lead) {
     lead.textContent = v.level === 'ready'
       ? _t('designer.offline.lead.ready', 'Everything this trip needs is on this device — you can leave the signal behind.')
-      : (v.level === 'partial'
-          ? _t('designer.offline.lead.partial', 'Saved on this device except: {missing}.', { missing: _missingLabel(v.missing) })
-          : _t('designer.offline.lead.none', 'Little of this trip is available offline yet: {missing}.', { missing: _missingLabel(v.missing) }));
+      : v.level === 'empty'
+        ? _t('designer.offline.lead.empty', 'Add a start point and destination to check offline readiness.')
+        : (v.level === 'partial'
+            ? _t('designer.offline.lead.partial', 'Saved on this device except: {missing}.', { missing: _missingLabel(v.missing) })
+            : _t('designer.offline.lead.none', 'Little of this trip is available offline yet: {missing}.', { missing: _missingLabel(v.missing) }));
   }
   var checked = card.querySelector('[data-bind="td-off-checked"]');
   if (checked) checked.textContent = _t('designer.offline.checked', 'Checked {when}', { when: _clock(Date.now()) });
