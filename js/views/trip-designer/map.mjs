@@ -841,16 +841,21 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
       state['destination-' + i + 'Lon'] = wps[i].lon;
     }
   }
-  // Hide the pills chain + the stops micro-hint — the applied chip +
-  // the map card's saved-route mode carry the info.
+  // Hide the pills chain — the applied chip + the map card's saved-route mode
+  // carry the info. The stops micro-hint needs no write of its own any more:
+  // it lives INSIDE the chain, so hiding the chain hides it (its visibility
+  // rule is the destination gate, owned by tdRefreshAddStopCap).
   var chain = canvasEl.querySelector('#td-route-chain');
   if (chain) chain.hidden = true;
   var trigger = canvasEl.querySelector('#td-route-open');
   if (trigger) trigger.hidden = true;
-  var stopsHint = canvasEl.querySelector('.td-stops-hint');
-  if (stopsHint) stopsHint.hidden = true;
   var applied = canvasEl.querySelector('#td-route-applied');
   if (applied) applied.hidden = false;
+  // This apply fills the destination from the route, so it is a destination
+  // change like any other: repaint the stops gate (tdRefreshAddStopCap is the
+  // ONE writer of the Add-stop trigger + the stops micro-hint) instead of
+  // leaving a stale flag behind the hidden chain.
+  if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
   tdRefreshRouteDetailsCard(canvasEl, route);
   tdCloseRoutePicker(canvasEl);
   tdRefreshCompletion(canvasEl, state);
@@ -910,8 +915,11 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
   if (chain) chain.hidden = false;
   var trigger = canvasEl.querySelector('#td-route-open');
   if (trigger) trigger.hidden = false;
-  var stopsHint = canvasEl.querySelector('.td-stops-hint');
-  if (stopsHint) stopsHint.hidden = false;
+  // This clear DROPS the destination with the route, so the stops micro-hint
+  // must not come back merely because the chain did: it is gated on the
+  // destination (tdRefreshAddStopCap owns that flag), and this path is a
+  // destination change like any other.
+  if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
   var applied = canvasEl.querySelector('#td-route-applied');
   if (applied) applied.hidden = true;
   // The chip's offline-map controller was built for the route being dropped:

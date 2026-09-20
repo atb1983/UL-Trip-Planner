@@ -8418,16 +8418,24 @@
   }
 
   /* ── Saved-route loading (WHERE Route bar) ────────────────────────
-     Route bar sits ABOVE the pills chain (mockup: route → its chain).
-     Idle: a quiet Load-trigger. Applied: an informational chip with a ✕
-     clear; the pills chain is hidden while loaded — the chip carries the
-     details. CRITICAL: every element toggled with the hidden attribute
-     that also sets display (flex/grid) gets an explicit [hidden] guard,
-     otherwise the UA [hidden] rule loses to the display property (the
-     mockup audit caught exactly this class of bug). */
+     Route bar sits ABOVE the pills chain (mockup: route → its chain), and it
+     is the section's ONE row of route-level controls (user request: "integrate
+     it with #td-route-actions"): the library entry point (or the applied chip)
+     plus the route LIFECYCLE actions, so "load a route, or build one →
+     calculate it → keep it" reads as one toolbar instead of two rows with the
+     pills form between them. A ROW that wraps rather than the column it used to
+     be, because the two halves are meant to sit side by side — and it wraps
+     instead of squeezing when the form column is narrow, so the CTA and the two
+     buttons keep their own full-size targets. The trigger/applied chip take the
+     free space (flex-basis + grow); the actions stay at their natural size.
+     CRITICAL: every element toggled with the hidden attribute that also sets
+     display (flex/grid) gets an explicit [hidden] guard, otherwise the UA
+     [hidden] rule loses to the display property (the mockup audit caught
+     exactly this class of bug). */
   .td-route-bar {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     margin-bottom: 10px;
   }
@@ -8440,7 +8448,11 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    width: 100%;
+    /* flex, not width:100% (the bar is a row now): the CTA still fills the row
+       when it is the only visible child, but it leaves room for the lifecycle
+       actions beside it instead of forcing them onto the next line. */
+    flex: 1 1 220px;
+    min-width: 0;
     min-height: 44px;
     padding: 9px 14px;
     font-size: 11px;
@@ -8500,8 +8512,9 @@
   .td-route-bar--manual .td-route-hint { display: none; }
   .td-route-bar--manual .td-route-lbl--quiet { display: inline; }
   .td-route-bar--manual .td-route-trigger {
-    align-self: flex-start;
-    width: auto;
+    /* Hug the text in the quiet state (the CTA's grow would stretch a 2-word
+       underline link across the row) and let the row's align-items centre it. */
+    flex: 0 1 auto;
     min-height: 44px;
     padding: 4px 0;
     gap: 6px;
@@ -8526,16 +8539,17 @@
      separator, so it is scoped off here rather than removed. */
   .td-route-bar--manual { margin-bottom: 0; }
 
-  /* Route lifecycle actions — Calculate + Save to Routes, now in the section
-     that takes the input (right under the straight-line strip) instead of a
-     scroll away in the map card. Same visual family as the card's buttons so
-     the action reads as the same action wherever the host puts it. */
+  /* Route lifecycle actions — Calculate + Save to Routes. They live IN the
+     route bar (user request), beside the library entry point, instead of a
+     scroll away in the map card or a separate row under the chain. Same visual
+     family as the card's buttons so the action reads as the same action
+     wherever the host puts it. margin-top is the bar's (gap) business now. */
   .td-route-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin-top: 8px;
+    flex: 0 0 auto;
   }
   .td-route-actions[hidden] { display: none; }
   .td-route-action {
@@ -8588,6 +8602,10 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+    /* Shares the bar row with the lifecycle actions; min-width:0 lets the long
+       detail line ellipsize instead of pushing the buttons out of the bar. */
+    flex: 1 1 260px;
+    min-width: 0;
     padding: 8px 10px;
     background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 12%, transparent), color-mix(in srgb, var(--td-success, #10b981) 4%, transparent));
     border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
