@@ -1409,9 +1409,7 @@ async function runTests() {
     const st = sb.sandbox.window.__tripDesignerState;
     t.assert(st.activity === 'hike', 'state.activity = hike after click');
     t.assert(st.crew.indexOf('sam') !== -1, 'state.crew contains sam after click');
-  });
-
-  // Group 7 — Duration interaction: preset chips (0.1/1/2/3) set
+  });  // Group 7 — Duration interaction: preset chips (0.1/1/2) set
   // state.durationDays directly. The ⚙️ CUSTOM duration chip + inline
   // TripDurationPicker are GONE (mockup decision): precise durations are
   // set through the 📐 Start & End range pill (canonical TripRangePicker,
@@ -1424,7 +1422,7 @@ async function runTests() {
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
     // (a) Markup: preset chips present; CUSTOM chip + inline host gone.
-    for (const days of ['0.1', '1', '2', '3']) {
+    for (const days of ['0.1', '1', '2']) {
       t.assert(sb.canvas.querySelector('[data-duration-days="' + days + '"]') !== null,
         'duration chip with data-duration-days="' + days + '" present');
     }
@@ -13462,8 +13460,7 @@ async function runTests() {
       ['data-duration-days="0.1"', 'designer.when.chip.quick'],
       ['data-duration-days="1"', 'designer.when.chip.daytrip'],
       ['data-duration-days="overnight"', 'designer.when.duration.overnight'],
-      ['data-duration-days="2"', 'designer.when.chip.2day'],
-      ['data-duration-days="3"', 'designer.when.chip.3day']
+      ['data-duration-days="2"', 'designer.when.chip.2day']
     ];
     for (const spec of chipSpecs) {
       const attrPattern = spec[0].replace(/[+*?.[\](){}|^$\\]/g, '\\$&');
@@ -13481,6 +13478,18 @@ async function runTests() {
       t.assert(bvs.indexOf(view.en) !== -1 && bvs.indexOf(view.es) !== -1,
         spec[1] + ' is mirrored in js/i18n-dict.mjs (got ' + JSON.stringify(bvs) + ')');
     }
+    // ── (1b) The 🏔️ 3-Day quick chip is RETIRED (user request): 3+ days is
+    //        the range pill's job (the 7-day picker), so the quick row no
+    //        longer offers a preset the pill also states. Pinned as an ABSENCE
+    //        — the chip, the label AND its key in both locales leave together,
+    //        because a stranded key is what keeps a dead value alive in the
+    //        dict and invites the chip back by "just reusing the string".
+    t.assert(mjsSrc.indexOf('data-duration-days="3"') === -1,
+      'no 3-Day duration chip remains in the When row');
+    t.assert(htmlSrc.indexOf('designer.when.chip.3day') === -1,
+      'the retired chip key is gone from the view dict');
+    t.assert(bridgeDictSrc.indexOf('designer.when.chip.3day') === -1,
+      'and from js/i18n-dict.mjs in both locales');
     // The group labels + the two group aria-labels are keyed too, and the
     // bridge attribute hooks are the ones the shell walker resolves.
     t.assert(/class="td-when-group-label" data-i18n="designer.when.group.start"/.test(mjsSrc)
