@@ -874,7 +874,8 @@ async function runTests() {
     const controllerSrc = readSrc(path.join(__dirname, '..', 'components', 'OfflineMapAction.mjs'), 'utf8');
     t.assert(/phase === 'verifying'/.test(controllerSrc)
       && /t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(controllerSrc)
-      && /paint\('warming', done \+ '\/' \+ total\)/.test(controllerSrc),
+      && /paint\('warming', line\)/.test(controllerSrc)
+      && /t\('panel\.savedRoutes\.cachingProgress', '\{pct\}% · \{done\}\/\{total\}'\)/.test(controllerSrc),
       'the shared controller labels the verification phase separately (not frozen)');
     // Exactly the states paintBadge can set: no rule for a state the controller
     // never paints, and none missing from the stylesheet it paints into.
@@ -902,6 +903,10 @@ async function runTests() {
     t.assert(!/'panel\.savedRoutes\.estimate[^']*': '[^']*\{count\}/.test(i18n)
       && !/'panel\.savedRoutes\.estimate[^']*': '[^']*\{total\}/.test(i18n),
       'no tile-count placeholders remain in the cost copy');
+    t.assert(/'panel\.savedRoutes\.cachingTitle': 'Downloading map'/.test(i18n)
+      && /'panel\.savedRoutes\.cachingTitle': 'Descargando mapa'/.test(i18n)
+      && /'panel\.savedRoutes\.cachingProgress': '\{pct\}% · \{done\}\/\{total\}'/.test(i18n),
+      'the persistent download card has EN + ES copy (and ONE progress format)');
     t.assert(/'panel\.savedRoutes\.verifying': 'Verifying…'/.test(i18n)
       && /'panel\.savedRoutes\.verifying': 'Verificando…'/.test(i18n)
       && /'designer\.where\.verifying': 'Verifying…'/.test(i18n)

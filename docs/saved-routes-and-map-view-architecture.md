@@ -2499,3 +2499,55 @@ group reused and cleared, the accessible name, teardown), `TripRouteFullWidget.t
 **Not folded in, on purpose:** `MapPanel._routeStopPoints` maps a *geometry index back to a stop* for the details page's
 step attribution — the inverse question, with the refusal rule the shared resolver also applies — and the trip-designer
 canvas map reaches the pins through `TripMapPreviewCard.initRouteMap`, so it is covered without a second call site.
+
+## Addendum (2026-09-20) — the offline map download belongs to the PAGE, and so does its progress
+
+**The warm was already page-owned; its progress was not.** `warmTilesForBbox` (`js/components/map-leaflet/tile-cache.mjs`)
+never touches a map instance or a panel — `caches.open` + `fetch` + `cache.put` with its own tile and total timeouts — so
+closing the map never stopped the tiles. What closed with the surface was everything the user could see: the label and the
+spinner lived on the `OfflineMapAction` control, and the running line went through the app's ONE toast slot
+(`#app-toast`). Three failures followed from that, all reported from the same CTA:
+
+1. **a long download lost its progress UI** the moment the panel closed — the work continued, silently;
+2. **any other message stole the line.** A check-in, a save or a failed poll wrote to `#app-toast`, and the warm's next
+   tick then painted a tile count into that unrelated message (they are one element, `globalShowToast` /
+   `globalUpdateToast` both write it);
+3. **the completion copy was written and dismissed in the same breath** — `settle()` called `globalDismissToast()`
+   right after the verdict toast, so “Map cached for offline use” flashed and vanished.
+
+**The card is its own element with its own slot.** `src/components/OfflineMapAction.mjs` now owns
+`#offline-download-toast`: created on first use, `toast-notification toast-progress toast-sticky` with
+`role="status"` + `aria-live="polite"`, positioned at `bottom: 104px` (`src/styles/styles/_toast.css`) — deliberately
+above the transient `#app-toast` slot at 32px, so the two stack instead of fighting. Every value in it is written with
+`textContent` (the same escape discipline as the app toast); its ✕ hides the card and **never cancels the job**; a
+progress tick never resurrects a card the user put away; and only the controller that OPENED the card may hide it, so
+settling an unrelated job (deleting another area's cache runs through the same `settle()`) cannot take a running
+download's progress off the screen.
+
+**One progress string.** `panel.savedRoutes.cachingProgress` (`{pct}% · {done}/{total}`, EN + ES) is printed by both the
+control and the card — the same string from the same helper, so the number the user watches cannot differ between the
+two, and the completion itself keeps the ordinary app toast (nothing clears it).
+
+**A warm belongs to the AREA, and a surface that mounts mid-download joins it.** `_warms` keys an in-flight warm by the
+area's identity + its tile window + basemap. `download()` joins a warm already running for the same key, and — the half
+that was missing — **`refresh()` adopts one**: a reopened panel or a re-rendered control used to paint a fresh
+“⬇️ Download map” while that very area was being downloaded, because a control cannot know from its own state alone.
+It now subscribes (once — `refresh()` runs on every host render) and shows the running progress, then settles with the
+shared verdict. Only the click that started the work announces the outcome; an adopting host computes its own Retry
+reason but stays silent, so a re-opened map no longer says “Map cached for offline use” a second time for work it did
+not do.
+
+**Verified.** `src/components/OfflineMapAction.tests.js` **164/0** (was 133/2 — the two failures were the *old*
+contract asserting a sticky app toast and a `globalDismissToast` on settle). The suite gained a DOM mock (the card is
+the one part of the component that creates nodes) and a group covering the card's identity and live-region attributes,
+the one-line progress, the join, the adoption on mount, dismissal that does not cancel, the unrelated-delete guard and
+the single announcement — each mutation-checked (removing the join, the adoption, the dismissed-card guard and the
+`ownsCard` guard each fail). `src/panels/SavedRoutesPanel.tests.js` **412/0**; its source-reading assertion pinned the
+pre-percentage `done + '/' + total` label and now pins the shared `progressLine` instead. Real-browser proof:
+`.freebuff/offline-bg-download.cjs` **23/23** against the built app — the card exists exactly once and is not
+`#app-toast`, it survives closing the panel while progress keeps arriving, it coexists with a “Check-in saved” toast
+(each keeps its own content), a surface that mounts mid-download shows the running job instead of a download offer, a
+second click starts no second warm, and the outcome is announced.
+
+**Left alone on purpose.** `globalDismissToast` / `globalUpdateToast` (both in `src/utils/GlobalCore.html`) now have no
+callers in the app but are still exported; retiring them is its own change, not a side effect of this one.

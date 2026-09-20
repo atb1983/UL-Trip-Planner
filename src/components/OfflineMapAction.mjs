@@ -156,6 +156,106 @@
     };
   }
 
+  // ─── The persistent download card ─────────────────────────────────────────
+  //
+  // A warm outlives the surface that started it (that is the point of an
+  // offline download), so its progress cannot live in the control that began
+  // it — and it cannot live in the app's ONE toast slot either: any other
+  // toast during a minutes-long warm (a check-in, a save, a failed poll)
+  // replaces that slot, and the warm's next tick then painted a tile count
+  // into the unrelated message. This is a dedicated bottom-of-screen card for
+  // the one long job the app has, rendered with the SHARED toast vocabulary
+  // (`.toast-notification` + the variant classes, see _toast.css) on its own
+  // slot, so the two can never fight over one element.
+  var PROGRESS_CARD_ID = 'offline-download-toast';
+
+  /** The card node, created on first use (and never a second one). */
+  function progressCard(create) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    var card = null;
+    try { card = document.getElementById(PROGRESS_CARD_ID); } catch (_) { card = null; }
+    if (!card && create) {
+      try {
+        card = document.createElement('div');
+        card.id = PROGRESS_CARD_ID;
+        card.className = 'toast-notification toast-progress toast-info toast-sticky';
+        card.setAttribute('role', 'status');
+        card.setAttribute('aria-live', 'polite');
+        card.setAttribute('data-offline-download', '1');
+        // Same inner shape as globalShowToast's card (icon · title · message ·
+        // ✕) and the same escape discipline: every value below is written with
+        // textContent, never interpolated into markup.
+        card.innerHTML = '<span class="toast-icon" aria-hidden="true">\u23F3</span>'
+          + '<span class="toast-body">'
+          + '<span class="toast-title"></span>'
+          + '<span class="toast-msg"></span>'
+          + '</span>'
+          + '<button type="button" class="toast-close" aria-label="' + defaultT('notificationCenter.dismiss', 'Dismiss') + '">\u2715</button>';
+        if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(card);
+      } catch (_) { return null; }
+      var close = card.querySelector ? card.querySelector('.toast-close') : null;
+      // Dismissing hides the CARD; it never cancels the download (the warm is
+      // page-owned, and progress keeps going whether or not it is watched).
+      if (close) close.onclick = hideProgressCard;
+    }
+    return card || null;
+  }
+
+  /** Put the card on screen (or refresh what it says).
+   *
+   *  ONE card serves every host, so a caller with nothing to say must not blank
+   *  the line another host is already reporting — an empty message only clears
+   *  a card that was not on screen. (Defensive: two hosts that share a warm
+   *  share its window, so they price the area identically today.) */
+  function showProgressCard(title, message) {
+    var card = progressCard(true);
+    if (!card) return false;
+    try {
+      var titleEl = card.querySelector('.toast-title');
+      var msgEl = card.querySelector('.toast-msg');
+      var wasOnScreen = !!(card.classList && card.classList.contains('show'));
+      if (titleEl) titleEl.textContent = title || '';
+      if (msgEl && (message || !wasOnScreen)) msgEl.textContent = message || '';
+      card.setAttribute('data-state', 'warming');
+      void card.offsetWidth;
+      card.classList.add('show');
+    } catch (_) { return false; }
+    return true;
+  }
+
+  /** Update the running job's line. False when the card is NOT on screen —
+   *  the user dismissed it, and a progress tick must not bring it back. */
+  function updateProgressCard(message) {
+    var card = progressCard(false);
+    if (!card || !card.classList || !card.classList.contains('show')) return false;
+    try {
+      var msgEl = card.querySelector ? card.querySelector('.toast-msg') : null;
+      if (msgEl) msgEl.textContent = message || '';
+    } catch (_) { return false; }
+    return true;
+  }
+
+  /** Take the card off screen (the job ended, or the user dismissed it). */
+  function hideProgressCard() {
+    var card = progressCard(false);
+    if (!card || !card.classList) return;
+    try {
+      card.classList.remove('show');
+      card.setAttribute('data-state', 'idle');
+    } catch (_) { /* best-effort */ }
+  }
+
+  // ─── In-flight warms: a download belongs to the AREA, not to a control ───
+  //
+  // Closing the surface does not stop a warm, so the same area can be asked
+  // for twice: the panel reopened, a second host rendering the same route, a
+  // re-render that produced a fresh control. Each of those must JOIN the warm
+  // in flight instead of starting a duplicate copy of the same work (double
+  // the tile traffic, two sets of callbacks, two outcome toasts). Keyed by the
+  // area's identity + the window it is warmed with, so genuinely different
+  // areas still warm independently.
+  var _warms = {};
+
   /** Cheap identity of the target's point set — re-reading the tile cache is
    *  only worth it when the area actually moved. */
   function signatureOf(target) {
@@ -178,6 +278,12 @@
 
   function num(value, fallback) {
     return (typeof value === 'number' && isFinite(value)) ? value : fallback;
+  }
+
+  /** Identity of ONE warm (see _warms): the area, its window and its basemap. */
+  function warmKey(tg, copts) {
+    return (targetLabel(tg) || 'area') + '|' + copts.tileId + '|' + copts.minZoom
+      + '-' + copts.maxZoom + '|' + copts.maxTiles + '|' + signatureOf(tg);
   }
 
   /**
@@ -261,6 +367,15 @@
     var lastCheckedAt = 0;
     var scanning = false;
     var busy = false;
+    // Identity of the area whose warm THIS control joined (see joinRunning): a
+    // reopened panel or a re-rendered control must show the job already running
+    // for its area rather than offer a duplicate download.
+    var adoptedKey = '';
+    // Whether the ONE progress card is currently this controller's to take
+    // down. Settling an unrelated job (a delete of a different area, whose
+    // outcome runs through the same settle() path) must not hide the card of a
+    // download that is still running.
+    var ownsCard = false;
 
     function target() {
       try { return (typeof o.getTarget === 'function') ? o.getTarget() : null; } catch (_) { return null; }
@@ -467,6 +582,16 @@
       // The cost follows the CURRENT target even when the coverage read is
       // throttled or still in flight (a verification scan takes a while).
       if (estimate && estimate.short !== prevCost) paintCost();
+      // A warm already in flight for THIS area owns the control: the download is
+      // page-owned, so a surface that mounts (or re-renders) mid-download shows
+      // the job that is really running — and settles with its verdict — instead
+      // of claiming the area is downloadable when it is being downloaded.
+      var runKey = warmKey(tg, copts);
+      var runningWarm = busy ? null : _warms[runKey];
+      if (runningWarm) {
+        if (joinRunning(runKey, runningWarm, tg, copts)) beginWarming(runningWarm.line);
+        return true;
+      }
       if (!force) {
         if (busy || scanning) return true;                                  // one scan in flight
         if (sig === lastSig && (now - lastCheckedAt) < recheckMs) return true;
@@ -507,9 +632,15 @@
     function settle(outcome) {
       diag('settled', { kind: outcome && outcome.kind, ok: !!(outcome && outcome.ok) });
       busy = false;
+      adoptedKey = '';
       button.disabled = false;
       button.removeAttribute('aria-busy');
       if (progress) progress.hidden = true;
+      // The job's progress card goes away; the OUTCOME keeps the app's ordinary
+      // toast — the two used to share one element, which is why the completion
+      // copy was shown and dismissed in the same breath (user report). Only the
+      // controller that opened the card may close it.
+      if (ownsCard) { ownsCard = false; hideProgressCard(); }
       lastCheckedAt = 0;
       scanning = false;
       var tg = target();
@@ -524,8 +655,13 @@
     /** Announce a warm's outcome; true when the area really landed in the SW
      *  cache. The same matrix everywhere, so a failed/partial download reads
      *  identically wherever it was started. */
-    function report(loaded, failed, result) {
+    function report(loaded, failed, result, announce) {
       diag('warm result', { loaded: loaded, failed: failed, result: result });
+      // ONE announcement per warm: every controller that adopted the running
+      // warm still computes its own verdict (and its own Retry reason), but
+      // only the click that started it speaks — otherwise a re-opened map
+      // said "Map cached for offline use" a second time for work it did not do.
+      var speak = announce !== false;
       var attempted = (result && typeof result.attempted === 'number') ? result.attempted : (loaded + failed);
       var coverage = (result && typeof result.coverage === 'number') ? result.coverage : null;
       var verified = (result && typeof result.verified === 'number') ? result.verified : null;
@@ -536,7 +672,7 @@
       function fail(key, fallback, level) {
         diag('download verdict: FAILED (' + key + ') — the control keeps saying Retry');
         retryReason = t(key, fallback);
-        toast(retryReason, level);
+        if (speak) toast(retryReason, level);
         return false;
       }
       if (result && result.timedOut) {
@@ -577,9 +713,11 @@
       diag('download verdict: OK' + (capped ? ' (partial — the area is bigger than maxTiles)' : '')
         + (alreadyStored ? ' (nothing to fetch — the tile cache already held the area)' : '')
         + ' · coverage ' + (coverage == null ? '?' : coverage + '%') + ' · stored ' + (verified == null ? '?' : verified));
-      toast(capped
-        ? t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
-        : t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), capped ? 'warn' : 'success');
+      if (speak) {
+        toast(capped
+          ? t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
+          : t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), capped ? 'warn' : 'success');
+      }
       return true;
     }
 
@@ -604,37 +742,42 @@
         return;
       }
       if (busy) return;
-      busy = true;
-      retryPending = false;
-      retryReason = '';
-      button.disabled = true;
-      button.setAttribute('aria-busy', 'true');
-      paint('warming');
-      // Persistent bottom toast — survives panel close because the warm
-      // itself runs in-page (Cache Storage + fetch), independent of any
-      // panel. duration: 0 = sticky; dismissed manually on completion.
-      var stickyMsg = t('panel.savedRoutes.caching', 'Caching…') + (estimate ? ' · ' + estimate.short : '');
-      try {
-        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          window.globalShowToast(stickyMsg, 'info', 0);
-        }
-      } catch (_) { /* toast is best-effort */ }
       var usedOpts = cacheOpts(api, tg);
+      // The warm belongs to the AREA: a control that speaks for an area which
+      // is already warming JOINS it (see _warms) instead of starting a second
+      // copy of the same work.
+      var key = warmKey(tg, usedOpts);
+      var running = _warms[key];
+      if (running) {
+        diag('download: joining the warm already in flight',
+          { target: targetLabel(tg), opts: usedOpts });
+        joinRunning(key, running, tg, usedOpts);
+        beginWarming(running.line);
+        return;
+      }
+
+      var entry = { subs: [], line: '', settled: false };
+      _warms[key] = entry;
+      entry.subs.push(subscriber(tg, usedOpts, true));
+      beginWarming('');
       diag('download start', { target: targetLabel(tg), opts: usedOpts,
         estimate: estimate ? estimate.short : null, storedBefore: stored() });
-      // One failure path for the three ways a warm can die without a report
-      // (a thrown call, a rejected promise, an onError) — same copy, same
-      // remembered reason.
-      function failedHard() {
-        diag('download failed hard — the seam threw, its promise rejected, or it called onError');
-        retryReason = t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection');
-        try {
-          if (typeof window !== 'undefined' && typeof window.globalDismissToast === 'function') window.globalDismissToast();
-        } catch (_) {}
-        toast(retryReason, 'error');
-        retryPending = true;
-        settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
+
+      function eachSub(fn) {
+        for (var i = 0; i < entry.subs.length; i++) {
+          try { fn(entry.subs[i]); } catch (_) { /* one host's failure is not another's */ }
+        }
       }
+      // The entry is done the moment the seam reports: it must leave the
+      // registry BEFORE any subscriber settles, so a re-read that starts
+      // another download does not join a warm that is already over.
+      function closeEntry() {
+        if (entry.settled) return false;
+        entry.settled = true;
+        try { delete _warms[key]; } catch (_) { _warms[key] = null; }
+        return true;
+      }
+
       var verifying = false;
       var warm;
       try {
@@ -644,42 +787,97 @@
           onProgress: function (done, total, phase) {
             // The verification pass over a warmed bbox is the long tail of a
             // download — its own label instead of a frozen warm count.
+            var line;
             if (phase === 'verifying') {
-              if (!verifying) {
-                verifying = true;
-                try {
-                  if (typeof window !== 'undefined' && typeof window.globalUpdateToast === 'function') {
-                    window.globalUpdateToast(t('panel.savedRoutes.verifying', 'Verifying…'), 'info');
-                  }
-                } catch (_) {}
-                paint('warming', t('panel.savedRoutes.verifying', 'Verifying…'));
-              }
+              verifying = true;
+              line = t('panel.savedRoutes.verifying', 'Verifying…');
             } else {
-              try {
-                if (typeof window !== 'undefined' && typeof window.globalUpdateToast === 'function') {
-                  window.globalUpdateToast(t('panel.savedRoutes.caching', 'Caching…') + ' ' + done + '/' + total, 'info');
-                }
-              } catch (_) {}
-              paint('warming', done + '/' + total);
+              line = progressLine(done, total);
             }
+            entry.line = line;
+            updateProgressCard(line);
+            eachSub(function (sub) { sub.progress(line, phase); });
           },
           onComplete: function (loaded, failed, result) {
-            var ok = report(loaded, failed, result);
-            if (!ok) retryPending = true;
-            try {
-              if (typeof window !== 'undefined' && typeof window.globalDismissToast === 'function') window.globalDismissToast();
-            } catch (_) {}
-            settle({ kind: 'download', ok: ok, result: result, opts: usedOpts });
+            if (!closeEntry()) return;
+            eachSub(function (sub) { sub.finish(loaded, failed, result); });
           },
-          onError: function () { failedHard(); }
+          onError: function () {
+            if (!closeEntry()) return;
+            eachSub(function (sub) { sub.failed(); });
+          }
         });
       } catch (_) {
-        failedHard();
+        if (closeEntry()) eachSub(function (sub) { sub.failed(); });
         return;
       }
       if (warm && typeof warm.catch === 'function') {
-        warm.catch(function () { failedHard(); });
+        warm.catch(function () {
+          if (closeEntry()) eachSub(function (sub) { sub.failed(); });
+        });
       }
+    }
+
+    /** "50% · 5/10" — the ONE progress line. Both the card and the control
+     *  print this string, so the number the user watches cannot differ
+     *  between the two (user request: a percentage, not just a tile count). */
+    function progressLine(done, total) {
+      var pct = (typeof total === 'number' && total > 0) ? Math.round((done / total) * 100) : 0;
+      return fill(t('panel.savedRoutes.cachingProgress', '{pct}% · {done}/{total}'),
+        { pct: pct, done: done, total: total });
+    }
+
+    /** Enter the warming state: this control, plus the persistent card. */
+    function beginWarming(line) {
+      busy = true;
+      retryPending = false;
+      retryReason = '';
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      paint('warming', line || '');
+      // The card is opened by every CLICK (including one that joined a warm:
+      // the user just asked for this area), but never by a progress tick —
+      // updateProgressCard() leaves a dismissed card dismissed.
+      showProgressCard(t('panel.savedRoutes.cachingTitle', 'Downloading map'),
+        line || (estimate ? estimate.short : ''));
+      ownsCard = true;
+    }
+
+    /** Subscribe this control to a warm already in flight for its area.
+     *  Idempotent: refresh() runs on every host render, and a second
+     *  subscription would mean a second settle for one job. Returns true when
+     *  the subscription is NEW, so the caller paints the warmed state. */
+    function joinRunning(key, running, tg, usedOpts) {
+      if (adoptedKey === key) return false;
+      adoptedKey = key;
+      running.subs.push(subscriber(tg, usedOpts, false));
+      return true;
+    }
+
+    /** This controller's subscription to a warm. Each paints its own control
+     *  and settles with the shared verdict; only the subscription created by
+     *  the initiating click announces the outcome (`announce`). */
+    function subscriber(tg, usedOpts, announce) {
+      return {
+        progress: function (line) { if (busy) paint('warming', line); },
+        finish: function (loaded, failed, result) {
+          var ok = report(loaded, failed, result, announce);
+          if (!ok) retryPending = true;
+          settle({ kind: 'download', ok: ok, result: result, opts: usedOpts });
+        },
+        failed: function () { failedHard(usedOpts, announce); }
+      };
+    }
+
+    // One failure path for the three ways a warm can die without a report
+    // (a thrown call, a rejected promise, an onError) — same copy, same
+    // remembered reason.
+    function failedHard(usedOpts, announce) {
+      diag('download failed hard — the seam threw, its promise rejected, or it called onError');
+      retryReason = t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection');
+      if (announce !== false) toast(retryReason, 'error');
+      retryPending = true;
+      settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
     }
 
     /** Delete the current target's cached map area. */

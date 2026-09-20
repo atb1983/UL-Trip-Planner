@@ -4031,6 +4031,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.cacheUnavailable': 'Offline maps are not available on this device',
     'panel.savedRoutes.caching': 'Caching…',
     'panel.savedRoutes.verifying': 'Verifying…',
+    // The persistent download card (below). A map download outlives the surface
+    // that started it, so its progress gets its own card; the title says what
+    // the job IS, and the line is the same "{pct}% · {done}/{total}" the
+    // control prints — one string, so the two cannot disagree.
+    'panel.savedRoutes.cachingTitle': 'Downloading map',
+    'panel.savedRoutes.cachingProgress': '{pct}% · {done}/{total}',
     'panel.savedRoutes.cacheRetry': 'Retry',
     // Cost of an offline area, shown on the download action BEFORE it starts
     // (tile math via mapLeaflet.countTilesForBbox + an average tile size).
@@ -9244,6 +9250,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.cacheUnavailable': 'Los mapas sin conexión no están disponibles en este dispositivo',
     'panel.savedRoutes.caching': 'Guardando…',
     'panel.savedRoutes.verifying': 'Verificando…',
+    'panel.savedRoutes.cachingTitle': 'Descargando mapa',
+    'panel.savedRoutes.cachingProgress': '{pct}% · {done}/{total}',
     'panel.savedRoutes.cacheRetry': 'Reintentar',
     'panel.savedRoutes.estimate': '~{size}',
     'panel.savedRoutes.estimateCapped': '~{pct}% · ~{size}',

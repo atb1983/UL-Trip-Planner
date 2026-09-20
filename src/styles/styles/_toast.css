@@ -180,6 +180,17 @@
   border-bottom: 2px solid var(--accent, #06b6d4);
 }
 
+/* Job progress — a LONG job (today: an offline map download) needs progress
+   that stays on screen while the user navigates away, and that an ordinary
+   message cannot replace. It is the same card on its OWN slot, directly above
+   the transient one, so the two never fight over one element: `#app-toast`
+   keeps announcing check-ins and saves while the download keeps reporting
+   itself. Slightly narrower, because it carries one line, not a sentence. */
+.toast-notification.toast-progress {
+  bottom: 104px;
+  width: 420px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast-notification {
     transition: opacity 0.15s ease;

@@ -109,6 +109,83 @@ function makeRoot(badges, selector) {
   return { querySelectorAll(s) { return s === sel ? badges : []; } };
 }
 
+// ─── Minimal document mock (the download card) ───────────────────────────────
+//
+// The progress card is the one part of this component that genuinely creates
+// DOM, so the suite needs a real-ish node to write into. It records what the
+// module did rather than rendering: `querySelector('.toast-msg')` hands back a
+// stable child per class (created on demand), `classList` and `className` share
+// one class set the way the browser links them, and `textContent` is a plain
+// string. Nothing here simulates layout — the real-browser pass is
+// .freebuff/offline-bg-download.cjs.
+function makeEl(tag) {
+  const el = {
+    tagName: String(tag || 'div').toUpperCase(),
+    id: '',
+    children: [],
+    onclick: null,
+    offsetWidth: 0,
+    _txt: '',
+    _html: '',
+    _attrs: {},
+    _q: {},
+    _classes: [],
+    _set: new Set(),
+    appendChild(child) { el.children.push(child); return child; },
+    setAttribute(n, v) { el._attrs[String(n).toLowerCase()] = String(v); },
+    getAttribute(n) {
+      const k = String(n).toLowerCase();
+      return Object.prototype.hasOwnProperty.call(el._attrs, k) ? el._attrs[k] : null;
+    },
+    querySelector(sel) {
+      const cls = String(sel).replace(/^\\./, '');
+      if (!el._q[cls]) el._q[cls] = makeEl('span');
+      return el._q[cls];
+    },
+  };
+  Object.defineProperty(el, 'className', {
+    get() { return el._classes.join(' '); },
+    set(v) {
+      el._classes = String(v == null ? '' : v).split(/\s+/).filter(Boolean);
+      el._set = new Set(el._classes);
+    },
+  });
+  Object.defineProperty(el, 'classList', {
+    get() {
+      return {
+        add(...n) { n.forEach((x) => el._set.add(x)); el._classes = [...el._set]; },
+        remove(...n) { n.forEach((x) => el._set.delete(x)); el._classes = [...el._set]; },
+        contains(n) { return el._set.has(n); },
+      };
+    },
+  });
+  Object.defineProperty(el, 'textContent', {
+    get() { return el._txt; },
+    set(v) { el._txt = String(v == null ? '' : v); },
+  });
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return el._html; },
+    set(v) { el._html = String(v); },
+  });
+  return el;
+}
+
+function makeDoc() {
+  const byId = {};
+  const body = makeEl('body');
+  body.appendChild = (child) => {
+    body.children.push(child);
+    if (child.id) byId[child.id] = child;
+    return child;
+  };
+  return {
+    body,
+    byId,
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => byId[id] || null,
+  };
+}
+
 /** Load the module with a fake mapLeaflet seam. Returns the controller. */
 function load(overrides) {
   const o = overrides || {};
@@ -134,15 +211,25 @@ function load(overrides) {
   // Diagnostics go to console.warn (see the module's diag()). The suite owns
   // the console: a group that asserts them passes its own capture, every other
   // group stays quiet so the summary stays readable.
-  const sandbox = { window: win, console: o.console || SILENT_CONSOLE };
-  vm.createContext(sandbox);
-  vm.runInContext(MODULE_SRC, sandbox, { filename: 'OfflineMapAction.mjs' });
+  // A second HOST means a second controller, not a second copy of the module:
+  // the in-flight-warm registry lives in the module's closure, so two hosts can
+  // only share a warm when they share an instance. `sandbox` reuses one.
+  let sandbox = o.sandbox || null;
+  if (!sandbox) {
+    sandbox = { window: win, console: o.console || SILENT_CONSOLE };
+    // Only a group that exercises the download card supplies one; everywhere
+    // else `document` is genuinely absent, which the module must tolerate (it
+    // is include-loaded and may run before body exists).
+    if (o.document) sandbox.document = o.document;
+    vm.createContext(sandbox);
+    vm.runInContext(MODULE_SRC, sandbox, { filename: 'OfflineMapAction.mjs' });
+  }
   const controller = sandbox.window.OfflineMapAction.create(Object.assign({
     button: button,
     label: label,
     getTarget: () => TARGET,
   }, o.opts || {}));
-  return { win, controller, button, label, toasts, updates, dismisses };
+  return { win: sandbox.window, sandbox, controller, button, label, toasts, updates, dismisses };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -229,20 +316,138 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     t.assert(controller.state() === 'cached', 'controller state reflects the cache');
     t.assert(button.getAttribute('aria-label') === 'Delete cached map',
       'the cached indicator announces the delete action');
-    // Sticky background toast: download shows a permanent bottom toast (duration:0)
-    // so the user still sees progress after closing the map panel.
-    t.assert(toasts.some((x) => x.d === 0),
-      'download starts a sticky toast (duration:0 = no auto-dismiss)');
-    t.assert(dismisses.length === 1,
-      'sticky toast is dismissed when the warm completes');
+    // Progress does NOT go through the app toast: a warm outlives the surface
+    // that started it, and the app toast is ONE element shared with every other
+    // message (a check-in during a minutes-long warm silently replaced the
+    // progress line). The job gets its own card (see the download-card group);
+    // the app toast carries the OUTCOME only, and nothing clears it — the old
+    // flow called globalDismissToast() from settle(), so "Map cached for
+    // offline use" was shown and wiped in the same breath (user report).
+    t.assert(!toasts.some((x) => x.d === 0),
+      'no sticky app toast — progress lives on the job card, not the shared slot');
+    t.assert(dismisses.length === 0,
+      'settling never dismisses the app toast (the outcome must survive)');
     t.assert(toasts.some((x) => x.m === 'Map cached for offline use' && x.l === 'success'),
-      'success is announced once after the sticky toast is cleared');
+      'the outcome is announced exactly once, on the app toast');
+    t.assert(updates.length === 0,
+      'progress never goes through globalUpdateToast (the shared #app-toast)');
 
     controller.toggle();
     await tick();
     t.assert(clearCalls.length === 1 && clearCalls[0].route === TARGET, 'clicking Cached deletes the area');
     t.assert(label.textContent === '⬇️ Download map', 'delete flips back to Download map');
     t.assert(toasts.some((x) => x.m === 'Cached map deleted'), 'deletion is announced');
+  });
+
+  await tester.groupAsync('the download card — the job belongs to the page, not the control', async (t) => {
+    const doc = makeDoc();
+    const warmCalls = [];
+    const seam = {
+      isRouteCached: () => Promise.resolve('missing'),
+      warmRouteTiles: (route, opts) => { warmCalls.push(opts); return Promise.resolve({}); },
+    };
+    const a = load({ document: doc, mapLeaflet: Object.assign({}, seam) });
+    a.controller.refresh();
+    await tick();
+    t.assert(!doc.byId['offline-download-toast'], 'no card exists before a download starts');
+
+    a.controller.download();
+    const card = doc.byId['offline-download-toast'];
+    t.assert(!!card, 'the card is created on first use');
+    // It must NOT be the shared slot: #app-toast is one element that every
+    // message in the app writes to, which is why a check-in during a long warm
+    // used to overwrite the progress line and the next tick wrote a tile count
+    // into the unrelated message.
+    t.assert(card && card.id !== 'app-toast', 'the card is its own element, not #app-toast');
+    t.assert(card && card.classList.contains('show'), 'the card is on screen while the warm runs');
+    t.assert(card && card.querySelector('.toast-title').textContent === 'Downloading map',
+      'the card title names the job');
+    t.assert(card && card.getAttribute('role') === 'status'
+      && card.getAttribute('aria-live') === 'polite',
+      'the card is a polite live region (progress without stealing focus)');
+    t.assert(a.toasts.length === 0 && a.updates.length === 0,
+      'starting a download writes nothing to the app toast');
+    const stored = doc.body.children.filter((n) => n.id === 'offline-download-toast');
+    t.assert(stored.length === 1, 'exactly one card is ever appended to the document');
+
+    const opts = warmCalls[0];
+    opts.onProgress(5, 10, 'warming');
+    t.assert(card.querySelector('.toast-msg').textContent === '50% · 5/10',
+      'the card carries the one progress line');
+    t.assert(a.label.textContent === '⏳ Caching… 50% · 5/10',
+      'the control and the card state the same progress');
+
+    // A second host (the panel reopened, a re-render that produced a fresh
+    // control, a second surface showing the same route) JOINS the warm instead
+    // of starting a duplicate copy of the same work. Same module instance, its
+    // own control, its own toast channel.
+    const bToasts = [];
+    const b = load({
+      sandbox: a.sandbox,
+      opts: { toast: (m, l) => bToasts.push({ m, l }) },
+    });
+    b.controller.refresh();
+    await tick();
+    b.controller.download();
+    t.assert(warmCalls.length === 1, 'a second host joins the warm in flight (one warm, one tile set)');
+    t.assert(doc.byId['offline-download-toast'] === card, 'both hosts share the ONE card');
+
+    // A surface that mounts MID-download must show the job, not a fresh
+    // "⬇️ Download map" that reads as if nothing were happening — the download
+    // is page-owned, so a control cannot know from its own state alone.
+    const cToasts = [];
+    const c = load({
+      sandbox: a.sandbox,
+      opts: { toast: (m, l) => cToasts.push({ m, l }) },
+    });
+    t.assert(c.controller.refresh() === true, 'refresh on a mid-download area reports the job');
+    t.assert(c.label.textContent === '⏳ Caching… 50% · 5/10',
+      'a newly mounted control adopts the RUNNING progress instead of offering a download');
+    t.assert(c.button.disabled === true && c.button.getAttribute('aria-busy') === 'true',
+      'the adopting control is busy');
+    t.assert(warmCalls.length === 1, 'adopting starts no second warm');
+    c.controller.refresh();
+    t.assert(warmCalls.length === 1 && doc.body.children.filter(
+      (n) => n.id === 'offline-download-toast').length === 1,
+      'a repeated refresh neither starts a warm nor adds a card');
+
+    // Settling an UNRELATED job must not take the running download's card down:
+    // a delete of a different area runs through the same settle() path.
+    const other = load({
+      sandbox: a.sandbox,
+      opts: { getTarget: () => ({ waypoints: [{ lat: 7, lon: 7 }, { lat: 8, lon: 8 }] }) },
+    });
+    t.assert(other.controller.state() === 'missing', 'the other host speaks for another area');
+    other.controller.deleteCached();
+    await tick();
+    t.assert(card.classList.contains('show'),
+      'an unrelated delete does not hide a running download\u2019s card');
+
+    // Dismissing hides the card; it never cancels the job, and progress ticks
+    // must not resurrect a card the user put away.
+    card.querySelector('.toast-close').onclick();
+    t.assert(!card.classList.contains('show'), 'the close control hides the card');
+    const dismissedLine = card.querySelector('.toast-msg').textContent;
+    opts.onProgress(7, 10, 'warming');
+    t.assert(!card.classList.contains('show'), 'a progress tick does not bring a dismissed card back');
+    t.assert(card.querySelector('.toast-msg').textContent === dismissedLine,
+      'a hidden card is left alone (a tick never writes into a card the user put away)');
+    t.assert(a.label.textContent === '⏳ Caching… 70% · 7/10',
+      'the download keeps running after its card is dismissed');
+
+    // Settling takes the card away and announces the outcome on the app toast —
+    // which nothing then clears.
+    opts.onComplete(10, 0,
+      { attempted: 10, cached: 10, total: 10, coverage: 100, verified: 10, verifiedAll: true });
+    await tick();
+    t.assert(!card.classList.contains('show'), 'the card leaves the screen when the job settles');
+    t.assert(card.getAttribute('data-state') === 'idle', 'the card reports itself idle');
+    const done = a.toasts.filter((x) => x.m === 'Map cached for offline use');
+    t.assert(done.length === 1, 'the initiating host announces the outcome exactly once');
+    t.assert(bToasts.length === 0 && cToasts.length === 0,
+      'only the initiating host speaks — the joiners did not do the work');
+    t.assert(a.dismisses.length === 0 && b.dismisses.length === 0,
+      'settling never clears the app toast the outcome was just written to');
   });
 
   await tester.groupAsync('refresh() — throttled per target, force re-reads', async (t) => {
@@ -321,10 +526,13 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     t.assert(label.textContent === '⏳ Caching…', 'warming label');
     t.assert(progress.hidden === false, 'the warming spinner shows while tiles are fetched');
     warmOpts.onProgress(5, 10, 'warming');
-    t.assert(label.textContent === '⏳ Caching… 5/10', 'per-tile progress rides the label');
+    // ONE progress string ("{pct}% · {done}/{total}", see progressLine) rides
+    // both the control and the job card, so the two cannot disagree.
+    t.assert(label.textContent === '⏳ Caching… 50% · 5/10', 'per-tile progress rides the label');
     warmOpts.onProgress(2, 10, 'verifying');
     t.assert(label.textContent === '⏳ Caching… Verifying…', 'the verification pass has its own label');
-    t.assert(updates.some((x) => x.m === 'Verifying…'), 'the verification pass updates the sticky toast');
+    t.assert(updates.length === 0,
+      'the verification label never travels through the shared #app-toast');
     warmed = true;
     warmOpts.onComplete(10, 0, { attempted: 10, cached: 10, total: 10, coverage: 100, verified: 10, verifiedAll: true });
     await tick();
@@ -640,10 +848,18 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     t.assert(hint.textContent.indexOf('tiles') === -1,
       'no tile count in the inline hint (user request: it ran the CTA too wide)');
 
-    // A warm announces the same number it advertised.
-    h.controller.download();
-    t.assert(h.toasts.some((x) => x.m === 'Caching… · ~7.2 MB'),
-      'the download toast repeats the advertised cost');
+    // A warm opens its card with the SAME number it advertised — the cost does
+    // not vanish the moment the user commits to the download.
+    const cardDoc = makeDoc();
+    const c = load({ opts: { hint: makeControl() }, mapLeaflet: seam, document: cardDoc });
+    c.controller.refresh();
+    await tick();
+    c.controller.download();
+    const costCard = cardDoc.byId['offline-download-toast'];
+    t.assert(costCard && costCard.querySelector('.toast-msg').textContent === '~7.2 MB',
+      'the download card opens with the advertised cost');
+    t.assert(c.toasts.length === 0,
+      'the cost is stated on the card, not duplicated onto the app toast');
 
     // Once the area is stored the question changes (click deletes) — the cost
     // goes away with the download affordance.
