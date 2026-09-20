@@ -166,13 +166,32 @@ globalThis.tdEnvFreshState = function tdEnvFreshState(state, wx) {
   return 'none';
 };;
 
+/**
+ * Is a resolved location label a NAME, or the app's own words for "your
+ * location"? 'My Location' / 'Current Location' are the two sentinels every
+ * origin flow writes when it knows the coords but not the place (tdOriginLabel
+ * for home coords, the presets' homeOrigin, the home chip) — so a chip that
+ * prefixes one with "Home — " names a single thing twice.
+ */
+globalThis.tdEnvLocLabelIsGeneric = function tdEnvLocLabelIsGeneric(label) {
+  var v = String(label || '').trim().toLowerCase();
+  return v === 'my location' || v === 'current location';
+};;
+
 globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
   var out = [];
   if (!state) return out;
   var originLabel = tdEnvSelectedLocLabel(state, 'origin');
   if (state.origin && originLabel) {
+    // ONE name per chip (user request: "can we remove duplications here?"):
+    // the 🏠 icon already says "home", so the role WORD is only worth printing
+    // when the place has a name of its own ('🏠 Home — Madrid'). A generic
+    // label IS the role — "🏠 Home — My Location" said one thing twice, and the
+    // "My Location" half is the one that carries information.
     out.push({ key: 'origin',
-      label: '🏠 ' + tdI18nText('designer.env.loc.home', 'Home') + ' — ' + originLabel });
+      label: '🏠 ' + (tdEnvLocLabelIsGeneric(originLabel)
+        ? originLabel
+        : tdI18nText('designer.env.loc.home', 'Home') + ' — ' + originLabel) });
   }
   if (state.destination) {
     var dLabel = tdEnvSelectedLocLabel(state, 'destination');
@@ -190,6 +209,28 @@ globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
     }
   }
   return out;
+};;
+
+/**
+ * Does the Conditions card actually OFFER a location choice? ONE rule, asked
+ * by both halves of the merged bar: the chip row hides without one, and the
+ * status line above it names the place ONLY when no chip states it (user
+ * request: the bar and the pressed chip were saying the same place twice).
+ *
+ * A stale selection is no choice: a key whose field was cleared since (the
+ * destination removed in Where, a route cleared, a stop deleted) heals to the
+ * first option here exactly as the selector heals it in state.
+ */
+globalThis.tdEnvLocHasChoice = function tdEnvLocHasChoice(state) {
+  var opts = tdEnvLocOptions(state);
+  if (!opts.length) return false;
+  var selected = tdEnvSelectedLocKey(state);
+  var exists = false;
+  for (var i = 0; i < opts.length; i++) {
+    if (opts[i].key === selected) { exists = true; break; }
+  }
+  if (!exists) selected = opts[0].key;
+  return opts.length > 1 || selected !== 'origin';
 };;
 
 // ── Canonical forecast location (cross-surface) ────────────────────────

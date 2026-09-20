@@ -687,7 +687,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <!-- Forecast-location chips (user request): a horizontal scrollable
            row of pills in route order — Start → waypoints → Destination —
            replacing the old dropdown. Tap a chip to switch the forecast
-           location (same envForecastLoc state the dropdown wrote). -->
+           location (same envForecastLoc state the dropdown wrote).
+           While this row is VISIBLE it owns the place statement: the status
+           line above becomes its caption instead of naming the selected
+           place a second time (ONE rule — tdEnvLocHasChoice — decides, and
+           the status copy outranks it). -->
       <div class="td-env-loc-row-inner">
         <div class="td-env-loc-chips" id="td-env-loc-chips" role="group" aria-label="Forecast location"></div>
       </div>
