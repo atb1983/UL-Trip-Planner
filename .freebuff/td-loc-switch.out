@@ -1,0 +1,150 @@
+CHIPS
+{
+  "chips": [
+    {
+      "key": "origin",
+      "label": "🏠 Home — Madrid",
+      "pressed": "true"
+    },
+    {
+      "key": "destination",
+      "label": "🏔️ Destination — Yosemite",
+      "pressed": "false"
+    }
+  ],
+  "diag": {
+    "args": {
+      "lat": 37.8651,
+      "lon": -119.5383,
+      "name": "Yosemite"
+    },
+    "serviceReturned": {
+      "location": "Mock City",
+      "current": 9
+    },
+    "prefill": {
+      "location": "Mock City",
+      "temp": 9
+    }
+  }
+}
+
+SWAP → destination (nothing stored yet)
+{
+  "key": "destination",
+  "frames": [
+    {
+      "t": 1596,
+      "hidden": false,
+      "loading": false,
+      "title": "No forecast for this location yet",
+      "desc": "Hit Refresh to fetch conditions for Madrid."
+    },
+    {
+      "t": 1609,
+      "hidden": true,
+      "loading": false,
+      "title": "Fetching conditions…",
+      "desc": "Getting the forecast for Yosemite…"
+    }
+  ],
+  "guidanceFrames": 1,
+  "rpcs": [
+    {
+      "method": "getCurrentWeather",
+      "lat": 37.8651,
+      "lon": -119.5383,
+      "at": 1607
+    }
+  ],
+  "after": {
+    "fetched": true,
+    "loading": false,
+    "bookedOrigin": "37.8651,-119.5383",
+    "payloadLocation": "Mock City",
+    "payloadTemp": 9,
+    "selected": "destination"
+  },
+  "tempNow": "—"
+}
+
+SWAP → origin (already fetched once)
+{
+  "key": "origin",
+  "frames": [
+    {
+      "t": 4118,
+      "hidden": true,
+      "loading": false,
+      "title": "Fetching conditions…",
+      "desc": "Getting the forecast for Yosemite…"
+    }
+  ],
+  "guidanceFrames": 0,
+  "rpcs": [
+    {
+      "method": "getCurrentWeather",
+      "lat": 40.4168,
+      "lon": -3.7038,
+      "at": 4131
+    }
+  ],
+  "after": {
+    "fetched": true,
+    "loading": false,
+    "bookedOrigin": "40.4168,-3.7038",
+    "payloadLocation": "Mock City",
+    "payloadTemp": 9,
+    "selected": "origin"
+  },
+  "tempNow": "—"
+}
+
+SWAP → destination (cached from the first tap)
+{
+  "key": "destination",
+  "frames": [
+    {
+      "t": 5638,
+      "hidden": true,
+      "loading": false,
+      "title": "Fetching conditions…",
+      "desc": "Getting the forecast for Yosemite…"
+    }
+  ],
+  "guidanceFrames": 0,
+  "rpcs": [
+    {
+      "method": "getCurrentWeather",
+      "lat": 37.8651,
+      "lon": -119.5383,
+      "at": 5647
+    }
+  ],
+  "after": {
+    "fetched": true,
+    "loading": false,
+    "bookedOrigin": "37.8651,-119.5383",
+    "payloadLocation": "Mock City",
+    "payloadTemp": 9,
+    "selected": "destination"
+  },
+  "tempNow": "—"
+}
+
+DAY CHIP → first day
+{
+  "index": 0,
+  "frames": [
+    {
+      "t": 7156,
+      "hidden": true,
+      "loading": false,
+      "title": "Fetching conditions…",
+      "desc": "Getting the forecast for Yosemite…"
+    }
+  ],
+  "guidanceFrames": 0
+}
+
+PAGE ERRORS: none

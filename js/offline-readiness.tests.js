@@ -176,6 +176,28 @@ async function main() {
       assert.strictEqual(est.tooLarge, false);
     });
 
+    // The price states the WINDOW it was measured with, so a row can name the
+    // zoom a download will store — the size alone is ~constant across trip
+    // lengths (one warm is capped), which is how a multi-destination trip and a
+    // short walk read the same "~11 MB" (user report: "it is not taking into
+    // account if multidestination").
+    t('the price travels with the zoom window it priced', () => {
+      const win = R.fitZoomWindow([40, -3, 40.1, -3]);
+      assert.strictEqual(est.minZoom, win.minZoom);
+      assert.strictEqual(est.maxZoom, win.maxZoom);
+      assert.strictEqual(est.fitZoom, win.fitZoom);
+      assert.strictEqual(typeof est.minZoom, 'number');
+      assert.strictEqual(typeof est.maxZoom, 'number');
+    });
+
+    t('a longer trip re-fits the window (the fact the size cannot state)', () => {
+      const short = R.estimateArea([40, -3, 40.1, -3]);
+      const long = R.estimateArea([37.7, -6.5, 41.5, -2.5]);   // ~400 km across
+      assert.ok(long.maxZoom < short.maxZoom || long.minZoom < short.minZoom,
+        'the long trip prices at shallower levels (got ' + JSON.stringify({
+          short: [short.minZoom, short.maxZoom], long: [long.minZoom, long.maxZoom] }) + ')');
+    });
+
     t('reads AVG_TILE_BYTES off the bridge, falling back to its own default', () => {
       global.window = makeWindow({ mapLeaflet: { countTilesForBbox: () => 1 } });
       assert.strictEqual(R.estimateArea([1, 2, 3, 4]).bytes, R.FALLBACK_TILE_BYTES);
@@ -183,7 +205,8 @@ async function main() {
 
     t('no map module / no bbox → an empty estimate, never a crash', () => {
       global.window = makeWindow({});
-      assert.deepStrictEqual(R.estimateArea([1, 2, 3, 4]), { tiles: 0, bytes: 0, tooLarge: false });
+      assert.deepStrictEqual(R.estimateArea([1, 2, 3, 4]),
+        { tiles: 0, bytes: 0, tooLarge: false, minZoom: null, maxZoom: null, fitZoom: null });
       global.window = makeWindow({ mapLeaflet: { countTilesForBbox: () => 40 } });
       assert.strictEqual(R.estimateArea(null).tiles, 0);
     });
@@ -312,6 +335,66 @@ async function main() {
     global.window = makeWindow({});
     const none = await R.readMapArea(null);
     t('no area at all → none', () => assert.strictEqual(none.state, 'none'));
+  });
+
+  // A PARTIAL answer that cannot say HOW MUCH is missing can only quote the
+  // area's whole size as missing — which is how a 95%-complete download read
+  // "~11 MB missing" (user report). The counts travel with the state so the
+  // notice can name the real share.
+  await group('readMapArea: the coverage COUNTS travel with the state', async () => {
+    const priced = (tiles, perTile) => {
+      global.window = makeWindow({
+        mapLeaflet: { countTilesForBbox: () => tiles },
+        OfflineMapAction: { AVG_TILE_BYTES: perTile }
+      });
+      return global.window;
+    };
+
+    priced(100, 1000);
+    global.window.mapLeaflet.checkCacheCoverage = () => Promise.resolve({
+      state: 'partial', cached: 96, total: 100,
+      missingUrls: ['a', 'b', 'c', 'd']
+    });
+    const partial = await R.readMapArea([40, -3, 40.1, -3]);
+    t('a partial read reports how many tiles are missing', () => {
+      assert.strictEqual(partial.state, 'partial');
+      assert.strictEqual(partial.cached, 96);
+      assert.strictEqual(partial.missing, 4);
+    });
+    t('and prices that share with the same average tile size as the total', () => {
+      assert.strictEqual(partial.missingBytes, 4000);
+      assert.ok(partial.missingBytes < partial.bytes,
+        'the missing share is smaller than the whole area (got '
+          + partial.missingBytes + ' of ' + partial.bytes + ')');
+    });
+
+    priced(10, 1000);
+    global.window.mapLeaflet.checkCacheCoverage = () => Promise.resolve({
+      state: 'partial', cached: 9, total: 10
+    });
+    const counted = await R.readMapArea([40, -3, 40.1, -3]);
+    t('without a missingUrls list the count is derived from cached/total', () => {
+      assert.strictEqual(counted.missing, 1);
+      assert.strictEqual(counted.missingBytes, 1000);
+    });
+
+    priced(10, 1000);
+    global.window.mapLeaflet.checkCacheCoverage = () => Promise.resolve({ state: 'cached' });
+    const ready = await R.readMapArea([40, -3, 40.1, -3]);
+    t('a ready area reports no missing share', () => {
+      assert.strictEqual(ready.state, 'ready');
+      assert.strictEqual(ready.missing, 0);
+      assert.strictEqual(ready.missingBytes, 0);
+    });
+
+    priced(10, 1000);
+    global.window.mapLeaflet.checkCacheCoverage = () => Promise.reject(new Error('no cache'));
+    const unknown = await R.readMapArea([40, -3, 40.1, -3]);
+    t('an unmeasured area claims no missing share at all', () => {
+      assert.strictEqual(unknown.state, 'unknown');
+      assert.strictEqual(unknown.missing, null);
+      assert.strictEqual(unknown.missingBytes, null);
+    });
   });
 
   await group('verdict: names exactly what needs a signal', async () => {

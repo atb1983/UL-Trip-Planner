@@ -2,7 +2,7 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
-import { estimateArea, formatBytes, fitZoomWindow } from '../../offline-readiness.mjs';
+import { estimateArea, formatBytes, fitZoomWindow, readMapArea } from '../../offline-readiness.mjs';
 globalThis.tdReadSavedSuggestionRoutes = function tdReadSavedSuggestionRoutes() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return [];
@@ -365,12 +365,19 @@ var _tdCacheReadinessTimer = null;
 function _tdPaintCacheNotice(canvasEl, cov) {
   var banner = canvasEl.querySelector('#td-cache-readiness');
   if (!banner) return;
-  if (_tdCacheReadinessDismissed) { banner.hidden = true; return; }
   var ico = canvasEl.querySelector('[data-bind="td-cache-readiness-ico"]');
   var text = canvasEl.querySelector('[data-bind="td-cache-readiness-text"]');
   var est = canvasEl.querySelector('[data-bind="td-cache-readiness-est"]');
   var action = canvasEl.querySelector('#td-cache-readiness-action');
   if (!ico || !text || !est) return;
+  // The control's RESTING state is painted here, on every notice render.
+  // The click handler owns the progress label while it runs, so a paint only
+  // restores the label when no warm is in flight (`data-td-warming`) — but it
+  // always restores it afterwards, because the handler used to leave the button
+  // disabled on "🔎 Verifying… N/N" forever once the banner had been re-shown
+  // by a later re-render (user report: an un-clickable "Verifying…" button).
+  _tdRestoreCacheAction(action);
+  if (_tdCacheReadinessDismissed) { banner.hidden = true; return; }
   var suffix = canvasEl.querySelector('[data-bind="td-cache-readiness-suffix"]');
   // No area → nothing to warn about. The card's row carries the "Add a location
   // to size the area" copy, and this notice's only honest sentence ("… {size}
@@ -391,21 +398,51 @@ function _tdPaintCacheNotice(canvasEl, cov) {
   var estInfo = tdCacheEstimate(tdTripCacheBbox(canvasEl));
   var estLabel = _tdCacheEstimateLabel(estInfo);
   banner.hidden = false;
+  // A check that could not be MADE is not a verdict about the area: while the
+  // app can still download, the control stays offered with its cost, because
+  // "Unknown" plus no action left the user with no way to store the trip (user
+  // report: "it says that unknown but the route is just not cached — it should
+  // say not cached and an option to download it"). Only a build with no
+  // download seam at all hides it.
+  var canWarm = !!(typeof window !== 'undefined' && window.mapLeaflet
+    && typeof window.mapLeaflet.warmTilesForBbox === 'function');
   if (state === 'unknown') {
     ico.textContent = '🚫';
-    _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cacheError', 'Could not check map cache'), '');
-    if (action) action.hidden = true;
-    return;
-  }
-  ico.textContent = '⚠️';
-  if (state === 'partial') {
-    _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cachePartial', 'Map data incomplete offline — {est} missing.'), estLabel);
+    if (!canWarm) {
+      _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cacheError', 'Could not check map cache'), '');
+      if (action) action.hidden = true;
+      return;
+    }
+    _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cacheUnchecked',
+      'Could not check the map cache \u2014 {est} to store it anyway.'), estLabel);
   } else {
-    _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cacheMissing', 'Map not available offline — {est} needed.'), estLabel);
+    ico.textContent = '⚠️';
+    if (state === 'partial') {
+      // PARTIAL quotes the share that is actually missing, not the area's whole
+      // size: a download that stored 95% of a ~11 MB area is ~½ MB short, and the
+      // old copy claimed the full 11 MB was missing (user report). The total stays
+      // on the card's own row sub-line; the missing share is measured by the same
+      // tiles × average-size arithmetic as the total beside it.
+      var missingLabel = formatBytes((cov && typeof cov.missingBytes === 'number' && cov.missingBytes > 0)
+        ? cov.missingBytes : 0) || estLabel;
+      _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cachePartial', 'Map data incomplete offline — {est} missing.'), missingLabel);
+    } else {
+      _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cacheMissing', 'Map not available offline — {est} needed.'), estLabel);
+    }
   }
   if (action) {
-    action.hidden = estInfo.tooLarge;
-    action.disabled = estInfo.tooLarge;
+    // An in-flight warm OWNS the control — its label AND its disabled state.
+    // _tdRestoreCacheAction already skips it, but this line used to undo that
+    // by force-setting disabled = tooLarge, so a repaint during a download
+    // re-enabled the button that the download was using (the "Verifying…"
+    // control could be clicked again, and the label/progress line no longer
+    // described the state of the control).
+    var warming = typeof action.getAttribute === 'function'
+      && action.getAttribute('data-td-warming') === '1';
+    if (!warming) {
+      action.hidden = estInfo.tooLarge;
+      action.disabled = estInfo.tooLarge;
+    }
   }
 }
 
@@ -470,8 +507,12 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl, 
       banner.hidden = true;
       return;
     }
-    var win = fitZoomWindow(bbox);
-    window.mapLeaflet.checkCacheCoverage(bbox, { minZoom: win.minZoom, maxZoom: win.maxZoom })
+    // The SHARED reader, not a second probe: it resolves the same fitted zoom
+    // window and reports the coverage COUNTS beside the state, which is what
+    // the partial sentence quotes as missing. A private `checkCacheCoverage`
+    // call here reported only the state, so that sentence could not name the
+    // missing share even though it was measured.
+    Promise.resolve(readMapArea(bbox))
       .then(function (cov) { _tdPaintCacheNotice(canvasEl, cov); })
       .catch(function () { _tdPaintCacheNotice(canvasEl, { state: 'unknown' }); });
   }, 60);
@@ -493,6 +534,24 @@ function _tdBannerText(textEl, estEl, suffixEl, sentence, estLabel) {
     estEl.hidden = !showEst;
   }
   if (suffixEl) suffixEl.textContent = parts[1] || '';
+}
+
+/**
+ * Put the notice's action back into its resting state (Download map, enabled)
+ * unless a warm owns it right now.
+ *
+ * The click handler writes "⏳ Caching… N/N" / "🔎 Verifying… N/N" and disables
+ * the button; nothing used to undo that, so once the banner was re-shown by a
+ * later re-render (a Where edit resets the dismiss latch) the user was left with
+ * a dead "Verifying…" control that could never run again (user report). The
+ * in-flight case is REAL state and travels on the element (`data-td-warming`),
+ * so a repaint mid-download cannot clobber the progress line.
+ */
+function _tdRestoreCacheAction(action) {
+  if (!action || typeof action.getAttribute !== 'function') return;
+  if (action.getAttribute('data-td-warming') === '1') return;
+  action.disabled = false;
+  action.textContent = tdResolveBadgeText('designer.where.cacheDownload', 'Download map');
 }
 
 // Human-readable storage estimate (offline-map §12.5). Formatting is the
@@ -519,6 +578,9 @@ globalThis.tdWireCacheReadiness = function tdWireCacheReadiness(canvasEl) {
     action.addEventListener('click', function () {
       var btn = action;
       btn.disabled = true;
+      // The warm owns the label until it settles; every repaint of this notice
+      // (the card re-probing, a Where edit) must leave the progress line alone.
+      btn.setAttribute('data-td-warming', '1');
       btn.textContent = '⏳ ' + tdResolveBadgeText('designer.where.caching', 'Caching…');
       tdCacheTripArea(canvasEl, {
         // Two phases (see warmTilesForBbox): tile fetching, then the slower
@@ -536,6 +598,7 @@ globalThis.tdWireCacheReadiness = function tdWireCacheReadiness(canvasEl) {
         // (This used to fall through to the success toast whenever no worker
         // was controlling the document.)
         function refused(key, fallback) {
+          btn.removeAttribute('data-td-warming');
           btn.disabled = false;
           btn.textContent = '↻ ' + tdResolveBadgeText('designer.where.cacheRetry', 'Retry');
           if (typeof window !== 'undefined' && window.globalShowToast) {
@@ -562,7 +625,19 @@ globalThis.tdWireCacheReadiness = function tdWireCacheReadiness(canvasEl) {
         _tdCacheReadinessDismissed = true;
         banner.hidden = true;
         tdRefreshRouteCacheBadges(canvasEl);
+        // …and MEASURE again. Hiding the notice is not a measurement: the card's
+        // map row kept the pre-download reading ("Not cached" / "Partial") until
+        // something unrelated re-rendered the card, so a finished download looked
+        // like it had done nothing (user report: "just downloaded the map
+        // successfully but it says that it is partially downloaded").
+        btn.removeAttribute('data-td-warming');
+        // Forget the pre-download reading and look again: a re-render alone
+        // would reuse it, because the AREA is unchanged even though its
+        // coverage is not (see tdRefreshOfflineReadiness).
+        if (typeof tdRefreshOfflineReadiness === 'function') tdRefreshOfflineReadiness(canvasEl);
+        else if (typeof tdRefreshCacheReadiness === 'function') tdRefreshCacheReadiness(canvasEl);
       }).catch(function () {
+        btn.removeAttribute('data-td-warming');
         btn.disabled = false;
         btn.textContent = '↻ ' + tdResolveBadgeText('designer.where.cacheRetry', 'Retry');
         if (typeof window !== 'undefined' && window.globalShowToast) {
@@ -842,9 +917,7 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
     }
   }
   // Hide the pills chain — the applied chip + the map card's saved-route mode
-  // carry the info. The stops micro-hint needs no write of its own any more:
-  // it lives INSIDE the chain, so hiding the chain hides it (its visibility
-  // rule is the destination gate, owned by tdRefreshAddStopCap).
+  // carry the info.
   var chain = canvasEl.querySelector('#td-route-chain');
   if (chain) chain.hidden = true;
   var trigger = canvasEl.querySelector('#td-route-open');
@@ -854,7 +927,9 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
   // This apply fills the destination from the route, so it is a destination
   // change like any other: repaint the stops gate (tdRefreshAddStopCap is the
   // ONE writer of the Add-stop trigger + the stops micro-hint) instead of
-  // leaving a stale flag behind the hidden chain.
+  // leaving a stale flag behind. The chip is unhidden ABOVE this call on
+  // purpose — the writer reads it to keep the hint off screen while an applied
+  // route owns the section (the hint sits in the bar, outside the chain now).
   if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
   tdRefreshRouteDetailsCard(canvasEl, route);
   tdCloseRoutePicker(canvasEl);
@@ -915,13 +990,14 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
   if (chain) chain.hidden = false;
   var trigger = canvasEl.querySelector('#td-route-open');
   if (trigger) trigger.hidden = false;
-  // This clear DROPS the destination with the route, so the stops micro-hint
-  // must not come back merely because the chain did: it is gated on the
-  // destination (tdRefreshAddStopCap owns that flag), and this path is a
-  // destination change like any other.
-  if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
+  // The chip goes away FIRST: tdRefreshAddStopCap reads it (the stops hint now
+  // lives in the route bar, outside the chain, so it needs that state rather
+  // than inheriting the chain's hidden flag) and this path is a destination
+  // change like any other — it DROPS the destination with the route, so the
+  // sentence must not come back merely because the pills did.
   var applied = canvasEl.querySelector('#td-route-applied');
   if (applied) applied.hidden = true;
+  if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
   // The chip's offline-map controller was built for the route being dropped:
   // reset it so the next route starts from a fresh coverage read instead of
   // inheriting a stale "Cached" badge.
@@ -1053,22 +1129,11 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     if (statusEl) {
       var hasCalc = !!(route.waypoints && route.waypoints.length);
       var calcItem = statusEl.querySelector('.td-route-status-item.is-calc');
-      var cacheItem = statusEl.querySelector('.td-route-status-item.is-cache');
-      var partialItem = statusEl.querySelector('.td-route-status-item.is-partial');
       if (calcItem) calcItem.hidden = !hasCalc;
       statusEl.hidden = false;
-      // Cache state — read from the existing cache button's label
-      var cacheBtn = chip.querySelector('[data-bind="td-route-cache-label"]');
-      var cacheText = cacheBtn ? cacheBtn.textContent : '';
-      var isCached = cacheText.indexOf('\uD83D\uDCBE') !== -1 || cacheText.toLowerCase().indexOf('cached') !== -1;
-      var isPartial = cacheText.indexOf('\u26A0') !== -1 || cacheText.toLowerCase().indexOf('partial') !== -1;
-      // ONE cache chip, not two (user report: "we are repeating data").
-      // Partial coverage ALREADY means cached, so the row used to state the
-      // same fact twice ("\uD83D\uDCBE Cached" + "\u26A0\uFE0F Partial") plus a third
-      // time on the shared offline control's own label. The partial chip is
-      // the more precise state and wins; its title spells the detail out.
-      if (cacheItem) cacheItem.hidden = isPartial || !isCached;
-      if (partialItem) partialItem.hidden = !isPartial;
+      // The cache chips are painted AFTER the shared control's own read, from
+      // the real measured state (see tdSyncRouteCacheChips) — never from the
+      // control's label text, which ships as a placeholder.
     }
     // No calculated line yet (user request): a hand-drawn start → end chain
     // has no routed geometry, so its distance / time / elevation are
@@ -1108,21 +1173,10 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   // data"). The shared OfflineMapAction control states it on its own label
   // ("💾 Cached", "💾 Cached (partial)") whenever it is visible; the status
   // chips state it when that control is NOT shown — they are then the row's
-  // only cache answer, and they carry the ⚠️ partial flag. The control's
-  // visibility is decided by its own refresh() above, so this sync runs AFTER
-  // it and reads the real `hidden` state instead of guessing.
-  if (chip) {
-    var _cacheBtnEl = chip.querySelector('[data-bind="td-route-cache"]');
-    var _btnVisible = !!(_cacheBtnEl && !_cacheBtnEl.hidden);
-    var _cacheStatEl = chip.querySelector('#td-route-detail-status');
-    if (_cacheStatEl && _btnVisible) {
-      var _cacheItems = [_cacheStatEl.querySelector('.td-route-status-item.is-cache'),
-        _cacheStatEl.querySelector('.td-route-status-item.is-partial')];
-      for (var _ci = 0; _ci < _cacheItems.length; _ci++) {
-        if (_cacheItems[_ci]) _cacheItems[_ci].hidden = true;
-      }
-    }
-  }
+  // only cache answer, and they carry the ⚠️ partial flag. This sync runs AFTER
+  // the control's refresh() above and reads the controller's own measured
+  // state, plus the real `hidden` state of its button.
+  tdSyncRouteCacheChips(canvasEl, _cacheAction ? _cacheAction.state() : '');
   // (2) Map card saved-route mode — delegated to the shared module so
   // the route-details strip is the same surface in both hosts.
   if (typeof window !== 'undefined' && window.TripMapPreviewCard) {
@@ -1219,6 +1273,45 @@ function tdOpenCanvasMapReadOnly(canvasEl) {
 /** Offline-map cache action for the route-applied chip in the Where section.
  *  Mirrors the TripMapPreviewCard pattern: creates an OfflineMapAction
  *  controller over the shared mapLeaflet tile-cache seam. */
+/**
+ * The applied-route row's cache status chips (💾 Cached / ⚠️ Partial) — the
+ * ONE writer of both, painted from a REAL cache state.
+ *
+ * They used to be inferred by string-matching the shared control's label
+ * ("💾" / "cached"), and that label ships as a PLACEHOLDER — "💾 Cached"
+ * inside a `[hidden]` button, the label the control shows once something IS
+ * stored. So whenever the control was not on screen (offline support off, no
+ * coverage seam, no cacheable target) the row kept the placeholder's claim and
+ * announced "💾 Cached" for a route with nothing stored (user report: "I have
+ * a route without cache and still this says that it is cached"). The state now
+ * arrives from the controller — the same measurement behind its own label —
+ * via `onStateChange` and `.state()`, and an unknown/absent state hides BOTH
+ * chips: no reading, no claim.
+ *
+ * The chips also stay hidden while the control IS visible, because the row
+ * states the cache once (its own "we are repeating data" rule). Partial
+ * coverage already means stored, so only the more precise chip shows.
+ */
+function tdSyncRouteCacheChips(canvasEl, state) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var statusEl = canvasEl.querySelector('#td-route-detail-status');
+  if (!statusEl) return;
+  var cacheItem = statusEl.querySelector('.td-route-status-item.is-cache');
+  var partialItem = statusEl.querySelector('.td-route-status-item.is-partial');
+  if (!cacheItem && !partialItem) return;
+  var btn = canvasEl.querySelector('[data-bind="td-route-cache"]');
+  var btnVisible = !!(btn && !btn.hidden);
+  var st = btnVisible ? '' : (typeof state === 'string' ? state : '');
+  // Offline support disabled is not a cache state: the shared badge reader
+  // hides its badges for this same gate, so the chips state nothing either
+  // (a control hidden for this reason never refreshed, so `state` could
+  // still hold the previous route's reading).
+  if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function'
+    && !window.isOfflineSupportAllowed()) st = '';
+  if (cacheItem) cacheItem.hidden = (st !== 'cached');
+  if (partialItem) partialItem.hidden = (st !== 'partial');
+}
+
 var _tdRouteCacheActionState = null;
 function _tdRouteCacheAction(canvasEl) {
   if (_tdRouteCacheActionState) return _tdRouteCacheActionState;
@@ -1251,6 +1344,10 @@ function _tdRouteCacheAction(canvasEl) {
       };
     },
     t: (typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText : function (k, def) { return def; },
+    // Every coverage read re-states the row's cache chips from the SAME
+    // measurement that painted the control's label (see
+    // tdSyncRouteCacheChips) — the chips are a mirror of a read, not a guess.
+    onStateChange: function (tg, next) { tdSyncRouteCacheChips(canvasEl, next); },
     toast: function (msg, level) {
       try {
         if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {

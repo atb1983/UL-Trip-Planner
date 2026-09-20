@@ -3828,6 +3828,17 @@ function mountTripDialerWidget(slotEl, props) {
     var pad = function (n) { return String(n).padStart(2, '0'); };
     var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
     var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    // Both compare rows go through the designer's ONE date formatter, so
+    // "Your start" and "Now" state the same day the same way (user request:
+    // "we need to mention TODAY in both"). Without it the rows read
+    // "Today 06:54" against a bare "06:59", and the fallback below sliced a
+    // "YYYY-MM-DD · HH:MM" string to 16 chars — i.e. mid-time
+    // ("2026-09-20 · 06"). It is guarded: the designer's modules may not be
+    // loaded on a dashboard-only boot.
+    var fmtSmart = (typeof window.tdFormatDateSmart === 'function')
+      ? function (iso) { try { return window.tdFormatDateSmart(iso) || ''; } catch (_) { return ''; } }
+      : null;
+    var nowDisplay = (fmtSmart && fmtSmart(nowIso)) || timeStr;
 
     var applyNow = function () {
       try {
@@ -3866,14 +3877,17 @@ function mountTripDialerWidget(slotEl, props) {
           var _dk = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
           var _r = window.localStorage.getItem(_dk);
           var _d = _r ? JSON.parse(_r) : null;
-          if (_d && _d.startDate) curStart = String(_d.startDate).replace('T', ' · ').slice(0, 16);
+          if (_d && _d.startDate) {
+            curStart = (fmtSmart && fmtSmart(_d.startDate))
+              || String(_d.startDate).replace('T', ' ').slice(0, 16);
+          }
         }
       } catch (_) {}
       window.tdShowTimeChangeConfirm({
         title: _t(locale, 'dashboard.widget.tripDialer.confirmSetNowTitle', 'Start trip now?'),
         rows: [
           { label: _t(locale, 'dashboard.widget.tripDialer.confirmYourStart', 'Your start'), value: curStart },
-          { label: _t(locale, 'dashboard.widget.tripDialer.confirmNow', 'Now'), value: timeStr, rec: true }
+          { label: _t(locale, 'dashboard.widget.tripDialer.confirmNow', 'Now'), value: nowDisplay, rec: true }
         ],
         tip: _t(locale, 'dashboard.widget.tripDialer.confirmSetNowTip', 'Your planned start is in the past — starting now keeps the countdown and conditions accurate.'),
         confirmLabel: _t(locale, 'dashboard.widget.tripDialer.confirmSetNowApply', 'Start now'),

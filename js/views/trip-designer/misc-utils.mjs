@@ -251,8 +251,18 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
     return;
   }
 
-  // Reset the fetched flag so tests can poll it.
+  // Reset the fetched flag so tests can poll it. It doubles as the fetch's
+  // in-flight marker (`tdForecastIsLoading`): `false` is set HERE and true in
+  // every settle path below, so the Conditions card can tell "a fetch is
+  // travelling" apart from "nothing has been fetched yet" (undefined).
   window.__tdForecastFetched = false;
+  // One settle path for every outcome, so the loading state can never outlive
+  // the fetch that set it: a FAILED fetch used to skip the repaint entirely,
+  // which would have left a newly added loading state on screen for good.
+  var settleForecast = function () {
+    window.__tdForecastFetched = true;
+    if (typeof tdRefreshEnvironmentPreview === 'function') tdRefreshEnvironmentPreview(null, state, envCard);
+  };
   // Do NOT clear the previous real payload while the new fetch flies: a
   // failed or pending refresh must not blank the env card — the AT live
   // bridge may have just published real data for the same place (user
@@ -261,14 +271,30 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
   // already prevents a payload for ANOTHER place from masquerading (it
   // renders honest dashes on a key mismatch), so retaining the old payload
   // is safe and never misleading; a successful fetch still overwrites it.
-  var envCard = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
-  if (envCard) { envCard.classList.remove('td-env-loaded'); tdRefreshEnvironmentPreview(null, state); }
-  // Pre-fill home weather synchronously (AppCache / client cache) so the
-  // Conditions Preview fills instantly when the trip starts at home. The RPC
-  // below still fires on purpose: it refreshes __tdLastWeatherData, populates
-  // the inspector forecast-glance cells (tdSetRealForecastCells), and sets
-  // the throttle keys — skipping it would leave those surfaces stale.
-  var prefill = tdPrefillHomeWeather(state);
+  // The card this fetch paints, resolved ONCE and then passed EXPLICITLY to
+  // every repaint below. The inspector root we were handed wins over the
+  // document root because the Conditions card template is mounted by more than
+  // one host (the designer and the Briefing panel) while `#td-canvas-env` is an
+  // id every instance shares — a document-root lookup paints whichever one the
+  // document happens to return first.
+  var envCard = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('#td-canvas-env') : null;
+  if (!envCard && typeof document !== 'undefined' && document.querySelector) {
+    envCard = document.querySelector('#td-canvas-env');
+  }
+  if (envCard) { envCard.classList.remove('td-env-loaded'); tdRefreshEnvironmentPreview(null, state, envCard); }
+  // Pre-fill the SELECTED location's forecast synchronously from the device
+  // copy (AppCache / warm client cache), so the Conditions Preview fills
+  // instantly — including when the user swaps forecast-location chips, where
+  // the place they came back to is usually already cached and the card must
+  // not blank out for a round trip (user request: "if we already have the data
+  // (it is cached) we should see the forecast when swapping between days or
+  // locations without delay or flickering"). The RPC below still fires on
+  // purpose: it refreshes __tdLastWeatherData, populates the inspector
+  // forecast-glance cells (tdSetRealForecastCells), and sets the throttle keys
+  // — skipping it would leave those surfaces stale.
+  var prefill = (typeof tdPrefillForecastForLocation === 'function')
+    ? tdPrefillForecastForLocation(state)
+    : tdPrefillHomeWeather(state);
   if (prefill) {
     window.__tdLastWeatherData = prefill;
     if (prefill && typeof prefill === 'object') prefill._fetchedAt = Date.now();
@@ -277,7 +303,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
     // (otherwise it would read "No forecast yet" right after a home hit).
     window.__tdForecastOrigin = locKey;
     window.__tdForecastFetchTime = Date.now();
-    tdRefreshEnvironmentPreview(null, state);
+    tdRefreshEnvironmentPreview(null, state, envCard);
     tdRefreshRecommendedWithWeather(state);
     emitWeatherUpdated();
   }
@@ -287,7 +313,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
   // the "No forecast" strip with no way to recover).
   if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function' ||
       typeof window.cachedRpc !== 'function') {
-    window.__tdForecastFetched = true;
+    settleForecast();
     return;
   }
   // Fire the RPC — same signature as FloatingWeatherWidget._fetch(). A
@@ -303,8 +329,27 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
   // out of the device copy hours before its policy said it should. Planning
   // freshness is unaffected: the ↻ Refresh action force-refreshes through this
   // path (forwardForceRefresh also bypasses the server cache).
-  window.cachedRpc('getCurrentWeather', locPayload, 'live', false, { forceRefresh: !!forceRefresh })
-    .then(function (res) {
+  // A NAME-only payload is not callable: the weather methods take an object and
+  // the server rejects a string ("expected object, received string" → HTTP 400,
+  // which left the card on placeholder values with no error surfaced — user
+  // report). `tdResolveForecastPayloadArgs` geocodes the name once, writes the
+  // coordinates back onto the trip state (so this fetch and every later cache
+  // key describe the same place) and answers null when no coordinates can be
+  // established — in which case NO call is made and nothing is invented.
+  //
+  // It answers SYNCHRONOUSLY whenever the coordinates are already known (which
+  // is nearly always), so the RPC still starts in this tick and every
+  // fetch-before-assert caller — the suite included — sees it immediately; the
+  // promise shape exists only for the geocode that a bare name needs.
+  var _rpcArgs = null;
+  var _argsOrP = (typeof tdResolveForecastPayloadArgs === 'function')
+    ? tdResolveForecastPayloadArgs(state)
+    : locPayload;
+  var _fire = function (args) {
+    _rpcArgs = args;
+    if (!args) { settleForecast(); return null; }
+    return window.cachedRpc('getCurrentWeather', args, 'live', false, { forceRefresh: !!forceRefresh })
+      .then(function (res) {
       if (res && typeof res === 'object' && !res.error) {
         tdSetRealForecastCells(inspRoot, res);
         // Update source pill to show it's real data.
@@ -321,7 +366,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
           // the truth; a fresh network answer was just written with ts ≈ now,
           // so anything appreciably older came from the device copy.
           try {
-            var storeRead = readForecast(locPayload);
+            var storeRead = readForecast(_rpcArgs || locPayload);
             if (storeRead && typeof storeRead.ts === 'number' && storeRead.ts < Date.now() - 1000) {
               res._storeTs = storeRead.ts;
             }
@@ -331,7 +376,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
         window.__tdForecastOrigin = locKey;
         window.__tdForecastFetchTime = now;
         // Refresh the env card with real temperature.
-        tdRefreshEnvironmentPreview(null, state);
+        tdRefreshEnvironmentPreview(null, state, envCard);
         // Keep the 🛡️ Recommended departure in step with the fresh forecast.
         tdRefreshRecommendedWithWeather(state);
         emitWeatherUpdated();
@@ -339,23 +384,45 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
         // show every Conditions metric as a range): getCurrentWeather has
         // no days[], so fire the forecast RPC and merge its days[] onto
         // the stored payload — best-effort, never blocks the current render.
-        window.cachedRpc('getWeatherForecast', locPayload, 'live', false, { ttl: 900, forceRefresh: !!forceRefresh })
+        // Same ARGS as the current-weather call — the two payloads must describe
+        // the same place, and `_rpcArgs` is the object the fetch actually used.
+        window.cachedRpc('getWeatherForecast', _rpcArgs || locPayload, 'live', false, { ttl: 900, forceRefresh: !!forceRefresh })
           .then(function (fc) {
             if (fc && typeof fc === 'object' && !fc.error && Array.isArray(fc.days) && fc.days.length
                 && window.__tdLastWeatherData) {
               window.__tdLastWeatherData.days = fc.days;
-              tdRefreshEnvironmentPreview(null, state);
+              tdRefreshEnvironmentPreview(null, state, envCard);
               emitWeatherUpdated();
             }
           })
           .catch(function () { /* best-effort — current payload still renders */ });
       }
-      window.__tdForecastFetched = true;
-    })
-    .catch(function () {
-      // Silent fallback: pseudo-random values already rendered.
-      window.__tdForecastFetched = true;
-    });
+        settleForecast();
+      })
+      .catch(function () {
+        // Silent fallback: pseudo-random values already rendered.
+        settleForecast();
+      });
+  };
+  // Sync when the coordinates are known, deferred only for the geocode.
+  if (_argsOrP && typeof _argsOrP.then === 'function') _argsOrP.then(_fire);
+  else _fire(_argsOrP);
+};;
+
+/**
+ * Is a forecast fetch travelling RIGHT NOW?
+ *
+ * `__tdForecastFetched` is the fetch's own bookkeeping — reset to `false`
+ * exactly when a fetch starts, set `true` in every settle path (success,
+ * failure, already-fresh, no RPC bridge) — so `=== false` (never merely
+ * falsy, which is also the never-fetched state) means one is in flight. The
+ * Conditions card reads THIS to show its loading state instead of the "hit
+ * Refresh" guidance while the fetch it started is still travelling (user
+ * report: a brief "Hit Refresh to fetch conditions for Waypoint 2." when
+ * swapping forecast locations).
+ */
+globalThis.tdForecastIsLoading = function tdForecastIsLoading() {
+  return typeof window !== 'undefined' && window.__tdForecastFetched === false;
 };;
 
 globalThis.tdSetRealForecastCells = function tdSetRealForecastCells(inspRoot, data) {

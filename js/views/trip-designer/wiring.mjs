@@ -658,10 +658,16 @@ globalThis.tdRefreshAddStopCap = function tdRefreshAddStopCap(canvasEl) {
   // The stops micro-hint states the RULE that gate enforces ("stops go
   // between start and end point"), so it is shown only when there IS an end
   // point to sit between (user request) — otherwise the section explains a
-  // trigger that is not on screen. ONE writer of this flag: with the node now
-  // INSIDE #td-route-chain, the "a loaded route owns the section" case is the
-  // chain's own hidden flag, not a second thing to keep in sync here.
-  if (stopsHint) stopsHint.hidden = !destSet;
+  // trigger that is not on screen. ONE writer of this flag: it shares the route
+  // bar's row with the route actions, which is OUTSIDE #td-route-chain, so this
+  // writer also covers the case the chain's own hidden flag used to hide for
+  // free — an applied library route owns the section (its chip is showing) and
+  // there are no pills for a stop to sit between. Both writers set
+  // #td-route-applied before they call this, so the flag is already current.
+  var appliedChip = (typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-route-applied') : null;
+  var routeOwnsSection = !!(appliedChip && appliedChip.hidden === false);
+  if (stopsHint) stopsHint.hidden = !destSet || routeOwnsSection;
   if (btn) {
     btn.hidden = !destSet;
     if (!destSet) {

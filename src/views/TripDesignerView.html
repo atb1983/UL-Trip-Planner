@@ -1978,6 +1978,34 @@
     flex-shrink: 0;
     font-size: 14px;
   }
+  /* Loading variant (user report: swapping forecast locations put "Hit
+     Refresh to fetch conditions for Waypoint 2" on screen for a moment while
+     the fetch it should have started was still travelling — a loading
+     indicator is what belongs there). ONE class owns the swap: the sun is
+     hidden while the fetch runs and a CSS spinner takes its slot, so the strip's
+     copy can say what is happening without a second element to keep in sync.
+     The spinner is a real element rather than a glyph (no font stack can turn
+     it into a box) and is a NO-OP under prefers-reduced-motion — the strip's
+     text carries the state on its own. */
+  .td-env-empty-spin {
+    display: none;
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+    border-top-color: var(--td-accent, #06b6d4);
+    animation: td-env-spin 0.7s linear infinite;
+  }
+  .td-env-empty--loading .td-env-empty-ico { display: none; }
+  .td-env-empty--loading .td-env-empty-spin { display: block; }
+  @keyframes td-env-spin {
+    to { transform: rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-env-empty-spin { animation: none; }
+  }
   .td-env-empty-copy {
     flex: 1;
     min-width: 0;
@@ -8749,14 +8777,22 @@
     display: none;
   }
 
-  /* Stops micro-hint under the chain — hidden while a route is applied
-     (the route owns the stops then). */
+  /* Stops micro-hint — the sentence about where a stop belongs. It shares the
+     route bar's row with #td-route-actions (user request: "try to put them
+     both in 1 line if space is available"): flex: 0 1 auto so it takes only the
+     width its text needs and the bar's own flex-wrap drops it onto its own
+     line when the form column is narrow. No margin-top — the bar's 8px gap is
+     the row's spacing, and a margin here would also add to the wrapped case.
+     Left-aligned now: it reads as the tail of a control row, not as a centered
+     caption of its own. Hidden while a route is applied (the route owns the
+     stops then) — tdRefreshAddStopCap owns that flag. */
   .td-stops-hint {
-    margin-top: 6px;
+    flex: 0 1 auto;
+    min-width: 0;
     font-size: 9.5px;
     font-style: italic;
+    line-height: 1.35;
     color: var(--td-text-tertiary, #64748b);
-    text-align: center;
   }
   .td-stops-hint[hidden] {
     display: none;
@@ -9530,6 +9566,14 @@
     // starting point, the card still read "Pick a location and hit
     // Refresh…"). The descNoLoc variant covers the no-location case and
     // drops the empty {loc} suffix.
+    // The loading variant (user report: swapping forecast locations flashed
+    // "Hit Refresh to fetch conditions for Waypoint 2" at the user while the
+    // fetch was already travelling). Same two-shape rule as the guidance copy:
+    // with a picked location the sentence names it, without one it drops the
+    // dangling {loc}.
+    'designer.env.empty.loading.title': { en: 'Fetching conditions…', es: 'Obteniendo condiciones…' },
+    'designer.env.empty.loading.desc': { en: 'Getting the forecast for {loc}…', es: 'Obteniendo el pronóstico de {loc}…' },
+    'designer.env.empty.loading.descNoLoc': { en: 'Getting the forecast…', es: 'Obteniendo el pronóstico…' },
     'designer.env.empty.noForecast.desc': { en: 'Hit Refresh to fetch conditions for {loc}.', es: 'Pulsa Actualizar para obtener las condiciones de {loc}.' },
     'designer.env.empty.noForecast.descNoLoc': { en: 'Pick a location and hit Refresh to fetch conditions.', es: 'Elige una ubicación y pulsa Actualizar para obtener las condiciones.' },
     'designer.env.fresh.cached': { en: 'Cached', es: 'En caché' },
@@ -9592,6 +9636,14 @@
     // its short date when it is further out ("Sep 19") — so the user knows
     // which day the time applies to. Never a countdown ("in 2 days").
     'designer.env.day.tomorrow': { en: 'tomorrow', es: 'mañana' },
+    // The smart date formatter's CAPITALIZED day words (form.mjs
+    // tdFormatDateSmart → "Today 06:54"), used wherever a time is stated:
+    // the When pill, the recommended-start chip and the compare dialog's
+    // "Your start" / "Now" row. Distinct from the lowercase pair above: that
+    // one is a mid-sentence day word ("tomorrow 20:17"), this one leads a
+    // value. Both locales, so a Spanish page never prints "Today".
+    'designer.date.today': { en: 'Today', es: 'Hoy' },
+    'designer.date.tomorrow': { en: 'Tomorrow', es: 'Mañana' },
     // Demo strategy (docs/widget-readiness-demo-strategy.md): the Conditions
     // Preview shows a Demo badge + setup notice when the weather plugin is
     // off or no OpenWeather key is configured.
@@ -9714,6 +9766,9 @@
     'designer.where.cacheMissing': { en: 'Map not available offline — {est} needed.', es: 'El mapa no está disponible sin conexión — se necesitan {est}.' },
     'designer.where.cachePartial': { en: 'Map data incomplete offline — {est} missing.', es: 'Datos del mapa incompletos sin conexión — faltan {est}.' },
     'designer.where.cacheError': { en: 'Could not check map cache', es: 'No se pudo comprobar la caché del mapa' },
+    // The check failed, not the area — mirror of the en/es values in
+    // js/i18n-dict.mjs (the notice keeps its download action in this state).
+    'designer.where.cacheUnchecked': { en: 'Could not check the map cache — {est} to store it anyway.', es: 'No se pudo comprobar la caché del mapa — {est} para guardarlo igualmente.' },
     'designer.where.cacheTooLarge': { en: 'Area too large — zoom in or reduce distance', es: 'Zona demasiado grande — haz zoom o reduce la distancia' },
     'designer.where.cacheDownload': { en: 'Download map', es: 'Descargar mapa' },
     'designer.where.cacheDismiss': { en: 'Dismiss map cache notice', es: 'Ocultar aviso de caché del mapa' },
@@ -9737,7 +9792,7 @@
     'designer.offline.state.missing': { en: 'Not cached', es: 'Sin guardar' },
     'designer.offline.state.none': { en: 'Needs signal', es: 'Requiere señal' },
     'designer.offline.state.checking': { en: 'Checking…', es: 'Comprobando…' },
-    'designer.offline.state.unknown': { en: 'Unknown', es: 'Sin datos' },
+    'designer.offline.state.unknown': { en: 'Not checked', es: 'Sin comprobar' },
     'designer.offline.state.off': { en: 'Unavailable', es: 'No disponible' },
     'designer.offline.verdict.ready': { en: 'Ready offline', es: 'Listo sin conexión' },
     'designer.offline.verdict.partial': { en: 'Partly ready', es: 'Parcialmente listo' },
@@ -9753,6 +9808,14 @@
     'designer.offline.age.min': { en: '{n} min ago', es: 'hace {n} min' },
     'designer.offline.age.h': { en: '{n}h ago', es: 'hace {n}h' },
     'designer.offline.map.sub': { en: '{est}', es: '{est}' },
+    // The row states the zoom WINDOW beside the size: one warm is capped, so a
+    // short trip and a 160 km multi-destination trip both price ~11 MB and the
+    // size alone made the row look unchanged however many stops were added.
+    'designer.offline.map.subZoom': { en: '{est} · zoom {min}–{max}', es: '{est} · zoom {min}–{max}' },
+    'designer.offline.map.spanTitle': {
+      en: 'Area {km} km across · stored at zoom {min}–{max}',
+      es: 'Zona de {km} km · guardada con zoom {min}–{max}'
+    },
     'designer.offline.map.none': { en: 'Add a location to size the area', es: 'Añade una ubicación para calcular la zona' },
     'designer.offline.map.off': { en: 'Map plugin is off', es: 'El complemento de mapa está desactivado' },
     'designer.offline.data.sub': { en: '{routes} routes · {pois} saved places', es: '{routes} rutas · {pois} lugares guardados' },

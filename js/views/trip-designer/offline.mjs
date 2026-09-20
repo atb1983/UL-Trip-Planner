@@ -82,15 +82,63 @@ function _setState(node, stateKey, label) {
   node.textContent = label;
 }
 
-function _setSub(card, bind, text) {
+function _setSub(card, bind, text, title) {
   var node = card.querySelector('[data-bind="' + bind + '"]');
-  if (node) node.textContent = text;
+  if (node) {
+    node.textContent = text;
+    // A title is OPTIONAL and always replaced: a stale tooltip describing the
+    // previous area would be worse than none.
+    if (node.setAttribute) {
+      if (title) node.setAttribute('title', title);
+      else if (node.removeAttribute) node.removeAttribute('title');
+    }
+  }
 }
 
-/** The map row's sub line is the area's size, priced by the shared seam. */
-function _mapSubText(bytes) {
-  var size = _sizeLabel(bytes);
-  return size ? _t('designer.offline.map.sub', '{est}', { est: size }) : '';
+/**
+ * The map row's sub line: the area's size AND the zoom window the download will
+ * store.
+ *
+ * The size alone could not answer "did the trip get bigger?" (see
+ * estimateArea's note: one warm is capped, so a 5 km walk and a 160 km
+ * multi-destination trip both price ~11 MB). The window is the fact that moves
+ * with the chain, and it states what the offline map will actually contain.
+ */
+function _mapSubText(est) {
+  if (!est) return '';
+  var size = _sizeLabel(est.bytes);
+  if (!size) return '';
+  var hasWin = typeof est.minZoom === 'number' && typeof est.maxZoom === 'number';
+  if (!hasWin) return _t('designer.offline.map.sub', '{est}', { est: size });
+  return _t('designer.offline.map.subZoom', '{est} · zoom {min}–{max}',
+    { est: size, min: est.minZoom, max: est.maxZoom });
+}
+
+/**
+ * Tooltip for the map row: how far the trip's area reaches, so "the trip got
+ * twice as long" is visible in the user's own units, not only in zoom levels.
+ * Plain haversine over the box's two corners — the same math the shared
+ * RouteUiHelpers exposes, used through that seam when it is loaded.
+ */
+function _mapSubTitle(est, bbox) {
+  if (!est || !bbox || bbox.length < 4) return '';
+  var size = _sizeLabel(est.bytes);
+  if (!size) return '';
+  var km = null;
+  try {
+    var fn = (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.haversineKm === 'function')
+      ? window.RouteUiHelpers.haversineKm : null;
+    if (fn) {
+      var s = Number(bbox[0]), w = Number(bbox[1]), n = Number(bbox[2]), e = Number(bbox[3]);
+      if (isFinite(s) && isFinite(w) && isFinite(n) && isFinite(e)) {
+        km = fn(s, w, n, e);
+      }
+    }
+  } catch (_) { km = null; }
+  if (typeof km !== 'number' || !isFinite(km) || km <= 0) return '';
+  return _t('designer.offline.map.spanTitle', 'Area {km} km across · stored at zoom {min}–{max}',
+    { km: Math.round(km), min: est.minZoom, max: est.maxZoom });
 }
 
 /** Translated row name for the verdict sentence. */
@@ -174,10 +222,18 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   // of flashing "Checking…" — the old code always re-entered 'checking' and
   // only left it when a probe settled, so a second render during a probe could
   // park the row there for good (user report: "sometimes it gets stuck").
-  var mapChip, mapSub;
+  var mapChip, mapSub, mapSubTitle = '';
   var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
   var bboxKey = bbox ? _bboxKey(bbox) : '';
-  var known = (_lastMapState && bboxKey && bboxKey === _lastBboxKey) ? _lastMapState : null;
+  // A reading is reused for the SAME area — EXCEPT an 'unknown' one. 'unknown'
+  // is the mark of a check that could not be made (the map seam not loaded
+  // yet, a read that threw, a probe that timed out), not a measurement, and
+  // reusing it parked the row on "Unknown" for the whole area with no download
+  // path (user report: "it says that unknown but the route is just not
+  // cached"). An unmeasurable outcome therefore never counts as an answer: the
+  // next render re-tries.
+  var known = (_lastMapState && _lastMapState !== 'unknown' && bboxKey && bboxKey === _lastBboxKey)
+    ? _lastMapState : null;
   if (!mapOn) {
     mapChip = { state: 'off', label: _t('designer.offline.state.off', 'Unavailable') };
     mapSub = _t('designer.offline.map.off', 'Map plugin is off');
@@ -188,10 +244,14 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
     mapChip = known
       ? { state: known, label: _stateLabel(known) }
       : { state: 'checking', label: _t('designer.offline.state.checking', 'Checking…') };
-    mapSub = _mapSubText(estimateArea(bbox).bytes);
+    // The price carries the window it was measured with (estimateArea), so a
+    // multi-destination trip's row states the zoom the download will store.
+    var mapEst = estimateArea(bbox);
+    mapSub = _mapSubText(mapEst);
+    mapSubTitle = _mapSubTitle(mapEst, bbox);
   }
   _setState(card.querySelector('[data-bind="td-off-map-state"]'), mapChip.state, mapChip.label);
-  _setSub(card, 'td-off-map-sub', mapSub);
+  _setSub(card, 'td-off-map-sub', mapSub, mapSubTitle);
 
   // ── Verdict ─────────────────────────────────────────────────────────
   // Computed from the FORECAST row we already resolved plus the map row's
@@ -206,14 +266,27 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   // One coverage read per render: the notice painter reuses this result.
   var hasCoverageSeam = typeof window !== 'undefined' && window.mapLeaflet
     && typeof window.mapLeaflet.checkCacheCoverage === 'function';
+  if (hasCoverageSeam) { _seamRetries = 0; _seamAbsent = false; }
   if (bbox && mapOn && hasCoverageSeam) {
     _probeMapArea(canvasEl, card, bbox, bboxKey, fc);
   } else {
-    // Nothing to probe (plugin off / no area), or the coverage seam is missing
-    // in a partial bootstrap — say "unknown" rather than leaving "Checking…"
-    // on screen forever.
+    // Nothing to probe: the plugin is off or there is no area (nothing to say
+    // about either), or the coverage SEAM is missing.
+    //
+    // A missing seam is not a measurement: the shell's map modules resolve
+    // asynchronously, so the card can render a moment before they exist. That
+    // moment used to be reported — and REMEMBERED — as "Unknown", which left
+    // the row with no reading and no download path for the whole area. Wait for
+    // the seam with a bounded number of retries; only once they run out is
+    // "Unknown" the honest verdict (a build with no offline map module).
     if (bbox && mapOn) {
-      _paintMapState(canvasEl, card, fc, 'unknown', bboxKey, null);
+      if (_seamAbsent || _seamRetries >= SEAM_RETRY_MAX) {
+        _seamAbsent = true;
+        _paintMapState(canvasEl, card, fc, 'unknown', bboxKey, null);
+      } else {
+        _seamRetries++;
+        _scheduleSeamRetry(canvasEl, state);
+      }
     }
     if (typeof tdRefreshCacheReadiness === 'function') {
       try { tdRefreshCacheReadiness(canvasEl, null); } catch (_) { /* best-effort */ }
@@ -228,7 +301,11 @@ function _stateLabel(stateKey) {
   if (stateKey === 'partial') return _t('designer.offline.state.partial', 'Partial');
   if (stateKey === 'missing') return _t('designer.offline.state.missing', 'Not cached');
   if (stateKey === 'checking') return _t('designer.offline.state.checking', 'Checking…');
-  return _t('designer.offline.state.unknown', 'Unknown');
+  // "Not checked" (not "Unknown"): the chip describes the CHECK, and the ship the
+  // user reported saw this word while the truth was simply "not cached yet" — a
+  // verdict that reads as a fact about the area. The notice directly below
+  // carries the action that resolves it.
+  return _t('designer.offline.state.unknown', 'Not checked');
 }
 
 /** Identity of an area, so a reading is reused only for the SAME bbox (a new
@@ -258,11 +335,20 @@ function _paintMapState(canvasEl, card, forecastRead, stateKey, bboxKey, area) {
   _lastBboxKey = bboxKey || _lastBboxKey;
   _setState(card.querySelector('[data-bind="td-off-map-state"]'), stateKey, _stateLabel(stateKey));
   if (area && typeof area.bytes === 'number') {
-    _setSub(card, 'td-off-map-sub', _mapSubText(area.bytes));
+    var areaBox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+    _setSub(card, 'td-off-map-sub', _mapSubText(area), _mapSubTitle(area, areaBox));
   }
   _paintVerdict(card, forecastRead, stateKey);
   if (typeof tdRefreshCacheReadiness === 'function') {
-    try { tdRefreshCacheReadiness(canvasEl, area || null); } catch (_) { /* notice is optional */ }
+    // The notice takes `null` to mean "there is nothing to cache", and an
+    // unmeasurable area is NOT that: passing the probe's `null` through for an
+    // 'unknown' verdict hid the notice (and with it the only download path) —
+    // which is the state the user reported as "it says Unknown … and [there is
+    // no] option to download it". A state object with no counts is enough for
+    // the notice: it prices the area itself from the same bbox.
+    var bboxForNotice = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+    var noticeCov = area || (bboxForNotice ? { state: stateKey } : null);
+    try { tdRefreshCacheReadiness(canvasEl, noticeCov); } catch (_) { /* notice is optional */ }
   }
 }
 
@@ -308,6 +394,26 @@ function _probeMapArea(canvasEl, card, bbox, bboxKey, forecastRead) {
   });
 }
 
+/**
+ * Re-measure this trip's map area NOW: forget the reading remembered for it and
+ * render the card again (the fresh probe then paints the row + the verdict).
+ *
+ * The distinction matters. A plain re-render reuses the remembered reading —
+ * correct when the AREA is unchanged and the fact cannot have changed — but a
+ * finished download changes the area's coverage WITHOUT changing its identity,
+ * so the card had no way to learn the answer and kept the pre-download state
+ * until something unrelated re-rendered it (user report: "just downloaded the
+ * map successfully but it says that it is partially downloaded"). Both this
+ * button and the download's own settle path ask here, so one rule answers
+ * "forget what you knew and look again".
+ */
+globalThis.tdRefreshOfflineReadiness = function tdRefreshOfflineReadiness(canvasEl) {
+  if (!canvasEl) return;
+  _lastMapState = null;
+  _lastBboxKey = '';
+  tdRenderOfflineReadiness(canvasEl, typeof tdGetState === 'function' ? tdGetState() : null);
+};
+
 // Last measured coverage, so a re-render (a state change, a weather event) can
 // paint the verdict immediately instead of flashing "checking".
 var _lastMapState = null;
@@ -317,6 +423,24 @@ var _lastBboxKey = '';
 // Bounded wait for one coverage read before the row reports "Unknown" — a
 // probe that never settles must not leave "Checking…" on screen forever.
 var MAP_PROBE_TIMEOUT_MS = 6000;
+
+// Bounded wait for the coverage SEAM itself (the shell's map modules resolve
+// asynchronously). ~2.8s, then "Unknown" becomes a verdict instead of a
+// not-yet; `_seamAbsent` keeps later renders from spinning through the cycle
+// again, and a seam that finally appears clears both.
+var SEAM_RETRY_MS = 350;
+var SEAM_RETRY_MAX = 8;
+var _seamRetries = 0;
+var _seamAbsent = false;
+var _seamRetryTimer = null;
+
+function _scheduleSeamRetry(canvasEl, state) {
+  if (_seamRetryTimer) { try { clearTimeout(_seamRetryTimer); } catch (_) {} }
+  _seamRetryTimer = setTimeout(function () {
+    _seamRetryTimer = null;
+    if (typeof tdRenderOfflineReadiness === 'function') tdRenderOfflineReadiness(canvasEl, state);
+  }, SEAM_RETRY_MS);
+}
 
 function _paintVerdict(card, forecastRead, mapState) {
   var v = verdict({ forecast: { state: forecastRead.state }, map: { state: mapState } });
@@ -439,12 +563,10 @@ globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
   if (btn && btn.getAttribute('data-wired') === null) {
     btn.setAttribute('data-wired', '');
     btn.addEventListener('click', function () {
-      _lastMapState = null;
-      _lastBboxKey = '';
       if (typeof tdRefreshCacheReadiness === 'function') {
         try { tdCacheReadinessReset(); } catch (_) { /* latch is best-effort */ }
       }
-      tdRenderOfflineReadiness(canvasEl, typeof tdGetState === 'function' ? tdGetState() : null);
+      tdRefreshOfflineReadiness(canvasEl);
     });
   }
   if (canvasEl._tdOfflineUnwire) return;

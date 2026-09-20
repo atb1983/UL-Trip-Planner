@@ -795,6 +795,25 @@ async function runTests() {
       'the empty card (no location set) draws nothing on expand');
   });
 
+  await tester.group('the header carries no divider on this card (user request)', (t) => {
+    // "mini version, remove the header's horizontal line": the card is one
+    // continuous surface — title row, then the live preview — so the global
+    // .w-h border reads as a stray rule across it. The override is SCOPED to
+    // this widget and to the expanded state, because the mini state already
+    // drops the divider and owns that fixed-height card's zero margins
+    // (Styles.html) — an unscoped rule here would re-add space to a clipped box.
+    const rules = mjsSrc.match(/[^'\n]*\.w-h\{border-bottom:none[^}]*\}/g) || [];
+    t.assert(rules.length === 1
+      && /:not\(\[data-widget-state="mini"\]\)/.test(rules[0])
+      && /\.widget\.dashboard-map-widget/.test(rules[0]),
+      'the ONLY divider override carries the widget + expanded-state guard (got '
+        + JSON.stringify(rules) + ')');
+    const stylesSrc = fs.readFileSync(
+      path.join(WIDGET_DIR, '..', '..', 'styles', 'Styles.html'), 'utf8');
+    t.assert(/\.widget\[data-widget-state="mini"\] \.w-h \{[^}]*border-bottom: none;/m.test(stylesSrc),
+      'the global mini rule the override defers to is still in place');
+  });
+
   return tester.report();
 }
 

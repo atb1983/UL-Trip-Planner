@@ -2458,8 +2458,8 @@ previews drew that line with its two ends only: the inspector **Trip Route** ful
 pinned every stop. So the same trip marked its stops on two surfaces and not on the other two.
 
 **`RouteUiHelpers.routeStopPositions(route, stops)` is now the one answer** to "where does this stop sit on that line?"
-(`stops` defaults to `route.waypoints`). It returns `[{ wp, index, lat, lon, role, snapped, name }]` in the caller's own
-order, resolving each located stop in this order:
+(`stops` defaults to `route.waypoints`). It returns `[{ wp, index, lat, lon, role, snapped, name, geoIndex }]` in the
+caller's own order, resolving each located stop in this order:
 
 1. **the router's own `properties.way_points`** — one geometry index per waypoint the router was sent, in request order
    — when its length lines up one-for-one with the located stops. A **partial match is refused** rather than guessed:
@@ -2480,11 +2480,13 @@ Positions are resolved by the CALLER, deliberately: the seam draws, it does not 
 what keeps the panel and the card from drifting apart. The chip's styling is a single rule in the shell-wide
 `MapPanel.css` (it is not owned by either consumer), and a Leaflet without a layer group loses the pins, never the map.
 
+`geoIndex` is the **geometry vertex the position was resolved to** — the ordinal a surface that places marks *by vertex*
+needs — and it is `-1` whenever the position did not come from the line (no geometry, or a stop that could not be
+projected), never a fabricated index. The elevation profile consumes it (addendum 2026-09-20 below).
+
 **The Map panel is deliberately not a consumer of the snapped positions.** Its pins are the **editable** waypoints
 (`_renderWaypointMarkers`) and sit on the user's own coordinates — a marker you can drag and delete must not move
-itself onto a road; it lists the same stops and marks them on the same line. The elevation profile's stop marks use the
-same resolution order in its own `stopsAlongRoute` because it needs a chart fraction (plus a branch for profiles built
-from waypoint elevations), and its doc records that.
+itself onto a road; it lists the same stops and marks them on the same line.
 
 **Measured in the built app** (`.freebuff/trf-full-panel.cjs`, headless Chromium against the served bundle, **22/22**):
 with `way_points: [0, 1, 3]` the middle stop's pin lands exactly on geometry vertex `v1` instead of the coordinate that
@@ -2551,3 +2553,56 @@ second click starts no second warm, and the outcome is announced.
 
 **Left alone on purpose.** `globalDismissToast` / `globalUpdateToast` (both in `src/utils/GlobalCore.html`) now have no
 callers in the app but are still exported; retiring them is its own change, not a side effect of this one.
+
+## Addendum (2026-09-20) — the chart marks the vertex the map pins, because it reads the map's answer
+
+**Two implementations of one rule, and the 2026-09-18 addendum is where it went wrong.** That addendum described
+`ElevationProfile.stopsAlongRoute` resolving a stop itself — `way_points`, then nearest-vertex projection, then the
+waypoint-elevation fallback — and called it "the SAME rule `MapPanel._routeStopPoints` uses". It was the same
+*sequence*, written twice. Then the line-pinning work (2026-09-19) moved the rule to
+`RouteUiHelpers.routeStopPositions` and left the profile on its own copy, so the chart and the map could still drift:
+the profile had no access to the vertex a pin actually lands on, and nothing in the test suite compared the two. This
+addendum supersedes the three-step list above — the resolution order now lives in ONE function, documented there.
+
+**What the profile needs is an ordinal, so the resolver now reports one.** `routeStopPositions` returns `geoIndex`:
+the geometry vertex the position was resolved to, `-1` when it did not come from the line. That is the one value only
+the resolver can produce (a router-supplied index and a projected vertex are indistinguishable once you have
+coordinates), and a surface that places marks *by vertex* — the chart — cannot answer it privately without re-deriving
+the whole order, which is how two copies happened in the first place.
+
+**The chart converts, it does not decide.** `stopsAlongRoute(route, pts, totalKm)` now asks
+`RU.routeStopPositions(route, wps)` and turns each answer into a chart fraction. The conversion has exactly one
+decision left in it, and it is about the profile's OWN key space rather than about the route:
+
+- a profile built from **geometry z-values** is keyed by coordinate index (`extractPoints` stamps `dist` with it), so
+  only `geoIndex` may key a mark — a stop the resolver could not place is **dropped**, because its waypoint ordinal
+  names a different sample entirely;
+- a profile built from **waypoint elevations** (an imported GPX/KML track) is keyed by waypoint index, so the stop's own
+  `index` keys the mark and a `geoIndex` is ignored rather than approximated.
+
+Which space applies is decided by the same condition `extractPoints` branches on, kept beside it (`_profileFromGeometry`)
+so extraction and placement cannot pick different ones. With the shared resolver **not loaded** the function returns no
+marks at all — a chart that invents its own projection is worse than a chart with no stop pins. A stop whose sample is
+missing in either space is dropped, never guessed, and a route with no distance still reports `km: null`.
+
+**The harness trap this exposed, worth recording.** `ElevationProfileWidget.tests.js` and
+`ElevationProfileFullWidget.tests.js` load the real `js/elevation-profile.mjs` into a vm sandbox — and their sandbox has
+no `RouteUiHelpers`, so the stop group went from passing to **6 failures** ("one mark per stop (got 0)") the moment the
+profile delegated. That is the same class of silent degradation AGENTS.md §8 records for the `EffortGrade` bridge: the
+assertions were failing, but a stub would have made them pass against something the app never runs. Both loaders now
+install the real `js/route-ui-helpers.mjs` into the same sandbox first (as `js/elevation-profile.tests.js` already did),
+so the suites measure the shipped rule.
+
+**Verified.** `js/elevation-profile.tests.js` **127/0** and `js/route-ui-helpers.tests.js` **254/0**. The profile suite
+carries the agreement group: for every located stop, the sample the chart marks is the vertex index the shared resolver
+returns *and* the coordinate under it is the pin's own, and a partial `way_points` list (refused by the resolver) still
+lands both surfaces on the same projected vertex. `route-ui-helpers.tests.js` pins `geoIndex` on all three paths
+(router index, projection, no-geometry `-1`) and that a partial list is refused. `TripRouteFullWidget` **85/0**,
+`TripMapPreviewCard` **147/0** and the Map panel suite are unaffected — nothing else consumes `geoIndex`.
+
+**The baseline this suite already carried, stated plainly.** The two widget suites keep **6 pre-existing failures**
+(`ElevationProfileWidget` 62/2, `ElevationProfileFullWidget` 36/4), all in groups asserting the retired SVG peak/trough
+text labels — `50m` as one token and a `▼` marker — while a later group in the SAME file asserts those labels were
+deliberately removed ("peak/trough labels removed from SVG (preserveAspectRatio=none stretches text)"). They contradict
+each other, they are not related to stop placement, and they predate this change; the stale assertions are left for
+their own change rather than "fixed" here.

@@ -171,6 +171,98 @@ globalThis.tdResolveForecastLocation = function tdResolveForecastLocation(state)
   return state.origin;
 };
 
+/** Does this resolved forecast payload carry real coordinates? */
+function _tdPayloadHasCoords(p) {
+  return !!p && typeof p === 'object'
+    && typeof p.lat === 'number' && typeof p.lon === 'number'
+    && isFinite(p.lat) && isFinite(p.lon);
+}
+
+/**
+ * Forward-geocode ONE place name to { lat, lon, name } — or null.
+ *
+ * The shared LocationCoordinator when it is loaded (it owns the geocode RPC +
+ * its own shape check), else the same `geocode` RPC directly, which is the
+ * documented fallback ActiveTripView's stop resolver uses. A failed or absent
+ * geocode (offline, service down, unknown name) is null, never a guess.
+ */
+function _tdForwardGeocode(name) {
+  try {
+    var n = String(name == null ? '' : name).trim();
+    if (!n) return Promise.resolve(null);
+    var resolveFn = null;
+    if (typeof window !== 'undefined' && window.LocationCoordinator
+        && typeof window.LocationCoordinator.resolve === 'function') {
+      resolveFn = window.LocationCoordinator.resolve.bind(window.LocationCoordinator);
+    } else if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
+      resolveFn = function (q) {
+        return window.API.rpc('geocode', q).then(function (res) {
+          return (res && typeof res.lat === 'number' && typeof res.lon === 'number')
+            ? { lat: res.lat, lon: res.lon, name: res.name || q } : null;
+        });
+      };
+    }
+    if (!resolveFn) return Promise.resolve(null);
+    return Promise.resolve(resolveFn(n)).then(function (res) {
+      if (!res || typeof res.lat !== 'number' || typeof res.lon !== 'number'
+          || !isFinite(res.lat) || !isFinite(res.lon)) return null;
+      return { lat: res.lat, lon: res.lon, name: res.name || n };
+    }).catch(function () { return null; });
+  } catch (_) { return Promise.resolve(null); }
+}
+
+/**
+ * The ARGS a weather RPC may be called with — coordinates, or nothing.
+ *
+ * The weather methods take an OBJECT ({ lat, lon, name }); a bare place NAME
+ * used to travel straight into them, where the server's schema rejected it
+ * (HTTP 400 "expected object, received string") and the card silently kept its
+ * placeholder values. User rule: "for getting the weather it is more reliable
+ * if we send the coordinates". So a name-only location is forward-geocoded
+ * ONCE, and the answer is written back onto the trip state's origin:
+ *
+ *   · the fetch, every AppCache / readForecast key and every later resolution
+ *     then describe the SAME place (they all key on this same payload), so the
+ *     device copy is found again after a reload;
+ *   · the next fetch needs no geocode.
+ *
+ * A LIBRARY / calculated route is deliberately NOT invalidated: this is
+ * enrichment of a start point that had no coordinates, not a user edit to the
+ * trip chain (tdSetField would drop a calculated route that still describes
+ * the trip).
+ *
+ * The answer may be SYNCHRONOUS or a promise, and the caller must handle both:
+ * a location whose coordinates are already known (the common case — a picker
+ * result, a home match, a coordinate string) resolves in the SAME TICK, so the
+ * fetch this feeds still starts synchronously and the fetch bookkeeping
+ * (throttle keys, the in-flight flag) lands where it always did. Only a
+ * name-only location — the one case that needs a geocode — is deferred, which
+ * is exactly the case that previously had to be deferred to work at all.
+ *
+ * @returns {{lat:number, lon:number, name:string}|Promise<{lat:number,
+ *   lon:number, name:string}|null>|null} null when no coordinates can be
+ *   established and no name can be geocoded — the caller must then make NO
+ *   call, so a nameless place can never produce an invented forecast.
+ */
+globalThis.tdResolveForecastPayloadArgs = function tdResolveForecastPayloadArgs(state) {
+  var payload = tdResolveForecastLocation(state);
+  if (_tdPayloadHasCoords(payload)) return payload;
+  var name = (typeof payload === 'string')
+    ? payload
+    : (payload && typeof payload.name === 'string' ? payload.name : '');
+  name = String(name == null ? '' : name).trim();
+  if (!name) return null;
+  return _tdForwardGeocode(name).then(function (coords) {
+    if (!coords) return null;
+    if (state) {
+      state.originLat = coords.lat;
+      state.originLon = coords.lon;
+      if (coords.name && !state.originName) state.originName = coords.name;
+    }
+    return { lat: coords.lat, lon: coords.lon, name: coords.name || name };
+  });
+};
+
 globalThis.tdOpenLocationPicker = function tdOpenLocationPicker(canvasEl, field) {
   if (!canvasEl) return;
   var target = field || 'origin';
@@ -743,11 +835,28 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
         chip.textContent = opt.label;
         chip.addEventListener('click', function () {
           var st = tdGetState();
-          // Preview-only selection: mark the new forecast location; the
-          // card flips to the "No forecast yet" state until the user hits
-          // Refresh (no auto-fetch on chip tap — deliberate).
           st.envForecastLoc = opt.key;
-          tdRefreshEnvironmentPreview(null, st);
+          // The tap IS the request (user report: "when switching between
+          // forecast locations, there is a brief moment where it says 'Hit
+          // Refresh to fetch conditions for Waypoint 2' … we just need to show
+          // a loading indicator"). A chip tap fetches the place it selects,
+          // through the same throttled path the Where edit uses, and the order
+          // below is what keeps the swap from flashing the guidance: the fetch
+          // paints the device copy of that place when there is one (no empty
+          // frame, no waiting), and otherwise states that the fetch is
+          // running. The canvas arg is unused by that seam — it resolves the
+          // inspector root itself, the same way mount/flash call it.
+          if (typeof tdRefreshForecastForLocation === 'function') {
+            tdRefreshForecastForLocation(null, st);
+          }
+          // Then paint the selection itself, so the paths that fetch nothing
+          // (demo forecast source, no start point, no RPC bridge) still move
+          // the chips, the status line and the strip to the new place. The card
+          // is passed EXPLICITLY: this chip belongs to it, and the same id is
+          // mounted by more than one host (the designer and the Briefing's
+          // ConditionsPreview), so a document-root lookup can paint the other
+          // instance.
+          tdRefreshEnvironmentPreview(null, st, card);
         });
         chips.appendChild(chip);
       })(ordered[ci]);
@@ -755,14 +864,39 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
   }
 };
 
+/**
+ * The one key both weather seams agree on for "the place being previewed".
+ *
+ * The debounce below and the immediate fetch above must name the same place the
+ * same way, or "this place was just asked for" cannot be decided.
+ */
+globalThis._tdForecastLocKey = function _tdForecastLocKey(state) {
+  var locPayload = (typeof tdResolveForecastLocation === 'function')
+    ? tdResolveForecastLocation(state) : null;
+  if (!locPayload) return '';
+  return (typeof locPayload === 'string')
+    ? String(locPayload).trim().toLowerCase()
+    : (locPayload.lat + ',' + locPayload.lon).toLowerCase();
+};
+
 globalThis.tdScheduleForecastForLocation = function tdScheduleForecastForLocation(canvasEl, state) {
   if (!state || !state.origin) return;
   if (state.forecastSource !== 'live') return;
-  var locPayload = tdResolveForecastLocation(state);
-  if (!locPayload) return;
-  var key = (typeof locPayload === 'string')
-    ? String(locPayload).trim().toLowerCase()
-    : (locPayload.lat + ',' + locPayload.lon).toLowerCase();
+  var key = _tdForecastLocKey(state);
+  if (!key) return;
+  // A place that was JUST fetched does not need the debounce's second ask. The
+  // debounce exists to wait for a TYPED location to settle; a chip tap fires the
+  // fetch itself and then repaints the card, whose render lands here — so every
+  // tap put two weather RPCs on the wire, and the strip fell back to the "hit
+  // Refresh" guidance in the gap between them (the very flicker the tap was
+  // meant to end: measured in the served app as loading → guidance → loading →
+  // guidance per swap). The immediate fetch records itself below, so the
+  // scheduled duplicate is skipped for the same place within the stability
+  // window; a genuinely NEW place still schedules as before.
+  if (key === globalThis._tdForecastJustFetchedKey
+      && (Date.now() - (globalThis._tdForecastJustFetchedAt || 0)) < FORECAST_LOCATION_STABILITY_MS) {
+    return;
+  }
   if (key !== _tdForecastPendingKey) {
     globalThis._tdForecastPendingKey = key;
     if (_tdForecastStableTimer) clearTimeout(_tdForecastStableTimer);
@@ -784,6 +918,22 @@ globalThis.tdRefreshForecastForLocation = function tdRefreshForecastForLocation(
   // 5h throttle + the cachedRpc/AppCache TTL so it always hits the API.
   // The auto-fetch (location settle / cold-mount re-entry) passes nothing
   // and stays throttled.
+  //
+  // Asking NOW supersedes the debounce (see the scheduler). Two halves, because
+  // the two orderings both happen:
+  //   • a timer already armed is dropped — every caller of this seam passes the
+  //     CURRENT place, which is exactly what a fired timer would fetch again, so
+  //     an armed ask is satisfied by this one (a tap during a typed location's
+  //     settle window used to leave that timer to fire for the tapped place);
+  //   • the place and moment are recorded, so the card repaint that follows this
+  //     call (which schedules) cannot arm a second fetch for it.
+  globalThis._tdForecastJustFetchedKey = _tdForecastLocKey(state);
+  globalThis._tdForecastJustFetchedAt = Date.now();
+  if (_tdForecastStableTimer) {
+    clearTimeout(_tdForecastStableTimer);
+    globalThis._tdForecastStableTimer = null;
+  }
+  globalThis._tdForecastPendingKey = null;
   tdFetchRealForecast(inspRoot, state, forceRefresh);
 };
 

@@ -2511,8 +2511,16 @@ function globalMountDashboardView(canvasEl, props) {
           : ((typeof window.tdIntensityFor === 'function') ? window.tdIntensityFor(atDraft || {}) : '');
         window.atHydrateHeroStat(heroRoot, 'intensity', intensityVal
           ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
-        window.atHydrateHeroStat(heroRoot, 'distance', atDraft && typeof atDraft.distance === 'number' && atDraft.distance > 0
-          ? String(atDraft.distance) + ' km' : '');
+        // Same label as the Active Trip hero's chip — the shared seam rounds
+        // the stored precision off (a computed route printed
+        // "209.32070000000002 km") and applies the user's distance unit. The
+        // inline fallback keeps the badge honest if the AT module loaded
+        // without the helper.
+        const _distLabel = (typeof window.atHeroDistanceLabel === 'function')
+          ? window.atHeroDistanceLabel(atDraft && atDraft.distance)
+          : ((atDraft && typeof atDraft.distance === 'number' && atDraft.distance > 0)
+              ? String(Math.round(atDraft.distance)) + ' km' : '');
+        window.atHydrateHeroStat(heroRoot, 'distance', _distLabel);
         window.atHydrateHeroStat(heroRoot, 'elevation', '');
       }
       if (typeof window.atHydrateHeroBpw === 'function') window.atHydrateHeroBpw(heroRoot);

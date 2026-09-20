@@ -198,6 +198,17 @@ globalThis.tdApplyStartISO = function tdApplyStartISO(canvasEl, iso) {
     state.startDate = iso;
     state.startSource = '';
   }
+  // An OVERNIGHT plan's stored length IS its window: the fractional distance to
+  // the NEXT day's sunrise (tdOvernightDays), because every length-driven
+  // surface (hero countdown, envelope, gear advice) reads a number. Moving the
+  // start moves that sunrise, so the fraction has to be re-measured with it —
+  // the pill and the Conditions card read the sunrise RULE and stayed right,
+  // while the countdown went on measuring the old start's morning (measured in
+  // the served app: a start moved 06:00 → 08:00 kept 1.09d, ~2h too long).
+  if (state.durationSource === 'overnight'
+      && typeof tdOvernightDays === 'function' && typeof tdSetDuration === 'function') {
+    tdSetDuration(canvasEl, tdOvernightDays(state), 'overnight');
+  }
   tdCloseInlineRangePicker(canvasEl);
   tdHideRecommendedTip(canvasEl);
   tdRefreshWhenSummary(canvasEl);
@@ -210,6 +221,13 @@ globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
   var pad = function (n) { return String(n).padStart(2, '0'); };
   var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
   var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  // The compare dialog's "Now" row states the DAY, through the SAME formatter
+  // that renders the "Your start" row above it (user request: "we need to
+  // mention TODAY in both"). Comparing "Today 06:54" against a bare "06:59"
+  // left the reader to infer that the second row is today too — and past
+  // midnight it would silently be a different day. `timeStr` stays the bare
+  // clock: it is what gets stored as startTime and named in the toast.
+  var nowDisplay = (typeof tdFormatDateSmart === 'function') ? tdFormatDateSmart(nowIso) : timeStr;
 
   var applyNow = function () {
     // Update the canonical state store FIRST (the legacy tdSetState seam
@@ -258,7 +276,7 @@ globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
       title: tdResolveBadgeText('designer.env.confirmFixNowTitle', 'Start trip now?'),
       rows: [
         { label: tdResolveBadgeText('designer.env.compareYourStart', 'Your start'), value: curStart },
-        { label: tdResolveBadgeText('designer.env.compareNow', 'Now'), value: timeStr, rec: true }
+        { label: tdResolveBadgeText('designer.env.compareNow', 'Now'), value: nowDisplay, rec: true }
       ],
       tip: tdResolveBadgeText('designer.env.fixNowTip', 'Your planned start is in the past — starting now keeps the countdown and conditions accurate.'),
       confirmLabel: tdResolveBadgeText('designer.env.confirmApplyNow', 'Start now'),

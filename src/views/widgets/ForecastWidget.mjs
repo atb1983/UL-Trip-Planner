@@ -1767,7 +1767,16 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
                 window.dispatchEvent(new window.CustomEvent('td:weather-updated'));
               }
             } catch (_) { /* best-effort propagation */ }
-            mountForecastWidget(slotEl, { forceRefresh: true });
+            // NORMAL cache semantics, NOT forceRefresh (user report: "changing
+            // this … doesn't load the cached forecast previously (supposedly
+            // cached)"). A forced remount bypasses the AppCache TTL and the
+            // device copy with it, so the place we already hold data for came
+            // back as placeholders — while the TTL is exactly what makes an
+            // already-fetched place instant. The place's coordinates are part
+            // of the cache key, so a warm entry can only ever be THIS place's
+            // forecast, and a stale/absent one still fetches; the widget's own
+            // ↻ Refresh remains the way to demand a fresh call.
+            mountForecastWidget(slotEl);
             return;
           }
           var opt = locSelect.options[locSelect.selectedIndex];

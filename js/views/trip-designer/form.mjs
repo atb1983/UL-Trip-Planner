@@ -1,7 +1,16 @@
 /* form.mjs — TripDesigner helper functions (decomposed from monolith).
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
+ *
+ * i18n: the smart date formatter's day words ("Today 06:54") resolve through
+ * the shared runtime resolver in js/i18n-bridge.mjs, which reads the app's
+ * persisted locale. NOT `window.__tripDesignerLocale`: that is written only
+ * while the designer is mounted, and the formatter also runs from surfaces
+ * outside it (the Trip Dialer's "start now?" compare dialog), where the
+ * Spanish branch would be unreachable.
  */
+import { resolveText } from '../../i18n-bridge.mjs';
+
 globalThis.tdHasFormContent = function tdHasFormContent(state) {
   if (!state) return false;
   // The mount auto-prefills origin from the home location (coords or a
@@ -218,6 +227,17 @@ globalThis.tdFormatDate = function tdFormatDate(iso) {
   } catch (_) { return iso; }
 };
 
+/** One localized day word for the date formatter above. `typeof` guarded so a
+ *  harness that runs this file without the i18n bridge still answers the
+ *  English literal instead of throwing into the caller's catch (which would
+ *  print the long date where "Today 06:54" belongs). */
+function tdDayWord(key, fallback) {
+  try {
+    if (typeof resolveText === 'function') return resolveText(key, fallback);
+  } catch (_) { /* fall through to the English literal */ }
+  return fallback;
+}
+
 globalThis.tdFormatDateSmart = function tdFormatDateSmart(iso) {
   try {
     var d = new Date(iso);
@@ -227,8 +247,12 @@ globalThis.tdFormatDateSmart = function tdFormatDateSmart(iso) {
     var dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     var diffDays = Math.round((dStart - dayStart) / 86400000);
     var time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    if (diffDays === 0) return 'Today ' + time;
-    if (diffDays === 1) return 'Tomorrow ' + time;
+    // The day word leads the time, in one locale-aware vocabulary: every
+    // surface that states when something happens (the When pill, the compare
+    // dialog's rows, the recommended-start chip) reads the same two words, so
+    // two rows can never disagree about which day they name.
+    if (diffDays === 0) return tdDayWord('designer.date.today', 'Today') + ' ' + time;
+    if (diffDays === 1) return tdDayWord('designer.date.tomorrow', 'Tomorrow') + ' ' + time;
     if (diffDays > 1 && diffDays <= 6) {
       var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
       return wd + ' ' + time;

@@ -193,6 +193,12 @@ function buildMockSlot() {
       if (selector === '[data-fcf-refresh]' && this._innerHTML.includes('data-fcf-refresh')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
+      // Location select (the canonical Home / Destination switcher): the widget
+      // wires its change handler at mount, so the mock has to resolve it for a
+      // swap to be testable at all.
+      if (selector === '#fc-loc-select' && this._innerHTML.includes('id="fc-loc-select"')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
       // Mode-toggle views + hazard banner (compact Today/5-Day switcher):
       // nodes get a fresh classList, so wiring may toggle .active/.hidden.
       if ((selector === '#fc-today-view' || selector === '#fc-5day-view') &&
@@ -1626,6 +1632,51 @@ async function runTests() {
     t.assert(lastArgs && lastArgs[3] === false &&
       !(lastArgs[4] && lastArgs[4].forceRefresh === true),
       'full widget: location-driven refetch is NOT forceRefresh (cache-first)');
+  });
+
+  await tester.group('location select: a waypoint swap reads the device copy first (never forceRefresh)', (t) => {
+    // User report: "changing this [the forecast widget's location select]
+    // doesn't load the cached forecast previously (supposedly cached)". A
+    // forced remount bypassed the AppCache TTL and the device copy with it, so
+    // the place we already hold data for came back as placeholders — the one
+    // path that must be cache-first (like the location store's own remount) was
+    // the select.
+    const context = buildSandbox({
+      keyAvailable: true,
+      // A home exists, otherwise the mount renders its "set a location" demo
+      // state and never reaches a fetch (the swap's cache semantics are what
+      // this group is about).
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    let calls = 0;
+    let lastArgs = null;
+    context.sandbox.window.cachedRpc = function () {
+      calls += 1;
+      lastArgs = Array.prototype.slice.call(arguments);
+      return Promise.resolve({ current: { temp: 21, condition: 'Clear' }, days: [LIVE_WEATHER.days[0]] });
+    };
+    context.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Madrid', originName: 'Madrid',
+      destination: 'Yosemite', destinationName: 'Yosemite',
+      envForecastLoc: 'origin',
+      startDate: new Date().toISOString().slice(0, 16), durationDays: 2,
+    }));
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    const select = slot.querySelector('#fc-loc-select');
+    t.assert(!!select, 'the location select is wired at mount');
+    const handler = select && (select._listeners.change || [])[0];
+    t.assert(typeof handler === 'function', '...and it has a change handler');
+    select.value = 'destination';
+    handler({ stopPropagation() {} });
+    t.assert(calls >= 1, 'the swap asks for the newly selected place');
+    t.assert(lastArgs && lastArgs[3] === false && !(lastArgs[4] && lastArgs[4].forceRefresh === true),
+      'the swap is cache-first — a warm device copy paints instead of placeholders');
+    t.assert(context.sandbox.window.localStorage.getItem('td_shell_designer_draft')
+      .indexOf('"envForecastLoc":"destination"') !== -1,
+      'the selection is written through to the trip draft');
+    return Promise.resolve().then(function () { return Promise.resolve(); });
   });
 
   await tester.group('heat hazard: a hot day raises red/yellow heat warnings (user request: 36° graded hot but no warning)', (t) => {

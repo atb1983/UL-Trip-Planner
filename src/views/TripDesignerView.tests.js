@@ -1589,6 +1589,32 @@ async function runTests() {
       path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'draft.mjs'), 'utf8');
     t.assert(!/tdSetDuration\(canvasEl, (st|draft)\.durationDays\)/.test(draftSrc),
       'no restore path calls tdSetDuration with a saved length and no source');
+
+    // (e) MOVING THE START re-measures the fraction too. An overnight plan's
+    //     stored length IS its window (the distance to the next sunrise), so a
+    //     start pick that leaves the number alone makes the hero countdown, the
+    //     envelope and the gear advice measure a morning the plan no longer has
+    //     — the pill and the range read the sunrise RULE and stayed right, so
+    //     the two figures drifted apart (measured in the served app: a start
+    //     moved 06:00 → 08:00 kept 1.09d).
+    st.startDate = FUTURE_START;
+    st.durationSource = 'overnight';
+    st.durationDays = sb.sandbox.tdOvernightDays(st);
+    const beforeLen = st.durationDays;
+    const later = new Date(FUTURE_START);
+    later.setDate(later.getDate() + 3);
+    const laterIso = later.getFullYear() + '-' + String(later.getMonth() + 1).padStart(2, '0')
+      + '-' + String(later.getDate()).padStart(2, '0') + 'T08:00';
+    sb.sandbox.tdApplyStartISO(sb.canvas, laterIso);
+    t.assert(st.durationSource === 'overnight',
+      'a start pick keeps the overnight shape (got "' + st.durationSource + '")');
+    t.assert(Math.abs(st.durationDays - sb.sandbox.tdOvernightDays(st)) < 0.001,
+      'a start pick re-measures the stored fraction (was ' + beforeLen
+        + ', now ' + st.durationDays + ')');
+    const endNow = sb.sandbox.tdTripEndDate(st);
+    t.assert(endNow && endNow.getDate() === later.getDate() + 1,
+      'and the plan still ends the morning after its own start (got '
+        + (endNow && endNow.toISOString()) + ')');
   });
 
   // Group 8 — Mount does NOT flip the shell mode (mode is flipped by
@@ -3874,6 +3900,92 @@ async function runTests() {
       'past-start fix: success toast shown with the new time');
   });
 
+  // Group — the compare dialog names the DAY in every row (user request:
+  // "we need to mention TODAY in both"). The "Your start" row already led
+  // with the smart day word while "Now" was a bare clock, so the two rows
+  // were not comparable — and past midnight the second row would have named
+  // a different day without saying so. Both render through tdFormatDateSmart
+  // now, whose day words resolve against the app's PERSISTED locale rather
+  // than `__tripDesignerLocale` (written only while the designer is mounted)
+  // because this dialog also runs from the Trip Dialer.
+  await tester.group('compare dialog: both rows name the same day', async (t) => {
+    const i18n = minimalI18nDict();
+    i18n['designer.date.today'] = { en: 'Today', es: 'Hoy' };
+    i18n['designer.date.tomorrow'] = { en: 'Tomorrow', es: 'Mañana' };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    let cfg = null;
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    // Install the shared confirm seam on the sandbox's `window` (the object the
+    // designer reads) so the compare config is captured instead of applied.
+    sb.win.tdShowTimeChangeConfirm = function (o) { cfg = o; };
+    const st = sb.sandbox.window.__tripDesignerState;
+    // The past-start guard only fires on a trip that otherwise has content
+    // (same fixture the Fix-button group uses), and the hero button is wired
+    // by the refresh that follows.
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = new Date(Date.now() - 3600000).toISOString();
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const heroFix = sb.canvas.querySelector('#td-hero-fix-past');
+    t.assert(heroFix !== null, 'day word: hero Fix button present');
+    t.assert(heroFix && (heroFix._clickHandlers.click || []).length > 0,
+      'day word: hero Fix button is wired to a click handler');
+    const openDialog = function () {
+      cfg = null;
+      // The button's own handler (the wiring the user actually taps).
+      (heroFix._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    };
+    const rowValues = function () {
+      return (cfg && Array.isArray(cfg.rows)) ? cfg.rows.map(function (r) { return String(r.value); }) : [];
+    };
+    openDialog();
+    t.assert(cfg !== null, 'day word: the shared confirm dialog was opened');
+    const rows = rowValues();
+    t.assert(rows.length === 2, 'day word: the dialog renders two rows (got ' + rows.length + ')');
+    t.assert(/^Today \d{2}:\d{2}$/.test(rows[0] || ''),
+      'day word: "Your start" leads with the day (got ' + rows[0] + ')');
+    t.assert(/^Today \d{2}:\d{2}$/.test(rows[1] || ''),
+      'day word: "Now" leads with the SAME day (got ' + rows[1] + ')');
+    // Both rows come from one clock, so they can only differ by the minutes
+    // the 5-minute nudge adds.
+    const mins = function (v) {
+      const m = String(v || '').match(/(\d{2}):(\d{2})$/);
+      return m ? (+m[1] * 60 + +m[2]) : NaN;
+    };
+    t.assert(rows[0].split(' ')[0] === rows[1].split(' ')[0],
+      'day word: both rows name the same day (' + rows[0] + ' vs ' + rows[1] + ')');
+    t.assert(mins(rows[1]) > mins(rows[0]),
+      'day word: "Now" is later than the stale start, not earlier (' + rows[0] + ' vs ' + rows[1] + ')');
+    // The renderer shows the same two values (one renderer, both rows).
+    const rendered = sb.sandbox.tdTimeCompareConfirmHtml(cfg);
+    t.assert(rendered.indexOf('>' + rows[0] + '<') !== -1 && rendered.indexOf('>' + rows[1] + '<') !== -1,
+      'day word: the rendered compare rows carry both day words');
+
+    // The persisted locale is the reader (the Trip Dialer path has no
+    // __tripDesignerLocale) — a Spanish page must not say "Today".
+    sb.win.localStorage.setItem('td_locale', 'es');
+    openDialog();
+    const esRows = rowValues();
+    t.assert(/^Hoy \d{2}:\d{2}$/.test(esRows[0] || '') && /^Hoy \d{2}:\d{2}$/.test(esRows[1] || ''),
+      'day word: a Spanish page says Hoy in both rows (got ' + esRows.join(' / ') + ')');
+
+    // Static: both dictionary surfaces ship the words in both locales.
+    t.assert(/designer\.date\.today/.test(htmlSrc) && /designer\.date\.tomorrow/.test(htmlSrc)
+      && /'Hoy'/.test(htmlSrc) && /'Mañana'/.test(htmlSrc),
+      'day word: the view dict ships designer.date.today/tomorrow in EN + ES');
+    const dictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert((dictSrc.match(/'designer\.date\.today': 'Today'/g) || []).length === 1
+      && (dictSrc.match(/'designer\.date\.today': 'Hoy'/g) || []).length === 1
+      && (dictSrc.match(/'designer\.date\.tomorrow': 'Tomorrow'/g) || []).length === 1
+      && (dictSrc.match(/'designer\.date\.tomorrow': 'Mañana'/g) || []).length === 1,
+      'day word: js/i18n-dict.mjs mirrors both keys in EN + ES');
+  });
+
   // Group 23b6 — Range picker past-start clamp (user request): the
   // 📐 Start & End timeline starts at today-midnight, so it can offer
   // earlier-today starts. tdApplyInlineRange clamps a past confirmed start
@@ -6039,13 +6151,22 @@ async function runTests() {
     const st = sb.sandbox.window.__tripDesignerState;
     st.startDate = '2026-08-07T12:00';
 
-    // Seed the advisory seam: high + med risks, one with a label that must
-    // be escaped when it hits innerHTML.
+    // Seed the advisory seam: high + med NON-weather risks (one with a label
+    // that must be escaped when it hits innerHTML) plus a weather row. With no
+    // weather payload for this trip the card may not claim a weather hazard —
+    // a failed fetch used to fill it with the seams' un-windowed rows (user
+    // report: "we do not need to show dummy hazards if current weather fails"),
+    // so the weather row below must NOT render while the two real ones do.
     sb.sandbox.window.InsightsWidgetAdvisories = {
       derive: function () {
         return [
+          { title: 'Loose scree <on the descent>', icon: '🪨', severity: 'high' },
+          { title: 'Tick season is active', icon: '🦟', severity: 'med' },
           { title: 'Thunderstorm <afternoon>', icon: '⛈️', severity: 'high' },
-          { title: 'Heat risk', icon: '🌡️', severity: 'med' },
+          // Out-of-window notes are informational, never risks — the flag alone
+          // excludes a row, whatever kind it is (a non-weather row here isolates
+          // the flag from the no-payload rule above).
+          { title: 'Later today: bee activity', icon: '🐝', severity: 'med', outsideTrip: true },
         ];
       },
     };
@@ -6060,11 +6181,15 @@ async function runTests() {
       'chips carry severity (high + med)');
     t.assert(html.indexOf('>HIGH<') !== -1 && html.indexOf('>MED<') !== -1,
       'severity tags read HIGH / MED');
-    t.assert(html.indexOf('⛈️') !== -1 && html.indexOf('🌡️') !== -1,
+    t.assert(html.indexOf('🪨') !== -1 && html.indexOf('🦟') !== -1,
       'risk icons render in the chips');
-    t.assert(html.indexOf('Thunderstorm &lt;afternoon&gt;') !== -1
-      && html.indexOf('Thunderstorm <afternoon>') === -1,
+    t.assert(html.indexOf('Loose scree &lt;on the descent&gt;') !== -1
+      && html.indexOf('Loose scree <on the descent>') === -1,
       'risk labels are escaped at the innerHTML boundary');
+    t.assert(html.indexOf('Thunderstorm') === -1 && html.indexOf('⛈️') === -1,
+      'no payload: a weather-derived seam row is NOT claimed as a risk');
+    t.assert(html.indexOf('Later today') === -1,
+      'an outsideTrip row is informational, never a risk chip');
     t.assert(html.indexOf('br-risk-item') === -1 && html.indexOf('br-risk-badge') === -1,
       'the old dense row markup is gone');
     // Card component + canonical collapsible toggle (user request: wrap the
@@ -6117,7 +6242,11 @@ async function runTests() {
           { title: 'Golden trail light window', icon: '🌅', severity: 'med', isOpportunity: true },
           { title: 'Prime aerobic window', icon: '🏃', severity: 'med', isTacticalShift: true },
           { title: 'Unlikely red opportunity', icon: '🚩', severity: 'high', isOpportunity: true },
-          { title: 'Heat risk', icon: '🌡️', severity: 'med' },
+          // A NON-weather hazard: the genuine row this group proves survives,
+          // while the positives above are excluded. A weather row would be
+          // dropped for a different reason (no payload), which is not what this
+          // group is about.
+          { title: 'Loose scree', icon: '🪨', severity: 'med' },
         ];
       },
     };
@@ -6132,7 +6261,7 @@ async function runTests() {
     const chips = (html.match(/<div class="td-risk-chip"[^>]*>[\s\S]*?<\/div>/g) || []);
     t.assert(chips.length === 1,
       'exactly one risk chip renders (got ' + chips.length + ': ' + chips.join(' || ') + ')');
-    t.assert(chips.length === 1 && chips[0].indexOf('Heat risk') !== -1
+    t.assert(chips.length === 1 && chips[0].indexOf('Loose scree') !== -1
       && chips[0].indexOf('data-sev="med"') !== -1,
       'the single chip is the genuine med hazard (got "' + (chips[0] || '') + '")');
     const allChips = chips.join(' ');
@@ -6415,9 +6544,15 @@ async function runTests() {
     c.sb.sandbox.window.__tdLastWeatherData = { temp: 39, _fetchedAt: Date.now() }; // no days
     c.sb.sandbox.tdRefreshEnvironmentPreview(c.sb.canvas, c.st);
     const htmlC = c.sb.canvas._innerHTML || '';
-    t.assert(htmlC.indexOf('Breezy 18 km/h') !== -1 && htmlC.indexOf('Tick season is active') !== -1
-      && htmlC.indexOf('Heatwave — up to 36°C') !== -1,
-      'no payload days: advisory seam rows still drive the card (legacy fallback)');
+    // Without a usable payload the card has no weather to stand behind, so NO
+    // weather row may render — neither the seam's out-of-window heat notes nor
+    // its advisory-tier wind note. The NON-weather rows still answer (user
+    // rule: "we do not need to show dummy hazards if current weather fails").
+    t.assert(htmlC.indexOf('Heatwave — up to 36°C') === -1 && htmlC.indexOf('Breezy') === -1
+      && htmlC.indexOf('Hot day') === -1,
+      'no payload days: no weather-derived risk row is claimed (got ' + htmlC + ')');
+    t.assert(htmlC.indexOf('Tick season is active') !== -1,
+      'no payload days: the non-weather advisory still renders');
   });
 
   // Group 15b3b2 — Quick Risks + Trip Score REACT to the trip range, and
@@ -7738,7 +7873,7 @@ async function runTests() {
   // Group 19 — Conditions Preview: when the trip start equals the user's
   // home location (by name or coords), the weather RPC receives the exact
   // home coordinates so the preview shows the correct weather.
-  await tester.group('Conditions Preview: home-location weather resolution', (t) => {
+  await tester.group('Conditions Preview: home-location weather resolution', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
@@ -7775,14 +7910,54 @@ async function runTests() {
     t.assert(resolved3 && typeof resolved3 === 'object' && resolved3.lat === 41.3874,
       'different city: uses the origin coords, not home');
 
-    // (d) Name-only, no coords, no home match — raw string passthrough.
+    // (d) Name-only, no coords, no home match — the RESOLVER still answers the
+    //     bare name (it resolves a location, it cannot geocode), and the
+    //     caller's payload-args seam is what refuses to send it to the weather
+    //     RPC: the method takes an object, and the server answered a string
+    //     with HTTP 400 (user report).
     delete st.originLat;
     delete st.originLon;
     delete st.originObj;
     st.origin = 'Some Trailhead';
     st.originName = 'Some Trailhead';
     t.assert(sb.sandbox.tdResolveForecastLocation(st) === 'Some Trailhead',
-      'name-only origin: raw string passthrough (provider geocodes)');
+      'name-only origin: the location resolver answers the bare name');
+
+    // (d1) The payload-args seam is what refuses to hand a bare name to the
+    //      weather RPC. With a geocoder loaded the name is resolved ONCE into
+    //      an object and the coordinates are written back onto the trip state,
+    //      so this fetch and every later cache key name the same place (user
+    //      rule: "it is more reliable if we send the coordinates").
+    sb.sandbox.window.LocationCoordinator = {
+      resolve: function () { return Promise.resolve({ lat: 40.1, lon: -3.2, name: 'Some Trailhead' }); },
+    };
+    const geocoded = await sb.sandbox.tdResolveForecastPayloadArgs(st);
+    t.assert(geocoded && geocoded.lat === 40.1 && geocoded.lon === -3.2,
+      'name-only origin: geocoded once into a coords payload (got ' + JSON.stringify(geocoded) + ')');
+    t.assert(st.originLat === 40.1 && st.originLon === -3.2,
+      'name-only origin: the geocoded coords are written back onto the trip state');
+
+    // (d2) With no geocoder at all the answer is null — NO call is made, and
+    //      nothing is invented from a name the server would reject.
+    delete st.originLat;
+    delete st.originLon;
+    delete sb.sandbox.window.LocationCoordinator;
+    delete sb.sandbox.window.API;
+    const bareNameArgs = sb.sandbox.tdResolveForecastPayloadArgs(st);
+    t.assert(bareNameArgs && typeof bareNameArgs.then === 'function',
+      'name-only origin: payload args are deferred only while a geocode is needed');
+    t.assert(await bareNameArgs === null,
+      'name-only origin with no geocoder: null → the caller makes no RPC call');
+
+    // (d3) Known coordinates answer SYNCHRONOUSLY, so the fetch starts in the
+    //      caller's own tick (the contract every fetch-before-assert path and
+    //      the throttle bookkeeping rely on).
+    st.originLat = 40.417;
+    st.originLon = -3.704;
+    const syncArgs = sb.sandbox.tdResolveForecastPayloadArgs(st);
+    t.assert(syncArgs && typeof syncArgs.then !== 'function' && typeof syncArgs.lat === 'number',
+      'known coords: payload args answer synchronously (no promise, got '
+        + (syncArgs && typeof syncArgs.then === 'function' ? 'a thenable' : typeof syncArgs) + ')');
 
     // (e) No home location set — origin coords still used as an object.
     sb.sandbox.window.globalLocationStore = {
@@ -9483,6 +9658,277 @@ async function runTests() {
     render();
     t.assert(freshText().indexOf('Madrid') !== -1,
       'no forecast + no choice: the status keeps naming the place (got "' + freshText() + '")');
+  });
+
+  // Group 23b7 — Switching forecast locations fetches, loads, and never
+  // flashes the guidance (user report: "when switching between forecast
+  // locations, there is a brief moment where it says 'Hit Refresh to fetch
+  // conditions for Waypoint 2.' I think we refresh automatically, which is
+  // fine but that case, we just need to show a loading indicator. also, if we
+  // already have the data (it is cached) we should see the forecast when
+  // swapping between days or locations without delay or flickering").
+  await tester.group('Conditions Preview: a location switch fetches, loads, and paints a cached place first', async (t) => {
+    const i18n = minimalI18nDict();
+    const DEST = { lat: 37.8651, lon: -119.5383 };
+
+    // ── Static contract ───────────────────────────────────────────
+    const locSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'location.mjs'), 'utf8');
+    const inspSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'inspector.mjs'), 'utf8');
+    const miscSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'misc-utils.mjs'), 'utf8');
+    const wxSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'weather.mjs'), 'utf8');
+    const chipClick = locSrc.slice(locSrc.indexOf("chip.addEventListener('click'"), locSrc.indexOf('chips.appendChild(chip)'));
+    t.assert(/tdRefreshForecastForLocation\(null, st\)/.test(chipClick),
+      'a chip tap STARTS the fetch for the place it selects (the tap is the request)');
+    t.assert(chipClick.indexOf('tdRefreshForecastForLocation') < chipClick.indexOf('tdRefreshEnvironmentPreview'),
+      'the fetch paints first — its cached prefill is what keeps the swap from flashing the guidance');
+    // ONE rule for "is a fetch travelling": the fetch's own bookkeeping, never
+    // a state someone has to remember to clear.
+    t.assert(/globalThis\.tdForecastIsLoading = function tdForecastIsLoading\(\) \{\n\s*return typeof window !== 'undefined' && window\.__tdForecastFetched === false;/
+      .test(miscSrc),
+      'the loading predicate reads the fetch\u2019s in-flight marker (=== false, never merely falsy)');
+    // ...and every settle path funnels through one place that leaves loading.
+    const settleSites = (miscSrc.match(/settleForecast\(\);/g) || []).length;
+    // Two direct writes are legitimate: the one inside settleForecast, and the
+    // throttle's "already fresh" return — which never entered loading, because
+    // it returns BEFORE the in-flight marker is reset.
+    const directWrites = (miscSrc.match(/window\.__tdForecastFetched = true;/g) || []).length;
+    t.assert(settleSites >= 4 && directWrites === 2,
+      'every settle path (success, failure, no bridge) goes through settleForecast (sites=' + settleSites
+        + ', direct marker writes=' + directWrites + ')');
+    t.assert(miscSrc.indexOf('window.__tdForecastFetched = true;') < miscSrc.indexOf('window.__tdForecastFetched = false;'),
+      'the one direct write is the throttle\u2019s early return, before loading can start');
+    t.assert(/var settleForecast = function \(\) \{[\s\S]{0,260}?tdRefreshEnvironmentPreview\(null, state, envCard\);/.test(miscSrc),
+      'leaving loading REPAINTS — a failed fetch used to skip the repaint entirely');
+    // The strip's loading variant is a class applied on EVERY repaint.
+    t.assert(/envEmpty\.classList\.add\('td-env-empty--loading'\)/.test(inspSrc)
+      && /envEmpty\.classList\.remove\('td-env-empty--loading'\)/.test(inspSrc),
+      'the strip toggles its loading class both ways (a stale class cannot outlive the fetch)');
+    t.assert(/var forecastLoading = noCoverageYet\n\s*&& \(typeof tdForecastIsLoading === 'function'\) && tdForecastIsLoading\(\);/.test(inspSrc),
+      'the loading state is gated on "no payload for this place" — a cached place never shows it');
+    // The prefill reads the SELECTED place, not just home.
+    t.assert(/globalThis\.tdPrefillForecastForLocation = function/.test(wxSrc)
+      && /tdResolveForecastLocation\(state\)/.test(wxSrc)
+      && /return tdPrefillForecastForLocation\(state\);/.test(wxSrc),
+      'one prefill seam serves every location (the home-only reader is its alias)');
+    t.assert(/tdPrefillForecastForLocation\(state\)/.test(miscSrc),
+      'the fetch prefills the place it is about to fetch');
+    // i18n: the loading copy exists in both dict surfaces, both locales.
+    for (const k of ['loading.title', 'loading.desc', 'loading.descNoLoc']) {
+      const key = 'designer.env.empty.' + k;
+      const re = new RegExp("'" + key.replace(/\./g, '\\.') + "': \\{ en: '[^']+', es: '[^']+' \\}");
+      t.assert(re.test(htmlSrc), 'i18n key has en+es: ' + key);
+      t.assert(inspSrc.indexOf(key) !== -1, 'key is actually used: ' + key);
+    }
+
+    // ── Behaviour ────────────────────────────────────────────────
+    const mount = (rpcImpl, appCacheGet) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      const calls = [];
+      sb.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
+      sb.sandbox.window.cachedRpc = function (method, args) {
+        calls.push({ method: method, args: args });
+        return rpcImpl(method, args);
+      };
+      if (appCacheGet) {
+        sb.sandbox.window.AppCache = { get: appCacheGet, peek: function () { return null; }, put: function () {} };
+      }
+      sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
+      sb.sandbox.window.globalLocationStore = { getHomeLocationFlat: function () { return null; } };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      const st = sb.sandbox.window.__tripDesignerState;
+      st.forecastSource = 'live';
+      st.origin = 'Madrid';
+      st.originName = 'Madrid';
+      st.originLat = 40.4168; st.originLon = -3.7038;
+      st.destination = 'Yosemite';
+      st.destinationName = 'Yosemite';
+      st.destinationLat = DEST.lat; st.destinationLon = DEST.lon;
+      st.envForecastLoc = 'origin';
+      const d = new Date();
+      d.setDate(d.getDate() + 3);
+      st.startDate = d.toISOString().slice(0, 16);
+      return { sb, st, calls };
+    };
+    const chipsOf = (sb) => {
+      const el = sb.canvas.querySelector('#td-env-loc-chips');
+      return (el && el._children) || [];
+    };
+    // The mock keeps every chip it ever appended (its innerHTML='' setter does
+    // not clear _children), so reset before each render like the real DOM.
+    const render = (sb, st) => {
+      const el = sb.canvas.querySelector('#td-env-loc-chips');
+      if (el) el._children = [];
+      sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    };
+    const chipClickFn = (sb, key) => {
+      const chip = chipsOf(sb).filter((c) => c._attrs && c._attrs['data-loc-key'] === key)[0];
+      t.assert(!!chip, 'the ' + key + ' chip is on the card');
+      return (chip && chip._clickHandlers && chip._clickHandlers.click && chip._clickHandlers.click[0]) || null;
+    };
+    const emptyOf = (sb) => sb.canvas.querySelector('#td-env-empty');
+    const textOf = (sb, bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.textContent : '';
+    };
+
+    // (a) Nothing on the device and a slow RPC: the tap must LOAD, not ask for
+    //     a Refresh the user already made by tapping.
+    let resolveA = null;
+    const A = mount(() => new Promise((res) => { resolveA = res; }));
+    render(A.sb, A.st);
+    // Precondition — this IS the flash the user reported: no fetch has started,
+    // so the strip still carries the guidance.
+    t.assert(emptyOf(A.sb).hidden === false && /Hit Refresh/.test(textOf(A.sb, 'env-empty-desc')),
+      'precondition: before the tap the strip asks for a Refresh (got "' + textOf(A.sb, 'env-empty-desc') + '")');
+    chipClickFn(A.sb, 'destination')();
+    t.assert(A.calls.length === 1 && A.calls[0].method === 'getCurrentWeather',
+      'the tap fetches the place it selects (got ' + JSON.stringify(A.calls.map((c) => c.method)) + ')');
+    t.assert(A.calls[0].args && A.calls[0].args.lat === DEST.lat && A.calls[0].args.lon === DEST.lon,
+      'and asks for THAT place (got ' + JSON.stringify(A.calls[0].args) + ')');
+    t.assert(A.st.envForecastLoc === 'destination', 'the selection moved to the tapped chip');
+    let emptyA = emptyOf(A.sb);
+    t.assert(emptyA.hidden === false && emptyA.classList.contains('td-env-empty--loading'),
+      'while it travels the strip shows the loading variant (hidden=' + emptyA.hidden
+        + ' loading=' + emptyA.classList.contains('td-env-empty--loading') + ')');
+    t.assert(textOf(A.sb, 'env-empty-title') === 'Fetching conditions…',
+      'the loading strip states what is happening (got "' + textOf(A.sb, 'env-empty-title') + '")');
+    t.assert(/Yosemite/.test(textOf(A.sb, 'env-empty-desc')) && !/Hit Refresh/.test(textOf(A.sb, 'env-empty-desc')),
+      'and names the place without ever asking for a Refresh (got "' + textOf(A.sb, 'env-empty-desc') + '")');
+    t.assert(A.sb.sandbox.tdForecastIsLoading() === true,
+      'the loading state IS the fetch\u2019s in-flight marker (one rule, not a parallel flag)');
+
+    // Settle it. The next paint of THIS card is the test's (the fetch repaints
+    // through the inspector root, which the sandbox does not mount — the real
+    // app's document-level lookup is pinned statically above), so the marker is
+    // what must already be false: the repaint rule cannot then show loading.
+    resolveA({ temp: 19, wind: 6 });
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(A.sb.sandbox.tdForecastIsLoading() === false, 'the fetch settles');
+    render(A.sb, A.st);
+    emptyA = emptyOf(A.sb);
+    t.assert(!emptyA.classList.contains('td-env-empty--loading'),
+      'and the loading variant is gone — it cannot outlive the fetch that set it');
+    t.assert(A.st.envForecastLoc === 'destination' && A.sb.sandbox.window.__tdForecastOrigin === DEST.lat + ',' + DEST.lon,
+      'the settled fetch booked the place the chip selected (got ' + A.sb.sandbox.window.__tdForecastOrigin + ')');
+
+    // (b) A FAILED fetch is the case that used to skip the repaint: it must
+    //     leave the loading state too, and fall back to the honest guidance.
+    const F = mount(() => Promise.reject(new Error('offline')));
+    render(F.sb, F.st);
+    chipClickFn(F.sb, 'destination')();
+    t.assert(F.sb.sandbox.tdForecastIsLoading() === true, 'precondition: a failing fetch loads first');
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(F.sb.sandbox.tdForecastIsLoading() === false, 'a failed fetch stops loading');
+    render(F.sb, F.st);
+    const emptyF = emptyOf(F.sb);
+    t.assert(!emptyF.classList.contains('td-env-empty--loading')
+      && emptyF.hidden === false && /Hit Refresh/.test(textOf(F.sb, 'env-empty-desc')),
+      'and the strip returns to the honest Refresh guidance (loading='
+        + emptyF.classList.contains('td-env-empty--loading') + ' / "' + textOf(F.sb, 'env-empty-desc') + '")');
+
+    // (c) The place is ALREADY on the device: the swap paints it in the same
+    //     tick, with no strip and no waiting (the flicker half of the report).
+    const cachedDest = { temp: 12, wind: 4, location: 'Yosemite' };
+    const P = mount(() => new Promise(() => {}), function (method, args) {
+      if (method === 'getCurrentWeather' && args && args.lat === DEST.lat) return cachedDest;
+      return null;
+    });
+    render(P.sb, P.st);
+    chipClickFn(P.sb, 'destination')();
+    const emptyC = emptyOf(P.sb);
+    t.assert(emptyC.hidden === true && !emptyC.classList.contains('td-env-empty--loading'),
+      'a cached place never shows the strip at all (hidden=' + emptyC.hidden
+        + ' loading=' + emptyC.classList.contains('td-env-empty--loading') + ')');
+    t.assert(/12/.test(textOf(P.sb, 'env-temp-now')),
+      'the device copy is on the card in the same tick (got "' + textOf(P.sb, 'env-temp-now') + '")');
+
+    // (d) The prefill seam itself reads the SELECTED place — the generalization
+    //     that makes (c) possible (it used to answer only for the home start).
+    P.st.envForecastLoc = 'destination';
+    const destPrefill = P.sb.sandbox.tdPrefillForecastForLocation(P.st);
+    t.assert(destPrefill && destPrefill.temp === 12,
+      'the destination\u2019s cached payload is readable (got ' + JSON.stringify(destPrefill) + ')');
+    t.assert(P.sb.sandbox.tdPrefillHomeWeather(P.st) === destPrefill,
+      'the home-named seam is the same reader, not a second one');
+    P.sb.sandbox.window.AppCache = { get: function () { return null; }, peek: function () { return null; }, put: function () {} };
+    t.assert(P.sb.sandbox.tdPrefillForecastForLocation(P.st) === null,
+      'a cold device reads null — the fetch (and its loading state) handles that case');
+
+    // (e) The provider's own cache can answer for a DIFFERENT place. Measured in
+    //     the served app: a swap to Yosemite came back as "Mock City", 9° — and
+    //     because the prefill accepted it, the card painted another city's
+    //     forecast under Yosemite's name (and booked the throttle keys, so the
+    //     loading state could never show). A payload must name the place we
+    //     asked for, or name nothing at all.
+    const serveWeather = (payload) => {
+      P.sb.sandbox.window.__tdWeatherService = {
+        getWeatherData: function () { return payload; },
+      };
+    };
+    serveWeather({ location: 'Mock City', current: { temp: 9 } });
+    t.assert(P.sb.sandbox.tdPrefillForecastForLocation(P.st) === null,
+      'another place\u2019s payload is refused — never painted under the selected name');
+    serveWeather({ location: 'Yosemite', current: { temp: 9 } });
+    const forPlace = P.sb.sandbox.tdPrefillForecastForLocation(P.st);
+    t.assert(forPlace && forPlace.temp === 9,
+      'the SELECTED place\u2019s payload is still read instantly (got ' + JSON.stringify(forPlace) + ')');
+    // A provider that names no place cannot contradict us (a coordinate-only
+    // place has nothing else to match on), so it is accepted — the check only
+    // ever rejects a demonstrable mismatch.
+    serveWeather({ current: { temp: 4 } });
+    const unnamed = P.sb.sandbox.tdPrefillForecastForLocation(P.st);
+    t.assert(unnamed && unnamed.temp === 4,
+      'an unnamed payload cannot contradict the place (got ' + JSON.stringify(unnamed) + ')');
+    serveWeather({ location: 'Yosemite Valley, CA', current: { temp: 6 } });
+    const decorated = P.sb.sandbox.tdPrefillForecastForLocation(P.st);
+    t.assert(decorated && decorated.temp === 6,
+      'a decorated name for the same place matches (got ' + JSON.stringify(decorated) + ')');
+    delete P.sb.sandbox.window.__tdWeatherService;
+
+    // (f) A chip tap fetches the place itself — and the card repaint that
+    //     follows must not schedule the SAME place again. Measured in the
+    //     served app: each tap put two weather RPCs on the wire and the strip
+    //     fell back to the "hit Refresh" guidance in the gap between them
+    //     (loading → guidance → loading → guidance), i.e. the flicker the tap
+    //     was supposed to end. The debounce is for a TYPED location settling.
+    const stableTimer = () => P.sb.sandbox.window._tdForecastStableTimer
+      || P.sb.sandbox._tdForecastStableTimer || null;
+    const clearStable = () => {
+      const armed = stableTimer();
+      if (armed) clearTimeout(armed);
+      P.sb.sandbox.window._tdForecastStableTimer = null;
+      P.sb.sandbox._tdForecastStableTimer = null;
+      P.sb.sandbox.window._tdForecastPendingKey = null;
+      P.sb.sandbox._tdForecastPendingKey = null;
+    };
+    // A typed Where edit still schedules: that is what the debounce is FOR.
+    P.st.envForecastLoc = 'origin';
+    clearStable();
+    P.sb.sandbox.tdScheduleForecastForLocation(null, P.st);
+    t.assert(!!stableTimer(), 'a typed location still schedules its fetch');
+    // But an immediate fetch for the place now being previewed satisfies that
+    // ask — a fired timer re-reads the state, so leaving it armed fetched the
+    // tapped place a second time (measured: 2 RPCs on the first tap).
+    P.st.envForecastLoc = 'destination';
+    P.sb.sandbox.tdRefreshForecastForLocation(null, P.st);
+    t.assert(!stableTimer(), 'an immediate fetch drops an already-armed timer');
+    // The card repaint that follows (which schedules) cannot arm it again for
+    // the place we just asked about.
+    P.sb.sandbox.tdScheduleForecastForLocation(null, P.st);
+    t.assert(!stableTimer(),
+      'the place a tap just fetched is not scheduled a second time (one RPC per tap)');
+    // The suppression is a WINDOW, not a permanent block: once the stability
+    // window has passed, the same place is fetchable again.
+    const realNow = P.sb.sandbox.Date.now;
+    P.sb.sandbox.Date.now = function () { return realNow.call(P.sb.sandbox.Date) + 60000; };
+    P.sb.sandbox.tdScheduleForecastForLocation(null, P.st);
+    const laterArmed = stableTimer();
+    P.sb.sandbox.Date.now = realNow;
+    t.assert(!!laterArmed, 'the suppression expires with the debounce window');
+    clearStable();
   });
 
   // Group 25 — Progressive-disclosure roadmap: the mount auto-prefills
@@ -11479,12 +11925,23 @@ async function runTests() {
       'CSS guard: .td-canvas-route-details[hidden] is really hidden');
     t.assert(/\.td-stops-hint\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-stops-hint[hidden] hides it without a destination (its static state)');
-    // The hint lives INSIDE the chain (its visual position is unchanged — the
-    // chain's last row), so the "a loaded route owns the section" case is the
-    // chain's own hidden flag rather than a second writer racing
-    // tdApplyRoute/tdClearRoute for this node's flag.
-    t.assert(/id="td-route-chain"[\s\S]*?id="td-stops-hint"[\s\S]*?\/td-route-chain/.test(mjsSrc),
-      'the stops micro-hint sits inside the chain it belongs to');
+    // The hint shares the route bar's ROW with the route actions (user request:
+    // "try to put them both in 1 line if space is available"), so it is the
+    // bar's last child — after #td-route-actions — and not a centered line of
+    // its own anymore.
+    t.assert(/id="td-route-actions"[\s\S]*?id="td-stops-hint"[\s\S]*?id="td-route-chain"/.test(mjsSrc),
+      'the stops micro-hint follows the route actions, both inside the bar above the chain');
+    // Scoped to the rule block (`[^}]` — a lazy `[\s\S]` would run past the
+    // closing brace and find any later declaration in the file).
+    t.assert(/\.td-stops-hint \{[^}]*flex: 0 1 auto;/.test(htmlSrc)
+      && !/\.td-stops-hint \{[^}]*text-align/.test(htmlSrc),
+      'CSS: it is a wrapped-row flex item (takes its text width, left-aligned, drops a line when narrow)');
+    // It now sits OUTSIDE the chain, so the ONE writer must also cover what the
+    // chain's own hidden flag used to hide for free: an applied library route.
+    const stopCapSrc = mjsSrc.slice(mjsSrc.indexOf('globalThis.tdRefreshAddStopCap'),
+      mjsSrc.indexOf('globalThis.tdRefreshAddStopCap') + 1800);
+    t.assert(/appliedChip[\s\S]{0,200}?stopsHint\.hidden = !destSet \|\| routeOwnsSection/.test(stopCapSrc),
+      'the single writer hides the hint while an applied route owns the section');
     t.assert(/\.td-map-route\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-map-route[hidden] is really hidden');
     t.assert(/\.td-canvas-leaflet-host\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
@@ -11801,11 +12258,13 @@ async function runTests() {
 
     t.assert(chain && chain.hidden === true, 'apply: pills chain hides (chip carries the details)');
     t.assert(trigger && trigger.hidden === true, 'apply: Load trigger hides');
-    // The apply path still writes NOTHING to the hint — it hides with the chain
-    // it lives in, and the destination this route filled is what its own flag
-    // tracks (tdRefreshAddStopCap is the one writer of that flag).
-    t.assert(stopsHint && chain.hidden === true && stopsHint.hidden === false,
-      'apply: the stops micro-hint goes with the hidden chain, not with a second flag writer'
+    // The hint now lives in the route BAR, outside the chain, so it can no
+    // longer hide itself by inheritance: the apply path hides the chain and
+    // tdRefreshAddStopCap (the ONE writer of the hint's flag) hides the sentence
+    // too, because an applied route owns the section — the same rule the chain
+    // used to enforce for free.
+    t.assert(stopsHint && chain.hidden === true && stopsHint.hidden === true,
+      'apply: the stops micro-hint hides with the route that owns the section'
         + ' (chain.hidden=' + (chain && chain.hidden) + ', hint.hidden='
         + (stopsHint && stopsHint.hidden) + ')');
     t.assert(applied && applied.hidden === false, 'apply: applied chip shows');
@@ -12132,11 +12591,12 @@ async function runTests() {
     t.assert(/precomputed === undefined && typeof tdRenderOfflineReadiness === 'function'/.test(tdMapSrc)
       && /tdRenderOfflineReadiness\(canvasEl, /.test(tdMapSrc),
       'the notice painter delegates to the card (single coverage read, no disagreement)');
-    t.assert(/tdRefreshCacheReadiness\(canvasEl, area \|\| null\)/.test(offlineSrc),
-      'the card hands its coverage read to the notice painter');
+    t.assert(/var noticeCov = area \|\| \(bboxForNotice \? \{ state: stateKey \} : null\)/.test(offlineSrc)
+      && /tdRefreshCacheReadiness\(canvasEl, noticeCov\)/.test(offlineSrc),
+      'the card hands its coverage read — and the area it could not measure — to the notice painter');
     // A coverage read that never settles (or throws) must not park the row on
     // "Checking…" — the reported stuck state. One owner, three guards: the
-    // probe runs inside try/catch, a bounded timer answers "Unknown", and a
+    // probe runs inside try/catch, a bounded timer answers "Not checked", and a
     // reading taken for the SAME area is reused instead of re-entering
     // 'checking' on every render.
     t.assert(/function _probeMapArea\(/.test(offlineSrc)
@@ -12280,8 +12740,8 @@ async function runTests() {
 
     // Guard 1 (same report): a coverage seam that THROWS synchronously used to
     // escape the render before any `.then` ran, leaving the row on "Checking…"
-    // for good. It must answer "Unknown" — the area was not measured — and the
-    // verdict must never claim ready off an unmeasured area.
+    // for good. It must state that the check could not be made ("Not checked"),
+    // and the verdict must never claim ready off an unmeasured area.
     coverage = 'cached';
     entry = { ts: Date.now(), ttl: 21600, data: { temp: 18 } };
     const sbBoom = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -12297,8 +12757,8 @@ async function runTests() {
     stBoom.startDate = new Date().toISOString();
     sbBoom.sandbox.tdRefreshCacheReadiness(sbBoom.canvas);
     const boomChip = sbBoom.canvas.querySelector('[data-bind="td-off-map-state"]');
-    t.assert(boomChip.getAttribute('data-state') === 'unknown' && boomChip.textContent === 'Unknown',
-      'a throwing coverage read answers Unknown, never a parked Checking… (got ' + boomChip.textContent + ')');
+    t.assert(boomChip.getAttribute('data-state') === 'unknown' && boomChip.textContent === 'Not checked',
+      'a throwing coverage read reads "Not checked", never a parked Checking… (got ' + boomChip.textContent + ')');
     const boomVerdict = sbBoom.canvas.querySelector('[data-bind="td-off-verdict"]');
     t.assert(boomVerdict.getAttribute('data-level') !== 'ready',
       'and the verdict never claims ready off an unmeasured area (got ' + boomVerdict.getAttribute('data-level') + ')');
@@ -12349,6 +12809,270 @@ async function runTests() {
       'map plugin off: the map row reports it as unavailable (got ' + offMapChip.getAttribute('data-state') + ')');
     t.assert(sbOff.canvas.querySelector('#td-cache-readiness').hidden === true,
       'map plugin off: the cache notice stays hidden');
+  });
+
+  // "Could not check" is not an ANSWER (user report: "here it says that unknown
+  // but the route is just not cached — it should say not cached and an option
+  // to download it"). The row can reach 'unknown' through doors that need
+  // opposite handling: a read that could not be made YET (the shell's map
+  // modules resolve after the card renders), a read that threw, and a build
+  // with no coverage seam at all. Only the last one is a verdict, and none of
+  // them may cost the user the download path.
+  await tester.group('TripDesignerView: an unmeasurable map area is never the row\'s answer', async (t) => {
+    const i18n = minimalI18nDict();
+    const offlineSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'offline.mjs'), 'utf8');
+    const mapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+
+    // ── Static contract ───────────────────────────────────────────
+    // 'unknown' is the mark of a check that could not be MADE, so it is never
+    // remembered as the area's reading: the next render re-tries.
+    t.assert(/_lastMapState !== 'unknown'/.test(offlineSrc),
+      'an "unknown" reading is excluded from the reuse rule (it is not a measurement)');
+    // A coverage seam that has not loaded yet is waited for, and only an
+    // exhausted wait is allowed to become a verdict.
+    t.assert(/SEAM_RETRY_MAX/.test(offlineSrc) && /_scheduleSeamRetry\(canvasEl, state\)/.test(offlineSrc)
+      && /_seamRetries >= SEAM_RETRY_MAX/.test(offlineSrc),
+      'a missing coverage seam is waited for (bounded) before "Not checked" is a verdict');
+    // ...and the area still reaches the notice, so its download control is
+    // offered whatever the read answered.
+    t.assert(/var noticeCov = area \|\| \(bboxForNotice \? \{ state: stateKey \} : null\)/.test(offlineSrc),
+      'the notice receives the area even when the read could not be made');
+    t.assert(/designer\.where\.cacheUnchecked/.test(mapSrc) && /var canWarm = /.test(mapSrc),
+      'the notice has copy for an unmeasurable area and keeps its download control when warming is possible');
+    t.assert(!/Could not check map cache/.test(mapSrc) || /cacheUnchecked/.test(mapSrc),
+      'the unmeasurable notice copy is a key, not a bare literal');
+    for (const locale of ['en', 'es']) {
+      const re = new RegExp("'designer\\.where\\.cacheUnchecked': \\{ en: '[^']+', es: '[^']+' \\}");
+      t.assert(re.test(htmlSrc), 'designer.where.cacheUnchecked has en+es (' + locale + ')');
+    }
+
+    // ── Behaviour 1: a read that THROWS is re-tried, not remembered ──
+    // `boom` stays true until the assertion below flips it: the card renders
+    // more than once during a mount (a state change re-renders it), so a
+    // throw-once stub would already have answered by the time the row is read.
+    let calls = 0;
+    let boom = true;
+    const flaky = {
+      bboxForPoints() { return [40, -3, 40.05, -2.95]; },
+      countTilesForBbox() { return 100; },
+      checkCacheCoverage() {
+        calls++;
+        if (boom) throw new Error('Cache API unavailable');
+        return Promise.resolve({ state: 'missing', cached: 0, total: 100 });
+      },
+      warmTilesForBbox() { return Promise.resolve({ cached: 0, failed: 0 }); }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window['AppCache'] = { peek() { return { ts: Date.now(), ttl: 21600, data: { temp: 18 } }; } };
+    sb.sandbox.window['mapLeaflet'] = flaky;
+    sb.sandbox.window['OfflineMapAction'] = { AVG_TILE_BYTES: 1024 };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const st = sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.originLat = 40.41; st.originLon = -3.70;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.86; st.destinationLon = -4.02;
+    st.startDate = new Date().toISOString();
+    sandbox.tdRefreshCacheReadiness(sb.canvas);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+
+    const mapChip = sb.canvas.querySelector('[data-bind="td-off-map-state"]');
+    const notice = sb.canvas.querySelector('#td-cache-readiness');
+    const action = sb.canvas.querySelector('#td-cache-readiness-action');
+    const sentence = sb.canvas.querySelector('[data-bind="td-cache-readiness-text"]');
+    t.assert(mapChip.getAttribute('data-state') === 'unknown',
+      'precondition: a throwing read is reported as unmeasured (got ' + mapChip.textContent + ')');
+    t.assert(notice.hidden === false,
+      'an unmeasured area still shows the notice — it is the only download path');
+    t.assert(action && action.hidden === false && action.disabled === false,
+      'and keeps the download control offered (hidden=' + (action && action.hidden)
+        + ' disabled=' + (action && action.disabled) + ')');
+    t.assert(/Could not check the map cache/.test(sentence.textContent),
+      'the sentence says the CHECK failed, never that the map is missing (got ' + sentence.textContent + ')');
+    t.assert(/to store it anyway/.test(sb.canvas.querySelector('[data-bind="td-cache-readiness-suffix"]').textContent),
+      'and offers to store the area anyway');
+
+    // The next render (a Where edit, a state change, Re-check) must RE-TRY:
+    // the readable seam answers "not cached", which is the truth the user
+    // expected to see in the first place.
+    const callsBefore = calls;
+    boom = false;
+    sandbox.tdRefreshCacheReadiness(sb.canvas);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(calls > callsBefore, 'a later render re-tries the coverage read (calls=' + calls + ')');
+    t.assert(mapChip.getAttribute('data-state') === 'missing' && mapChip.textContent === 'Not cached',
+      'and reports the real answer instead of remembering "Not checked" (got ' + mapChip.textContent + ')');
+    t.assert(notice.hidden === false && action.hidden === false && /Download map/.test(action.textContent),
+      'with the download control still offered for "not cached" (got ' + action.textContent + ')');
+
+    // ── Behaviour 2: a seam that has not loaded yet is not a verdict ──
+    const late = {
+      bboxForPoints() { return [40, -3, 40.05, -2.95]; },
+      countTilesForBbox() { return 100; },
+      warmTilesForBbox() { return Promise.resolve({ cached: 0, failed: 0 }); }
+    };
+    const sbLate = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbLate.sandbox.window['AppCache'] = { peek() { return { ts: Date.now(), ttl: 21600, data: { temp: 18 } }; } };
+    sbLate.sandbox.window['mapLeaflet'] = late;
+    runDesigner(sbLate);
+    sbLate.sandbox.window.globalMountTripDesignerView(sbLate.canvas);
+    const stLate = sbLate.sandbox.window.__tripDesignerState;
+    stLate.origin = 'Madrid';
+    stLate.originLat = 40.41; stLate.originLon = -3.70;
+    stLate.destination = 'Toledo';
+    stLate.destinationLat = 39.86; stLate.destinationLon = -4.02;
+    stLate.startDate = new Date().toISOString();
+    sbLate.sandbox.tdRefreshCacheReadiness(sbLate.canvas);
+    const lateChip = sbLate.canvas.querySelector('[data-bind="td-off-map-state"]');
+    t.assert(lateChip.getAttribute('data-state') === 'checking',
+      'a coverage seam that has not loaded yet reads Checking…, not a verdict (got ' + lateChip.textContent + ')');
+
+    // The shell's module block resolves the seam a moment later; the card's own
+    // bounded retry settles the row with NO render from the test.
+    late.checkCacheCoverage = () => Promise.resolve({ state: 'missing', cached: 0, total: 100 });
+    await new Promise(r => setTimeout(r, 420));
+    await new Promise(r => setTimeout(r, 20));
+    t.assert(lateChip.getAttribute('data-state') === 'missing' && lateChip.textContent === 'Not cached',
+      'the retry settles on the measured answer by itself (got ' + lateChip.textContent + ')');
+    t.assert(sbLate.canvas.querySelector('#td-cache-readiness').hidden === false
+      && sbLate.canvas.querySelector('#td-cache-readiness-action').hidden === false,
+      'and the row that started unmeasured ends with a working download path');
+  });
+
+  // A finished download is a MEASUREMENT, and the notice's own control must
+  // survive it (user report: "just downloaded the map successfully but it says
+  // that it is partially downloaded", with the notice frozen on a disabled
+  // "🔎 Verifying… 633/633" button and "~11 MB missing" for the whole area).
+  await tester.group('TripDesignerView: a finished map download re-measures and leaves the control usable', async (t) => {
+    const i18n = minimalI18nDict();
+    const mapSrcNow = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+
+    // 100 tiles at 1 KB each → the total is ~100 KB; a partial read that stored
+    // 96 of them is ~4 KB short, which is what the sentence must quote.
+    let coverage = { state: 'missing', cached: 0, total: 100, missingUrls: new Array(100).fill('t') };
+    let warmResolve = null;
+    const mapLeaflet = {
+      bboxForPoints() { return [40, -3, 40.05, -2.95]; },
+      countTilesForBbox() { return 100; },
+      checkCacheCoverage() { return Promise.resolve(coverage); },
+      warmTilesForBbox() { return new Promise((res) => { warmResolve = res; }); },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window['AppCache'] = { peek() { return { ts: Date.now(), ttl: 21600, data: { temp: 18 } }; } };
+    sb.sandbox.window['mapLeaflet'] = mapLeaflet;
+    sb.sandbox.window['OfflineMapAction'] = { AVG_TILE_BYTES: 1024 };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const st = sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.originLat = 40.41; st.originLon = -3.70;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.86; st.destinationLon = -4.02;
+    st.startDate = new Date().toISOString();
+    sandbox.tdRefreshCacheReadiness(sb.canvas);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+
+    const mapChip = sb.canvas.querySelector('[data-bind="td-off-map-state"]');
+    const notice = sb.canvas.querySelector('#td-cache-readiness');
+    const btn = sb.canvas.querySelector('#td-cache-readiness-action');
+    const estNode = sb.canvas.querySelector('[data-bind="td-cache-readiness-est"]');
+    const suffixNode = sb.canvas.querySelector('[data-bind="td-cache-readiness-suffix"]');
+    t.assert(mapChip.getAttribute('data-state') === 'missing' && notice.hidden === false,
+      'precondition: an uncached area reports "Not cached" with the notice showing');
+    const mapSubNode = sb.canvas.querySelector('[data-bind="td-off-map-sub"]');
+    t.assert(mapChip.textContent === 'Not cached' && /~100 KB/.test(mapSubNode.textContent),
+      'the row sub prices the WHOLE area (got ' + mapSubNode.textContent + ')');
+    // …AND states the zoom window the download will store. The size alone is
+    // ~constant across trip lengths (one warm is capped), so a multi-destination
+    // trip read the same "~11 MB" as a short walk and the row looked like it had
+    // ignored the added stops (user report: "it is not taking into account if
+    // multidestination").
+    t.assert(/~100 KB · zoom \d+–\d+/.test(mapSubNode.textContent),
+      'the row sub names the zoom window beside the size (got ' + mapSubNode.textContent + ')');
+    // Both keys ship in en + es in the designer's view dict.
+    const subZoomKey = htmlSrc.slice(htmlSrc.indexOf("'designer.offline.map.subZoom'"));
+    t.assert(/designer\.offline\.map\.subZoom': \{ en: '\{est\} · zoom \{min\}–\{max\}', es: '\{est\} · zoom \{min\}–\{max\}' \}/.test(subZoomKey),
+      'the zoom-window row copy is in the view dict (en + es)');
+    const spanTitleKey = htmlSrc.slice(htmlSrc.indexOf("'designer.offline.map.spanTitle'"));
+    t.assert(/en: 'Area \{km\} km across · stored at zoom \{min\}–\{max\}'/.test(spanTitleKey)
+      && /es: 'Zona de \{km\} km · guardada con zoom \{min\}–\{max\}'/.test(spanTitleKey),
+      'and the span tooltip too (en + es)');
+    t.assert(btn.disabled === false && btn.textContent === 'Download map',
+      'the Download control starts enabled (got ' + btn.textContent + ')');
+
+    // ── Click it: the warm owns the label while it runs ──────────
+    const click = btn._clickHandlers && btn._clickHandlers.click && btn._clickHandlers.click[0];
+    t.assert(typeof click === 'function', 'the notice action is wired to a Download handler');
+    click();
+    t.assert(btn.disabled === true && /Caching/.test(btn.textContent),
+      'the running warm disables the control and shows progress (got ' + btn.textContent + ')');
+    // A re-render WHILE the warm runs (a weather event, a keystroke) must not
+    // clobber the progress line it owns.
+    coverage = { state: 'missing', cached: 0, total: 100, missingUrls: new Array(100).fill('t') };
+    sandbox.tdRenderOfflineReadiness(sb.canvas, sandbox.tdGetState());
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(/Caching/.test(btn.textContent) && btn.disabled === true,
+      'a mid-warm repaint leaves the progress line alone (got ' + btn.textContent + ')');
+
+    // ── Settle: the area is now cached, and the card must SAY so ──
+    coverage = { state: 'cached', cached: 100, total: 100, missingUrls: [] };
+    warmResolve({ attempted: 100, skipped: 0, failed: 0, cached: 100, total: 100,
+      verified: 100, verifiedAll: true });
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(mapChip.getAttribute('data-state') === 'ready' && mapChip.textContent === 'Ready',
+      'a finished download re-measures the row instead of keeping the pre-download answer (got '
+        + mapChip.textContent + ')');
+    t.assert(notice.hidden === true, 'and the notice goes away once the area is cached');
+    t.assert(btn.disabled === false && btn.textContent === 'Download map',
+      'the control is USABLE again after a finished warm (got '
+        + btn.textContent + ' disabled=' + btn.disabled + ')');
+
+    // ── Partial: the sentence quotes the missing SHARE, not the area ──
+    // A finished download DISMISSES the notice (the user asked for it and it
+    // succeeded), so a new planning context is what re-shows it — the same latch
+    // every Where-edit call site resets. Without the reset the notice would stay
+    // hidden here and this would assert a stale sentence.
+    coverage = { state: 'partial', cached: 96, total: 100,
+      missingUrls: ['a', 'b', 'c', 'd'] };
+    t.assert(typeof sandbox.tdCacheReadinessReset === 'function',
+      'a new planning context can re-show the dismissed notice');
+    sandbox.tdCacheReadinessReset();
+    sandbox.tdRefreshOfflineReadiness(sb.canvas);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(mapChip.getAttribute('data-state') === 'partial' && notice.hidden === false,
+      'a partial area shows its own state and the notice (got ' + mapChip.textContent + ')');
+    t.assert(estNode.textContent === '~4 KB' && /missing\./.test(suffixNode.textContent),
+      'the partial sentence quotes the MISSING share (got "' + estNode.textContent
+        + '" + "' + suffixNode.textContent + '")');
+    t.assert(mapChip.textContent === 'Partial' && /~100 KB/.test(
+      sb.canvas.querySelector('[data-bind="td-off-map-sub"]').textContent),
+      'while the row sub still states the area\u2019s whole size');
+
+    // The two halves of that rule are wired where they belong: the settle path
+    // forgets the remembered reading (a re-render alone would reuse it, because
+    // the AREA is unchanged even though its coverage is not), and the notice
+    // painter owns the control's resting state.
+    t.assert(/tdRefreshOfflineReadiness\(canvasEl\)/.test(mapSrcNow),
+      'the warm settle path asks for a fresh measurement');
+    t.assert(/function _tdRestoreCacheAction\(/.test(mapSrcNow)
+      && /_tdRestoreCacheAction\(action\);/.test(mapSrcNow),
+      'the notice painter restores the control on every paint');
+    t.assert(/data-td-warming/.test(mapSrcNow),
+      'and the in-flight warm owns the label (a repaint cannot clobber it)');
+    const offlineSrcNow = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'offline.mjs'), 'utf8');
+    t.assert(/globalThis\.tdRefreshOfflineReadiness = function/.test(offlineSrcNow)
+      && /_lastMapState = null;\s*_lastBboxKey = '';/.test(offlineSrcNow),
+      'the re-measure seam forgets the area\u2019s remembered reading');
   });
 
   // The Offline & freshness card's own disclosure (user request: "we need our
@@ -13787,6 +14511,98 @@ async function runTests() {
       'the designer inputs use :focus-visible, not :focus');
     t.assert((htmlSrc.match(/:focus-visible/g) || []).length >= 60,
       'the :focus-visible convention is intact across the view');
+  });
+
+  // Group — the applied-route cache chips state a MEASURED cache (user
+  // report: "I have a route without cache and still this says that it is
+  // cached"). The chips used to be inferred by string-matching the shared
+  // control's LABEL, whose shipped markup is the placeholder "💾 Cached"
+  // inside a [hidden] button — so any route whose control was not on screen
+  // (offline support off, no coverage seam, no cacheable target) inherited
+  // that placeholder and claimed an offline copy it never had.
+  await tester.group('applied-route cache chips: measured cache state, never the placeholder', async (t) => {
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.win.isOfflineSupportAllowed = function () { return true; };
+    const sync = sb.win.tdSyncRouteCacheChips;
+    t.assert(typeof sync === 'function', 'tdSyncRouteCacheChips is the chips\' one writer');
+
+    // A canvas carrying the real markup contract: the status strip with the
+    // two items, the shared control (its own hidden flag) and its label.
+    const mkChip = function (o) {
+      o = o || {};
+      const items = { cache: { hidden: true }, partial: { hidden: true } };
+      const btn = { hidden: !!o.btnHidden };
+      const status = {
+        hidden: false,
+        querySelector: function (sel) {
+          if (sel === '.td-route-status-item.is-cache') return items.cache;
+          if (sel === '.td-route-status-item.is-partial') return items.partial;
+          return null;
+        },
+      };
+      return {
+        items: items,
+        canvas: {
+          querySelector: function (sel) {
+            if (sel === '#td-route-detail-status') return status;
+            if (sel === '[data-bind="td-route-cache"]') return btn;
+            // The label the old inference read (the placeholder, verbatim).
+            if (sel === '[data-bind="td-route-cache-label"]') return { textContent: '\uD83D\uDCBE Cached' };
+            return null;
+          },
+        },
+      };
+    };
+
+    // (1) The report: control hidden, NOTHING measured, placeholder label —
+    // both chips stay hidden (they would otherwise echo the placeholder).
+    let c = mkChip({ btnHidden: true });
+    sync(c.canvas, '');
+    t.assert(c.items.cache.hidden && c.items.partial.hidden,
+      'an unmeasured cache states nothing (the "💾 Cached" placeholder is never echoed)');
+    sync(c.canvas, 'missing');
+    t.assert(c.items.cache.hidden && c.items.partial.hidden, 'a measured "missing" hides both chips');
+
+    // (2) A real reading paints the CHIP for that reading — one chip at a
+    // time, because partial coverage already means stored.
+    c = mkChip({ btnHidden: true });
+    sync(c.canvas, 'cached');
+    t.assert(!c.items.cache.hidden && c.items.partial.hidden,
+      "a measured 'cached' shows only the 💾 chip");
+    sync(c.canvas, 'partial');
+    t.assert(c.items.cache.hidden && !c.items.partial.hidden,
+      "a measured 'partial' shows only the ⚠️ chip");
+
+    // (3) The control IS on screen → the row states the cache once, so the
+    // chips stay out of it even with a real reading.
+    c = mkChip({ btnHidden: false });
+    sync(c.canvas, 'cached');
+    t.assert(c.items.cache.hidden && c.items.partial.hidden,
+      'a visible download control owns the statement — no duplicate chip');
+
+    // (4) Offline support off is not a cache state (the shared badge reader
+    // hides for this gate too): no claim, however the last read went.
+    sb.win.isOfflineSupportAllowed = function () { return false; };
+    c = mkChip({ btnHidden: true });
+    sync(c.canvas, 'cached');
+    t.assert(c.items.cache.hidden && c.items.partial.hidden,
+      'offline support off states nothing, even after a cached reading');
+    sb.win.isOfflineSupportAllowed = function () { return true; };
+
+    // (5) The controller re-states the chips on EVERY coverage read (the
+    // chips mirror a read, they are not painted once from a guess), and the
+    // old label-text inference is gone for good.
+    const mapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+    t.assert(/onStateChange: function \(tg, next\) \{ tdSyncRouteCacheChips\(canvasEl, next\); \}/.test(mapSrc),
+      'the cache controller pushes each measured state into the chips');
+    t.assert(!/cacheText|indexOf\('cached'\)|indexOf\('partial'\)/.test(mapSrc),
+      'no surface infers the cache state from a label string any more');
+    t.assert(/tdSyncRouteCacheChips\(canvasEl, _cacheAction \? _cacheAction\.state\(\) : ''\)/.test(mapSrc),
+      'the applied-route refresh re-states the chips from the controller\'s state');
+    t.assert(/cacheItem\.hidden = \(st !== 'cached'\);/.test(mapSrc)
+      && /partialItem\.hidden = \(st !== 'partial'\);/.test(mapSrc),
+      'both chips are hidden unless their own exact state was measured');
   });
 
   return tester.report();

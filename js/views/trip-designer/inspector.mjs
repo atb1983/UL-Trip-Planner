@@ -582,22 +582,49 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   var emptyTitleEl = card.querySelector('[data-bind="env-empty-title"]');
   var emptyDescEl = card.querySelector('[data-bind="env-empty-desc"]');
   if (envEmpty) {
+    // No payload for the place being previewed — the one condition both the
+    // loading state and the "hit Refresh" guidance answer to.
+    var noCoverageYet = (tdWeatherLive()
+        || (wxDemoForEmpty && typeof wxDemoForEmpty.temp === 'number'))
+      && !tdEnvPayloadCoversSelected(state, wxForEmpty)
+      && !tdEnvPayloadCoversSelected(state, wxDemoForEmpty);
+    // Swapping forecast locations fetches the newly selected place, so while
+    // that fetch travels the strip states what is happening instead of asking
+    // for a Refresh the user should not have to make (user report: "there is a
+    // brief moment where it says 'Hit Refresh to fetch conditions for Waypoint
+    // 2' … we just need to show a loading indicator"). Derived from the fetch's
+    // own in-flight marker, so it can never be a state of its own that someone
+    // has to remember to clear — and a place whose forecast is already on the
+    // device never reaches this branch at all (the fetch paints it first, which
+    // is what keeps a swap flicker-free).
+    var forecastLoading = noCoverageYet
+      && (typeof tdForecastIsLoading === 'function') && tdForecastIsLoading();
+    if (envEmpty.classList) {
+      if (forecastLoading) envEmpty.classList.add('td-env-empty--loading');
+      else envEmpty.classList.remove('td-env-empty--loading');
+    }
     if (!hasStart) {
       envEmpty.hidden = false;
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.title', 'Waiting for a start date');
       if (emptyDescEl) emptyDescEl.textContent = tdI18nText('designer.env.empty.desc',
         'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.');
-    } else if ((tdWeatherLive()
-          || (wxDemoForEmpty && typeof wxDemoForEmpty.temp === 'number'))
-        && !tdEnvPayloadCoversSelected(state, wxForEmpty)
-        && !tdEnvPayloadCoversSelected(state, wxDemoForEmpty)) {
-      // No forecast for the selected location — real payload for another
-      // place, or no demo payload covering it either (mockup v2 loc-row:
-      // switching the dropdown shows the empty state until Refresh). Shown
-      // in live AND demo mode — the demo notice is gone, so this strip owns
-      // the 'pick a location and hit Refresh' messaging. When neither a
-      // live key nor a demo seam exists, the seasonal sample renders below
-      // instead, so the strip stays hidden (pre-existing behavior).
+    } else if (forecastLoading) {
+      envEmpty.hidden = false;
+      var loadLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
+      if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.loading.title', 'Fetching conditions…');
+      if (emptyDescEl) {
+        emptyDescEl.textContent = loadLoc
+          ? tdI18nText('designer.env.empty.loading.desc', 'Getting the forecast for {loc}…')
+              .replace('{loc}', loadLoc)
+          : tdI18nText('designer.env.empty.loading.descNoLoc', 'Getting the forecast…');
+      }
+    } else if (noCoverageYet) {
+      // No forecast for the selected location AND no fetch in flight for it —
+      // a real payload for another place, or no demo payload covering it
+      // either. Shown in live AND demo mode — the demo notice is gone, so this
+      // strip owns the 'pick a location and hit Refresh' messaging. When
+      // neither a live key nor a demo seam exists, the seasonal sample renders
+      // below instead, so the strip stays hidden (pre-existing behavior).
       envEmpty.hidden = false;
       var noFcLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.noForecast.title', 'No forecast for this location yet');
