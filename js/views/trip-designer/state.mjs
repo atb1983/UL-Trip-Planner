@@ -220,6 +220,21 @@ globalThis.WHERE_TEMPLATE = `
             <span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
           </button>
         </div>
+        <!-- Stops micro-hint — the sentence about where a stop belongs. It sits
+             in the SAME row as the route actions (user request: "try to put
+             them both in 1 line if space is available"), because the row it
+             used to end has the Add-stop trigger and a line of its own for one
+             short sentence while this row had room to spare: the bar is a
+             wrapping flex row, so the hint shares the line when the form
+             column is wide and drops to its own line under the actions when it
+             is not.
+
+             Its gate is unchanged and still has ONE writer: tdRefreshAddStopCap
+             shows it only while there is a destination for a stop to belong
+             between, and — because it now lives OUTSIDE #td-route-chain — that
+             same writer also hides it while an applied library route owns the
+             section (the chain used to hide it for free). -->
+        <div class="td-stops-hint" id="td-stops-hint" data-i18n="designer.where.stopsHint" hidden>Stops go between start and end point.</div>
       </div>
 
       <!-- Pills chain — hidden while a route is loaded (the chip carries it) -->
@@ -295,21 +310,6 @@ globalThis.WHERE_TEMPLATE = `
            with #td-route-bar") — they are the bar's second half now, so this
            chain holds only the input that feeds them: pills, stops and the
            straight-line strip. -->
-
-      <!-- Stops micro-hint. It states the RULE the Add-stop trigger obeys
-           ("stops go between start and end point"), so it owes the SAME gate
-           as the trigger: hidden, statically, until there is a destination
-           for a stop to belong between (user request: "needs to be hidden
-           unless there is a destination set"). tdRefreshAddStopCap — which
-           already computes that gate for the button — is the ONE writer of
-           this node's hidden flag.
-
-           It lives INSIDE the chain (its visual position is unchanged: the
-           chain's last row): the chain is hidden while a loaded route owns
-           the section, so the route-applied case needs no second writer
-           racing tdApplyRoute/tdClearRoute for the flag. A stop belongs to
-           the chain, and so does the sentence about it. -->
-      <div class="td-stops-hint" id="td-stops-hint" data-i18n="designer.where.stopsHint" hidden>Stops go between start and end point.</div>
 
       </div><!-- /td-route-chain -->
 
@@ -678,7 +678,14 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            guidance lives in the same panel instead of a second strip below.
            tdRefreshEnvironmentPreview fills title/desc + toggles visibility. -->
       <div class="td-env-empty" id="td-env-empty" role="status" hidden>
+        <!-- Two decorations, one slot: the sun stands for "nothing here yet",
+             the spinner for "a fetch is travelling". A CSS spinner (not a
+             glyph) and no [hidden] juggling — the strip's
+             .td-env-empty--loading modifier swaps which one paints, and
+             tdRefreshEnvironmentPreview applies that class on EVERY repaint so
+             it can never outlive the fetch that set it. -->
         <span class="td-env-empty-ico" aria-hidden="true">🌅</span>
+        <span class="td-env-empty-spin" aria-hidden="true"></span>
         <div class="td-env-empty-copy">
           <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
           <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>

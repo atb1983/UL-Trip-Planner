@@ -128,6 +128,67 @@ async function readPanels(page) {
   });
 }
 
+/**
+ * Read every stop mark's PROFILE SAMPLE and the resolver's own `geoIndex` for it,
+ * side by side — the chart and the map agreeing, measured on the drawn output.
+ *
+ * The marked x is inverted through the drawn line's own x coordinates (`xOf(j)`
+ * per sample), and `pts[j].dist` is the ordinal that sample came from, so a chart
+ * that placed a mark by its own private rule reads a different `dist` here.
+ * Fixtures must place every stop (a dropped stop shifts the mark order, which
+ * this index pairing assumes).
+ */
+async function readAgreement(page, route) {
+  return page.evaluate((r) => {
+    try { window.localStorage.setItem('td_saved_routes', JSON.stringify([r])); } catch (_) {}
+    let host = document.getElementById('ep-agree');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'ep-agree';
+      host.style.cssText = 'position:fixed;left:8px;bottom:8px;width:380px;z-index:99999;background:#0b1220;padding:8px';
+      document.body.appendChild(host);
+    }
+    try { window.unmountElevationProfileWidget(host); } catch (_) {}
+    window.mountElevationProfileWidget(host, {});
+
+    const diag = {
+      empty: host.innerHTML.indexOf('No saved routes') !== -1,
+      name: (host.querySelector('.ep-route') || {}).textContent || null,
+      scrub: !!host.querySelector('.ep-chart--scrub'),
+      stored: (function () { try { return (JSON.parse(window.localStorage.getItem('td_saved_routes')) || []).length; } catch (_) { return -1; } })(),
+      pts: window.ElevationProfile.extractPoints(r).length,
+    };
+    // Scope to the chart: the mini-preview's own icon is an inline <svg> too.
+    const svg = host.querySelector('.ep-chart--scrub svg');
+    const line = svg && svg.querySelector('path.ep-spark-line');
+    if (!line) return { marks: [], diag: diag };
+    const xs = String(line.getAttribute('d')).replace(/^M/, '').split(/[ML]/)
+      .map((seg) => parseFloat(String(seg).split(',')[0]));
+    const pts = window.ElevationProfile.extractPoints(r);
+    const resolved = window.RouteUiHelpers.routeStopPositions(r, r.waypoints);
+    const out = [];
+    host.querySelectorAll('g.ep-stop-mark').forEach((g) => {
+      const dot = g.querySelector('circle.ep-stop-dot');
+      if (!dot) return;
+      const cx = parseFloat(dot.getAttribute('cx'));
+      let j = -1;
+      for (let k = 0; k < xs.length; k++) {
+        if (Math.abs(xs[k] - cx) < 0.06) { j = k; break; }
+      }
+      const si = Number(g.getAttribute('data-ep-stop'));
+      out.push({
+        stop: si,
+        sample: j,
+        dist: (j >= 0 && pts[j]) ? pts[j].dist : null,
+        geoIndex: (resolved[si] && typeof resolved[si].geoIndex === 'number') ? resolved[si].geoIndex : null,
+      });
+    });
+    diag.samples = xs.length;
+    diag.marks = out.length;
+    return { marks: out, diag: diag };
+  }, route);
+}
+
 async function main() {
   const child = await startHarness();
   const browser = await launchAny();
@@ -172,6 +233,19 @@ async function main() {
       'marks=' + p.fullMarks + ' legend=' + p.fullLegendText);
     ok('and scopes them under its own chart (no cross-surface bleed)', p.fullCss);
 
+    // The harness page's failed fetches re-open the app's server-error modal
+    // (it is `position:fixed` and swallows every pointer event), so it is
+    // dropped again immediately before any real input is sent — otherwise the
+    // drag lands on `smc-title` instead of the chart and the hover checks
+    // measure the modal, not the scrubber.
+    async function dropOverlays() {
+      await page.evaluate(() => {
+        try { window.globalCloseSharedModal('smc-server-error'); } catch (_) {}
+        document.querySelectorAll('.shared-modal-overlay').forEach((el) => el.remove());
+      });
+    }
+    await dropOverlays();
+
     // The point of the request: hovering the profile AT a stop must name it.
     const box = await page.evaluate(() => {
       const el = document.querySelector('#ep-harness .ep-chart--scrub');
@@ -192,6 +266,7 @@ async function main() {
      *  drag is real input and a first press can land before the chart paints. */
     async function pressAt(x, y) {
       for (let attempt = 0; attempt < 3; attempt++) {
+        await dropOverlays();
         await page.mouse.move(x, y);
         await page.mouse.down();
         await page.mouse.move(x + 1, y);
@@ -218,6 +293,35 @@ async function main() {
       ok('between stops the tooltip claims no stop',
         tip2 != null && tip2.text.indexOf('📍') === -1, JSON.stringify(tip2));
     }
+
+    // ── The chart marks the SAME vertex the map pins ───────────────────────
+    // The point of reading the shared resolver: the chart's marks may not have a
+    // private idea of where a stop sits. Measured here rather than asserted
+    // from source — the marked x is turned back into a PROFILE SAMPLE (via the
+    // drawn line's own x coordinates), that sample's `dist` ordinal is read, and
+    // it must equal `RouteUiHelpers.routeStopPositions(...).geoIndex` for the
+    // same stop. Two fixtures: a bbox way_points list that lines up (the
+    // resolver's router-index path) and a PARTIAL one it refuses (its
+    // projection path), because the agreement has to hold on both.
+    const aligned = await readAgreement(page, ROUTE);
+    ok('every chart mark sits on the vertex the resolver returns (router indices)',
+      aligned.marks.length === 3
+        && aligned.marks.every((a) => a.dist != null && a.dist === a.geoIndex),
+      JSON.stringify(aligned));
+
+    const partialRoute = Object.assign({}, ROUTE, {
+      routeFeature: Object.assign({}, ROUTE.routeFeature, {
+        // Three located stops, two indices: the resolver REFUSES this list and
+        // projects instead, and the chart must follow that refusal.
+        properties: { way_points: [0, 4] },
+      }),
+    });
+    const partial = await readAgreement(page, partialRoute);
+    ok('and on a refused way_points list, the chart follows the projection it is handed',
+      partial.marks.length === 3
+        && partial.marks.every((a) => a.dist != null && a.dist === a.geoIndex)
+        && partial.marks.some((a) => a.geoIndex > 0),
+      JSON.stringify(partial));
 
     await page.screenshot({ path: path.join(__dirname, 'ep-stops.png') });
     ok('no page errors during the run', errors.length === 0, errors.join(' | '));

@@ -283,16 +283,29 @@ export function avgTileBytes() {
 
 /**
  * Price a trip area: tiles for the shared zoom window × the average tile size.
- * @returns {{ tiles:number, bytes:number, tooLarge:boolean }}
+ *
+ * The WINDOW travels with the price (minZoom/maxZoom/fitZoom), because the price
+ * alone cannot describe the trip: one warm is capped, so a 5 km walk (636 tiles
+ * at 12–16) and a 160 km multi-destination trip (633 tiles at 7–12) both price
+ * ~11 MB, and a row that only prints the size looks identical however many stops
+ * the user adds (user report: "it is not taking into account if
+ * multidestination"). The window is what actually moves, and it is also the
+ * honest answer to "how detailed will my offline map be?". Returning it here
+ * means every consumer states the window the price was measured with, instead of
+ * re-deriving one.
+ *
+ * @returns {{ tiles:number, bytes:number, tooLarge:boolean,
+ *             minZoom:number|null, maxZoom:number|null, fitZoom:number|null }}
  */
 export function estimateArea(bbox, opts) {
   opts = opts || {};
-  const empty = { tiles: 0, bytes: 0, tooLarge: false };
+  const empty = { tiles: 0, bytes: 0, tooLarge: false, minZoom: null, maxZoom: null, fitZoom: null };
   const w = _win();
   if (!bbox || !w || !w.mapLeaflet || typeof w.mapLeaflet.countTilesForBbox !== 'function') return empty;
   let tiles = 0;
+  let win = null;
   try {
-    const win = fitZoomWindow(bbox, opts);
+    win = fitZoomWindow(bbox, opts);
     tiles = w.mapLeaflet.countTilesForBbox(bbox, {
       tileId: opts.tileId || 'osm',
       minZoom: win.minZoom,
@@ -300,21 +313,32 @@ export function estimateArea(bbox, opts) {
     }) || 0;
   } catch (_) { return empty; }
   const bytes = tiles * avgTileBytes();
-  return { tiles, bytes, tooLarge: bytes > (opts.tooLargeBytes || AREA_TOO_LARGE_BYTES) };
+  return { tiles, bytes, tooLarge: bytes > (opts.tooLargeBytes || AREA_TOO_LARGE_BYTES),
+    minZoom: win.minZoom, maxZoom: win.maxZoom, fitZoom: win.fitZoom };
 }
 
 /**
  * The REAL service-worker tile coverage for a trip area.
  * States: 'ready' | 'partial' | 'missing' | 'unknown' (probe unavailable).
- * @returns {Promise<{state:string, tiles:number, bytes:number, tooLarge:boolean}>}
+ *
+ * The counts travel with the state, deliberately: a PARTIAL answer without the
+ * missing share can only quote the area's whole size as missing, which is how
+ * a fully usable download reported "~11 MB missing" (user report).
+ * `missingBytes` is priced with the same average tile size as the total, so the
+ * two figures in one sentence are measured the same way.
+ *
+ * @returns {Promise<{state:string, tiles:number, bytes:number, tooLarge:boolean,
+ *                    cached:number|null, missing:number|null,
+ *                    missingBytes:number|null}>}
  */
 export function readMapArea(bbox, opts) {
   opts = opts || {};
   const est = estimateArea(bbox, opts);
+  const unknown = { cached: null, missing: null, missingBytes: null };
   const w = _win();
-  if (!bbox) return Promise.resolve(Object.assign({ state: 'none' }, est));
+  if (!bbox) return Promise.resolve(Object.assign({ state: 'none' }, est, unknown));
   if (!w || !w.mapLeaflet || typeof w.mapLeaflet.checkCacheCoverage !== 'function') {
-    return Promise.resolve(Object.assign({ state: 'unknown' }, est));
+    return Promise.resolve(Object.assign({ state: 'unknown' }, est, unknown));
   }
   const win = fitZoomWindow(bbox, opts);
   return Promise.resolve(w.mapLeaflet.checkCacheCoverage(bbox, {
@@ -326,9 +350,21 @@ export function readMapArea(bbox, opts) {
     // The coverage seam says cached/partial/missing; the card says ready/partial/
     // missing (one vocabulary for the row chip), mapped in exactly one place.
     const state = raw === 'cached' ? 'ready' : raw;
-    return Object.assign({ state: state }, est);
+    const total = (cov && typeof cov.total === 'number' && cov.total > 0) ? cov.total : est.tiles;
+    let cached = (cov && typeof cov.cached === 'number') ? cov.cached : null;
+    let missing = null;
+    if (cov && Array.isArray(cov.missingUrls)) missing = cov.missingUrls.length;
+    else if (cached !== null && total) missing = Math.max(0, total - cached);
+    // An ANSWERED state carries its own meaning even without per-tile counts:
+    // a cached area is missing nothing, and an uncached one is missing the whole
+    // area. A PARTIAL read with no counts stays null — "some of it" is not a
+    // number, and the caller falls back to the total rather than inventing one.
+    if (missing === null && state === 'ready') missing = 0;
+    if (missing === null && state === 'missing') missing = total;
+    return Object.assign({ state: state, cached: cached, missing: missing,
+      missingBytes: (missing === null) ? null : missing * avgTileBytes() }, est);
   }).catch(function () {
-    return Object.assign({ state: 'unknown' }, est);
+    return Object.assign({ state: 'unknown' }, est, unknown);
   });
 }
 

@@ -873,8 +873,18 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
  * canonical forecast-hazard engine over the env payload (tdEnvWeatherRisks)
  * so the card says exactly what the 5-day forecast says for the trip's own
  * window; non-weather advisories (seasonal/lunar) still come from the
- * shared advisory seams. Without a payload to answer from, the advisory
- * seams alone drive the card (previous behavior).
+ * shared advisory seams.
+ *
+ * WITHOUT a weather payload for this trip there are NO weather rows. The
+ * advisory seams used to answer on their own in that state, and their
+ * out-of-window informational rows ("Hot day — up to 31°C" for each day after
+ * the return) landed here as if they were risks to act on — six near-duplicate
+ * heat chips with no context whenever the weather fetch failed (user report:
+ * "we do not need to show dummy hazards if current weather fails"). Two rules
+ * close it: an `outsideTrip` row is informational everywhere else in the app
+ * (ActiveTripFullWidget skips exactly these), and a weather-derived row may not
+ * be claimed by a card whose own forecast engine could not measure it — the
+ * same rule the payload-present branch already applies in the other direction.
  */
 globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
   var out = [];
@@ -889,6 +899,10 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
     // canonical derive already tags them 'low', but a legacy seam may not,
     // so exclude by kind as well as by severity.
     if (a.isOpportunity === true || a.isTacticalShift === true) return;
+    // Outside the trip window = informational, never a risk (the AT panel
+    // skips these rows too). Keeping them showed a heat warning for days the
+    // user is not out — six of them, one per forecast day.
+    if (a.outsideTrip === true) return;
     var t = String(a.title || a.label || '').trim();
     if (!t) return;
     var day = String(a.day || '').trim();
@@ -953,13 +967,16 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
             // Carry the opportunity/tactical-shift kind through so the
             // risk filter below can exclude positive advisories (a mapped
             // row that dropped these flags would surface a golden-hour
-            // benefit as a MED risk).
+            // benefit as a MED risk), and the out-of-window flag for the
+            // same reason — dropping it here made every "later today" note
+            // read as an in-window risk.
             seamRows.push({
               title: adv2[j].title,
               icon: adv2[j].icon,
               severity: adv2[j].severity || 'med',
               isOpportunity: adv2[j].isOpportunity,
-              isTacticalShift: adv2[j].isTacticalShift
+              isTacticalShift: adv2[j].isTacticalShift,
+              outsideTrip: adv2[j].outsideTrip
             });
           }
         }
@@ -967,9 +984,15 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
     } catch (_) { /* fall through */ }
   }
   if (canonical === null) {
-    // No payload to derive canonical weather from — the seams alone answer
-    // (previous behavior, incl. demo / no-forecast states).
-    for (var p = 0; p < seamRows.length; p++) push(seamRows[p]);
+    // No payload to answer from (no forecast for this location, a fetch that
+    // failed, a demo/mock state): the NON-weather advisories still answer
+    // (seasonal, lunar), but no weather row may be claimed — the seams' weather
+    // rows would be statements this card cannot stand behind, and a failed
+    // fetch must not fill the card with invented hazards (user rule).
+    for (var p = 0; p < seamRows.length; p++) {
+      if (tdEnvIsWeatherAdvisory(seamRows[p])) continue;
+      push(seamRows[p]);
+    }
     return out;
   }
   // Payload answered: canonical weather rows first, then the NON-weather

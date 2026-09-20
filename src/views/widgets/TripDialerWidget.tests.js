@@ -2790,6 +2790,26 @@ async function runTests() {
       && Array.isArray(confirmOpts.rows) && confirmOpts.rows.length === 2
       && confirmOpts.rows[1] && confirmOpts.rows[1].rec === true,
       'Set to Now shows the shared compare dialog (Your start vs Now)');
+    // Both rows are day-qualified (user request: "we need to mention TODAY in
+    // both"). Without the designer's formatter the fallback still states a
+    // full date + clock — the old `replace('T',' · ').slice(0,16)` cut the
+    // string mid-time ("2026-09-19 · 06").
+    t.assert(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(String(confirmOpts.rows[0].value || '')),
+      'Set to Now: the "Your start" fallback keeps the whole date + clock (got '
+        + confirmOpts.rows[0].value + ')');
+    t.assert(/^\d{2}:\d{2}$/.test(String(confirmOpts.rows[1].value || '')),
+      'Set to Now: "Now" falls back to the bare clock when the designer formatter is absent (got '
+        + confirmOpts.rows[1].value + ')');
+    // With the designer's formatter present BOTH rows go through it, so the
+    // pair can never state two different shapes for the same day.
+    const fmtCalls = [];
+    sb.sandbox.window.tdFormatDateSmart = function (iso) { fmtCalls.push(String(iso)); return 'Today 16:30'; };
+    confirmOpts = null;
+    (act._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(fmtCalls.length === 2 && confirmOpts
+      && confirmOpts.rows[0].value === 'Today 16:30' && confirmOpts.rows[1].value === 'Today 16:30',
+      'Set to Now: one formatter renders both rows (got ' + fmtCalls.length + ' calls)');
+    delete sb.sandbox.window.tdFormatDateSmart;
     t.assert(JSON.parse(lsMock._store.td_shell_designer_draft || '{}').startDate === pastIso,
       'cancelling Set to Now leaves the persisted draft untouched');
     // Confirming applies a near-now start.

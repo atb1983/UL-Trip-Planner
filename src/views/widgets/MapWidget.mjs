@@ -82,6 +82,13 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     // content past the fixed height.
     + '.widget[data-widget-state="mini"] .dash-map-mini{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:2px 2px 0 4px;min-height:0}'
     + '.widget[data-widget-state="mini"] .dash-map-mini-ico{align-self:center;flex-shrink:0}'
+    // Header divider (user request: "mini version, remove the header's
+    // horizontal line"): this card is ONE continuous surface — the title row,
+    // then the live map preview — so the global .w-h rule reads as a stray
+    // line across it. Scoped to this widget AND to the expanded state: the
+    // mini state already drops the divider (Styles.html) and owns that card's
+    // zero margins, since the collapsed card is a fixed 84px box.
+    + '.widget.dashboard-map-widget:not([data-widget-state="mini"]) .w-h{border-bottom:none;padding-bottom:0;margin-bottom:8px}'
     // User request: the populated map widget is tappable to open the
     // set-home panel — surface the affordance (pointer + gentle hover
     // lift on the preview card) and a visible focus ring for keyboard.

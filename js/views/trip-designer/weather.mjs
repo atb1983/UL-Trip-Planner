@@ -40,26 +40,63 @@ globalThis.tdMapWeatherToPreviewShape = function tdMapWeatherToPreviewShape(data
   };
 };
 
-globalThis.tdPrefillHomeWeather = function tdPrefillHomeWeather(state) {
+/**
+ * The DEVICE copy of the forecast for the SELECTED location — read
+ * SYNCHRONOUSLY (AppCache, then the warm client WeatherService), or null.
+ *
+ * The forecast-location chips switch which place the Conditions card previews,
+ * and a place the user already looked at is usually still on the device — so
+ * the swap can paint that place's forecast in the same tick instead of
+ * blanking the card and waiting for a round trip (user request: "if we already
+ * have the data (it is cached) we should see the forecast when swapping
+ * between days or locations without delay or flickering").
+ *
+ * A HOME start needs no special case: `tdResolveForecastLocation` already
+ * resolves it to the home coordinates, so the same read serves every
+ * location — the old home-only pre-fill was this function with the origin chain
+ * hard-coded.
+ *
+ * The cache ARGS must be the object the fetch itself uses —
+ * `tdResolveForecastLocation` ({ lat, lon, name }, in that key order) — because
+ * the AppCache key is a hash of them: a payload rebuilt with its keys in
+ * another order reads a different entry and misses (silently, as a cache miss).
+ */
+globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(state) {
   if (typeof window === 'undefined') return null;
-  var homeMatch = tdResolveHomeMatch(state);
-  if (!homeMatch) return null;
-  var locName = homeMatch.name || state.originName || 'Home';
-  var locPayload = { lat: homeMatch.lat, lon: homeMatch.lon, name: locName };
+  var locPayload = null;
+  try {
+    if (typeof tdResolveForecastLocation === 'function') {
+      locPayload = tdResolveForecastLocation(state);
+    }
+  } catch (_) { locPayload = null; }
+  var locName = '';
+  var cacheArgs = null;
+  if (locPayload && typeof locPayload === 'object'
+      && typeof locPayload.lat === 'number' && typeof locPayload.lon === 'number') {
+    locName = locPayload.name || (state && state.originName) || 'Home';
+    cacheArgs = { lat: locPayload.lat, lon: locPayload.lon, name: locName };
+  } else if (typeof locPayload === 'string' && locPayload.trim()) {
+    // A name-only place is geocoded BEFORE it can be keyed by coordinates, so
+    // the only entry that can already exist is a name-keyed payload from an
+    // older fetch. Read it, but never invent coordinates for it here.
+    locName = locPayload.trim();
+    cacheArgs = locName;
+  }
+  if (!cacheArgs) return null;
 
-  // 1) Shared AppCache FIRST — a previous getCurrentWeather RPC for these
-  //    exact coords (earlier designer session, or the same fetch today).
-  //    Pure synchronous localStorage read: zero network, never blocks.
+  // 1) Shared AppCache FIRST — a previous getCurrentWeather RPC for this exact
+  //    place (earlier designer session, or a swap back to a place fetched
+  //    today). Pure synchronous localStorage read: zero network, never blocks.
   try {
     if (window.AppCache && typeof window.AppCache.get === 'function') {
-      var cached = window.AppCache.get('getCurrentWeather', locPayload);
+      var cached = window.AppCache.get('getCurrentWeather', cacheArgs);
       if (cached && typeof cached === 'object' && typeof cached.temp === 'number') {
         // Honest age: this payload is the DEVICE copy, so stamp when it was
         // stored. Without it the caller marked it fetched-now and a 5h-old
         // forecast read "Cached · updated just now" (the readiness card would
         // then contradict the Conditions card sitting right above it).
         try {
-          var entry = window.AppCache.peek && window.AppCache.peek('getCurrentWeather', locPayload);
+          var entry = window.AppCache.peek && window.AppCache.peek('getCurrentWeather', cacheArgs);
           if (entry && typeof entry.ts === 'number' && entry.ts < Date.now() - 1000) {
             cached._storeTs = entry.ts;
           }
@@ -72,14 +109,53 @@ globalThis.tdPrefillHomeWeather = function tdPrefillHomeWeather(state) {
   // 2) Warm client WeatherService cache (sync; same service the dashboard
   //    widgets use). forceRefresh=false so it only reads cached data — on a
   //    cold cache the provider may not short-circuit, so this stays last.
+  //    Unlike the AppCache read above (keyed by the exact RPC args, so an entry
+  //    can only belong to the place we asked for), this service answers with
+  //    WHATEVER it has — a warm cache can hand back the LAST place it fetched.
+  //    Accepting that put another city's forecast on the card under the selected
+  //    place's name (measured: a request for Yosemite came back as "Mock City",
+  //    temp 9, in the served app). So the payload must name the place we asked
+  //    for, or name nothing at all.
   try {
     if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
-      var clientData = window.__tdWeatherService.getWeatherData(locPayload, false, 'live');
-      var shaped = tdMapWeatherToPreviewShape(clientData, locName);
-      if (shaped) return shaped;
+      var clientData = window.__tdWeatherService.getWeatherData(cacheArgs, false, 'live');
+      if (_tdPayloadIsForPlace(clientData, locName)) {
+        var shaped = tdMapWeatherToPreviewShape(clientData, locName);
+        if (shaped) return shaped;
+      }
     }
   } catch (_) { /* provider unavailable in this env — fall through to RPC */ }
   return null;
+};
+
+/**
+ * Does this fetched payload describe the place we asked for?
+ *
+ * A cache/store read keyed by our own args needs no check (the key IS the
+ * place). A provider that answers from its own cache does, because its answer
+ * can be another place's data. Nothing to contradict — an unnamed payload, or a
+ * request with no name — counts as matching, so this only ever REJECTS a
+ * demonstrable mismatch: a differing place name. Names arrive decorated ("Madrid,
+ * ES" for "Madrid"), so containment either way counts as the same place; a
+ * rejected payload simply means no instant paint and the fetch does the work.
+ */
+function _tdPayloadIsForPlace(data, locName) {
+  if (!data || typeof data !== 'object') return false;
+  var got = String(data.location || data.name || '').trim().toLowerCase();
+  if (!got) return true;
+  var want = String(locName == null ? '' : locName).trim().toLowerCase();
+  if (!want) return true;
+  return got.indexOf(want) !== -1 || want.indexOf(got) !== -1;
+}
+
+/**
+ * Home-start pre-fill — the same read, kept under the narrower name its
+ * callers use. A home start resolves to the home coordinates inside
+ * `tdResolveForecastLocation`, so this is deliberately NOT a second reader: one
+ * seam answers "what do we already have for the place being previewed".
+ */
+globalThis.tdPrefillHomeWeather = function tdPrefillHomeWeather(state) {
+  return tdPrefillForecastForLocation(state);
 };
 
 globalThis.tdBuildSunTimes = function tdBuildSunTimes(isoDate) {

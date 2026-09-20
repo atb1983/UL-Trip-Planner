@@ -53,11 +53,18 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ElevationProfileFullWidget
 // extraction to window.ElevationProfile, so the sandbox provides the real
 // module. `.mjs` is ESM in plain Node, so load it via a vm sandbox (window
 // attach) instead of require().
+//
+// The stop marks consume the SHARED resolver (RouteUiHelpers.routeStopPositions)
+// and answer NO marks without it, so the real route-ui-helpers module is loaded
+// into the same sandbox first — a stub would make the stop assertions pass
+// against something the app never runs (AGENTS.md §8).
 function loadElevationProfile() {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'elevation-profile.mjs'), 'utf8');
+  const helpers = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
   const win = {};
   const sb = { console: console, window: win, module: { exports: {} } };
   vm.createContext(sb);
+  vm.runInContext(helpers.replace(/^export /gm, ''), sb);
   vm.runInContext(src, sb);
   return win.ElevationProfile;
 }
