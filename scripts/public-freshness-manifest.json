@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d4fde6b4a294bdd2",
+      "dest": "011b549d68819aea",
       "inputs": {
         "Utils/Cache.mjs": "6201970c4d365015",
         "fixtures/advice-content.json5": "231cf9caa97caa5f",
@@ -48,7 +48,7 @@
         "src/components/PastTripLogs.html": "6484d104e1cad404",
         "src/components/PillPicker.css": "870da3da422cc2e4",
         "src/components/PillPicker.mjs": "563ed7b858b86e5c",
-        "src/components/PluginCatalog.generated.html": "2dacc87db697198f",
+        "src/components/PluginCatalog.generated.html": "b03c8f0a95627d49",
         "src/components/PluginsManager.html": "247665aff7df06f6",
         "src/components/PreferencesPanel.html": "750076f8ebe1f52d",
         "src/components/RecentLocations.html": "7256a6099c4a2b90",
@@ -234,7 +234,7 @@
         "src/views/EnvironmentView.html": "fcaee086dad0651c",
         "src/views/JournalView.html": "7e89ab04a9941da2",
         "src/views/PackingView.html": "e4fe5a4054ca01b0",
-        "src/views/TripDesignerView.html": "06a602a9c6bb8d7c",
+        "src/views/TripDesignerView.html": "99ca9d9fb6ebd0d7",
         "src/views/active-trip/calculations.mjs": "ca8ac05c3b49b9b6",
         "src/views/active-trip/state.mjs": "effef8a94da70c5e",
         "src/views/index-shell.html": "7ef41c935a54ea86",
@@ -335,7 +335,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "fe10ba3d878df8f3",
+      "dest": "ddd9bac70e26cbff",
       "inputs": {
         "scripts/build-theme-css.mjs": "699e63325eac72a8",
         "src/utils/Theme.mjs": "7407239ebd23f243"
@@ -381,7 +381,7 @@
     "src/components/PluginCatalog.generated.html": {
       "kind": "generated",
       "fix": "npm run build:plugins",
-      "dest": "2dacc87db697198f",
+      "dest": "b03c8f0a95627d49",
       "inputs": {
         "fixtures/plugin-surfaces.json5": "fc90ed4dfffa8f1f",
         "scripts/build-plugin-catalog.mjs": "baa0a5f30ce32346"

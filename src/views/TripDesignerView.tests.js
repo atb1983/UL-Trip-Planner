@@ -13215,6 +13215,14 @@ async function runTests() {
     // action, and the head keeps its layout with the label + actions.
     t.assert(/<span class="td-triggers-wrap">[\s\S]*?id="td-triggers-btn"[\s\S]*?id="td-triggers-pop"[\s\S]*?<\/span>[\s\S]{0,200}?td-sticky-actions/.test(mjsSrc),
       'the ✨ Triggers wrap rides the sticky deploy bar, left of the Reset/pin actions');
+    // …and it must LOOK that way. The head is space-between with three
+    // children, so the markup order alone parked the pill in the MIDDLE of the
+    // bar (user report: "justify right (so it falls to the left of the reset
+    // button)"). The auto margin is what makes the DOM order the visual order.
+    t.assert(/\.td-triggers-wrap\s*\{[^}]*margin-left:\s*auto/.test(htmlSrc),
+      'the wrap is justified RIGHT (margin-left: auto), so it lands immediately left of Reset');
+    t.assert(/\.td-sticky-head\s*\{[^}]*justify-content:\s*space-between/.test(htmlSrc),
+      'the head is still space-between (the label stays left, which is the free space the auto margin takes)');
     t.assert(/id="td-triggers-btn"[^>]*data-i18n="designer\.triggers\.btn"/.test(mjsSrc),
       'the button label is dictionary copy (designer.triggers.btn), never a hardcoded string');
     t.assert(/id="td-triggers-btn"[^>]*aria-haspopup="true"[^>]*aria-expanded="false"/.test(mjsSrc),

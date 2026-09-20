@@ -6037,18 +6037,26 @@
   }
 
   /* ── ✨ Triggers quick list (moved here from the Active Trip) ──────────
-     The pill rides the summary card's head right beside the required-field
-     counter, and the pop is anchored to it — the same quick-list affordance
+     The pill rides the sticky deploy bar's head, justified RIGHT so it sits
+     immediately LEFT of the Reset button — the same quick-list affordance
      the Active Trip panel used to inject into its widget head, now attached
-     to the card whose sections it summarizes. The pop is absolutely placed
+     to the bar whose trip it describes. The pop is absolutely placed
      against .td-triggers-wrap so the head keeps its height, and stacking is
-     explicit: the card is @position:relative like the env card and the pop
+     explicit: the bar is @position:relative like the env card and the pop
      must draw over the canvas, not under the next card. */
   .td-triggers-wrap {
     position: relative;
     display: inline-flex;
     align-items: center;
     flex-shrink: 0;
+    /* Justified RIGHT (user request). The head lays out label + pill +
+       actions with space-between, which parked the pill in the MIDDLE of the
+       bar — visually detached from the Reset button it belongs with, even
+       though the DOM order was already correct. The auto margin absorbs the
+       free space itself, so the label stays left and the pill lands
+       immediately LEFT of Reset: DOM order (label, triggers, actions) is now
+       the visual order too. */
+    margin-left: auto;
   }
   .td-triggers-btn {
     margin: 0; width: auto; min-width: 0; flex-shrink: 0;
