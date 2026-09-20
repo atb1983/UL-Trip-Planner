@@ -261,7 +261,7 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
       startButtons[b].getAttribute('data-start-segment') === startSegment ? 'true' : 'false');
   }
 
-  // Duration group: exact preset match (0.1/1/2/3) highlights the chip;
+  // Duration group: exact preset match (0.1/1/2) highlights the chip;
   // any other value (2.4h→0.1 is Quick; 1.5, 4, 14, or a range-pill
   // duration) leaves NO chip pressed — the range pill + summary convey
   // it. The 🛡️ Recommended duration chip stays pressed while the stored

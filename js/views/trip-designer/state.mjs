@@ -419,7 +419,6 @@ globalThis.WHEN_TEMPLATE = `
                rather than a days value. -->
           <button type="button" class="td-when-chip" data-duration-days="overnight" aria-pressed="false" data-i18n="designer.when.duration.overnight">🌙 Overnight</button>
           <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false" data-i18n="designer.when.chip.2day">⛺ 2-Day</button>
-          <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false" data-i18n="designer.when.chip.3day">🏔️ 3-Day</button>
         </div>
       </div>
       <!-- Start/End range pill — the canonical TripRangePicker (7-day
