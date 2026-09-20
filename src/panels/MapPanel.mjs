@@ -475,24 +475,39 @@ import {
     return (meta.icon || '⛰️') + ' ' + (meta.label || 'Hiking');
   }
 
-  // Radiogroup items for the activity popover — the four canonical activities
-  // plus the saved custom activity (kept in sync with the importer's list).
+  // Radiogroup items for the activity popover — gated by the canonical
+  // availability checker (tdActivityAvailable) so disabled built-in activities
+  // and the custom activity are hidden when their plugin/preconditions are not
+  // met. Falls back to the legacy behaviour when the global is absent.
   function _activityOptionsHtml() {
     var html = '';
     var current = _effectiveActivity();
     var i;
     for (i = 0; i < ROUTE_ACTIVITIES.length; i++) {
       var a = ROUTE_ACTIVITIES[i];
+      var storageId = a.value;
+      if (a.value === 'hiking') storageId = 'hike';
+      else if (a.value === 'walking') storageId = 'walk';
+      else if (a.value === 'running') storageId = 'run';
+      else if (a.value === 'cycling') storageId = 'cycle';
+      if (typeof window !== 'undefined' && typeof window.tdActivityAvailable === 'function' && !window.tdActivityAvailable(storageId)) continue;
       var active = a.value === current;
       html += '<div class="mp-transport-item' + (active ? ' active' : '') + '" data-map-activity="' + a.value + '" role="menuitemradio" tabindex="0" aria-checked="' + (active ? 'true' : 'false') + '"><span aria-hidden="true">' + a.icon + '</span> ' + _escM(a.label) + '</div>';
     }
-    var customName = '';
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) customName = String(window.localStorage.getItem('customActivityName') || '').trim();
-    } catch (_) {}
-    if (customName) {
-      var cactive = current === 'custom';
-      html += '<div class="mp-transport-item' + (cactive ? ' active' : '') + '" data-map-activity="custom" role="menuitemradio" tabindex="0" aria-checked="' + (cactive ? 'true' : 'false') + '" data-custom-name="' + _escM(customName) + '"><span aria-hidden="true">✏️</span> ' + _escM(customName) + '</div>';
+    var showCustom = typeof window !== 'undefined' && typeof window.tdActivityAvailable === 'function' && window.tdActivityAvailable('custom');
+    if (showCustom) {
+      var customName = '';
+      try {
+        if (typeof window !== 'undefined' && typeof window.tdLoadCustomActivity === 'function') {
+          var customDef = window.tdLoadCustomActivity();
+          if (customDef && (customDef.name || '').trim()) customName = String(customDef.name).trim();
+        }
+        if (!customName && typeof window !== 'undefined' && window.localStorage) customName = String(window.localStorage.getItem('customActivityName') || '').trim();
+      } catch (_) {}
+      if (customName) {
+        var cactive = current === 'custom';
+        html += '<div class="mp-transport-item' + (cactive ? ' active' : '') + '" data-map-activity="custom" role="menuitemradio" tabindex="0" aria-checked="' + (cactive ? 'true' : 'false') + '" data-custom-name="' + _escM(customName) + '"><span aria-hidden="true">✏️</span> ' + _escM(customName) + '</div>';
+      }
     }
     return html;
   }
