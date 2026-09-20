@@ -16,6 +16,47 @@
 
 // ── Persistence keys ──────────────────────────────────────────────────────────
 
+// ── The trip's effort grade — ONE resolver, read through its bridge ──────────
+//
+// "How hard is this trip?" is answered app-wide by js/services/EffortGrade.mjs:
+// activity → grade (walk low, hike mod, run/cycle high), `custom` → the user's
+// own customIntensity, and only when there is NO activity to ask, the stored
+// `intensity` mirror. The shell loads that module as
+// `<script type="module" src="/js/services/EffortGrade.mjs">` and it attaches
+// window.EffortGrade, so the include-pipeline surfaces in this view (the score,
+// the hero badge, hydration, route pacing, the advisories) read the SAME rule
+// instead of each carrying a copy — which is how one trip used to be graded two
+// ways (see the service's header for the audit).
+//
+// Reading state is this module's job, so the one read lives here and the rest
+// of the view asks these two functions. A partial boot that never loaded the
+// service degrades to the resolver's OWN default rather than re-deriving from
+// the activity: every surface then states the same thing, which is the whole
+// point of having one grade, instead of each quietly guessing its own.
+
+/** The shared resolver, or null when the module is not loaded. */
+export function effortGradeApi() {
+  try {
+    var g = (typeof window !== 'undefined') ? window.EffortGrade : null;
+    if (g && typeof g.effortGrade === 'function') return g;
+  } catch (_) { /* not loaded */ }
+  return null;
+}
+
+/** The trip's effort grade: 'low' | 'mod' | 'high' (never blank). */
+export function effortGradeOf(draft) {
+  var g = effortGradeApi();
+  return g ? g.effortGrade(draft) : 'mod';
+}
+
+/** True for a high-output trip (run/cycle, or a custom activity the user graded
+ *  High) — the predicate the score's heat/cold ladders, hydration and the
+ *  thermal advisories all share. */
+export function isHighEffortTrip(draft) {
+  var g = effortGradeApi();
+  return g ? g.isHighEffort(draft) : false;
+}
+
 // ── Confirmation state machine ────────────────────────────────────────────────
 
 export function getConfirmState() {

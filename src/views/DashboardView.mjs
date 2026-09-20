@@ -2497,11 +2497,18 @@ function globalMountDashboardView(canvasEl, props) {
     // stay hidden (the AT hydrators hide empty stats).
     try {
       if (typeof window.atHydrateHeroStat === 'function') {
-        // Effort grade: use the canonical tdIntensityFor resolver so the badge
-        // is never blank when the activity implies a grade.
-        const intensityVal = (typeof window.tdIntensityFor === 'function')
-          ? window.tdIntensityFor(atDraft || {})
-          : (atDraft && atDraft.intensity ? String(atDraft.intensity) : '');
+        // Effort grade: the ONE shared resolver (window.EffortGrade, the
+        // sanctioned bridge onto js/services/EffortGrade.mjs) so the badge is
+        // never blank and never disagrees with the designer or the Conditions
+        // card when the activity implies a grade. This used to read
+        // `atDraft.intensity` raw, which left the badge empty on a draft whose
+        // grade was implied by its activity. The designer's tdIntensityFor
+        // delegate is the same answer, kept as a fallback for a boot where the
+        // designer modules loaded but the service include did not.
+        const _eg = window.EffortGrade;
+        const intensityVal = (_eg && typeof _eg.effortGrade === 'function')
+          ? _eg.effortGrade(atDraft || {})
+          : ((typeof window.tdIntensityFor === 'function') ? window.tdIntensityFor(atDraft || {}) : '');
         window.atHydrateHeroStat(heroRoot, 'intensity', intensityVal
           ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
         window.atHydrateHeroStat(heroRoot, 'distance', atDraft && typeof atDraft.distance === 'number' && atDraft.distance > 0

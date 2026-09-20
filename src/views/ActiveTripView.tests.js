@@ -30,7 +30,7 @@ function makeTester() {
   function group(name, fn) {
     current = { name, assertions: [] };
     groups.push(current);
-    fn();
+    try { fn(); } catch (e) { current.assertions.push({ ok: false, msg: 'group threw: ' + (e && e.message ? e.message : String(e)) }); fail++; }
   }
   function assert(cond, msg) {
     current.assertions.push({ ok: !!cond, msg });
@@ -61,6 +61,20 @@ function makeTester() {
 }
 
 const tester = makeTester();
+
+/**
+ * The activity that CARRIES an effort level, for test draft seeds.
+ *
+ * A seed must be a draft the designer would actually write: for a built-in
+ * activity the activity is the authority and `intensity` is its derived
+ * mirror (src/services/EffortGrade.mjs), so `{ activity: 'hike',
+ * intensity: 'low' }` is a shape the app never produces — and the shared rule
+ * grades it by its activity (mod), not by the stale mirror. A test that means
+ * "a low-effort trip" therefore says `walk`; one that means "high" says `run`.
+ */
+function seedActivityFor(level) {
+  return level === 'high' ? 'run' : (level === 'low' ? 'walk' : 'hike');
+}
 
 // ─── vm.runInContext orchestrator load ────────────────────────────────────────
 
@@ -109,6 +123,14 @@ function runOrchestratorInSandbox(customWindow) {
   // view in index-shell.html — calculations.mjs owns the canonical
   // window.parseFeel seam the view now calls, so the harness must mirror
   // the include order or every weather hydrate throws.
+  // The ONE effort grade (src/services/EffortGrade.mjs) loads BEFORE the view
+  // in index-shell.html, and state.mjs reads its answers off the
+  // `window.EffortGrade` bridge. Without this include every grade consumer in
+  // the view degrades to its `mod` fallback, so the harness must mirror the
+  // shell's order or the score/hazard/hero assertions all measure the fallback
+  // instead of the trip's real grade.
+  const effortSrc = fs.readFileSync(__dirname + '/../services/EffortGrade.mjs', 'utf8');
+  vm.runInContext(stripEsm(effortSrc), sandbox);
   const atStateSrc = fs.readFileSync(__dirname + '/active-trip/state.mjs', 'utf8');
   vm.runInContext(stripEsm(atStateSrc), sandbox);
   const atCalcSrc = fs.readFileSync(__dirname + '/active-trip/calculations.mjs', 'utf8');
@@ -1805,8 +1827,8 @@ tester.group('Group 4-C4 — the location pill shares the footer hint slot', fun
     sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(
       opts.confirmState || { weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
     sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-      origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00',
-      intensity: opts.intensity || 'low',
+      origin: 'Sierra', activity: seedActivityFor(opts.intensity || 'low'),
+      startDate: '2026-08-14T06:00', intensity: opts.intensity || 'low',
     }));
     const toggles = {};
     const row = makeStub();
@@ -1966,7 +1988,7 @@ tester.group('Group 4-C5 — the Wrap roadmap node names the destination', funct
     'the node tooltip carries the full line a narrow hero would ellipsize');
 
   // Same trip, no destination → the placeholder state word is unchanged.
-  r = run({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }, 'pre-deploy');
+  r = run({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }, 'pre-deploy');
   tester.assertEq(r.line, 'Locked', 'without a destination the Wrap node keeps its state word');
   tester.assert(r.tip.indexOf('Ends at') === -1,
     'without a destination the tooltip keeps its plain affordance text');
@@ -4399,7 +4421,7 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
   };
   // Draft with a high-severity advisory (intensity=high) → START TRIP with warning.
   sandbox.window.atReadTripDraft = function () {
-    return { origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 };
+    return { origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 };
   };
   sandbox.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
@@ -4946,9 +4968,9 @@ tester.group('Group 24-B2 — deploy warning hides once weather or gear is confi
     // reads localStorage, not the window override) sees intensity:'high' →
     // the internal heuristic emits a high-severity advisory.
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+      JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
     sandbox.window.atReadTripDraft = function () {
-      return { origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 };
+      return { origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 };
     };
     sandbox.window.tdTripConfirmState = confirmState;
     sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
@@ -4988,7 +5010,7 @@ tester.group('Group 24-B2 — deploy warning hides once weather or gear is confi
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 1 }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 1 }));
   const r0bWxCta = { _attrs: {}, setAttribute: function (k, v) { this._attrs[k] = String(v); }, querySelector: function () { return null; }, classList: { remove: function () {}, add: function () {} }, style: {} };
   const r0bBtn = makeBtn({});
   sandbox.window.atHydrateDeployBtn({
@@ -5099,7 +5121,7 @@ tester.group('Group 24-C2 — zero hazards skip the weather confirm step', funct
     sandbox.window.atClearActiveTripState();
     sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2099-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+      JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2099-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
     // NOTE: the module's confirm state is the context-global
     // (sandbox.tdTripConfirmState), not window.tdTripConfirmState — mirror
     // the real mid-session deploy where globalDeployMission mutates the
@@ -5235,7 +5257,7 @@ tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and 
   // prove the button path shows the dialog and deploys on accept.
   sandbox.window.globalUpdateTripUI = function () {};
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+    JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
   sandbox.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
   sandbox.window.atLoadConfirmState = function () { return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }; };
@@ -5303,7 +5325,7 @@ tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and 
   // atClearActiveTripState also clears the draft — re-seed the high-
   // intensity draft so the direct call still sees the red hazard.
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+    JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
   sandbox.window.localStorage.removeItem('td_active_trip_confirm_state');
   modalShown = false;
   sandbox.window.globalDeployMission();
@@ -5447,7 +5469,7 @@ tester.group('Group 24-E — CONFIRM FORECAST label + tap confirms and advances 
     },
   };
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 2 }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 2 }));
   sandbox.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
   sandbox.window.atLoadConfirmState = function () { return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }; };
@@ -5462,7 +5484,7 @@ tester.group('Group 24-E — CONFIRM FORECAST label + tap confirms and advances 
   //    hazard gate only fires for RED/unacknowledged advisories).
   sandbox.window.localStorage.removeItem('td_active_trip_confirm_state');
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 2 }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 2 }));
   var modalShown2 = false;
   var confirmed2 = false;
   sandbox.window.globalShowDeleteConfirmModal = function (opts) {
@@ -6028,7 +6050,7 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
     // exists, so the complete-state run leaves the draft key empty.
     if (!opts.noDraft) {
       sandbox.window.localStorage.setItem('td_shell_designer_draft',
-        JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: opts.intensity || 'low' }));
+        JSON.stringify({ origin: 'Sierra', activity: seedActivityFor(opts.intensity || 'low'), startDate: '2026-08-14T06:00', intensity: opts.intensity || 'low' }));
     }
     const canvas = {
       querySelector: function (sel) {
@@ -6266,7 +6288,7 @@ tester.group('Group 24-D5b — live-trip hint is plain text (no Add notes button
     sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
       JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+      JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }));
     const canvas = {
       querySelector: function (sel) {
         if (sel === '#at-deploy-btn') return btn;
@@ -6345,7 +6367,7 @@ tester.group('Group 24-D8 — Review Warnings button severity (MED-only yellow, 
     sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
       JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: opts.intensity || 'low' }));
+      JSON.stringify({ origin: 'Sierra', activity: seedActivityFor(opts.intensity || 'low'), startDate: '2026-08-14T06:00', intensity: opts.intensity || 'low' }));
     const canvas = {
       querySelector: function (sel) {
         if (sel === '#at-deploy-btn') return btn;
@@ -6434,7 +6456,7 @@ tester.group('Group 24-D7 — journal plugin off: 5-step roadmap (On Trail core,
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }));
   sandbox.window.atHydrateDeployBtn(canvas);
   tester.assert(ctaDisplays.finish === '' && ctaDisplays.log === 'none',
     'journal off + live: FINISH TRIP CTA shows directly, LOG MY TRIP never appears');
@@ -6523,7 +6545,7 @@ tester.group('Group 24-D9b — weather step severity tint: red for RED hazards, 
     const sandbox = runOrchestratorInSandbox(win);
     // Seed the same draft + confirm state the mount would use.
     win.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: draftIntensity }));
+      JSON.stringify({ origin: 'Sierra', activity: seedActivityFor(draftIntensity), startDate: '2026-08-14T06:00', intensity: draftIntensity }));
     win.localStorage.setItem('td_active_trip_confirm_state',
       JSON.stringify(confirmState || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
     if (redPendingOverride === false) {
@@ -6600,7 +6622,7 @@ tester.group('Group 24-D9c — RED hazards open the warnings dialog even before 
   win.globalIsPluginEnabled = function () { return true; };
   const sandbox = runOrchestratorInSandbox(win);
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', durationDays: 1 }));
+    JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high', durationDays: 1 }));
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
   sandbox.window.atLoadConfirmState = function () {
@@ -6725,7 +6747,7 @@ tester.group('Group 24-D9 — gear manager plugin off: gear step skipped (no Gea
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }));
   sandbox.window.atHydrateDeployBtn(canvas);
   tester.assert(ctaDisplays.gear === 'none',
     'gear off + weather confirmed: confirm-gear CTA NEVER appears (got "' + ctaDisplays.gear + '")');
@@ -7012,7 +7034,7 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
     };
     sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+      JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }));
     if (trailLaunched) sandbox.window.atSetTrailLaunched(true);
     sandbox.window.atHydrateDeployBtn(canvas);
     return ctaDisplays.hint || '';
@@ -7078,7 +7100,7 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
     };
     sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+      JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }));
     sandbox.window.atHydrateStepper(canvas);
     return { chips: chips, writes: writes };
   }
@@ -9706,13 +9728,13 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
     'yellow advisory → CTA label reads CONFIRM & START TRIP (got "' + wxLblEl.textContent + '")');
   // 2) Red (high) advisory → 🚩 + red tint.
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high' }));
   clickStep('weather');
   tester.assert(wxIcoEl.textContent === '🚩' && wxCta._classes['warn-red'] === true,
     'red advisory → CTA shows 🚩 with red tint (got "' + wxIcoEl.textContent + '")');
   // 3) No warnings → ✅, no tint.
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }));
   clickStep('weather');
   tester.assert(wxIcoEl.textContent === '✅' && wxCta._classes['warn-red'] !== true
     && wxCta._classes['warn-amber'] !== true,
@@ -9797,7 +9819,7 @@ tester.group('Group 24-D10 — 0/N gear CTA requires explicit confirmation', fun
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low' }));
   sandbox.window.lastApiResult = { totalList: [{ _name: 'Tent', weight: 1000 }], packedItems: {} };
   sandbox.window.localStorage.removeItem('td_gear_checklist');
 
@@ -9912,7 +9934,7 @@ tester.group('Group 33-C3e — Brief weather chip tap opens the review-hazards d
   // red (high) winds hazard + a med advisory (same deterministic seed as
   // Group 40b2).
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+    JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-04-10T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' }));
 
@@ -10022,7 +10044,7 @@ tester.group('Group 33-C4 — advisories surface on the weather step state line'
   const wxState = function () { return stateWrites['[data-bind="rm-step-state-weather"]'] || ''; };
   const seedDraft = function (intensity) {
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: intensity }));
+      JSON.stringify({ origin: 'Sierra', activity: seedActivityFor(intensity), startDate: '2026-08-14T06:00', intensity: intensity }));
   };
 
   // Red advisories (intensity high) while planning → the state line names
@@ -12343,7 +12365,7 @@ tester.group('Group 40b — acknowledged-warnings summary lives in the footer hi
     // The low-int summer date derives no high/med (no advisories case).
     const startDate = intensity === 'low' ? '2026-06-10T06:00' : '2026-04-10T06:00';
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: startDate, intensity: intensity || 'low' }));
+      JSON.stringify({ origin: 'Sierra', activity: seedActivityFor(intensity || 'low'), startDate: startDate, intensity: intensity || 'low' }));
     const canvas = {
       querySelector: function (sel) {
         if (sel === '#at-deploy-btn') return btn;
@@ -12406,7 +12428,7 @@ tester.group('Group 40b2 — review dialog shows red high + yellow med with per-
     };
     const sb = runOrchestratorInSandbox(win);
     sb.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+      JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-04-10T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
     sb.window.atReviewHazards();
     return captured.length ? captured[0] : null;
   }
@@ -12524,7 +12546,7 @@ tester.group('Group 40b4 — multi-day hazards group under per-day headers', fun
     };
     const sb = runOrchestratorInSandbox(win);
     sb.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-09-10T06:00', intensity: 'high', crew: 'solo', durationDays: 3 }));
+      JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-09-10T06:00', intensity: 'high', crew: 'solo', durationDays: 3 }));
     sb.window.atReviewHazards();
     return captured.length ? captured[0] : null;
   }
@@ -12687,7 +12709,7 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   sb.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
   sb.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: new Date(Date.now() + 377895000).toISOString(), intensity: 'low' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: new Date(Date.now() + 377895000).toISOString(), intensity: 'low' }));
   sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   sb.atHydrateHeroTimer(preCanvas);
   tester.assert(/^\d+d \d+h \d+m$/.test(binds3['at-hero-timer'] || ''),
@@ -12764,7 +12786,7 @@ tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start w
   sb.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
   sb.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: new Date(Date.now() + 7200000).toISOString(), intensity: 'low' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: new Date(Date.now() + 7200000).toISOString(), intensity: 'low' }));
   sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   tester.assert(sb.window.atPreDeployDeprecated() === false,
     'future startDate → not deprecated');
@@ -12784,7 +12806,7 @@ tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start w
   sb.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
   sb.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: new Date(Date.now() - 3600000).toISOString(), intensity: 'low' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: new Date(Date.now() - 3600000).toISOString(), intensity: 'low' }));
   sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   tester.assert(sb.window.atPreDeployDeprecated() === true,
     'past startDate → deprecated');
@@ -12837,7 +12859,7 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
 
   function makeActiveDraft(startOffsetMs, durationDays) {
     return {
-      origin: 'Sierra', activity: 'hike', intensity: 'low',
+      origin: 'Sierra', activity: 'walk', intensity: 'low',
       startDate: new Date(Date.now() + startOffsetMs).toISOString(),
       durationDays: durationDays,
     };
@@ -12989,7 +13011,7 @@ tester.group('Group 41-C — stale-trip update flow: banner CTA opens edit mode 
   // Stale draft: start 1h ago, pre-deploy confirm state (weather already
   // confirmed before the window passed — the classic stale-trip shape).
   sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-    origin: 'Sierra', activity: 'hike', intensity: 'low',
+    origin: 'Sierra', activity: 'walk', intensity: 'low',
     startDate: new Date(Date.now() - 3600000).toISOString(),
   }));
   sb.window.localStorage.setItem('td_active_trip_confirm_state',
@@ -13024,7 +13046,7 @@ tester.group('Group 41-C — stale-trip update flow: banner CTA opens edit mode 
   // 3. After the designer saves a FUTURE start (update), the AT view
   //    re-derives from the updated draft — no manual reset needed.
   sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-    origin: 'Sierra', activity: 'hike', intensity: 'low',
+    origin: 'Sierra', activity: 'walk', intensity: 'low',
     startDate: new Date(Date.now() + 2 * 86400000).toISOString(),
   }));
   tester.assert(sb.window.atPreDeployDeprecated() === false,
@@ -14726,7 +14748,7 @@ tester.group('Group 45 — heat detection on the AT factual hazard seams (hero c
     win.__tdWeatherService = { getWeatherData: function () { return payload; } };
     const sb = runOrchestratorInSandbox(win);
     return sb.window.atDeriveAdvisories({
-      origin: 'Sierra', activity: 'hike', intensity: 'low', crew: 'solo', durationDays: 2,
+      origin: 'Sierra', activity: 'walk', intensity: 'low', crew: 'solo', durationDays: 2,
     });
   }
   // 38° peak inside the payload (current cooler) → red Heatwave advisory.
@@ -14783,7 +14805,7 @@ tester.group('factual hazards localize with the active locale (user request: haz
     win.__tdWeatherService = { getWeatherData: function () { return payload; } };
     const sb = runOrchestratorInSandbox(win);
     return sb.window.atDeriveAdvisories({
-      origin: 'Sierra', activity: 'hike', intensity: 'high', crew: 'solo', durationDays: 2,
+      origin: 'Sierra', activity: 'run', intensity: 'high', crew: 'solo', durationDays: 2,
     });
   }
   // 38° peak + 48 km/h wind + 2° cold low → localized high hazards.
@@ -14874,7 +14896,7 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
     }
     if (intensity === null) w.localStorage.removeItem('td_shell_designer_draft');
     else w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-      origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: intensity,
+      origin: 'Sierra', activity: seedActivityFor(intensity), startDate: '2026-08-14T06:00', intensity: intensity,
       crew: 'solo', durationDays: 1,
     }));
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
@@ -14973,7 +14995,7 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
     sbWin.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Shell' }]));
     // intensity 'high' → red hazard path; 'low' → no weather warnings.
     sbWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-      origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: intensity,
+      origin: 'Sierra', activity: seedActivityFor(intensity), startDate: '2026-08-14T06:00', intensity: intensity,
       crew: 'solo', durationDays: 1,
     }));
     sbWin.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
@@ -15014,7 +15036,7 @@ tester.group('Group 46 — weather conditions hazards detected by active trip he
   const win = makeDefaultSandboxWindow();
   win.localStorage.setItem('plugin_insights', 'true'); // insights enabled
   win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-    origin: 'Mount Washington', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low',
+    origin: 'Mount Washington', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low',
     crew: 'solo', durationDays: 1,
   }));
   // Weather service provides payload where forecast days have high wind + rain

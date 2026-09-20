@@ -16,6 +16,8 @@
 
 'use strict';
 
+import { effortGrade, normalizeGrade } from './EffortGrade.mjs';
+
 var DEFAULTS = {
   duration: 4,
   activity: 'hike',
@@ -36,6 +38,21 @@ var INTENSITIES = {
   moderate: { label: 'Moderate', icon: '⚡', multiplier: 1 },
   hard:     { label: 'Hard', icon: '🔥', multiplier: 1.2 }
 };
+
+// The scenario's vocabulary is easy|moderate|hard; the trip's ONE shared effort
+// grade is low|mod|high (js/services/EffortGrade.mjs). ONE mapping, applied both
+// to a real draft and to the bounds check below — it used to live inline in
+// tripDraftScenario only, so a scenario built from the grade could be re-bounded
+// into a different level on the way through normalizeScenario.
+var GRADE_TO_INTENSITY = { low: 'easy', mod: 'moderate', high: 'hard' };
+
+/** Any spelling of an effort (scenario, canonical or legacy) → scenario key. */
+function _scenarioIntensityOf(raw) {
+  var key = String(raw == null ? '' : raw).toLowerCase().trim();
+  if (INTENSITIES[key]) return key;
+  var level = normalizeGrade(key);
+  return (level && GRADE_TO_INTENSITY[level]) || DEFAULTS.intensity;
+}
 
 var TEMPERATURES = {
   cool: { label: 'Cool · 12°C', tempC: 12, icon: '❄️' },
@@ -77,7 +94,7 @@ function normalizeScenario(draft) {
   return {
     duration: clamp(Math.round(toNumber(draft.duration, DEFAULTS.duration)), 1, 12),
     activity: ACTIVITIES[draft.activity] ? draft.activity : DEFAULTS.activity,
-    intensity: INTENSITIES[draft.intensity] ? draft.intensity : DEFAULTS.intensity,
+    intensity: _scenarioIntensityOf(draft.intensity),
     temperature: TEMPERATURES[draft.temperature] ? draft.temperature : DEFAULTS.temperature,
     userWeight: clamp(toNumber(draft.userWeight, DEFAULTS.userWeight), 35, 200),
     participants: Array.isArray(draft.participants) ? draft.participants : []
@@ -290,11 +307,11 @@ function tripDraftScenario(draft, opts) {
   }
   var activityRaw = String(draft.activity || '').toLowerCase();
   var activity = ACTIVITIES[activityRaw] ? activityRaw : DEFAULTS.activity;
-  var intensityRaw = String(draft.intensity || '').toLowerCase();
-  var intensity = INTENSITIES[intensityRaw] ? intensityRaw
-    : intensityRaw === 'low' ? 'easy'
-      : intensityRaw === 'mod' ? 'moderate'
-        : intensityRaw === 'high' ? 'hard' : DEFAULTS.intensity;
+  // The effort comes from the trip's ONE shared grade, not from the stored
+  // `intensity` mirror: the mirror is blank on a preset/deploy path that never
+  // touched it (a run was watered as a moderate hike) and can be stale beside a
+  // renamed activity. See js/services/EffortGrade.mjs.
+  var intensity = _scenarioIntensityOf(effortGrade(draft));
   var tempC = _resolveTripTempC(draft, opts);
   var temperature = tempC === null ? DEFAULTS.temperature : _tempCToBand(tempC);
   var userWeight = _profileUserWeight() || toNumber(draft.userWeight, DEFAULTS.userWeight);

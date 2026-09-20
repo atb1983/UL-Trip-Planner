@@ -86,8 +86,10 @@ export function computeHydrationPenalty(draft, wData) {
     for (var hzi = 0; hzi < HYDRATION_HEAT_TIERS.length; hzi++) {
       if (temp >= HYDRATION_HEAT_TIERS[hzi][0]) { base = HYDRATION_HEAT_TIERS[hzi][1]; break; }
     }
-    var act = String(draft.activity || 'hike').toLowerCase();
-    var highOutput = (draft.intensity === 'high' || act === 'run' || act === 'cycle');
+    // High-output is the shared predicate (src/views/active-trip/state.mjs),
+    // the same one the Active Trip's own score and hydration demand use — so
+    // this copy can never grade a trip differently from the one on screen.
+    var highOutput = isHighEffortTrip(draft);
     var val = Math.round(base * (highOutput ? HYDRATION_HIGH_OUTPUT_MULT : 1));
     var why = '';
     if (val > 0) {
@@ -122,7 +124,8 @@ export function computeRoutePenalty(draft) {
     if (!isFinite(dist) || dist <= 0 || !isFinite(days) || days <= 0) return 0;
     var act = String(draft.activity || 'hike').toLowerCase();
     var cap = ROUTE_CAPACITY_KM_DAY[act] || ROUTE_CAPACITY_KM_DAY.hike;
-    var mult = ROUTE_INTENSITY_MULT[draft.intensity] || ROUTE_INTENSITY_MULT.mod;
+    // Pacing capacity follows the trip's GRADE, not the stored mirror.
+    var mult = ROUTE_INTENSITY_MULT[effortGradeOf(draft)] || ROUTE_INTENSITY_MULT.mod;
     var capacity = cap * mult;
     var needed = dist / days;
     if (needed <= capacity) return 0;

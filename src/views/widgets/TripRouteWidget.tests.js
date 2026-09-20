@@ -141,6 +141,22 @@ function createMockElement(tag, attrsMap) {
   }
 }
 
+// The REAL shared route helpers, bridged exactly as the shell loads them
+// (js/route-ui-helpers.mjs is an include that runs before any widget), so a
+// group can pin the rules the card delegates to (the geometry-first line
+// resolver, the covered-track index) instead of a stub's opinion of them.
+function realHelpers() {
+  const sandbox = {
+    window: { globalT: null, Units: null, localStorage: null },
+    console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
+    Date, Math, isNaN, JSON, setTimeout, clearTimeout, parseFloat, parseInt, Number, isFinite
+  };
+  vm.createContext(sandbox);
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+  vm.runInContext(src.replace(/^export /gm, ''), sandbox);
+  return sandbox.window.RouteUiHelpers;
+}
+
 function runSandbox(customGlobals = {}) {
   const registered = {};
   const sandbox = {
@@ -961,21 +977,6 @@ const tester = new SimpleTester();
       L._polylines = polys;
       return L;
     }
-    // The REAL shared route helpers, bridged exactly as the shell loads them
-    // (js/route-ui-helpers.mjs is an include that runs before any widget), so
-    // this pins the geometry-first line resolver the card now delegates to
-    // (RouteUiHelpers.routeLineLatLngs) instead of a stub's opinion of it.
-    function realHelpers() {
-      const sandbox = {
-        window: { globalT: null, Units: null, localStorage: null },
-        console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
-        Date, Math, isNaN, JSON, setTimeout, clearTimeout, parseFloat, parseInt, Number, isFinite
-      };
-      vm.createContext(sandbox);
-      const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
-      vm.runInContext(src.replace(/^export /gm, ''), sandbox);
-      return sandbox.window.RouteUiHelpers;
-    }
     function mountWith(routeData) {
       const L = recordingLeaflet();
       const s = runSandbox({ L: L, RouteUiHelpers: realHelpers() });
@@ -1035,6 +1036,78 @@ const tester = new SimpleTester();
       && /\.setLatLngs\(lineLatLngs\)/.test(widgetSrc),
       'one line resolver + one geometry guard, and the in-place update re-uses the'
       + ' resolved line (a route swap can never fall back to the stop hops)');
+  });
+
+  await tester.group('16c. A live trip\u2019s OWN map draws the covered / remaining track', (t) => {
+    // User request: "a live trip shows the track actually behind the user".
+    // This card is the live trip's own map, and it used to build one private
+    // solid polyline — so the walked-vs-remaining split existed everywhere
+    // EXCEPT where the trip was actually being walked. It now draws through the
+    // shared track seam (mapLeaflet.drawRouteTrack) with the split index the
+    // ONE rule answers (RouteUiHelpers.routeCoveredEndIndex, fed by the same
+    // check-in pointer the pills render).
+    function stage(seed) {
+      const calls = [];
+      const g = checkinGlobals(seed);
+      const mapLeaflet = {
+        drawRouteTrack: function (map, latlngs, opts) { calls.push({ op: 'draw', latlngs: latlngs, opts: opts }); return { covered: {}, remaining: {}, position: {}, line: null, splitIndex: (opts || {}).coveredEndIndex }; },
+        updateRouteTrack: function (map, track, latlngs, opts) { calls.push({ op: 'update', latlngs: latlngs, opts: opts }); return { covered: {}, remaining: {}, position: {}, line: null, splitIndex: (opts || {}).coveredEndIndex }; },
+        createRoutePolyline: function () { calls.push({ op: 'private-line' }); return null; }
+      };
+      const _rh = realHelpers();
+      const { sandbox } = runSandbox({
+        L: fakeLeaflet(),
+        mapLeaflet: mapLeaflet,
+        localStorage: g.localStorage,
+        WaypointCheckins: g.WaypointCheckins,
+        RouteUiHelpers: _rh
+      });
+      const slot = createMockElement('div');
+      slot.setAttribute('data-widget-state', 'expanded');
+      sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+      return { slot: slot, sandbox: sandbox, calls: calls, group: g };
+    }
+
+    // No check-ins yet: the card still draws its line, and asks for NO split
+    // (nothing is behind the user), so the map is not artfully half-greyed.
+    const none = stage(null);
+    t.assert(none.calls.length === 1 && none.calls[0].op === 'draw',
+      'the line is drawn through the shared track seam, not a private polyline');
+    t.assert(none.calls[0].opts.coveredEndIndex === -1,
+      'with nothing checked in the track has no split (got ' + none.calls[0].opts.coveredEndIndex + ')');
+    t.assert(!none.calls.some((c) => c.op === 'private-line'),
+      'the private solid polyline is never built when the seam is loaded');
+
+    // One check-in: the covered track ends on the vertex of THAT stop.
+    const ROUTE = ROUTE_DATA;
+    const one = stage([{ wpId: 'wp-0', routeKey: ROUTE.routeId, timestamp: 1000 }]);
+    t.assert(one.calls[0].opts.coveredEndIndex === 0,
+      'checking in at the START puts the split on the origin vertex (got ' + one.calls[0].opts.coveredEndIndex + ')');
+    const second = stage([
+      { wpId: 'wp-0', routeKey: ROUTE.routeId, timestamp: 1000 },
+      { wpId: 'wp-1', routeKey: ROUTE.routeId, timestamp: 2000 }
+    ]);
+    t.assert(second.calls[0].opts.coveredEndIndex > 0,
+      'a check-in further along moves the split off the origin (got ' + second.calls[0].opts.coveredEndIndex + ')');
+
+    // A logged check-in reaches the map on the NEXT read of the same card: a
+    // trip checked in while the card was out of sight must not need a reload.
+    const live = stage(null);
+    live.group.WaypointCheckins.saveCheckins(
+      [{ wpId: 'wp-0', routeKey: ROUTE.routeId, timestamp: 5000 }], live.group.localStorage);
+    live.sandbox.refreshTripRouteWidget(live.slot, ROUTE);
+    const draws = live.calls.filter((c) => c.op === 'draw');
+    t.assert(draws.length === 2,
+      'the refresh re-reads the route through the shared track seam (got ' + draws.length + ' draws)');
+    t.assert(draws[1].opts.coveredEndIndex === 0,
+      'and the new read carries the NEW split, so a check-in shows on the next render (got '
+        + draws[1].opts.coveredEndIndex + ')');
+
+    // The in-place update path (a route refresh on a live map) must forward the
+    // RECOMPUTED split — a stale index would leave the track behind the trip.
+    t.assert(/_coveredEndIndex\(data, lineLatLngs, restate\)/.test(widgetSrc)
+      && /updateRouteTrack\(host\._trMap, host\._trTrack, lineLatLngs/.test(widgetSrc),
+      'the in-place update recomputes the split and hands it to the shared update');
   });
 
   // User request: the whole card opens the FULL Trip Route panel (the

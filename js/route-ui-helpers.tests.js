@@ -63,7 +63,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -1002,6 +1002,87 @@ async function runTests() {
       && h.routeStopPositions({}).length === 0,
       'an empty or missing route resolves to nothing');
     t.assert(typeof loadHelpers().win.RouteUiHelpers.routeStopPositions === 'function',
+      'the rule rides the window bridge for the classic consumers');
+  });
+
+  await tester.group('routeCoveredEndIndex — the walked track ends at the last CHECK-IN', (t) => {
+    const h = loadHelpers().exports;
+    // A three-stop route whose geometry the stops sit on (indices 0 / 4 / 9).
+    const stops = [
+      { lat: 40.00, lon: -3.00 },
+      { lat: 40.02, lon: -3.02 },
+      { lat: 40.04, lon: -3.04 },
+    ];
+    const feature = (wp) => ({
+      geometry: { coordinates: [
+        [-3.00, 40.00], [-3.005, 40.005], [-3.01, 40.01], [-3.015, 40.015], [-3.02, 40.02],
+        [-3.025, 40.025], [-3.03, 40.03], [-3.035, 40.035], [-3.04, 40.04], [-3.045, 40.045],
+      ] },
+      properties: { way_points: wp },
+    });
+    const route = { routeFeature: feature([0, 4, 9]), waypoints: stops };
+    const pos = h.routeStopPositions(route);
+    t.assert(pos.length === 3 && pos[0].geoIndex === 0 && pos[1].geoIndex === 4 && pos[2].geoIndex === 9,
+      'the fixture places the stops on vertices 0 / 4 / 9 (got ' + pos.map((p) => p.geoIndex).join(',') + ')');
+
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [], lineLength: 10 }) === -1,
+      'no check-ins → nothing is behind the user (no split)');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [0], lineLength: 10 }) === 0,
+      'one check-in at the START → the split sits on the origin vertex');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [0, 1], lineLength: 10 }) === 4,
+      'the covered track ends at the LAST checked-in stop, not the one still ahead');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [1], lineLength: 10 }) === 4,
+      'a single check-in mid-route covers the legs already behind that stop');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [0, 2], lineLength: 10 }) === 9,
+      'the FURTHEST checked-in stop wins, whatever order the records arrive in');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [0, 1, 2], lineLength: 10, complete: true }) === 9,
+      'a COMPLETE trip ends on the last vertex — nothing is left dashed');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [0, 1, 2], lineLength: 10 }) === 9,
+      'without the complete flag the last stop still ends the covered track');
+
+    // Degrades honestly instead of guessing.
+    const noGeo = h.routeStopPositions({ waypoints: stops });
+    t.assert(h.routeCoveredEndIndex({ stopPositions: noGeo, doneIndices: [1], lineLength: 10 }) === -1,
+      'a stop the line cannot place yields no split rather than a guessed vertex');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [7], lineLength: 10 }) === -1,
+      'a checked-in index with no matching stop yields no split');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: [0, 1], lineLength: 4 }) === -1,
+      'a vertex beyond the drawn line is refused');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: null, doneIndices: [0], lineLength: 10 }) === -1
+      && h.routeCoveredEndIndex({ stopPositions: pos, doneIndices: null, lineLength: 10 }) === -1,
+      'missing inputs resolve to "no split"');
+
+    // The list DROPS a stop with no coordinates, so the match must be by the
+    // waypoint's own index — matching by array position would have slid every
+    // later stop by one and put the split on the wrong vertex.
+    // The router's `way_points` describe the LOCATED stops, so the fixture
+    // lists the two vertices those two stops actually sit on.
+    const gapped = { routeFeature: feature([0, 9]), waypoints: [stops[0], { name: 'no coords' }, stops[2]] };
+    const gappedPos = h.routeStopPositions(gapped);
+    t.assert(gappedPos.length === 2 && gappedPos[1].index === 2,
+      'an unlocated stop is dropped but the survivors keep their waypoint index');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: gappedPos, doneIndices: [2], lineLength: 10 }) === 9,
+      'the split follows the located stop at waypoint index 2 (never the array slot)');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: gappedPos, doneIndices: [1], lineLength: 10 }) === -1,
+      'checking in the stop with NO coordinates cannot move the split');
+
+    // A MANUAL chain (no calculated geometry) is drawn from the located stops
+    // themselves, so its split is a position ON that chain — `geoIndex` is -1
+    // for every stop there, and reading it would leave a hand-built route with
+    // no track at all however many stops the user checked in.
+    const chain = h.routeStopPositions({ waypoints: stops });
+    t.assert(chain.every((p) => p.geoIndex === -1),
+      'a geometry-less route carries no geometry index for its stops');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: chain, doneIndices: [0], lineLength: 3, stopChain: true }) === 0,
+      'on the stop chain the split is the checked-in stop\u2019s position on the line');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: chain, doneIndices: [1], lineLength: 3, stopChain: true }) === 1,
+      'and it follows the last check-in along the chain');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: chain, doneIndices: [2], lineLength: 1, stopChain: true }) === -1,
+      'a chain position past the drawn line is refused (never an out-of-range slice)');
+    t.assert(h.routeCoveredEndIndex({ stopPositions: chain, doneIndices: [0, 1, 2], lineLength: 3, stopChain: true, complete: true }) === 2,
+      'a finished chain trip is covered to its last vertex');
+
+    t.assert(typeof loadHelpers().win.RouteUiHelpers.routeCoveredEndIndex === 'function',
       'the rule rides the window bridge for the classic consumers');
   });
 

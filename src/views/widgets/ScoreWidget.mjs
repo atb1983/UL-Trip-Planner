@@ -14,7 +14,12 @@
  * Conventions:
    - Real ESM module (PR-R4.5 Slice 1): explicit `export`s; window bridge kept for legacy callers.
  *   - Window-attached; tests use vm.runInContext
+ *   - The trip's effort grade comes from the ONE shared resolver
+ *     (js/services/EffortGrade.mjs) — never from the draft's `intensity`
+ *     mirror, which is a written-through copy (audit 2026-09-20).
  */
+
+import { effortGrade } from '/js/services/EffortGrade.mjs';
 
   'use strict';
 
@@ -373,7 +378,7 @@
             origin: (typeof window.tdEnvSelectedLocLabel === 'function') ? window.tdEnvSelectedLocLabel(live) : (live.origin || ''),
             startDate: live.startDate,
             durationDays: live.durationDays || 1,
-            intensity: (typeof window.tdIntensityFor === 'function') ? window.tdIntensityFor(live) : (live.intensity || 'mod'),
+            intensity: effortGrade(live),
             activity: live.activity || 'hike',
             forecastSource: live.forecastSource || 'live'
           };
@@ -482,10 +487,10 @@
               deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
               totalDed += rainPen;
             }
-            var _swInten = (draft && (draft.intensity === 'low' || draft.intensity === 'mod' || draft.intensity === 'high'))
-              ? draft.intensity
-              : ((draft && (draft.activity === 'run' || draft.activity === 'cycle')) ? 'high'
-                : (draft && draft.activity === 'walk') ? 'low' : 'mod');
+            // The trip's ONE shared grade (js/services/EffortGrade.mjs). This
+            // used to be a private copy that preferred the mirror and then
+            // re-derived from the activity by hand (audit 2026-09-20).
+            var _swInten = effortGrade(draft);
             var _swHeatGate = Math.min(30, 36 - (_swInten === 'high' ? 6 : (_swInten === 'mod' ? 2 : 0)) - 1);
             var _swColdGate = 2 + Math.round((_swInten === 'high' ? 4 : (_swInten === 'mod' ? 2 : 0)) / 2);
             if (feel <= _swColdGate || temp >= _swHeatGate) {
@@ -510,7 +515,7 @@
         }
       } catch (_) {}
 
-      var intensity = draft.intensity || 'mod';
+      var intensity = effortGrade(draft);
       totalDed = (typeof window !== 'undefined' && typeof window.applyIntensityAdjustment === 'function')
         ? window.applyIntensityAdjustment(totalDed, intensity)
         : (intensity === 'high' ? totalDed + 10 : (intensity === 'low' ? totalDed - 5 : totalDed));

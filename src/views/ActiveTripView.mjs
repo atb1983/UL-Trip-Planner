@@ -232,7 +232,10 @@ function _hydrationRequiredLPerDay(draft, temp) {
   for (var tmi = 0; tmi < HYDRATION_TEMP_L_MULT.length; tmi++) {
     if (temp >= HYDRATION_TEMP_L_MULT[tmi][0]) { mult = HYDRATION_TEMP_L_MULT[tmi][1]; break; }
   }
-  mult *= (HYDRATION_INT_L_MULT[draft.intensity] || HYDRATION_INT_L_MULT.mod);
+  // The effort multiplier follows the trip's GRADE, not the stored mirror: a
+  // custom 'high' activity that never wrote the mirror used to land on `mod`
+  // here (under-watering the trip) while the badge beside it said High.
+  mult *= (HYDRATION_INT_L_MULT[effortGradeOf(draft)] || HYDRATION_INT_L_MULT.mod);
   return Math.round(base * mult * 10) / 10;
 }
 
@@ -250,8 +253,9 @@ function atComputeHydrationPenalty(draft, wData) {
     for (var hzi = 0; hzi < HYDRATION_HEAT_TIERS.length; hzi++) {
       if (temp >= HYDRATION_HEAT_TIERS[hzi][0]) { base = HYDRATION_HEAT_TIERS[hzi][1]; break; }
     }
-    var act = String(draft.activity || 'hike').toLowerCase();
-    var highOutput = (draft.intensity === 'high' || act === 'run' || act === 'cycle');
+    // High-output is the shared predicate — the same one the score's heat/cold
+    // ladders use — so the demand line and the badge cannot contradict.
+    var highOutput = isHighEffortTrip(draft);
     var val = Math.round(base * (highOutput ? HYDRATION_HIGH_OUTPUT_MULT : 1));
     var why = '';
     if (val > 0) {
@@ -290,7 +294,9 @@ function atComputeRoutePenalty(draft) {
     if (!isFinite(dist) || dist <= 0 || !isFinite(days) || days <= 0) return 0;
     var act = String(draft.activity || 'hike').toLowerCase();
     var cap = ROUTE_CAPACITY_KM_DAY[act] || ROUTE_CAPACITY_KM_DAY.hike;
-    var mult = ROUTE_INTENSITY_MULT[draft.intensity] || ROUTE_INTENSITY_MULT.mod;
+    // Pacing capacity scales with the trip's GRADE (see effortGradeOf) — the
+    // stored mirror used to decide how far a day could go.
+    var mult = ROUTE_INTENSITY_MULT[effortGradeOf(draft)] || ROUTE_INTENSITY_MULT.mod;
     var capacity = cap * mult;
     var needed = dist / days;
     if (needed <= capacity) return 0;
@@ -552,7 +558,7 @@ function atAggregateWeather(wData, draft) {
       // Same penalty math as atComputeTripScore's weather block (keep in
       // sync with WX_THRESH): wind (wind−25)×1.2, rain rain/5, cold/heat
       // ladder (activity-aware — user decision 2026-09), flat UV 5.
-      var _agInten = _atIntensityOf(draft);
+      var _agInten = effortGradeOf(draft);
       var _agHeatGate = Math.min(30, 36 - _atHeatDrop(_agInten) - 1);
       var _agColdGate = 2 + Math.round(_atColdRise(_agInten) / 2);
       var pen = 0;
@@ -1799,19 +1805,18 @@ function atDeriveTemp(intensity) {
   return 15; // mod or unset
 }
 
-// Effort-intensity derivation for the score (user decision 2026-09): the
-// canonical heat/cold ladders grade by how hard the trip is. The draft's
-// own intensity wins; otherwise the activity's built-in effort applies
-// (walk low, hike mod, run/cycle high, custom → mod unless it says
-// otherwise). Same mapping as ACTIVITY_INTENSITY in the trip designer.
-function _atIntensityOf(draft) {
-  var inten = draft && draft.intensity;
-  if (inten === 'low' || inten === 'mod' || inten === 'high') return inten;
-  var act = String((draft && draft.activity) || '');
-  if (act === 'run' || act === 'cycle') return 'high';
-  if (act === 'walk') return 'low';
-  return 'mod';
-}
+// ─── The trip's effort grade — the ONE resolver, never a local copy ──────────
+//
+// `effortGradeOf(draft)` / `isHighEffortTrip(draft)` come from this view's state
+// module (src/views/active-trip/state.mjs), which reads the shared resolver
+// (js/services/EffortGrade.mjs) through its window bridge. Every grade consumer
+// in this file asks those two — the hero badge, atDeriveTemp's heat/cold gates,
+// the hydration demand, the route-pacing capacity and the advisories.
+//
+// This file used to derive the grade itself and PREFERRED the stored
+// `draft.intensity` mirror, which is how one trip got two grades: delete a
+// custom 'high' activity and the fallback walk still graded High here (and
+// watered the trip as high-output) while the Conditions card graded it Low.
 
 // Effort scale shared by the heat/cold ladders and their gates (mirrors
 // WeatherHazards.EFFORT_HEAT_DROP / EFFORT_COLD_RISE — deterministic
@@ -2434,7 +2439,7 @@ function atComputeTripScore(draft) {
   // Effort-intensity drives the activity-aware heat/cold ladders (user
   // decision 2026-09): the same 34° is severe on a hike, manageable on a
   // walk. Derives from the draft's intensity or its activity.
-  var intensity = _atIntensityOf(draft);
+  var intensity = effortGradeOf(draft);
   var fcSource = draft.forecastSource || 'live';
 
   // Fetch live weather ONCE — same payload + mode the widget uses.
@@ -2686,7 +2691,7 @@ function atComputeTripScore(draft) {
     var _rDays = Number(draft.durationDays);
     var _rAct = String(draft.activity || 'hike');
     var _rCap = (ROUTE_CAPACITY_KM_DAY[_rAct.toLowerCase()] || ROUTE_CAPACITY_KM_DAY.hike)
-      * (ROUTE_INTENSITY_MULT[draft.intensity] || ROUTE_INTENSITY_MULT.mod);
+      * (ROUTE_INTENSITY_MULT[effortGradeOf(draft)] || ROUTE_INTENSITY_MULT.mod);
     deductions.push({
       icon: '🗺️',
       label: 'Route pacing',
@@ -3146,8 +3151,8 @@ function atHydrateOverview(canvas, draft) {
   if (sepEl && sepEl.style) {
     sepEl.style.display = wxPluginOn ? '' : 'none';
   }
-  // Weather snapshot — read from the draft + intensity.
-  var intensity = draft.intensity || 'mod';
+  // Weather snapshot — read from the draft + its effort grade.
+  var intensity = effortGradeOf(draft);
   var temp = atDeriveTemp(intensity);
   var wind = (draft.forecastSource === 'mock') ? 18 : 32;
   var rain = (draft.forecastSource === 'mock') ? 10 : 30;
@@ -3848,7 +3853,7 @@ function atDeriveAdvisories(draft) {
   } catch (_) { /* widget seam unavailable — fall through */ }
   // Shared variable extraction — both the LogisticsEvaluator seam and the
   // fallback heuristics use these, so declare them once at function scope.
-  const intensity = draft.intensity || 'mod';
+  const intensity = effortGradeOf(draft);
   const month = atGetDraftMonth(draft);
   const crew = draft.crew || 'solo';
   const duration = (typeof draft.durationDays === 'number') ? draft.durationDays : 1;
@@ -8062,7 +8067,7 @@ function atHydrateScoreCard(canvas, draft) {
         // atComputeTripScore (heat uses the atHeatPenalty ladder, cold the
         // feels-like one; both grade by the trip's effort intensity — user
         // decision 2026-09).
-        var _scInten = _atIntensityOf(draft);
+        var _scInten = effortGradeOf(draft);
         var _scHeatGate = Math.min(30, 36 - _atHeatDrop(_scInten) - 1);
         var _scColdGate = 2 + Math.round(_atColdRise(_scInten) / 2);
         if (feel <= _scColdGate || temp >= _scHeatGate) {
@@ -9234,10 +9239,11 @@ function atHydrateHeaderFromDraft(canvas) {
   atHydrateCurrentLoc(canvas, draft);
   atSyncCurrentLocChip(canvas, draft);
   atHydrateChipsHint(canvas, draft);
-  // Effort grade: use the canonical _atIntensityOf resolver (mirrors tdIntensityFor)
-  // so the badge is never blank when the activity implies a grade (walk→low,
-  // hike→mod, run/cycle→high) even if the user never explicitly chose intensity.
-  var intensityVal = _atIntensityOf(draft) || '';
+  // Effort grade: the canonical shared resolver (effortGradeOf) so the badge is
+  // never blank when the activity implies a grade (walk→low, hike→mod,
+  // run/cycle→high) even if the user never explicitly chose intensity, and so it
+  // states the SAME grade the Conditions card, hydration and pacing computed.
+  var intensityVal = effortGradeOf(draft) || '';
   // Day chip: the trip day derived from draft.todayDay (defaults to 1,
   // same fallback as the Today card) — the hero Day badge lives in the
   // canonical chip row now (user request), not as a standalone Row-1 pill.
@@ -9944,7 +9950,7 @@ function atHydrateHeroWeather(canvas, draft) {
   if (!canvas) return;
   if (!draft) draft = atReadTripDraft();
   if (!draft) draft = {};
-  var intensity = draft.intensity || 'mod';
+  var intensity = effortGradeOf(draft);
   var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
 
   // Fetch live weather once (same seam as atComputeWeatherScore /

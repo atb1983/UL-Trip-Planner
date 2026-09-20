@@ -2,6 +2,8 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+import { isHighEffort, sunriseBufferMinutes, effortGrade } from '/js/services/EffortGrade.mjs';
+
 /**
  * Reflect an activity in the What-section radio group
  * (#td-activity-grid .td-activity-opt). The single implementation for every
@@ -179,17 +181,24 @@ globalThis.tdDeleteCustomActivity = function tdDeleteCustomActivity(canvasEl) {
   // is gone, so the trip lands on a real profile (walk/hike/run/cycle).
   var fallback = (typeof tdFirstAvailableActivity === 'function')
     ? tdFirstAvailableActivity() : 'walk';
+  // `intensity` is the written-through MIRROR of the grade, and deleting the
+  // definition changes the grade (the fallback activity has its own) — so it is
+  // rewritten here. Leaving it behind is how a deleted custom 'high' activity
+  // kept watering a walk as high-output and kept the hero badge on High while
+  // the Conditions card graded the same trip Low (audit 2026-09-20).
   if (typeof tdStateStore !== 'undefined' && tdStateStore.batch) {
     tdStateStore.batch({
       activity: fallback,
       customActivityName: '',
-      customIntensity: ''
+      customIntensity: '',
+      intensity: effortGrade({ activity: fallback })
     });
   } else {
     var state = tdGetState();
     state.activity = fallback;
     state.customActivityName = '';
     state.customIntensity = '';
+    state.intensity = effortGrade({ activity: fallback });
   }
   tdRenderCustomActivityOpt(canvasEl);
   if (typeof tdHydrateCustomPack === 'function') {
@@ -233,16 +242,16 @@ globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
     temp = window.__tdLastWeatherData.temp;
   }
   var hot = (temp !== null && temp >= 28);
-  // Activity-aware start: high-effort activities (run/cycle/high custom)
-  // start AT sunrise (buffer 0) — the effort generates body heat, so the
-  // safest window begins at first light to beat the midday heat; walk/hike
-  // get the full daylight buffer (60min, 15min when hot) so they never
-  // start in the dark.
+  // Activity-aware start: high-effort trips (run/cycle, or a custom activity
+  // the user graded High) start AT sunrise (buffer 0) — the effort generates
+  // body heat, so the safest window begins at first light to beat the midday
+  // heat; walk/hike get the full daylight buffer (60min, 15min when hot) so
+  // they never start in the dark. The grade and the buffer are BOTH the shared
+  // rule (js/services/EffortGrade.mjs) — TripTimeAdvisor states the same
+  // sentence for the same trip and used to carry its own copy of both.
   var activity = (state && state.activity) || '';
-  var intensity = tdIntensityFor(state);
-  var highEffort = (activity === 'run' || activity === 'cycle'
-    || (activity === 'custom' && intensity === 'high'));
-  var buffer = highEffort ? 0 : (hot ? 15 : 60); // minutes after sunrise
+  var highEffort = isHighEffort(state);
+  var buffer = sunriseBufferMinutes(state, { hot: hot }); // minutes after sunrise
 
   var sun = tdComputeSunTimes(base);
   var dayStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());

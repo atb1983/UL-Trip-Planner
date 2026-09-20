@@ -59,6 +59,15 @@ const EXPECTED = {
   // instance (the Favourites / Discovery detail subpanels stack, so a second
   // shared-host preview can be mounted underneath them).
   renderLocationPreview: 'function', destroyLocationPreview: 'function',
+  // Deliberate ADDITION (not a split artefact): the covered/remaining route
+  // track — the ONE place that draws a live trip's walked-vs-remaining line,
+  // so the inspector's Trip Route panel and the Active Trip Trip Route card
+  // cannot paint the same trip two ways. The WHERE rule (which vertex the
+  // walked track ends at) stays in RouteUiHelpers.routeCoveredEndIndex; these
+  // are the drawing half.
+  drawRouteTrack: 'function', buildRouteTrackLayers: 'function',
+  addRouteTrackLayers: 'function', removeRouteTrackLayers: 'function',
+  updateRouteTrack: 'function', normalizeRouteSplitIndex: 'function',
   // Canonical LOCATION pin — a deliberate ADDITION (not a split artefact): the
   // single-place previews draw this instead of a route marker, so a location
   // preview can never be mistaken for a route view.

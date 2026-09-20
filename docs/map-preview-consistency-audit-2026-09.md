@@ -324,6 +324,47 @@ announcement reaching the same row).
 
 ---
 
+### 5.9 A live trip's own map drew no covered track — and the panel's split was a stop ahead (`covered-track-2026-09-20`)
+
+**Report:** "so a live trip shows the track actually behind the user."
+
+**What was there.** The covered/remaining split existed, but only in `preview.mjs` and only
+one surface asked for it. Two defects sat under that:
+
+1. **The Active Trip Trip Route card (`TripRouteWidget`) — the live trip's OWN map — drew
+   one private solid polyline.** It built the line itself (`createRoutePolyline`) instead of
+   going through a shared track, so the one place a trip is actually being walked was the
+   one place the walked track was invisible.
+2. **`TripRouteFullWidget` split on the stop still AHEAD.** It took the vertex of
+   `WaypointCheckins.currentWaypoint` — the first waypoint with NO check-in, i.e. the one
+   the user is walking TOWARD — so the leg in progress was painted as already behind them.
+
+**The rule now.** WHERE the covered track ends is one shared answer,
+`RouteUiHelpers.routeCoveredEndIndex({ stopPositions, doneIndices, lineLength, complete,
+stopChain })`: the last stop the user CHECKED IN (a check-in is the fact the user asserted;
+with none there is no split), the last vertex when every stop is checked in, and — on a
+manual route with no calculated geometry — the stop's position on the stop chain, because
+`geoIndex` is -1 for every stop there. Stops are matched by their ORIGINAL waypoint index:
+`routeStopPositions` drops a stop with no coordinates, so array position would slide every
+later stop by one and put the split on the wrong vertex.
+
+HOW it is drawn is the other half, in the `preview.mjs` seam: `buildRouteTrackLayers` /
+`addRouteTrackLayers` / `updateRouteTrack` / `removeRouteTrackLayers`, exposed as
+`mapLeaflet.drawRouteTrack`. The covered half is the shared cyan, the remaining half the
+lighter dashed slate, both pivot on the SAME vertex (no gap), and the position dot marks
+that vertex. A split at either END of the line is not a split (one half would be empty), so
+the plain line is drawn — `normalizeRouteSplitIndex` owns that test, for both surfaces.
+
+**Consequence to know:** checking in at the ORIGIN answers vertex 0, which the seam refuses
+as a split — correct (nothing is behind you yet), and why the panel now forwards the rule's
+answer verbatim: its old `> 0` guard silently restated the "is this a usable split" rule.
+
+**Tests:** `js/route-ui-helpers.tests.js` ("routeCoveredEndIndex — the walked track ends at
+the last CHECK-IN"), `js/components/map-leaflet/preview.tests.js` (the track group),
+`TripRouteWidget.tests.js` 16c (the card asks the seam, and a new check-in reaches the map
+on the next read), `TripRouteFullWidget.tests.js` 10b (the off-by-one: two check-ins end on
+vertex 2, never the next stop's 4).
+
 ## 6. Open items
 
 ### 6.1 The rail's Map tab cannot draft (needs a decision)
@@ -443,6 +484,8 @@ fails if the path reappears. Comments that named the panel as a peer consumer
 | the designer/Briefing/AT preview draws a real route (and its geometry) | `TripRouteWidget.tests.js`, `TripRouteFullWidget.tests.js`, `TripMapPreviewCard.tests.js` |
 | a stop pin announces the stop it names, once, from any preview | `js/components/map-leaflet/preview.tests.js` ("a pin press ANNOUNCES the stop it names") |
 | a pin press reaches that stop's row and check-in, without remounting the panel | `TripRouteFullWidget.tests.js` 10; real-browser proof in `.freebuff/stop-pin-nav.cjs` |
+| a live trip's line splits at the last CHECK-IN (never the stop ahead) | `js/route-ui-helpers.tests.js` ("routeCoveredEndIndex"), `TripRouteFullWidget.tests.js` 10b |
+| both live surfaces draw that track through the shared seam | `js/components/map-leaflet/preview.tests.js` (the covered/remaining group), `TripRouteWidget.tests.js` 16c, `TripRouteFullWidget.tests.js` 10b |
 | one map surface, one seam | `js/components/map-leaflet/index.tests.js` (static cross-seam imports) |
 | a preview shares the basemap, pin and teardown contract | `MapWidget.tests.js` ("the preview is drawn by the canonical location seam"), `mapLeaflet.tests.js`, `js/components/map-leaflet/preview.tests.js` |
 | a collapsed widget's preview is repaired when it is expanded | `MapWidget.tests.js` ("a collapse → expand repairs the preview (WidgetRegistry onStateChange)"); real-browser proof in `.freebuff/dash-map-expand.cjs` |

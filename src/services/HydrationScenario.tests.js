@@ -13,7 +13,21 @@ const path = require('path');
 const vm = require('vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'HydrationScenario.mjs'), 'utf8')
+  .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
   .replace(/^\s*export\s+\{[^}]+};?\s*$/m, '');
+
+// The module now reads the trip's ONE shared effort grade
+// (src/services/EffortGrade.mjs), so the sandbox gets the REAL service — not a
+// test double — before the scenario source runs (the same "load the real
+// module into the sandbox" arrangement the designer/view suites use).
+const effortSource = fs.readFileSync(path.join(__dirname, 'EffortGrade.mjs'), 'utf8')
+  .replace(/^\s*export\s+/gm, '');
+
+function loadScenario(sandbox) {
+  vm.runInContext(effortSource, sandbox, { filename: 'EffortGrade.mjs' });
+  vm.runInContext(source, sandbox, { filename: 'HydrationScenario.mjs' });
+  return sandbox;
+}
 
 const NUTRITION_CONFIG = {
   intensity: { rates: {
@@ -43,7 +57,7 @@ function assert(condition, message) {
   const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
   const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  loadScenario(sandbox);
   const result = sandbox.calculateScenario({ duration: 4, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 });
   assert(result.scenario.duration === 4, 'default scenario uses a four-hour outing');
   assert(result.totalWater === 1, 'four-hour moderate hike calculates 1.0L for a 68kg person (planner parity)');
@@ -57,7 +71,7 @@ function assert(condition, message) {
   const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
   const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  loadScenario(sandbox);
   const s = sandbox.normalizeScenario({ duration: -3, activity: 'garbage', userWeight: 9999 });
   assert(s.duration === 1, 'duration clamps to a one-hour minimum');
   assert(s.activity === 'hike', 'unknown activity falls back to hike');
@@ -74,7 +88,7 @@ function assert(condition, message) {
   };
   const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  loadScenario(sandbox);
   assert(sandbox.readTripDraftScenario().duration === 6, 'reads duration from the trip draft');
   stored = 'not json{';
   assert(sandbox.readTripDraftScenario().duration === 4, 'malformed draft falls back to defaults');
@@ -94,7 +108,7 @@ function assert(condition, message) {
   };
   const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  loadScenario(sandbox);
 
   // 2-day trip, designed 'mod' intensity, hike, 30°C weather, 82kg profile.
   const trip = sandbox.tripDraftScenario({
@@ -119,7 +133,7 @@ function assert(condition, message) {
   };
   const coldSandbox = { window: coldWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
   vm.createContext(coldSandbox);
-  vm.runInContext(source, coldSandbox);
+  loadScenario(coldSandbox);
   const cold = coldSandbox.tripDraftScenario({ activity: 'run', intensity: 'high', durationDays: 1 });
   assert(cold.intensity === 'hard', 'designer high intensity maps to hard');
   assert(cold.temperature === 'cool', '5°C weather maps to the cool band');
@@ -128,13 +142,41 @@ function assert(condition, message) {
   // Unknown activity/intensity fall back to defaults instead of throwing.
   const junk = sandbox.tripDraftScenario({ activity: 'surf', intensity: 'zzz', durationDays: 1 });
   assert(junk.activity === 'hike' && junk.intensity === 'moderate', 'unknown vocabulary falls back to defaults');
+
+  // ── The effort comes from the trip's ONE shared grade ────────────────────
+  // (audit 2026-09-20) A run whose `intensity` mirror was never written used to
+  // be watered as a moderate hike; a stale mirror beside a renamed activity
+  // over-watered the trip that replaced it.
+  const runNoMirror = sandbox.tripDraftScenario({ activity: 'run', durationDays: 1 });
+  assert(runNoMirror.intensity === 'hard',
+    'a run is graded hard from its activity even when the mirror is blank (got ' + runNoMirror.intensity + ')');
+
+  const staleMirror = sandbox.tripDraftScenario({ activity: 'walk', intensity: 'high', durationDays: 1 });
+  assert(staleMirror.intensity === 'easy',
+    'a stale high mirror cannot over-water a walk (got ' + staleMirror.intensity + ')');
+
+  const customHigh = sandbox.tripDraftScenario({ activity: 'custom', customIntensity: 'high', durationDays: 1 });
+  assert(customHigh.intensity === 'hard',
+    'a custom activity is graded by the user\u2019s own choice (got ' + customHigh.intensity + ')');
+
+  // The scenario vocabulary is accepted verbatim (the interactive planner's
+  // own controls), and a canonical level maps onto it — both through the ONE
+  // bounds check, which used to be able to re-bound a scenario the draft read
+  // had already graded.
+  assert(sandbox.normalizeScenario({ intensity: 'easy' }).intensity === 'easy'
+    && sandbox.normalizeScenario({ intensity: 'hard' }).intensity === 'hard',
+    'the scenario vocabulary passes through normalizeScenario');
+  assert(sandbox.normalizeScenario({ intensity: 'high' }).intensity === 'hard'
+    && sandbox.normalizeScenario({ intensity: 'low' }).intensity === 'easy'
+    && sandbox.normalizeScenario({ intensity: 'mod' }).intensity === 'moderate',
+    'a canonical grade maps onto the scenario vocabulary');
 })();
 
 (function deriveHydrationRows() {
   const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
   const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  loadScenario(sandbox);
   const rows = sandbox.deriveHydrationRows({ totalWater: 3.6, foodKg: 0.3, electrolytes: 6 });
   assert(rows.length === 3, 'three derived rows (water/food/electrolytes)');
   const water = rows[0];

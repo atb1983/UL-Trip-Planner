@@ -107,6 +107,25 @@ function buildDemoSlot() {
   return slot;
 }
 
+// The opportunity engine reads the trip's effort grade from the shared service
+// (src/services/EffortGrade.mjs) and stripEsm drops its import (the vm has no
+// module loader), so the sandbox installs the REAL module and re-creates the
+// named binding from it. An undefined `effortGrade` throws inside the engine's
+// guards and silently derives no opportunities — the panel then has nothing to
+// mirror the compact card with.
+const effortGradeSrc = fs.readFileSync(path.join(__dirname, '../../services/EffortGrade.mjs'), 'utf8');
+function installEffortGrade(sb) {
+  vm.runInContext(stripEsm(effortGradeSrc), sb);
+  const api = sb.window.EffortGrade;
+  sb.effortGrade = api.effortGrade;
+  sb.normalizeGrade = api.normalizeGrade;
+  sb.activityGrade = api.activityGrade;
+  sb.isHighEffort = api.isHighEffort;
+  sb.isLowEffort = api.isLowEffort;
+  sb.EFFORT_LEVELS = api.EFFORT_LEVELS;
+  sb.DEFAULT_EFFORT = api.DEFAULT_EFFORT;
+}
+
 function buildSandbox(opts) {
   opts = opts || {};
   const storage = opts.storage || {};
@@ -148,6 +167,7 @@ function buildSandbox(opts) {
   };
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
+  installEffortGrade(sb);
   return { sandbox: sb };
 }
 

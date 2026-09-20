@@ -282,7 +282,32 @@
     for (var w = 0; w < wps.length; w++) {
       if (passed[_wpId(WC, wps[w], w)]) done++;
     }
-    return { passed: passed, currentId: (current && current.id != null) ? String(current.id) : null, done: done, total: wps.length };
+    return {
+      passed: passed,
+      currentId: (current && current.id != null) ? String(current.id) : null,
+      done: done,
+      total: wps.length,
+      // Every waypoint checked in. Needs at least one record, otherwise "not
+      // started" is indistinguishable from "finished" (both give no pointer).
+      complete: checkins.length > 0 && !current
+    };
+  }
+
+  /**
+   * The waypoint-list index of every stop the user has checked in — the input
+   * the shared covered-track rule needs (RouteUiHelpers.routeCoveredEndIndex).
+   * Resolved through the SAME canonical id derivation the check-in store uses,
+   * so a record written by any surface counts here.
+   */
+  function _doneIndices(data, state) {
+    var out = [];
+    if (!state || !state.passed) return out;
+    var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    for (var i = 0; i < wps.length; i++) {
+      if (state.passed[_wpId(WC, wps[i], i)]) out.push(i);
+    }
+    return out;
   }
 
   /**
@@ -369,7 +394,10 @@
     try {
       drawn = ml.renderMiniRouteMap({
         host: host, points: points, stops: enrichedStops, fitPadding: [30, 30], weight: 4,
-        coveredEndIndex: (typeof coveredEndIndex === 'number' && coveredEndIndex > 0) ? coveredEndIndex : -1
+        // Forwarded VERBATIM: the rule's answer is already a line index (-1 for
+        // "no split"), and the shared drawing seam decides whether a given index
+        // is a usable split. A `> 0` guard here silently restated that rule.
+        coveredEndIndex: (typeof coveredEndIndex === 'number') ? coveredEndIndex : -1
       });
     } catch (_) { drawn = false; }
     // A <2-point route has no line to draw — surface the reason, not a blank box.
@@ -725,25 +753,26 @@
     try {
       if (RH && typeof RH.routeStopPositions === 'function') stopPositions = RH.routeStopPositions(data);
     } catch (_) { stopPositions = null; }
-    // Covered / remaining split: find the geometry vertex closest to the
-    // last checked waypoint so the map shows a solid teal line behind the
-    // user and a dashed grey line ahead.
+    // Covered / remaining split: the ONE shared rule decides where the walked
+    // track ends (RouteUiHelpers.routeCoveredEndIndex — the LAST stop the user
+    // checked in, never the one still ahead). This panel used to take the
+    // vertex of `currentId`, i.e. the next unchecked waypoint, which painted
+    // the leg being walked as already behind the user while the Trip Route
+    // card drew no split at all.
     var coveredEndIdx = -1;
     try {
       var _ciState = _checkinState(data);
-      if (_ciState && _ciState.done > 0 && _ciState.currentId && linePts && linePts.length > 2) {
-        var _wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
-        var _ciWpIdx = -1;
-        for (var _w = 0; _w < _wps.length; _w++) {
-          var _wid = (typeof _wpId === 'function') ? _wpId(WC, _wps[_w], _w) : String(_w);
-          if (_wid === _ciState.currentId) { _ciWpIdx = _w; break; }
-        }
-        if (_ciWpIdx >= 0 && stopPositions && stopPositions.length > _ciWpIdx && stopPositions[_ciWpIdx]) {
-          var _stop = stopPositions[_ciWpIdx];
-          if (typeof _stop.geoIndex === 'number' && _stop.geoIndex >= 0 && _stop.geoIndex < linePts.length) {
-            coveredEndIdx = _stop.geoIndex;
-          }
-        }
+      if (RH && typeof RH.routeCoveredEndIndex === 'function') {
+        coveredEndIdx = RH.routeCoveredEndIndex({
+          stopPositions: stopPositions,
+          doneIndices: _doneIndices(data, _ciState),
+          lineLength: linePts.length,
+          complete: !!(_ciState && _ciState.complete),
+          // A manual route is drawn from its located stops, so the split is a
+          // position on that chain, not a vertex of a geometry it has not got.
+          stopChain: (typeof RH.hasRouteLineGeometry === 'function')
+            ? !RH.hasRouteLineGeometry(data) : false
+        });
       }
     } catch (_) { coveredEndIdx = -1; }
     _drawMap(slotEl, linePts, stopPositions, data, stats, coveredEndIdx);

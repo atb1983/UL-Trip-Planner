@@ -264,6 +264,37 @@ var TripTimeAdvisor = (function () {
     return n + (n === 1 ? ' min' : ' mins');
   }
 
+  // ── The trip's effort grade and its departure buffer ──────────────────
+  //
+  // Both come from the ONE shared module (js/services/EffortGrade.mjs via its
+  // window bridge), which this file used to re-implement: it derived
+  // `highEffort` from the raw `state.intensity` mirror (so a custom activity
+  // graded High through `customIntensity` read as low-effort here and got the
+  // 60-minute buffer instead of starting at first light) and carried its own
+  // copy of the 0 / 15 / 60 buffer rule that js/views/trip-designer/activity.mjs
+  // states for the designer's own chip. One rule, one answer, both surfaces.
+  //
+  // A partial boot without the bridge degrades to the resolver's own defaults
+  // (not-high → the full daylight buffer) rather than guessing from the
+  // activity, so the advice never contradicts a bridge-loaded surface.
+  function _effortApi() {
+    try {
+      var g = (typeof window !== 'undefined') ? window.EffortGrade : null;
+      if (g && typeof g.isHighEffort === 'function') return g;
+    } catch (_) { /* not loaded */ }
+    return null;
+  }
+
+  function _isHighEffort(state) {
+    var g = _effortApi();
+    return g ? g.isHighEffort(state) : false;
+  }
+
+  function _sunriseBuffer(state, hot) {
+    var g = _effortApi();
+    return g ? g.sunriseBufferMinutes(state, { hot: hot }) : (hot ? 15 : 60);
+  }
+
   // ── Recommended depart (sunrise-aware, activity-aware, heat-aware) ──
 
   function recommendedDepart(state, sunTimes) {
@@ -280,11 +311,8 @@ var TripTimeAdvisor = (function () {
     } catch (_) {}
 
     var hot = (temp !== null && temp >= 28);
-    var activity = (state && state.activity) || '';
-    var intensity = (state && state.intensity) || 'mod';
-    var highEffort = (activity === 'run' || activity === 'cycle'
-      || (activity === 'custom' && intensity === 'high'));
-    var buffer = highEffort ? 0 : (hot ? 15 : 60);
+    var highEffort = _isHighEffort(state);
+    var buffer = _sunriseBuffer(state, hot); // minutes after sunrise
 
     var sun = sunTimes || computeSunTimes(base);
     var sunriseMins = (typeof sun === 'object' && sun.sunrise != null) ? sun.sunrise : sun;

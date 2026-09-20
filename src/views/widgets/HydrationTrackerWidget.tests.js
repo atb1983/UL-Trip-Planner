@@ -53,6 +53,16 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'HydrationTrackerWidget.mjs
 // bridge (the same bridge the full planner exposes in production), so the
 // compact card must derive the SAME trip total as the planner + Gear Pack.
 const hydrationScenarioSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'HydrationScenario.mjs'), 'utf8');
+// The widget grades the trip through the ONE shared resolver
+// (js/services/EffortGrade.mjs). The page gets it from the module import the
+// stripEsm loader removes, so the sandbox gets the REAL service first — not a
+// test double — exactly as it does with the scenario service above.
+const effortGradeSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'EffortGrade.mjs'), 'utf8');
+
+function loadWidget(sandbox) {
+  vm.runInContext(stripEsm(effortGradeSrc), sandbox, { filename: 'EffortGrade.mjs' });
+  vm.runInContext(stripEsm(mjsSrc), sandbox);
+}
 
 function buildMockSlot() {
   const slot = {
@@ -157,7 +167,16 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('HydrationTrackerWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    // The widget is loaded by the shell as a real module and reads the trip's
+    // ONE effort grade from the shared service — the single import it may
+    // declare (any second one means a surface grew its own copy again).
+    const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []);
+    t.assert(imports.length === 1 && /from '\/js\/services\/EffortGrade\.mjs'/.test(imports[0]),
+      'exactly one import: the shared effort grade (' + imports.join(' | ') + ')');
+    t.assert(!/var intensity = draft\.intensity/.test(mjsSrc),
+      'no reader falls back to the draft\u2019s raw intensity mirror');
+    t.assert((mjsSrc.match(/effortGrade\(draft\)/g) || []).length === 2,
+      'both the hydration and the nutrition heuristic grade through the shared resolver');
     t.assert(/window\.mountHydrationTrackerWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountHydrationTrackerWidget\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/Hydration & Nutrition/.test(mjsSrc), 'title remains Hydration & Nutrition');
@@ -205,7 +224,7 @@ async function runTests() {
 
   await tester.group('_esc escapes HTML at the output boundary', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const esc = sb.sandbox._esc;
     t.assert(typeof esc === 'function', '_esc is available in module scope');
     t.assert(esc('<b>"x" & y</b>') === '&lt;b&gt;&quot;x&quot; &amp; y&lt;/b&gt;', '_esc escapes <, >, &, and "');
@@ -215,7 +234,7 @@ async function runTests() {
 
   await tester.group('mount renders the concise visual summary', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot);
     t.assert(slot._innerHTML.indexOf('hydration-tracker-widget') !== -1, 'renders tracker widget');
@@ -237,7 +256,7 @@ async function runTests() {
     // surface the per-hour pace explicitly (user request: most important info
     // in the collapsed card).
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { intensity: 'high', activity: 'Hiking', crew: 'Solo' } });
     const html = slot._innerHTML;
@@ -278,7 +297,7 @@ async function runTests() {
       tripDraftScenario: sb.sandbox.tripDraftScenario,
       calculate: sb.sandbox.calculateScenario
     };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { origin: 'Sierra', activity: 'hike', durationDays: 1 } });
     const html = slot._innerHTML;
@@ -323,7 +342,7 @@ async function runTests() {
         return { duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 };
       }
     };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
     // Walk 2h easy cool 55kg → small totals; the card + mini must show the
@@ -378,7 +397,7 @@ async function runTests() {
       tripDraftScenario: sb.sandbox.tripDraftScenario,
       readSavedScenario: function () { return saved; }
     };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
 
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
@@ -406,7 +425,7 @@ async function runTests() {
 
   await tester.group('compact view keeps detailed inspector metrics out', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot);
     ['ht-rate', 'ht-lytes', 'ht-src', 'ht-food', 'ht-protein'].forEach(function (key) {
@@ -417,7 +436,7 @@ async function runTests() {
 
   await tester.group('mount renders hydration values from draft intensity', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"high","activity":"Hiking"}' } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot);
     // high + Hiking + crew defaults to 'Solo' → (5.5 + 0.5) × 0.85 = 5.1 L/day.
@@ -435,7 +454,7 @@ async function runTests() {
     const draft = '{"origin":"Test","intensity":"high","activity":"Hiking"}';
     const sb = buildSandbox({ storage: { 'td_alt_draft_key': draft } });
     sb.sandbox.window.AT_DRAFT_KEY = 'td_alt_draft_key';
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot);
     // Same draft, different key → the same 5.1 L/day target as the default-key group.
@@ -448,7 +467,7 @@ async function runTests() {
     const draft = '{"origin":"Test","intensity":"high","activity":"Hiking"}';
     const sb = buildSandbox({ storage: { 'td_pinned_draft_key': draft } });
     sb.sandbox.window.__tdDesignerDraftKey = 'td_pinned_draft_key';
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot);
     t.assert(/data-bind="ht-amt">5\.1</.test(slot._innerHTML),
@@ -458,7 +477,7 @@ async function runTests() {
   await tester.group('fuel visual scales with nutrition intensity', (t) => {
     const renderFuelPct = (draft) => {
       const sb = buildSandbox({});
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      loadWidget(sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
       const match = /style="--ht-fuel-pct:(\d+)%"/.exec(slot._innerHTML);
@@ -479,26 +498,31 @@ async function runTests() {
 
   await tester.group('weather conditions scale hydration and fuel targets', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
 
-    // Warm weather (30°C) -> envMult 1.3 -> water increases from 3.0 L to 3.9 L
+    // A WALK is a LOW-effort trip (the shared grade), so the base is 2.5 L and
+    // the multiplier is solo (0.85). The fixture pairs the activity with the
+    // grade that activity HAS: intensity is a written-through mirror, and a
+    // fixture that graded a walk 'mod' was asserting the old mirror-wins rule
+    // (audit 2026-09-20).
+    // Warm weather (30°C) -> envMult 1.3 -> water increases from 2.1 L to 2.8 L
     const slotWarm = buildMockSlot();
-    sb.sandbox.window.mountHydrationTrackerWidget(slotWarm, { draft: { intensity: 'mod', activity: 'Walk', crew: 'Solo', tempC: 30 } });
+    sb.sandbox.window.mountHydrationTrackerWidget(slotWarm, { draft: { intensity: 'low', activity: 'walk', crew: 'Solo', tempC: 30 } });
     t.assert(slotWarm._innerHTML.includes('Heat advisory · 30°C'), 'renders heat advisory label for 30°C');
-    t.assert(/data-bind="ht-amt">3\.9</.test(slotWarm._innerHTML), 'water target scaled up for 30°C (3.9 L)');
+    t.assert(/data-bind="ht-amt">2\.8</.test(slotWarm._innerHTML), 'water target scaled up for 30°C (2.8 L)');
 
     // Extreme heat (35°C) -> envMult 1.5
     const slotHot = buildMockSlot();
-    sb.sandbox.window.mountHydrationTrackerWidget(slotHot, { draft: { intensity: 'mod', activity: 'Walk', crew: 'Solo', tempC: 35 } });
+    sb.sandbox.window.mountHydrationTrackerWidget(slotHot, { draft: { intensity: 'low', activity: 'walk', crew: 'Solo', tempC: 35 } });
     t.assert(slotHot._innerHTML.includes('Heat warning · 35°C'), 'renders heat warning label for 35°C');
-    t.assert(/data-bind="ht-amt">4\.5</.test(slotHot._innerHTML), 'water target scaled up for 35°C (4.5 L)');
+    t.assert(/data-bind="ht-amt">3\.2</.test(slotHot._innerHTML), 'water target scaled up for 35°C (3.2 L)');
 
     // Weather service mock integration
     const sbWx = buildSandbox({});
     sbWx.sandbox.window.__tdWeatherService = {
       getWeatherData: function () { return { current: { temp: 32 } }; }
     };
-    vm.runInContext(stripEsm(mjsSrc), sbWx.sandbox);
+    loadWidget(sbWx.sandbox);
     const slotWx = buildMockSlot();
     sbWx.sandbox.window.mountHydrationTrackerWidget(slotWx, { draft: { origin: 'Sierra Nevada', intensity: 'mod', activity: 'Walk', crew: 'Solo' } });
     t.assert(slotWx._innerHTML.includes('Heat advisory · 32°C'), 'resolves temperature from weather service and shows heat advisory');
@@ -530,7 +554,7 @@ async function runTests() {
       tripDraftScenario: sb.sandbox.tripDraftScenario,
       calculate: sb.sandbox.calculateScenario
     };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
 
     // Real trip draft (deployed): 1-day hike, mild temps, 68 kg profile.
     const draft = { origin: 'Sierra', activity: 'hike', durationDays: 1 };
@@ -556,7 +580,7 @@ async function runTests() {
     // Heuristic mode (dashboard, no live trip) still shows the daily
     // estimate, now explicitly labeled per day.
     const sbDash = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sbDash.sandbox);
+    loadWidget(sbDash.sandbox);
     const slotDash = buildMockSlot();
     sbDash.sandbox.window.mountHydrationTrackerWidget(slotDash);
     t.assert(slotDash._innerHTML.indexOf('>per day<') !== -1,
@@ -565,7 +589,7 @@ async function runTests() {
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');

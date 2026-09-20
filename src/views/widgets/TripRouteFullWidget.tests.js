@@ -702,6 +702,80 @@ async function runTests() {
     t.assert(typeof win.mountTripRouteFull === 'function', 'precondition: the module loaded');
   });
 
+  await tester.group('10b. The covered track ends at the last CHECK-IN, never the next stop', (t) => {
+    // User request: "a live trip shows the track actually behind the user".
+    // The panel used to take the vertex of the CANONICAL POINTER — the first
+    // waypoint with no check-in, i.e. the one still AHEAD — so the leg being
+    // walked was painted as already behind the user. The rule is the ONE shared
+    // one (RouteUiHelpers.routeCoveredEndIndex), and this pins the panel's side
+    // of it: which index it hands the shared drawing seam.
+    const seam = realMapPreviewHtml();
+    const calls = [];
+    const mapLeaflet = Object.assign({}, seam.mapLeaflet, {
+      renderMiniRouteMap(o) { calls.push(o); return true; },
+      destroyMiniRouteMap() {}
+    });
+    const last = () => calls[calls.length - 1].coveredEndIndex;
+    // Five geometry vertices, with the three stops sitting on 0 / 2 / 4 via the
+    // router's own way_points index (routeStopPositions trusts an exact match),
+    // so each stop has ONE unambiguous vertex and the assertions can name it.
+    const coords = [[-3.10, 40.10], [-3.25, 40.20], [-3.40, 40.30], [-3.55, 40.45], [-3.70, 40.60]];
+    const trip = Object.assign({}, ROUTE, {
+      routeFeature: {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: coords },
+        properties: { way_points: [0, 2, 4] }
+      },
+      waypoints: [
+        { lat: 40.10, lon: -3.10, name: 'Trailhead' },
+        { lat: 40.30, lon: -3.40, name: 'Canyon View' },
+        { lat: 40.60, lon: -3.70, name: 'Summit Cabin' }
+      ]
+    });
+    const mountWith = (checkins) => {
+      const g = loadWaypointCheckins(null);
+      if (checkins.length) {
+        g.WC.saveCheckins(checkins.map((wpId) => ({ wpId, timestamp: Date.now(), routeKey: trip.routeId })), g.localStorage);
+      }
+      const win = runSandbox({ mapLeaflet, WaypointCheckins: g.WC, localStorage: g.localStorage });
+      const slot = makeNode();
+      win.mountTripRouteFull(slot, { routeData: trip });
+      return g;
+    };
+    const idOf = (i) => {
+      const g = loadWaypointCheckins(null);
+      return g.WC.waypointId(trip.waypoints[i], i);
+    };
+
+    mountWith([]);
+    t.assert(calls.length === 1 && last() === -1,
+      'with nothing checked in there is no split — the route is the route (got ' + last() + ')');
+
+    mountWith([idOf(0)]);
+    t.assert(last() === 0,
+      'a check-in at the origin ends the covered track on vertex 0 (got ' + last() + ')');
+
+    // THE BUG: two check-ins means the user has walked origin → stop 2, so the
+    // covered track must end on vertex 2. The retired rule answered with the
+    // NEXT stop's vertex (4 — the destination), i.e. it claimed the leg they
+    // were still walking was already behind them.
+    mountWith([idOf(0), idOf(1)]);
+    t.assert(last() === 2,
+      'the covered track ends on the stop the user LAST reached, not the next one (got ' + last() + ')');
+    t.assert(last() !== 4, 'and never on the destination while it is still ahead');
+
+    // Every stop checked in: nothing is left, so the whole line reads covered
+    // (the seam's last-vertex answer) rather than a dashed tail behind the end.
+    mountWith([idOf(0), idOf(1), idOf(2)]);
+    t.assert(last() === coords.length - 1,
+      'a completed trip is covered to the last vertex (got ' + last() + ')');
+
+    // Out-of-order records still mean "the furthest stop reached": the rule
+    // reads the CHECK-INS, not the order they arrived in.
+    mountWith([idOf(1), idOf(0)]);
+    t.assert(last() === 2, 'the furthest check-in decides, whatever order it was logged in');
+  });
+
   return tester.report();
 }
 

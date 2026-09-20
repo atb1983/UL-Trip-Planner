@@ -1096,6 +1096,9 @@
     "src/services/GearLogicCore.mjs": [
       "GearLogicCore"
     ],
+    "src/services/EffortGrade.mjs": [
+      "EffortGrade"
+    ],
     "src/services/GearTaxonomy.mjs": [
       "GearTaxonomy"
     ],

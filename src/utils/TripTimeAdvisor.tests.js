@@ -22,9 +22,22 @@ const vm = require('vm');
 // and `module.exports`. Node treats `.mjs` as ESM on require(), so load it
 // through a vm sandbox (the same pattern as the js/*.tests.js modules) to
 // exercise the include-pipeline contract and read the attached global.
+// The advisor reads the trip's effort grade and its departure buffer from ONE
+// shared module (js/services/EffortGrade.mjs, bridged as window.EffortGrade),
+// so the sandbox gets the REAL service before the advisor runs — the same
+// "load the real module, not a test double" arrangement the view suites use.
+// The page loads it as `<script type="module" src="/js/services/
+// EffortGrade.mjs">` before mount; a bridge-less sandbox would exercise only
+// the advisor's degraded path and silently lose the high-effort cases.
+const EFFORT_SRC = fs.readFileSync(
+  path.join(__dirname, '..', 'services', 'EffortGrade.mjs'), 'utf8')
+  .replace(/^\s*export\s+/gm, '');
+
+let ADVISOR_WIN = null;
 function loadAdvisor() {
   const src = fs.readFileSync(path.join(__dirname, 'TripTimeAdvisor.mjs'), 'utf8');
   const win = { TripTimeAdvisor: undefined };
+  ADVISOR_WIN = win;
   const sb = {
     console: console,
     window: win,
@@ -33,6 +46,7 @@ function loadAdvisor() {
     module: { exports: {} },
   };
   vm.createContext(sb);
+  vm.runInContext(EFFORT_SRC, sb, { filename: 'EffortGrade.mjs' });
   vm.runInContext(src, sb);
   return win.TripTimeAdvisor;
 }
@@ -153,6 +167,56 @@ group('civilTwilightCountdown: labels + guards', (t) => {
   const wSun = TripTimeAdvisor.civilTwilightWindow(winter, SUN);
   assert(t, wSun.duskMinutes < TripTimeAdvisor.civilTwilightWindow(DAY, SUN).duskMinutes,
     'winter civil-dusk offset is smaller than summer');
+});
+
+// ── recommendedDepart: the effort grade decides the buffer ────────
+// The departure buffer is the shared rule (0 min for a high-effort trip, 60 min
+// after sunrise otherwise, 15 min when it is hot). This file used to derive
+// `highEffort` from the raw `state.intensity` mirror and carry its own copy of
+// the numbers, so a custom activity graded High through `customIntensity` got
+// the full 60-minute buffer instead of starting at first light (audit
+// 2026-09-20). The reason string states the buffer, so it pins the rule without
+// depending on the day's computed sun times.
+group('recommendedDepart: the ONE effort grade decides the buffer', (t) => {
+  // A future start date keeps the "already past" clamp out of the way; the sun
+  // times are the fixed override, so the clock reading is deterministic.
+  const start = new Date(Date.now() + 90 * 86400000).toISOString();
+  const dep = (state) => TripTimeAdvisor.recommendedDepart(Object.assign({ startDate: start }, state), SUN);
+
+  const highText = 'high-effort activity generates body heat';
+  const run = dep({ activity: 'run' });
+  assert(t, run.iso === '06:20', 'a run starts AT sunrise (buffer 0) — got ' + run.iso);
+  assert(t, run.reason.indexOf(highText) !== -1, '...and says why (the effort makes its own heat)');
+
+  const cycle = dep({ activity: 'cycle' });
+  assert(t, cycle.iso === '06:20', 'a cycle starts at sunrise too — got ' + cycle.iso);
+
+  // THE fix: a custom activity's grade is the user's own choice.
+  const custom = dep({ activity: 'custom', customIntensity: 'high' });
+  assert(t, custom.iso === '06:20',
+    'a custom HIGH-effort trip starts at sunrise (graded through customIntensity, not the mirror) — got ' + custom.iso);
+  const customLow = dep({ activity: 'custom', customIntensity: 'low' });
+  assert(t, customLow.iso === '07:20', 'a custom low-effort trip keeps the full daylight buffer — got ' + customLow.iso);
+
+  const hike = dep({ activity: 'hike' });
+  assert(t, hike.iso === '07:20', 'a hike keeps the 60-minute daylight buffer — got ' + hike.iso);
+  assert(t, hike.reason.indexOf('full daylight') !== -1, '...and states the default reason');
+
+  // The mirror may not outvote the activity (the stale-value bug).
+  const stale = dep({ activity: 'walk', intensity: 'high' });
+  assert(t, stale.iso === '07:20', 'a stale high mirror cannot move a walk to sunrise — got ' + stale.iso);
+
+  // Hot day: the buffer shortens to 15 minutes — but never for a high-effort trip.
+  ADVISOR_WIN.__tdLastWeatherData = { temp: 30 };
+  try {
+    const hotHike = dep({ activity: 'hike' });
+    assert(t, hotHike.iso === '06:35', 'a hike on a hot day starts 15 minutes after sunrise — got ' + hotHike.iso);
+    assert(t, hotHike.reason.indexOf('15 min') !== -1, '...and says so');
+    const hotRun = dep({ activity: 'run' });
+    assert(t, hotRun.iso === '06:20', 'heat does not push a high-effort start later — got ' + hotRun.iso);
+  } finally {
+    delete ADVISOR_WIN.__tdLastWeatherData;
+  }
 });
 
 // ── Public API exposure ───────────────────────────────────────────
