@@ -2014,6 +2014,75 @@ async function runTests() {
       'i18n key panel.map.' + k + ' present in EN + ES');
   });
 
+  // ── 12d. Activity popover filters by tdActivityAvailable ────────────
+  // Built-in activities are gated by the canonical availability checker, and
+  // the custom activity appears only when tdActivityAvailable('custom') is
+  // true (plugin enabled + definition present).
+  console.log('\n12d. Activity popover filters by tdActivityAvailable');
+  var availStore = { walk: true, hike: true, run: true, cycle: true, custom: false };
+  var availWin = loadMapPanel({
+    tdActivityAvailable: function (id) { return !!availStore[id]; },
+    tdLoadCustomActivity: function () { return null; }
+  });
+  var availSlot = createSlotEl();
+  availSlot.closest = function () { return fullWrapper; };
+  availWin.MapPanel.mount(availSlot, { newRoute: true, waypoints: [
+    { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+    { lat: 40.2, lon: -3.2, name: 'End', type: 'dest' }
+  ]});
+  var availHtml = String(availSlot._innerHTML);
+  var popStart = availHtml.indexOf('id="mp-activity-popover"');
+  var popHtml = availHtml.slice(popStart, availHtml.indexOf('id="mp-more-wrap"', popStart));
+  t.assert(popHtml.indexOf('data-map-activity="hiking"') !== -1
+    && popHtml.indexOf('data-map-activity="walking"') !== -1
+    && popHtml.indexOf('data-map-activity="running"') !== -1
+    && popHtml.indexOf('data-map-activity="cycling"') !== -1,
+    'all four built-in activities render when available');
+  t.assert(popHtml.indexOf('data-map-activity="custom"') === -1,
+    'custom is hidden when tdActivityAvailable("custom") is false');
+
+  // Disable hiking: it drops from the popover.
+  availStore.hike = false;
+  availWin.MapPanel.unmount();
+  var availSlot2 = createSlotEl();
+  availSlot2.closest = function () { return fullWrapper; };
+  availWin.MapPanel.mount(availSlot2, { newRoute: true, waypoints: [
+    { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+    { lat: 40.2, lon: -3.2, name: 'End', type: 'dest' }
+  ]});
+  var availHtml2 = String(availSlot2._innerHTML);
+  var popStart2 = availHtml2.indexOf('id="mp-activity-popover"');
+  var popHtml2 = availHtml2.slice(popStart2, availHtml2.indexOf('id="mp-more-wrap"', popStart2));
+  t.assert(popHtml2.indexOf('data-map-activity="hiking"') === -1,
+    'a disabled built-in activity (hike=false) is excluded from the popover');
+  t.assert(popHtml2.indexOf('data-map-activity="walking"') !== -1,
+    'available activities remain when one is disabled');
+
+  // Enable custom with a name: it appears.
+  availStore.custom = true;
+  var customWin = loadMapPanel({
+    tdActivityAvailable: function (id) { return !!availStore[id]; },
+    tdLoadCustomActivity: function () { return { name: 'Kayaking', intensity: 'high' }; },
+    localStorage: {
+      getItem: function (k) { return k === 'customActivityName' ? 'Kayaking' : null; },
+      setItem: function () {}, removeItem: function () {}
+    }
+  });
+  var customSlot = createSlotEl();
+  customSlot.closest = function () { return fullWrapper; };
+  customWin.MapPanel.mount(customSlot, { newRoute: true, waypoints: [
+    { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+    { lat: 40.2, lon: -3.2, name: 'End', type: 'dest' }
+  ]});
+  var customHtml = String(customSlot._innerHTML);
+  var popStart3 = customHtml.indexOf('id="mp-activity-popover"');
+  var popHtml3 = customHtml.slice(popStart3, customHtml.indexOf('id="mp-more-wrap"', popStart3));
+  t.assert(popHtml3.indexOf('data-map-activity="custom"') !== -1
+    && popHtml3.indexOf('data-custom-name="Kayaking"') !== -1,
+    'custom activity renders when tdActivityAvailable("custom") is true and a name exists');
+  availWin.MapPanel.unmount();
+  customWin.MapPanel.unmount();
+
   // ── 13. Fresh drill-in boots the map (SavedRoutes → Edit blank-map fix) ─
   // On every mount the map boot guard (_mapInitialized) + pending init timer
   // are reset, so a re-mounted panel (e.g. Saved Routes → Edit) re-boots the
