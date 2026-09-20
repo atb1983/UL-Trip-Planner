@@ -10104,10 +10104,18 @@ async function runTests() {
     // and inert.
     t.assert(addBtn.hidden === true,
       'Add stop is hidden while the trip has no end point');
+    // The sentence next to it obeys the SAME gate (user request: "needs to be
+    // hidden unless there is a destination set"): explaining where stops go
+    // while the trigger that adds them is off screen reads as a stray rule.
+    const stopsHintEl = sb.canvas.querySelector('#td-stops-hint');
+    t.assert(stopsHintEl && stopsHintEl.hidden === true,
+      'the stops micro-hint is hidden too (no end point, nothing to sit between)');
     sb.sandbox.tdSetField(sb.canvas, 'destination', 'Ciudad Real');
     sb.sandbox.tdRefreshAddStopCap(sb.canvas);
     t.assert(addBtn.hidden === false,
       'setting an end point reveals the Add stop trigger');
+    t.assert(stopsHintEl.hidden === false,
+      '...and reveals the sentence about where stops go, from the same gate');
     // Stop pills are visually distinct: ⚑ flag icon (not the 📍 origin pin)
     // + a dedicated padding rule so the row reads as its own card.
     t.assert(/td-pill-ico\" aria-hidden=\"true\">⚑<\/span>/.test(mjsSrc),
@@ -10155,6 +10163,8 @@ async function runTests() {
       'the cleared stops leave state.destinations too (nothing orphaned)');
     t.assert(addBtn.hidden === true,
       'and the Add stop trigger hides again with no end point');
+    t.assert(stopsHintEl.hidden === true,
+      '...taking the stops sentence with it (one predicate, two nodes)');
   });
 
   await tester.group('Where section caps intermediate stops (12 soft / 15 hard, gated on the destination)', async (t) => {
@@ -11337,7 +11347,13 @@ async function runTests() {
     t.assert(/\.td-canvas-route-details\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-canvas-route-details[hidden] is really hidden');
     t.assert(/\.td-stops-hint\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
-      'CSS guard: .td-stops-hint[hidden] hides while a route is applied');
+      'CSS guard: .td-stops-hint[hidden] hides it without a destination (its static state)');
+    // The hint lives INSIDE the chain (its visual position is unchanged — the
+    // chain's last row), so the "a loaded route owns the section" case is the
+    // chain's own hidden flag rather than a second writer racing
+    // tdApplyRoute/tdClearRoute for this node's flag.
+    t.assert(/id="td-route-chain"[\s\S]*?id="td-stops-hint"[\s\S]*?\/td-route-chain/.test(mjsSrc),
+      'the stops micro-hint sits inside the chain it belongs to');
     t.assert(/\.td-map-route\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-map-route[hidden] is really hidden');
     t.assert(/\.td-canvas-leaflet-host\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
@@ -11628,7 +11644,10 @@ async function runTests() {
     const trigger = sb.canvas.querySelector('#td-route-open');
     const applied = sb.canvas.querySelector('#td-route-applied');
     const details = sb.canvas.querySelector('#td-canvas-route-details');
-    const stopsHint = sb.canvas.querySelector('.td-stops-hint');
+    // By ID, the canonical handle the source uses (tdRefreshAddStopCap): the
+    // class here would resolve to a different mock node — the harness caches
+    // per fingerprint, and `class="td-stops-hint` is not `id="td-stops-hint"`.
+    const stopsHint = sb.canvas.querySelector('#td-stops-hint');
 
     // Edge case: a single-waypoint route must clear a STALE end point
     // (never inherit the destination of a previously loaded route).
@@ -11651,7 +11670,13 @@ async function runTests() {
 
     t.assert(chain && chain.hidden === true, 'apply: pills chain hides (chip carries the details)');
     t.assert(trigger && trigger.hidden === true, 'apply: Load trigger hides');
-    t.assert(stopsHint && stopsHint.hidden === true, 'apply: stops micro-hint hides while a route is loaded');
+    // The apply path still writes NOTHING to the hint — it hides with the chain
+    // it lives in, and the destination this route filled is what its own flag
+    // tracks (tdRefreshAddStopCap is the one writer of that flag).
+    t.assert(stopsHint && chain.hidden === true && stopsHint.hidden === false,
+      'apply: the stops micro-hint goes with the hidden chain, not with a second flag writer'
+        + ' (chain.hidden=' + (chain && chain.hidden) + ', hint.hidden='
+        + (stopsHint && stopsHint.hidden) + ')');
     t.assert(applied && applied.hidden === false, 'apply: applied chip shows');
     t.assert(applied && applied.querySelector('#td-route-name')
       && applied.querySelector('#td-route-name').textContent === 'Sierra Grand Loop'
@@ -11713,7 +11738,14 @@ async function runTests() {
     const st2 = sb.sandbox.window.__tripDesignerState;
     t.assert(chain && chain.hidden === false, 'clear: pills chain returns');
     t.assert(trigger && trigger.hidden === false, 'clear: Load trigger returns');
-    t.assert(stopsHint && stopsHint.hidden === false, 'clear: stops micro-hint returns');
+    // ...and clearing must NOT bring it back on its own: this path drops the
+    // destination with the route, so the sentence about where stops go has
+    // nothing to describe (the old unconditional `hidden = false` was the
+    // reported bug).
+    t.assert(stopsHint && stopsHint.hidden === true,
+      'clear: the stops micro-hint stays hidden — clearing the route cleared the destination'
+        + ' (hint.hidden=' + (stopsHint && stopsHint.hidden) + ', dest="'
+        + (st2 && st2.destination) + '")');
     t.assert(applied && applied.hidden === true, 'clear: applied chip hides');
     t.assert(details && details.hidden === true, 'clear: map card saved-route details hide');
     t.assert(routeSvg && routeSvg.hidden === true, 'clear: map route layer hides');
@@ -12893,8 +12925,19 @@ async function runTests() {
     const locationSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'location.mjs'), 'utf8');
 
     // ── Static: markup + wiring ──────────────────────────────────────
-    t.assert(/id="td-route-chain"[\s\S]*?id="td-route-actions"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-save"/.test(mjsSrc),
-      'the route-action strip sits INSIDE the chain, with Calculate then Save to Routes');
+    // User request: "integrate it with #td-route-bar". The lifecycle actions
+    // are the bar's second half now, so the section reads as ONE row of route
+    // controls above the chain instead of two rows with the pills form between
+    // them. Living OUTSIDE the chain is safe for a loaded route: the chain is
+    // hidden then, and an applied route yields neither action (canCalculate
+    // needs no route, canSave needs one with no id).
+    t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-actions"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-save"/.test(mjsSrc),
+      'the route-action strip sits INSIDE the route bar (after the trigger + the applied chip), with Calculate then Save');
+    t.assert(/id="td-route-actions"[\s\S]*?id="td-route-chain"/.test(mjsSrc),
+      '...and BEFORE the chain, so it is no longer a second row inside it');
+    t.assert(/\.td-route-bar\s*\{[^}]*flex-wrap:\s*wrap/.test(htmlSrc)
+      && /\.td-route-actions\s*\{[^}]*flex:\s*0 0 auto/.test(htmlSrc),
+      'CSS: the bar is a wrapping row and the actions keep their natural size inside it');
     t.assert(/data-i18n="designer\.where\.loadRoute"/.test(mjsSrc)
       && /data-i18n="designer\.where\.loadRouteQuiet"/.test(mjsSrc),
       'the load trigger carries both labels (full call-to-action + quiet link), each i18n-keyed');

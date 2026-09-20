@@ -650,10 +650,18 @@ globalThis.tdRefreshAddStopCap = function tdRefreshAddStopCap(canvasEl) {
   var cap = globalThis.tdStopCapState();
   var btn = canvasEl.querySelector('#td-add-stop');
   var hint = canvasEl.querySelector('#td-stop-cap-hint');
+  var stopsHint = canvasEl.querySelector('#td-stops-hint');
   // Gate on the destination: without an end point a stop has nowhere to
   // belong, so the trigger is hidden outright rather than disabled (a
   // disabled button would imply "you could add one, but not yet").
   var destSet = _tdDestinationSet(cap.state);
+  // The stops micro-hint states the RULE that gate enforces ("stops go
+  // between start and end point"), so it is shown only when there IS an end
+  // point to sit between (user request) — otherwise the section explains a
+  // trigger that is not on screen. ONE writer of this flag: with the node now
+  // INSIDE #td-route-chain, the "a loaded route owns the section" case is the
+  // chain's own hidden flag, not a second thing to keep in sync here.
+  if (stopsHint) stopsHint.hidden = !destSet;
   if (btn) {
     btn.hidden = !destSet;
     if (!destSet) {

@@ -199,6 +199,27 @@ globalThis.WHERE_TEMPLATE = `
             <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
           </div>
         </div>
+        <!-- Route actions — the route LIFECYCLE (user request: "integrate it
+             with #td-route-bar"): Calculate → routed geometry, applied inline;
+             Save to Routes → the explicit library write. They live IN the bar,
+             beside the library entry point, so the WHERE section's route
+             affordances are ONE control row above the chain they describe
+             ("load a route, or build one → calculate it → keep it") instead of
+             a second row further down the chain. Visibility is NOT re-derived
+             here: TripMapPreviewCard.actionState() is the single owner and
+             tdRefreshRouteActions mirrors it, so the two surfaces can never
+             disagree about when an action is available. Note the bar is
+             OUTSIDE #td-route-chain, which is hidden while a library route is
+             applied — safe because an applied route yields neither action
+             (canCalculate needs no route; canSave needs one with no id). -->
+        <div class="td-route-actions" id="td-route-actions" hidden>
+          <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" hidden>
+            <span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span>
+          </button>
+          <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
+            <span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
+          </button>
+        </div>
       </div>
 
       <!-- Pills chain — hidden while a route is loaded (the chip carries it) -->
@@ -270,27 +291,27 @@ globalThis.WHERE_TEMPLATE = `
         <span class="td-route-dist-legs" data-bind="td-route-dist-legs" aria-hidden="true"></span>
       </div>
 
-      <!-- Route actions — the route LIFECYCLE lives with the chain that feeds
-           it (user request): the same two actions the map card used to own
-           alone (Calculate → routed geometry, applied inline; Save to Routes →
-           the explicit library write) now sit under the straight-line strip, so
-           "describe the route → calculate it → keep it" is one continuous flow
-           instead of a scroll down to a different card. The map card keeps the
-           map's own concerns (⛶ expand, Download map, the summary line).
-           Visibility is NOT re-derived here: TripMapPreviewCard.actionState()
-           is the single owner and tdRefreshRouteActions mirrors it, so the two
-           surfaces can never disagree about when an action is available. -->
-      <div class="td-route-actions" id="td-route-actions" hidden>
-        <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" hidden>
-          <span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span>
-        </button>
-        <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
-          <span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
-        </button>
-      </div>
+      <!-- Route actions MOVED INTO #td-route-bar (user request: "integrate it
+           with #td-route-bar") — they are the bar's second half now, so this
+           chain holds only the input that feeds them: pills, stops and the
+           straight-line strip. -->
+
+      <!-- Stops micro-hint. It states the RULE the Add-stop trigger obeys
+           ("stops go between start and end point"), so it owes the SAME gate
+           as the trigger: hidden, statically, until there is a destination
+           for a stop to belong between (user request: "needs to be hidden
+           unless there is a destination set"). tdRefreshAddStopCap — which
+           already computes that gate for the button — is the ONE writer of
+           this node's hidden flag.
+
+           It lives INSIDE the chain (its visual position is unchanged: the
+           chain's last row): the chain is hidden while a loaded route owns
+           the section, so the route-applied case needs no second writer
+           racing tdApplyRoute/tdClearRoute for the flag. A stop belongs to
+           the chain, and so does the sentence about it. -->
+      <div class="td-stops-hint" id="td-stops-hint" data-i18n="designer.where.stopsHint" hidden>Stops go between start and end point.</div>
 
       </div><!-- /td-route-chain -->
-      <div class="td-stops-hint" data-i18n="designer.where.stopsHint">Stops go between start and end point.</div>
 
       <!-- The offline-map cache notice used to sit here, under the route bar.
            It MOVED into the Offline & freshness card's map row (user request:
