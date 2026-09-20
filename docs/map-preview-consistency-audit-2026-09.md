@@ -276,6 +276,52 @@ switch applying a remembered OFF and turning it back on from the sidebar, its ex
 and the route viewer's Stops-vs-POIs split) and by 3 + 30 (the CSS rule and the stored-collapse
 contract).
 
+### 5.8 A stop pin was clickable on ONE preview and inert on every other (`stop-pin-nav-2026-09`)
+
+A numbered stop chip is drawn by ONE seam (`mapLeaflet.renderMiniRouteMap` → `syncMiniRouteStops`),
+so it appears on every private preview that passes `stops:` — the Trip Route panel's own map and the
+trip designer's preview card. The click wiring, though, was bound **per host inside the panel**, so:
+
+- a pin on the **designer's card** announced nothing (no listener on that host at all),
+- the panel's own press only **flashed the row** — it never reached the stop's check-in,
+- and every chip announced the **last** stop: the detail was captured with a `var` inside the drawing
+  loop, so all three closures shared one binding (`fresh[0]` reported stop 4's ordinal).
+
+A second defect surfaced from the same place: the pointer cursor was registered as a *second*
+`marker.on('add', …)`, and on the pin stubs (which replace rather than append a handler list) it ate
+the accessible name — the enriched `aria-label` / `title` that carry the stop's **name, day and
+arrival time** never landed.
+
+The rule now:
+
+- **The seam ANNOUNCES; one listener elsewhere decides.** `announceStopPress(host, marker, stop)`
+  dispatches exactly one bubbled `td-stop-pin-click` on the host, carrying the chip's own **ordinal**
+  (its position in the whole chain — the number it paints, and the only identity a chip and a waypoint
+  row state identically), the chain index and the stop's name. The chip learns nothing about panels,
+  so a pin on any present or future private preview reaches the same destination for free.
+- **The destination is the Trip Route panel, and it is opened only when it is not already up.**
+  `TripRouteFullWidget` installs ONE document-level listener at load (the sheet mounts and unmounts
+  many times; the pins that reach it live on other surfaces, so the wiring cannot belong to a panel
+  lifetime). It reveals the row in the mounted panel, and calls `globalOpenWidgetFullPanel('TripRoute')`
+  only when no panel carries that row — re-mounting to reach a row the panel already shows would
+  rebuild the Leaflet preview under the user (`mountPanel()` is synchronous, so no polling is needed).
+- **"…and check-in" is literal.** The revealed row flashes, then the focus moves to **that row's**
+  check-in button (`{ preventScroll: true }`). A stop already checked in has no button, so the row
+  itself takes the focus instead of the press landing nowhere.
+- **One press opens one thing.** The chip's own DOM click is `stopPropagation()`-ed on the way out,
+  because the chip sits inside hosts that are themselves one big tap target (the designer's card opens
+  the Map panel from a press anywhere on it) — without it, one press opened two different panels.
+- **The press stays a shortcut, not a control.** The chip keeps `role="img"` + its spoken name; the
+  keyboard path to a check-in is the row list, which is a real list of real buttons. Making a 20px map
+  chip the primary control would also have failed the touch-target floor.
+
+Pinned by `js/components/map-leaflet/preview.tests.js` (the announcement, its bubble, the per-chip
+closure, the propagation stop) and `TripRouteFullWidget.tests.js` group 10 (reveal in place, no
+remount, focus the check-in, the row fallback, open-when-closed, refusal and no-op paths), with
+real-browser proof in `.freebuff/stop-pin-nav.cjs` (20/20: the chips and their names, a real Leaflet
+press, the row flash, the focus, the surviving map instance, no second panel, and a foreign host's
+announcement reaching the same row).
+
 ---
 
 ## 6. Open items
@@ -395,6 +441,8 @@ fails if the path reappears. Comments that named the panel as a peer consumer
 | a plain mount starts clean; a draft survives; a discard is not resurrected | `MapPanel.tests.js` 40 |
 | on-trail Map opens the trip's route read-only | `TripDialerWidget.tests.js` (k/k2/k3), `TripDialerFullWidget.tests.js` |
 | the designer/Briefing/AT preview draws a real route (and its geometry) | `TripRouteWidget.tests.js`, `TripRouteFullWidget.tests.js`, `TripMapPreviewCard.tests.js` |
+| a stop pin announces the stop it names, once, from any preview | `js/components/map-leaflet/preview.tests.js` ("a pin press ANNOUNCES the stop it names") |
+| a pin press reaches that stop's row and check-in, without remounting the panel | `TripRouteFullWidget.tests.js` 10; real-browser proof in `.freebuff/stop-pin-nav.cjs` |
 | one map surface, one seam | `js/components/map-leaflet/index.tests.js` (static cross-seam imports) |
 | a preview shares the basemap, pin and teardown contract | `MapWidget.tests.js` ("the preview is drawn by the canonical location seam"), `mapLeaflet.tests.js`, `js/components/map-leaflet/preview.tests.js` |
 | a collapsed widget's preview is repaired when it is expanded | `MapWidget.tests.js` ("a collapse → expand repairs the preview (WidgetRegistry onStateChange)"); real-browser proof in `.freebuff/dash-map-expand.cjs` |

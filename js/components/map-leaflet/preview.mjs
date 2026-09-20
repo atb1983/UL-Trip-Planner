@@ -533,28 +533,11 @@ function syncMiniRouteStops(host, stops) {
     if (typeof marker.bindTooltip === 'function') {
       try { marker.bindTooltip(escHtml(title), { direction: 'top' }); } catch (_) { /* best-effort */ }
     }
-    // Clickable stop pins: tapping one fires a custom event on the host so the
-    // owning panel can navigate to that stop's row / check-in. The icon shows
-    // a pointer cursor to signal interactivity.
-    try {
-      var _stopOrdinal = ordinal;
-      var _stopName = label;
-      var _stopIndex = (typeof stop.index === 'number') ? stop.index : (i - 1);
-      marker.on('add', function () {
-        try {
-          var el = marker.getElement && marker.getElement();
-          if (el) el.style.cursor = 'pointer';
-        } catch (_) {}
-      });
-      marker.on('click', function () {
-        try {
-          host.dispatchEvent(new CustomEvent('td-stop-pin-click', {
-            detail: { ordinal: _stopOrdinal, index: _stopIndex, name: _stopName },
-            bubbles: true
-          }));
-        } catch (_) {}
-      });
-    } catch (_) {}
+    announceStopPress(host, marker, {
+      ordinal: ordinal,
+      index: (typeof stop.index === 'number') ? stop.index : (i - 1),
+      name: label
+    });
     try { host._tdLeafletStopLayer.addLayer(marker); } catch (_) { continue; }
     drawn++;
   }
@@ -571,9 +554,51 @@ function labelPinElement(marker, title) {
         el.setAttribute('role', 'img');
         el.setAttribute('aria-label', title);
         el.setAttribute('title', title);
+        // It answers a press, so it must LOOK like it does. This rides the
+        // same `add` as the name: a second `marker.on('add', ...)` registration
+        // used to carry the cursor, and on the pin stubs that replace rather
+        // than append handler lists it silently ate the accessible name.
+        if (el.style) el.style.cursor = 'pointer';
       } catch (_) { /* the name is best-effort — the pin still renders */ }
     });
   } catch (_) { /* no event API (mock Leaflet) — the pin still renders */ }
+}
+
+/**
+ * Make a stop chip ANNOUNCE its stop when it is pressed.
+ *
+ * This is the seam's whole half of stop-pin navigation: ONE bubbled
+ * `td-stop-pin-click` on the host, carrying the chip's own ORDINAL (the number
+ * it paints, its position in the whole chain) plus the chain index and name.
+ * What a press means is decided in one listener elsewhere — the seam never
+ * learns about panels, so a pin on ANY private preview reaches the same
+ * destination, and a new preview surface gets the behaviour for free.
+ *
+ * Each chip gets its OWN closure — this is a function, not an inline loop
+ * body, on purpose: a `var` in the caller's loop is shared by every chip, so
+ * the LAST stop would answer for all of them.
+ */
+function announceStopPress(host, marker, stop) {
+  var detail = {
+    ordinal: stop && stop.ordinal,
+    index: stop && stop.index,
+    name: (stop && stop.name) || ''
+  };
+  try {
+    marker.on('click', function (ev) {
+      // The chip sits INSIDE a host that is often one big tap target (the trip
+      // designer's preview card opens the Map panel from a press anywhere on
+      // it). A pin press means "this stop", so the host's own tap must not
+      // also fire — one press would otherwise open two different panels.
+      try {
+        var orig = ev && ev.originalEvent;
+        if (orig && typeof orig.stopPropagation === 'function') orig.stopPropagation();
+      } catch (_) { /* no DOM event behind this click — nothing to stop */ }
+      try {
+        host.dispatchEvent(new CustomEvent('td-stop-pin-click', { detail: detail, bubbles: true }));
+      } catch (_) { /* no dispatchEvent on a mock host — the pin still draws */ }
+    });
+  } catch (_) { /* no event API (mock Leaflet) — the pin still draws */ }
 }
 
 /** The unnamed-stop fallback ("Waypoint 3"), resolved without hard-wiring the

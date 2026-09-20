@@ -167,11 +167,61 @@ function runSandbox(opts) {
     globalGetActiveTripRoute: opts.activeRoute || null,
     mapLeaflet: opts.mapLeaflet || null
   };
-  const sb = { window: win, console, setTimeout, clearTimeout, document: {} };
+  if (opts.openFullPanel) win.globalOpenWidgetFullPanel = opts.openFullPanel;
+  const sb = { window: win, console, setTimeout, clearTimeout, document: opts.document || {} };
   sb.globalThis = sb;
   vm.createContext(sb);
   vm.runInContext(stripEsm(mjsSrc), sb, { filename: 'TripRouteFullWidget.mjs' });
   return win;
+}
+
+// ── A stop-pin destination double ───────────────────────────────────────
+// The pin listener is the ONLY thing under test in group 10, and it is all
+// DOM reads: which panel roots are mounted, which of their rows carries the
+// pressed ordinal, and what that row does when it is revealed. A real
+// document would prove none of it more clearly than these four facts, so the
+// double answers exactly those and nothing else.
+function stopRowDouble(ordinal, opts) {
+  opts = opts || {};
+  const row = {
+    scrollCalls: [], style: {}, attr: {}, focusCalls: 0, btnFocusCalls: 0,
+    scrollIntoView(arg) { this.scrollCalls.push(arg); },
+    setAttribute(k, v) { this.attr[k] = v; },
+    focus() { this.focusCalls++; },
+    querySelector(sel) {
+      if (sel === '.trf-wp-idx') return { textContent: String(ordinal) };
+      if (sel === '.trf-wp-checkin') {
+        return opts.checkedIn ? null
+          : { focus() { row.btnFocusCalls++; } };
+      }
+      return null;
+    }
+  };
+  return row;
+}
+
+function panelRootDouble(rows) {
+  return {
+    querySelectorAll(sel) { return sel === '.trf-wp' ? rows : []; }
+  };
+}
+
+/** A document that reports the mounted roots the test declares. */
+function documentDouble(roots) {
+  const mounted = roots || [];
+  const doc = {
+    listeners: {},
+    addEventListener(type, fn) { this.listeners[type] = fn; },
+    querySelectorAll(sel) {
+      return sel === '[data-panel-name="trip-route"]' ? mounted : [];
+    },
+    press(detail) {
+      const fn = this.listeners['td-stop-pin-click'];
+      if (fn) fn({ detail: detail });
+      return !!fn;
+    }
+  };
+  return doc;
 }
 
 const ROUTE = {
@@ -551,6 +601,105 @@ async function runTests() {
     win.mountTripRouteFull(slot, {});
     t.assert(slot.querySelector('[data-bind="trf-route"]').textContent === 'Cascade Ridge Loop',
       'globalGetActiveTripRoute() is the fallback data path');
+  });
+
+  await tester.group('10. A stop pin on ANY private preview lands on its row here', (t) => {
+    // The pins live on other surfaces' maps (the trip designer's preview card)
+    // as often as on this panel's own, so the destination cannot be wired per
+    // host: one document-level listener answers every preview, and the sheet
+    // is opened only when it is not already up.
+    const rowTwo = stopRowDouble(2, {});
+    const rowThree = stopRowDouble(3, { checkedIn: true });
+    const doc = documentDouble([panelRootDouble([rowTwo, rowThree])]);
+    let opened = 0;
+    const win = runSandbox({
+      document: doc,
+      openFullPanel(name) { opened++; return name === 'TripRoute'; }
+    });
+
+    t.assert(typeof doc.listeners['td-stop-pin-click'] === 'function',
+      'the panel owns ONE listener for every private preview\u2019s pins');
+
+    // ── The sheet is already up: reveal in place, do NOT remount it. A
+    // remount would rebuild the Leaflet preview the user is looking at.
+    doc.press({ ordinal: 3, index: 2, name: 'Summit Cabin' });
+    t.assert(opened === 0, 'a visible panel is not remounted to reach its own row');
+    t.assert(rowThree.scrollCalls.length === 1 && rowThree.scrollCalls[0].block === 'center',
+      'the pressed stop\u2019s row is brought into view');
+    t.assert(typeof rowThree.style.background === 'string' && rowThree.style.background !== '',
+      'the row is flashed so the eye can find it');
+    t.assert(rowTwo.scrollCalls.length === 0, 'no other row is moved');
+
+    // ── A stop that has not been checked in yet: the focus lands on its OWN
+    // check-in, which is the whole point of the press ("...and check-in").
+    doc.press({ ordinal: 2 });
+    t.assert(rowTwo.btnFocusCalls === 1 && rowTwo.focusCalls === 0,
+      'the reveal hands the focus to that row\u2019s check-in action');
+
+    // ── A stop already checked in has no button, so the row takes the focus
+    // rather than the press landing on nothing.
+    t.assert(rowThree.btnFocusCalls === 0,
+      'an already checked-in stop offers no check-in to focus');
+    const threeFocusBefore = rowThree.focusCalls;
+    doc.press({ ordinal: 3 });
+    t.assert(rowThree.focusCalls === threeFocusBefore + 1 && rowThree.attr.tabindex === '-1',
+      'the checked-in row itself takes the focus (reachable, not skipped)');
+
+    // ── Not mounted: open the canonical sheet, then reveal. mountPanel()
+    // mounts synchronously, so the rows exist by the time it returns.
+    const fresh = stopRowDouble(4, {});
+    const lateDoc = documentDouble([]);
+    const lateWin = runSandbox({
+      document: lateDoc,
+      openFullPanel() {
+        lateDoc.querySelectorAll = (sel) => (sel === '[data-panel-name="trip-route"]'
+          ? [panelRootDouble([fresh])] : []);
+        return true;
+      }
+    });
+    lateDoc.press({ ordinal: 4, index: 3, name: 'Ridge camp' });
+    t.assert(fresh.btnFocusCalls === 1 && fresh.scrollCalls.length === 1,
+      'a pin pressed with the sheet closed opens it AND reveals the row');
+    t.assert(typeof lateWin.mountTripRouteFull === 'function', 'precondition: the module loaded');
+
+    // ── A stale preview naming a row this panel no longer carries still
+    // reaches for the sheet — the route may simply have moved under it.
+    let staleOpens = 0;
+    const staleDoc = documentDouble([panelRootDouble([stopRowDouble(2, {})])]);
+    runSandbox({ document: staleDoc, openFullPanel() { staleOpens++; return false; } });
+    staleDoc.press({ ordinal: 99 });
+    t.assert(staleOpens === 1, 'an ordinal no row carries asks for the sheet instead of guessing');
+
+    // ── An announcement that names nothing at all is not a navigation, and a
+    // refused open must be silent rather than half-done.
+    let badOpens = 0;
+    let badReveals = 0;
+    const badDoc = documentDouble([panelRootDouble([
+      stopRowDouble(2, {}), stopRowDouble(3, {})
+    ])]);
+    badDoc.querySelectorAll = (sel) => {
+      const roots = sel === '[data-panel-name="trip-route"]'
+        ? [panelRootDouble([stopRowDouble(2, {}), stopRowDouble(3, {})])] : [];
+      return roots;
+    };
+    const bare = runSandbox({ document: badDoc, openFullPanel() { badOpens++; return false; } });
+    badDoc.press(undefined);            // no detail at all
+    badDoc.press({ name: 'Summit' });   // a name with no ordinal
+    t.assert(badOpens === 0 && badReveals === 0 && typeof bare.mountTripRouteFull === 'function',
+      'an announcement that names no stop navigates nowhere');
+    const refusedDoc = documentDouble([panelRootDouble([stopRowDouble(1, {})])]);
+    const refused = runSandbox({ document: refusedDoc, openFullPanel() { return false; } });
+    refusedDoc.press({ ordinal: 7 });
+    t.assert(refusedDoc.listeners['td-stop-pin-click'] !== undefined
+      && typeof refused.mountTripRouteFull === 'function',
+      'a refused open does not throw or lose the listener');
+
+    // ── The press is an ENHANCEMENT, not a control: the pin keeps its
+    // annotation role, and the keyboard path is the row list.
+    t.assert(/role', 'img'/.test(fs.readFileSync(
+      path.join(WIDGET_DIR, '..', '..', '..', 'js', 'components', 'map-leaflet', 'preview.mjs'), 'utf8')),
+      'the chip stays an annotation (the press is a pointer shortcut, not a control)');
+    t.assert(typeof win.mountTripRouteFull === 'function', 'precondition: the module loaded');
   });
 
   return tester.report();
