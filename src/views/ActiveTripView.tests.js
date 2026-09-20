@@ -15762,6 +15762,29 @@ tester.group('hero hi/lo states TODAY (day range, never the current-conditions p
   tester.assertEq(hiLo({ daily: [{ tempMax: NaN, tempMin: 'x' }] }), { hi: null, lo: null },
     'non-finite day values are dropped');
 
+  // 7. Single forecast block → peak === cold → hi === lo: fall back to
+  //    actualHigh/actualLow when they disagree (the late-day collapse fix).
+  r = hiLo({
+    days: [{ peak: { temp: 24 }, cold: { temp: 24 }, actualHigh: 28, actualLow: 16 }],
+  });
+  tester.assertEq(r, { hi: 28, lo: 16 },
+    'peak=cold collapse uses actualHigh/actualLow when they differ');
+
+  // 7b. Single block collapse BUT actualHigh/actualLow also identical →
+  //     keep the shared value (no better source exists).
+  r = hiLo({
+    days: [{ peak: { temp: 24 }, cold: { temp: 24 }, actualHigh: 24, actualLow: 24 }],
+  });
+  tester.assertEq(r, { hi: 24, lo: 24 },
+    'peak=cold collapse with matching actuals keeps the shared value');
+
+  // 7c. Peak/cold differ → no collapse override, even when actuals exist.
+  r = hiLo({
+    days: [{ peak: { temp: 23.4 }, cold: { temp: 10.6 }, actualHigh: 17, actualLow: 15 }],
+  });
+  tester.assertEq(r, { hi: 23, lo: 11 },
+    'different peak/cold values keep their own range (no override)');
+
   // The hero + the focus card both consume it (one resolver, two surfaces).
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   tester.assert((src.match(/= atTodayHiLo\(wData\)/g) || []).length === 2,

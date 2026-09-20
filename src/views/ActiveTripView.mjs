@@ -10007,7 +10007,17 @@ function atTodayHiLo(wData) {
     if (out.hi == null && day0.peak) out.hi = num(day0.peak.temp);
     if (out.hi == null && day0.hot) out.hi = num(day0.hot.temp);
     if (out.lo == null && day0.cold) out.lo = num(day0.cold.temp);
-    // 3. The service's today extremes.
+    // When there's only one forecast block left in the day, peak and cold
+    // are the same block → hi === lo. The service's actualHigh/actualLow
+    // carry the real observed min/max (from OWM /weather for today, block
+    // extremes for future days), so prefer those when they disagree.
+    if (out.hi != null && out.lo != null && out.hi === out.lo) {
+      var _aHi = num(day0.actualHigh), _aLo = num(day0.actualLow);
+      if (_aHi != null && _aLo != null && _aHi !== _aLo) {
+        out.hi = _aHi; out.lo = _aLo;
+      }
+    }
+    // 3. The service's today extremes (fallback when peak/cold absent).
     if (out.hi == null) out.hi = num(day0.actualHigh);
     if (out.lo == null) out.lo = num(day0.actualLow);
   }
