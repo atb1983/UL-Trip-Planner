@@ -1205,15 +1205,46 @@
     text-transform: uppercase;
     letter-spacing: 0.4px;
   }
-  /* Right column of the banner: condition text + the multi-day window
-     summary line beneath it (user requirement). */
+  /* Right side of the banner: the hover-revealed lo/hi pair followed by the
+     condition text (user request). A ROW, not the column the removed window
+     summary line used to sit under — the pair belongs to the LEFT of the
+     caption. It wraps rather than squeezing a long caption off the edge. */
   .td-env-wx-side {
     flex: 1;
     min-width: 0;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px 8px;
+  }
+  /* The min/max pair. Hidden by opacity (NOT by display/visibility) so the
+     row keeps its width and revealing it shifts nothing, and so the node stays
+     in the accessibility tree instead of appearing only for pointer users. The
+     renderer owns the `hidden` attribute — no value, no element to reveal. */
+  .td-env-wx-hilo {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    color: var(--td-text-secondary, #cbd5e1);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    pointer-events: none;
+  }
+  .td-env-wx-banner:hover .td-env-wx-hilo,
+  .td-env-wx-banner:focus-within .td-env-wx-hilo {
+    opacity: 1;
+  }
+  /* No pointer to hover with: state it rather than hiding it — a touch device
+     must not lose a reading the desktop gets for free. */
+  @media (hover: none) {
+    .td-env-wx-hilo { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-env-wx-hilo { transition: none; }
   }
   .td-env-wx-cond-txt {
     min-width: 0;
@@ -9499,6 +9530,10 @@
     'designer.env.afterSunset': { en: 'after sunset', es: 'después de la puesta de sol' },
     'designer.env.perDay': { en: '/day', es: '/día' },
     'designer.env.temp': { en: 'Min / Max', es: 'Mín / Máx' },
+    // Hover-revealed lo/hi pair on the conditions banner (user request: the
+    // banner states the min and the max to the left of the condition text on
+    // hover). Labelled so the pair is never read as a left-to-right range.
+    'designer.env.hilo': { en: 'Lo {lo}°C · Hi {hi}°C', es: 'Mín {lo}°C · Máx {hi}°C' },
     'designer.env.now': { en: 'Now', es: 'Ahora' },
     'designer.env.wind': { en: 'Wind', es: 'Viento' },
     'designer.env.humidity': { en: 'Humidity', es: 'Humedad' },
