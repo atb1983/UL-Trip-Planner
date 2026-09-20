@@ -2803,7 +2803,11 @@ async function runTests() {
       id: 'sr-7', name: 'Sierra Loop',
       waypoints: [
         { name: 'Trailhead', lat: 40.0, lon: -3.0 },
-        { name: 'Camp', lat: 40.2, lon: -3.2 },
+        // A TAGGED place: the points handed to the viewer ride through with
+        // their POI identity, or the viewer's POI tab comes up empty and this
+        // place is drawn as an anonymous numbered stop (user report: "Map view
+        // - view only, on the POI tab or mapview the pois are not shown").
+        { name: 'Camp', lat: 40.2, lon: -3.2, pointType: 'shelter' },
         { name: 'Roadhead', lat: 40.4, lon: -3.4 },
       ],
     };
@@ -2875,6 +2879,8 @@ async function runTests() {
       && driven.calls[0].pts[1].type === 'waypt'
       && driven.calls[0].pts[2].type === 'dest',
       'the stops keep their ROUTE roles (⛳ / 📍 / 🏁 markers, not three anonymous pins)');
+    t.assert(driven.calls[0].pts[1].pointType === 'shelter',
+      'and a tagged place keeps its POI identity (the viewer lists it under POIs, not Stops)');
     // User request: the button opens the FULL modal panel, not the right rail.
     t.assert(driven.calls[0].opts.fullscreen === true,
       'the fallback path asks the map seam for the FULL panel (fullscreen: true)');

@@ -365,6 +365,50 @@ the last CHECK-IN"), `js/components/map-leaflet/preview.tests.js` (the track gro
 on the next read), `TripRouteFullWidget.tests.js` 10b (the off-by-one: two check-ins end on
 vertex 2, never the next stop's 4).
 
+### 5.10 A view-only map showed no POIs at all (`viewer-pois-2026-09-20`)
+
+**Report:** "Map view - view only, on the POI tab or mapview the pois are not shown."
+
+**What was there.** The panel's viewer branch already goes to some trouble to keep a
+place's POI identity (`_seedWaypoint` copies `pointType` / `customPointType` / the legacy
+`routing:false` mark, and migrates a legacy type key to the canonical one). Everything
+upstream of it threw that away:
+
+1. **`mapLeaflet.openReadOnlyLocationsMap` rebuilt every point as `{lat, lon, name,
+   type}`.** That is the seam Favourites, Discovery and the Active Trip panel's own
+   fallback all open through, so every tagged place arrived as a ROUTING stop:
+   `_isRoutingWaypoint` returned true, `_renderReadOnlyPois` skipped it (`hasRoute &&
+   _isRoutingWaypoint(wp) → continue`), the POI tab read "No points of interest yet", and
+   the pin on the map was an anonymous numbered stop instead of the 💧 / 🛖 the user
+   tagged. `notes` and `elev` rode the same way.
+2. **`ActiveTripFullWidget._atfRouteMapPoints` did the same**, and additionally derived
+   each point's ROLE from its ARRAY POSITION — so a tagged place at either end was handed
+   `origin` / `dest`.
+3. **The panel took the caller's role verbatim for every point.** Right for a routing
+   stop; for a tagged place it made a water cache at the end of the array read ⛶ / 🏁,
+   because `_renderWaypointMarkers` gives the role icon priority over the point-type icon
+   — listed under POIs yet painted as an endpoint.
+
+**The rule now.** A seam PASSES THE RECORD THROUGH and overrides only what it owns: the
+numeric coordinates, a display name, a default role. A caller that needs to add a role
+still may — but the PANEL owns the one rule that a POI is never an endpoint: the caller's
+`type` is applied only when `_isRoutingWaypoint` agrees. Same shape as the rest of this
+document: one owner per decision, and the surface that draws it decides nothing.
+
+**Consequence to know:** a viewer handed only TAGGED places has no route at all
+(`_readOnlyHasRoute()` is false), so the Stops tab drops out and every point is a POI —
+that is the documented "if route is not loaded we do not show Stops" split, not a missing
+list.
+
+**Tests:** `src/components/mapLeaflet.tests.js` (the tagged-point group: a place's
+`pointType`, a custom label, `routing:false` + notes + elevation, and the fields the seam
+still normalizes), `MapPanel.tests.js` ("A POI is never crowned an endpoint" — a tagged
+place at either end of the array stays `waypt`, a routing stop keeps its role, and the
+rows land in the right list), `ActiveTripFullWidget.tests.js` (the map handoff carries the
+POI identity). Real-browser proof: `.freebuff/viewer-pois.cjs` (5/5) — the Active Trip's
+Open-full-map viewer AND the reference-location seam both list the tagged places and draw
+them with their POI glyphs.
+
 ## 6. Open items
 
 ### 6.1 The rail's Map tab cannot draft (needs a decision)
@@ -478,6 +522,7 @@ fails if the path reappears. Comments that named the panel as a peer consumer
 | a detail place preview draws the canonical host, privately | `panel-content.tests.js` ("Favourites + Discovery detail map previews…"), `mapLeaflet.tests.js`, `js/components/map-leaflet/preview.tests.js` |
 | condensed card expands as a viewer | `MapPanel.tests.js` 38 |
 | a viewer reads and does not edit | `MapPanel.tests.js` 39 |
+| a viewer's POI list holds the tagged places it was handed, and never crowns one an endpoint | `MapPanel.tests.js` ("A POI is never crowned an endpoint"), `mapLeaflet.tests.js` (tagged-point group), `ActiveTripFullWidget.tests.js`; real-browser proof in `.freebuff/viewer-pois.cjs` |
 | a viewer's sidebar is folded but expandable, lists its POIs, hides Stops with no route, and keeps its markers switch live | `MapPanel.tests.js` 3, 30, 39b |
 | a plain mount starts clean; a draft survives; a discard is not resurrected | `MapPanel.tests.js` 40 |
 | on-trail Map opens the trip's route read-only | `TripDialerWidget.tests.js` (k/k2/k3), `TripDialerFullWidget.tests.js` |

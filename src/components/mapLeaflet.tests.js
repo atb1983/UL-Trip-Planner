@@ -112,6 +112,29 @@ function run() {
   t.assert(calls[1].props.lat === 41 && calls[1].props.lon === -4,
     'ignores an out-of-range center override');
 
+  // A tagged place must arrive INTACT. This seam used to rebuild every point as
+  // exactly `{lat, lon, name, type}`, which dropped the POI identity the
+  // MapPanel's own viewer branch preserves through `_seedWaypoint` — every
+  // tagged place then reached the panel as a routing STOP, so the viewer's POI
+  // tab was empty and its pin was an anonymous numbered stop (user report:
+  // "Map view - view only, on the POI tab or mapview the pois are not shown").
+  const tagged = mapLeaflet.openReadOnlyLocationsMap([
+    { lat: 40, lon: -3, name: 'Spring', pointType: 'water' },
+    { lat: 41, lon: -4, name: 'Camp', customPointType: 'Bivouac' },
+    { lat: 42, lon: -5, name: 'Old stop', routing: false, notes: 'dried up', elev: 1200 }
+  ]);
+  const taggedPts = calls[calls.length - 1].props.waypoints;
+  t.assert(tagged === true && taggedPts.length === 3, 'tagged points still open the panel');
+  t.assert(taggedPts[0].pointType === 'water',
+    'a pointType place keeps its POI identity (else the POI tab files it as a stop)');
+  t.assert(taggedPts[1].customPointType === 'Bivouac', 'a custom POI label survives');
+  t.assert(taggedPts[2].routing === false && taggedPts[2].notes === 'dried up'
+    && taggedPts[2].elev === 1200,
+    'the legacy routing mark, notes and elevation survive too');
+  t.assert(taggedPts[0].lat === 40 && taggedPts[0].name === 'Spring'
+    && taggedPts[0].type === 'waypt',
+    'the fields this seam OWNS are still normalized (numeric coords, name, default role)');
+
   // `fullscreen` is a SHELL mount option, not a panel prop — the caller that
   // wants the reader in the full panel (the Active Trip card's "Open full
   // map", user request) asks for it here, and MapPanel never receives it as

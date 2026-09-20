@@ -1763,14 +1763,23 @@ function _atfRouteMapPoints(route) {
     if (!w) continue;
     if (typeof w.lat !== 'number' || typeof w.lon !== 'number') continue;
     if (isNaN(w.lat) || isNaN(w.lon)) continue;
-    pts.push({
+    // The record is PASSED THROUGH, not rebuilt: a hand-written
+    // `{lat, lon, name, type}` literal silently drops the POI identity
+    // (`pointType` / `customPointType` / `routing:false`), which is what the
+    // viewer's Stops/POIs split reads — so the trip's tagged places arrived as
+    // anonymous numbered stops and the POI tab came up empty (same loss the
+    // shared `openReadOnlyLocationsMap` seam had; user report: "Map view - view
+    // only, on the POI tab or mapview the pois are not shown").
+    pts.push(Object.assign({}, w, {
       lat: w.lat,
       lon: w.lon,
       name: w.name || w.label || ('Waypoint ' + (i + 1)),
       // Route ROLES, so the viewer's markers read ⛳/🏁/📍 instead of three
-      // anonymous pins (the map's role rule is imported, not re-derived).
+      // anonymous pins (the map's role rule is imported, not re-derived). A
+      // POI is exempted by the PANEL, which owns the rule — a tagged place at
+      // either end of the array stays a POI.
       type: i === 0 ? 'origin' : (i === wps.length - 1 ? 'dest' : 'waypt')
-    });
+    }));
   }
   return pts;
 }

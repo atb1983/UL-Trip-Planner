@@ -233,12 +233,28 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       var lat = parseFloat(raw.lat);
       var lon = parseFloat(raw.lon);
       if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
-      normalized.push({
-        lat: lat,
-        lon: lon,
-        name: raw.name || ('Location ' + (normalized.length + 1)),
-        type: raw.type || 'waypt'
-      });
+      // PASS THE RECORD THROUGH — override only what this seam owns (the
+      // numeric coordinates, a display name, a default role). It used to
+      // rebuild each point as exactly `{lat, lon, name, type}`, which silently
+      // DROPPED the POI identity the MapPanel's own viewer branch goes to
+      // lengths to preserve (`_seedWaypoint`): a tagged place arrives as
+      // `pointType` / `customPointType` / the legacy `routing:false` mark, and
+      // without them `_isRoutingWaypoint` files it as a routing STOP — so the
+      // viewer's POI tab stayed empty (`_renderReadOnlyPois` lists only
+      // non-routing points) and its pin was an anonymous numbered stop instead
+      // of the 💧/🛖 the user tagged (user report: "Map view - view only, on
+      // the POI tab or mapview the pois are not shown"). Notes and elevation
+      // rode the same way — Favourites/Discovery and the Active Trip panel's
+      // own fallback all open through here.
+      var point = {};
+      for (var key in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, key)) point[key] = raw[key];
+      }
+      point.lat = lat;
+      point.lon = lon;
+      if (!point.name) point.name = 'Location ' + (normalized.length + 1);
+      if (!point.type) point.type = 'waypt';
+      normalized.push(point);
     }
 
     // Preserve the single-location callers' center metadata when they do not
