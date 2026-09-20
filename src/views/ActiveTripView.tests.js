@@ -555,7 +555,12 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   tester.assertContains(w['chip:crew'] || '', 'Solo', 'crew chip populated (canonical formatter owns the copy)');
   tester.assertContains(w['chip:start'] || '', 'Aug', 'start chip populated with the formatted date');
   // The duration chip combines the trip type + length (user request).
-  tester.assertContains(w['chip:duration'] || '', 'Multi-Day Trek · 4d', 'duration chip combines the trip type + length');
+  // Stale expectation fixed: the chip reads the SHARED length vocabulary
+  // (TripSummaryChips.formatDuration → "4 days"), which the duration work
+  // introduced while the sibling assertions in this same group were already
+  // updated ('2-Day Trip', 'Day Trip'). 'Multi-Day Trek' carries no length of
+  // its own, so its tail is kept — with the canonical spelling.
+  tester.assertContains(w['chip:duration'] || '', 'Multi-Day Trek · 4 days', 'duration chip combines the trip type + length (got ' + JSON.stringify(w['chip:duration'] || '') + ')');
   tester.assertContains(w['stat:intensity'] || '', 'Mod', 'intensity badge populated (canonical grade from _atIntensityOf: Hiking → mod)');
   // Header weather block hooks are still hydrated from the draft.
   tester.assertContains(w['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
@@ -1012,11 +1017,16 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   // returns (current.temp / feel / wind / uvi / rain / condition + daily low).
   // Current wind 42 km/h sits at/above the canonical 40 km/h hazard
   // threshold so the Wind warning chip is exercised.
+  // The current slot ALSO carries OpenWeather's "at the moment" tempMin/Max
+  // (15/17 here, a 2° band) — the hero must ignore it: the hi/lo capsule and
+  // the focus card state TODAY's range, from the daily entry (user report:
+  // "this should show the max and min of today's weather" — the capsule was
+  // printing the current-conditions band instead).
   sandboxWindow.__tdWeatherService = {
     getWeatherData: function () {
       return {
-        current: { temp: 18, feel: '14°C', wind: 42, uvi: 9, rain: 5, condition: 'Clouds' },
-        daily: [{ tempMin: -2 }],
+        current: { temp: 18, feel: '14°C', wind: 42, uvi: 9, rain: 5, condition: 'Clouds', tempMin: 15, tempMax: 17 },
+        daily: [{ tempMin: -2, tempMax: 9 }],
       };
     },
   };
@@ -1078,6 +1088,12 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   const wxTempValText = bySel['.wx-temp-now .wx-temp-val'] ? bySel['.wx-temp-now .wx-temp-val'].textContent : '';
   tester.assertContains(wxTempValText, '18', 'live high temp hydrated');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-lo"]'] || '', '-2', 'live low temp hydrated from daily tempMin');
+  tester.assertContains(writesByBinding['[data-bind="at-header-wx-hi"]'] || '', '9', 'live high temp hydrated from daily tempMax');
+  // The regression pin: the current slot's own pair (15/17) is NOT the day's
+  // range and must never be what the capsule prints.
+  tester.assert(writesByBinding['[data-bind="at-header-wx-hi"]'] !== '17°'
+    && writesByBinding['[data-bind="at-header-wx-lo"]'] !== '15°',
+    'hero hi/lo ignores the current-conditions "at the moment" pair');
   tester.assert(!writesByBinding['[data-bind="at-header-wx-desc"]'], 'nothing is written to the removed weather summary binding');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'icon derived from Clouds condition');
   tester.assertContains(writesByBinding['[data-bind="rm-step-icon-weather"]'] || '', '⛅', 'roadmap weather step mirrors the live-condition icon');
@@ -2513,6 +2529,58 @@ tester.group('Group 13-C — atHydrateHeroStat shows/hides the AT-only extra bad
   // Empty → hidden (no orphan badges in the canonical chip row).
   w.atHydrateHeroStat(canvas, 'intensity', '');
   tester.assert(elements['intensity']._hidden === true, 'empty intensity badge hidden');
+});
+
+// ─── Group 13-C2 — the hero distance chip's ONE label ──────────────────
+// User report: the chip printed the STORED number raw —
+// "209.32070000000002 km" on a route the map/route surfaces state as ~209 km.
+// One seam now rounds it, and both heroes (Active Trip + the dashboard's
+// mirror of the same badge) read THAT seam.
+tester.group('Group 13-C2 — atHeroDistanceLabel rounds the hero distance chip', function () {
+  const sandbox = runOrchestratorInSandbox();
+  const w = sandbox.window;
+  const lbl = w.atHeroDistanceLabel;
+  tester.assert(typeof lbl === 'function', 'the label seam is exposed for the dashboard hero too');
+
+  // The reported value, byte for byte: float noise and all.
+  tester.assertEq(lbl(209.32070000000002), '210 km', 'the reported float rounds UP to whole km');
+  tester.assertEq(lbl(7.7242), '8 km', 'a calculated route distance rounds up too');
+  tester.assertEq(lbl(209), '209 km', 'a whole number is untouched');
+  // Rounded UP, never down: a chip stating less than the walk is the bug.
+  tester.assertEq(lbl(12.1), '13 km', 'a small fraction still rounds up (12.1 → 13)');
+  // Below a kilometre, whole km would state "0 km" for a real walk: the
+  // ceiling moves to the printed decimal instead.
+  tester.assertEq(lbl(0.4), '0.4 km', 'a sub-kilometre trip keeps its decimal');
+  tester.assertEq(lbl(0.41), '0.5 km', 'sub-kilometre precision rounds up at the tenth');
+  // Nothing to state → '' (the chip hides; it never prints "0 km").
+  tester.assertEq(lbl(0), '', 'zero distance hides the chip');
+  tester.assertEq(lbl(null), '', 'absent distance hides the chip');
+  tester.assertEq(lbl('nope'), '', 'a non-numeric distance hides the chip');
+
+  // The unit belongs to the canonical formatter, so the preference applies.
+  const units = w.Units;
+  if (units && typeof units.formatDistance === 'function') {
+    w.localStorage.setItem('pref_dist_unit', 'imperial');
+    const imperial = lbl(209.32070000000002);
+    tester.assert(/mi$/.test(imperial), 'a user on imperial sees miles, not a hard-coded km (got ' + imperial + ')');
+    w.localStorage.setItem('pref_dist_unit', 'metric');
+    tester.assertEq(lbl(209.32070000000002), '210 km', 'metric is restored');
+  } else {
+    // No unit seam in the sandbox → the plain km fallback still rounds up.
+    tester.assertEq(lbl(209.32070000000002), '210 km', 'fallback formatting rounds up too');
+  }
+
+  // Both hero writers go through it (never a second local rounding).
+  const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const dashSrc = fs.readFileSync(__dirname + '/DashboardView.mjs', 'utf8');
+  tester.assert(/atHydrateHeroStat\(canvas, 'distance', atHeroDistanceLabel\(draft && draft\.distance\)\)/.test(atSrc),
+    'the Active Trip hero hydrates the badge from the shared label');
+  tester.assert(!/String\(draft\.distance\) \+ ' km'/.test(atSrc),
+    '...and no longer prints the stored number raw');
+  tester.assert(/window\.atHeroDistanceLabel\(atDraft && atDraft\.distance\)/.test(dashSrc),
+    'the dashboard hero reads the same label');
+  tester.assert(!/String\(atDraft\.distance\) \+ ' km'/.test(dashSrc),
+    '...and no longer prints the stored number raw either');
 });
 
 // ─── Group 13-C3: merged hero pills (user request) ─────────────────────
@@ -15650,6 +15718,141 @@ tester.group('manual trip → calculated inline route (Active Trip host wiring)'
   tester.assert(atApplyBody.indexOf('draft.routeName') === -1
     && atApplyBody.indexOf('draft.distance') === -1,
     'the AT apply leaves the trip name + distance the user owns untouched');
+});
+
+tester.group('hero hi/lo states TODAY (day range, never the current-conditions pair)', function () {
+  const w = {
+    addEventListener: function () {}, body: {}, head: {},
+    __document__: { getElementById: function () { return null; }, addEventListener: function () {}, body: {}, head: {} },
+  };
+  const sb = runOrchestratorInSandbox(w);
+  // The view's top-level function declarations are properties of the vm
+  // CONTEXT (not of `window`, which only carries the names the file attaches
+  // at its bottom) — same access pattern as the other groups' module scope.
+  const hiLo = sb.atTodayHiLo;
+  tester.assert(typeof hiLo === 'function', 'atTodayHiLo is the shared today-range resolver');
+
+  // 1. Today's daily entry leads, even when the current slot carries a
+  //    near-now pair (the reported 17°/15° band beside a Now reading).
+  let r = hiLo({ current: { temp: 17, tempMin: 15, tempMax: 17 }, daily: [{ tempMax: 24, tempMin: 11 }] });
+  tester.assertEq(r, { hi: 24, lo: 11 }, 'the daily range wins over the current-conditions pair');
+
+  // 2. No daily entry → today's own warmest / coldest forecast blocks.
+  r = hiLo({
+    current: { temp: 17, tempMin: 15, tempMax: 17 },
+    days: [{ peak: { temp: 23.4 }, cold: { temp: 10.6 }, actualHigh: 17, actualLow: 15 }],
+  });
+  tester.assertEq(r, { hi: 23, lo: 11 }, 'today\'s own blocks are the range when the daily entry is absent');
+
+  // 3. Only the service's today extremes → those.
+  r = hiLo({ days: [{ actualHigh: 21, actualLow: 6 }] });
+  tester.assertEq(r, { hi: 21, lo: 6 }, 'the service today extremes are used next');
+
+  // 4. Nothing but the current slot → its pair (last resort, still not invented).
+  r = hiLo({ current: { tempMax: 20, tempMin: 8 } });
+  tester.assertEq(r, { hi: 20, lo: 8 }, 'the current pair is the last real source');
+  r = hiLo({ current: { hi: 19, lo: 7 } });
+  tester.assertEq(r, { hi: 19, lo: 7 }, 'the legacy cur.hi/lo aliases still resolve');
+
+  // 5. Nothing at all → nulls, so the caller keeps its heuristic (no 0°C).
+  tester.assertEq(hiLo({ current: {} }), { hi: null, lo: null }, 'no real source answers null, never a fabricated 0°');
+  tester.assertEq(hiLo(null), { hi: null, lo: null }, 'a missing weather payload is null-safe');
+
+  // 6. Non-finite values are dropped rather than rendered as NaN.
+  tester.assertEq(hiLo({ daily: [{ tempMax: NaN, tempMin: 'x' }] }), { hi: null, lo: null },
+    'non-finite day values are dropped');
+
+  // The hero + the focus card both consume it (one resolver, two surfaces).
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert((src.match(/= atTodayHiLo\(wData\)/g) || []).length === 2,
+    'the hero capsule and the focus card both read the shared today range');
+});
+
+// ─── Group 48: weather payload verification ────────────────────────
+tester.group('Group 48 — advisory/score verify weather payload covers the trip origin', function () {
+  // The warm service can answer with another place's data from its own
+  // cache. Every weather-consuming seam now verifies the payload via
+  // _atWeatherCoversOrigin before deriving hazards or scores.
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+
+  // 1. The verification function exists and is private (underscore-prefixed).
+  tester.assert(src.indexOf('function _atWeatherCoversOrigin(') !== -1,
+    '_atWeatherCoversOrigin defined in ActiveTripView.mjs');
+
+  // 2. No caller uses `origin || "Mock City"` as a fallback.
+  tester.assert(src.indexOf("origin || 'Mock City'") === -1,
+    'no origin || Mock City fallback remains');
+  tester.assert(src.indexOf('origin || "Mock City"') === -1,
+    'no origin || "Mock City" fallback remains (double-quote variant)');
+
+  // 3. atDeriveWeatherOnlyAdvisories verifies the payload.
+  const advFn = src.substring(
+    src.indexOf('function atDeriveWeatherOnlyAdvisories('),
+    src.indexOf('function atDeriveWeatherOnlyAdvisories(') + 1200
+  );
+  tester.assert(advFn.indexOf('_atWeatherCoversOrigin') !== -1,
+    'atDeriveWeatherOnlyAdvisories verifies the payload');
+  tester.assert(advFn.indexOf('Mock City') === -1,
+    'atDeriveWeatherOnlyAdvisories does not use Mock City');
+
+  // 4. atComputeTripScore verifies the payload.
+  const scoreFn = src.substring(
+    src.indexOf('function atComputeTripScore('),
+    src.indexOf('function atComputeTripScore(') + 1200
+  );
+  tester.assert(scoreFn.indexOf('_atWeatherCoversOrigin') !== -1,
+    'atComputeTripScore verifies the payload');
+  tester.assert(scoreFn.indexOf('Mock City') === -1,
+    'atComputeTripScore does not use Mock City');
+
+  // 5. Mock City only appears in atLegacyWxData, guarded by demo mode.
+  const legacyFn = src.substring(
+    src.indexOf('function atLegacyWxData('),
+    src.indexOf('function atLegacyWxData(') + 600
+  );
+  tester.assert(legacyFn.indexOf("'Mock City'") !== -1,
+    'atLegacyWxData still references Mock City (demo-only)');
+  tester.assert(legacyFn.indexOf("mode === 'demo' || mode === 'mock'") !== -1,
+    'Mock City usage is guarded by explicit demo/mock mode');
+
+  // 6. Live call: mismatched payload → null (advisory derivation).
+  const winMismatch = makeDefaultSandboxWindow();
+  winMismatch.localStorage.setItem('plugin_insights', 'false');
+  winMismatch.__tdWeatherService = {
+    getWeatherData: function (origin) {
+      // Returns weather for Madrid when the trip is for Yosemite.
+      return {
+        location: 'Madrid, Spain',
+        current: { temp: 38, wind: 50, rain: 0, uvi: 9, condition: 'Hot' },
+        days: [{ dt: Date.now() / 1000, tempMax: 38, tempMin: 22 }]
+      };
+    }
+  };
+  const sbMismatch = runOrchestratorInSandbox(winMismatch);
+  const advMismatch = sbMismatch.window.atDeriveWeatherOnlyAdvisories({
+    origin: 'Yosemite', intensity: 'mod', durationDays: 2
+  });
+  tester.assert(advMismatch.length === 0,
+    'mismatched payload (Madrid vs Yosemite) → no advisories derived');
+
+  // 7. Matched payload → advisories derived normally.
+  const winMatch = makeDefaultSandboxWindow();
+  winMatch.localStorage.setItem('plugin_insights', 'false');
+  winMatch.__tdWeatherService = {
+    getWeatherData: function (origin) {
+      return {
+        location: 'Yosemite Valley, CA',
+        current: { temp: 38, wind: 50, rain: 0, uvi: 9, condition: 'Hot' },
+        days: [{ dt: Date.now() / 1000, tempMax: 38, tempMin: 22 }]
+      };
+    }
+  };
+  const sbMatch = runOrchestratorInSandbox(winMatch);
+  const advMatch = sbMatch.window.atDeriveWeatherOnlyAdvisories({
+    origin: 'Yosemite', intensity: 'mod', durationDays: 2
+  });
+  tester.assert(advMatch.length > 0,
+    'matched payload (Yosemite) → advisories derived (got ' + advMatch.length + ')');
 });
 
 // Deferred one microtask so Group 44-B's async fill assertions register

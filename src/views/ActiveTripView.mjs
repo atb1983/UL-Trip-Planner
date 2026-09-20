@@ -1903,7 +1903,14 @@ function atLegacyWxData(origin, mode) {
     var ws = (window.WeatherInteractor || (typeof window.WeatherService === 'function'
       ? new window.WeatherService(new window.MockWeatherProvider()) : null));
     if (ws && typeof ws.getWeatherData === 'function') {
-      return ws.getWeatherData(origin || 'Mock City', false, mode || 'live');
+      // Never fall back to 'Mock City' — demo data only when explicitly
+      // requested via mode='demo'/'mock' (user request: mock city is only
+      // for the demo feature, never as a fallback).
+      if (!origin && (mode === 'demo' || mode === 'mock')) {
+        return ws.getWeatherData('Mock City', false, mode);
+      }
+      if (!origin) return null;
+      return ws.getWeatherData(origin, false, mode || 'live');
     }
   } catch (_) { /* best-effort */ }
   return null;
@@ -1988,6 +1995,22 @@ function atLocForOrigin(origin) {
     } catch (_) { /* best-effort */ }
   } catch (_) { /* best-effort */ }
   return null;
+}
+
+// Does this weather payload describe the place the trip is for?
+// The warm service answers from its own cache and can return the LAST place
+// it fetched — a request for Sierra Nevada can come back as "Madrid".
+// Containment either way counts ("Madrid, ES" matches "Madrid"), so this
+// only REJECTS a demonstrable mismatch: a payload that names a clearly
+// different place. An unnamed payload, or a request with no origin, counts
+// as matching — we can only reject what we can prove is wrong.
+function _atWeatherCoversOrigin(data, origin) {
+  if (!data || typeof data !== 'object') return false;
+  if (!origin || !String(origin).trim()) return true;
+  var got = String(data.location || data.name || '').trim().toLowerCase();
+  if (!got) return true;
+  var want = String(origin).trim().toLowerCase();
+  return got.indexOf(want) !== -1 || want.indexOf(got) !== -1;
 }
 
 // The bridge object: a synchronous getWeatherData() (the legacy consumers'
@@ -2452,10 +2475,13 @@ function atComputeTripScore(draft) {
     if (atIsPluginEnabled('weather')) {
       var ws = atWxService();
       if (ws && typeof ws.getWeatherData === 'function') {
-        wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
+        wData = ws.getWeatherData(origin || '', false, 'live');
       }
     }
   } catch (_) {}
+  // Verify the payload is for the trip's origin (the warm service can
+  // answer with another place's data from its own cache).
+  if (wData && !_atWeatherCoversOrigin(wData, origin)) wData = null;
   // The score covers ONLY the trip's own range (user request): days
   // between draft.startDate and startDate + durationDays, collapsed to
   // the worst real day per hazard threshold.
@@ -3605,7 +3631,11 @@ function atDeriveWeatherOnlyAdvisories(draft) {
         if (rawD) origin = rawD.origin || rawD.originName || '';
       } catch (_) {}
     }
-    var wData = ws.getWeatherData(origin || 'Mock City', false, draft.forecastSource || 'live');
+    var wData = ws.getWeatherData(origin || '', false, draft.forecastSource || 'live');
+    // Verify the payload is for the trip's origin — the warm service can
+    // answer with another place's data from its own cache (user request:
+    // never trust the answer by origin name alone).
+    if (wData && !_atWeatherCoversOrigin(wData, origin)) wData = null;
     if (!wData) return out;
     var cur = (wData && wData.current) ? wData.current : null;
     var wind = (cur && typeof cur.wind === 'number') ? cur.wind : 0;
@@ -3885,10 +3915,12 @@ function atDeriveAdvisories(draft) {
         if (atIsPluginEnabled('weather')) {
           var ws = atWxService();
           if (ws && typeof ws.getWeatherData === 'function') {
-            wData = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+            wData = ws.getWeatherData(draft.origin || '', false, draft.forecastSource || 'live');
           }
         }
       } catch (_) { /* weather fetch failed — intensity fallback below */ }
+      // Verify payload covers the trip's origin.
+      if (wData && !_atWeatherCoversOrigin(wData, draft.origin || '')) wData = null;
       var cur = (wData && wData.current) ? wData.current : null;
       var hasWx = !!(cur && typeof cur.temp === 'number');
 
@@ -8041,7 +8073,9 @@ function atHydrateScoreCard(canvas, draft) {
     if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
-      var wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
+      var wData = ws.getWeatherData(origin || '', false, fcSource);
+      // Verify payload covers the trip's origin.
+      if (wData && !_atWeatherCoversOrigin(wData, origin)) wData = null;
       // Whole-trip parity: trip-window worst-day aggregation (canonical).
       wData = atAggregateWeather(wData, draft);
       if (wData && wData.current) {
@@ -8207,16 +8241,19 @@ function atHydrateWeatherFocusCard(canvas, draft) {
     if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
-      wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
+      wData = ws.getWeatherData(origin || '', false, fcSource);
     }
   } catch (_) {}
+  // Verify payload covers the trip's origin.
+  if (wData && !_atWeatherCoversOrigin(wData, origin || '')) wData = null;
   var hasLive = !!(wData && wData.current);
   // ── Hero temp + description ──────────────────────────────────
   if (hasLive) {
     var nowTemp = Math.round(wData.current.temp);
-    // tempMin is rarely in current-weather; fall back to daily[0] low.
-    var nowLow = wData.current.tempMin != null ? wData.current.tempMin
-      : ((wData.daily && wData.daily[0] && wData.daily[0].tempMin != null) ? wData.daily[0].tempMin : null);
+    // The line reads "Now 17°C / 11°C" — the second figure is TODAY's low,
+    // from the same day range the hero capsule states (a current-slot tempMin
+    // is an "at the moment" band, not a day's low).
+    var nowLow = atTodayHiLo(wData).lo;
     atSetBind(canvas, 'ov-wx-temp', (nowTemp != null ? nowTemp : '--') + '°C');
     atSetBind(canvas, 'ov-wx-lo', nowLow != null ? ' / ' + Math.round(nowLow) + '°C' : '');
     // Feel arrives as a string ("-8°C") — parse it instead of rounding the
@@ -9269,8 +9306,7 @@ function atHydrateHeaderFromDraft(canvas) {
   // Hero row-2 extra badges: distance · elevation. Shown ONLY when the
   // draft carries a real value (no empty "--" pills). Duration lives in the
   // canonical chip row (TripSummaryChips) — never duplicated here.
-  atHydrateHeroStat(canvas, 'distance', draft && typeof draft.distance === 'number' && draft.distance > 0
-    ? String(draft.distance) + ' km' : '');
+  atHydrateHeroStat(canvas, 'distance', atHeroDistanceLabel(draft && draft.distance));
   // Elevation: the designer now stores the loaded route's ascent as
   // draft.ascent, so the badge renders instead of staying permanently hidden.
   atHydrateHeroStat(canvas, 'elevation', draft && typeof draft.ascent === 'number' && draft.ascent > 0
@@ -9936,6 +9972,54 @@ function atDeadWeightSnapshot() {
 }
 
 /**
+ * TODAY's high/low for the hero capsule + the focus weather card.
+ *
+ * A hi/lo pair is a DAY range, so today's own sources lead and the current
+ * slot's pair comes last (user report: the hero showed "17° 15°" beside a
+ * "Now 17°C" reading — a 2° band, not a day). Two traps this avoids:
+ *   • `wData.current.tempMin/tempMax` is OpenWeather's "/weather" pair, which
+ *     its own docs describe as the temperature "at the moment". Preferring it
+ *     is what printed a near-now band as the day's high and low.
+ *   • the /forecast list only carries blocks from the next 3h step, so the
+ *     block extremes MISS this morning's cold — that is why the daily entry
+ *     (which models the whole calendar day) leads.
+ *
+ * Order: today's daily range → today's own warmest/coldest forecast blocks →
+ * the service's today extremes (observed pair while live, block extremes in
+ * demo) → the current slot's pair. Nothing here invents a number: the caller
+ * keeps its intensity heuristic for the empty case, and `null` is a real
+ * answer.
+ */
+function atTodayHiLo(wData) {
+  var out = { hi: null, lo: null };
+  if (!wData) return out;
+  var num = function (v) {
+    if (v == null || typeof v !== 'number' || !isFinite(v)) return null;
+    return Math.round(v);
+  };
+  var d0 = (wData.daily && wData.daily[0]) ? wData.daily[0] : null;
+  var day0 = (wData.days && wData.days[0]) ? wData.days[0] : null;
+  var cur = wData.current || null;
+  // 1. Today's daily forecast range — the whole calendar day.
+  if (d0) { out.hi = num(d0.tempMax); out.lo = num(d0.tempMin); }
+  if (day0) {
+    // 2. Today's own warmest / coldest forecast blocks.
+    if (out.hi == null && day0.peak) out.hi = num(day0.peak.temp);
+    if (out.hi == null && day0.hot) out.hi = num(day0.hot.temp);
+    if (out.lo == null && day0.cold) out.lo = num(day0.cold.temp);
+    // 3. The service's today extremes.
+    if (out.hi == null) out.hi = num(day0.actualHigh);
+    if (out.lo == null) out.lo = num(day0.actualLow);
+  }
+  // 4. The current slot's pair ("at the moment" — last resort).
+  if (cur) {
+    if (out.hi == null) out.hi = num(cur.tempMax != null ? cur.tempMax : cur.hi);
+    if (out.lo == null) out.lo = num(cur.tempMin != null ? cur.tempMin : cur.lo);
+  }
+  return out;
+}
+
+/**
  * Hero weather block hydration (mockup .trip-weather port).
  *
  * Renders the rich trip-weather block in the hero row: a condition icon,
@@ -9961,9 +10045,11 @@ function atHydrateHeroWeather(canvas, draft) {
     if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
-      wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
+      wData = ws.getWeatherData(origin || '', false, fcSource);
     }
   } catch (_) {}
+  // Verify payload covers the trip's origin.
+  if (wData && !_atWeatherCoversOrigin(wData, origin || '')) wData = null;
   var cur = (wData && wData.current) ? wData.current : null;
   var hasLive = !!cur;
 
@@ -9983,31 +10069,17 @@ function atHydrateHeroWeather(canvas, draft) {
     var cond = String(cur.condition || '').toLowerCase();
     if (condIconMap[cond]) icon = condIconMap[cond];
 
-    // Low: same tempMin chain as the focus weather card, plus days[].actualLow / cold.temp.
-    lo = cur.tempMin != null ? Math.round(cur.tempMin)
-      : ((wData.daily && wData.daily[0] && wData.daily[0].tempMin != null)
-        ? Math.round(wData.daily[0].tempMin) : null);
-    if (lo == null && wData.days && wData.days[0]) {
-      if (wData.days[0].actualLow != null) lo = Math.round(wData.days[0].actualLow);
-      else if (wData.days[0].cold && typeof wData.days[0].cold.temp === 'number') lo = Math.round(wData.days[0].cold.temp);
-    }
-    if (lo == null && cur.lo != null) lo = Math.round(cur.lo);
+    // Today's day range, through the ONE resolver (also used by the focus
+    // card's low) — the current slot's pair is only a last resort.
+    var _today = atTodayHiLo(wData);
+    hi = _today.hi;
+    lo = _today.lo;
+    // Nothing real to state: keep the intensity-derived fallback so the
+    // capsule never renders empty (the format is still "H / L").
     if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
-
-    // High: same chain as the focus weather card (tempMax / daily[0].tempMax).
-    hi = cur.tempMax != null ? Math.round(cur.tempMax)
-      : ((wData.daily && wData.daily[0] && wData.daily[0].tempMax != null)
-        ? Math.round(wData.daily[0].tempMax) : null);
-    if (hi == null && wData.days && wData.days[0]) {
-      if (wData.days[0].actualHigh != null) hi = Math.round(wData.days[0].actualHigh);
-      else if (wData.days[0].peak && typeof wData.days[0].peak.temp === 'number') hi = Math.round(wData.days[0].peak.temp);
-      else if (wData.days[0].hot && wData.days[0].hot.temp != null) hi = Math.round(wData.days[0].hot.temp);
-    }
-    if (hi == null && cur.hi != null) hi = Math.round(cur.hi);
     if (hi == null && temp != null) hi = temp + 4;
 
     var wind = cur.wind != null ? Math.round(cur.wind) : null;
-    if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
 
     // Warning chips (mirror the mockup's Wind / Cold / UV, plus Rain). The
     // wind chip fires at the SAME canonical threshold as the review-dialog
@@ -10389,6 +10461,40 @@ function atWireHeroWeather(canvas) {
  * only when `value` is non-empty; hides it otherwise so the row never renders
  * placeholder dashes. Mirrors the trip designer's hero-chip treatment.
  */
+/**
+ * The hero distance chip's ONE label — whole kilometres, rounded UP.
+ *
+ * A computed route stores full precision, and printing the stored number raw
+ * put `209.32070000000002 km` on the chip (user report: "we should round up the
+ * kms shown in this case — 210 km"). Both surfaces that hydrate this badge
+ * (the Active Trip hero and the dashboard hero's mirror of it) read THIS seam,
+ * so they cannot state the trip two different ways.
+ *
+ * Rounding is UP, at the precision we print (user decision over the app's
+ * nearest-rounding): a trip distance must never read as LESS than it is, so
+ * 209.3207 → 210 km rather than 209. Below a kilometre the printed precision is
+ * one decimal, so the ceiling moves to the tenth — rounding a real 0.4 km walk
+ * to "0 km" would hide it. The ceiling applies in KILOMETRES, before the unit
+ * conversion, so it describes the trip's own magnitude.
+ *
+ * The unit and the digit grouping come from the canonical
+ * `Units.formatDistance`, so a user on imperial sees miles here like every
+ * other distance readout instead of a hard-coded "km". Empty (not "0 km") for
+ * an absent/invalid value, so the chip hides as it always has.
+ */
+function atHeroDistanceLabel(km) {
+  var n = Number(km);
+  if (!isFinite(n) || n <= 0) return '';
+  var decimals = n < 1 ? 1 : 0;
+  var rounded = (decimals === 1) ? Math.ceil(n * 10) / 10 : Math.ceil(n);
+  try {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
+      return window.Units.formatDistance(rounded, { inKm: true, decimals: decimals });
+    }
+  } catch (_) { /* unit seam unavailable — format below */ }
+  return (decimals ? rounded.toFixed(1) : String(rounded)) + ' km';
+}
+
 function atHydrateHeroStat(canvas, stat, value) {
   if (!canvas || !stat) return;
   try {
@@ -13624,6 +13730,9 @@ if (typeof window !== 'undefined') {
   window.atHydrateBriefingNotes = atHydrateBriefingNotes;
   window.atRenderBriefingNotesInto = atRenderBriefingNotesInto;
   window.atHydrateHeroStat = atHydrateHeroStat;
+  // Hero distance chip label (whole km) — the dashboard hero's mirror of the
+  // same badge reads it through window.*, so both state one number the same way.
+  window.atHeroDistanceLabel = atHeroDistanceLabel;
   // Trip weather envelope chip helper — exported for tests.
   window.atTripEnvelopeChipText = atTripEnvelopeChipText;
   // Current-location band (user request) — exported for tests: the canonical
@@ -13677,7 +13786,11 @@ if (typeof window !== 'undefined') {
     try {
       var ws = atWxService();
       if (ws && typeof ws.getWeatherData === 'function') {
-        report.weather = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+        var _rOrigin = draft.origin || '';
+        var _rWx = ws.getWeatherData(_rOrigin || '', false, draft.forecastSource || 'live');
+        // Verify payload covers the trip's origin.
+        if (_rWx && !_atWeatherCoversOrigin(_rWx, _rOrigin)) _rWx = null;
+        report.weather = _rWx;
       }
     } catch (_) {}
     try { report.advisories = atDeriveAdvisories(draft); } catch (_) {}
