@@ -4610,6 +4610,20 @@ async function runTests() {
     t.assert(fullToggleBtn().hidden === true,
       're-mount of a Full widget panel hides the toggle again');
 
+    // ── The Set Location picker hides it too (user request) ──
+    // It is a compact form, and the one thing in it worth enlarging — the
+    // inline map preview — already owns its own ⛶ that expands that same
+    // shared map into the canonical fullscreen read-only overlay
+    // (SetLocationPicker → mapLeaflet.expandMapPreview), so the sheet toggle
+    // only spread the form across a wider sheet.
+    i.registerPanel('set-location', stubPanel);
+    i.mountPanel('set-location');
+    t.assert(fullToggleBtn().hidden === true,
+      'the Set Location picker hides the ⛶ fullscreen toggle');
+    i.mountPanel('saved-routes');
+    t.assert(fullToggleBtn().hidden === false,
+      '...and the next ordinary panel restores the toggle');
+
     // The MAP panel KEEPS the ⛶ toggle (user request): expanding the sheet IS
     // the map's full canvas — the map column (map + its Details panel) plus
     // the sidebar column. Only a drill-in (back button visible) hides it.
@@ -4646,8 +4660,8 @@ async function runTests() {
     // whenever the back button was hidden).
     // The Trail Invaders easter-egg game opens fullscreen directly (its
     // cannon tap mounts with { fullscreen: true }), so it hides the toggle.
-    t.assert(/fullToggle\.hidden = \(panelId === 'space-invaders'\) \|\| \/Full\$\/\.test\(panelId\)/.test(insSrc),
-      'fullscreen toggle hidden for Full widget variants + the arcade game');
+    t.assert(/fullToggle\.hidden = \(panelId === 'space-invaders'\) \|\| \/Full\$\/\.test\(panelId\)[\s\S]{0,80}panelId === 'set-location'/.test(insSrc),
+      'fullscreen toggle hidden for Full widget variants + the arcade game + Set Location');
     t.assert(/if \(fullToggle && backBtn && !backBtn\.hidden\) \{\s*fullToggle\.hidden = true;/.test(insSrc),
       'back-visible rule only adds hiding (never re-shows the Full/game hide)');
     // Back button click slides the sheet out before restoring (animation),
