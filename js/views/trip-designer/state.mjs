@@ -724,6 +724,12 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
                (env-temp-now) becomes the lo–hi range across the window
                (e.g. "4–18°C") — coldest low to warmest high. The old
                #td-env-wx-range line was removed per user request. -->
+          <!-- Hover-revealed low/high for the scope on screen (user request:
+               hovering the banner states the min and the max to the LEFT of
+               the condition text). The renderer leaves this one hidden
+               whenever there is no pair to state, so the reveal can only ever
+               surface a value that really exists — never a fabricated range. -->
+          <span class="td-env-wx-hilo" data-bind="env-temp-range" hidden></span>
           <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
         </span>
       </div>

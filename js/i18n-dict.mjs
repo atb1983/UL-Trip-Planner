@@ -4638,6 +4638,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.departAria': 'Apply recommended start time — {day}',
     'designer.env.arriveAria': 'Apply recommended return time — {day}',
     'designer.env.temp': 'Min / Max',
+    // Hover-revealed lo/hi pair on the conditions banner. Labelled ("Lo"/"Hi") so
+    // the two numbers are never mistaken for a range read left-to-right.
+    'designer.env.hilo': 'Lo {lo}\u00B0C \u00B7 Hi {hi}\u00B0C',
     'designer.env.untilSunrise': 'until sunrise',
     'designer.env.uvi': 'UV index',
     'designer.env.window.variable': 'Variable conditions across the window',
@@ -9761,6 +9764,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.departAria': 'Aplicar hora de inicio recomendada — {day}',
     'designer.env.arriveAria': 'Aplicar hora de regreso recomendada — {day}',
     'designer.env.temp': 'Mín / Máx',
+    'designer.env.hilo': 'Mín {lo}\u00B0C \u00B7 Máx {hi}\u00B0C',
     'designer.env.untilSunrise': 'hasta el amanecer',
     'designer.env.uvi': 'Índice UV',
     'designer.env.window.variable': 'Condiciones variables a lo largo de la ventana',

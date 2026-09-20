@@ -838,6 +838,8 @@ async function runTests() {
       // Conditions Preview remaining-daylight suffix + per-day context.
       'designer.env.afterSunset',
       'designer.env.perDay',
+      // Hover-revealed lo/hi pair on the conditions banner.
+      'designer.env.hilo',
     ];
     for (const key of requiredKeys) {
       const keyRe = new RegExp("'" + key.replace(/\./g, '\\.') + "'");
@@ -8973,6 +8975,8 @@ async function runTests() {
       const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
       return el ? String(el.textContent) : null;
     };
+    const hiloEl = sb.canvas.querySelector('[data-bind="env-temp-range"]');
+    t.assert(hiloEl, 'the banner template ships the lo/hi node the hover reveal needs');
 
     // ── Scope A: the whole window (no explicit day = the ALL chip) ──────────
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
@@ -8986,6 +8990,10 @@ async function runTests() {
       'ALL: the banner states the WINDOW range (got ' + bindText('env-temp-now') + ')');
     t.assert(bindText('env-cond') === 'Variable conditions across the window',
       'ALL: the caption says the window is variable (got ' + bindText('env-cond') + ')');
+    t.assert(bindText('env-temp-range') === 'Lo 11\u00B0C \u00B7 Hi 36\u00B0C'
+      && hiloEl.getAttribute('hidden') === null,
+      'ALL: the hover pair spells out the window min/max (got ' + bindText('env-temp-range')
+        + (hiloEl.getAttribute('hidden') === null ? '' : ' [hidden]') + ')');
     const allRisks = sb.sandbox.tdEnvWeatherRisks(st, wx) || [];
     t.assert(allRisks.length === 2,
       'ALL: every window hazard is listed (got '
@@ -9024,6 +9032,8 @@ async function runTests() {
     t.assert(bindText('env-temp-now') === '12–22°C' && bindText('env-cond') === 'Clear',
       'day 1 tap: day 1\u2019s own range + condition (got '
         + bindText('env-temp-now') + ' / ' + bindText('env-cond') + ')');
+    t.assert(bindText('env-temp-range') === 'Lo 12\u00B0C \u00B7 Hi 22\u00B0C' && hiloEl.getAttribute('hidden') === null,
+      'day 1 tap: the hover pair follows the scope (got ' + bindText('env-temp-range') + ')');
     t.assert((sb.sandbox.tdEnvWeatherRisks(st, wx) || []).length === 0,
       'day 1 tap: the mild day has no hazards (the window\u2019s two are not borrowed)');
 
@@ -9032,6 +9042,117 @@ async function runTests() {
     sb.sandbox._tdEnvPreviewDay = isoOf(t0 + 9 * dayMs);
     t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === -1,
       'out-of-window selection is dropped (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+  });
+
+  // User request: hovering the Conditions banner states the min and the max to
+  // the LEFT of the condition text. ONE resolver feeds the pair from the SCOPE
+  // on screen — the window pair for a multi-day trip, that day's for a day tap,
+  // the day's own when the banner temp is a single reading (a 1-day trip, where
+  // the banner carries one number and the pair is the reading it is missing).
+  // With no pair the node stays hidden, so the reveal can never surface a
+  // fabricated range — or a stale one left over from the previous render.
+  await tester.group('Conditions banner: the hover-revealed lo/hi pair', (t) => {
+    // ── Structural contract (the mock DOM has no CSS engine) ────────────────
+    const sideIdx = mjsSrc.indexOf('class="td-env-wx-side"');
+    const hiloIdx = mjsSrc.indexOf('class="td-env-wx-hilo"');
+    const condIdx = mjsSrc.indexOf('class="td-env-wx-cond-txt"');
+    t.assert(sideIdx !== -1 && hiloIdx > sideIdx && condIdx > hiloIdx,
+      'the pair sits INSIDE the banner right side and BEFORE the caption — that is what puts it to the left of it');
+    t.assert(/\.td-env-wx-side\s*\{[^}]*flex-direction:\s*row/.test(htmlSrc),
+      'the banner right side is a ROW, so the pair and the caption share one line');
+    t.assert(/\.td-env-wx-hilo\s*\{[^}]*opacity:\s*0/.test(htmlSrc),
+      'the pair is hidden by OPACITY — its width stays reserved, so revealing it shifts nothing');
+    t.assert(/\.td-env-wx-banner:hover\s+\.td-env-wx-hilo[\s\S]{0,140}?opacity:\s*1/.test(htmlSrc),
+      'hovering the BANNER (not just the pair) reveals it');
+    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,90}?\.td-env-wx-hilo\s*\{\s*opacity:\s*1/.test(htmlSrc),
+      'a device with no pointer states the pair instead of hiding it behind a hover it cannot do');
+    t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,90}?\.td-env-wx-hilo\s*\{\s*transition:\s*none/.test(htmlSrc),
+      'reduced motion drops the reveal transition');
+    t.assert(/designer\.env\.hilo/.test(inspectorSrc),
+      'the resolver lives in the card\u2019s own renderer (inspector.mjs)');
+
+    // ── Behaviour ───────────────────────────────────────────────────────────
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const t0 = todayStart.getTime();
+    const dayMs = 86400000;
+    const isoOf = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0') + 'T08:00';
+    };
+    const hour = function (ms, temp, hh) {
+      return { time: hh + ':00', dt: Math.floor(ms / 1000),
+        slot: { temp: temp, rain: 0, wind: 5, condition: 'Clear' } };
+    };
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    sb.sandbox.window.__tdForecastOrigin = undefined; // no loc gate → hasForLoc
+    const p = function (bind) {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? String(el.textContent) : null;
+    };
+    const pair = function () { return p('env-temp-range'); };
+    const pairHidden = function () {
+      const el = sb.canvas.querySelector('[data-bind="env-temp-range"]');
+      return !el || el.getAttribute('hidden') === '';
+    };
+
+    // (a) ONE day: the banner states the current temp, so the pair is the day's
+    //     own min/max — exactly the reading the banner does not carry.
+    st.startDate = isoOf(t0);
+    st.durationDays = 1;
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 20,
+      days: [{ dt: Math.floor(t0 / 1000), actualLow: 9, actualHigh: 27,
+        hourly: [hour(t0, 20, '14')] }],
+    };
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(p('env-temp-now') === '20\u00B0C',
+      '1-day: the banner still states the single reading (got ' + p('env-temp-now') + ')');
+    t.assert(pair() === 'Lo 9\u00B0C \u00B7 Hi 27\u00B0C' && !pairHidden(),
+      '1-day: the hover pair carries the day\u2019s min/max (got ' + pair()
+        + (pairHidden() ? ' [hidden]' : '') + ')');
+
+    // (b) A pair of ONE value is not a min and a max — suppressed rather than
+    //     printing the same degree twice.
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 20,
+      days: [{ dt: Math.floor(t0 / 1000), actualLow: 20, actualHigh: 20,
+        hourly: [hour(t0, 20, '14')] }],
+    };
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(pairHidden() && pair() === '',
+      'a flat day (low = high) leaves the pair hidden (got ' + pair() + ')');
+
+    // (c) A payload with no days[] has no pair to state — the previous render's
+    //     pair must not survive it (the card may never show a closed reading).
+    sb.sandbox.window.__tdLastWeatherData = { temp: 18 };
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(p('env-temp-now') === '18\u00B0C',
+      'swapped payload: the banner re-reads (got ' + p('env-temp-now') + ')');
+    t.assert(pairHidden() && pair() === '',
+      'swapped payload: the pair is cleared, never left over from the last render (got ' + pair() + ')');
+
+    // (d) TWO days: the card is window-scoped, so the pair is the WINDOW pair.
+    st.durationDays = 2;
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 20,
+      days: [
+        { dt: Math.floor(t0 / 1000), actualLow: 4, actualHigh: 18,
+          hourly: [hour(t0, 18, '14')] },
+        { dt: Math.floor((t0 + dayMs) / 1000), actualLow: 11, actualHigh: 23,
+          hourly: [hour(t0 + dayMs, 23, '15')] },
+      ],
+    };
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(pair() === 'Lo 4\u00B0C \u00B7 Hi 23\u00B0C' && !pairHidden(),
+      '2-day: the pair spans the window\u2019s coldest low to its warmest high (got ' + pair() + ')');
   });
 
   // User report: the Trip Summary's Distance row said "Optional" while the
