@@ -143,7 +143,7 @@ tester.group('Group 2 — buildChipList returns present values in canonical orde
   // lowercase 'solo' next to 'Hike' / 'Aug 23' (user report: "Solo is not
   // shown"). It now reads the localized label.
   tester.assertEq(list[2].label, 'Solo', 'crew label for one person (localized, capitalized)');
-  tester.assertEq(list[4].label, '2d', 'duration label');
+  tester.assertEq(list[4].label, '2 days', 'duration label');
   // Partial values → only present chips.
   const partial = TSC.buildChipList({ activity: 'run', durationDays: 0.5 });
   tester.assertEq(partial.map(function (i) { return i.key; }), ['activity', 'duration'], 'only present chips, order kept');
@@ -158,10 +158,23 @@ tester.group('Group 3 — shared display formatters', function () {
   tester.assertEq(TSC.formatLocation('38.9838, -3.9306'), '38.98, -3.93', 'raw coords shortened to 2dp');
   tester.assertEq(TSC.formatLocation('Barcelona'), 'Barcelona', 'named location passes through');
   tester.assertEq(TSC.formatLocation(''), '', 'empty location → empty');
-  tester.assertEq(TSC.formatDuration(2), '2d', 'full days → Nd');
+  // The ONE trip-length vocabulary: hours below a day, whole days above it.
+  // A raw stored fraction is not copy — an overnight whose sunrise landed 25h
+  // out printed "1.06d" and a picker range printed "2.24d" (user request:
+  // "do not say 1.06d … we need a better format").
+  tester.assertEq(TSC.formatDuration(2), '2 days', 'full days → N days');
+  tester.assertEq(TSC.formatDuration(4), '4 days', 'a multi-day trek still counts in days');
+  tester.assertEq(TSC.formatDuration(1), '1 day', 'one day is singular');
+  tester.assertEq(TSC.formatDuration(1.06), '1 day', 'an overnight 25h out is ONE day, not 1.06d');
+  tester.assertEq(TSC.formatDuration(2.24), '2 days', 'a fractional multi-day length rounds to its day count');
   tester.assertEq(TSC.formatDuration(0.5), '12h', 'sub-day → Nh');
+  tester.assertEq(TSC.formatDuration(0.1), '2h', 'a quick loop stays in hours');
   tester.assertEq(TSC.formatDuration(0), '', 'zero duration → empty');
   tester.assertEq(TSC.formatDuration(undefined), '', 'missing duration → empty');
+  tester.assertEq(TSC.formatDuration(NaN), '', 'NaN duration → empty');
+  // The day count is the SAME one the trip's end date derives from
+  // (tdTripEndDate rounds the length), so the length and the ending agree.
+  tester.assertEq(TSC.formatDuration(1.5), '2 days', 'rounding matches the end-date rule');
   // Duration type labels mirror the Trip Designer vocabulary.
   tester.assertEq(TSC.formatDurationType(0.5).label, 'Quick Trip', 'sub-day → Quick Trip');
   tester.assertEq(TSC.formatDurationType(1).label, 'Day Trip', '1 day → Day Trip');
@@ -237,7 +250,7 @@ tester.group('Group 4 — syncChips hydrates chips in place + hides empty ones',
   tester.assertEq(chips['location']._txt, '38.98, -3.93', 'location chip label written');
   tester.assert(chips['location'].hidden === false, 'location chip visible');
   tester.assertEq(chips['activity']._txt, 'hike', 'activity chip label written');
-  tester.assertEq(chips['duration']._txt, '2d', 'duration chip label written');
+  tester.assertEq(chips['duration']._txt, '2 days', 'duration chip label written');
   tester.assert(chips['crew'].hidden === false, 'crew chip visible');
   tester.assertEq(container.style.display, '', 'row shown when at least one chip is present');
   // Partial → missing chips hidden.
@@ -282,7 +295,7 @@ tester.group('Group 4-B — duration chip combines the trip type (td-rng-type)',
   // Without durationType the chip stays the plain duration pill.
   const c3 = makeContainer();
   TSC.syncChips(c3.container, { durationDays: 2 });
-  tester.assertEq(c3.chips['duration']._txt, '2d', 'no durationType → plain duration label');
+  tester.assertEq(c3.chips['duration']._txt, '2 days', 'no durationType → plain duration label');
   tester.assert(!c3.chips['duration'].classList.contains('td-rng-type'),
     'no durationType → no td-rng-type class');
   // Re-sync from combined back to plain removes the stale classes.
@@ -308,11 +321,11 @@ tester.group('Group 4-C — combined duration chip never repeats the length', fu
 
   const multi = makeContainer();
   TSC.syncChips(multi.container, { durationDays: 4, durationType: true });
-  tester.assertEq(multi.chips['duration']._txt, 'Multi-Day Trek · 4d', 'label without a number keeps the length');
+  tester.assertEq(multi.chips['duration']._txt, 'Multi-Day Trek · 4 days', 'label without a number keeps the length');
 
   const extended = makeContainer();
   TSC.syncChips(extended.container, { durationDays: 6, durationType: true });
-  tester.assertEq(extended.chips['duration']._txt, 'Extended Trek · 6d', 'extended trek keeps the length');
+  tester.assertEq(extended.chips['duration']._txt, 'Extended Trek · 6 days', 'extended trek keeps the length');
 
   const quick = makeContainer();
   TSC.syncChips(quick.container, { durationDays: 0.5, durationType: true });
@@ -321,7 +334,7 @@ tester.group('Group 4-C — combined duration chip never repeats the length', fu
   // The plain (non-combined) pill is untouched by the rule.
   const plain = makeContainer();
   TSC.syncChips(plain.container, { durationDays: 3 });
-  tester.assertEq(plain.chips['duration']._txt, '3d', 'plain duration pill unchanged');
+  tester.assertEq(plain.chips['duration']._txt, '3 days', 'plain duration pill uses the ONE vocabulary');
 });
 
 // ─── Group 4-D: the crew chip is localized copy ─────────────────────────────
@@ -395,7 +408,7 @@ tester.group('Group 4-E — overnight durationSource beats the sub-day length la
   // not the definition.
   const long = TSC.buildChipList({ durationDays: 2, durationType: true, durationSource: 'overnight' });
   tester.assertEq(long.filter(function (c) { return c.key === 'duration'; })[0].label,
-    '\u{1F319} Overnight · 2d', 'the shape wins for a multi-day overnight plan as well');
+    '\u{1F319} Overnight · 2 days', 'the shape wins for a multi-day overnight plan as well');
 
   // Spanish through the shell's globalT bridge — the label is dictionary copy,
   // not a hardcoded English string.

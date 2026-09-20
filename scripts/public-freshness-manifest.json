@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "65e81df7ff3cf83c",
+      "dest": "4c1723f020e8c8ab",
       "inputs": {
         "Utils/Cache.mjs": "6201970c4d365015",
         "fixtures/advice-content.json5": "231cf9caa97caa5f",
@@ -65,7 +65,7 @@
         "src/components/TripMapPreviewCard.mjs": "5118f8a68b8ca91c",
         "src/components/TripPicker.css": "f66a4a4f52d9d508",
         "src/components/TripRangePicker.mjs": "1d5bb47784a0a934",
-        "src/components/TripSummaryChips.mjs": "04d767d80e43edbf",
+        "src/components/TripSummaryChips.mjs": "75b113c23285d158",
         "src/components/TripTimePicker.mjs": "066d4b2c3c22697c",
         "src/components/TripWeightPicker.mjs": "8c491b6ce2f321a6",
         "src/components/WidgetsPanel.html": "61f3cf074f7ed2a5",

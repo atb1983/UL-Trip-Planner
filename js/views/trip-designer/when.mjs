@@ -119,14 +119,14 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var endStr = tdFormatDate(endISO); // 'Sep 20, 08:13' — same format as start
   var durStr = tdFormatDuration(days);
   var isOvernight = state.durationSource === 'overnight';
-  // Overnight is a SHAPE, not a length: the stored fraction (e.g. 0.6d) would
-  // otherwise read as "Quick Trip", so the trip-type label comes from the
-  // segment. Its label ALREADY carries the 🌙 (the dictionary value owns the
-  // icon, since the i18n walker rewrites the chip's text from it), so the pill
-  // must not prepend a second one — see `typeIco` below.
-  var typeLabel = isOvernight
-    ? tdI18nText('designer.when.duration.overnight', '🌙 Overnight')
-    : tdDurationLabel(days);
+  // ONE trip-type vocabulary (tdDurationTypeInfo): the label, its icon and
+  // whether the label already COUNTS the length. Overnight is a SHAPE, not a
+  // length: the stored fraction (e.g. 0.6d) would otherwise read as "Quick
+  // Trip", and its label already carries the 🌙 inside the dictionary value
+  // (the i18n walker rewrites the chip's text from it), so `icon` is empty for
+  // it — prepending one put two moons on the pill.
+  var typeInfo = tdDurationTypeInfo(days, state.durationSource);
+  var typeLabel = typeInfo.label;
   var rel = tdRelativeStartCompact(start);
   // Structured label (user request): the pill reads as color-coded segments
   // — a 📅 start block (bright day + accent time), a 🏁 end block (same
@@ -139,11 +139,12 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var endParts = endStr.split(', ');
   var endDay = endParts[0];
   var endTime = endParts.length > 1 ? endParts[1] : '';
-  // Trip-type icon mirrors the duration chips (⚡ quick / 🥾 day / ⛺ weekend
-  // / 🏔️ multi-day / 🧭 extended). An overnight plan supplies its own icon
-  // inside the label, so this slot stays empty for it (a doubled 🌙 otherwise).
-  var typeIco = isOvernight ? ''
-    : days < 1 ? '\u26A1' : days <= 1 ? '\u{1F97E}' : days <= 2 ? '\u26FA' : days <= 4 ? '\u{1F3D4}\uFE0F' : '\u{1F9ED}';
+  var typeIco = typeInfo.icon;
+  // The length tail is dropped when the type label ALREADY counts the trip
+  // ('Day Trip' · 1 day, '2-Day Trip' · 2 days — the tail only repeated the
+  // label). The labels that carry no length (Quick, Multi-Day, Extended, and
+  // the 🌙 shape) keep it, because there it is the only number on the chip.
+  var typeTail = (durStr && !typeInfo.statesLength) ? ' \u00B7 ' + tdEscapeHtml(durStr) : '';
   // User request: a start fine-tuned through the 📐 range picker is a
   // CUSTOM plan — prefix the structured value with an ✨ Custom chip so it
   // reads distinctly from the quick-start chips. This chip is now the ONLY
@@ -172,7 +173,7 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
     // single at-a-glance segment instead of two separate tinted pills. The
     // relative ⏳ chip stays separate.
     + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + (typeIco ? typeIco + ' ' : '') + tdEscapeHtml(typeLabel)
-        + (durStr ? ' \u00B7 ' + tdEscapeHtml(durStr) : '') + '</span>'
+        + typeTail + '</span>'
       : (durStr ? '<span class="td-rng-chip td-rng-dur">\u23F1 ' + tdEscapeHtml(durStr) + '</span>' : ''))
     + (rel ? '<span class="td-rng-chip td-rng-rel">\u23F3 ' + tdEscapeHtml(rel) + '</span>' : '')
     // User request: flag the pill while editing when the picked start has
@@ -659,18 +660,48 @@ globalThis.tdSetDuration = function tdSetDuration(canvasEl, days, source) {
   tdScheduleInspectorRefresh(canvasEl);
 };
 
+/**
+ * The trip's TYPE in ONE place — icon, label, and whether the LABEL already
+ * counts the length. An overnight plan is a SHAPE, not a length: its stored
+ * fraction (the distance to tomorrow's sunrise) would otherwise be labelled off
+ * the quick / day / multi-day ladder, so its label wins first (and carries the
+ * 🌙 inside the dictionary value, like the chips do). The pill's type chip, the
+ * summary row, the section peek and the duration readout all read this, so an
+ * icon can never sit beside a label from a different rung.
+ *
+ * `statesLength` is the flag a caller reads to know that a duration tail would
+ * only REPEAT the label — 'Day Trip' means one day and '2-Day Trip' two — the
+ * same property the canonical chip component exposes
+ * (TripSummaryChips.formatDurationType), so the designer's pill and the chips
+ * drop the tail for the same trips.
+ */
+globalThis.tdDurationTypeInfo = function tdDurationTypeInfo(days, source) {
+  if (source === 'overnight') {
+    return { icon: '', statesLength: false,
+      label: tdResolveBadgeText('designer.when.duration.overnight', '🌙 Overnight') };
+  }
+  if (days < 1) {
+    return { icon: '\u26A1', statesLength: false,
+      label: tdResolveBadgeText('designer.when.duration.quick', 'Quick Trip') };
+  }
+  if (days <= 1) {
+    return { icon: '\u{1F97E}', statesLength: true,
+      label: tdResolveBadgeText('designer.when.duration.daytrip', 'Day Trip') };
+  }
+  if (days <= 2) {
+    return { icon: '\u26FA', statesLength: true,
+      label: tdResolveBadgeText('designer.when.duration.2day', '2-Day Trip') };
+  }
+  if (days <= 4) {
+    return { icon: '\u{1F3D4}\uFE0F', statesLength: false,
+      label: tdResolveBadgeText('designer.when.duration.multiday', 'Multi-Day Trek') };
+  }
+  return { icon: '\u{1F9ED}', statesLength: false,
+    label: tdResolveBadgeText('designer.when.duration.extended', 'Extended Trek') };
+};
+
 globalThis.tdDurationLabel = function tdDurationLabel(days, source) {
-  // An overnight plan is a SHAPE, not a length: its stored fraction (the
-  // distance to tomorrow's sunrise) would otherwise be labelled off the quick
-  // / day / multi-day ladder. Callers pass the trip's `durationSource` — the
-  // label is rendered as text (summary row, section peek, duration readout),
-  // so the 🌙 the dictionary carries is what puts an icon on an overnight trip.
-  if (source === 'overnight') return tdResolveBadgeText('designer.when.duration.overnight', '🌙 Overnight');
-  if (days < 1) return tdResolveBadgeText('designer.when.duration.quick', 'Quick Trip');
-  if (days <= 1) return tdResolveBadgeText('designer.when.duration.daytrip', 'Day Trip');
-  if (days <= 2) return tdResolveBadgeText('designer.when.duration.2day', '2-Day Trip');
-  if (days <= 4) return tdResolveBadgeText('designer.when.duration.multiday', 'Multi-Day Trek');
-  return tdResolveBadgeText('designer.when.duration.extended', 'Extended Trek');
+  return tdDurationTypeInfo(days, source).label;
 };
 
 globalThis.tdRecommendedDurationInfo = function tdRecommendedDurationInfo(state) {

@@ -4572,6 +4572,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // crew chip used to print the raw lowercase state value 'solo'.
     'designer.chip.crewSolo': 'Solo',
     'designer.chip.crewPeople': '{n} people',
+    // Trip length (TripSummaryChips.formatDuration): hours below a day, whole
+    // days above it — the stored fraction is never printed as copy.
+    'designer.chip.durationDay': '1 day',
+    'designer.chip.durationDays': '{n} days',
     'designer.env.score.title': 'Trip Score',
     'designer.env.stale.badge': 'Stale',
     'designer.env.seeBest': 'Best to see',
@@ -9703,6 +9707,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.risk.dayN': 'Día {n}',
     'designer.chip.crewSolo': 'En solitario',
     'designer.chip.crewPeople': '{n} personas',
+    'designer.chip.durationDay': '1 día',
+    'designer.chip.durationDays': '{n} días',
     'designer.env.score.title': 'Puntuación del viaje',
     'designer.env.stale.badge': 'Desactualizado',
     'designer.env.seeBest': 'Mejor para ver',

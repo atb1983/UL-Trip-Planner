@@ -1711,7 +1711,7 @@ async function runTests() {
       'insp-sum-distance': '12.4 km',
       'insp-sum-activity': 'Hike · Mod',
       'insp-sum-crew': 'Solo',
-      'insp-sum-duration': '4d · Multi-Day Trek',
+      'insp-sum-duration': '4 days · Multi-Day Trek',
     };
     for (const bind of Object.keys(reads)) {
       const node = sb.canvas.querySelector('[data-bind="' + bind + '"]');
@@ -7274,14 +7274,37 @@ async function runTests() {
     const pillVal = sb.canvas.querySelector('#td-range-val');
     const pillSegHtml = (sb.canvas._innerHTML || '').substring((sb.canvas._innerHTML || '').indexOf('td-range-val'));
     // User request: the duration + trip-type chips are combined into ONE
-    // chip — '⛺ 2-Day Trip · 1.5d' — so both values render inside the
-    // single green type chip, not as two separate tinted pills.
+    // green type chip rather than two tinted pills. The tail is a REPEAT when
+    // the type label already counts the trip ('2-Day Trip' · 2 days — user
+    // request: "do not say 1.06d … we need a better format"), so a 1.5-day
+    // range states the type alone.
     t.assert(pillSegHtml && pillSegHtml.indexOf('td-rng-type') !== -1 && pillSegHtml.indexOf('2-Day Trip') !== -1
-      && pillSegHtml.indexOf('1.5d') !== -1 && pillSegHtml.indexOf('·') !== -1,
-      'range pill combines duration + trip type into one chip (got: ' + pillSegHtml.slice(0, 200) + ')');
+      && pillSegHtml.indexOf('1.5d') === -1 && pillSegHtml.indexOf('2 days') === -1,
+      'range pill combines duration + trip type into one chip, dropping the repeated tail (got: ' + pillSegHtml.slice(0, 200) + ')');
     const typeSpan = pillSegHtml.substring(pillSegHtml.indexOf('td-rng-type'), pillSegHtml.indexOf('</span>'));
     t.assert(typeSpan.indexOf('td-rng-dur') === -1,
       'combined chip is a single td-rng-type span (no separate td-rng-dur pill)');
+    // …and a label that carries NO length keeps the tail: there it is the only
+    // number on the chip, in the ONE vocabulary (hours below a day, whole days
+    // above it — never a raw fraction).
+    click(sb.canvas.querySelector('#td-range-pill'));
+    sb.win._tripInlinePickers['td-inline-range'].cbs.onConfirm({
+      startDate: futureRangeISO, durationDays: 3
+    });
+    const pillSeg3 = (sb.canvas._innerHTML || '').substring((sb.canvas._innerHTML || '').indexOf('td-range-val'));
+    t.assert(pillSeg3.indexOf('Multi-Day Trek') !== -1 && pillSeg3.indexOf('3 days') !== -1
+      && pillSeg3.indexOf('3d') === -1,
+      'a type label that carries no length keeps the formatted tail (got: ' + pillSeg3.slice(0, 200) + ')');
+    // The sub-day vocabulary is HOURS: a 2h quick loop never reads as a
+    // fraction of a day.
+    click(sb.canvas.querySelector('#td-range-pill'));
+    sb.win._tripInlinePickers['td-inline-range'].cbs.onConfirm({
+      startDate: futureRangeISO, durationDays: 0.1
+    });
+    const pillSegQuick = (sb.canvas._innerHTML || '').substring((sb.canvas._innerHTML || '').indexOf('td-range-val'));
+    t.assert(pillSegQuick.indexOf('Quick Trip') !== -1 && pillSegQuick.indexOf('2h') !== -1
+      && pillSegQuick.indexOf('0.1d') === -1,
+      'sub-day length reads in hours, never as a day fraction (got: ' + pillSegQuick.slice(0, 200) + ')');
   });
 
   // Group 16a — The Start/End popover is a true OVERLAY: on desktop it is

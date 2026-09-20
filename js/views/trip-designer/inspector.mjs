@@ -49,9 +49,14 @@ globalThis.tdBuildTripPreview = function tdBuildTripPreview(state) {
       }
     } catch (_) { /* best-effort */ }
   }
-  // Duration
-  if (typeof state.durationDays === 'number' && state.durationDays >= 1) {
-    parts.push('for <span class="tp-accent" data-field="duration">' + state.durationDays + ' ' + (state.durationDays === 1 ? 'day' : 'days') + '</span>');
+  // Duration — through the ONE trip-length formatter (tdFormatDuration → the
+  // canonical chip vocabulary), never the raw stored fraction: this sentence
+  // read "for 1.06 days" for an overnight whose sunrise landed 25h out (user
+  // request: "do not say 1.06d … we need a better format"). A sub-day length
+  // still adds nothing to the sentence, exactly as before.
+  var durLabel = (typeof tdFormatDuration === 'function') ? tdFormatDuration(state.durationDays) : '';
+  if (durLabel && typeof state.durationDays === 'number' && state.durationDays >= 1) {
+    parts.push('for <span class="tp-accent" data-field="duration">' + tdEscapeHtml(durLabel) + '</span>');
   }
   if (parts.length === 0) return '';
   return parts.join(' ') + '.';
@@ -1611,7 +1616,18 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     // The trip's SHAPE rides along: an overnight plan stores only its length
     // (the distance to tomorrow's sunrise), so without `durationSource` this
     // row read "14h · Quick Trip" for a night out (user report).
-    return tdFormatDuration(days) + ' · ' + tdDurationLabel(days, state.durationSource);
+    //
+    // The length is the ONE trip-length vocabulary (tdFormatDuration → hours
+    // below a day, whole days above it) — this row printed the raw stored
+    // fraction, so an overnight whose sunrise landed 25h out read
+    // "1.06d · 🌙 Overnight" (user request: "do not say 1.06d … we need a
+    // better format") — and it is dropped when the type label already COUNTS
+    // the trip ('Day Trip', '2-Day Trip'), so the row never says the length
+    // twice.
+    var info = tdDurationTypeInfo(days, state.durationSource);
+    var length = tdFormatDuration(days);
+    if (info.statesLength) return info.label;
+    return length ? (length + ' · ' + info.label) : info.label;
   }
   function fmtForecast() {
     if (!state.forecastSource) return '';
