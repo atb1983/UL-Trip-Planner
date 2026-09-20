@@ -1360,7 +1360,6 @@
   .td-env-wx-tile-val[data-grad="wind"] { color: var(--gx, #6ee7b7); }
   .td-env-wx-tile-val[data-grad="rain"] { color: var(--gx, #60a5fa); }
   .td-env-wx-tile-val[data-grad="uvi"] { color: var(--gx, #fcd34d); }
-  .td-env-wx-tile-val[data-grad="hum"] { color: var(--gx, #38bdf8); }
   .td-env-wx-tile-val[data-grad="cld"] { color: var(--gx, #94a3b8); }
 
   /* ── v2: Quick Risks card (user request: wrap in a card component + add
@@ -8565,7 +8564,7 @@
      dead band (measured: 25.5px from the link's text to the pills row — "it got
      too much bottom gap"). The dashed CTA over an empty chain still owes that
      separator, so it is scoped off here rather than removed. */
-  .td-route-bar--manual { margin-bottom: 0; }
+  .td-route-bar--manual { margin-top: -12px; margin-bottom: 0; }
 
   /* Route lifecycle actions — Calculate + Save to Routes. They live IN the
      route bar (user request), beside the library entry point, instead of a
@@ -9606,7 +9605,6 @@
     'designer.env.hilo': { en: 'Lo {lo}°C · Hi {hi}°C', es: 'Mín {lo}°C · Máx {hi}°C' },
     'designer.env.now': { en: 'Now', es: 'Ahora' },
     'designer.env.wind': { en: 'Wind', es: 'Viento' },
-    'designer.env.humidity': { en: 'Humidity', es: 'Humedad' },
     'designer.env.uvi': { en: 'UV index', es: 'Índice UV' },
     'designer.env.clouds': { en: 'Clouds', es: 'Nubes' },
     'designer.env.feel': { en: 'feels like', es: 'sensación' },
@@ -9784,7 +9782,6 @@
     'designer.offline.title': { en: 'Offline & freshness', es: 'Sin conexión y actualidad' },
     'designer.offline.row.forecast': { en: 'Weather forecast', es: 'Pronóstico' },
     'designer.offline.row.map': { en: 'Map area', es: 'Zona del mapa' },
-    'designer.offline.row.data': { en: 'Trip data', es: 'Datos del viaje' },
     'designer.offline.state.saved': { en: 'Saved', es: 'Guardado' },
     'designer.offline.state.outdated': { en: 'Outdated', es: 'Desactualizado' },
     'designer.offline.state.ready': { en: 'Ready', es: 'Listo' },
@@ -9804,6 +9801,7 @@
     'designer.offline.forecast.saved': { en: 'On this device', es: 'En este dispositivo' },
     'designer.offline.forecast.outdated': { en: 'Last saved forecast — outdated', es: 'Último pronóstico guardado — desactualizado' },
     'designer.offline.forecast.none': { en: 'Not saved yet — needs a connection', es: 'Sin guardar — requiere conexión' },
+    'designer.offline.forecast.count': { en: '{n} forecasts cached', es: '{n} pronósticos guardados' },
     'designer.offline.age.now': { en: 'just now', es: 'ahora mismo' },
     'designer.offline.age.min': { en: '{n} min ago', es: 'hace {n} min' },
     'designer.offline.age.h': { en: '{n}h ago', es: 'hace {n}h' },
@@ -9818,8 +9816,6 @@
     },
     'designer.offline.map.none': { en: 'Add a location to size the area', es: 'Añade una ubicación para calcular la zona' },
     'designer.offline.map.off': { en: 'Map plugin is off', es: 'El complemento de mapa está desactivado' },
-    'designer.offline.data.sub': { en: '{routes} routes · {pois} saved places', es: '{routes} rutas · {pois} lugares guardados' },
-    'designer.offline.data.none': { en: 'Routes, places, gear and journal stay on this device', es: 'Rutas, lugares, equipo y diario se quedan en este dispositivo' },
     'designer.offline.checked': { en: 'Checked {when}', es: 'Comprobado {when}' },
     'designer.offline.recheck': { en: 'Re-check', es: 'Comprobar' },
     'designer.what.customDeleteBtn': { en: '🗑️ Delete Activity', es: '🗑️ Eliminar actividad' },

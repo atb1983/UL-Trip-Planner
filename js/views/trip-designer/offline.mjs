@@ -21,12 +21,12 @@
 
 import {
   readForecast,
-  readTripData,
   readMapArea,
   estimateArea,
   formatBytes,
   verdict,
-  ageParts
+  ageParts,
+  FORECAST_METHOD
 } from '../../offline-readiness.mjs';
 
 /** Resolve a designer i18n key with {var} interpolation. */
@@ -86,13 +86,88 @@ function _setSub(card, bind, text, title) {
   var node = card.querySelector('[data-bind="' + bind + '"]');
   if (node) {
     node.textContent = text;
-    // A title is OPTIONAL and always replaced: a stale tooltip describing the
-    // previous area would be worse than none.
     if (node.setAttribute) {
       if (title) node.setAttribute('title', title);
       else if (node.removeAttribute) node.removeAttribute('title');
     }
   }
+}
+
+/** Does a payload carry real coordinates? */
+function _payloadHasCoords(p) {
+  return !!p && typeof p === 'object'
+    && typeof p.lat === 'number' && typeof p.lon === 'number'
+    && isFinite(p.lat) && isFinite(p.lon);
+}
+
+/** Build the params object for a trip location, or null when it has no coordinates. */
+function _locParams(state, key) {
+  if (!state) return null;
+  if (key === 'origin') {
+    var payload = (typeof tdResolveForecastLocation === 'function')
+      ? tdResolveForecastLocation(state) : null;
+    if (_payloadHasCoords(payload)) return payload;
+    var coords = (typeof tdResolveOriginCoords === 'function')
+      ? tdResolveOriginCoords(state) : null;
+    if (coords) {
+      return { lat: coords.lat, lon: coords.lon, name: state.originName || String(state.origin || '') };
+    }
+    return null;
+  }
+  if (key === 'destination') {
+    var dPayload = (typeof tdEnvLocPayload === 'function')
+      ? tdEnvLocPayload(state, 'destination') : null;
+    if (_payloadHasCoords(dPayload)) return dPayload;
+    if (typeof state.destinationLat === 'number' && typeof state.destinationLon === 'number') {
+      return { lat: state.destinationLat, lon: state.destinationLon,
+        name: state.destinationName || state.destination || 'Destination' };
+    }
+    return null;
+  }
+  var m = /^destination-(\d+)$/.exec(key);
+  if (m) {
+    var idx = parseInt(m[1], 10) - 1;
+    var ePayload = (typeof tdEnvLocPayload === 'function')
+      ? tdEnvLocPayload(state, key) : null;
+    if (_payloadHasCoords(ePayload)) return ePayload;
+    var latKey = 'destination-' + (idx + 1) + 'Lat';
+    var lonKey = 'destination-' + (idx + 1) + 'Lon';
+    var nameKey = 'destination-' + (idx + 1) + 'Name';
+    if (typeof state[latKey] === 'number' && typeof state[lonKey] === 'number') {
+      return { lat: state[latKey], lon: state[lonKey],
+        name: state[nameKey] || (state.destinations && state.destinations[idx]) || ('Destination ' + (idx + 1)) };
+    }
+  }
+  return null;
+}
+
+/** Count how many of the trip's locations have a cached forecast on this device. */
+function _countCachedForecasts(state) {
+  var locations = [];
+  if (state && state.origin) {
+    var op = _locParams(state, 'origin');
+    if (op) locations.push(op);
+  }
+  if (state && state.destination) {
+    var dp = _locParams(state, 'destination');
+    if (dp) locations.push(dp);
+  }
+  if (state && state.destinations && state.destinations.length) {
+    for (var i = 0; i < state.destinations.length; i++) {
+      var ep = _locParams(state, 'destination-' + (i + 1));
+      if (ep) locations.push(ep);
+    }
+  }
+  var count = 0;
+  var w = (typeof window !== 'undefined') ? window : null;
+  if (!w || !w.AppCache || typeof w.AppCache.peek !== 'function') return 0;
+  for (var j = 0; j < locations.length; j++) {
+    try {
+      var entry = w.AppCache.peek(FORECAST_METHOD, locations[j]);
+      if (entry && typeof entry.ts === 'number') count++;
+    } catch (_) { /* skip unreadable entries */ }
+  }
+  return count;
 }
 
 /**
@@ -171,6 +246,7 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
     card.hidden = true;
     return;
   }
+  card.hidden = false;
   state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
 
   var mapOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('map') : true;
@@ -199,22 +275,13 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
       : (_recentlyFetched()
           ? _t('designer.offline.forecast.live', 'Live')
           : _t('designer.offline.forecast.saved', 'On this device'));
-    fcSub = lead + ' · ' + when;
+    var cachedCount = _countCachedForecasts(state);
+    fcSub = cachedCount > 1
+      ? _t('designer.offline.forecast.count', '{n} forecasts cached', { n: cachedCount }) + ' · ' + lead + ' · ' + when
+      : lead + ' · ' + when;
   }
   _setState(card.querySelector('[data-bind="td-off-forecast-state"]'), fcChip.state, fcChip.label);
   _setSub(card, 'td-off-forecast-sub', fcSub);
-
-  // ── Trip data row ───────────────────────────────────────────────────
-  // Local-first by construction (routes/POIs/gear/journal live on the device),
-  // so this row is a statement of fact with measured counts — never a promise.
-  var data = readTripData();
-  _setState(card.querySelector('[data-bind="td-off-data-state"]'),
-    'saved', _t('designer.offline.state.saved', 'Saved'));
-  _setSub(card, 'td-off-data-sub', data.saved
-    ? _t('designer.offline.data.sub', '{routes} routes · {pois} saved places', {
-        routes: data.routes, pois: data.pois
-      })
-    : _t('designer.offline.data.none', 'Routes, places, gear and journal stay on this device'));
 
   // ── Map row ─────────────────────────────────────────────────────────
   // A reading already taken for THIS area is reused, so a re-render (a state
