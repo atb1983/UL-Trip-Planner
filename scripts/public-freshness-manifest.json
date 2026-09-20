@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ec5be95f74f2df69",
+      "dest": "e7172d67eb596130",
       "inputs": {
         "Utils/Cache.mjs": "6201970c4d365015",
         "fixtures/advice-content.json5": "231cf9caa97caa5f",
@@ -81,7 +81,7 @@
         "src/components/gearValidator.js": "4392384b1299126d",
         "src/components/inspirationWidget.js": "ab24e3f557f4f1f1",
         "src/components/logicTuner/logicTuner.html": "4458d15540dcb036",
-        "src/components/mapLeaflet.js": "99b6b3cf6aabf834",
+        "src/components/mapLeaflet.js": "bc32dff730798fe6",
         "src/controllers/DashboardController.html": "477de4d56da3be72",
         "src/controllers/ModalsController.html": "24f91b4490edae60",
         "src/controllers/NavigationController.html": "27170f7889b43226",

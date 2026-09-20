@@ -653,6 +653,47 @@ async function runTests() {
     'a read-only route preview mounts the full map layout so the sidebar is present');
   readOnlyWin.MapPanel.unmount();
 
+  // ── A POI is never crowned an endpoint ─────────────────────────────
+  // (user report: "Map view - view only, on the POI tab or mapview the pois are
+  // not shown" — the seam and the Active Trip panel's fallback rebuilt each
+  // point as {lat, lon, name, type} and dropped the POI identity, and the one
+  // that survived was given the role the caller derived from ARRAY POSITION.)
+  // Taking the caller's role verbatim is right for a routing stop; for a tagged
+  // place it made a water cache at either end of the array read ⛳/🏁
+  // (_renderWaypointMarkers gives the role icon priority over the point-type
+  // icon) while the Stops/POIs split still filed it under POIs.
+  var poiSlot = createSlotEl();
+  var poiWin = loadMapPanel({ mapLeaflet: { rescueMapModal: function () {} } });
+  poiWin.MapPanel.mount(poiSlot, {
+    readOnly: true,
+    lat: 39.0,
+    lon: -3.9,
+    name: 'Trailhead',
+    waypoints: [
+      { lat: 39.0, lon: -3.9, name: 'Fuente', pointType: 'water', type: 'origin' },
+      { lat: 39.1, lon: -3.85, name: 'Trailhead', type: 'origin' },
+      { lat: 39.3, lon: -3.75, name: 'Summit', type: 'dest' },
+      { lat: 39.4, lon: -3.7, name: 'Refugio', pointType: 'camp', type: 'dest' }
+    ]
+  });
+  var poiWps = poiWin.MapPanel.getWaypoints();
+  t.assert(poiWps.length === 4, 'the viewer keeps every supplied point');
+  t.assert(poiWps[0].pointType === 'water' && poiWps[3].pointType === 'shelter',
+    'a tagged place keeps its POI identity through the viewer seed (else the POI tab empties)'
+    + ' — and a LEGACY key is migrated to the canonical one, never dropped');
+  t.assert(poiWps[0].type === 'waypt' && poiWps[3].type === 'waypt',
+    'a POI at either END of the array is never crowned origin/dest (it would be painted ⛳/🏁 while listed under POIs)');
+  t.assert(poiWps[1].type === 'origin' && poiWps[2].type === 'dest',
+    'a routing stop still takes its caller-supplied role verbatim');
+  var poiWinLists = poiSlot._wpLists || {};
+  var poiListHtml = poiWinLists['#mp-poi-list'] ? poiWinLists['#mp-poi-list']._innerHTML : '';
+  var stopListHtml = poiWinLists['#mp-route-stops'] ? poiWinLists['#mp-route-stops']._innerHTML : '';
+  t.assert(poiListHtml.indexOf('Fuente') !== -1 && poiListHtml.indexOf('Refugio') !== -1,
+    'both tagged places are listed under POIs (the user-visible half of the report)');
+  t.assert(poiListHtml.indexOf('Trailhead') === -1 && stopListHtml.indexOf('Trailhead') !== -1,
+    'and a routing stop stays out of the POI list');
+  poiWin.MapPanel.unmount();
+
   // Reuse the same MapPanel singleton for both transitions so this verifies
   // real transient-state cleanup rather than two unrelated sandboxes.
   var ordinarySlot = createSlotEl();

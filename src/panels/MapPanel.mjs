@@ -4156,8 +4156,14 @@ import {
           // route line and in the Stops list, and the viewer's own Stops/POIs
           // split had nothing left to file under POIs (user request: "we should
           // show the available POIs. if route is not loaded we do not show
-          // Stops"). Only the ROLE is taken from the caller verbatim: a viewer
-          // is handed 'origin'/'dest' by whichever surface opened it.
+          // Stops"). Only the ROLE is taken from the caller verbatim — and only
+          // for a ROUTING point: a viewer is handed 'origin'/'dest' by whichever
+          // surface opened it, but a caller that derives that role from ARRAY
+          // POSITION (the Active Trip panel's `_atfRouteMapPoints`, the
+          // single-location fallback below) would otherwise crown a tagged
+          // place as an endpoint — listed under POIs yet painted ⛳/🏁, because
+          // `_renderWaypointMarkers` gives the role icon priority over the
+          // point-type icon. A POI is never an endpoint.
           var readOnlySeeded = _seedWaypoint({
             lat: readOnlyLat,
             lon: readOnlyLon,
@@ -4169,7 +4175,9 @@ import {
             customPointType: readOnlyWp.customPointType,
             routing: readOnlyWp.routing
           }, _panelState.waypoints.length);
-          if (readOnlyWp.type) readOnlySeeded.type = readOnlyWp.type;
+          if (readOnlyWp.type && _isRoutingWaypoint(readOnlySeeded)) {
+            readOnlySeeded.type = readOnlyWp.type;
+          }
           _panelState.waypoints.push(readOnlySeeded);
         }
       }
