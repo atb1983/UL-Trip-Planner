@@ -619,10 +619,23 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     ? tdI18nText('designer.env.fresh.noForecast', 'No forecast yet')
     : '';
   if (textEl) {
-    // The line names WHICH place the forecast describes — the only thing left
-    // for it to say now that freshness lives on the Offline & freshness card
-    // (the empty-state block still owns its own "no forecast" guidance).
-    textEl.textContent = label ? (label + ' \u00b7 ' + (loc || '\u2014')) : (loc || '\u2014');
+    // The line names WHICH place the forecast describes — but only while
+    // nothing else on the card does. With a location CHOICE the pressed chip
+    // states the place one row below, and repeating it here was the duplicate
+    // (user request: "can we remove duplications here?"): the line becomes the
+    // chip row's caption instead — the same words the group already carries as
+    // its accessible name (designer.env.loc.aria). Without a choice the line
+    // keeps the place, because then it is the ONLY place statement on the card
+    // (a bare "—" beside a temperature reads as a loaded card for no location).
+    var hasChoice = (typeof tdEnvLocHasChoice === 'function') ? tdEnvLocHasChoice(state) : false;
+    var caption = tdI18nText('designer.env.loc.aria', 'Forecast location');
+    // A status outranks the caption in every mode, and the place rides it only
+    // when no chip states it — as it does today with a single location.
+    if (label) {
+      textEl.textContent = hasChoice ? label : (label + ' \u00b7 ' + (loc || '\u2014'));
+    } else {
+      textEl.textContent = hasChoice ? caption : (loc || '\u2014');
+    }
   }
 };
 

@@ -9324,10 +9324,16 @@ async function runTests() {
       const locRow = sb.canvas.querySelector('#td-env-loc-row');
       const sel = sb.canvas.querySelector('#td-env-loc-chips');
       // The empty strip owns the "No forecast for this location yet" copy
-      // (user request: no duplicated "No forecast yet · Yosemite" next to
-      // it) — the status line collapses to just the location; dot + ↻ stay.
-      t.assert(freshText.indexOf('No forecast yet') === -1 && freshText.indexOf('Yosemite') !== -1,
-        'no data for selected loc: status line carries just the location — no duplicate No forecast yet (got ' + freshText + ')');
+      // (user request: no duplicated "No forecast yet · Yosemite" next to it).
+      // With a location CHOICE the place is stated ONCE — by the pressed chip
+      // one row below — so the status line carries the row's caption instead
+      // of a second copy of the place (user request 2026-09-20).
+      const pressedChip = (sel && sel._children || []).filter(
+        (k) => k._attrs && k._attrs['aria-pressed'] === 'true')[0];
+      t.assert(freshText.indexOf('No forecast yet') === -1 && freshText === 'Forecast location'
+        && !!pressedChip && pressedChip.textContent.indexOf('Yosemite') !== -1,
+        'no data for selected loc: no duplicate "No forecast yet" AND no repeated place — the pressed chip names it (got "'
+        + freshText + '" / "' + (pressedChip && pressedChip.textContent) + '")');
       t.assert(tempEl && tempEl.textContent === '—',
         'no data for selected loc: temp stays an honest dash (got ' + (tempEl && tempEl.textContent) + ')');
       t.assert(emptyTitle && emptyTitle.textContent === 'No forecast for this location yet',
@@ -9343,13 +9349,117 @@ async function runTests() {
       const fresh2 = sb.canvas.querySelector('[data-bind="env-fresh-text"]').textContent;
       const temp2 = sb.canvas.querySelector('[data-bind="env-temp-now"]');
       const empty2 = sb.canvas.querySelector('#td-env-empty');
-      t.assert(fresh2 === 'Yosemite',
-        'fetched for selected loc: the bar names the fetched location, with no cache claim (got ' + fresh2 + ')');
+      const pressed2 = (sel && sel._children || []).filter(
+        (k) => k._attrs && k._attrs['aria-pressed'] === 'true')[0];
+      t.assert(fresh2 === 'Forecast location'
+        && !!pressed2 && pressed2.textContent.indexOf('Yosemite') !== -1,
+        'fetched for selected loc: stated ONCE by the pressed chip while the bar carries the row caption, with no cache claim (got "'
+        + fresh2 + '" / "' + (pressed2 && pressed2.textContent) + '")');
       t.assert(temp2 && temp2.textContent === '16–29°C',
         'fetched for selected loc: multi-day banner temp shows the anchored lo–hi range (got ' + (temp2 && temp2.textContent) + ')');
       t.assert(empty2 && empty2.hidden === true,
         'fetched for selected loc: no-forecast empty strip hidden');
     });
+  });
+
+  // Group 23b3e — the merged Conditions bar states each thing ONCE (user
+  // request: "can we remove duplications here?"). Three were stacked in one
+  // card: the status line named the selected place while the pressed chip one
+  // row below named it again, the origin chip said "Home — My Location" (the
+  // role word beside a label that IS the role word), and every chip stored its
+  // own visible text a second time as an aria-label. One shared predicate
+  // (tdEnvLocHasChoice) now decides whether a place statement is even needed.
+  await tester.group('Conditions Preview: the location bar states each thing once', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const freshText = () => {
+      const el = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
+      return el ? el.textContent : null;
+    };
+    const chips = () => {
+      const el = sb.canvas.querySelector('#td-env-loc-chips');
+      return (el && el._children) || [];
+    };
+    const chipByKey = (key) => chips().filter((c) => c._attrs && c._attrs['data-loc-key'] === key)[0] || null;
+    // The mock keeps every chip it ever appended (its innerHTML='' setter does
+    // not clear _children), so reset the list before each render the way the
+    // real DOM does — otherwise "the origin chip" resolves to a previous
+    // render's node and the assertions measure the wrong element.
+    const render = () => {
+      const el = sb.canvas.querySelector('#td-env-loc-chips');
+      if (el) el._children = [];
+      sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    };
+
+    // (a) ONE location, nothing to choose: the bar names it, because then it is
+    //     the only place statement on the card.
+    st.origin = 'My Location';
+    st.originName = 'My Location';
+    st.startDate = '2026-08-14T06:00';
+    render();
+    t.assert(chips().length === 0, 'single location: no chip row (nothing to choose)');
+    t.assert(freshText().indexOf('My Location') !== -1,
+      'single location: the bar names the place — the only place statement left (got "' + freshText() + '")');
+
+    // (b) A choice: the pressed chip owns the place and the bar becomes the
+    //     row's caption — the same words the group already carries for AT.
+    st.destination = 'Madrid';
+    st.destinationName = 'Madrid';
+    // Book a payload for the ORIGIN so the no-forecast status is out of the
+    // way: the caption is what the line carries in the plain case.
+    const locKey = (() => {
+      const p = sb.sandbox.tdResolveForecastLocation(st);
+      return (typeof p === 'string') ? String(p).trim().toLowerCase()
+        : (p ? (String(p.lat) + ',' + String(p.lon)).toLowerCase() : '');
+    })();
+    sb.sandbox.window.__tdForecastOrigin = locKey;
+    sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() };
+    render();
+    t.assert(chips().length === 2, 'a destination adds the second chip (got ' + chips().length + ')');
+    t.assert(freshText() === 'Forecast location',
+      'a choice exists: the bar carries the row caption, not a second place (got "' + freshText() + '")');
+    const active = chips().filter((c) => c._attrs && c._attrs['aria-pressed'] === 'true')[0];
+    t.assert(!!active && /My Location/.test(active.textContent),
+      'the place is stated by the pressed chip instead (got "' + (active && active.textContent) + '")');
+
+    // (c) ONE name per chip: a generic origin label IS the role, so the 🏠 icon
+    //     does not need "Home" spelled out beside it — while a real place name
+    //     keeps the role word, which does add something there.
+    const origin = chipByKey('origin');
+    t.assert(!!origin && origin.textContent === '🏠 My Location',
+      'generic origin: one name, not "Home — My Location" (got "' + (origin && origin.textContent) + '")');
+    st.origin = 'Madrid';
+    st.originName = 'Madrid';
+    render();
+    const origin2 = chipByKey('origin');
+    t.assert(!!origin2 && origin2.textContent === '🏠 Home — Madrid',
+      'named origin: the role word stays beside the name (got "' + (origin2 && origin2.textContent) + '")');
+
+    // (d) A chip is named by its own visible text — never by an aria-label that
+    //     stores the same string twice (it would silently win over a change).
+    t.assert(chips().length > 0 && chips().every((c) => !c._attrs['aria-label']),
+      'no chip duplicates its label into an aria-label ('
+      + JSON.stringify(chips().map((c) => c._attrs['aria-label'] || null)) + ')');
+
+    // (e) The no-forecast status still rides the line in BOTH modes, and the
+    //     place rides it only when no chip states it.
+    sb.sandbox.window.__tdForecastOrigin = 'some-other-place';
+    sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() };
+    st.envForecastLoc = 'destination';
+    render();
+    const withChoice = freshText();
+    t.assert(withChoice.indexOf('Madrid') === -1
+      && (withChoice === 'Forecast location' || withChoice === 'No forecast yet'),
+      'no forecast + a choice: the status stands alone, the chip names the place (got "' + withChoice + '")');
+    st.envForecastLoc = 'origin';
+    st.destination = '';
+    st.destinationName = '';
+    render();
+    t.assert(freshText().indexOf('Madrid') !== -1,
+      'no forecast + no choice: the status keeps naming the place (got "' + freshText() + '")');
   });
 
   // Group 25 — Progressive-disclosure roadmap: the mount auto-prefills

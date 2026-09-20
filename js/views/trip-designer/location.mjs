@@ -702,12 +702,13 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
     selected = opts[0].key;
     if (state) state.envForecastLoc = opts[0].key;
   }
-  var hasChoice = opts.length > 1 || selected !== 'origin';
+  // ONE rule for "is there a choice" (tdEnvLocHasChoice): the status line above
+  // asks the same question to decide whether it should name the place or step
+  // aside for the chip that already does (user request: no duplicated place).
   // The refresh button lives in the STATUS row (owned by tdWireEnvRefresh:
-  // live weather only). The chip row is what hides without a location
-  // choice — the card itself stays visible so the freshness text always
-  // renders.
-  if (!hasChoice) { clearChips(); return; }
+  // live weather only) and the chip row is what hides without a choice — the
+  // card itself stays visible so the freshness text always renders.
+  if (!tdEnvLocHasChoice(state)) { clearChips(); return; }
   // A choice exists: re-show the row. clearChips() hides it, so a route that
   // is removed and then re-applied must flip it back on.
   if (locRow) locRow.hidden = false;
@@ -736,7 +737,9 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
         chip.className = 'td-env-loc-chip' + (opt.key === selected ? ' active' : '');
         chip.setAttribute('data-loc-key', opt.key);
         chip.setAttribute('aria-pressed', opt.key === selected ? 'true' : 'false');
-        chip.setAttribute('aria-label', opt.label);
+        // No aria-label: it carried the chip's own text verbatim, i.e. the same
+        // string stored twice — and it would silently WIN over a label that was
+        // ever changed. A button with visible text is named by that text.
         chip.textContent = opt.label;
         chip.addEventListener('click', function () {
           var st = tdGetState();
