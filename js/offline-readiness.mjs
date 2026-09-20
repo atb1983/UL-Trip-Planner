@@ -379,6 +379,12 @@ export function verdict(input) {
   input = input || {};
   const forecast = input.forecast || { state: 'none' };
   const map = input.map || { state: 'unknown' };
+  // 'empty' means no trip locations exist yet — not a missing download, just
+  // nothing to evaluate. Short-circuit: nothing is "missing" when there is
+  // nothing to cache.
+  if (map.state === 'empty') {
+    return { level: 'empty', missing: [], outdated: false };
+  }
   const missing = [];
   const outdated = forecast.state === 'outdated';
   if (forecast.state === 'none') missing.push('forecast');
