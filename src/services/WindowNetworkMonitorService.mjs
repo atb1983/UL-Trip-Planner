@@ -106,9 +106,12 @@ function _getStorage() {
 function _loadModeFromStorage() {
   try {
     const S = _getStorage();
-    const pulled = (S && S.network && typeof S.network.getMode === 'function') ? S.network.getMode() : null;
-    if (pulled && typeof pulled === 'object') {
-      _mode = { ...DEFAULT_MODE, ...pulled };
+    const raw = (S && S.network && typeof S.network.getMode === 'function') ? S.network.getMode() : null;
+    if (raw) {
+      var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (parsed && typeof parsed === 'object') {
+        _mode = { ...DEFAULT_MODE, ...parsed };
+      }
     }
     if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.setForcedStatus === 'function') {
       if (_mode.offline || _mode.offlineMode || _mode.flightMode) {
@@ -121,7 +124,7 @@ function _loadModeFromStorage() {
 function _saveModeToStorage() {
   try {
     const S = _getStorage();
-    if (S && S.network && typeof S.network.setMode === 'function') S.network.setMode(_mode);
+    if (S && S.network && typeof S.network.setMode === 'function') S.network.setMode(JSON.stringify(_mode));
   } catch (_) {}
 }
 

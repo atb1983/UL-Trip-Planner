@@ -1780,7 +1780,8 @@ import {
       // saved route a viewer is reading already has its own Download / "💾
       // Cached" control on the Saved Routes detail, which owns the record (and
       // the F10 tile hint) for the flows that mean to change it.
-      + (_readOnlyMode ? '' :
+      // OFFLINE SUPPORT GATE: hide when offline support is disabled.
+      + ((_readOnlyMode || (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed())) ? '' :
         '<div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">'
       + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
       + '<span data-cache-hint hidden></span>'

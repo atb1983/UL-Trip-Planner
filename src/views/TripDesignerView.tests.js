@@ -3546,12 +3546,11 @@ async function runTests() {
   });
 
   // Group 23b4b — a LOADED LIBRARY ROUTE survives the deploy → edit round trip
-  // (user report: "load route -> start active trip -> go back to the trip
-  // designer to edit the trip: it is not shown the loaded route, it shows as a
-  // manual route"). The draft carries only `routeId` — the association IS the
-  // route, so the save writes no inline record for it — which means the hydrate
-  // is the ONLY place that can put the route back on screen.
-  await tester.group('a loaded library route comes back on edit', async (t) => {
+  // as a saved association only: the trip remembers its routeId/routeName, but
+  // the WHERE section stays manual (the user sees the pills chain and can load
+  // the route explicitly if they want). The draft carries only `routeId` — the
+  // association IS the route, so the save writes no inline record for it.
+  await tester.group('a loaded library route is preserved but not auto-applied on edit', async (t) => {
     const i18n = minimalI18nDict();
     const futureISO = new Date(Date.now() + 5 * 86400000).toISOString();
     const libRoute = {
@@ -3564,8 +3563,6 @@ async function runTests() {
         { lat: 40.3, lon: -3.3, name: 'Valley', type: 'dest' },
       ],
     };
-    // The draft a deploy leaves behind for a library-loaded trip: the id, no
-    // inline route record, and the route-derived fields the save populated.
     const draft = {
       tripName: 'Peak Loop', activity: 'hike', intensity: 'moderate', crew: 'solo',
       startDate: futureISO, durationDays: 2, distance: 14.2, ascent: 620,
@@ -3588,34 +3585,37 @@ async function runTests() {
     const st = sb.win.__tripDesignerState;
     t.assert(st && st.routeId === 'sr-lib-1',
       'edit: the trip still carries its library route id (got: ' + (st && st.routeId) + ')');
+    t.assert(st && st.routeName === 'Peak Loop',
+      'edit: the trip still carries its library route name (got: ' + (st && st.routeName) + ')');
     t.assert(st && st.origin === 'Trailhead' && st.destination === 'Valley',
-      'edit: the chain is rebuilt from the ROUTE\'s waypoints (got: ' +
+      'edit: the chain is rebuilt from the draft (got: ' +
         (st && st.origin) + ' → ' + (st && st.destination) + ')');
     t.assert(st && Array.isArray(st.destinations) && st.destinations[0] === 'Summit',
       'edit: middle waypoints return as stops');
-    t.assert(st && st.originLat === 40.1 && st.destinationLon === -3.3,
-      'edit: the route\'s coordinates come back (not a stale home location)');
-    t.assert(sb.canvas._tdRoute && sb.canvas._tdRoute.id === 'sr-lib-1',
-      'edit: the canvas holds the library route (the map card draws it)');
+    t.assert(st && st['destination-1Lat'] === 40.2 && st['destination-1Lon'] === -3.2,
+      'edit: the intermediate stop\'s coordinates come back from the draft (not a stale home location)');
+    t.assert(!sb.canvas._tdRoute,
+      'edit: the canvas does NOT hold the library route (the WHERE section stays manual)');
 
     const applied = sb.canvas.querySelector('#td-route-applied');
     const chain = sb.canvas.querySelector('#td-route-chain');
     const trigger = sb.canvas.querySelector('#td-route-open');
-    t.assert(applied && applied.hidden === false,
-      'edit: the applied-route chip is shown (not the manual chain)');
-    t.assert(chain && chain.hidden === true,
-      'edit: the manual pills chain is hidden — the trip is NOT presented as a manual route');
-    t.assert(trigger && trigger.hidden === true,
-      'edit: the "Load a route…" trigger stands down while a route is applied');
+    t.assert(applied && applied.hidden === true,
+      'edit: the applied-route chip is hidden (the manual chain is shown instead)');
+    t.assert(chain && chain.hidden === false,
+      'edit: the manual pills chain is visible — the trip is presented as a manual route');
+    t.assert(trigger && trigger.hidden === false,
+      'edit: the "Load a route…" trigger is visible so the user can load it explicitly');
 
-    // The route is resolved through the ONE by-id owner, not a second lookup.
-    t.assert(/RouteUiHelpers\.findSavedRoute\(st\.routeId\)/.test(tdDraftSrc),
-      'edit: the hydrate resolves the id through RouteUiHelpers.findSavedRoute');
-    t.assert(/globalThis\.tdApplyRoute\(canvasEl, libRoute\)/.test(tdDraftSrc),
-      'edit: and applies it through the designer\'s own tdApplyRoute seam');
+    // The route association is preserved in state, but tdApplyRoute is NOT
+    // called for edit-hydrate — the user must load it explicitly.
+    t.assert(!/globalThis\.tdApplyRoute\(canvasEl, libRoute\)/.test(tdDraftSrc),
+      'edit: the hydrate does NOT auto-apply the library route (tdApplyRoute is not called)');
+    t.assert(/st\.routeId = draft\.routeId/.test(tdDraftSrc) && /st\.routeName = draft\.routeName/.test(tdDraftSrc),
+      'edit: the routeId/routeName association is preserved in state for later save');
 
-    // An id whose library entry is GONE (deleted mid-trip) restores nothing —
-    // the manual chain stays rather than a fabricated route.
+    // An id whose library entry is GONE (deleted mid-trip) keeps the manual
+    // chain and preserves the routeId so a later save can handle it.
     const sbGone = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sbGone);
     loadModuleIntoWindow('js/route-ui-helpers.mjs', sbGone.sandbox.window);
@@ -3626,7 +3626,7 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 25); });
     const stGone = sbGone.win.__tripDesignerState;
     t.assert(stGone && stGone.routeId === 'sr-lib-1' && !sbGone.canvas._tdRoute,
-      'a deleted library route leaves the trip on its manual chain (nothing fabricated)');
+      'a deleted library route leaves the trip on its manual chain (routeId preserved, nothing fabricated)');
   });
 
   // Group 23b5 — Saved Routes → "Plan Trip" route handoff (user report:
@@ -6666,10 +6666,10 @@ async function runTests() {
 
   // Group 15b4 — Weather grid tiles: the Conditions Preview shows the FULL
   // field set the weather service provides (condition banner + feels-like +
-  // humidity + UV + clouds + wind direction), color-graded by value — not
-  // just temp/wind/rain rows (user request: "show the data available from
-  // the weather service, use color grading"). Missing fields stay honest
-  // dashes; the demo/mock scenario fills everything.
+  // wind + rain), color-graded by value — not just temp/wind/rain rows
+  // (user request: "show the data available from the weather service, use
+  // color grading"). Missing fields stay honest dashes; the demo/mock scenario
+  // fills everything.
   await tester.group('Conditions Preview: weather grid shows full color-graded data', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -6711,22 +6711,19 @@ async function runTests() {
     const windTitle = sb.canvas.querySelector('[data-bind="env-wind"]').getAttribute('title');
     t.assert(windTitle && windTitle.indexOf('210°') !== -1,
       'wind tile title keeps the exact degrees for hover (got ' + windTitle + ')');
-    t.assert(txt('env-humidity') === '42%', 'humidity renders (got ' + txt('env-humidity') + ')');
     t.assert(txt('env-rain') === '0%', 'rain renders as probability %, never mm (got ' + txt('env-rain') + ')');
-    // Tile grid trimmed to wind / rain / humidity (user requirement) — the
-    // min/max, UV and clouds tiles are gone.
+    // Tile grid trimmed to wind / rain (user requirement) — the
+    // min/max, UV, clouds and humidity tiles are gone.
     const tileCount = (sb.canvas._innerHTML.match(/class="td-env-wx-tile"/g) || []).length;
-    t.assert(tileCount === 3, 'tile grid shows exactly 3 tiles (got ' + tileCount + ')');
+    t.assert(tileCount === 2, 'tile grid shows exactly 2 tiles (got ' + tileCount + ')');
     t.assert(!sb.canvas.querySelector('[data-bind="env-temp"]') && !sb.canvas.querySelector('[data-bind="env-uvi"]')
-      && !sb.canvas.querySelector('[data-bind="env-clouds"]'),
-      'min/max, UV and clouds tiles are removed from the grid');
-    // Color grading: 14 km/h wind → amber, 42% humidity → light blue.
-    t.assert(grad('env-wind') === 'wind' && grad('env-humidity') === 'hum' && grad('env-rain') === 'rain',
+      && !sb.canvas.querySelector('[data-bind="env-clouds"]') && !sb.canvas.querySelector('[data-bind="env-humidity"]'),
+      'min/max, UV, clouds and humidity tiles are removed from the grid');
+    // Color grading: 14 km/h wind → amber, 0% rain → blue.
+    t.assert(grad('env-wind') === 'wind' && grad('env-rain') === 'rain',
       'tiles carry data-grad for color grading');
     const windCol = sb.canvas.querySelector('[data-bind="env-wind"]')._style['--gx'];
-    const humCol = sb.canvas.querySelector('[data-bind="env-humidity"]')._style['--gx'];
     t.assert(windCol === '#fcd34d', '14 km/h wind graded amber (got ' + windCol + ')');
-    t.assert(humCol === '#7dd3fc', '42% humidity graded light blue (got ' + humCol + ')');
     // Single-day trip → no window aggregate: the #td-env-wx-range line is
     // REMOVED from the template (user request) and the banner temp stays a
     // single value (the multi-day lo–hi range lives in env-temp-now).
@@ -6736,7 +6733,7 @@ async function runTests() {
       'single-day: banner temp keeps the single value (got ' + txt('env-temp-now') + ')');
 
     // Demo scenario (mock provider): the full field set fills too, but the
-    // tile wind/rain/humidity read from the scenario data.
+    // tile wind/rain read from the scenario data.
     const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sbD);
     sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
@@ -6745,7 +6742,7 @@ async function runTests() {
     sbD.sandbox.window.__tdWeatherService = {
       getWeatherData: function () {
         return {
-          current: { temp: 16, feel: 13, wind: 52, windDeg: 214, humidity: 55,
+          current: { temp: 16, feel: 13, wind: 52, windDeg: 214,
             rain: 0, uvi: 4, condition: 'Clear', clouds: 15, thermalIcon: '☀️', isDemo: true },
           days: [], isDemo: true,
         };
@@ -6764,8 +6761,6 @@ async function runTests() {
       'demo: wind tile has data-wind-deg=214 (got ' + (dWindTileEl && dWindTileEl.getAttribute('data-wind-deg')) + ')');
     t.assert(dWindTileEl && dWindTileEl.style['--wind-deg'] === '214deg',
       'demo: wind tile has --wind-deg: 214deg (got ' + (dWindTileEl && dWindTileEl.style['--wind-deg']) + ')');
-    t.assert(dTxt('env-humidity') === '55%',
-      'demo: humidity fills from the scenario');
   });
 
   // Group 15b4c — Env-preview key-format tolerance (2026-09): the AT live
@@ -7012,12 +7007,12 @@ async function runTests() {
 
   // Group 15b4b — Compact tile grid + location tag + waypoint strip +
   // multi-day window aggregate (user requirement): the Conditions Preview
-  // keeps the tile grid but shows ONLY wind/rain/humidity; the header names
+  // keeps the tile grid but shows ONLY wind/rain; the header names
   // a non-home forecast location (🏔️ Destination / ⛰️ Camp 2); the body
   // shows a waypoint strip with the primary destination highlighted; and
   // multi-day trips swap the banner cond line for a window aggregate
   // ("Variable conditions across the window · Aug 14–16 · 4–18°C · Wind 25 km/h").
-  await tester.group('Conditions Preview: 3-tile grid + location tag + waypoints + multi-day window', (t) => {
+  await tester.group('Conditions Preview: 2-tile grid + location tag + waypoints + multi-day window', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
@@ -7092,17 +7087,14 @@ async function runTests() {
       'multi-day: banner temp = coldest low–warmest high range (got "' + (wxTemp && wxTemp.textContent) + '")');
 
     // (d2) Multi-day tiles become ranges too (user request: "if multi day
-    //     every value should be a range") — wind/humidity/rain lo–hi across
+    //     every value should be a range") — wind/rain lo–hi across
     //     the window; rain reads probability % (never mm).
     const windTile = sb.canvas.querySelector('[data-bind="env-wind"]');
     const rainTile = sb.canvas.querySelector('[data-bind="env-rain"]');
-    const humTile = sb.canvas.querySelector('[data-bind="env-humidity"]');
     t.assert(windTile && windTile.textContent === '8–25 km/h',
       'multi-day: wind tile shows the window range (got "' + (windTile && windTile.textContent) + '")');
     t.assert(rainTile && rainTile.textContent === '0–55%',
       'multi-day: rain tile shows the probability range (got "' + (rainTile && rainTile.textContent) + '")');
-    t.assert(humTile && humTile.textContent === '45–75%',
-      'multi-day: humidity tile shows the window range (got "' + (humTile && humTile.textContent) + '")');
 
     // (e) Single-day → cond keeps real text, the banner temp reverts to
     //     the single value, and the tiles revert to single values (no
@@ -9108,7 +9100,29 @@ async function runTests() {
     t.assert(sb.sandbox.tdEnvPreviewDate(st) === '2026-08-21T08:00',
       'ALL tap: preview date falls back to the trip start');
 
+    // An overnight plan (durationSource='overnight', fractional durationDays)
+    // spans 2 calendar days — the strip shows both, not zero.
+    st.startDate = '2026-09-20T20:22';
+    st.durationSource = 'overnight';
+    st.durationDays = 0.48;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const overnightStrip = sb.canvas.querySelector('#td-env-day-strip');
+    t.assert(overnightStrip && overnightStrip.hidden === false,
+      'overnight trip: day strip visible');
+    // The mock's innerHTML='' does not reset _children, so the rebuild
+    // appends — take the latest 3 chips (the render's fresh ones).
+    const overnightChips = overnightStrip._children.slice(overnightStrip._children.length - 3);
+    t.assert(overnightChips.length === 3,
+      'overnight trip: strip renders ALL + 2 day chips (got ' + overnightChips.length + ')');
+    const chipDates = overnightChips.slice(1).map(function (c) {
+      return String(c.getAttribute('data-date')).slice(0, 10);
+    });
+    t.assert(chipDates[0] === '2026-09-20' && chipDates[1] === '2026-09-21',
+      'overnight trip: chips cover the start day and the next day (got '
+        + JSON.stringify(chipDates) + ')');
+
     // A 1-day trip has nothing to select — the strip hides.
+    st.durationSource = '';
     st.durationDays = 1;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(sb.canvas.querySelector('#td-env-day-strip').hidden === true,
@@ -11929,8 +11943,8 @@ async function runTests() {
     // "try to put them both in 1 line if space is available"), so it is the
     // bar's last child — after #td-route-actions — and not a centered line of
     // its own anymore.
-    t.assert(/id="td-route-actions"[\s\S]*?id="td-stops-hint"[\s\S]*?id="td-route-chain"/.test(mjsSrc),
-      'the stops micro-hint follows the route actions, both inside the bar above the chain');
+    t.assert(/id="td-route-actions"[\s\S]*?id="td-stops-hint"/.test(mjsSrc),
+      'the stops micro-hint follows the route actions, both inside the bar below the chain');
     // Scoped to the rule block (`[^}]` — a lazy `[\s\S]` would run past the
     // closing brace and find any later declaration in the file).
     t.assert(/\.td-stops-hint \{[^}]*flex: 0 1 auto;/.test(htmlSrc)
@@ -12561,9 +12575,8 @@ async function runTests() {
     t.assert(cardTail !== null && !/_TEMPLATE \+/.test(cardTail),
       'nothing is appended after it');
     for (const hook of ['id="td-canvas-offline"', 'data-bind="td-off-verdict"', 'data-bind="td-off-lead"',
-      'data-bind="td-off-forecast-state"', 'data-bind="td-off-map-state"', 'data-bind="td-off-data-state"',
-      'id="td-off-recheck"', 'data-bind="td-off-checked"', 'data-off-row="forecast"', 'data-off-row="map"',
-      'data-off-row="data"']) {
+      'data-bind="td-off-forecast-state"', 'data-bind="td-off-map-state"',
+      'id="td-off-recheck"', 'data-bind="td-off-checked"', 'data-off-row="forecast"', 'data-off-row="map"']) {
       t.assert(stateSrc.indexOf(hook) !== -1, 'card markup carries ' + hook);
     }
     t.assert(/designer\.offline\.title/.test(stateSrc) && /designer\.offline\.recheck/.test(stateSrc),
@@ -12581,9 +12594,8 @@ async function runTests() {
     // Every state is MEASURED, never inferred from a capability badge.
     t.assert(/from '\.\.\/\.\.\/offline-readiness\.mjs'/.test(offlineSrc)
       && /readForecast\(params\)/.test(offlineSrc)
-      && /readMapArea\(bbox\)/.test(offlineSrc)
-      && /readTripData\(\)/.test(offlineSrc),
-      'the card reads the measured seams (store entry / tile coverage / storage counts)');
+      && /readMapArea\(bbox\)/.test(offlineSrc),
+      'the card reads the measured seams (store entry / tile coverage)');
     t.assert(!/offlineCapability|offline-ready|isDeveloper/.test(offlineSrc),
       'the card never infers availability from a plugin capability or a flag');
 
@@ -12616,8 +12628,8 @@ async function runTests() {
     const offlineKeys = ['title', 'row.forecast', 'row.map', 'row.data', 'state.saved', 'state.outdated',
       'state.ready', 'state.partial', 'state.missing', 'state.none', 'state.checking', 'state.unknown',
       'state.off', 'verdict.ready', 'verdict.partial', 'verdict.none', 'lead.ready', 'lead.partial',
-      'lead.none', 'forecast.live', 'forecast.saved', 'forecast.outdated', 'forecast.none', 'age.now',
-      'age.min', 'age.h', 'map.sub', 'map.none', 'map.off', 'data.sub', 'data.none', 'checked', 'recheck'];
+      'lead.none', 'forecast.live', 'forecast.saved', 'forecast.outdated', 'forecast.none', 'forecast.count',
+      'age.now', 'age.min', 'age.h', 'map.sub', 'map.none', 'map.off', 'data.sub', 'data.none', 'checked', 'recheck'];
     for (const k of offlineKeys) {
       const key = 'designer.offline.' + k;
       const re = new RegExp("'" + key.replace(/\./g, '\\.') + "': \\{ en: '[^']+', es: '[^']+' \\}");
@@ -12671,15 +12683,11 @@ async function runTests() {
     const card = sb.canvas.querySelector('#td-canvas-offline');
     const fcChip = sb.canvas.querySelector('[data-bind="td-off-forecast-state"]');
     const mapChip = sb.canvas.querySelector('[data-bind="td-off-map-state"]');
-    const dataChip = sb.canvas.querySelector('[data-bind="td-off-data-state"]');
-    const dataSub = sb.canvas.querySelector('[data-bind="td-off-data-sub"]');
     const verdictChip = sb.canvas.querySelector('[data-bind="td-off-verdict"]');
     const lead = sb.canvas.querySelector('[data-bind="td-off-lead"]');
     t.assert(!!card, 'the mounted canvas exposes #td-canvas-offline');
     t.assert(fcChip.getAttribute('data-state') === 'outdated' && fcChip.textContent === 'Outdated',
       'a 6h-old device copy reads OUTDATED, not "just now" (got ' + fcChip.textContent + ')');
-    t.assert(dataChip.textContent === 'Saved' && /2 routes/.test(dataSub.textContent),
-      'trip data row counts the local-first rows (got ' + dataSub.textContent + ')');
     t.assert(verdictChip.getAttribute('data-level') === 'partial',
       'verdict is partial while the forecast is outdated');
     t.assert(/except:/.test(lead.textContent) && /Outdated/.test(lead.textContent),
@@ -13782,14 +13790,14 @@ async function runTests() {
     // ── Static: markup + wiring ──────────────────────────────────────
     // User request: "integrate it with #td-route-bar". The lifecycle actions
     // are the bar's second half now, so the section reads as ONE row of route
-    // controls above the chain instead of two rows with the pills form between
+    // controls below the chain instead of two rows with the pills form between
     // them. Living OUTSIDE the chain is safe for a loaded route: the chain is
     // hidden then, and an applied route yields neither action (canCalculate
     // needs no route, canSave needs one with no id).
     t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-actions"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-save"/.test(mjsSrc),
       'the route-action strip sits INSIDE the route bar (after the trigger + the applied chip), with Calculate then Save');
-    t.assert(/id="td-route-actions"[\s\S]*?id="td-route-chain"/.test(mjsSrc),
-      '...and BEFORE the chain, so it is no longer a second row inside it');
+    t.assert(/id="td-route-chain"[\s\S]*?id="td-route-actions"/.test(mjsSrc),
+      '...and AFTER the chain, so the bar sits below the pills form');
     t.assert(/\.td-route-bar\s*\{[^}]*flex-wrap:\s*wrap/.test(htmlSrc)
       && /\.td-route-actions\s*\{[^}]*flex:\s*0 0 auto/.test(htmlSrc),
       'CSS: the bar is a wrapping row and the actions keep their natural size inside it');
