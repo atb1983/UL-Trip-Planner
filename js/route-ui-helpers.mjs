@@ -867,8 +867,13 @@ function _num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
  *                  unchanged — adding the endpoints here would make the AT
  *                  insert a geocoded origin looking like an intermediate stop)
  */
-function _tripChain(d) {
+function _tripChain(d, opts) {
   d = d || {};
+  // The stored-home fallback is a GUESS the app makes for a coordinate-less
+  // origin. It is right for synthesizing a route and wrong for deciding
+  // whether a saved route still describes the trip (an inferred point must
+  // never be what drops the trip's route), so the caller can turn it off.
+  var homeFallback = !(opts && opts.homeFallback === false);
   var waypoints = [];
   var points = [];
   var pendingNames = [];
@@ -877,7 +882,7 @@ function _tripChain(d) {
   if ((originLat == null || originLon == null) && originObj) {
     originLat = _num(originObj.lat); originLon = _num(originObj.lon);
   }
-  if (originLat == null || originLon == null) {
+  if (homeFallback && (originLat == null || originLon == null)) {
     try {
       var raw = (typeof window !== 'undefined' && window.localStorage)
         ? window.localStorage.getItem('user_location_coords') : null;
@@ -942,6 +947,111 @@ function _synthesizeItinerary(d, result) {
 }
 
 /**
+ * How far apart two ends may be and still be "the same place".
+ *
+ * Deliberately coarse (~5 km at these latitudes). This is NOT a distance
+ * check — it answers "is this even the same spot?", so a geocode that lands a
+ * few hundred metres off (an imported or server-synced trip, whose chain and
+ * route were resolved separately) still reads as a match. Only a route whose
+ * ends are kilometres from the trip's own points — i.e. a different trip's
+ * route — is treated as residue.
+ */
+var CHAIN_MATCH_TOLERANCE_DEG = 0.05;
+
+/** A placed point, or null when the value carries no usable coordinates. */
+function _placedPoint(p) {
+  var lat = _num(p && p.lat), lon = _num(p && p.lon);
+  return (lat != null && lon != null) ? { lat: lat, lon: lon } : null;
+}
+
+/**
+ * The ENDS of a saved route: its first/last placed waypoint, else the first
+ * and last vertices of the geometry it carries.
+ *
+ * `{ first: null, last: null }` means "cannot be compared" — never "equal".
+ */
+function _routeEnds(route) {
+  var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+  var placed = [];
+  for (var i = 0; i < wps.length; i++) {
+    var p = _placedPoint(wps[i]);
+    if (p) placed.push(p);
+  }
+  if (placed.length >= 2) return { first: placed[0], last: placed[placed.length - 1] };
+  var coords = route && route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  var geo = [];
+  if (Array.isArray(coords)) {
+    for (var c = 0; c < coords.length; c++) {
+      var v = coords[c];
+      if (!Array.isArray(v)) continue;
+      var g = _placedPoint({ lat: v[1], lon: v[0] });
+      if (g) geo.push(g);
+    }
+  }
+  if (geo.length >= 2 && !placed.length) return { first: geo[0], last: geo[geo.length - 1] };
+  // One placed waypoint beside a geometry would have to be guessed onto an end
+  // — answer "incomparable" instead.
+  return { first: null, last: null };
+}
+
+/** True / false when both ends are known, null when either is not. */
+function _sameEnd(a, b) {
+  if (!a || !b) return null;
+  return Math.abs(a.lat - b.lat) <= CHAIN_MATCH_TOLERANCE_DEG
+    && Math.abs(a.lon - b.lon) <= CHAIN_MATCH_TOLERANCE_DEG;
+}
+
+/**
+ * Does this saved route still DESCRIBE the trip's own placed points?
+ *
+ * The association (`draft.routeId`) is how a trip remembers the route the user
+ * loaded — and it deliberately survives a reopen so a re-save keeps it. That
+ * makes it a STANDING CLAIM about where the trip goes, and it outranks the
+ * trip's own chain everywhere (rule 4). When the claim goes stale — the user
+ * edits the trip, removes the end point, or starts another trip on the same
+ * draft — the chain and the route describe different places, and the route
+ * quietly wins: the Active Trip drew "Waypoint 1 → Waypoint 2" (a drawn route
+ * in the library) over a trip whose WHERE pair read malagon → madrid, with no
+ * route visible anywhere to explain it (user report), because the designer's
+ * own peek reads the APPLIED handle, not this field, and its comment already
+ * records the disagreement (flash.mjs: "that field is only the trip's
+ * ASSOCIATION ... keying the peek on it announced a route over a designer that
+ * had no route loaded").
+ *
+ * So the association is honoured while it still describes the trip, and is
+ * otherwise residue: the trip's own chain is the trip's route. Fail-soft in
+ * both directions — nothing placed, or a route with no comparable ends, keeps
+ * the association (it is still the best answer available).
+ *
+ * The same reasoning already governs a CALCULATED route ("a derived route
+ * never outlives its chain"); this is that rule's other half, and it lives in
+ * the shared resolver so every surface — hero, map, Trip Route card, elevation
+ * profile, exporters — answers it the same way.
+ */
+function _savedRouteDescribesChain(saved, draft) {
+  var d = draft || {};
+  var chain = _tripChain(d, { homeFallback: false }).waypoints;
+  if (!chain.length) return true;
+  var ends = _routeEnds(saved);
+  if (!ends.first || !ends.last) return true;
+  // Alignment: the chain's first entry is the trip's START only while the
+  // start is PLACED. An unplaced start would shift every comparison one point
+  // over (the destination would be read as the route's first end), so an
+  // unaligned chain is left alone rather than judged wrongly.
+  var originPlaced = !!(_placedPoint({ lat: d.originLat, lon: d.originLon })
+    || _placedPoint(d.originObj));
+  if (!originPlaced) return true;
+  var firstOk = _sameEnd(_placedPoint(chain[0]), ends.first);
+  if (firstOk === false) return false;
+  if (chain.length > 1) {
+    var lastOk = _sameEnd(_placedPoint(chain[chain.length - 1]), ends.last);
+    if (lastOk === false) return false;
+  }
+  return true;
+}
+
+/**
  * Resolve the active trip's route. See the option matrix above. Never
  * fabricates geometry: an unknown route comes back empty (`source:'none'`).
  */
@@ -997,10 +1107,14 @@ export function resolveActiveRoute(draft, opts) {
     return result;
   }
 
-  // 4) Associated saved route wins — it carries full waypoint coordinates.
+  // 4) Associated saved route wins — it carries full waypoint coordinates —
+  //    WHILE IT STILL DESCRIBES THE TRIP's own placed points
+  //    (_savedRouteDescribesChain). A stale association is what put a library
+  //    route on a trip that was no longer on it; see that function for the
+  //    contract, the tolerance and the reported symptom.
   if (d.routeId) {
     var saved = findSavedRoute(d.routeId);
-    if (saved) {
+    if (saved && _savedRouteDescribesChain(saved, d)) {
       result.routeId = saved.id;
       result.routeName = saved.name || '';
       // A saved route remembers how it was routed; legacy/imported routes
