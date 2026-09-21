@@ -1,6 +1,7 @@
 /**
- * .freebuff/trip-route-reconcile.cjs — measures the ONE-TIME route-association
- * reconcile against the SERVED app (headless Chromium + e2e/harness.mjs).
+ * .freebuff/trip-route-reconcile.cjs — measures the ONE-TIME route reconcile
+ * (BOTH halves: the library ASSOCIATION and the inline CALCULATED record)
+ * against the SERVED app (headless Chromium + e2e/harness.mjs).
  *
  * The unit tests pin the rule and the writes; this pins the thing the user
  * reported: a stored trip that names a library route it is no longer on comes
@@ -31,6 +32,7 @@ const PORT = 4975;
 const DRAFT_KEY = 'td_shell_designer_draft';
 const DRAFT_ROUTE_KEY = 'sr-1789642833922';
 const MARKER = 'td_route_assoc_reconcile_v1';
+const INLINE_MARKER = 'td_route_inline_reconcile_v1';
 const ROUTES_KEY = 'td_saved_routes';
 
 // Madrid → Toledo is where the TRIP goes. The library route below (Valencia →
@@ -45,6 +47,26 @@ const RESIDUE = {
     { name: 'Waypoint 2', lat: 41.6488, lon: -0.8891 }
   ]
 };
+// The INLINE residue: the Calculate action's own shape (`inline: true`, a real
+// ORS routeFeature, name + stats) for places the trip is no longer on.
+const INLINE_RESIDUE = {
+  id: null,
+  inline: true,
+  name: 'Old Calculated Ridge',
+  activity: 'hiking',
+  distance: 14.2,
+  ascent: 300,
+  routeFeature: {
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: [[-5.0, 38.0, 600], [-5.1, 38.1, 900]] },
+    properties: { way_points: [0, 1] }
+  },
+  gpx: '<gpx/>',
+  waypoints: [
+    { name: 'Old Start', lat: 38.0, lon: -5.0 },
+    { name: 'Old End', lat: 38.1, lon: -5.1 }
+  ]
+};
 const DRAFT = {
   tripName: 'Sunday Walk',
   activity: 'hiking',
@@ -56,6 +78,19 @@ const DRAFT = {
   destinationName: 'Toledo',
   routeId: RESIDUE.id,
   routeName: RESIDUE.name
+};
+// The same trip with ONLY the inline calculated record (no library association):
+// the ordinary manual-trip shape, where Calculate is the only route there is.
+const INLINE_DRAFT = {
+  tripName: 'Sunday Walk',
+  activity: 'hiking',
+  startDate: '2026-09-21T08:00:00.000Z',
+  origin: 'Madrid',
+  originLat: 40.4168, originLon: -3.7038,
+  originObj: { lat: 40.4168, lon: -3.7038 },
+  destinationLat: 39.8628, destinationLon: -4.0273,
+  destinationName: 'Toledo',
+  route: INLINE_RESIDUE
 };
 
 async function launchAny() {
@@ -84,15 +119,18 @@ function startHarness() {
   });
 }
 
-/** Read the stored draft + marker + what the resolver answers for it. */
+/** Read the stored draft + markers + what the resolver answers for it. */
 const READ_STATE = () => {
   let draft = null;
   let marker = null;
+  let inlineMarker = null;
   try { draft = JSON.parse(localStorage.getItem('td_shell_designer_draft') || 'null'); } catch (_) {}
   try { marker = localStorage.getItem('td_route_assoc_reconcile_v1'); } catch (_) {}
+  try { inlineMarker = localStorage.getItem('td_route_inline_reconcile_v1'); } catch (_) {}
   let checkins = [];
   try { checkins = JSON.parse(localStorage.getItem('td_wp_checkins') || '[]'); } catch (_) {}
-  const out = { draft: draft, marker: marker, resolved: null, checkins: checkins.map((e) => e && e.routeKey) };
+  const out = { draft: draft, marker: marker, inlineMarker: inlineMarker,
+    hasInlineRoute: !!(draft && draft.route), resolved: null, checkins: checkins.map((e) => e && e.routeKey) };
   try {
     if (window.RouteUiHelpers && typeof window.RouteUiHelpers.resolveActiveRoute === 'function') {
       const r = window.RouteUiHelpers.resolveActiveRoute(draft, { synthesize: true });
@@ -210,6 +248,74 @@ const READ_STATE = () => {
     check(readPath.source === 'itinerary' && readPath.routeId === null,
       'a draft that still carries the residue (e.g. written after the pass) is not DRAWN as that route (source '
       + JSON.stringify(readPath.source) + ')');
+
+    // ── The INLINE half (`draft.route`) ───────────────────────────────
+    // Seeded with the ASSOCIATION marker already burned, which is the real
+    // situation on every device that ever ran the first pass: the association
+    // half must stay quiet while this one does its work. A shared marker would
+    // have made the inline cleanup skip exactly this draft.
+    saveCalls.length = 0;
+    await page.evaluate((seed) => {
+      localStorage.setItem(seed.draftKey, JSON.stringify(seed.draft));
+      localStorage.setItem(seed.assocMarker, '1');
+      localStorage.removeItem(seed.inlineMarker);
+    }, { draftKey: DRAFT_KEY, draft: INLINE_DRAFT, assocMarker: MARKER, inlineMarker: INLINE_MARKER });
+    log('  [seed] stored draft carries a calculated record for ' + INLINE_RESIDUE.name
+      + ' (38.0,-5.0 → 38.1,-5.1) over a trip whose own chain is Madrid → Toledo');
+
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => !!(window.CONFIG && window.RouteUiHelpers), null, { timeout: 45000 }).catch(() => {});
+    await page.waitForTimeout(2500);
+    const inl = await page.evaluate(READ_STATE);
+
+    check(inl.hasInlineRoute === false,
+      'the inline calculated record is dropped from the stored draft (hasInlineRoute '
+      + inl.hasInlineRoute + ')');
+    check(inl.draft && inl.draft.routeId === undefined && inl.draft.route === undefined,
+      'and neither of the two route fields is left behind ('
+      + JSON.stringify({ routeId: inl.draft && inl.draft.routeId, route: inl.draft && inl.draft.route }) + ')');
+    check(inl.draft && inl.draft.destinationName === 'Toledo' && inl.draft.originLat === 40.4168,
+      "the trip's own chain is untouched — it is the truth, not the residue");
+    check(inl.inlineMarker === '1', 'the inline half\'s OWN marker is recorded (' + JSON.stringify(inl.inlineMarker) + ')');
+    check(inl.marker === '1', 'and the association marker was already there, untouched');
+    check(inl.resolved && inl.resolved.source === 'itinerary' && inl.resolved.firstLat === 40.4168,
+      'the resolver follows the trip chain, not the dropped record (source '
+      + JSON.stringify(inl.resolved && inl.resolved.source) + ')');
+    check(saveCalls.length === 1,
+      'the correction is uploaded through the designer\'s own seam (saveTripDraft calls: ' + saveCalls.length + ')');
+    let sentInline = null;
+    try { sentInline = JSON.parse(saveCalls[0] || '{}').args[1]; } catch (_) {}
+    check(sentInline && !sentInline.routeId && !sentInline.route,
+      'and what travels is the CLEANED draft (a second device cannot re-hydrate the residue)');
+
+    // ── BOOT 4: the inline pass is one-time too ───────────────────────
+    const writesAfterInline = saveCalls.length;
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => !!(window.CONFIG && window.RouteUiHelpers), null, { timeout: 45000 }).catch(() => {});
+    await page.waitForTimeout(2500);
+    const inl2 = await page.evaluate(READ_STATE);
+    check(inl2.inlineMarker === '1' && inl2.hasInlineRoute === false,
+      'a later boot leaves it cleaned and marked');
+    check(saveCalls.length === writesAfterInline,
+      'and uploads nothing again (one-time per device for this half too)');
+
+    // ── The read path alone, with BOTH markers set ────────────────────
+    // The half the sweep can never cover: a draft hydrated from the server on
+    // another device, after this one was already marked done.
+    await page.evaluate((seed) => {
+      localStorage.setItem(seed.draftKey, JSON.stringify(seed.draft));
+      localStorage.setItem(seed.assocMarker, '1');
+      localStorage.setItem(seed.inlineMarker, '1');
+    }, { draftKey: DRAFT_KEY, draft: INLINE_DRAFT, assocMarker: MARKER, inlineMarker: INLINE_MARKER });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => !!(window.CONFIG && window.RouteUiHelpers), null, { timeout: 45000 }).catch(() => {});
+    await page.waitForTimeout(2500);
+    const inl3 = await page.evaluate(READ_STATE);
+    check(inl3.hasInlineRoute === true,
+      'with both markers burned the sweep does NOT act (the record is still stored)');
+    check(inl3.resolved && inl3.resolved.source === 'itinerary' && inl3.resolved.firstLat === 40.4168,
+      'but the READ path still refuses to chart it (source '
+      + JSON.stringify(inl3.resolved && inl3.resolved.source) + ') — the guard is what covers a device the sweep never visits');
   } catch (e) {
     log('  PROBE CRASHED — ' + (e && e.stack || e));
     fail.push('probe crashed');

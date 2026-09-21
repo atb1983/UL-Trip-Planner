@@ -1092,6 +1092,104 @@ export function staleRouteAssociation(draft) {
   };
 }
 
+/** The placed points of a list, coordinate-only, in order. */
+function _placedList(list) {
+  var out = [];
+  if (!Array.isArray(list)) return out;
+  for (var i = 0; i < list.length; i++) {
+    var p = _placedPoint(list[i]);
+    if (p) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * Do two placed point lists describe the same chain — same length, and every
+ * point within the shared tolerance, position by position?
+ *
+ * `null` means "cannot be compared" — either list is too short to be a chain at
+ * all, so there is nothing to disagree about — and every caller treats it as "do
+ * not judge". A DIFFERENT LENGTH is the opposite: a real disagreement (`false`),
+ * because a derived record is a snapshot of the chain and one stop more or less
+ * is a different line. Names are deliberately ignored: renaming a stop is a
+ * label change, not a different place.
+ */
+function _samePlacedChain(a, b) {
+  if (!a || !b || a.length < 2 || b.length < 2) return null;
+  if (a.length !== b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (_sameEnd(a[i], b[i]) !== true) return false;
+  }
+  return true;
+}
+
+/**
+ * Does a stored trip's INLINE route still describe the trip's own points?
+ *
+ * The other half of `staleRouteAssociation`, one field over, and the same
+ * hazard: an inline record is DERIVED from the trip's chain — the Calculate
+ * action writes `draft.route` from `orderedTripPoints(state)` — so any edit that
+ * changes the chain makes it describe places the trip no longer names. The
+ * designer drops it on its own edits (`tdInvalidateInlineRoute`), but a STORED
+ * draft can carry one that was never re-saved after the edit, and
+ * `resolveActiveRoute` rule 2 reads it before the association and before the
+ * itinerary, so it silently WINS: the Active Trip charts a line the trip is not
+ * on, and nothing on screen explains it (user report: "in the active trip I see
+ * this widget showing some elevation profile, but it is not showing the one
+ * related to the active trip" — an inline `Waypoint 1 → Waypoint 2` over a trip
+ * whose WHERE pair read malagon → madrid).
+ *
+ * The comparison is made in the reader that WROTE the record —
+ * `orderedTripPoints`, the same chain the Calculate action routed and stored as
+ * the record's waypoints — so the two sides are the same projection by
+ * construction and this can never drift into comparing a chain against a
+ * different view of it. Length is part of the test on purpose: an inline route
+ * is a snapshot, so a removed or added stop must invalidate it (a calculated
+ * polyline still running through a stop the trip dropped is residue even though
+ * both ends agree).
+ *
+ * Fail-soft in every direction where the comparison cannot be made, because a
+ * dropped route cannot be regenerated without the network:
+ *   · no `draft.route` / no waypoint list           → not stale (nothing to judge)
+ *   · an UNPLACED start                              → not stale. The writer's
+ *     chain is placed-only, so a start the draft cannot place would shift every
+ *     comparison one point over — the same alignment guard
+ *     `_savedRouteDescribesChain` documents, for the same reason.
+ *   · a chain or record with fewer than 2 placed points → not stale (nothing to
+ *     compare; that record draws no line to be wrong)
+ *   · a different number of points                    → STALE (a snapshot of a
+ *     chain with one stop more or less is a different line)
+ *   · comparable and any point DISAGREES              → STALE
+ *
+ * @returns {{stale: boolean, reason: string, name?: string, points?: number}}
+ */
+export function staleInlineRoute(draft) {
+  var d = (draft && typeof draft === 'object') ? draft : null;
+  if (!d) return { stale: false, reason: 'no-draft' };
+  var route = (d.route && typeof d.route === 'object' && !Array.isArray(d.route)) ? d.route : null;
+  if (!route || !Array.isArray(route.waypoints) || !route.waypoints.length) {
+    return { stale: false, reason: 'no-inline-route' };
+  }
+  // A library route is never touched here — it is the trip's chosen route with
+  // its own Remove affordance, and its residue test is the association one.
+  if (route.id) return { stale: false, reason: 'library-route' };
+  // Alignment: the writer's chain starts at the trip's own PLACED start.
+  var originPlaced = !!(_placedPoint({ lat: d.originLat, lon: d.originLon })
+    || _placedPoint(d.originObj));
+  if (!originPlaced) return { stale: false, reason: 'unplaced-start' };
+  var stored = _placedList(route.waypoints);
+  var chain = orderedTripPoints(d);
+  var same = _samePlacedChain(stored, chain);
+  if (same === null) return { stale: false, reason: 'not-comparable' };
+  if (same) return { stale: false, reason: 'matches-chain' };
+  return {
+    stale: true,
+    reason: 'chain-differs',
+    name: route.name || '',
+    points: stored.length
+  };
+}
+
 /**
  * Resolve the active trip's route. See the option matrix above. Never
  * fabricates geometry: an unknown route comes back empty (`source:'none'`).
@@ -1123,7 +1221,17 @@ export function resolveActiveRoute(draft, opts) {
   // the designer calculated for a manual trip (draft.route: waypoints + ORS
   // routeFeature + a literal GPX). Carrying the geometry + GPX here is what
   // makes a calculated route indistinguishable from a loaded one downstream.
+  //
+  // A DERIVED record is read only while it still describes the trip's own
+  // chain (`staleInlineRoute`, the inline half of the same rule as
+  // `_savedRouteDescribesChain`): a stored draft edited past its calculated
+  // route keeps the old geometry in DATA, and this branch is read before the
+  // association and before the itinerary, so an unguarded read made the trip
+  // chart a line it is no longer on. A refused record falls through to the
+  // library association (4) and then the trip's own chain (5) — never to
+  // nothing.
   if (d.route && Array.isArray(d.route.waypoints) && d.route.waypoints.length
+      && !staleInlineRoute(d).stale
       && take(d.route.waypoints, 'inline')) {
     result.routeId = d.routeId || null;
     result.routeName = d.route.name || d.routeName || '';
@@ -1584,6 +1692,7 @@ if (typeof window !== 'undefined') {
     resolveActiveRoute: resolveActiveRoute,
     findSavedRoute: findSavedRoute,
     staleRouteAssociation: staleRouteAssociation,
+    staleInlineRoute: staleInlineRoute,
     readActiveRouteWaypoints: readActiveRouteWaypoints,
     readSavedRoutes: readSavedRoutes,
     buildTripRoute: buildTripRoute,

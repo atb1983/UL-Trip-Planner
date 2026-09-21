@@ -64,13 +64,21 @@ const base = {
   routeId: null,
 };
 
+// The third element pre-decides the ONE-TIME reconcile: `markers: true` seeds
+// both completion markers, so the boot-time sweep stays out of the way and the
+// READ PATH is measured on its own. Without it a scenario cannot tell the two
+// halves apart — the sweep would clean the draft before the AT ever mounts.
 const SCENARIOS = [
   ['S1 manual chain, no routeId, stray in library', Object.assign({}, base)],
   ['S2 manual chain + routeId = the stray route', Object.assign({}, base, { routeId: 'sr-stray-draw' })],
-  ['S3 manual chain + a STALE calculated draft.route', Object.assign({}, base, { route: OLD_CALC })],
+  ['S3 manual chain + a STALE calculated draft.route (sweep runs)', Object.assign({}, base, { route: OLD_CALC })],
   ['S4 no points at all + stray in library',
     Object.assign({}, base, { origin: '', originName: '', originLat: null, originLon: null, destination: '', destinationName: '', destinationLat: null, destinationLon: null })],
-  ['S5 chain + routeId + stale inline route (both)', Object.assign({}, base, { routeId: 'sr-stray-draw', route: OLD_CALC })],
+  ['S5 chain + routeId + stale inline route (both, sweep runs)', Object.assign({}, base, { routeId: 'sr-stray-draw', route: OLD_CALC })],
+  ['S6 S3 with the sweep already marked done (READ PATH alone)',
+    Object.assign({}, base, { route: OLD_CALC }), { markers: true }],
+  ['S7 S5 with the sweep already marked done (READ PATH alone)',
+    Object.assign({}, base, { routeId: 'sr-stray-draw', route: OLD_CALC }), { markers: true }],
 ];
 
 async function launchAny() {
@@ -116,8 +124,22 @@ const READ = () => {
       resolved = r ? { name: r.name, id: r.id, distance: r.distance } : null;
     }
   } catch (e) { resolved = { error: String(e && e.message) }; }
+  // What the sweep left BEHIND in storage (a read alone tells you what the
+  // cards say, not whether the residue is still stored).
+  let stored = null;
+  try {
+    const d = JSON.parse(window.localStorage.getItem('td_shell_designer_draft') || 'null');
+    stored = d ? {
+      hasInlineRoute: !!d.route,
+      hasRouteId: !!d.routeId,
+      inlineName: (d.route && d.route.name) || null,
+      inlineMarker: window.localStorage.getItem('td_route_inline_reconcile_v1'),
+      assocMarker: window.localStorage.getItem('td_route_assoc_reconcile_v1'),
+    } : null;
+  } catch (e) { stored = { error: String(e && e.message) }; }
   return {
     canonical,
+    stored,
     resolver: resolved,
     ep: epCard ? {
       route: txt(epCard, '.ep-route'), miniName: txt(epCard, '.ep-mini-name'),
@@ -151,10 +173,18 @@ const READ = () => {
       }
     });
 
-    for (const [label, draft] of SCENARIOS) {
-      await page.evaluate(({ draft, stray, old }) => {
+    for (const [label, draft, opts] of SCENARIOS) {
+      await page.evaluate(({ draft, stray, old, seedMarkers }) => {
         window.localStorage.setItem('td_saved_routes', JSON.stringify([stray, old]));
         window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+        // Both half markers, or neither: a scenario either measures the sweep
+        // (which then cleans the draft at boot) or the read path (which must
+        // hold the line on its own).
+        const markers = ['td_route_assoc_reconcile_v1', 'td_route_inline_reconcile_v1'];
+        for (const m of markers) {
+          if (seedMarkers) window.localStorage.setItem(m, '1');
+          else window.localStorage.removeItem(m);
+        }
         window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
           weatherConfirmed: true, packedComplete: true, hazardsAcknowledged: true, tripState: 'active',
         }));
@@ -163,7 +193,7 @@ const READ = () => {
         window.localStorage.setItem('plugin_saved-routes', 'true');
         window.localStorage.setItem('user_location_coords', JSON.stringify({ lat: 39.17, lon: -3.93 }));
         window.localStorage.setItem('user_location_name', 'malagon');
-      }, { draft, stray: STRAY, old: OLD_CALC });
+      }, { draft, stray: STRAY, old: OLD_CALC, seedMarkers: !!(opts && opts.markers) });
 
       // A page RELOAD per scenario: the AT view mounts once and later calls
       // re-render what is already mounted, so without this every scenario would
@@ -187,6 +217,7 @@ const READ = () => {
       await page.waitForTimeout(1200);
       const r = await page.evaluate(READ);
       console.log('\n  ' + label);
+      console.log('    stored draft after boot:              ' + JSON.stringify(r.stored));
       console.log('    canonical (globalGetActiveTripRoute): ' + JSON.stringify(r.canonical));
       console.log('    ElevationProfile.resolveRoute(AT):    ' + JSON.stringify(r.resolver));
       console.log('    elevation card:                       ' + JSON.stringify(r.ep));

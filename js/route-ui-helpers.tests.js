@@ -63,7 +63,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -745,6 +745,116 @@ async function runTests() {
     const none = h.resolveActiveRoute({ routeId: '' });
     t.assert(none.routeFeature === null && none.gpx === null,
       'no inline route → null geometry + null GPX');
+  });
+
+  // ────────────────────────────────────────────────────────────────────
+  // The inline record's OWN residue rule (user request 2026-09-21: "extend the
+  // one-time reconcile to a stored trip's inline calculated route, so a draft
+  // whose persisted route no longer matches its own points stops charting it").
+  // Same reasoning as the association's: the record is DERIVED from the trip's
+  // chain, and this branch is read before the association and the itinerary, so
+  // an unguarded read makes the whole trip chart a line it is not on.
+  await tester.group('staleInlineRoute — a derived record dies with its chain', (t) => {
+    const h = loadHelpers().exports;
+    const chain = (o) => Object.assign({
+      activity: 'hike', origin: 'Madrid', originName: 'Madrid',
+      originLat: 40.4168, originLon: -3.7038,
+      destinationName: 'Toledo', destinationLat: 39.8628, destinationLon: -4.0273,
+    }, o || {});
+    const feat = { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3.7, 40.4], [-4.03, 39.86]] } };
+    const record = (wps, extra) => Object.assign({
+      id: null, inline: true, name: 'Old Calculated Ridge',
+      waypoints: wps, routeFeature: feat, gpx: '<gpx/>',
+    }, extra || {});
+
+    const residue = h.staleInlineRoute(chain({
+      route: record([{ lat: 39.4699, lon: -0.3763, name: 'Waypoint 1' }, { lat: 41.6488, lon: -0.8891, name: 'Waypoint 2' }]),
+    }));
+    t.assert(residue.stale === true && residue.reason === 'chain-differs',
+      'a calculated record for other places is residue: ' + JSON.stringify(residue));
+    t.assert(residue.name === 'Old Calculated Ridge',
+      'the verdict names the record it would drop, and report a caller can use');
+
+    t.assert(h.staleInlineRoute(chain({
+      route: record([{ lat: 40.4168, lon: -3.7038, name: 'Madrid' }, { lat: 39.8628, lon: -4.0273, name: 'Toledo' }]),
+    })).reason === 'matches-chain',
+      'a record that still describes the trip is kept (a repair must be able to decline)');
+
+    // A snapshot, not a claim: LENGTH is part of the test, because a calculated
+    // polyline still running through a stop the trip dropped is residue even
+    // though both ends agree.
+    t.assert(h.staleInlineRoute(chain({
+      destinations: [{ name: 'Consuegra', lat: 39.46, lon: -3.6 }],
+      route: record([{ lat: 40.4168, lon: -3.7038 }, { lat: 39.8628, lon: -4.0273 }]),
+    })).stale === true,
+      'a stop added to the trip after the calculation invalidates the record (the line misses it)');
+    t.assert(h.staleInlineRoute(chain({
+      route: record([{ lat: 40.4168, lon: -3.7038 }, { lat: 39.46, lon: -3.6 }, { lat: 39.8628, lon: -4.0273 }]),
+    })).stale === true,
+      'and a stop the trip no longer lists does too (the line still runs through it)');
+
+    // Tolerance: the shared one (~5 km), so a geocode that landed a few hundred
+    // metres off is the same spot, not a different trip's route.
+    t.assert(h.staleInlineRoute(chain({
+      route: record([{ lat: 40.4188, lon: -3.7018 }, { lat: 39.8648, lon: -4.0253 }]),
+    })).stale === false,
+      'a point within a few hundred metres is the SAME place (the record survives a re-geocode)');
+
+    // Names are labels, not places: renaming a stop must not throw away a
+    // routed track that cannot be regenerated offline.
+    t.assert(h.staleInlineRoute(chain({
+      route: record([{ lat: 40.4168, lon: -3.7038, name: 'Home' }, { lat: 39.8628, lon: -4.0273, name: 'Camp' }]),
+    })).stale === false,
+      'renaming a stop is not a different place (coordinates decide, never labels)');
+
+    // Fail-soft in every unjudgeable direction.
+    t.assert(h.staleInlineRoute(chain({})).reason === 'no-inline-route',
+      'no inline record → nothing to judge');
+    t.assert(h.staleInlineRoute(null).reason === 'no-draft', 'a missing draft is never stale');
+    t.assert(h.staleInlineRoute(chain({
+      route: { id: 'sr-1', name: 'Library route', waypoints: [{ lat: 39.4699, lon: -0.3763 }] },
+    })).reason === 'library-route',
+      'a record carrying a library id belongs to the association half, never to this one');
+    t.assert(h.staleInlineRoute({
+      destinationLat: 39.86, destinationLon: -4.02,
+      route: record([{ lat: 39.4699, lon: -0.3763 }, { lat: 41.6488, lon: -0.8891 }]),
+    }).reason === 'unplaced-start',
+      'an UNPLACED start cannot align the chain → the record is kept (the same guard the association documents)');
+    t.assert(h.staleInlineRoute(chain({
+      route: { inline: true, waypoints: [{ lat: 40.4168, lon: -3.7038 }] },
+    })).reason === 'not-comparable',
+      'a record too short to be a chain is left alone');
+    t.assert(h.staleInlineRoute(chain({ route: { inline: true, waypoints: [] } })).reason === 'no-inline-route',
+      'an empty waypoint list is not a record to judge');
+
+    // The read path is guarded by the SAME verdict — otherwise a device that
+    // has not been swept yet still charts the residue line.
+    const residueDraft = chain({
+      route: record([{ lat: 39.4699, lon: -0.3763, name: 'Waypoint 1' }, { lat: 41.6488, lon: -0.8891, name: 'Waypoint 2' }]),
+    });
+    const read = h.resolveActiveRoute(residueDraft, { synthesize: true });
+    t.assert(read.source === 'itinerary' && Math.abs(read.waypoints[0].lat - 40.4168) < 0.001,
+      'the resolver refuses a residue record and answers with the trip\u2019s own chain (source ' + read.source + ')');
+    t.assert(read.routeFeature === null,
+      'and the refused record\u2019s ORS geometry cannot leak through — the trip is not drawn on that line');
+    t.assert(h.resolveActiveRoute(chain({
+      route: record([{ lat: 40.4168, lon: -3.7038, name: 'Madrid' }, { lat: 39.8628, lon: -4.0273, name: 'Toledo' }]),
+    })).source === 'inline',
+      'a matching record still wins the inline branch (a calculated route is never demoted to a straight chain)');
+
+    // Order matters: a refused inline record must FALL THROUGH to the library
+    // association, not shadow it. Getting this wrong would trade one wrong
+    // route for another.
+    const panel = { getRoutes: () => [{
+      id: 'rm', name: 'The real one',
+      waypoints: [{ lat: 40.4168, lon: -3.7038 }, { lat: 39.8628, lon: -4.0273 }],
+    }] };
+    const both = loadHelpers({ SavedRoutesPanel: panel }).exports.resolveActiveRoute(chain({
+      routeId: 'rm',
+      route: record([{ lat: 39.4699, lon: -0.3763 }, { lat: 41.6488, lon: -0.8891 }]),
+    }), { synthesize: true });
+    t.assert(both.source === 'saved' && both.routeName === 'The real one',
+      'a refused inline record falls through to the association that DOES describe the trip (source ' + both.source + ')');
   });
 
   await tester.group('buildTripRoute — every trip owns a route (user requirement 2026-09)', (t) => {
