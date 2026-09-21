@@ -591,6 +591,19 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   if (!fresh) return;
   var textEl = card.querySelector('[data-bind="env-fresh-text"]');
   var badge = card.querySelector('#td-env-stale-badge');
+  // The ↻ control is OFFERED by this render pass, not by the wire pass that
+  // attaches its handler (user report: "I click on refresh and nothing
+  // happens"). Visibility and action now ask ONE predicate
+  // (`tdForecastRefreshAvailable`) — a live source with a resolvable place and a
+  // working RPC bridge — so a control that only listened cannot be on screen,
+  // and a change of source/key/place is reflected on the very next paint (Reset
+  // flips the source to '' and the button goes with it). While the wire pass
+  // owned `hidden` it was decided once, at mount, and never revisited.
+  var refreshBtn = card.querySelector('#td-env-refresh-btn');
+  if (refreshBtn) {
+    refreshBtn.hidden = !(typeof tdForecastRefreshAvailable === 'function'
+      && tdForecastRefreshAvailable(state));
+  }
   if (!state.origin || !state.startDate) {
     // Nothing to preview yet — the bar stays VISIBLE to carry the
     // "Waiting for a start date" guidance (which lives INSIDE this bar), with
@@ -630,21 +643,22 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     : '';
   if (textEl) {
     // The line names WHICH place the forecast describes — but only while
-    // nothing else on the card does. With a location CHOICE the pressed chip
-    // states the place one row below, and repeating it here was the duplicate
-    // (user request: "can we remove duplications here?"): the line becomes the
-    // chip row's caption instead — the same words the group already carries as
-    // its accessible name (designer.env.loc.aria). Without a choice the line
-    // keeps the place, because then it is the ONLY place statement on the card
-    // (a bare "—" beside a temperature reads as a loaded card for no location).
+    // nothing else on the card does. The chip row now shares this very line
+    // (user request: consolidate + "save some height"), so with a location
+    // CHOICE the pressed chip states the place one element away and the line
+    // carries NOTHING: the old caption ("Forecast location") was itself that
+    // place statement's shadow — a label repeating what the chips beside it
+    // already are — and the group still carries the same words as its
+    // accessible name (designer.env.loc.aria). Without a choice there is no
+    // chip, so the line keeps the place: a bare "—" beside a temperature reads
+    // as a loaded card with no location.
     var hasChoice = (typeof tdEnvLocHasChoice === 'function') ? tdEnvLocHasChoice(state) : false;
-    var caption = tdI18nText('designer.env.loc.aria', 'Forecast location');
-    // A status outranks the caption in every mode, and the place rides it only
-    // when no chip states it — as it does today with a single location.
+    // A STATUS outranks the place in every mode ("No forecast yet" is why the
+    // strip is hidden), and it rides the place only when no chip states it.
     if (label) {
       textEl.textContent = hasChoice ? label : (label + ' \u00b7 ' + (loc || '\u2014'));
     } else {
-      textEl.textContent = hasChoice ? caption : (loc || '\u2014');
+      textEl.textContent = hasChoice ? '' : (loc || '\u2014');
     }
   }
 };

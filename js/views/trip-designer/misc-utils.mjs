@@ -256,12 +256,37 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
   // every settle path below, so the Conditions card can tell "a fetch is
   // travelling" apart from "nothing has been fetched yet" (undefined).
   window.__tdForecastFetched = false;
+  // The OUTCOME of this fetch, on the fetch's own bookkeeping — the same rule
+  // the in-flight marker follows: cleared when a fetch starts, written by every
+  // settle path, never a state someone has to remember to clear. The Conditions
+  // card reads it to SAY that a manual Refresh did not land (user report: "I
+  // click on refresh and nothing happens" — a failed fetch used to repaint the
+  // exact sentence that was there before the click, which is indistinguishable
+  // from a dead control). Keyed by the SELECTED location, not by the resolved
+  // payload: the origin geocode below writes coordinates back onto the trip, so
+  // the payload key changes under this fetch while the user's selection does
+  // not — the error must follow the selection the user is looking at.
+  var failureSelKey = (typeof tdEnvSelectedLocKey === 'function')
+    ? tdEnvSelectedLocKey(state) : '';
+  window.__tdForecastError = null;
   // One settle path for every outcome, so the loading state can never outlive
   // the fetch that set it: a FAILED fetch used to skip the repaint entirely,
   // which would have left a newly added loading state on screen for good.
   var settleForecast = function () {
     window.__tdForecastFetched = true;
     if (typeof tdRefreshEnvironmentPreview === 'function') tdRefreshEnvironmentPreview(null, state, envCard);
+  };
+  // Record a fetch that did NOT produce a forecast for the selected place.
+  // `reason` is for diagnostics/console forensics, never for copy: the card
+  // states one sentence whichever way it failed (a network error, a place that
+  // could not be geocoded, a missing RPC bridge).
+  var failForecast = function (reason) {
+    window.__tdForecastError = {
+      reason: reason || 'fetch',
+      selKey: failureSelKey,
+      locKey: locKey,
+      at: Date.now(),
+    };
   };
   // Do NOT clear the previous real payload while the new fetch flies: a
   // failed or pending refresh must not blank the env card — the AT live
@@ -313,6 +338,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
   // the "No forecast" strip with no way to recover).
   if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function' ||
       typeof window.cachedRpc !== 'function') {
+    failForecast('no-bridge');
     settleForecast();
     return;
   }
@@ -347,10 +373,14 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
     : locPayload;
   var _fire = function (args) {
     _rpcArgs = args;
-    if (!args) { settleForecast(); return null; }
+    // No coordinates for a name-only place: nothing was asked, so nothing can
+    // have been answered — the card says the fetch failed rather than silently
+    // re-stating the guidance the user just acted on.
+    if (!args) { failForecast('no-place'); settleForecast(); return null; }
     return window.cachedRpc('getCurrentWeather', args, 'live', false, { forceRefresh: !!forceRefresh })
       .then(function (res) {
       if (res && typeof res === 'object' && !res.error) {
+        window.__tdForecastError = null;
         tdSetRealForecastCells(inspRoot, res);
         // Update source pill to show it's real data.
         var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
@@ -400,7 +430,10 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
         settleForecast();
       })
       .catch(function () {
-        // Silent fallback: pseudo-random values already rendered.
+        // Silent fallback: pseudo-random values already rendered — but the
+        // FAILURE is recorded, so a manual Refresh over good data still reports
+        // that this attempt did not land.
+        failForecast('network');
         settleForecast();
       });
   };

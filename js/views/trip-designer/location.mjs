@@ -392,7 +392,23 @@ globalThis.tdResolveForecastPayloadArgs = function tdResolveForecastPayloadArgs(
   if (!name) return null;
   return _tdForwardGeocode(name).then(function (coords) {
     if (!coords) return null;
-    if (state) {
+    // Write the geocoded coords back ONLY for the START POINT, which is the
+    // place this write-back was ever about: the origin's coordinates are the
+    // trip's own home/start fields, so a name-only start point gets them once
+    // and every later fetch + cache key describes the same place.
+    //
+    // The selected FORECAST location is a different question from "which fields
+    // may this seam write", and conflating the two corrupted the trip: a
+    // refresh of a name-only DESTINATION resolved its own name and then parked
+    // those coordinates on `state.originLat/Lon`, moving the user's start point
+    // to the destination (measured in the served app: origin 38.98,-3.93 became
+    // 39.16,-4.68 after one ↻ on a destination selection). A destination has its
+    // own fields, and the seam that PLACES a named WHERE point is
+    // `tdPlaceNamedTripPoints` — not the weather fetch, which must never edit
+    // the trip's chain (a chain edit has its own invalidation contract).
+    var selKey = (state && typeof tdEnvSelectedLocKey === 'function')
+      ? tdEnvSelectedLocKey(state) : 'origin';
+    if (state && (!selKey || selKey === 'origin')) {
       state.originLat = coords.lat;
       state.originLon = coords.lon;
       if (coords.name && !state.originName) state.originName = coords.name;

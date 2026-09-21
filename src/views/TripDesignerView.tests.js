@@ -5811,15 +5811,18 @@ async function runTests() {
       'reset: empty visible "Waiting for a start date"');
     t.assert(locRow && locRow.hidden === false,
       'reset: freshness bar stays visible to carry the guidance (hidden=' + (locRow && locRow.hidden) + ')');
-    // Structural (mock has no parentNode): #td-env-empty sits between the
-    // bar opener and its chips row, i.e. nested INSIDE the freshness bar.
+    // Structural (mock has no parentNode): the bar opens with its ONE status
+    // row — the place text, the chips and the ↻ on the same line — and the
+    // guidance strip sits below that row, i.e. nested INSIDE the bar.
     const tdHtml = sb.canvas._innerHTML;
     const barIdx = tdHtml.indexOf('id="td-env-loc-row"');
     const emptyIdx = tdHtml.indexOf('id="td-env-empty"');
     const chipsIdx = tdHtml.indexOf('id="td-env-loc-chips"');
+    const statusIdx = tdHtml.indexOf('td-env-status-row');
     t.assert(barIdx !== -1 && emptyIdx !== -1 && chipsIdx !== -1
-      && barIdx < emptyIdx && emptyIdx < chipsIdx,
-      'reset: empty-state markup nested inside the freshness bar (bar ' + barIdx + ' < empty ' + emptyIdx + ' < chips ' + chipsIdx + ')');
+      && statusIdx !== -1 && barIdx < statusIdx && statusIdx < chipsIdx && chipsIdx < emptyIdx,
+      'reset: chips share the bar\u2019s status row, guidance strip below it (bar ' + barIdx
+        + ' < status ' + statusIdx + ' < chips ' + chipsIdx + ' < empty ' + emptyIdx + ')');
 
     // (c) User updates start date via the range picker → empty hidden.
     const futureISO = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 3 * 86400000));
@@ -8153,6 +8156,33 @@ async function runTests() {
     t.assert(st.originLat === 40.1 && st.originLon === -3.2,
       'name-only origin: the geocoded coords are written back onto the trip state');
 
+    // (d1b) The write-back belongs to the START POINT and to nothing else.
+    //       Measured in the served app: with a NAME-only DESTINATION selected, a
+    //       ↻ resolved that name and parked its coordinates on originLat/Lon —
+    //       the user's start point moved to the destination (38.98,-3.93 became
+    //       39.16,-4.68). The weather fetch must never edit the trip's chain.
+    st.originLat = 38.9838; st.originLon = -3.9305;
+    st.originName = 'My Location';
+    st.destination = 'Malagón';
+    st.destinationName = 'Malagón';
+    delete st.destinationLat;
+    delete st.destinationLon;
+    st.envForecastLoc = 'destination';
+    sb.sandbox.window.LocationCoordinator = {
+      resolve: function () { return Promise.resolve({ lat: 39.16, lon: -4.68, name: 'Malagón' }); },
+    };
+    const destArgs = await sb.sandbox.tdResolveForecastPayloadArgs(st);
+    t.assert(destArgs && destArgs.lat === 39.16 && destArgs.lon === -4.68,
+      'name-only DESTINATION: the payload is geocoded into coords (got ' + JSON.stringify(destArgs) + ')');
+    t.assert(st.originLat === 38.9838 && st.originLon === -3.9305,
+      'name-only DESTINATION: the trip\u2019s ORIGIN coordinates are untouched (got '
+        + st.originLat + ',' + st.originLon + ')');
+    t.assert(st.destinationLat === undefined || st.destinationLat === null,
+      'name-only DESTINATION: nothing is invented onto the destination either — placement is '
+        + 'tdPlaceNamedTripPoints\u2019 job, not the weather fetch\u2019s (got '
+        + String(st.destinationLat) + ')');
+    st.envForecastLoc = 'origin';
+
     // (d2) With no geocoder at all the answer is null — NO call is made, and
     //      nothing is invented from a name the server would reject.
     delete st.originLat;
@@ -9832,12 +9862,14 @@ async function runTests() {
       const sel = sb.canvas.querySelector('#td-env-loc-chips');
       // The empty strip owns the "No forecast for this location yet" copy
       // (user request: no duplicated "No forecast yet · Yosemite" next to it).
-      // With a location CHOICE the place is stated ONCE — by the pressed chip
-      // one row below — so the status line carries the row's caption instead
-      // of a second copy of the place (user request 2026-09-20).
+      // With a location CHOICE the place is stated ONCE and the chip says it:
+      // the chips now share the status line itself (user request: "consolidate
+      // and remove duplicated text and save some height"), so the line carries
+      // NOTHING in the choice case — the caption it used to hold was another
+      // name for what the chips beside it already are.
       const pressedChip = (sel && sel._children || []).filter(
         (k) => k._attrs && k._attrs['aria-pressed'] === 'true')[0];
-      t.assert(freshText.indexOf('No forecast yet') === -1 && freshText === 'Forecast location'
+      t.assert(freshText.indexOf('No forecast yet') === -1 && freshText === ''
         && !!pressedChip && pressedChip.textContent.indexOf('Yosemite') !== -1,
         'no data for selected loc: no duplicate "No forecast yet" AND no repeated place — the pressed chip names it (got "'
         + freshText + '" / "' + (pressedChip && pressedChip.textContent) + '")');
@@ -9858,9 +9890,9 @@ async function runTests() {
       const empty2 = sb.canvas.querySelector('#td-env-empty');
       const pressed2 = (sel && sel._children || []).filter(
         (k) => k._attrs && k._attrs['aria-pressed'] === 'true')[0];
-      t.assert(fresh2 === 'Forecast location'
+      t.assert(fresh2 === ''
         && !!pressed2 && pressed2.textContent.indexOf('Yosemite') !== -1,
-        'fetched for selected loc: stated ONCE by the pressed chip while the bar carries the row caption, with no cache claim (got "'
+        'fetched for selected loc: stated ONCE by the pressed chip, on the bar\u2019s own line, with no cache claim (got "'
         + fresh2 + '" / "' + (pressed2 && pressed2.textContent) + '")');
       t.assert(temp2 && temp2.textContent === '16–29°C',
         'fetched for selected loc: multi-day banner temp shows the anchored lo–hi range (got ' + (temp2 && temp2.textContent) + ')');
@@ -9926,8 +9958,8 @@ async function runTests() {
     sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() };
     render();
     t.assert(chips().length === 2, 'a destination adds the second chip (got ' + chips().length + ')');
-    t.assert(freshText() === 'Forecast location',
-      'a choice exists: the bar carries the row caption, not a second place (got "' + freshText() + '")');
+    t.assert(freshText() === '',
+      'a choice exists: the bar carries NOTHING — neither the place nor a caption repeating the chips (got "' + freshText() + '")');
     const active = chips().filter((c) => c._attrs && c._attrs['aria-pressed'] === 'true')[0];
     t.assert(!!active && /My Location/.test(active.textContent),
       'the place is stated by the pressed chip instead (got "' + (active && active.textContent) + '")');
@@ -9992,7 +10024,12 @@ async function runTests() {
       'the fetch paints first — its cached prefill is what keeps the swap from flashing the guidance');
     // ONE rule for "is a fetch travelling": the fetch's own bookkeeping, never
     // a state someone has to remember to clear.
-    t.assert(/globalThis\.tdForecastIsLoading = function tdForecastIsLoading\(\) \{\n\s*return typeof window !== 'undefined' && window\.__tdForecastFetched === false;/
+    // (Both `\n`-anchored regexes in this group were a false failure on a CRLF
+    // checkout — they never matched the source on Windows and reported the
+    // contract as broken on every run. They are anchored across the line
+    // ending now; the predicate itself is also asserted behaviourally
+    // (tdForecastIsLoading() === true/false) further down.)
+    t.assert(/globalThis\.tdForecastIsLoading = function tdForecastIsLoading\(\) \{\s*\n\s*return typeof window !== 'undefined' && window\.__tdForecastFetched === false;/
       .test(miscSrc),
       'the loading predicate reads the fetch\u2019s in-flight marker (=== false, never merely falsy)');
     // ...and every settle path funnels through one place that leaves loading.
@@ -10012,7 +10049,10 @@ async function runTests() {
     t.assert(/envEmpty\.classList\.add\('td-env-empty--loading'\)/.test(inspSrc)
       && /envEmpty\.classList\.remove\('td-env-empty--loading'\)/.test(inspSrc),
       'the strip toggles its loading class both ways (a stale class cannot outlive the fetch)');
-    t.assert(/var forecastLoading = noCoverageYet\n\s*&& \(typeof tdForecastIsLoading === 'function'\) && tdForecastIsLoading\(\);/.test(inspSrc),
+    // (The `\n`-anchored form of this assertion never matched a CRLF checkout —
+    // see the same shape just above; the contract it means to pin is the gate
+    // itself, which is read here across line endings.)
+    t.assert(/var forecastLoading = noCoverageYet\s*&& \(typeof tdForecastIsLoading === 'function'\) && tdForecastIsLoading\(\);/.test(inspSrc),
       'the loading state is gated on "no payload for this place" — a cached place never shows it');
     // The prefill reads the SELECTED place, not just home.
     t.assert(/globalThis\.tdPrefillForecastForLocation = function/.test(wxSrc)
@@ -10021,8 +10061,17 @@ async function runTests() {
       'one prefill seam serves every location (the home-only reader is its alias)');
     t.assert(/tdPrefillForecastForLocation\(state\)/.test(miscSrc),
       'the fetch prefills the place it is about to fetch');
-    // i18n: the loading copy exists in both dict surfaces, both locales.
-    for (const k of ['loading.title', 'loading.desc', 'loading.descNoLoc']) {
+    // i18n: the loading / failure copy exists in both dict surfaces, both
+    // locales. The place-naming loading copy is retired WITH its key (no
+    // surface names the place there any more — the chip beside it does), so the
+    // key cannot be reintroduced by "just reusing the string".
+    // (`loading.descNoLoc` STARTS with `loading.desc`, so the lookup is quoted:
+    // a bare indexOf reports the no-loc key as a hit.)
+    t.assert(htmlSrc.indexOf("'designer.env.empty.loading.desc'") === -1
+      && inspSrc.indexOf("'designer.env.empty.loading.desc'") === -1
+      && !/designer\.env\.empty\.loading\.desc\b(?!NoLoc)/.test(miscSrc),
+      'the place-naming loading copy is gone from both dicts and the render');
+    for (const k of ['loading.title', 'loading.descNoLoc', 'error.title', 'error.desc']) {
       const key = 'designer.env.empty.' + k;
       const re = new RegExp("'" + key.replace(/\./g, '\\.') + "': \\{ en: '[^']+', es: '[^']+' \\}");
       t.assert(re.test(htmlSrc), 'i18n key has en+es: ' + key);
@@ -10102,8 +10151,8 @@ async function runTests() {
         + ' loading=' + emptyA.classList.contains('td-env-empty--loading') + ')');
     t.assert(textOf(A.sb, 'env-empty-title') === 'Fetching conditions…',
       'the loading strip states what is happening (got "' + textOf(A.sb, 'env-empty-title') + '")');
-    t.assert(/Yosemite/.test(textOf(A.sb, 'env-empty-desc')) && !/Hit Refresh/.test(textOf(A.sb, 'env-empty-desc')),
-      'and names the place without ever asking for a Refresh (got "' + textOf(A.sb, 'env-empty-desc') + '")');
+    t.assert(!/Yosemite/.test(textOf(A.sb, 'env-empty-desc')) && !/Hit Refresh/.test(textOf(A.sb, 'env-empty-desc')),
+      'and asks for no Refresh, and does not re-name the place the tapped chip states (got "' + textOf(A.sb, 'env-empty-desc') + '")');
     t.assert(A.sb.sandbox.tdForecastIsLoading() === true,
       'the loading state IS the fetch\u2019s in-flight marker (one rule, not a parallel flag)');
 
@@ -10123,7 +10172,11 @@ async function runTests() {
       'the settled fetch booked the place the chip selected (got ' + A.sb.sandbox.window.__tdForecastOrigin + ')');
 
     // (b) A FAILED fetch is the case that used to skip the repaint: it must
-    //     leave the loading state too, and fall back to the honest guidance.
+    //     leave the loading state too, and it must SAY that it failed. The
+    //     strip used to fall back to the guidance sentence that was already on
+    //     screen before the click, which is exactly why a manual ↻ that could
+    //     not land read as "I click on refresh and nothing happens" (user
+    //     report) — a failed attempt and a dead button were the same picture.
     const F = mount(() => Promise.reject(new Error('offline')));
     render(F.sb, F.st);
     chipClickFn(F.sb, 'destination')();
@@ -10134,9 +10187,58 @@ async function runTests() {
     render(F.sb, F.st);
     const emptyF = emptyOf(F.sb);
     t.assert(!emptyF.classList.contains('td-env-empty--loading')
-      && emptyF.hidden === false && /Hit Refresh/.test(textOf(F.sb, 'env-empty-desc')),
-      'and the strip returns to the honest Refresh guidance (loading='
-        + emptyF.classList.contains('td-env-empty--loading') + ' / "' + textOf(F.sb, 'env-empty-desc') + '")');
+      && emptyF.classList.contains('td-env-empty--error')
+      && emptyF.hidden === false,
+      'a failed fetch reports itself instead of re-stating the guidance (loading='
+        + emptyF.classList.contains('td-env-empty--loading') + ' error='
+        + emptyF.classList.contains('td-env-empty--error') + ')');
+    t.assert(textOf(F.sb, 'env-empty-title') === 'Refresh failed'
+      && !/Hit Refresh/.test(textOf(F.sb, 'env-empty-desc'))
+      && !/Yosemite/.test(textOf(F.sb, 'env-empty-desc')),
+      'and the copy names the failure without asking for the Refresh that just failed, or the place the chip already states (got "'
+        + textOf(F.sb, 'env-empty-title') + ' / ' + textOf(F.sb, 'env-empty-desc') + '")');
+    // The failure is scoped to the place it happened for: selecting another one
+    // must not inherit it (and the fetch that follows clears it anyway).
+    t.assert(F.sb.sandbox.window.__tdForecastError
+      && F.sb.sandbox.window.__tdForecastError.selKey === 'destination',
+      'the failure is booked against the SELECTED place, not the resolved payload key (got '
+        + JSON.stringify(F.sb.sandbox.window.__tdForecastError) + ')');
+    F.st.envForecastLoc = 'origin';
+    render(F.sb, F.st);
+    t.assert(emptyOf(F.sb).classList.contains('td-env-empty--error') === false,
+      'changing the forecast location drops the failure the user did not ask this place to have');
+    // …and the report is only shown while the ↻ it points at can be offered:
+    // its copy says "tap Refresh to try again", so on a deck with no RPC bridge
+    // (the one failing path the predicate rejects) the strip must not send the
+    // user to a control that is not on screen.
+    F.st.envForecastLoc = 'destination';
+    F.sb.sandbox.window.__tdForecastError = { reason: 'no-bridge', selKey: 'destination', locKey: 'x', at: Date.now() };
+    const realCachedRpc = F.sb.sandbox.window.cachedRpc;
+    delete F.sb.sandbox.window.cachedRpc;
+    render(F.sb, F.st);
+    t.assert(F.sb.sandbox.tdForecastRefreshAvailable(F.st) === false
+      && emptyOf(F.sb).classList.contains('td-env-empty--error') === false,
+      'no retry possible: the failure strip (and the ↻) stay away — no copy pointing at a missing control');
+    F.sb.sandbox.window.cachedRpc = realCachedRpc;
+    render(F.sb, F.st);
+    t.assert(emptyOf(F.sb).classList.contains('td-env-empty--error') === true,
+      'restoring the bridge brings both the ↻ and its failure report back');
+
+    // (b2) …and a LATER successful fetch for the same place clears it, so the
+    //      report cannot outlive the problem it describes.
+    const R = mount((method, args) => Promise.resolve(
+      method === 'getCurrentWeather' && args && args.lat === DEST.lat
+        ? { temp: 18, wind: 5, location: 'Yosemite' } : {}));
+    render(R.sb, R.st);
+    chipClickFn(R.sb, 'destination')();
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    render(R.sb, R.st);
+    t.assert(emptyOf(R.sb).hidden === true
+      && emptyOf(R.sb).classList.contains('td-env-empty--error') === false
+      && R.sb.sandbox.window.__tdForecastError === null,
+      'a landed fetch clears the failure and hides the strip (error booked='
+        + JSON.stringify(R.sb.sandbox.window.__tdForecastError) + ')');
 
     // (c) The place is ALREADY on the device: the swap paints it in the same
     //     tick, with no strip and no waiting (the flicker half of the report).
@@ -14098,8 +14200,12 @@ async function runTests() {
       'live no-payload: strip visible while no forecast exists (hidden=' + (envEmpty && envEmpty.hidden) + ')');
     t.assert(txt('env-empty-title') === 'No forecast for this location yet',
       'title unchanged (got ' + txt('env-empty-title') + ')');
-    t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('My Location') !== -1,
-      'desc names the picked location (got ' + txt('env-empty-desc') + ')');
+    // The place is NOT named in the strip either (user request: "remove
+    // duplicated text"): the pressed chip / the status line right above it
+    // states it, and "for My Location" under a pressed "🏠 My Location" said
+    // the same thing twice.
+    t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('My Location') === -1,
+      'desc does NOT name the picked location — the chip beside it does (got ' + txt('env-empty-desc') + ')');
     t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('Hit Refresh') !== -1,
       'desc drives straight to Refresh (got ' + txt('env-empty-desc') + ')');
     t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('Pick a location') === -1,
@@ -14111,9 +14217,16 @@ async function runTests() {
     const barIdx = tdHtml.indexOf('id="td-env-loc-row"');
     const emptyIdx = tdHtml.indexOf('id="td-env-empty"');
     const chipsIdx = tdHtml.indexOf('id="td-env-loc-chips"');
+    const refreshIdx = tdHtml.indexOf('id="td-env-refresh-btn"');
+    const statusIdx = tdHtml.indexOf('td-env-status-row');
+    // ONE line (user request: "consolidate … save some height"): the chips live
+    // ON the status row, with the place text before them and the ↻ after, and
+    // only the guidance strip sits below that row.
     t.assert(barIdx !== -1 && emptyIdx !== -1 && chipsIdx !== -1
-      && barIdx < emptyIdx && emptyIdx < chipsIdx,
-      'merged bar: empty-state markup nested inside the freshness bar (bar ' + barIdx + ' < empty ' + emptyIdx + ' < chips ' + chipsIdx + ')');
+      && statusIdx !== -1 && refreshIdx !== -1
+      && barIdx < statusIdx && statusIdx < chipsIdx && chipsIdx < refreshIdx && refreshIdx < emptyIdx,
+      'merged bar: one status row holding the place, the chips and the refresh; strip below (bar '
+        + barIdx + ' < status ' + statusIdx + ' < chips ' + chipsIdx + ' < refresh ' + refreshIdx + ' < empty ' + emptyIdx + ')');
     t.assert(locRow && locRow.hidden === false && locRow.className === 'td-env-loc-row td-env-fresh',
       'merged bar: location bar visible, no cache tint in the no-forecast state (got "' + (locRow && locRow.className) + '")');
     const freshTxt = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
@@ -14719,11 +14832,27 @@ async function runTests() {
     t.assert((chip._clickHandlers.click || []).length === 1,
       'the Stale chip carries exactly one click wiring');
     // The chip stays VISIBLE (it is status copy) but is only actionable while
-    // there is a live forecast to refresh — the SAME liveness rule that hides
-    // the ↻ button, so the two entry points gate identically.
-    t.assert(chip.disabled === !sb.sandbox.tdWeatherLive(),
-      'the chip is actionable exactly while LIVE weather exists (got disabled='
-      + chip.disabled + ' vs tdWeatherLive=' + sb.sandbox.tdWeatherLive() + ')');
+    // the refresh can actually run — the SAME precondition that OFFERS the ↻
+    // button (tdForecastRefreshAvailable), so the two entry points gate
+    // identically and neither can be the only way to reach a fetch that will
+    // return immediately.
+    t.assert(chip.disabled === !sb.sandbox.tdForecastRefreshAvailable(st),
+      'the chip is actionable exactly while a refresh can run (got disabled='
+      + chip.disabled + ' vs available=' + sb.sandbox.tdForecastRefreshAvailable(st) + ')');
+    // The ↻ control's VISIBILITY is not this pass's business any more (it is
+    // decided per paint by tdEnvRenderFreshness) — the wire only listens, and
+    // it must not decide the control's fate once, at mount.
+    t.assert(refreshBtn.hidden === false,
+      'the wire pass leaves the ↻ control\u2019s visibility alone (got hidden=' + refreshBtn.hidden + ')');
+    const flashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
+    const renderSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'renderers.mjs'), 'utf8');
+    t.assert(renderSrc.indexOf('refreshBtn.hidden = !(typeof tdForecastRefreshAvailable') !== -1
+      && renderSrc.indexOf('tdForecastRefreshAvailable(state)') !== -1,
+      'the render pass owns the ↻ control\u2019s visibility through the ONE predicate');
+    t.assert(/btn\.hidden = !tdWeatherLive\(\);/.test(flashSrc) === false,
+      'the retired mount-time visibility rule is gone (one owner, not two)');
+    t.assert(/staleBtn\.disabled = !\(typeof tdForecastRefreshAvailable === 'function'/.test(flashSrc),
+      'the Stale chip asks the same predicate rather than a second liveness rule');
     (chip._clickHandlers.click || []).forEach(function (fn) {
       fn({ stopPropagation: function () {} });
     });
