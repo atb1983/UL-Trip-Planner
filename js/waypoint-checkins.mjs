@@ -174,6 +174,50 @@
     }
   }
 
+  /**
+   * Move every record from ONE route key to another (returns how many moved).
+   *
+   * The bucket a reader asks for is derived from the trip's CURRENT `routeId`
+   * (`RouteUiHelpers.activeRouteKey`), so anything that changes that id silently
+   * moves which records the trip sees. The one automated case is the residue
+   * reconcile (`js/trip-route-reconcile.mjs`), which drops an association a
+   * trip is no longer on and must therefore carry the trip's check-ins with it
+   * instead of orphaning them under the dropped route's key.
+   *
+   * The store is rewritten from its RAW array (not through loadCheckins, which
+   * filters and sorts) so a record this API would reject is preserved rather
+   * than deleted by a migration — only `routeKey` is touched, nothing else.
+   * Writes through saveCheckins, so the write is announced like any other.
+   *
+   * @param {string} fromKey the bucket being vacated
+   * @param {string} toKey the bucket the trip reads now
+   * @param {Storage} [store] storage override (tests); defaults to localStorage
+   * @returns {number} how many records moved (0 = nothing written)
+   */
+  function rekeyCheckins(fromKey, toKey, store) {
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!st || fromKey == null || toKey == null) return 0;
+    if (String(fromKey) === String(toKey)) return 0;
+    var arr = null;
+    try {
+      var raw = st.getItem(STORAGE_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (!Array.isArray(parsed)) return 0;
+      arr = parsed;
+    } catch (_) { return 0; }
+    var moved = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var e = arr[i];
+      if (e && typeof e === 'object' && String(e.routeKey) === String(fromKey)) {
+        e.routeKey = String(toKey);
+        moved++;
+      }
+    }
+    if (!moved) return 0;
+    saveCheckins(arr, st);
+    return moved;
+  }
+
   var api = {
     STORAGE_KEY: STORAGE_KEY,
     MAX: MAX,
@@ -186,6 +230,7 @@
     waypointId: waypointId,
     currentWaypoint: currentWaypoint,
     isComplete: isComplete,
+    rekeyCheckins: rekeyCheckins,
   };
 
   if (typeof window !== 'undefined') {

@@ -1052,6 +1052,47 @@ function _savedRouteDescribesChain(saved, draft) {
 }
 
 /**
+ * Is a stored trip's library association RESIDUE?
+ *
+ * The read-time half of this rule is `_savedRouteDescribesChain` (consulted by
+ * `resolveActiveRoute`); this is the same judgement exposed for the ONE-TIME
+ * data reconcile (`js/trip-route-reconcile.mjs`), which drops an association
+ * from an already-stored draft so a trip stops carrying it in its DATA and not
+ * only in what it displays.
+ *
+ * "Stale" is a claim that needs EVIDENCE, so this is deliberately not
+ * "the route is missing":
+ *   · no `routeId`                       → not stale (nothing to judge)
+ *   · route not in the library           → not stale. A routeId that points at
+ *     nothing reads correctly already (rule 4 finds no route and the trip's own
+ *     chain answers), and absence is not proof of residue — the library is
+ *     device-local (`td_saved_routes`), so an empty one must never delete a
+ *     valid association.
+ *   · nothing placed / unplaced start / a route with no comparable ends
+ *                                        → not stale (the comparison cannot be
+ *     made; see `_savedRouteDescribesChain` for why an unplaced start shifts
+ *     the comparison one point over)
+ *   · both ends compared and at least one DISAGREES → STALE
+ *
+ * @returns {{stale: boolean, reason: string, routeId?: string,
+ *            routeName?: string, savedRoute?: object}}
+ */
+export function staleRouteAssociation(draft) {
+  var d = (draft && typeof draft === 'object') ? draft : null;
+  if (!d || !d.routeId) return { stale: false, reason: 'no-association' };
+  var saved = findSavedRoute(d.routeId);
+  if (!saved) return { stale: false, reason: 'route-not-found' };
+  if (_savedRouteDescribesChain(saved, d)) return { stale: false, reason: 'describes-chain' };
+  return {
+    stale: true,
+    reason: 'ends-differ',
+    routeId: saved.id,
+    routeName: saved.name || '',
+    savedRoute: saved
+  };
+}
+
+/**
  * Resolve the active trip's route. See the option matrix above. Never
  * fabricates geometry: an unknown route comes back empty (`source:'none'`).
  */
@@ -1542,6 +1583,7 @@ if (typeof window !== 'undefined') {
     projectRouteSvg: projectRouteSvg,
     resolveActiveRoute: resolveActiveRoute,
     findSavedRoute: findSavedRoute,
+    staleRouteAssociation: staleRouteAssociation,
     readActiveRouteWaypoints: readActiveRouteWaypoints,
     readSavedRoutes: readSavedRoutes,
     buildTripRoute: buildTripRoute,

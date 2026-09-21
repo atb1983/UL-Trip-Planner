@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "4283fdbfe3ea1469",
+      "dest": "ea9a038a9fe7177e",
       "inputs": {
         "Utils/Cache.mjs": "6201970c4d365015",
         "fixtures/advice-content.json5": "231cf9caa97caa5f",
@@ -237,7 +237,7 @@
         "src/views/TripDesignerView.html": "c65395ef68f6c087",
         "src/views/active-trip/calculations.mjs": "ca8ac05c3b49b9b6",
         "src/views/active-trip/state.mjs": "effef8a94da70c5e",
-        "src/views/index-shell.html": "7ef41c935a54ea86",
+        "src/views/index-shell.html": "0ff21165860ad350",
         "src/views/savedLocationView.js": "f0dd1f3032438bac",
         "src/widgets/ids.mjs": "cf105077617bcac7",
         "src/widgets/widget-catalogue.mjs": "398679659c40feed",
