@@ -1706,6 +1706,14 @@
      DashboardView calls window.globalMountTripDesignerView which is
      defined in js/views/trip-designer/mount.mjs. */
   import '/js/views/trip-designer/mount.mjs';
+  /* One-time data reconcile for a stored trip's residue route association
+     (js/trip-route-reconcile.mjs): a trip edited past the library route it
+     loaded keeps naming that route in its DRAFT, and the read path can only
+     stop it being DRAWN. Imported here (not called) so the module is
+     evaluated before the bootstrap below; the pass itself runs there, before
+     globalMountShell(), so the first view to read the draft reads a cleaned
+     one. No window bridge — the bootstrap imports the function. */
+  import { reconcileTripRouteAssociation } from '/js/trip-route-reconcile.mjs';
   <?!= include('src/views/DashboardView.mjs'); ?>
     <?!= include('src/views/DashboardCustomizeMenu.mjs'); ?>
     import '/js/widgets/ForecastWidget.mjs';
@@ -1894,7 +1902,18 @@
               window.appDataStore.preloadAppData();
             }
           } catch (_) { /* best-effort — panel falls back to empty state */ }
-          return fontsReady.then(() => window.globalMountShell());
+          return fontsReady.then(() => {
+            // One-time reconcile of a stored trip's residue route association
+            // (js/trip-route-reconcile.mjs — the rule, the marker and the three
+            // writes it reaches). Runs BEFORE the mount on purpose: the Active
+            // Trip and the designer both read the draft during their own mount,
+            // so a trip corrected here is correct on this very boot rather than
+            // the next one. Silent and total by contract — it returns a result
+            // object and never throws, and the local correction happens
+            // synchronously inside the call.
+            try { reconcileTripRouteAssociation(); } catch (_) { /* best-effort repair */ }
+            return window.globalMountShell();
+          });
         };
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', runMount);

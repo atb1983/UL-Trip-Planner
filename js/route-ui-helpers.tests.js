@@ -63,7 +63,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -642,6 +642,22 @@ async function runTests() {
       { id: 'rn', name: 'Nameless ends', waypoints: [{ name: 'A' }, { name: 'B' }] },
     ] } }).exports.resolveActiveRoute(Object.assign(chainAt(38.9, -3.9), { routeId: 'rn' })).source === 'saved',
       'a route with no comparable ends is never judged (fail-soft)');
+
+    // The same verdict, EXPOSED — `staleRouteAssociation` is what the one-time
+    // data reconcile consumes (js/trip-route-reconcile.mjs). It is pinned here
+    // as well as there because a repair that deleted an association on a
+    // missing route would be the worst possible outcome of this rule, and this
+    // is the group that owns the judgement.
+    const assess = (draft) => loadHelpers({ SavedRoutesPanel: matchPanel }).exports.staleRouteAssociation(draft);
+    t.assert(assess(farDraft).stale === true && assess(farDraft).reason === 'ends-differ'
+      && assess(farDraft).routeId === 'rm' && assess(farDraft).routeName === 'The real one',
+      'the residue verdict names the route it would drop, and why');
+    t.assert(assess(matchDraft).stale === false && assess(matchDraft).reason === 'describes-chain',
+      'a matching association is not residue (a repair must be able to decline)');
+    t.assert(assess({}).reason === 'no-association',
+      'no association \u2192 nothing to judge');
+    t.assert(assess(Object.assign(chainAt(38.9, -3.9), { routeId: 'nope' })).reason === 'route-not-found',
+      'a routeId the library does not hold is NOT residue \u2014 absence is not evidence');
 
     // A route carrying only geometry is compared on its first/last vertex, so
     // an imported route without waypoints is still judged (note it can never

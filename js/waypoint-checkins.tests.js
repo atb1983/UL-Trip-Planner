@@ -159,6 +159,55 @@ t('isComplete distinguishes finished from not-started', () => {
   assert.strictEqual(WC.isComplete([], [{ wpId: 'a' }]), false, 'no waypoints → never complete');
 });
 
+t('rekeyCheckins moves ONE bucket and nothing else', () => {
+  // The residue reconcile (js/trip-route-reconcile.mjs) drops a trip's routeId,
+  // which CHANGES the bucket every check-in surface asks for (activeRouteKey).
+  // A record left under the dropped route's key is invisible — the user's own
+  // work reading as gone — so the store's owner has to be able to carry them.
+  const store = fakeStore();
+  store.setItem('td_wp_checkins', JSON.stringify([C1, C2, C3]));
+  const moved = WC.rekeyCheckins('r1', 'default', store);
+  assert.strictEqual(moved, 2, 'both records of the vacated bucket moved');
+  const after = JSON.parse(store.getItem('td_wp_checkins'));
+  assert.deepStrictEqual(after.map((e) => e.routeKey), ['default', 'default', 'r2'],
+    'only the named bucket changed (another trip\u2019s records are untouched)');
+  assert.strictEqual(after[0].wpId, 'wp1');
+  assert.strictEqual(after[0].timestamp, 1000);
+  assert.strictEqual(after[0].lat, 40.0);
+
+  // The moved records are the ones the readers now see for the trip.
+  assert.strictEqual(WC.loadCheckins(store, 'default').length, 2, 'the trip reads them again');
+  assert.strictEqual(WC.loadCheckins(store, 'r1').length, 0, 'and nothing is left behind');
+});
+
+t('rekeyCheckins is a no-op when there is nothing to move', () => {
+  const store = fakeStore();
+  store.setItem('td_wp_checkins', JSON.stringify([C3]));
+  const before = store.getItem('td_wp_checkins');
+  assert.strictEqual(WC.rekeyCheckins('r1', 'default', store), 0, 'no match → 0 moved');
+  assert.strictEqual(store.getItem('td_wp_checkins'), before, 'and the store is not rewritten');
+  assert.strictEqual(WC.rekeyCheckins('r2', 'r2', store), 0, 'same key → nothing to do');
+  assert.strictEqual(WC.rekeyCheckins(null, 'default', store), 0, 'a missing key is a no-op');
+  assert.strictEqual(WC.rekeyCheckins('r2', null, store), 0, 'a missing target is a no-op');
+  assert.strictEqual(WC.rekeyCheckins('r2', 'x', null), 0, 'no store → no-op, never a throw');
+});
+
+t('rekeyCheckins preserves records it would not itself accept', () => {
+  // A migration may only touch `routeKey`: a malformed/legacy entry must not be
+  // silently deleted by a pass whose whole job is to stop losing the user's work.
+  const store = fakeStore();
+  const junk = { wpId: 'old', routeKey: 'r1' }; // no timestamp → rejected by loadCheckins
+  store.setItem('td_wp_checkins', JSON.stringify([C1, junk, 'not-an-object']));
+  assert.strictEqual(WC.rekeyCheckins('r1', 'default', store), 2);
+  const after = JSON.parse(store.getItem('td_wp_checkins'));
+  assert.strictEqual(after.length, 3, 'nothing was dropped from the store');
+  assert.strictEqual(after[1].routeKey, 'default', 'the partial record was carried, not deleted');
+
+  const broken = fakeStore();
+  broken.setItem('td_wp_checkins', '{not json');
+  assert.strictEqual(WC.rekeyCheckins('r1', 'default', broken), 0, 'a malformed store is left alone');
+});
+
 t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(/window\.WaypointCheckins\s*=/.test(SRC));
   assert.ok(!/^\s*import\s+/m.test(SRC), 'no ESM imports');
