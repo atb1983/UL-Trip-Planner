@@ -91,30 +91,98 @@ hand one account's data to the next.
 
 ---
 
-## 4. Still open (deliberate)
+## 4. The endpoint half — same policy shape, different transport
 
-1. **Non-RPC `/api/*` boot endpoints fail loudly offline.** `/api/auth/check`,
-   `/api/auth/csrf`, `/api/auth/preferences`, `/api/auth/api-key-status`,
-   `/api/health`, `/api/user/profile-stats` are read by ~15 call sites with
-   `fetch()` and no offline path. They degrade gracefully (identity comes from
-   the snapshot, preferences from local storage) but they log console errors
-   and make the boot look broken. Closing this needs an ENDPOINT policy table
-   and a shared offline-aware GET helper — a separate change; the RPC table is
-   not the right home for endpoint-shaped reads.
-2. **Writes are fail-closed, not queued, outside the outbox.** Only the
+§2/§3 closed `/api/rpc`. The app's OTHER reads do not travel over it, and they
+had no offline path at all: `/api/auth/check`, `/api/auth/csrf`,
+`/api/auth/preferences`, `/api/auth/api-key-status`, `/api/health` and
+`/api/user/profile-stats` were read with a bare `fetch()` from ~15 call sites.
+They degraded gracefully — identity from the snapshot, preferences from local
+storage — but every attempt still surfaced as a browser-level network error, and
+that noise (plus one `console.error` per failed identity read) is what made an
+offline boot look broken while it was in fact working.
+
+`js/api-endpoint-policy.mjs` is the RPC table's companion: an endpoint is
+declared with one of three offline behaviours, and the shared GET helper
+(`apiGet` in `js/api.service.mjs`) enforces it, so a call site declares nothing
+and decides nothing.
+
+| behaviour | what the helper does offline | declared in the table |
+|---|---|---|
+| `cache` | stores the response on success; serves the last-known copy after a connection failure and announces it on `PluginEventBus('cached-rpc','stale-data')` with the entry's real age | `/api/auth/preferences`, `/api/auth/api-key-status` |
+| `silent` | makes NO request at all and rejects with an `OFFLINE` error tagged `.offline = true`, so the caller's own local fallback answers | `/api/auth/check`, `/api/auth/csrf`, `/api/health`, `/api/user/profile-stats` |
+| `live` | never short-circuited — its failure IS the answer | `/api/health/live` (the OfflineGate reachability probe) |
+
+Why each endpoint got the behaviour it did, because these are judgement calls
+and not a default:
+
+- **Identity is `silent`, never cached.** The offline identity snapshot
+  (`td_identity_snapshot`) is the app's ONE offline identity store; an HTTP copy
+  of `/api/auth/check` would be a second identity cache, refreshed by a
+different code path, which is the drift the snapshot exists to prevent.
+- **Health is `silent`, never cached.** The body is `{db:true|false}`, so serving
+  a stored `{db:true}` offline would paint the connection badge GREEN while the
+  app is offline — the badge's job is to say what is true NOW, and the monitor
+  already owns that. This one matters twice: the footer polls it every 15s.
+- **The CSRF token is `silent`** — offline there is no server to accept the
+  mutation the token would protect, and the server's same-origin Origin/Referer
+  check (AGENTS §3.3) still guards browser requests.
+- **Preferences and the API-key status map are `cache`** and `private: true`:
+  they are the user's own settings and a masked status map (never a credential —
+  `server/api-keys-dto.js`), and being able to read them offline is what stops
+  every saved provider key from reporting "Missing" on a dead connection. Both
+  are also mirrored to localStorage, so a cached copy is a reconciliation
+  source, never the only copy.
+- **`/api/user/profile-stats` is `silent`** because it has no server route: the
+  component falls back to `API.rpc('getUserProfileStats')`, which IS a declared
+  cacheable RPC read, so the data still renders offline through the path that
+  actually holds it.
+
+Fail-closed in every other direction, exactly like the RPC path: an HTTP answer
+always rejects (the network works, the request failed), a timeout is not a
+connection failure, only a connection failure reaches the store, a private
+endpoint is stored/served only under an active per-user scope, and an UNDECLARED
+path is not gated at all — it is attempted and its failure propagates unchanged.
+`apiGet` is GET-only by construction (there is no method argument), so it can
+never be used to make a write look successful offline; the write half of these
+endpoints keeps a bare `fetch` and stays fail-closed.
+
+Measured on the built app (`.freebuff/offline-app-audit.cjs`, network cut, page
+reloaded):
+
+| | before | after |
+|---|---|---|
+| failed requests on an offline boot | `{api: 5}` | `{}` |
+| declared boot reads attempted | 5 (`check` ×3, `health` ×2) | **0** |
+| console errors on that boot | 5, incl. `Failed to fetch user info: TypeError` | **0** |
+| endpoint copies stored by a normal visit | none | `/api/auth/preferences`, `/api/auth/api-key-status` |
+| `/api/auth/preferences` read offline | fails, untagged | served from cache (correct body) + `stale-data` |
+| `/api/auth/check` · `/api/health` read offline | fail, untagged | rejected with the tagged `OFFLINE` error, no request |
+
+One ordering detail worth knowing, because it looks like a bug and is not: the
+FIRST signed-in boot reads `/api/auth/api-key-status` before identity has scoped
+the store, so that read is (correctly) refused a place. A later boot — the state
+an ordinary session reaches — stores it, and the probe therefore measures the
+prep read explicitly rather than assuming boot order.
+
+---
+
+## 5. Still open (deliberate)
+
+1. **Writes are fail-closed, not queued, outside the outbox.** Only the
    surfaces that explicitly `enqueue` to `OfflineOutbox` (today: `trip.save`)
    survive an offline edit. Everything else rejects, which is honest, but the
    user loses the edit.
 3. **The stale banner is per-surface.** `PluginEventBus('cached-rpc',
-   'stale-data')` fires with the entry's real age; not every consumer renders
-   it yet.
+   'stale-data')` fires with the entry's real age (and now names the `endpoint`
+   as well as the `method`); not every consumer renders it yet.
 4. **TTL is not a purge.** The store is TTL-driven on read; a mutation does not
    invalidate an entry. The `invalidation` field on each policy names the
    mutation that *should* purge it — the follow-up is a mutation-aware purge.
 
 ---
 
-## 5. Enforcement
+## 6. Enforcement
 
 - `js/rpc-cache-policy.tests.js` — the table's shape, fail-closed helpers, the
   server-allowlist cross-check, the structural pin that both cache paths import
@@ -122,8 +190,20 @@ hand one account's data to the next.
   `ModalsController.html` reverted).
 - `js/api.service.tests.js` — `API.rpc` cache-through end to end (stored on
   success, served on a connection failure, a write never served, private reads
-  refused while unscoped).
+  refused while unscoped) AND the `apiGet` contract for the non-RPC endpoints:
+  the silent short-circuit (no request at all), a cached copy served with its
+  stale event, HTTP/timeout never masked, an undeclared path ungated, a `live`
+  probe never gated, and the private-scope refusal (verified to fail by
+  disabling the helper's short-circuit — the group's own assertions catch it).
+- `js/api-endpoint-policy.tests.js` — the endpoint table's shape and every
+  exclusion's reason, and the call-site cross-check that walks every
+  `fetch('/api/...')` in the repo: a path must be declared in
+  `ENDPOINT_POLICIES` or excluded in `NOT_OFFLINE_SAFE` with a reason, and a
+  declared path must still have a live call site (so the table cannot drift into
+  a description of endpoints that no longer exist).
 - `js/cached-rpc.tests.js` — the wrapper's own contract on the shared table.
 - `.freebuff/offline-app-audit.cjs` — the real thing: boot straight, module
-  cache straight, `/api/rpc` reads served with the network cut.
+  cache straight, `/api/rpc` reads served with the network cut, and (new) a
+  per-endpoint tally of what an offline boot ATTEMPTS plus the three `apiGet`
+  behaviours read out of the page.
 - `AGENTS.md` §8 records the contract for future changes.

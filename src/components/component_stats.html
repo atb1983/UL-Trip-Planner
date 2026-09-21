@@ -315,11 +315,23 @@
       // Try /api/user/profile-stats first (the current canonical endpoint),
       // then fall through to the legacy window.API.rpc widget for callers
       // that pre-date the REST endpoint.
+      //
+      // Read through the shared offline-aware GET helper. That path is declared
+      // `silent` in js/api-endpoint-policy.mjs — it has no server route, and
+      // getUserProfileStats below is the read that actually holds the data
+      // (declared cacheable in js/rpc-cache-policy.mjs, so it answers offline).
+      // Offline the helper makes NO request and rejects straight into the RPC
+      // fallback, which renders the stats instead of this strip saying "Failed to
+      // load stats." A bare fetch stays as the pre-boot fallback.
       Promise.resolve()
-        .then(function () { return fetch('/api/user/profile-stats'); })
-        .then(function (res) {
-          if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'no-response'));
-          return res.json();
+        .then(function () {
+          if (window.API && typeof window.API.apiGet === 'function') {
+            return window.API.apiGet('/api/user/profile-stats');
+          }
+          return fetch('/api/user/profile-stats').then(function (res) {
+            if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'no-response'));
+            return res.json();
+          });
         })
         .catch(function () {
           // Fallback to API.rpc. Re-throw if it also fails so failRender runs.

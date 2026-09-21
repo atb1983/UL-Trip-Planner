@@ -2024,26 +2024,38 @@ function globalMountFooter(container) {
     const now = Date.now();
     if (!force && now - _netDbCheckedAt < 15000) return;
     _netDbCheckedAt = now;
-    if (typeof fetch !== 'function') { _netDbText = '—'; return; }
+    const api = (typeof window !== 'undefined' && window.API) ? window.API : null;
+    const hasHelper = !!(api && typeof api.apiGet === 'function');
+    if (!hasHelper && typeof fetch !== 'function') { _netDbText = '—'; return; }
     const t0 = Date.now();
+    const paint = function (text) {
+      _netDbText = text;
+      const p = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
+      _paintNetDb(p);
+      if (p) _paintNetSpeed(p, _netSnapshot());
+    };
+    // `/api/health` is declared `silent` in js/api-endpoint-policy.mjs: while
+    // offline NO request is attempted at all. This poll runs every 15s, so an
+    // offline session used to log one network failure per poll against a server
+    // it could not reach — the helper removes the attempts, and the rejection's
+    // `offline` tag is what keeps this painter honest without a console line.
+    // A bare fetch stays as the pre-boot fallback (window.API is published by
+    // api.service.mjs, which evaluates before this shell module block).
+    const read = hasHelper
+      ? function () { return api.apiGet('/api/health', { credentials: 'same-origin' }); }
+      : function () {
+        return fetch('/api/health', { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; });
+      };
     try {
-      fetch('/api/health', { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
-        .then(function (r) {
-          _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
-          return r.ok ? r.json() : null;
-        })
+      read()
         .then(function (body) {
-          _netDbText = (body && body.db === true) ? 'Connected' : 'Unavailable';
-          const p = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
-          _paintNetDb(p);
-          if (p) _paintNetSpeed(p, _netSnapshot());
+          _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
+          paint((body && body.db === true) ? 'Connected' : 'Unavailable');
         })
         .catch(function () {
           _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
-          _netDbText = 'Unavailable';
-          const p = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
-          _paintNetDb(p);
-          if (p) _paintNetSpeed(p, _netSnapshot());
+          paint('Unavailable');
         });
     } catch (_) { /* best-effort */ }
   };

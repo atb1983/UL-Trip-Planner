@@ -43,6 +43,7 @@ const path = require('path');
 // The `file://` prefix is belt-and-suspenders for Windows paths.
 const apiServiceUrl = 'file://' + path.join(__dirname, 'api.service.mjs');
 let rpc;
+let apiGet;
 let API_BASE_URL;
 let resolveApiBaseUrl;
 
@@ -1856,6 +1857,260 @@ async function runTests() {
     }
   });
 
+  // ─────────────────────────────────────────────────────────────────────
+  // ── The non-RPC endpoint reads (js/api-endpoint-policy.mjs) ─────────────
+  // The RPC half above closed `/api/rpc`. The BOOT reads are a different
+  // transport and had no offline path at all: `/api/auth/check`, `csrf`,
+  // `preferences`, `api-key-status`, `health` and `user/profile-stats` were
+  // read with a bare `fetch()`, so an offline boot fired requests that could
+  // not succeed — they degraded gracefully, but every attempt still surfaced
+  // as a browser-level network error, and the ones with no consumer-side
+  // fallback simply failed (measured in .freebuff/offline-app-audit.cjs).
+  //
+  // This group pins `apiGet`: the ONE reader for a declared endpoint, whose
+  // behaviour comes from the policy table rather than the call site. The
+  // contract that matters is the SHORT CIRCUIT — offline it issues NO request
+  // at all (that is what removes the console noise) and rejects with a tagged
+  // OFFLINE error, so the caller's own local fallback answers.
+  await tester.group('API.apiGet — declared endpoint reads degrade silently offline', async (t) => {
+    const savedWindow = globalThis.window;
+
+    const makeFakeWindow = (opts) => {
+      const puts = [];
+      const peeks = [];
+      const events = [];
+      const entries = new Map();
+      (opts && opts.entries ? opts.entries : []).forEach((e) => entries.set(e.m, e));
+      const win = {
+        AppCache: {
+          put: (m, p, d, ttl) => { puts.push({ m, p, d, ttl }); entries.set(m, { m, p, d, ts: Date.now() }); },
+          get: () => null,
+          peek: (m, p) => {
+            peeks.push({ m, p });
+            const hit = entries.get(m);
+            return hit ? { data: hit.d, ts: hit.ts || (Date.now() - 600000), ttl: 21600 } : null;
+          },
+          isUserScoped: () => (opts && opts.scoped === false) ? false : true,
+        },
+        PluginEventBus: { emit: (ns, ev, payload) => events.push({ ns, ev, payload }) },
+      };
+      if (opts && opts.offlineAllowed === false) win.isOfflineSupportAllowed = () => false;
+      const status = { value: (opts && opts.monitor) || 'online' };
+      win.ConnectionMonitor = { getStatus: () => status.value };
+      return { win, puts, peeks, events, setStatus: (s) => { status.value = s; } };
+    };
+    const install = (fake) => { globalThis.window = fake.win; };
+    const cleanup = () => {
+      restoreFetch();
+      if (savedWindow === undefined) delete globalThis.window;
+      else globalThis.window = savedWindow;
+    };
+
+    try {
+      // (a) A declared CACHEABLE read resolves the parsed body exactly as the
+      //     bare `fetch(...).then(r => r.json())` it replaced did, and stores it
+      //     for the next offline session. One line changes at a call site, not
+      //     its whole shape.
+      const a = makeFakeWindow({});
+      install(a);
+      setMockFetch(() => Promise.resolve(okJson({ plugins: { gear: true } })));
+      const aData = await apiGet('/api/auth/preferences');
+      t.assert(!!aData && aData.plugins && aData.plugins.gear === true,
+        'a cacheable endpoint read still resolves with the parsed JSON body');
+      t.assert(a.puts.length === 1 && a.puts[0].m === '/api/auth/preferences',
+        'the successful read is stored under its own target: ' + JSON.stringify(a.puts.map((p) => p.m)));
+      t.assert(a.puts.length === 1 && a.puts[0].ttl === 21600 && JSON.stringify(a.puts[0].p) === '{}',
+        "the stored entry carries the policy's TTL and the empty params key");
+      t.assert(a.peeks.length === 0, 'a SUCCESSFUL call never consults the store (the network wins online)');
+
+      // A query string is part of the STORE key (different query, different
+      // answer) but NOT part of the policy key (same endpoint).
+      const a2 = makeFakeWindow({});
+      install(a2);
+      setMockFetch(() => Promise.resolve(okJson({ ok: true })));
+      await apiGet('/api/auth/preferences?scope=widgets');
+      t.assert(a2.puts.length === 1 && a2.puts[0].m === '/api/auth/preferences?scope=widgets',
+        'the store key keeps the query string: ' + JSON.stringify(a2.puts.map((p) => p.m)));
+
+      // (b) THE SHORT CIRCUIT. Offline, a declared read issues NO request and
+      //     rejects with a tagged OFFLINE error. The tag is the contract the
+      //     call sites branch on to keep their own console quiet.
+      const b = makeFakeWindow({ monitor: 'offline' });
+      install(b);
+      setMockFetch(() => Promise.resolve(okJson({ signedIn: true })));
+      let bErr = null;
+      try { await apiGet('/api/auth/check'); } catch (err) { bErr = err; }
+      t.assert(!!bErr && bErr.code === 'OFFLINE' && bErr.offline === true,
+        'offline, /api/auth/check rejects with a tagged OFFLINE error: ' + (bErr && bErr.code));
+      t.assert(lastFetchCall === null,
+        'and NO request is attempted at all — that is what keeps the boot console clean');
+
+      // Same for the connection probe: serving a cached `{db:true}` would paint
+      // the badge GREEN while offline, so it is silent, not cached.
+      const c = makeFakeWindow({ monitor: 'offline', entries: [{ m: '/api/health', d: { db: true } }] });
+      install(c);
+      setMockFetch(() => Promise.resolve(okJson({ db: true })));
+      let cErr = null;
+      try { await apiGet('/api/health'); } catch (err) { cErr = err; }
+      t.assert(!!cErr && cErr.offline === true && c.peeks.length === 0,
+        'a silent endpoint never serves a stored copy (a green health badge offline is a lie)');
+      t.assert(lastFetchCall === null, 'and /api/health issues no request while offline');
+
+      // (d) A declared CACHEABLE read offline WITH an entry resolves the
+      //     last-known value and announces it, so a surface can label the copy.
+      const d = makeFakeWindow({ monitor: 'offline', entries: [{ m: '/api/auth/api-key-status', d: { status: { openai: { configured: true } } } }] });
+      install(d);
+      setMockFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+      const dData = await apiGet('/api/auth/api-key-status');
+      t.assert(!!dData && dData.status && dData.status.openai && dData.status.openai.configured === true,
+        'a cacheable endpoint offline resolves the last-known copy (keys do not read as Missing)');
+      t.assert(d.events.length === 1 && d.events[0].ns === 'cached-rpc' && d.events[0].ev === 'stale-data'
+        && d.events[0].payload && d.events[0].payload.endpoint === '/api/auth/api-key-status'
+        && typeof d.events[0].payload.ageMs === 'number',
+        'the stale event names the ENDPOINT (not a method) plus the real age: ' + JSON.stringify(d.events));
+      t.assert(lastFetchCall === null,
+        'the cached answer never costs a request — the monitor already reported offline');
+
+      // (e) The other path into the store: the monitor has not flipped yet and
+      //     the fetch itself is the proof. A CACHEABLE read still answers; a
+      //     SILENT one (identity) does not — its fallback is the snapshot, not
+      //     a second identity cache.
+      const e = makeFakeWindow({ entries: [{ m: '/api/auth/preferences', d: { plugins: { old: true } } }] });
+      install(e);
+      setMockFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+      const eData = await apiGet('/api/auth/preferences');
+      t.assert(!!eData && eData.plugins && eData.plugins.old === true,
+        'a fetch-level network failure serves the cached copy before the monitor flips');
+      t.assert(e.events.length === 1 && e.events[0].payload.endpoint === '/api/auth/preferences',
+        'and it announces the stale copy it served');
+
+      const f = makeFakeWindow({ entries: [{ m: '/api/auth/check', d: { signedIn: true } }] });
+      install(f);
+      setMockFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+      let fErr = null;
+      try { await apiGet('/api/auth/check'); } catch (err) { fErr = err; }
+      t.assert(!!fErr && fErr.offline === true && f.peeks.length === 0,
+        'identity stays SILENT on the same failure — the offline snapshot is the one identity store');
+
+      // (g) Fail-closed in every direction that is not "the network is gone".
+      //     An HTTP answer means the network WORKS, so a stored copy must never
+      //     mask it — for either behaviour.
+      const g = makeFakeWindow({ entries: [{ m: '/api/auth/preferences', d: { plugins: { old: true } } }] });
+      install(g);
+      setMockFetch(() => Promise.resolve(errorStatus(500, { error: 'boom' })));
+      let gErr = null;
+      try { await apiGet('/api/auth/preferences'); } catch (err) { gErr = err; }
+      t.assert(!!gErr && /boom/.test(gErr.message) && gErr.status === 500 && g.peeks.length === 0,
+        'a 500 rejects with the server error and never serves stale data');
+
+      const h = makeFakeWindow({ entries: [{ m: '/api/auth/preferences', d: { plugins: {} } }] });
+      install(h);
+      setMockFetch(() => { const e2 = new Error('aborted'); e2.name = 'AbortError'; return Promise.reject(e2); });
+      let hErr = null;
+      try { await apiGet('/api/auth/preferences'); } catch (err) { hErr = err; }
+      t.assert(!!hErr && hErr.code === 'TIMEOUT' && h.peeks.length === 0,
+        'a timeout keeps its TIMEOUT code (a slow server is not an offline read)');
+
+      // (i) The allowlist runs the other way too: an UNDECLARED /api path is
+      //     not gated at all — its failure propagates as-is. Absent means "not
+      //     answerable offline", never "silently swallowed". (The wrapper still
+      //     refuses to reach the network while the monitor reports offline; what
+      //     matters here is that apiGet adds nothing of its own — no sentinel, no
+      //     store read.)
+      const i = makeFakeWindow({ monitor: 'offline' });
+      install(i);
+      setMockFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+      let iErr = null;
+      try { await apiGet('/api/somewhere-new'); } catch (err) { iErr = err; }
+      t.assert(!!iErr && iErr.offline === undefined && iErr.endpoint === undefined,
+        'an UNDECLARED /api path fails closed (its own error, not apiGet\'s sentinel)');
+      t.assert(i.peeks.length === 0, 'and the store is not consulted for it');
+
+      // A non-/api target has no policy and could not be gated — refused.
+      let jErr = null;
+      try { await apiGet('/js/services/Foo.mjs'); } catch (err) { jErr = err; }
+      t.assert(!!jErr && /\/api\//.test(jErr.message),
+        'a non-/api target is refused (the table is the allowlist)');
+
+      // (k) The reachability probe is deliberately NOT gated: applying "offline"
+      //     to it would make the offline gate unable to prove the network is up.
+      //     Two observations, one per path through the helper — the sentinel is
+      //     never produced, and a real connection failure propagates unchanged.
+      const k = makeFakeWindow({ monitor: 'offline', entries: [{ m: '/api/health/live', d: { ok: true } }] });
+      install(k);
+      setMockFetch(() => Promise.resolve(okJson({ ok: true })));
+      let kErr = null;
+      try { await apiGet('/api/health/live'); } catch (err) { kErr = err; }
+      t.assert(!!kErr && kErr.code === 'OFFLINE' && kErr.offline === undefined,
+        'a probe offline fails through the transport, NOT through apiGet\'s offline policy');
+      t.assert(k.peeks.length === 0, 'and a probe never answers from the store (ttl: 0 is an explicit never)');
+
+      const k2 = makeFakeWindow({ entries: [{ m: '/api/health/live', d: { ok: true } }] });
+      install(k2);
+      setMockFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+      let k2Err = null;
+      try { await apiGet('/api/health/live'); } catch (err) { k2Err = err; }
+      t.assert(!!k2Err && k2Err.offline === undefined && k2.peeks.length === 0,
+        'a probe keeps its own failure code (never the OFFLINE sentinel that would swallow it)');
+
+      // (l) A user-PRIVATE endpoint stays uncached until identity scopes the
+      //     store — the same fail-closed rule as the RPC path, so a user switch
+      //     or sign-out can never hand one account's settings to the next.
+      const l = makeFakeWindow({ scoped: false, entries: [{ m: '/api/auth/preferences', d: { plugins: { leaks: true } } }] });
+      install(l);
+      setMockFetch(() => Promise.resolve(okJson({ plugins: { gear: true } })));
+      await apiGet('/api/auth/preferences');
+      t.assert(l.puts.length === 0, 'an unscoped store never holds a private endpoint read');
+      l.setStatus('offline');
+      let lErr = null;
+      try { await apiGet('/api/auth/preferences'); } catch (err) { lErr = err; }
+      t.assert(!!lErr && lErr.offline === true && l.peeks.length === 0,
+        'and a private endpoint is not served from it either (no cross-user leak)');
+
+      // (m) Offline support turned OFF (a mode/preference) disables both halves.
+      const m = makeFakeWindow({ offlineAllowed: false, entries: [{ m: '/api/auth/preferences', d: { plugins: { old: true } } }] });
+      install(m);
+      setMockFetch(() => Promise.resolve(okJson({ plugins: { gear: true } })));
+      await apiGet('/api/auth/preferences');
+      t.assert(m.puts.length === 0, 'offline support disabled → nothing is stored');
+      m.setStatus('offline');
+      let mErr = null;
+      try { await apiGet('/api/auth/preferences'); } catch (err) { mErr = err; }
+      t.assert(!!mErr && mErr.offline === true, 'and nothing is served (the user asked for no offline data)');
+
+      // (n) The RPC transport shares this endpoint helper for its token: an
+      //     offline boot gets no CSRF token instead of a failed request, and
+      //     `csrfHeaders()` degrades to `{}` — browser mutates stay protected by
+      //     the server's same-origin Origin/Referer check (AGENTS §3.3).
+      //
+      //     A FRESH module instance on purpose: `getCsrfToken` memoises its
+      //     promise for the life of the module, and the groups above have
+      //     already settled it (every `rpc()` call reads the token), so reusing
+      //     this import would test the memo rather than the offline read. The
+      //     cache-busting query is what makes this a real test.
+      const n = makeFakeWindow({ monitor: 'offline' });
+      install(n);
+      setMockFetch(() => Promise.resolve(okJson({ token: 't' })));
+      const fresh = await import(apiServiceUrl + '?csrf-offline-check');
+      let nErr = null;
+      try { await fresh.getCsrfToken(); } catch (err) { nErr = err; }
+      t.assert(!!nErr && nErr.code === 'OFFLINE' && nErr.offline === true && nErr.endpoint === '/api/auth/csrf',
+        'offline, the CSRF read rejects with the tagged OFFLINE error (csrfHeaders() turns that into {})');
+      t.assert(lastFetchCall === null,
+        'and it costs no request (the boot no longer logs a network error per load)');
+      // A retry while still offline is refused the same way and still costs
+      // nothing — the memo is cleared on failure on purpose (a token that
+      // arrives after the network returns must be able to replace the miss).
+      lastFetchCall = null;
+      let nErr2 = null;
+      try { await fresh.getCsrfToken(); } catch (err) { nErr2 = err; }
+      t.assert(!!nErr2 && nErr2.offline === true && lastFetchCall === null,
+        'a retried CSRF read offline is refused the same way, with no request');
+    } finally {
+      cleanup();
+    }
+  });
+
   return tester.report();
 }
 
@@ -1872,6 +2127,7 @@ async function runTests() {
   try {
     const mod = await import(apiServiceUrl);
     rpc = mod.rpc;
+    apiGet = mod.apiGet;
     API_BASE_URL = mod.API_BASE_URL;
     resolveApiBaseUrl = mod.resolveApiBaseUrl;
   } catch (err) {

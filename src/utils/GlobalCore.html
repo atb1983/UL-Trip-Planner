@@ -37,6 +37,15 @@
     // server's Origin/Referer validation.
     let __csrfTokenPromise = null;
     function __getCsrfToken() {
+      // ONE token cache: js/api.service.mjs's getCsrfToken(), which also routes
+      // the request through the offline-aware GET helper (js/api-endpoint-policy.mjs
+      // declares /api/auth/csrf `silent`), so an offline load attempts nothing.
+      // The local fetch below stays only for the window before that module has
+      // evaluated — two independent token caches is how one caller ends up
+      // sending a token the server never issued for this session.
+      if (window.API && typeof window.API.getCsrfToken === 'function') {
+        return window.API.getCsrfToken().catch(function () { return null; });
+      }
       if (!__csrfTokenPromise) {
         __csrfTokenPromise = fetch('/api/auth/csrf', { credentials: 'same-origin' })
           .then(function (r) { return r.ok ? r.json() : null; })

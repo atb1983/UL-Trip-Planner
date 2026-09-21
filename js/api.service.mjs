@@ -38,7 +38,12 @@
 // their fetch through it; when no ConnectionMonitor is present the wrapper
 // is an exact passthrough, so Node tests and non-shell consumers are
 // unaffected.
-import offlineAwareFetch, { getMonitorStatus, OFFLINE_CODES } from './offline-aware-fetch.mjs';
+import offlineAwareFetch, { getMonitorStatus, isConnectionFailure, OFFLINE_CODES } from './offline-aware-fetch.mjs';
+
+// The ENDPOINT half of the same policy story (js/api-endpoint-policy.mjs): the
+// non-RPC `/api/*` boot reads. `apiGet` below is the ONE reader for those — see
+// its doc block for the contract.
+import { endpointPolicyFor, isOfflineCacheable, requiresUserScope, ttlForEndpoint, OFFLINE_BEHAVIOURS } from './api-endpoint-policy.mjs';
 
 // The client cache POLICY (js/rpc-cache-policy.mjs) is the ONE registry that
 // declares which RPC methods may be cached and whether they are user-scoped.
@@ -89,15 +94,18 @@ export const API_BASE_URL = resolveApiBaseUrl();
 // non-browser/API clients. The token is fetched once per page load and
 // cached; a failed fetch degrades gracefully (no header) rather than
 // breaking the request.
+//
+// Routed through `apiGet` (js/api-endpoint-policy.mjs) so an OFFLINE boot does
+// not attempt the request at all: offline there is no server to accept the
+// mutation the token would protect, so the honest answer is "no token" and the
+// Origin/Referer check above still guards browser requests (AGENTS §3.3). Before
+// this, the boot's warm-up fired a request that could not succeed and logged a
+// browser-level network error on every offline load.
 let csrfTokenPromise = null;
 
 export function getCsrfToken() {
   if (!csrfTokenPromise) {
-    csrfTokenPromise = fetch('/api/auth/csrf', { credentials: 'same-origin' })
-      .then((response) => {
-        if (!response.ok) throw new Error(`CSRF token fetch failed (HTTP ${response.status})`);
-        return response.json();
-      })
+    csrfTokenPromise = apiGet('/api/auth/csrf')
       .then((data) => (data && data.token) || null)
       .catch((err) => {
         csrfTokenPromise = null;
@@ -232,78 +240,93 @@ function _offlineCacheParams(args) {
 }
 
 /**
- * True when the policy declares this method cacheable AND the store is allowed
- * to hold it right now: user-private data requires an active per-user scope
- * (`AppCache.scopeToUser(email)`, wired when identity resolves), so an
- * un-authenticated or just-signed-out store never holds private rows. Mirrors
- * `cachedRpc`'s rule so the two paths agree.
+ * True when a resolved policy declares an offline copy may be stored AND the
+ * store is allowed to hold it right now: user-private data requires an active
+ * per-user scope (`AppCache.scopeToUser(email)`, wired when identity resolves),
+ * so an un-authenticated or just-signed-out store never holds private rows.
+ *
+ * ONE rule for both transports — the RPC methods (`js/rpc-cache-policy.mjs`) and
+ * the non-RPC endpoints (`js/api-endpoint-policy.mjs`). The two tables answer
+ * "may this be kept?" differently (method vs `offline: 'cache'`), so each
+ * consumer resolves its own policy and they share everything after that.
+ *
+ * @param {object|null} policy a declared policy, or null (fail-closed)
+ * @param {number|null} ttl the declared TTL in seconds; a non-positive value is
+ *   an explicit "never" and refuses
+ * @param {'private'|false} [isPrivate] whether the payload is user-private
  */
-function _offlineCacheAllowed(method) {
-  const policy = policyFor(method);
-  if (!policy || !(policy.ttl > 0)) return false; // fail-closed: undeclared = never
+function _offlineStoreAllowed(policy, ttl, isPrivate) {
+  if (!policy) return false; // fail-closed: undeclared = never
+  if (!(ttl > 0)) return false;
   if (typeof window === 'undefined') return false;
   if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) return false;
   const cache = window.AppCache;
   if (!cache || typeof cache.put !== 'function') return false;
-  if (policy.private === true) {
+  if (isPrivate === true) {
     if (typeof cache.isUserScoped !== 'function' || !cache.isUserScoped()) return false;
   }
   return true;
 }
 
 /** Store a successful declared read for the next offline session. Best-effort. */
-function _offlineCachePut(method, args, data) {
+function _offlineStorePut(policy, ttl, isPrivate, keyName, params, data) {
   try {
-    if (!_offlineCacheAllowed(method)) return;
-    window.AppCache.put(method, _offlineCacheParams(args), data, ttlFor(method));
+    if (!_offlineStoreAllowed(policy, ttl, isPrivate)) return;
+    window.AppCache.put(keyName, params, data, ttl);
   } catch (_) { /* the cache must never break a successful call */ }
-}
-
-/** True when a failure is a CONNECTION failure (never an HTTP/server answer). */
-function _isConnectionFailure(err) {
-  if (!err) return false;
-  if (err.code === OFFLINE_CODES.OFFLINE) return true;
-  // The offline-aware wrapper re-codes an exhausted fetch failure as NETWORK
-  // (with the original TypeError as `cause`); the browser's monitor is what
-  // normally flips, so this is the code the real offline path carries.
-  if (err.code === OFFLINE_CODES.NETWORK) return true;
-  if (err.code === OFFLINE_CODES.TIMEOUT) return false; // the server is reachable, just slow
-  if (err.status) return false; // an HTTP answer came back — the network works
-  if (getMonitorStatus() === 'offline') return true;
-  try {
-    if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) return true;
-  } catch (_) { /* fall through */ }
-  return err.name === 'TypeError'; // fetch's network failure (DNS/refused/CORS)
 }
 
 /**
  * The last-known value for a declared read whose network call failed.
  * `AppCache.peek` ignores the TTL — offline, a stale card beats a blank one —
  * and the stale event carries the entry's real age so a surface can say so.
+ *
+ * `kind` labels the event payload (`method` for an RPC read, `endpoint` for a
+ * non-RPC one) so a listener can tell which transport went stale without
+ * parsing a name; `source` is the same split for the `__cacheLog` component
+ * label.
  */
-function _offlineCacheRead(method, args) {
+function _offlineStoreRead(policy, ttl, isPrivate, keyName, params, kind, source) {
   try {
-    if (!_offlineCacheAllowed(method)) return null;
+    if (!_offlineStoreAllowed(policy, ttl, isPrivate)) return null;
     const cache = window.AppCache;
     if (typeof cache.peek !== 'function') return null;
-    const entry = cache.peek(method, _offlineCacheParams(args));
+    const entry = cache.peek(keyName, params);
     if (entry === null || entry === undefined) return null;
     try {
       if (window.PluginEventBus && typeof window.PluginEventBus.emit === 'function') {
-        window.PluginEventBus.emit('cached-rpc', 'stale-data', {
-          method: method,
+        const payload = {
           ts: entry.ts,
           ttl: entry.ttl,
           ageMs: entry.ts ? (Date.now() - entry.ts) : null,
           offline: true
-        });
+        };
+        if (kind === 'endpoint') payload.endpoint = keyName;
+        else payload.method = keyName;
+        window.PluginEventBus.emit('cached-rpc', 'stale-data', payload);
       }
     } catch (_) { /* best-effort */ }
     if (typeof window.__cacheLog === 'function') {
-      try { window.__cacheLog('STALE', 'API.rpc', method, 'offline fallback'); } catch (_) {}
+      try { window.__cacheLog('STALE', source, keyName, 'offline fallback'); } catch (_) {}
     }
     return entry.data;
   } catch (_) { return null; }
+}
+
+/** The RPC-method wrappers over the shared store above. */
+function _offlineCacheAllowed(method) {
+  const policy = policyFor(method);
+  return _offlineStoreAllowed(policy, ttlFor(method), !!(policy && policy.private === true));
+}
+function _offlineCachePut(method, args, data) {
+  const policy = policyFor(method);
+  _offlineStorePut(policy, ttlFor(method), !!(policy && policy.private === true),
+    method, _offlineCacheParams(args), data);
+}
+function _offlineCacheRead(method, args) {
+  const policy = policyFor(method);
+  return _offlineStoreRead(policy, ttlFor(method), !!(policy && policy.private === true),
+    method, _offlineCacheParams(args), 'method', 'API.rpc');
 }
 
 export async function rpc(method, ...args) {
@@ -364,7 +387,7 @@ export async function rpc(method, ...args) {
     // offline yet — a first failed call is often the proof). Same rule: only a
     // declared read may answer from the store, and only a CONNECTION failure
     // qualifies — an HTTP/server answer above never reaches this branch.
-    if (_isConnectionFailure(err)) {
+    if (isConnectionFailure(err)) {
       const cachedConn = _offlineCacheRead(method, args);
       if (cachedConn !== null) return cachedConn;
     }
@@ -393,6 +416,165 @@ export async function rpc(method, ...args) {
   }
   _offlineCachePut(method, args, data.result);
   return data.result;
+}
+
+// ── The non-RPC GET helper ────────────────────────────────────────────
+//
+// `/api/rpc` reads above degrade through the RPC policy table. The app's OTHER
+// reads — the boot endpoints in `js/api-endpoint-policy.mjs` — used a bare
+// `fetch()`, so an offline boot fired requests that could not succeed: they
+// degraded gracefully (identity from the snapshot, preferences from local
+// storage) but every attempt still surfaced as a browser-level network error,
+// and the checks with no consumer-side fallback simply failed. `apiGet` is the
+// ONE reader for those endpoints, and the behaviour comes from the table, not
+// from the call site (docs/offline-capability-audit-2026-09.md §4).
+
+/**
+ * The cache key for an endpoint read: the request target INCLUDING its query.
+ * `?a=1` and `?a=2` are different answers from the same endpoint, so the policy
+ * is keyed on the pathname (`endpointPolicyFor` strips the query) while the
+ * STORE is keyed on the full target. `params` is always `{}` — the target
+ * already carries the query — which keeps the key stable and readable.
+ */
+function _endpointCacheKey(target) {
+  return String(target || '').trim();
+}
+
+/** The offline fallback error: an expected boot state, not a fault. */
+function _offlineError(target, reason) {
+  const err = new Error('You are offline. ' + target + ' cannot be read.');
+  err.code = OFFLINE_CODES.OFFLINE;
+  // The flag every call site branches on to keep its own log quiet: an offline
+  // boot is normal, and a `console.error` per endpoint is what made the boot
+  // look broken (it is also why one surface's fallback still logs a real fault).
+  err.offline = true;
+  err.endpoint = target;
+  if (reason) err.reason = reason;
+  return err;
+}
+
+/**
+ * GET a declared non-RPC endpoint so it degrades SILENTLY offline.
+ *
+ * Resolves with the parsed JSON body on success — the same value a
+ * `fetch(...).then(r => r.json())` chain produced — so a call site changes one
+ * line, not its whole shape. The offline behaviour is the policy's
+ * (`js/api-endpoint-policy.mjs`), and there are exactly three:
+ *
+ *   · `cache`  — the response is stored on success and the last-known copy is
+ *                served after a connection failure, whether the monitor has
+ *                already flipped or the failed call is itself the proof
+ *                (announced on `PluginEventBus('cached-rpc','stale-data')`).
+ *                With no copy it rejects with the tagged `OFFLINE` error.
+ *   · `silent` — offline, NO request is attempted at all (that short-circuit is
+ *                the whole point: it is what removes the browser console noise)
+ *                and it rejects with the tagged `OFFLINE` error, so the caller's
+ *                own local fallback answers. A caller that wants a log line for
+ *                a REAL fault writes `if (!(err && err.offline)) console.error(...)`.
+ *   · `live`   — a reachability probe; never short-circuited, its failure is
+ *                the answer.
+ *
+ * Fail-closed in every other direction, exactly like the RPC path:
+ *   · an UNDECLARED path, or one declared `live`, is forwarded and its failure
+ *     propagates as-is;
+ *   · an HTTP answer (4xx/5xx) always rejects — the network works, the request
+ *     failed, and that is never an offline condition;
+ *   · only a connection failure (or the monitor already reporting `offline`)
+ *     reaches the store;
+ *   · a private endpoint is stored/served only under an active per-user scope.
+ *
+ * GET-only by construction: there is no method argument, so this helper can
+ * never be used to make a write look like it succeeded offline. Non-GET callers
+ * keep a bare `fetch` and stay fail-closed.
+ *
+ * @param {string} path a `/api/...` target (query allowed; a full URL is accepted)
+ * @param {{headers?:object, credentials?:string, signal?:AbortSignal}} [opts]
+ * @returns {Promise<*>} the parsed JSON body
+ */
+export async function apiGet(path, opts) {
+  const options = opts || {};
+  if (typeof path !== 'string' || path.indexOf('/api/') !== 0) {
+    // The table is the allowlist: a non-/api target has no policy and could not
+    // be gated, so it is refused rather than passed through ungated.
+    throw new Error('API.apiGet: path must be an /api/ target');
+  }
+
+  const policy = endpointPolicyFor(path);
+  const cacheable = isOfflineCacheable(path);
+  const isPrivate = requiresUserScope(path);
+  const ttl = ttlForEndpoint(path);
+  // The offline gate is for DECLARED endpoints only: an undeclared path is
+  // fail-closed (attempted, its failure propagated as-is — the app must keep
+  // seeing a real error it has not been taught to answer), and a `live` probe
+  // is deliberately never short-circuited because its failure is the answer.
+  const gated = !!policy && policy.offline !== OFFLINE_BEHAVIOURS.LIVE;
+
+  const serveOffline = function (reason) {
+    if (cacheable) {
+      const cached = _offlineStoreRead(policy, ttl, isPrivate,
+        _endpointCacheKey(path), {}, 'endpoint', 'API.get');
+      if (cached !== null) return cached;
+    }
+    throw _offlineError(path, reason || (cacheable ? 'no-cached-copy' : 'not-offline-safe'));
+  };
+
+  // Already offline → answer without attempting the request. This is the whole
+  // contract: no request, so no browser-level network error per endpoint per
+  // boot, and the caller's local fallback owns the result.
+  if (gated && getMonitorStatus() === 'offline') return serveOffline('monitor-offline');
+
+  const headers = Object.assign({ Accept: 'application/json' }, options.headers || {});
+  const url = path.indexOf('://') >= 0 ? path : API_BASE_URL.replace(/\/api$/, '') + path;
+  let response;
+  try {
+    response = await offlineAwareFetch(url, {
+      method: 'GET',
+      headers,
+      // Same-origin by default: every endpoint in the table is session-scoped,
+      // and a caller that genuinely needs another credential mode passes it.
+      credentials: options.credentials || 'same-origin',
+      cache: 'no-store',
+      signal: options.signal
+    });
+  } catch (err) {
+    // The monitor may not have flipped yet — a first failed call is often the
+    // proof the network is gone. Same rule as the RPC path: only a CONNECTION
+    // failure qualifies, and only a declared endpoint may answer from the store.
+    if (gated && isConnectionFailure(err)) return serveOffline('connection-failure');
+    throw err;
+  }
+
+  // Deleted-user / expired-session detection fires on ANY 401 — see
+  // _maybeSessionInvalidated. An HTTP answer is never an offline condition, so
+  // this rejects below rather than reaching the store.
+  _maybeSessionInvalidated(response.status, 'AUTHENTICATION_REQUIRED');
+
+  if (!response.ok) {
+    let detail = null;
+    try { detail = await response.json(); } catch (_) { detail = null; }
+    const err = new Error((detail && (detail.error || detail.message))
+      || ('API.apiGet: ' + path + ' failed with HTTP ' + response.status));
+    err.status = response.status;
+    if (detail && detail.code) err.code = detail.code;
+    throw err;
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch (err) {
+    // A non-JSON body (an HTML error page from a proxy, a 502, a redirect to
+    // the login page) is not a value this helper can hand a caller.
+    const wrapped = new Error('API.apiGet: non-JSON response from ' + path);
+    wrapped.status = response.status;
+    wrapped.cause = err;
+    throw wrapped;
+  }
+
+  if (cacheable) {
+    _offlineStorePut(policy, ttl, isPrivate, _endpointCacheKey(path), {}, data);
+  }
+  return data;
 }
 
 /**
@@ -507,6 +689,11 @@ if (typeof window !== 'undefined') {
     ImportAPI,
     rpc,
     apiRequest,
+    // The declared-endpoint GET (js/api-endpoint-policy.mjs). Same published
+    // façade as apiRequest — the boot reads in ModalsController / Dashboard
+    // Controller / ChromeMounts / component_stats are classic scripts and reach
+    // it the same way they reach rpc().
+    apiGet,
     checkHealth,
     getCsrfToken,
     API_BASE_URL

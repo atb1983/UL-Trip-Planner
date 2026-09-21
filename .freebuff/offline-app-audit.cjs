@@ -147,6 +147,29 @@ const BOOT_STATE = () => ({
       return route.continue();
     });
 
+    // The non-RPC boot reads (js/api-endpoint-policy.mjs). The harness has no
+    // database, so they are fulfilled here with the SHAPE the real server
+    // answers — which is what decides whether the offline half has a copy to
+    // serve. `/api/auth/check` is deliberately NOT stubbed: this page boots
+    // signed-out, and that is the boot whose console noise we are measuring.
+    const API_FIXTURES = {
+      '/api/auth/csrf': { token: 'probe-csrf-token' },
+      '/api/auth/preferences': { plugins: { gear: true, offline: true }, units: 'metric' },
+      '/api/auth/api-key-status': { status: { openai: { configured: true, masked: 'sk-…probe', demo: false } } },
+    };
+    const onlineEndpointReads = [];
+    for (const p of Object.keys(API_FIXTURES)) {
+      await page.route('**' + p, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        onlineEndpointReads.push(p);
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(API_FIXTURES[p]),
+        });
+      });
+    }
+
     await page.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'load' });
     await page.waitForFunction(() => !!(window.CONFIG && window.MAP_CONFIG && document.getElementById('shell')),
       null, { timeout: 45000 }).catch(() => {});
@@ -203,6 +226,15 @@ const BOOT_STATE = () => ({
         try { const d = await window.API.rpc(m); tried.push({ m: m, ok: true }); }
         catch (e) { tried.push({ m: m, ok: false, err: (e && e.code) || (e && e.message) }); }
       }
+      // The ENDPOINT read that a SECOND signed-in visit makes. The first boot's
+      // `/api/auth/api-key-status` lands before identity has scoped the store, so
+      // it is (correctly) refused a place; this one happens with the scope live,
+      // which is the state an ordinary boot reaches.
+      const endpointTried = [];
+      try { await window.API.apiGet('/api/auth/api-key-status'); endpointTried.push('api-key-status ok'); }
+      catch (e) { endpointTried.push('api-key-status ' + ((e && e.code) || (e && e.message))); }
+      try { await window.API.apiGet('/api/auth/preferences'); endpointTried.push('preferences ok'); }
+      catch (e) { endpointTried.push('preferences ' + ((e && e.code) || (e && e.message))); }
       let stored = [];
       try {
         // Key shape (`AppCache._buildKey`): `method[::vN]::[scopeHash::]params`.
@@ -214,11 +246,24 @@ const BOOT_STATE = () => ({
         scoped: !!(window.AppCache && window.AppCache.isUserScoped && window.AppCache.isUserScoped()),
         scopedBefore: scopedBefore,
         stored: stored,
+        endpointTried: endpointTried,
       };
     });
     log('  [online] store scoped by the APP itself (no probe help): ' + prep.scopedBefore);
     log('  [online] declared reads attempted: ' + JSON.stringify(prep.tried));
+    log('  [online] endpoint reads after identity scoped the store: ' + JSON.stringify(prep.endpointTried));
     log('  [online] entries now in AppCache: ' + JSON.stringify(prep.stored));
+    // The endpoint half: did a normal visit leave the declared boot reads on the
+    // device? `key.split('::')[0]` is the method/target — an `/api/...` entry is
+    // an endpoint read served by `apiGet`, distinct from the RPC methods.
+    const endpointStored = await page.evaluate(() => {
+      try {
+        const store = JSON.parse(localStorage.getItem('__app_cache') || '{}');
+        return Object.keys(store).map((k) => k.split('::')[0]).filter((k) => k.indexOf('/api/') === 0);
+      } catch (_) { return []; }
+    });
+    log('  [online] non-RPC endpoint reads that answered: ' + JSON.stringify(onlineEndpointReads));
+    log('  [online] endpoint entries in AppCache: ' + JSON.stringify(endpointStored));
     log('  [online] routes answered by the probe fixture: ' + JSON.stringify(onlineStoreReads));
 
     // ── OFFLINE PASS ─────────────────────────────────────────────────────
@@ -254,6 +299,19 @@ const BOOT_STATE = () => ({
       url: off.url, title: off.title, controller: off.controller, outbox: off.outbox,
     }));
     log('  [offline] failed requests by kind: ' + JSON.stringify(byKind));
+    // ── The non-RPC boot reads (this change) ──────────────────────────────
+    // Before, every one of these was ATTEMPTED on an offline boot: the shell
+    // hydrated from local fallbacks anyway, but each attempt logged a
+    // browser-level network error. Declared `silent` endpoints must not appear
+    // here at all; a `cache` one must not either, because the store answers it.
+    const BOOT_READS = ['/api/auth/check', '/api/auth/csrf', '/api/auth/preferences',
+      '/api/auth/api-key-status', '/api/health', '/api/user/profile-stats'];
+    const attemptedBootReads = offlineRequests
+      .filter((r) => BOOT_READS.indexOf((r.url.split('?')[0]).replace(/^https?:\/\/[^/]+/, '')) >= 0)
+      .map((r) => r.url);
+    log('  [offline] declared boot reads ATTEMPTED (want none): ' + JSON.stringify(attemptedBootReads));
+    const bootReadConsole = offlineConsole.filter((m) => BOOT_READS.some((p) => m.indexOf(p) >= 0));
+    log('  [offline] console errors naming a boot read (want none): ' + JSON.stringify(bootReadConsole));
     const uniq = [];
     offlineRequests.forEach((r) => { if (uniq.indexOf(r.url) === -1) uniq.push(r.url); });
     log('  [offline] first 25 distinct failed URLs:');
@@ -275,6 +333,35 @@ const BOOT_STATE = () => ({
       return out;
     });
     log('  [offline] raw fetch (by design network-only): ' + JSON.stringify(apiProbe));
+
+    // ── The shared endpoint helper, called from the page ────────────────
+    // The three behaviours in one block: `cache` answers from the store,
+    // `silent` refuses with a tagged error (no request), and the store is the
+    // only thing that answers — never a fabricated value.
+    const endpointReads = await page.evaluate(async () => {
+      const out = { apiGetPresent: !!(window.API && typeof window.API.apiGet === 'function'), reads: {}, staleEvents: [] };
+      try {
+        if (window.PluginEventBus && window.PluginEventBus.on) {
+          window.PluginEventBus.on('cached-rpc', 'stale-data', (p) => out.staleEvents.push(p && p.endpoint));
+        }
+      } catch (_) {}
+      const tryRead = async (p) => {
+        try {
+          const d = await window.API.apiGet(p);
+          out.reads[p] = { ok: true, from: 'cache', body: JSON.stringify(d).slice(0, 90) };
+        } catch (e) {
+          out.reads[p] = { ok: false, code: e && e.code, offlineTag: !!(e && e.offline) };
+        }
+      };
+      await tryRead('/api/auth/preferences');
+      await tryRead('/api/auth/api-key-status');
+      await tryRead('/api/auth/check');
+      await tryRead('/api/health');
+      return out;
+    });
+    log('  [offline] apiGet present: ' + endpointReads.apiGetPresent);
+    log('  [offline] apiGet reads: ' + JSON.stringify(endpointReads.reads));
+    log('  [offline] apiGet stale events: ' + JSON.stringify(endpointReads.staleEvents));
 
     // ── THE QUESTION THE USER ASKED: does the app's own DATA work offline? ──
     // A declared read is stored on success and served when the network is gone
