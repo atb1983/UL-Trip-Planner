@@ -209,8 +209,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // shared widget chrome sizing so its height matches every other widget
     // (user request: forecast header was visibly smaller than siblings).
     + '[data-widget="Forecast"] .widget{padding:12px 14px}'
-    // Keep the collapsed mini state flush (overrides the compact padding).
-    + '[data-widget="Forecast"] .widget[data-widget-state="mini"]{padding:10px 14px}'
+    // No mini-state padding override: the collapsed box (84px = 12 + 30 + 30 +
+    // 12) is owned by the one rule in src/styles/styles/_widgets.css. This card
+    // used to tighten its own padding to `10px 14px` in mini, which is 2px
+    // more row room than its neighbours had — the offset the user reported.
     // ⋯ trigger right-justify: margin-left:auto pushes the trigger to the
     // far-right edge of the header, past the badge and mode-switcher actions.
     + '[data-widget="Forecast"] .widget .w-h .wam-trigger{margin-left:auto}'

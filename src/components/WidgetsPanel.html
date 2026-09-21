@@ -1940,12 +1940,13 @@
     overflow: visible;
   }
 
-  /* Mini widget content inside the compact modal — keep the designed
-     collapsed look: header row + mini-preview, no forced sizing. */
-  .wg-preview-modal.compact .widget[data-widget-state="mini"] {
-    padding: 12px 14px;
-    min-height: 0;
-  }
+  /* Mini widget content inside the compact modal — the design's collapsed
+     card, inherited whole. It used to restate `padding: 12px 14px` and
+     `min-height: 0` here, which is a second owner of the collapsed box (the
+     one owner is `.widget[data-widget-state="mini"]` in
+     src/styles/styles/_widgets.css: 84px = 12 + 30 header + 28 row + 12), and
+     `min-height: 0` would have cancelled that card's floor while every
+     dashboard card kept it. */
 
   /* ── Expanded (default) mode — full height, no constraints ───── */
   .wg-preview-modal.expanded .wg-preview-modal-body {

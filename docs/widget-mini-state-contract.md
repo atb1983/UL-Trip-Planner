@@ -23,11 +23,58 @@ Trip's step layout.
 | Where | Who reads it |
 |---|---|
 | `data-widget-state` on the **slot** (`[data-widget]`) | `data-widget-state-hidden` chrome, grid-span rules, `.wam-trigger`, per-widget rules written as a bare `[data-widget-state="mini"] …` selector |
-| `data-widget-state` mirrored onto the **`.widget` wrapper** | the global rules that show the preview and squeeze the card: `.widget[data-widget-state="mini"] .widget-mini-preview{display:flex!important}` and the `height:84px` card |
+| `data-widget-state` mirrored onto the **`.widget` wrapper** | the global rules that show the preview and squeeze the card: `.widget[data-widget-state="mini"] .widget-mini-preview{display:flex!important}` and the one 84px card rule (see *One box, one owner* below) |
 
 The registry also stamps `data-widget-state-hidden` on every direct child of the
 wrapper except `.w-h` and `.widget-mini-preview`, which is what hides the body
 for widgets that carry no body-hiding CSS of their own.
+
+## The collapsed card is ONE box (84px), with ONE owner
+
+```
+84px = 1px border + 12px padding + 30px header + 28px row + 12px padding + 1px border
+```
+
+`.widget[data-widget-state="mini"]` in `src/styles/styles/_widgets.css` is the
+only rule that states any of it. **Equal height was never enough**, and the
+measurements say why: all 18 dashboard cards measured 84px except Trip Dialer
+(its own `min-height:175px` on the CARD — a min-height beats a fixed `height`),
+while *inside* the same 84px the header and the preview row traded space, because
+both were content-sized: headers measured **14 / 18 / 23 / 26px** and rows
+**29 … 46px**, and Notes had no preview row at all. Two cards of equal height
+therefore did **not** look equal — the title sat at a different place in every
+card, and a 46px row closed right up against a 14px header.
+
+Each number is the size of the chrome that has to fit in it:
+
+| Band | Size | Why |
+|---|---|---|
+| Card padding | 12px (14px at the sides) | part of the box arithmetic |
+| Header | **30px, fixed** | the tallest header chrome: the 28px ⋯ trigger (a centered flex item) and the 30px `.widget-action-btn` |
+| Preview row | **28px, fixed** | the tallest preview chip any card ships (the 28px location / stat medal) |
+
+**A widget may style its preview CONTENTS; it may not restate a box property on
+the collapsed card, its header band or the preview row.** That is what
+`src/styles/styles.tests.js` rule 8 enforces, by scanning the partials, the
+standalone stylesheets, `src/views/widgets/*.mjs` and the widget gallery for a
+mini-state selector that targets one of those three and declares
+`height`/`min-height`/`padding`/`margin`/`gap`/`flex`/`box-sizing`. Four cards
+used to do exactly that — Forecast (`padding:10px 14px`), SavedRoutes
+(`padding:10px 12px 8px` + row padding), Trip Dialer (a `gap:2px` on the shell)
+and Trip History (inline card padding + a row `margin-bottom:10px`) — which is
+how the same 84px produced four different interiors. A preview whose content is
+taller than the 28px row is clipped rather than allowed to move anything, so
+**the fix for one that does not fit belongs in that widget's own preview
+markup** (Gear Optimizer's 36px savings orb moved to 24px; Celestial Outlook's
+32px medal moved to 24px).
+
+The `.wg-preview-modal.compact` gallery preview deliberately declares nothing:
+it renders the designed collapsed card, whole, by inheritance.
+
+**Verify with:** `node .freebuff/mini-uniform-heights.cjs` — mounts every widget
+the real dashboard declares into one visible host, collapses them through the
+registry and measures each card's height, header, row and preview content in the
+built app. **4/8 before this contract, 8/8 after.**
 
 ## Widget requirements
 
@@ -135,6 +182,15 @@ global wrapper-scoped rule) exists in other AT secondary widgets; the registry
 fix repairs all of them at once.
 
 ## Regression coverage
+
+- `src/styles/styles.tests.js` rule 8 — "the collapsed box has ONE owner":
+  exactly one rule states the 84px card (with `min-height` repeated, because it
+  beats `height`), the header is a fixed 30px band, the preview row owns its
+  28px via `flex: 1 1 auto` + `padding: 0`, and **no other source** restates a
+  box property on the collapsed card / header / row (checked across the
+  partials, `src/styles/*.css`, `src/views/widgets/*.mjs` and
+  `WidgetsPanel.html`; the escaped-quote form a `.mjs` uses included). Verified
+  to fail against the re-introduced Forecast/SavedRoutes shapes.
 
 - `WidgetRegistry.tests.js` — "setWidgetState re-applies onto a wrapper that
   mounted after the collapse": a fresh wrapper gains the mirror + markers, the

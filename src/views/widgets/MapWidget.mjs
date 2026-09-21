@@ -66,22 +66,15 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     + '.dash-map-set-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.widget-mini-preview .dash-map-preview{display:none}'
     + '[data-widget-state="mini"] .dash-map-preview{display:none!important}'
-    // The mini row is a COMPACT one-liner: the collapsed card is a fixed 84px
-    // box (padding 14/12 + overflow:hidden, see Styles.html), so header + row
-    // must fit ~58px of content. Measured with the previous 38px icon + 12px of
-    // row padding the icon bottom landed 1px inside the clip edge — any font
-    // metric difference on a real machine cut it off (user report: "the
-    // location icon appears cut off"). The chip is 28px (smaller than the two
-    // text lines it sits beside, so the TEXT drives the row height) and the row
-    // padding is 2px/0 → ~12px of slack above the clip edge.
-    + '.dash-map-mini{display:flex;align-items:center;gap:8px;padding:2px 2px 0 4px}'
-    // Collapsed (mini) state — the global [data-widget-state=mini] rule
-    // overrides padding to `8px 0 4px` (0 horizontal), so the mini row's
-    // text touched the card edge. Restore a right gutter, keep the chip
-    // vertically centred, and cap the row so it can never push the card's
-    // content past the fixed height.
-    + '.widget[data-widget-state="mini"] .dash-map-mini{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:2px 2px 0 4px;min-height:0}'
-    + '.widget[data-widget-state="mini"] .dash-map-mini-ico{align-self:center;flex-shrink:0}'
+    // The mini row is a COMPACT one-liner. It used to carry its own padding
+    // (`2px 2px 0 4px`) because the collapsed box's old interior was too tight
+    // for the 28px chip — the icon bottom landed inside the clip edge (user
+    // report: "the location icon appears cut off"). The box now states the
+    // room it needs: 84px = 12 + 30 (header) + 30 (row) + 12, so a 28px chip
+    // fits the row with 1px of slack and the row's padding is 0 like every
+    // other card's. Contents only — the box belongs to the one rule in
+    // src/styles/styles/_widgets.css.
+    + '.dash-map-mini{display:flex;align-items:center;gap:8px;padding:0}'
     // Header divider (user request: "mini version, remove the header's
     // horizontal line"): this card is ONE continuous surface — the title row,
     // then the live map preview — so the global .w-h rule reads as a stray

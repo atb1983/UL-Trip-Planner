@@ -389,17 +389,6 @@
     display: none !important;
 }
 
-.widget[data-widget-state="mini"] .widget-mini-preview {
-    display: flex !important;
-    align-items: center;
-    gap: 4px;
-    padding: 8px 0 4px;
-    margin-top: -4px;
-    min-height: 30px;
-    font-size: var(--widget-font-sm);
-    font-weight: 600;
-    color: var(--text-secondary, #94a3b8);
-}
 
 /* Temperature value inside mini-preview — large and prominent */
 .widget-mini-preview .cond-mp-temp {
@@ -410,16 +399,46 @@
     line-height: 1;
 }
 
+/* ══ THE COLLAPSED CARD IS ONE BOX — 84px, owned here ═══════════════════════
+   84px = 1px border + 12px padding + 30px header + 28px preview row
+        + 12px padding + 1px border.
+
+   The user asked for one height across every collapsed dashboard card,
+   including "the widgets that override it for their own reasons", and for the
+   mini versions not to OFFSET. Both halves are one problem, and the
+   measurements said so: the height alone was never the whole story. All 18
+   dashboard cards measured 84px except the Trip Dialer (its own
+   `min-height:175px` on the CARD — a min-height beats a fixed height), while
+   INSIDE the same 84px box the header and the preview row traded space:
+   headers measured 14 / 18 / 23 / 26px and rows 27 … 46px, because BOTH were
+   content-sized, so a taller row squeezed the header. Equal heights therefore
+   did not look equal — the title sat at a different place in every card, and a
+   46px row closed right up against a 14px header.
+
+   So the box is stated in numbers, and each number is the size of the chrome
+   that has to fit inside it:
+     · 12px  — the card's own padding (top and bottom; 14px on the sides).
+     · 30px  — the header band. The ⋯ trigger is a 28px flex item centered in
+               the header (`.w-h .wam-trigger`), so 30px holds it with 1px of
+               slack and the trigger can never bleed into the row below.
+     · 28px  — the preview row, which is exactly the tallest preview chip any
+               card ships (the 28px location / stats medal). A preview whose
+               content is taller than this is cut off rather than allowed to
+               move the card, so a widget that wants a bigger visual has to
+               bring the visual down to the row (or ship a smaller one).
+
+   A widget may style its preview CONTENTS but never the row's box or the
+   card's padding: a row that wants more than 30px is clipped here rather than
+   allowed to move anything, and the fix for one that does not fit belongs in
+   that widget's own preview markup. `min-height` is repeated because it WINS
+   over `height` — that is exactly how one card stayed 175px while every
+   neighbour was 84. */
 .widget[data-widget-state="mini"] {
-    padding: 14px;
-    padding-bottom: 12px;
-    /* Uniform collapsed card height: header + one consistent mini row.
-       Fixed (not min-) height so every mini widget in a grid row is the
-       SAME size — taller mini content is clipped (the widget's accent bar
-       + one-line preview stay intact) instead of stretching the card
-       out of alignment (user request: same height for all mini widgets). */
+    padding: 12px 14px;
     height: 84px;
+    min-height: 84px;
     box-sizing: border-box;
+    flex-direction: column;
     justify-content: flex-start;
     overflow: hidden;
 }
@@ -430,17 +449,42 @@
     white-space: nowrap;
 }
 
+/* The header is a FIXED 30px band … */
+.widget[data-widget-state="mini"] > .w-h,
+.widget[data-widget-state="mini"] .w-h {
+    flex: 0 0 auto;
+    height: 30px;
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+/* … and the preview row owns the remaining 28px, whatever a widget puts in
+   it (the row's own padding/margin are part of the box, so a widget cannot
+   shift the card's interior by restyling the row). The `>` matters: it is the
+   row the registry preserves, not any nested element that happens to carry
+   the class. */
+/* Any widget that still ships preview CONTENT taller than this row is a
+   finding to fix at its source, not a reason to reopen the box. */
+.widget[data-widget-state="mini"] > .widget-mini-preview {
+    display: flex !important;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    margin-top: 0;
+    overflow: hidden;
+    font-size: var(--widget-font-sm);
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+}
+
 .widget[data-widget-state="mini"] .widget-mini-preview {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    min-height: 0;
-}
-
-.widget[data-widget-state="mini"] .w-h {
-    margin-bottom: 0;
-    padding-bottom: 0;
-    border-bottom: none;
 }
 
 .widget[data-widget-state="mini"] .w-h .w-title {

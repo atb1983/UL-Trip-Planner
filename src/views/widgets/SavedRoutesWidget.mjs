@@ -55,17 +55,13 @@
     // ── Mini preview ──
     + '.sr-mini-preview{display:none;gap:8px;align-items:center}'
     // Collapsed-card fit (user request: "offset top and bottom, reduce a bit
-    // those elements"). The shared mini card is 84px tall with 14/12px vertical
-    // padding = a 56px content box, and the shared 30px header leaves 26px for
-    // the preview — less than the 34px icon, so the row was clipped and the
-    // `25,0 km · 1 activities` line sat past the card's bottom edge. Two scoped
-    // rules: reclaim 10px of the CARD's padding, and let the preview row carry
-    // no top gap of its own. Both are scoped with `:has(.sr-mini-preview)` /
-    // the longer selector chain so they never touch another widget's card
-    // (specificity 0,4,0 beats the shared 0,3,0 rule regardless of order).
-    + '.widget[data-widget-state="mini"]:has(.sr-mini-preview){padding:10px 12px 8px}'
-    + '.widget[data-widget-state="mini"]:has(.sr-mini-preview) .widget-mini-preview{padding:4px 0 0;margin-top:0;min-height:0}'
-    + '.widget[data-widget-state="mini"]:has(.sr-mini-preview) .w-h{border-bottom:none;padding-bottom:0;margin-bottom:0}'
+    // those elements"). This card's 28px icon did not fit the 26px the shared
+    // box once left it, so it reclaimed 10px of the CARD's padding and its own
+    // row gap — three `:has(.sr-mini-preview)` rules that made this the one card
+    // in the grid with a different interior. They are withdrawn: the box is
+    // 84px = 12 + 30 + 30 + 12 (src/styles/styles/_widgets.css), the row is 30px
+    // and the 28px icon fits it with 1px of slack, so the icon can stay its size
+    // and this card's interior is the same as every neighbour's.
     + '[data-widget-state="mini"] .sr-card-strip{display:none!important}'
     + '[data-widget-state="mini"] .sr-summary-strip{display:none!important}'
     + '[data-widget-state="mini"] .sr-view-all{display:none!important}'

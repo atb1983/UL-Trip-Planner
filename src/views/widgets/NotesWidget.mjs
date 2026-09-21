@@ -50,8 +50,12 @@ var NOTES_CSS = ''
   + '.nt-foot .nt-head-count{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);background:rgba(15,23,42,0.6);border:1px solid var(--border-subtle,rgba(255,255,255,0.12));padding:2px 8px;border-radius:999px;font-family:var(--font-mono,monospace);letter-spacing:-0.01em;white-space:nowrap;flex-shrink:0;}'
   + '.nt-foot .nt-head-count:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08);border-color:var(--border-strong,rgba(255,255,255,0.2));}'
   // Mini (collapsed) preview — 18px emoji + bold title + mono stat.
-  + '.nt-mini-preview{display:none;align-items:center;gap:8px;padding:10px 14px;font-size:12px;cursor:pointer;transition:background 0.12s ease;}'
-  + '[data-widget-state="mini"] .nt-mini-preview{display:flex!important;}'
+  // The row is the CANONICAL one (class widget-mini-preview, box owned by the
+  // mini rule in src/styles/styles/_widgets.css) — this card used to carry a
+  // private `.nt-mini-preview` row that the mini CSS never matched, so the
+  // collapsed card showed its header alone (the only dashboard card without a
+  // preview row, and the odd one out in any height/offset measurement).
+  + '.nt-mini-preview{cursor:pointer;transition:background 0.12s ease;}'
   + '[data-widget-state="mini"] .nt-body{display:none!important;}'
   + '.nt-mini-preview:hover{background:rgba(255,255,255,0.02);}'
   + '.nt-mini-emoji{font-size:18px;line-height:1;flex-shrink:0;}'
@@ -278,7 +282,7 @@ function _renderHeader(notes) {
 function _renderMiniPreview(notes) {
   var open = _openCount(notes);
   var total = notes.length;
-  return '<div class="nt-mini-preview" aria-hidden="true">'
+  return '<div class="widget-mini-preview nt-mini-preview" aria-hidden="true">'
     + '<span class="nt-mini-emoji">📝</span>'
     + '<span class="nt-mini-title">' + _esc(_t('widget.title.notes', 'My Notes')) + '</span>'
     + '<span class="nt-mini-stat">' + open + ' / ' + total + ' ' + _esc(_t('widget.notes.open', 'open')) + '</span>'

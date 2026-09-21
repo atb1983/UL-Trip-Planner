@@ -30,10 +30,15 @@
   //    TEMPLATE reference NE_CSS before its var declaration) ──────────
   var NE_CSS = ''
     // ── Mini preview (collapsed) — compact teaser with a live scene tile ──
-    + '.ne-mini{display:flex;align-items:center;gap:9px;padding:6px 8px;border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm,10px);background:linear-gradient(105deg,rgba(167,139,250,0.10),rgba(255,255,255,0.03));cursor:pointer;transition:border-color 0.18s ease,background 0.18s ease,transform 0.18s ease}'
+    // The collapsed row is 28px of the uniform 84px card (see
+    // src/styles/styles/_widgets.css), so the teaser is sized for it: a 24px
+    // medal, no row padding, no card-coloured plate. The 32px visual plus 6px
+    // of row padding and a border came to 46px inside a 28px row, so the medal
+    // was clipped and this card's text sat off every neighbour's centre.
+    + '.ne-mini{display:flex;align-items:center;gap:8px;padding:0;background:none;cursor:pointer}'
     + '.ne-mini:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.ne-mini:hover{border-color:rgba(167,139,250,0.45);background:linear-gradient(105deg,rgba(167,139,250,0.16),rgba(255,255,255,0.04));transform:translateY(-1px)}'
-    + '.ne-mini-visual{position:relative;display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border-radius:10px;font-size:16px;background:rgba(167,139,250,0.16);border:1px solid rgba(167,139,250,0.4);overflow:hidden;transition:transform 0.18s ease,box-shadow 0.18s ease}'
+    + '.ne-mini:hover .ne-mini-first{color:var(--accent-purple,#a78bfa)}'
+    + '.ne-mini-visual{position:relative;display:flex;align-items:center;justify-content:center;width:24px;height:24px;flex:0 0 24px;border-radius:8px;font-size:13px;background:rgba(167,139,250,0.16);border:1px solid rgba(167,139,250,0.4);overflow:hidden;transition:transform 0.18s ease,box-shadow 0.18s ease}'
     + '.ne-mini:hover .ne-mini-visual{transform:scale(1.07)}'
     // per-type tint for the mini tile
     + '.ne-mini-visual[data-mode="sun"],.ne-mini-visual[data-mode="golden"]{color:var(--warning,#f59e0b);background:radial-gradient(circle at 50% 40%,rgba(251,191,36,0.4),rgba(245,158,11,0.08));border-color:rgba(245,158,11,0.45)}'
