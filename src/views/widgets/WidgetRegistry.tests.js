@@ -907,6 +907,128 @@ async function runTests() {
     t.assert(bodyEl.getAttribute('data-widget-state-hidden') === null, 'body restored');
   });
 
+  // A widget may replace the slot's children LONG after the collapse — its
+  // refresh, a loading/error swap, or an async fetch landing minutes later
+  // (the dashboard Map card re-renders from its own geocode/wiki fetch). The
+  // collapsed state lives on the .widget wrapper the widget REPLACES, so the
+  // replacement used to un-collapse the card silently: no mirror ⇒
+  // .widget[data-widget-state="mini"] stops matching ⇒ the preview row goes
+  // back to display:none, the body markers are gone and the fixed card height
+  // is lost while the SLOT still says mini. Measured on the built app before
+  // the guard: a collapsed Map card re-rendered to 103.19px (vs the uniform
+  // 84px) with its Leaflet body back in flow.
+  await tester.group('WidgetRegistry: a collapsed card survives the widget\u2019s OWN re-render', function (t) {
+    // A MutationObserver stand-in: records observe() and lets the test fire it.
+    var observers = [];
+    function FakeObserver(cb) {
+      this._cb = cb;
+      this._target = null;
+      this._opts = null;
+      this.disconnected = false;
+      observers.push(this);
+    }
+    FakeObserver.prototype.observe = function (target, opts) {
+      this._target = target; this._opts = opts;
+    };
+    FakeObserver.prototype.disconnect = function () { this.disconnected = true; };
+    FakeObserver.prototype.fire = function () {
+      if (this.disconnected) return;
+      this._cb([]);
+    };
+
+    var sb = buildSandbox({ MutationObserver: FakeObserver });
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var fired = 0;
+    wr.register('DashboardMap', {
+      mount: function () {},
+      onStateChange: function () { fired++; }
+    });
+
+    var slot = buildMockContainer('slot-map');
+    slot._dataWidget = 'DashboardMap';
+
+    var headerEl = makeChildElement({ classList: ['w-h'] });
+    var miniEl = makeChildElement({ classList: ['widget-mini-preview', 'dash-map-mini'] });
+    var bodyEl = makeChildElement({ classList: ['dash-map-root'] });
+    var wrapper = makeChildElement({ classList: ['widget', 'dashboard-map-widget'] });
+    wrapper._children = [headerEl, miniEl, bodyEl];
+    wrapper.querySelector = function () { return null; };
+    slot._children = [wrapper];
+
+    wr.setWidgetState(slot, 'mini');
+    t.assert(wrapper.getAttribute('data-widget-state') === 'mini', 'collapse mirrors the wrapper');
+    t.assert(observers.length === 1, 'collapsing installed ONE re-render watcher');
+    // Guarded so a missing watcher reports failures instead of crashing the run.
+    var watcher = observers[0] || { _opts: {}, fire: function () {}, disconnected: false };
+    t.assert(watcher._target === slot && watcher._opts && watcher._opts.childList === true,
+      'the watcher watches the SLOT\u2019s child list (not attributes — that would re-enter)');
+    t.assert(watcher._opts.subtree !== true, 'childList only, no subtree walk');
+
+    // The widget re-renders itself: a FRESH wrapper, nothing re-applied.
+    var newHeader = makeChildElement({ classList: ['w-h'] });
+    var newMini = makeChildElement({ classList: ['widget-mini-preview', 'dash-map-mini'] });
+    var newBody = makeChildElement({ classList: ['dash-map-root'] });
+    var freshWrapper = makeChildElement({ classList: ['widget', 'dashboard-map-widget'] });
+    freshWrapper._children = [newHeader, newMini, newBody];
+    freshWrapper.querySelector = function () { return null; };
+    slot._children = [freshWrapper];
+    t.assert(freshWrapper.getAttribute('data-widget-state') === null,
+      'the re-rendered wrapper starts with no state attribute (the bug)');
+
+    watcher.fire();
+    t.assert(freshWrapper.getAttribute('data-widget-state') === 'mini',
+      'the watcher re-mirrors the state onto the NEW wrapper');
+    t.assert(newBody.getAttribute('data-widget-state-hidden') === '',
+      'the new body is hidden again');
+    t.assert(newHeader.getAttribute('data-widget-state-hidden') === null, 'the new header stays visible');
+    t.assert(newMini.getAttribute('data-widget-state-hidden') === null, 'the new mini preview stays visible');
+    t.assert(fired === 1, 'the re-assert does not re-fire onStateChange (idempotent, no loop)');
+
+    // A slot that is NOT collapsed must not be force-collapsed by a re-render.
+    wr.setWidgetState(slot, 'expanded');
+    t.assert(watcher.disconnected === true, 'expanding disconnects the watcher');
+    slot._children = [makeChildElement({ classList: ['widget'] })];
+    watcher.fire();
+    t.assert(slot._children[0].getAttribute('data-widget-state') === null,
+      'an expanded slot is never pushed back to mini by a re-render');
+
+    // Teardown drops the watcher too (a dead slot must not answer DOM writes).
+    var slot2 = buildMockContainer('slot-map-2');
+    slot2._dataWidget = 'DashboardMap';
+    var w2 = makeChildElement({ classList: ['widget'] });
+    w2._children = [makeChildElement({ classList: ['w-h'] }), makeChildElement({ classList: ['x-root'] })];
+    w2.querySelector = function () { return null; };
+    slot2._children = [w2];
+    wr.setWidgetState(slot2, 'mini');
+    var watcher2 = observers[observers.length - 1] || { disconnected: false };
+    t.assert(slot2._tdWidgetStateObserver === watcher2, 'the watcher is stored on the slot');
+    // The mock parent recurses through child containers, so drop the wrapper
+    // first (this half is about the watcher, not the mount markers).
+    slot2._children = [];
+    var parent = buildMockParent([slot2]);
+    wr.unmountSlots(parent);
+    t.assert(watcher2.disconnected === true, 'unmounting a slot disconnects its watcher');
+    t.assert(!slot2._tdWidgetStateObserver, 'the slot no longer holds a watcher');
+
+    // No MutationObserver in the host (old browser / test stub) → the collapse
+    // still works, it simply cannot self-heal.
+    var sb2 = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb2);
+    var wr2 = new sb2.window.WidgetRegistryConstructor();
+    var slot3 = buildMockContainer('slot-plain');
+    slot3._dataWidget = 'Plain';
+    var w3 = makeChildElement({ classList: ['widget'] });
+    w3._children = [makeChildElement({ classList: ['w-h'] }), makeChildElement({ classList: ['p-root'] })];
+    w3.querySelector = function () { return null; };
+    slot3._children = [w3];
+    var ok3 = true;
+    try { wr2.setWidgetState(slot3, 'mini'); } catch (_) { ok3 = false; }
+    t.assert(ok3 && w3.getAttribute('data-widget-state') === 'mini',
+      'without MutationObserver the collapse still applies (no throw)');
+  });
+
   await tester.group('WidgetRegistry: getWidgetState returns default or stored state', function (t) {
     var sb = buildSandbox();
     vm.runInContext(REGISTRY_SRC, sb);
