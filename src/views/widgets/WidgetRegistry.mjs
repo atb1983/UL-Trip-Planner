@@ -641,6 +641,9 @@
       if (s && typeof s.innerHTML !== 'undefined') {
         try { s.innerHTML = ''; } catch (_) {}
       }
+      // A torn-down slot keeps no re-render watcher (the DOM writes above
+      // would otherwise be answered by a re-assert on a dead slot).
+      this._unwatchSlotForRerender(s);
       this._clearMountMarker(s);
     }
 
@@ -711,6 +714,14 @@
       }
     }
 
+    // Collapsed state must outlive the widget's own re-renders (see the
+    // watcher below). Installed here, on the ONE collapse path.
+    if (newState === 'mini') {
+      this._watchSlotForRerender(slotEl);
+    } else if (newState === 'expanded') {
+      this._unwatchSlotForRerender(slotEl);
+    }
+
     if (newState === 'mini') {
       if (wrapper) {
         // Hide all children of the wrapper except .w-h (header) and
@@ -766,6 +777,53 @@
     }
 
     return changed;
+  };
+
+  /**
+   * Keep a collapsed slot collapsed across the widget's OWN re-renders.
+   *
+   * A widget may replace the slot's children at any time — its mount, a
+   * refresh, a loading/error swap, or an async fetch landing minutes after
+   * the card was collapsed. The collapsed state lives on the .widget wrapper,
+   * which the widget REPLACES, so the replacement silently un-collapses the
+   * card: the fresh wrapper carries no data-widget-state, `.widget[data-
+   * widget-state="mini"]` stops matching (the preview row goes back to
+   * display:none, the body markers are gone, the fixed card height is lost)
+   * and the card grows to its natural size while the SLOT still says mini.
+   * Measured on the built app before this guard: a collapsed dashboard Map
+   * card re-rendered to 103.19px (against the uniform 84px) with its Leaflet
+   * body back in flow — which is also why the widget's template markup looked
+   * expanded in a bug report while its neighbours stayed mini.
+   *
+   * Re-asserting is idempotent on the registry's side: the state is read from
+   * the slot (which the widget never writes) and `setWidgetState` re-applies
+   * the DOM without re-firing the widget's onStateChange hook, so the watcher
+   * cannot loop. childList-only, because the re-render is a children swap;
+   * watching attributes would re-enter on the registry's own writes.
+   */
+  WidgetRegistry.prototype._watchSlotForRerender = function (slotEl) {
+    if (!slotEl || typeof window === 'undefined' || typeof window.MutationObserver !== 'function') return;
+    if (slotEl._tdWidgetStateObserver) return;
+    var self = this;
+    var obs = new window.MutationObserver(function () {
+      if (self.getWidgetState(slotEl) !== 'mini') return;
+      var wrapper = slotEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
+      // Still mirrored → nothing was lost, nothing to re-apply.
+      if (wrapper && wrapper.getAttribute('data-widget-state') === 'mini') return;
+      self.setWidgetState(slotEl, 'mini');
+    });
+    obs.observe(slotEl, { childList: true });
+    slotEl._tdWidgetStateObserver = obs;
+  };
+
+  /**
+   * Stop watching a slot's re-renders (expand, or teardown).
+   * @param {HTMLElement} slotEl
+   */
+  WidgetRegistry.prototype._unwatchSlotForRerender = function (slotEl) {
+    if (!slotEl || !slotEl._tdWidgetStateObserver) return;
+    try { slotEl._tdWidgetStateObserver.disconnect(); } catch (_) { /* already gone */ }
+    try { delete slotEl._tdWidgetStateObserver; } catch (_) { slotEl._tdWidgetStateObserver = null; }
   };
 
   /**
