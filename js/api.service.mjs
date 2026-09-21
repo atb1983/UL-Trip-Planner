@@ -40,6 +40,22 @@
 // unaffected.
 import offlineAwareFetch, { getMonitorStatus, OFFLINE_CODES } from './offline-aware-fetch.mjs';
 
+// The client cache POLICY (js/rpc-cache-policy.mjs) is the ONE registry that
+// declares which RPC methods may be cached and whether they are user-scoped.
+// `cachedRpc` (the TTL wrapper ~10 surfaces use) has always consulted it; the
+// RAW path — every other caller, which is most of the app — did not, so those
+// surfaces simply threw while offline and rendered empty cards. `rpc()` now
+// uses the same table for a STRICTLY fail-closed cache-through:
+//   · SUCCESS of a declared read  → store it (`AppCache.put`),
+//   · OFFLINE failure of a declared read → serve the last-known value from
+//     `AppCache.peek` and announce it on `PluginEventBus` ('cached-rpc',
+//     'stale-data') so a surface can label an offline copy,
+//   · anything else (undeclared method, a write, an HTTP/server error, no
+//     entry, offline support disabled) → unchanged: the error propagates.
+// Online behaviour is untouched: the network always wins, and the cache is
+// only consulted after a network failure.
+import { policyFor, ttlFor } from './rpc-cache-policy.mjs';
+
 // `process` is a Node global and is undefined in the browser. Guard the
 // lookup so this file can be loaded as a `<script type="module" src>` in
 // the bundled `public/index.html` (loaded from `src/utils/GlobalCore.html`).
@@ -199,13 +215,109 @@ export async function apiRequest(endpoint, method = 'GET', data = null) {
  *     `<iframe srcdoc>` by `globalShowWebAppModal`) still authenticate
  *     against the express-session middleware.
  */
+/**
+ * The cache key params for an `API.rpc(method, ...)` call.
+ *
+ * `cachedRpc` keys on its `params` argument (its first non-opts arg), and this
+ * path must derive the SAME key from the same call so an entry written by one
+ * path is visible to the other: the first argument when it is an object/array,
+ * otherwise `{}` (a no-arg call). Scalars are left out on purpose — a method
+ * whose only argument is a string is not a data read with a meaningful cache
+ * identity, and guessing one would risk serving another query's answer.
+ */
+function _offlineCacheParams(args) {
+  const first = args && args.length ? args[0] : null;
+  if (first && typeof first === 'object') return first;
+  return {};
+}
+
+/**
+ * True when the policy declares this method cacheable AND the store is allowed
+ * to hold it right now: user-private data requires an active per-user scope
+ * (`AppCache.scopeToUser(email)`, wired when identity resolves), so an
+ * un-authenticated or just-signed-out store never holds private rows. Mirrors
+ * `cachedRpc`'s rule so the two paths agree.
+ */
+function _offlineCacheAllowed(method) {
+  const policy = policyFor(method);
+  if (!policy || !(policy.ttl > 0)) return false; // fail-closed: undeclared = never
+  if (typeof window === 'undefined') return false;
+  if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) return false;
+  const cache = window.AppCache;
+  if (!cache || typeof cache.put !== 'function') return false;
+  if (policy.private === true) {
+    if (typeof cache.isUserScoped !== 'function' || !cache.isUserScoped()) return false;
+  }
+  return true;
+}
+
+/** Store a successful declared read for the next offline session. Best-effort. */
+function _offlineCachePut(method, args, data) {
+  try {
+    if (!_offlineCacheAllowed(method)) return;
+    window.AppCache.put(method, _offlineCacheParams(args), data, ttlFor(method));
+  } catch (_) { /* the cache must never break a successful call */ }
+}
+
+/** True when a failure is a CONNECTION failure (never an HTTP/server answer). */
+function _isConnectionFailure(err) {
+  if (!err) return false;
+  if (err.code === OFFLINE_CODES.OFFLINE) return true;
+  // The offline-aware wrapper re-codes an exhausted fetch failure as NETWORK
+  // (with the original TypeError as `cause`); the browser's monitor is what
+  // normally flips, so this is the code the real offline path carries.
+  if (err.code === OFFLINE_CODES.NETWORK) return true;
+  if (err.code === OFFLINE_CODES.TIMEOUT) return false; // the server is reachable, just slow
+  if (err.status) return false; // an HTTP answer came back — the network works
+  if (getMonitorStatus() === 'offline') return true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) return true;
+  } catch (_) { /* fall through */ }
+  return err.name === 'TypeError'; // fetch's network failure (DNS/refused/CORS)
+}
+
+/**
+ * The last-known value for a declared read whose network call failed.
+ * `AppCache.peek` ignores the TTL — offline, a stale card beats a blank one —
+ * and the stale event carries the entry's real age so a surface can say so.
+ */
+function _offlineCacheRead(method, args) {
+  try {
+    if (!_offlineCacheAllowed(method)) return null;
+    const cache = window.AppCache;
+    if (typeof cache.peek !== 'function') return null;
+    const entry = cache.peek(method, _offlineCacheParams(args));
+    if (entry === null || entry === undefined) return null;
+    try {
+      if (window.PluginEventBus && typeof window.PluginEventBus.emit === 'function') {
+        window.PluginEventBus.emit('cached-rpc', 'stale-data', {
+          method: method,
+          ts: entry.ts,
+          ttl: entry.ttl,
+          ageMs: entry.ts ? (Date.now() - entry.ts) : null,
+          offline: true
+        });
+      }
+    } catch (_) { /* best-effort */ }
+    if (typeof window.__cacheLog === 'function') {
+      try { window.__cacheLog('STALE', 'API.rpc', method, 'offline fallback'); } catch (_) {}
+    }
+    return entry.data;
+  } catch (_) { return null; }
+}
+
 export async function rpc(method, ...args) {
   if (typeof method !== 'string' || method.length === 0) {
     throw new Error('API.rpc: method name must be a non-empty string');
   }
 
-  // PR-R1.10: OFFLINE short-circuit before any network attempt.
+  // PR-R1.10: OFFLINE short-circuit before any network attempt. A declared read
+  // still answers from the last-known value
+  // (docs/offline-capability-audit-2026-09.md §2) so the app's own data renders
+  // instead of every card failing at once.
   if (getMonitorStatus() === 'offline') {
+    const cached = _offlineCacheRead(method, args);
+    if (cached !== null) return cached;
     const err = new Error('You are offline. Check your connection and try again.');
     err.code = OFFLINE_CODES.OFFLINE;
     throw err;
@@ -243,7 +355,19 @@ export async function rpc(method, ...args) {
       timeoutErr.code = OFFLINE_CODES.TIMEOUT;
       throw timeoutErr;
     }
-    if (err.code === OFFLINE_CODES.OFFLINE) throw err;
+    if (err.code === OFFLINE_CODES.OFFLINE) {
+      const cachedOffline = _offlineCacheRead(method, args);
+      if (cachedOffline !== null) return cachedOffline;
+      throw err;
+    }
+    // The network died under the request (the monitor may not have flipped to
+    // offline yet — a first failed call is often the proof). Same rule: only a
+    // declared read may answer from the store, and only a CONNECTION failure
+    // qualifies — an HTTP/server answer above never reaches this branch.
+    if (_isConnectionFailure(err)) {
+      const cachedConn = _offlineCacheRead(method, args);
+      if (cachedConn !== null) return cachedConn;
+    }
     console.warn(`[API.rpc] network failure for ${method}:`, err);
     throw err;
   }
@@ -267,6 +391,7 @@ export async function rpc(method, ...args) {
     if (data.issues) errObj.issues = data.issues;
     throw errObj;
   }
+  _offlineCachePut(method, args, data.result);
   return data.result;
 }
 

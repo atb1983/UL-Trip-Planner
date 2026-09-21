@@ -30,13 +30,17 @@
  *   // Reverse geocode — 6h cache
  *   cachedRpc('reverseGeocode', { lat, lon }, { ttl: 21600 })
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * Loaded ONLY as an ESM module (`<script type="module" src="/js/cached-rpc.mjs">`
+ * in the shell — never through a `<?!= include(...) ?>` scriptlet), so it may
+ * import: the cache POLICY table lives in js/rpc-cache-policy.mjs, one registry
+ * shared with `API.rpc`'s offline cache-through.
  */
+
+import { CACHE_POLICIES as METHOD_POLICIES, DEFAULT_TTL } from './rpc-cache-policy.mjs';
 
 (function () {
   'use strict';
 
-  var DEFAULT_TTL = 10800; // 3 hours (10800s)
   var OPTS_KEYS = ['forceRefresh', 'ttl'];
   var PENDING_TIMEOUT = 30000;
 
@@ -80,46 +84,13 @@
   // so they are never stored by default. (Per-user scoped caching is a
   // future enhancement; `AppCache.invalidateMethod` + logout clearing
   // would back it.)
-  var METHOD_POLICIES = {
-    // public / location-based (cacheable, safe across users)
-    // getCurrentWeather / getWeatherForecast declare `forwardForceRefresh`:
-    // a `{ forceRefresh: true }` opts ALSO flips the positional forceRefresh
-    // arg (index 2) sent to the server. Without it the client cache is
-    // bypassed but the server's own WeatherService TTL cache answers — the
-    // widget refresh button looked like a no-op (user report).
-    getCurrentWeather:    { ttl: 21600, private: false, owner: 'public', invalidation: 'none', forwardForceRefresh: true },
-    getWeatherForecast:   { ttl: 21600, private: false, owner: 'public', invalidation: 'none', forwardForceRefresh: true },
-    // OWM capability expansion: air pollution + 16-day daily forecast are
-    // location-based public reads like the forecast (air quality shifts
-    // faster, so a shorter TTL).
-    getAirPollution:      { ttl: 1800,  private: false, owner: 'public', invalidation: 'none' },
-    getDailyForecast16:   { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
-    getAstroEventsData:   { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
-    // Starlink fleet stats / re-entries / SGP4 passes — public location-based
-    // read; server already caches CelesTrak feeds (12h) and passes (6h), so
-    // the client TTL mirrors the server's fleet cadence.
-    getStarlinkData:       { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
-    reverseGeocode:       { ttl: 21600, private: false, owner: 'public', invalidation: 'location-change' },
-    getIpLocation:        { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
-    getLunarForecastData: { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
-    searchUnsplash:       { ttl: 3600,  private: false, owner: 'public', invalidation: 'none' },
-    // shared catalog (admin-controlled, not per-user)
-    getGearLibraryFull:   { ttl: 3600,  private: false, owner: 'shared', invalidation: 'gear-import' },
-    // USER-PRIVATE — cacheable ONLY under an active per-user scope
-    // (offline-app §4.2: trips/gear/favourites read offline). With the
-    // scope active the entry lands in the per-user-scoped store; without it
-    // (logged out / pre-identity) `private: true` + `!scoped` keeps them
-    // NEVER cached (R1.7 fail-closed). `scopeToUser` is wired when identity
-    // resolves; `clear()`/`clearScope()` reset on sign-out.
-    getFavoritePlaces:    { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'favourite-mutation' },
-    getLastMissionState:  { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'mission-change' },
-    hasUserGearData:      { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'gear-import' },
-    getGearData:          { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'none' },
-    // Active trip draft (server cross-device copy) — scoped so the trip
-    // renders offline on a fresh device (offline-app §4.2 gap closed).
-    // Invalidated by the outbox's trip.save replay + the designer save.
-    getTripDraft:         { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'trip-mutation' }
-  };
+  // The policy table moved to js/rpc-cache-policy.mjs (ONE registry, imported
+  // above) so `API.rpc` can consult the SAME declarations for its offline
+  // cache-through — the two paths used to disagree about what may be cached.
+  // NOTE: this wrapper keeps its own default for UNDECLARED methods (they are
+  // cacheable at DEFAULT_TTL). `API.rpc` is deliberately the opposite: it
+  // caches only what is declared, so a stray method name can never leak an
+  // un-scoped user payload into the shared store.
 
   /** Extract a short caller label from the call stack (skip cachedRpc internals). */
   function _callerLabel() {

@@ -148,6 +148,32 @@ function makeMockCacheLog() {
  * Load cached-rpc.mjs IIFE into a vm sandbox and return window.cachedRpc.
  * Every call gets a fresh context so state doesn't leak between tests.
  */
+/**
+ * Resolve the module's ESM imports the way the module graph does.
+ *
+ * The sandbox evaluates the source as a CLASSIC script, so an `import`
+ * statement cannot run there. cached-rpc.mjs imports the shared cache-POLICY
+ * table (js/rpc-cache-policy.mjs — one registry, also consulted by
+ * `API.rpc`'s offline cache-through), so the sandbox gets the same binding the
+ * module scope would: the imported module's source with its `export` keywords
+ * stripped (in a script, top-level `var`/`function` ARE the context's globals)
+ * plus the `as` alias the importer uses.
+ */
+function resolveModuleImports(src, ctx) {
+  var importRe = /^import \{([^}]*)\} from '\.\/([A-Za-z0-9_-]+)\.mjs';\s*$/gm;
+  return src.replace(importRe, function (_m, names, mod) {
+    var modSrc = fs.readFileSync(path.join(__dirname, mod + '.mjs'), 'utf8')
+      .replace(/^export function /gm, 'function ')
+      .replace(/^export const /gm, 'var ');
+    require('vm').runInContext(modSrc, ctx);
+    return names.split(',').map(function (n) {
+      var parts = n.trim().split(/\s+as\s+/);
+      var local = parts.length === 2 ? parts[1] : parts[0];
+      return 'var ' + local + ' = ' + parts[0] + ';';
+    }).join('\n');
+  });
+}
+
 function loadCachedRpcInSandbox(opts) {
   opts = opts || {};
   var src = fs.readFileSync(path.join(__dirname, 'cached-rpc.mjs'), 'utf8');
@@ -168,7 +194,7 @@ function loadCachedRpcInSandbox(opts) {
     setTimeout: setTimeout,
     clearTimeout: clearTimeout
   });
-  require('vm').runInContext(src, ctx);
+  require('vm').runInContext(resolveModuleImports(src, ctx), ctx);
   if (!ctx.window.cachedRpc) throw new Error('cached-rpc.mjs IIFE did not set window.cachedRpc');
   return ctx.window.cachedRpc;
 }
@@ -713,7 +739,10 @@ async function runTests() {
     var src = fs.readFileSync(path.join(__dirname, 'cached-rpc.mjs'), 'utf8');
     var parseOk = true;
     var parseErr = null;
-    try { new Function(src); } catch (e) { parseOk = false; parseErr = e.message; }
+    // The ESM import line is resolved by the MODULE graph, not by `new
+    // Function`, so it is stripped before this classic-script parse check.
+    var classic = src.replace(/^import \{[^}]*\} from '[^']*';\s*$/gm, '');
+    try { new Function(classic); } catch (e) { parseOk = false; parseErr = e.message; }
     t.assert(parseOk,
       'cached-rpc.mjs parses via new Function() — caught orphan-`}` regressions. Error: ' + (parseErr || 'none'));
   });
