@@ -1671,20 +1671,26 @@ function atReadLatestArchivedTrip() {
   return null;
 }
 
-// Canonical finished-trip "Trip Details" opener (user request): the
-// wrap-up "📊 View Full Summary" CTA (and the Active Trip panel's
-// completed "Open Trip Summary" shortcut) must open the SAME Trip Details
-// view Trip History shows for the trip the user just finished — not the
-// pre-trip inspector summary panel. Resolution: the newest archived entry
-// (written by atArchiveCompletedTrip at finish). The open ladder mirrors
-// HistoryPanel / TripHistoryWidget exactly (journal summary subpanel →
-// inspector mountPanel → shared trip-detail panel), so the finished trip
-// always reads like history; globalShowPanel('summary') remains only as the
-// last-resort fallback when no trip-details surface is available.
+// Canonical "Trip Details" opener (user request): the wrap-up "📊 View Full
+// Summary" CTA (and the Active Trip panel's completed "Open Trip Summary"
+// shortcut) must open the SAME Trip Details view Trip History shows for the trip
+// the user just finished — not the pre-trip inspector summary panel.
+//
+// Resolution: the trip this view is ABOUT — `atResolveTripSummaryDraft()`, i.e.
+// the LIVE draft while the trip is in flight, the newest archived entry (written
+// by atArchiveCompletedTrip at finish, which also clears the draft key) once it
+// has finished. Asking `atReadLatestArchivedTrip()` unconditionally made a live
+// trip's details/export describe the LAST FINISHED trip (user report: "active
+// trip → export PDF it is showing data and a trip from older trips! instead of
+// the active trip"). The open ladder mirrors HistoryPanel / TripHistoryWidget
+// exactly (journal summary subpanel → inspector mountPanel → shared
+// trip-detail panel), so the trip always reads like history;
+// globalShowPanel('summary') remains only as the last-resort fallback when no
+// trip-details surface is available.
 function atOpenWrapSummaryDetails() {
   try {
     if (typeof window === 'undefined') return false;
-    var trip = atReadLatestArchivedTrip();
+    var trip = atResolveTripSummaryDraft();
     if (!trip) {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
       return false;
@@ -5289,7 +5295,10 @@ function atApplyStepWidgetLayout(canvas, step) {
     var jSlot = canvas.querySelector('#slot-journal-at');
     if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalFull === 'function') {
       try {
-        var _jfsTrip = atReadLatestArchivedTrip() || null;
+        // The trip this view is on (live draft → newest archived entry), never
+        // the archived one by preference: the same rule the details opener and
+        // the exports follow, so the summary step recaps the trip on screen.
+        var _jfsTrip = atResolveTripSummaryDraft() || null;
         var _jfsProps = { mode: 'summary', readOnly: true, summary: true };
         if (_jfsTrip) _jfsProps.trip = _jfsTrip;
         window.mountJournalFull(jSlot, _jfsProps);
@@ -7675,8 +7684,12 @@ function atWireWrapHub(canvas) {
       }
       var mapL = (typeof window !== 'undefined') ? window.mapLeaflet : null;
       if (mapL && typeof mapL.buildGpx === 'function' && typeof mapL.downloadTextFile === 'function') {
-        var trip = atReadLatestArchivedTrip() || atReadTripDraft() || {};
-        var gName = trip.name || trip.title || trip.origin || 'UL Trip Route';
+        // The waypoints below come from the live trip first
+        // (atWrapTripRouteWaypoints), so the FILE NAME must describe that same
+        // trip — an archived-first lookup named a live trip's GPX after the last
+        // finished one.
+        var trip = atResolveTripSummaryDraft() || {};
+        var gName = trip.name || trip.title || trip.tripName || trip.origin || 'UL Trip Route';
         var gpx = mapL.buildGpx({ name: gName, waypoints: wps });
         if (gpx) {
           var fName = String(gName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip';
@@ -7698,8 +7711,11 @@ function atWireWrapHub(canvas) {
     var done = false;
     try {
       if (typeof document === 'undefined') return;
-      var trip = atReadLatestArchivedTrip() || atReadTripDraft() || {};
-      var name = trip.name || trip.title || trip.origin || 'Expedition';
+      // Same subject rule as the PDF/GPX exports (live trip first): the card
+      // used to be painted from the newest ARCHIVED trip while a live one was
+      // on screen, so the shared image carried another trip's name and stats.
+      var trip = atResolveTripSummaryDraft() || {};
+      var name = trip.name || trip.title || trip.tripName || trip.origin || 'Expedition';
       var canvas = document.createElement('canvas');
       canvas.width = 1080; canvas.height = 1350;
       var ctx = canvas.getContext && canvas.getContext('2d');

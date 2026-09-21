@@ -2234,7 +2234,7 @@ function _jfJournalPdfPayload(state, trip) {
     daysSrc = trip.days;
     // Archived entries store the user's name in title/name (journal tripName
     // wins at archive time); fall back to activity / place label.
-    nameSrc = String(trip.title || trip.name || trip.activity || trip.locationName || mp.activity || '');
+    nameSrc = String(trip.title || trip.name || trip.tripName || trip.activity || trip.locationName || mp.activity || '');
   } else if (state && state.days && typeof state.days === 'object') {
     daysSrc = state.days;
     nameSrc = String((state && state.tripName) || '');
@@ -2245,7 +2245,7 @@ function _jfJournalPdfPayload(state, trip) {
   // factors + recommended departure). Live journal state carries
   // tripName/tripDesc/tripPhotoUrl; per-day tags are aggregated when no
   // trip-level tag list exists.
-  var tripName = nameSrc || (state && state.tripName) || (trip && (trip.title || trip.name || trip.activity)) || 'Trip Journal';
+  var tripName = nameSrc || (state && state.tripName) || (trip && (trip.title || trip.name || trip.tripName || trip.activity)) || 'Trip Journal';
   var tripDesc = (trip && (trip.desc || trip.description)) || (state && state.tripDesc) || '';
   var tripPhoto = (trip && (trip.photoUrl || trip.coverPhoto || trip.photo)) || (state && state.tripPhotoUrl) || '';
   var tripTags = [];
@@ -2437,7 +2437,10 @@ function _jfPackMission(state, trip) {
   // (user report: the export titled itself with the made-up adjective
   // phrase instead of the trip's name or the right activity).
   var autoNamed = (trip && trip.tripNameAuto === true) || (jState.tripNameAuto === true);
-  var name = (!autoNamed && (trip && (trip.title || trip.name))) || (!autoNamed && jState.tripName) || mp.activity || '';
+  // `tripName` is the name a DRAFT-shaped subject carries (the active trip's
+  // own draft, which the AT export hands in) — without it the PDF fell through
+  // to the activity ("hike") whenever the journal had not been named yet.
+  var name = (!autoNamed && (trip && (trip.title || trip.name || trip.tripName))) || (!autoNamed && jState.tripName) || mp.activity || '';
   var origin = (trip && trip.origin) || mp.origin || mp.cityInput || '';
   var destination = (trip && trip.destination) || mp.destination || '';
   var distance = (trip && (trip.distance != null ? trip.distance : trip.tripDistance)) != null

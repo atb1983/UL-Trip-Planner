@@ -228,10 +228,33 @@ function globalDownloadTripSummary(event, planData) {
   // Composed export: reuse the journal widget's own export function so the
   // active trip PDF gets the exact same journal/gear/pitch pages the journal
   // panel produces (single source of truth for journal PDF rendering).
+  //
+  // `opened` is declared HERE, not left to the assignment inside the branch
+  // below: it used to be an implicit global that only existed once
+  // `_jfExportTripPackPdf` had run, so with that bridge absent the very next
+  // line (`if (!opened && …)`) threw a ReferenceError and Export PDF died
+  // silently instead of falling through to the plain report.
+  let opened = false;
   if (typeof window !== 'undefined' && typeof window._jfExportTripPackPdf === 'function') {
     try {
+      // ONE subject for the whole document: the pages describe the SAME trip as
+      // the report above. This used to ask `atReadLatestArchivedTrip()`
+      // UNCONDITIONALLY, so exporting the live trip printed the newest ARCHIVED
+      // trip's journey — the report was the active trip and the pages were
+      // someone else's (user report: "active trip -> export PDF it is showing
+      // data and a trip from older trips! instead of the active trip"). The
+      // archived entry is the right subject only when the caller has no trip of
+      // its own (nothing from the active AT, no planData, no recent log).
       var tripForJournal = null;
-      try { tripForJournal = (typeof window.atReadLatestArchivedTrip === 'function') ? window.atReadLatestArchivedTrip() : null; } catch (_) {}
+      var _hasTripIdentity = !!(report && (report.origin || report.tripName || report.title || report.name));
+      if (_hasTripIdentity) {
+        tripForJournal = report;
+      } else {
+        try {
+          if (typeof window.atResolveTripSummaryDraft === 'function') tripForJournal = window.atResolveTripSummaryDraft();
+          if (!tripForJournal && typeof window.atReadLatestArchivedTrip === 'function') tripForJournal = window.atReadLatestArchivedTrip();
+        } catch (_) {}
+      }
       if (!tripForJournal) tripForJournal = report;
       var jState = null;
       try { jState = (typeof window.JournalService !== 'undefined' && typeof window.JournalService.readJournalState === 'function') ? window.JournalService.readJournalState() : null; } catch (_) {}

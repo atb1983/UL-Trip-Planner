@@ -14303,8 +14303,16 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   gpxNoRoute.itemClicks['gpx']({ target: null });
   tester.assert(true, 'GPX without a route no-ops safely (no throw)');
   const gpxWin = makeDefaultSandboxWindow();
+  // An unrelated ARCHIVED trip sits beside the live one: the export hub's GPX
+  // and Social Card used to take their subject from `atReadLatestArchivedTrip()`
+  // first, so a live trip's files were named after the last finished trip
+  // (user report: "active trip -> export PDF it is showing data and a trip
+  // from older trips! instead of the active trip"). The file name must follow
+  // the trip the hub is exporting.
+  gpxWin.localStorage.setItem('trip_dialed_pastLogs_cache',
+    JSON.stringify([{ title: 'Old Glacier Trek', origin: 'Old Lake', missionParams: { distance: 209.32 } }]));
   gpxWin.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Trail', activity: 'hike', startDate: '2026-08-14T06:00', routeId: 'r1', route: { waypoints: [{ lat: 40.4, lon: -3.7, name: 'Start' }] } }));
+    JSON.stringify({ tripName: 'Live Ridge Walk', origin: 'Trail', activity: 'hike', startDate: '2026-08-14T06:00', routeId: 'r1', route: { waypoints: [{ lat: 40.4, lon: -3.7, name: 'Start' }] } }));
   const gpxDownloads = [];
   const gpxBuilds = [];
   gpxWin.mapLeaflet = {
@@ -14316,6 +14324,11 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   expG.itemClicks['gpx']({ target: null });
   tester.assert(gpxBuilds.length === 1 && gpxBuilds[0].waypoints.length === 1, 'GPX builds from the loaded route waypoints');
   tester.assert(gpxDownloads.length === 1 && /[.]gpx$/.test(gpxDownloads[0].filename), 'GPX downloads a .gpx file');
+  tester.assert(gpxDownloads.length === 1 && /live-ridge-walk/.test(String(gpxDownloads[0].filename))
+    && !/old-glacier/.test(String(gpxDownloads[0].filename)),
+    'GPX is named after the ACTIVE trip, not the newest archived one (got ' + (gpxDownloads[0] && gpxDownloads[0].filename) + ')');
+  tester.assert(gpxBuilds.length === 1 && /Live Ridge Walk/.test(String(gpxBuilds[0].name)),
+    'the GPX track inside the file is named after the ACTIVE trip too (got ' + (gpxBuilds[0] && gpxBuilds[0].name) + ')');
 
   // Social Card item draws a canvas and downloads a PNG (canvas stubbed).
   // NOTE: the orchestrator sandbox reads document via __document__, so the
@@ -14334,13 +14347,20 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     body: { appendChild: function () {}, removeChild: function () {} },
     addEventListener: function () {}, removeEventListener: function () {},
   };
+  // Same subject rule as the GPX half above: the shared image must carry the
+  // ACTIVE trip's name even while an older archived trip exists.
+  cardWin.localStorage.setItem('trip_dialed_pastLogs_cache',
+    JSON.stringify([{ title: 'Old Glacier Trek', origin: 'Old Lake', missionParams: {} }]));
   cardWin.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Summit', activity: 'hike', startDate: '2026-08-14T06:00' }));
+    JSON.stringify({ tripName: 'Live Ridge Walk', origin: 'Summit', activity: 'hike', startDate: '2026-08-14T06:00' }));
   const sbC = runOrchestratorInSandbox(cardWin);
   const expC = makeExportHubMocks(sbC);
   expC.itemClicks['card']({ target: null });
   tester.assert(anchorClicks.length === 1 && /-card[.]png$/.test(anchorClicks[0].download),
     'Social Card draws a canvas and downloads a PNG share card');
+  tester.assert(anchorClicks.length === 1 && /live-ridge-walk-card/.test(String(anchorClicks[0].download))
+    && !/old-glacier/.test(String(anchorClicks[0].download)),
+    'Social Card is named after the ACTIVE trip, not the newest archived one (got ' + (anchorClicks[0] && anchorClicks[0].download) + ')');
   // The print itself fires on a short timer (after the subpanel paints), so
   // assert the handler schedules window.print() statically: the export path
   // must route to the same print-isolated summary the drawer's Export PDF
@@ -15635,12 +15655,18 @@ tester.group('Trip range reacts: quick 2-3h trip vs 1-day trip scores differ (af
 
 // ─── Wrap-up "View Full Summary" → Trip Details (user request) ───────────
 // The #at-wrap-btn-summary CTA must open the SAME Trip Details view Trip
-// History shows for the finished trip: atOpenWrapSummaryDetails resolves
-// the newest archived entry and routes through the canonical journal
-// summary subpanel ladder (globalRightInspector.openSubPanel('journal') →
-// mountPanel → window._sharedPanel.openTripDetail), falling back to the
-// legacy summary panel only when no archive / trip-details surface exists.
-tester.group('Wrap-up Summary CTA: atReadLatestArchivedTrip + atOpenWrapSummaryDetails', function () {
+// History shows for the trip the view is ABOUT — atResolveTripSummaryDraft:
+// the live draft while the trip is in flight, the newest archived entry once
+// the draft key has been cleared at finish (the seeds below therefore still
+// pin the archive, because they carry no draft). It routes through the
+// canonical journal summary subpanel ladder
+// (globalRightInspector.openSubPanel('journal') → mountPanel →
+// window._sharedPanel.openTripDetail), falling back to the legacy summary
+// panel only when no trip / trip-details surface exists. Asking the archive
+// FIRST (the old rule) made a live trip's details and Export PDF describe the
+// last finished trip — the same one-subject rule the PDF pins in
+// ActiveTripExport.tests.js.
+tester.group('Wrap-up Summary CTA: atResolveTripSummaryDraft + atOpenWrapSummaryDetails', function () {
   // atReadLatestArchivedTrip: newest entry from the shell history cache.
   const win0 = makeDefaultSandboxWindow();
   win0.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
@@ -15724,6 +15750,33 @@ tester.group('Wrap-up Summary CTA: atReadLatestArchivedTrip + atOpenWrapSummaryD
   vm.runInContext('atOpenWrapSummaryDetails();', sbD);
   tester.assert(!!winD.__shared, 'no inspector → shared trip-detail panel fallback');
   tester.assertEq(winD.__shared && winD.__shared.title, 'Lake Loop', 'shared trip-detail receives the archived entry');
+
+  // (4) A LIVE trip beside an unrelated archived one → the details describe the
+  //     trip on screen. Asking the archive first (the old rule) opened the last
+  //     FINISHED trip's details for a trip that had not started — the same
+  //     one-subject rule the PDF export pins in ActiveTripExport.tests.js.
+  const winL = makeDefaultSandboxWindow();
+  winL.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{
+    title: 'Old Glacier Trek', origin: 'Old Lake', missionParams: { distance: 209.32 },
+  }]));
+  winL.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    tripName: 'Live Ridge Walk', origin: 'Live Creek', activity: 'hike',
+    startDate: '2026-10-01T07:30', distance: 12.4,
+  }));
+  winL.globalRightInspector = {
+    openSubPanel: function (id, opts) {
+      winL.__liveSub = { id: id, opts: opts };
+      return { _ok: true };
+    },
+  };
+  const sbL = runOrchestratorInSandbox(winL);
+  vm.runInContext('atOpenWrapSummaryDetails();', sbL);
+  const liveTrip = winL.__liveSub && winL.__liveSub.opts && winL.__liveSub.opts.props && winL.__liveSub.opts.props.trip;
+  tester.assert(!!liveTrip, 'a live trip opens the Trip Details drawer');
+  tester.assertEq(liveTrip && liveTrip.origin, 'Live Creek',
+    'the live trip is the subject, not the newest archived trip');
+  tester.assert(String((liveTrip && liveTrip.tripName) || '').indexOf('Old') === -1,
+    'the archived trip never names a live trip\u2019s details');
 });
 
 // ─── Group 24-Y: the pitch blend grades CAMP-HOUR weather ─────────────
