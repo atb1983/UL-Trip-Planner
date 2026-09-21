@@ -1550,14 +1550,20 @@
         _updateContextVisibility();
         if (input) input.focus();
       };
-      var title = _t('setlocation.clearTitle', 'Clear this location?');
-      var message = _t('setlocation.clearMsg', 'Your home base will be removed. You can set a new one anytime.');
+      // Caller-composed copy wins over the defaults. This picker is a SHARED
+      // surface — the same clear dialog fronts the Preferences home base and a
+      // Trip Designer field — and only the caller knows what its own clear
+      // cascades into (the designer's start point takes the end point and every
+      // stop with it). The picker stays generic by keeping the default.
+      var title = opts.clearTitle || _t('setlocation.clearTitle', 'Clear this location?');
+      var message = opts.clearMessage || _t('setlocation.clearMsg', 'Your home base will be removed. You can set a new one anytime.');
+      var confirmLabel = opts.clearConfirmLabel || _t('setlocation.clearConfirm', 'Clear location');
       if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
         try {
           window.globalShowConfirmDialogV2({
             title: title,
             message: message,
-            confirmLabel: _t('setlocation.clearConfirm', 'Clear location'),
+            confirmLabel: confirmLabel,
             cancelLabel: _t('setlocation.cancel', 'Cancel'),
             type: 'danger',
             onConfirm: doClear
@@ -1568,7 +1574,7 @@
       if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
         try {
           window.globalShowConfirmDialog(title, message,
-            _t('setlocation.clearConfirm', 'Clear location'),
+            confirmLabel,
             _t('setlocation.cancel', 'Cancel'), doClear);
           return;
         } catch (_) { /* fall through */ }

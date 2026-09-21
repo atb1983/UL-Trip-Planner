@@ -276,28 +276,40 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // Clear previous chips.
   container.innerHTML = '';
 
-  // Define the 4 suggested trip presets (mirroring the Surprise Me modal data).
-  // Destinations are NEVER archetype placeholders (user request): a chip
-  // only ever carries a REAL place (saved route / favourite) filled below;
-  // with none available the destination stays empty and the form is never
-  // pre-filled with a made-up location. Same rule as crew — presets fill
-  // trip structure (activity/duration/distance), never fabricated data.
+  // Suggested trip presets — ONE archetype per canonical activity, so the
+  // row can only ever offer a trip the user can actually take. The hike
+  // trio (1d/3d/5d) keeps the shape richness for hikers; walk, run and
+  // cycle each carry their own entry, because an activity with no
+  // archetype is an activity the row cannot cover — and the old
+  // "filter came up empty" fallback then re-offered the DISABLED hike and
+  // walk chips (user report: the customization plugin was on, hike/walk
+  // were switched off, and the row still suggested both under a fixed
+  // label). Destinations are NEVER archetype placeholders (user request):
+  // a chip only ever carries a REAL place (saved route / favourite) filled
+  // below; with none available the destination stays empty and the form is
+  // never pre-filled with a made-up location. Same rule as crew — presets
+  // fill trip structure (activity/duration/distance), never fabricated data.
   var suggestions = [
     { id: 'relax',   icon: '🏕️', name: 'Relaxing Getaway',  desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo',  distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
     { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'solo',  distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
     { id: 'scenic',  icon: '🏞️', name: 'Scenic Loop',        desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo',  distance: 25, packWeight: 8,  tripName: 'Scenic Loop' },
     { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'solo',  distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
+    { id: 'trailrun', icon: '🏃', name: 'Trail Run',          desc: 'Run · 1d · 12km',  activity: 'run',   durationDays: 1, crew: 'solo',  distance: 12, packWeight: 5,  tripName: 'Trail Run' },
+    { id: 'biketour', icon: '🚴', name: 'Bike Tour',          desc: 'Cycle · 2d · 60km', activity: 'cycle', durationDays: 2, crew: 'solo',  distance: 60, packWeight: 6,  tripName: 'Bike Tour' },
   ];
 
   // Quick presets are activity-aware (user request): with the activities
   // customization plugin ON, chips whose activity the user has disabled
   // (activity_<Label> === 'false') are dropped, and a chip for the user's
   // custom activity is offered when one is defined. With the plugin OFF
-  // every archetype stays (unchanged behavior). Defensive: if every
-  // archetype got filtered out, fall back to the full set so the row is
-  // never empty (mirrors the inspiration widget's enable-all fallback).
-  var availDefaults = ['walk', 'hike', 'run', 'cycle'];
-  var allSuggestions = suggestions;
+  // every archetype stays (unchanged behavior — the per-activity flags only
+  // apply while the plugin that owns them is on).
+  //
+  // There is deliberately NO "filter came up empty → restore the full set"
+  // fallback: that is exactly how a disabled activity reappeared, because
+  // the row is built from archetypes the user has switched off. If nothing
+  // is available the row renders empty and hides (below); an empty row is
+  // honest, an unavailable chip is not.
   suggestions = suggestions.filter(function (s) {
     return tdActivityAvailable(s.activity);
   });
@@ -315,7 +327,14 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
       distance: 8, packWeight: 5, tripName: customName
     });
   }
-  if (suggestions.length === 0) suggestions = allSuggestions;
+  // Nothing available (every activity switched off): hide the row entirely
+  // rather than resurrecting an unavailable chip.
+  if (suggestions.length === 0) {
+    var emptySep = canvasEl.querySelector('#td-suggested-sep');
+    if (emptySep) emptySep.style.display = 'none';
+    container.style.display = 'none';
+    return;
+  }
 
   // Reorder by relevance: the user's top activity comes first.
   var history = tdReadTripHistory();
@@ -505,6 +524,18 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         if (destPill && realDest) destPill.textContent = realDest;
         var destInput = canvasEl.querySelector('#td-dest');
         if (destInput) destInput.value = realDest;
+        // A suggestion's destination is a NAME — it comes from a saved route's
+        // or a favourite place's name — so on its own it has no position, and a
+        // point with no coordinates is a point the trip chain drops: the map
+        // preview drew a lone origin pin, the distance strip had nothing to
+        // measure, and the route CREATE TRIP saved carried an endpoint that
+        // could never be placed. Ask the placement seam for it here, where the
+        // label lands (a saved route with that name answers immediately, else
+        // the canonical forward-geocode; a name that resolves to nothing simply
+        // stays as the user sees it).
+        if (realDest && typeof tdPlaceNamedTripPoints === 'function') {
+          try { tdPlaceNamedTripPoints(canvasEl, state); } catch (_) { /* best-effort */ }
+        }
 
         // Set duration.
         if (typeof tdSetDuration === 'function') {

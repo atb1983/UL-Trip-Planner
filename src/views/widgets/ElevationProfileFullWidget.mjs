@@ -121,6 +121,26 @@
     return [];
   }
 
+  /** Pre-boot fallback for the shared resolver (js/elevation-profile.mjs).
+   *
+   *  Only reached when the seam is not on the page — the built app always has
+   *  it. Deliberately WITHOUT the old "first saved route" last resort on an
+   *  Active Trip: that is what let this panel chart a library route the trip
+   *  was never on (user report).
+   */
+  function _fallbackRoute(props, draft, routes) {
+    if (props && props.activeTripSummary === true) return null;
+    var id = (props && props.routeId) || (draft && draft.routeId) || null;
+    var list = Array.isArray(routes) ? routes : [];
+    if (id) {
+      for (var r = 0; r < list.length; r++) {
+        if (list[r] && (list[r].id === id || list[r]._id === id)) return list[r];
+      }
+      return null;
+    }
+    return list.length ? list[0] : null;
+  }
+
   function _extractElevationPoints(route) {
     // Shared extraction (js/elevation-profile.mjs) — never fabricate.
     if (typeof window !== 'undefined' && window.ElevationProfile
@@ -216,30 +236,26 @@
 
     var routes = _loadRoutes();
     var route = null;
-    // Primary: resolve the active trip's route via the canonical seam.
+    // WHICH route this panel describes is the shared rule (resolveRoute in
+    // js/elevation-profile.mjs) — the same one the canvas card uses. On an
+    // Active Trip that is the TRIP's own route (its designer chain / calculated
+    // geometry / associated saved route), never a library route the trip is not
+    // on; a library mount keeps the associated-or-most-recent contract.
     var draft = props.draft || (typeof window !== 'undefined' && window.localStorage && (function () {
       try {
         var raw = window.localStorage.getItem('td_shell_designer_draft');
         return raw ? JSON.parse(raw) : null;
       } catch (_) { return null; }
     })());
-    var targetRouteId = props.routeId || (draft && draft.routeId);
-    if (targetRouteId && typeof window !== 'undefined' && window.RouteUiHelpers
-        && typeof window.RouteUiHelpers.findSavedRoute === 'function') {
-      try { route = window.RouteUiHelpers.findSavedRoute(targetRouteId); } catch (_) { route = null; }
-    }
-    // Fallback: manual search, then first saved route only when no active trip.
-    if (!route && targetRouteId) {
-      for (var r = 0; r < routes.length; r++) {
-        if (routes[r].id === targetRouteId || routes[r]._id === targetRouteId) {
-          route = routes[r]; break;
-        }
-      }
-    }
-    if (!route && !targetRouteId && routes.length > 0) route = routes[0];
+    route = (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.resolveRoute === 'function')
+      ? window.ElevationProfile.resolveRoute(props, { draft: draft, routes: routes })
+      : _fallbackRoute(props, draft, routes);
 
     if (!route) {
-      setBind(slotEl, 'at-insp-elev-route', 'No saved routes');
+      var isAt = props.activeTripSummary === true;
+      setBind(slotEl, 'at-insp-elev-route',
+        isAt ? _t('widget.elevation.noTrip', 'No trip route yet') : 'No saved routes');
       setBind(slotEl, 'at-insp-elev-gain', '--');
       setBind(slotEl, 'at-insp-elev-loss', '--');
       var emptyEl = slotEl.querySelector('[data-bind="at-insp-elev-empty"]');
@@ -259,8 +275,14 @@
 
     // PR-TF.23: elevation displayed per the user's unit preference.
     var _uElev = function (m) { return (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') ? window.Units.formatElevation(m) : Math.round(m) + ' m'; };
-    setBind(slotEl, 'at-insp-elev-gain', '+' + _uElev(ascent));
-    setBind(slotEl, 'at-insp-elev-loss', '-' + _uElev(descent));
+    // A route with no per-point altitude (a manual chain) has nothing to sum:
+    // `+0 m / −0 m` beside "No elevation data" reads as a measurement, so the
+    // tiles say '--' when there is no series behind them.
+    var hasStats = hasChart
+      || (typeof route.ascent === 'number' && route.ascent > 0)
+      || (typeof route.descent === 'number' && route.descent > 0);
+    setBind(slotEl, 'at-insp-elev-gain', hasStats ? '+' + _uElev(ascent) : '--');
+    setBind(slotEl, 'at-insp-elev-loss', hasStats ? '-' + _uElev(descent) : '--');
     var _h = elevPts.length > 0 ? Math.round(elevPts[0].elev) : null;
     var _l = _h;
     for (var _i = 1; _i < elevPts.length; _i++) {

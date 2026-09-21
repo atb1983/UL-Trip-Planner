@@ -135,6 +135,93 @@ globalThis.resetDraft = function resetDraft(canvasEl) {
   }
 };
 
+/* The trip's OWN route, read for a point's missing coordinates.
+ *
+ * Resolved through the SAME seam every route surface uses
+ * (`RouteUiHelpers.resolveActiveRoute`), so both shapes answer: an inline
+ * record the save built from the chain, and the library route the trip
+ * SELECTED (`routeId`) — each carrying the waypoints' coordinates.
+ *
+ * A NAME match wins (the point's own label against the record's waypoints), so
+ * a renamed or reordered point can never take another point's position. Without
+ * one, position decides: the origin is the chain's first waypoint, the
+ * destination its last — and the destination ONLY when the record holds two
+ * located waypoints, so a start-only record can never hand its one point to the
+ * destination. Nothing is invented: a waypoint with no coordinates answers
+ * nothing, and a trip with no route answers nothing.
+ */
+function _tdPointFromTripRoute(draft, field) {
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (!RU || typeof RU.resolveActiveRoute !== 'function') return null;
+  var wps = null;
+  try {
+    var resolved = RU.resolveActiveRoute(draft, { synthesize: false });
+    wps = (resolved && Array.isArray(resolved.waypoints)) ? resolved.waypoints : null;
+  } catch (_) { return null; }
+  if (!wps || !wps.length) return null;
+  var located = [];
+  for (var i = 0; i < wps.length; i++) {
+    var w = wps[i];
+    if (w && typeof w.lat === 'number' && isFinite(w.lat)
+        && typeof w.lon === 'number' && isFinite(w.lon)) located.push(w);
+  }
+  if (!located.length) return null;
+  var label = String(draft[field + 'Name'] || draft[field] || '').trim().toLowerCase();
+  if (label) {
+    for (var j = 0; j < located.length; j++) {
+      if (String(located[j].name || '').trim().toLowerCase() === label) return located[j];
+    }
+  }
+  if (field === 'origin') return located[0];
+  if (field === 'destination') return located.length >= 2 ? located[located.length - 1] : null;
+  return null;
+}
+
+/* Restore a WHERE point's COORDINATES alongside its label, on every prefill
+ * path that restores that label.
+ *
+ * `tdSetField` derives lat/lon ONLY when the value it is handed is a
+ * coordinate STRING, so every restore path brought a NAMED point back as a
+ * label with no position:
+ *   • the trip's chain collapsed to its first point — `RouteUiHelpers
+ *     .orderedTripPoints` drops a point with no coordinates — so the Trip Map
+ *     Preview drew a single origin pin (the legacy origin thumbnail, no line),
+ *     the distance strip and Offline & freshness had nothing to measure, and
+ *     the Calculate/Save bar stayed empty;
+ *   • the origin kept whatever coordinates the MOUNT had already seeded (the
+ *     home-location prefill), so a Madrid trip came back pinned in London —
+ *     the restored draft's numbers were never read (measured in the served
+ *     app: originLat 51.5074 for a draft that says 40.4168);
+ *   • the next save then wrote a route whose points had no coordinates.
+ *
+ * The flat keys read here are exactly the ones the designer's save writes and
+ * the location picker writes, so the restored state is the state that was
+ * saved. Nothing is invented: a draft without a coordinate restores none, and
+ * a point that is not set gets nothing.
+ *
+ * When the draft carries NO coordinate for a point the trip names, the trip's
+ * OWN route is read instead (_tdPointFromTripRoute): that record is the
+ * durable copy of WHERE the trip goes — CREATE TRIP writes one for every trip
+ * — so a draft whose numbers were never persisted (older drafts, a point that
+ * was only ever a label) still comes back with a chain the map can draw
+ * instead of collapsing to its first point.
+ */
+globalThis.tdRestorePointCoords = function tdRestorePointCoords(state, draft, field) {
+  if (!state || !draft || !field) return false;
+  if (!draft[field] && !state[field]) return false;   // no point, no position
+  var lat = draft[field + 'Lat'];
+  var lon = draft[field + 'Lon'];
+  if (typeof lat !== 'number' || !isFinite(lat) || typeof lon !== 'number' || !isFinite(lon)) {
+    var fromRoute = _tdPointFromTripRoute(draft, field);
+    if (!fromRoute) return false;
+    lat = fromRoute.lat;
+    lon = fromRoute.lon;
+  }
+  state[field + 'Lat'] = lat;
+  state[field + 'Lon'] = lon;
+  return true;
+};
+
 globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
   if (!canvasEl || typeof window === 'undefined') return;
   try {
@@ -151,6 +238,11 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
     st.originName = draft.originName || '';
     st.destination = draft.destination || '';
     st.destinationName = draft.destinationName || '';
+    // …with their positions (tdRestorePointCoords): the labels alone leave a
+    // named point at whatever coordinates the mount seeded, and a chain with
+    // one located point is not the trip that was saved.
+    tdRestorePointCoords(st, draft, 'origin');
+    tdRestorePointCoords(st, draft, 'destination');
     // The What section always starts fresh (user request) — activity and
     // intensity are intentionally NOT restored from the draft; the mount
     // seeded a blank activity instead of a forced 'walk' default.
@@ -177,6 +269,12 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
     globalThis.tdSuppressFlash = true;
     tdRefreshCompletion(canvasEl, st);
     globalThis.tdSuppressFlash = false;
+    // A point that is still a LABEL after the restore is placed here (same
+    // seam as the Active Trip round trip): the resumed trip must be a trip
+    // whose chain the map can draw and whose route record has endpoints.
+    if (typeof tdPlaceNamedTripPoints === 'function') {
+      try { tdPlaceNamedTripPoints(canvasEl, st); } catch (_) { /* best-effort */ }
+    }
     tdScheduleInspectorRefresh(canvasEl);
     // Preset-first: a resumed draft is in-progress work — expand the
     // roadmap sections so the form is visible (no fill path may leave
@@ -213,6 +311,9 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
     st.destinationName = draft.destinationName || draft.destination;
     tdSetField(canvasEl, 'destination', st.destination);
   }
+  // Positions ride with the labels (tdRestorePointCoords) — see the helper.
+  tdRestorePointCoords(st, draft, 'origin');
+  tdRestorePointCoords(st, draft, 'destination');
 
   // What — map the display-name activity to a canonical designer id.
   // Intensity is DERIVED from the canonical activity (walk→low, hike→mod,
@@ -277,6 +378,12 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
     tdSetField(canvasEl, 'destination', st.destination);
     st.destinationName = draft.destinationName || st.destination;
   }
+  // POINTS, not just labels (tdRestorePointCoords): the Active Trip round trip
+  // restored the two WHERE names and then drew a single origin pin, because a
+  // point with no coordinates is a point the chain resolver drops — and the
+  // origin kept the mount's home-location numbers instead of the trip's.
+  tdRestorePointCoords(st, draft, 'origin');
+  tdRestorePointCoords(st, draft, 'destination');
   // Loaded-route reference rides along so a re-save preserves it and the
   // active-trip map attribution survives an edit round-trip.
   st.destinations = draft.destinations || [];
@@ -360,49 +467,25 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   st.forecastSource = 'live';
   tdSetWeatherService('live');
 
-  // A LOADED LIBRARY ROUTE comes back as the trip's APPLIED route (user report:
-  // "load route → start active trip → go back to the designer to edit: it is not
-  // shown the loaded route, it shows as a manual route"). `routeId` IS the
-  // association — the save writes no inline record for it (wiring's
-  // `_tdTripRouteForSave` returns null when an id exists) — so without this the
-  // reopened designer only ever had the chain to draw and the WHERE section
-  // read as a hand-built route.
+  // The trip keeps its saved-route association (routeId/routeName) and its own
+  // route record, so a later save preserves them — but NOTHING is loaded into a
+  // surface. Reopening the designer must not auto-apply a route (user report:
+  // a trip created with a route came back with that route already drawn on the
+  // Trip Map Preview and measured by Offline & freshness, while the WHERE
+  // section showed the manual chain and offered to load a route). The route is
+  // the user's explicit act — Choose a saved route, or Calculate.
   //
-  // Resolution goes through the ONE by-id owner (`RouteUiHelpers.findSavedRoute`,
-  // which reads the Saved Routes panel's live list and falls back to storage),
-  // and the apply is the SAME `tdApplyRoute` the picker runs: the chip, the
-  // chain filled from the waypoints, the origin/destination COORDINATES and the
-  // map card's saved-route mode all come back exactly as the user left them.
-  // An id whose library entry is gone (the route was deleted mid-trip) has
-  // nothing to restore — the manual chain stays, which is the honest reading of
-  // a trip whose route no longer exists.
-  if (st.routeId) {
-    var libRoute = null;
-    try {
-      if (typeof window !== 'undefined' && window.RouteUiHelpers
-          && typeof window.RouteUiHelpers.findSavedRoute === 'function') {
-        libRoute = window.RouteUiHelpers.findSavedRoute(st.routeId);
-      }
-    } catch (_) { libRoute = null; }
-    if (libRoute && Array.isArray(libRoute.waypoints) && libRoute.waypoints.length
-        && typeof globalThis.tdApplyRoute === 'function') {
-      try { globalThis.tdApplyRoute(canvasEl, libRoute); } catch (_) { /* best-effort */ }
-    }
-  } else if (st.route && (st.route.routeFeature || st.route.gpx)) {
-    // A ROUTED record (the Calculate result: ORS routeFeature / a literal GPX)
-    // is restored as the trip's ACTIVE route, so the details card and the map
-    // come back exactly as the user left them. A chain-only record is
-    // deliberately NOT applied this way: the map card already draws the trip's
-    // own chain from state, and applying it as an applied route would hide the
-    // Calculate affordance the manual flow needs.
-    canvasEl._tdRoute = st.route;
-    if (typeof tdRefreshRouteDetailsCard === 'function') {
-      try { tdRefreshRouteDetailsCard(canvasEl, st.route); } catch (_) {}
-    }
-    if (typeof tdRefreshCanvasMapPreview === 'function') {
-      try { tdRefreshCanvasMapPreview(canvasEl, st); } catch (_) {}
-    }
-  }
+  // `canvasEl._tdRoute` IS "a route is loaded": every route surface reads that
+  // one handle (the map card, tdTripCacheBbox for the offline card, the WHERE
+  // route bar + its Calculate/Save pair, the section peek). Publishing it here
+  // — the old `canvasEl._tdRoute = st.route` for an inline route with
+  // routeFeature/gpx — is exactly what drew a route nobody applied. So the
+  // handle is cleared, not set: nothing to propagate, and the next save still
+  // reads state.route/state.routeId and keeps the trip's route record.
+  st.routeId = draft.routeId || '';
+  st.routeName = draft.routeName || '';
+  st.route = (draft.route && typeof draft.route === 'object') ? draft.route : null;
+  canvasEl._tdRoute = null;
 
   // Deploy CTA becomes an update action for an existing trip.
   var deployBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
@@ -417,6 +500,14 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   globalThis.tdSuppressFlash = true;
   tdRefreshCompletion(canvasEl, st);
   globalThis.tdSuppressFlash = false;
+  // A point that is still a LABEL after the restore — a draft written before
+  // coordinates were persisted, or a destination that was only ever a name
+  // (a preset's, a typed place) — is placed through the canonical seam, so the
+  // returned trip is a trip the map can draw and the route it saves can carry
+  // its endpoint.
+  if (typeof tdPlaceNamedTripPoints === 'function') {
+    try { tdPlaceNamedTripPoints(canvasEl, st); } catch (_) { /* best-effort */ }
+  }
   tdScheduleInspectorRefresh(canvasEl);
   // Preset-first: an edited trip is in-progress work — expand the roadmap
   // sections so the form is visible.

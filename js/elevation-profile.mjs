@@ -555,7 +555,116 @@
     + '</div>';
   }
 
+  // ── Which route does an elevation surface describe? ──────────────────────
+  //
+  // ONE rule for the two elevation surfaces (the dashboard/AT card and the AT
+  // inspector panel). Resolving the SAVED-ROUTE LIBRARY was not enough: an
+  // Active Trip built in the designer — calculated or manual — keeps its route
+  // INLINE on the draft (`draft.route`), so with no `routeId` to look up the
+  // cards fell through to "the first saved route" and drew a route the trip was
+  // never on (user report: "in the active trip I see this widget showing some
+  // elevation profile, but it is not showing the one related to the active
+  // trip").
+  //
+  // Order:
+  //   1. an explicitly handed route (`props.route`) — the caller resolved it;
+  //   2. ACTIVE TRIP (`props.activeTripSummary`, the same flag MapWidget and
+  //      JournalWidget branch on) → `window.globalGetActiveTripRoute()`, the
+  //      assembler every other AT surface reads: the designer's inline route,
+  //      else the associated saved route, else the trip's own itinerary. The
+  //      stats come from the shared RouteUiHelpers.computeRouteStats, so the
+  //      distance this chart is scaled by is the one the Trip Route card
+  //      states;
+  //   3. the associated saved route (`props.routeId` / `draft.routeId`);
+  //   4. the most recent saved route — the dashboard card is a gallery preview
+  //      there, and only there.
+  //
+  // Never fabricates: an Active Trip with nothing placed answers null so the
+  // card can say so instead of borrowing a route.
+
+  /** The raw draft a caller may hand in either place. */
+  function _readDraft(props, opts) {
+    if (props && props.draft && typeof props.draft === 'object') return props.draft;
+    if (opts && opts.draft && typeof opts.draft === 'object') return opts.draft;
+    return null;
+  }
+
+  /** The Active Trip's own route, shaped like a saved route so the profile code
+   *  downstream cannot tell the two apart. */
+  function _activeTripRoute(draft) {
+    var data = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalGetActiveTripRoute === 'function') {
+        data = window.globalGetActiveTripRoute();
+      }
+    } catch (_) { data = null; }
+    if (!data || !Array.isArray(data.waypoints) || !data.waypoints.length) return null;
+    var stats = null;
+    try {
+      var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (RH && typeof RH.computeRouteStats === 'function') stats = RH.computeRouteStats(data);
+    } catch (_) { stats = null; }
+    var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+    return {
+      id: data.routeId || null,
+      inline: !data.routeId,
+      // The trip record's own default name is 'Trip route' (RouteUiHelpers
+      // .buildTripRoute), so a trip whose chain exists without a persisted
+      // record reads the same here instead of an empty title.
+      name: data.routeName || (draft && (draft.tripName || draft.name)) || 'Trip route',
+      activity: (draft && draft.activity) || '',
+      transportMode: data.transportMode || null,
+      routeFeature: data.routeFeature || null,
+      gpx: data.gpx || null,
+      waypoints: data.waypoints,
+      // computeRouteStats measures the chain when the record carries no stored
+      // distance — the same number the Trip Route card shows for the same trip.
+      distance: stats ? num(stats.dist) : null,
+      ascent: stats ? num(stats.ascent) : null,
+      descent: stats ? num(stats.descent) : null,
+      duration: stats ? num(stats.duration) : null
+    };
+  }
+
+  /** The saved-route library: the associated route, else the most recent one. */
+  function _libraryRoute(routeId, routes) {
+    var list = Array.isArray(routes) ? routes : [];
+    var id = routeId || null;
+    if (id) {
+      try {
+        var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+        if (RH && typeof RH.findSavedRoute === 'function') {
+          var found = RH.findSavedRoute(id);
+          if (found) return found;
+        }
+      } catch (_) { /* fall through to the local scan */ }
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && (list[i].id === id || list[i]._id === id)) return list[i];
+      }
+      return null;
+    }
+    return list.length ? list[0] : null;
+  }
+
+  function resolveRoute(props, opts) {
+    var p = (props && typeof props === 'object') ? props : {};
+    var o = (opts && typeof opts === 'object') ? opts : {};
+    var draft = _readDraft(p, o);
+    // 1) Handed one explicitly.
+    if (p.route && typeof p.route === 'object'
+        && (p.route.routeFeature || (Array.isArray(p.route.waypoints) && p.route.waypoints.length))) {
+      return p.route;
+    }
+    // 2) The Active Trip's own route — and nothing else. A trip that has not
+    //    placed a point has no route to describe.
+    if (p.activeTripSummary === true) return _activeTripRoute(draft);
+    // 3) / 4) The saved-route library.
+    return _libraryRoute(p.routeId || (draft && draft.routeId) || null, o.routes);
+  }
+
   var ElevationProfile = {
+    // Which route this surface is about (see resolveRoute above).
+    resolveRoute: resolveRoute,
     extractPoints: extractPoints,
     computeAscentDescent: computeAscentDescent,
     sampleBars: sampleBars,

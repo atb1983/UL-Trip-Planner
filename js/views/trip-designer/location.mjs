@@ -182,9 +182,16 @@ function _tdPayloadHasCoords(p) {
  * Forward-geocode ONE place name to { lat, lon, name } — or null.
  *
  * The shared LocationCoordinator when it is loaded (it owns the geocode RPC +
- * its own shape check), else the same `geocode` RPC directly, which is the
- * documented fallback ActiveTripView's stop resolver uses. A failed or absent
- * geocode (offline, service down, unknown name) is null, never a guess.
+ * its own shape check), else the server's REAL forward-geocode method
+ * (`validateLocation` — a name string in, `{success, name, lat, lon, valid}`
+ * out, the same method the location picker's own validation face is built on).
+ * The `geocode` method the coordinator calls internally is kept as the LAST
+ * resort for any deployment that publishes it, but it is not in this server's
+ * RPC method set, so on its own it answered “unknown method” and every
+ * name-only point silently stayed unplaced.
+ *
+ * A failed or absent geocode (offline, service down, unknown name) is null,
+ * never a guess.
  */
 function _tdForwardGeocode(name) {
   try {
@@ -194,9 +201,23 @@ function _tdForwardGeocode(name) {
     if (typeof window !== 'undefined' && window.LocationCoordinator
         && typeof window.LocationCoordinator.resolve === 'function') {
       resolveFn = window.LocationCoordinator.resolve.bind(window.LocationCoordinator);
+    } else if (typeof window !== 'undefined'
+        && typeof window.cachedRpc === 'function') {
+      resolveFn = function (q) {
+        return window.cachedRpc('validateLocation', q, { ttl: 21600 }).then(function (res) {
+          return (res && typeof res.lat === 'number' && typeof res.lon === 'number')
+            ? { lat: res.lat, lon: res.lon, name: res.name || q } : null;
+        }).catch(function () {
+          if (!window.API || typeof window.API.rpc !== 'function') return null;
+          return window.API.rpc('geocode', q).then(function (res) {
+            return (res && typeof res.lat === 'number' && typeof res.lon === 'number')
+              ? { lat: res.lat, lon: res.lon, name: res.name || q } : null;
+          });
+        });
+      };
     } else if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
       resolveFn = function (q) {
-        return window.API.rpc('geocode', q).then(function (res) {
+        return window.API.rpc('validateLocation', q).then(function (res) {
           return (res && typeof res.lat === 'number' && typeof res.lon === 'number')
             ? { lat: res.lat, lon: res.lon, name: res.name || q } : null;
         });
@@ -210,6 +231,123 @@ function _tdForwardGeocode(name) {
     }).catch(function () { return null; });
   } catch (_) { return Promise.resolve(null); }
 }
+
+/* ── Placing the trip's NAMED points ────────────────────────────────────
+ *
+ * A WHERE point can be stored as a LABEL with no coordinates: a suggested
+ * preset fills its destination from a saved route's or a favourite place's
+ * NAME, and the manual entry path stores a typed place name as-is. Such a point
+ * cannot be drawn or measured, and the trip's chain — `orderedTripPoints`
+ * drops a point with no coordinates — collapses to its first point, so the Trip
+ * Map Preview showed a single origin pin with an empty action bar, the distance
+ * strip had nothing to measure, and the route record CREATE TRIP saved carried
+ * an endpoint that could never be placed (user report: “I have a start point and
+ * destination … it is not loading the route selected. we need to save as a
+ * route when the user creates a trip, even if the route it is not calculated”).
+ *
+ * This is the ONE seam that gives a label its coordinates, cheapest source
+ * first and never a guess:
+ *   1. a saved route whose NAME is the point's label — its own endpoint knows
+ *      where it goes, so a preset's destination is placed with no network call;
+ *   2. the existing forward-geocode (`_tdForwardGeocode` — LocationCoordinator,
+ *      else the `geocode` RPC), the same lookup the weather path already runs
+ *      for a name-only start point, and the same one ActiveTripView uses to
+ *      place its coordinate-less stops.
+ *
+ * The label itself is never rewritten (the user's own words stay on the pill),
+ * a failed lookup leaves the point exactly as it was, and each label is tried
+ * ONCE per session mount: `_tdPlaceAttempts` keys on field + label, so a
+ * repaint cannot re-fire a lookup and a renamed point gets its own attempt.
+ * The result is enrichment of a point that had no position — not an edit to the
+ * trip chain, so a calculated/library route is deliberately left alone (same
+ * rule tdResolveForecastPayloadArgs follows).
+ */
+var _tdPlaceAttempts = {};
+globalThis._tdResetPlaceAttempts = function _tdResetPlaceAttempts() { _tdPlaceAttempts = {}; };
+
+/** Write a point's coordinates when the lookup really answered with a pair. */
+function _tdPlaceWrite(state, field, coords) {
+  var lat = coords && coords.lat;
+  var lon = coords && coords.lon;
+  if (typeof lat !== 'number' || !isFinite(lat) || typeof lon !== 'number' || !isFinite(lon)) return false;
+  state[field + 'Lat'] = lat;
+  state[field + 'Lon'] = lon;
+  return true;
+}
+
+/** A saved route with this exact name — its endpoint is where the name is. */
+function _tdSavedRouteEndpoint(name, atEnd) {
+  var lower = String(name == null ? '' : name).trim().toLowerCase();
+  if (!lower) return null;
+  var routes = (typeof tdReadSavedRoutes === 'function') ? tdReadSavedRoutes() : [];
+  for (var i = 0; i < routes.length; i++) {
+    var r = routes[i];
+    if (!r || String(r.name || '').trim().toLowerCase() !== lower) continue;
+    var wps = Array.isArray(r.waypoints) ? r.waypoints : [];
+    var located = [];
+    for (var j = 0; j < wps.length; j++) {
+      var w = wps[j];
+      if (w && typeof w.lat === 'number' && isFinite(w.lat)
+          && typeof w.lon === 'number' && isFinite(w.lon)) located.push(w);
+    }
+    if (!located.length) continue;
+    return atEnd ? located[located.length - 1] : located[0];
+  }
+  return null;
+}
+
+/** Every surface that reads the chain, repainted after a point is placed. */
+function _tdRepaintAfterPlacement(canvasEl, state) {
+  if (!canvasEl || canvasEl.isConnected === false) return;
+  try { if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state); } catch (_) {}
+  try { if (typeof tdRefreshDetailPillLabels === 'function') tdRefreshDetailPillLabels(canvasEl); } catch (_) {}
+  try { if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state); } catch (_) {}
+  try { if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, state); } catch (_) {}
+  try { if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl); } catch (_) {}
+}
+
+/**
+ * Place every NAMED trip point that has no coordinates. Best-effort and
+ * idempotent: returns the number of points placed synchronously (a saved-route
+ * match), and repaints once when an answer — synchronous or geocoded — lands.
+ */
+globalThis.tdPlaceNamedTripPoints = function tdPlaceNamedTripPoints(canvasEl, state) {
+  var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  if (!canvasEl || !st) return 0;
+  var fields = ['origin', 'destination'];
+  if (Array.isArray(st.destinations)) {
+    for (var s = 0; s < st.destinations.length; s++) fields.push('destination-' + (s + 1));
+  }
+  var placed = 0;
+  var pending = [];
+  for (var i = 0; i < fields.length; i++) {
+    var field = fields[i];
+    var label = String(st[field + 'Name'] || st[field] || '').trim();
+    if (!label || label === 'My Location') continue;                       // nothing to place
+    if (typeof tdLooksLikeCoords === 'function' && tdLooksLikeCoords(label)) continue;
+    if (typeof st[field + 'Lat'] === 'number' && typeof st[field + 'Lon'] === 'number') continue; // already placed
+    var key = field + '|' + label.toLowerCase();
+    if (_tdPlaceAttempts[key]) continue;                                   // tried, or in flight
+    _tdPlaceAttempts[key] = true;
+    var exact = _tdSavedRouteEndpoint(label, field !== 'origin');
+    if (exact) {
+      if (_tdPlaceWrite(st, field, exact)) placed++;
+      continue;
+    }
+    pending.push({ field: field, label: label });
+  }
+  if (placed) _tdRepaintAfterPlacement(canvasEl, st);
+  if (pending.length) {
+    Promise.all(pending.map(function (p) {
+      return _tdForwardGeocode(p.label).then(function (coords) {
+        return coords ? _tdPlaceWrite(st, p.field, coords) : false;
+      });
+    })).then(function (answers) {
+      for (var a = 0; a < answers.length; a++) { if (answers[a]) _tdRepaintAfterPlacement(canvasEl, st); }
+    }).catch(function () { /* offline / unknown name: the point stays as it is */ });
+  }
+  return placed;
+};
 
 /**
  * The ARGS a weather RPC may be called with — coordinates, or nothing.
@@ -386,6 +524,131 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
   if (typeof tdRefreshRouteActions === 'function') {
     try { tdRefreshRouteActions(canvasEl, state); } catch (_) { /* best-effort */ }
   }
+  // The chain's PREREQUISITE rides with the pills it gates: the end point
+  // cannot exist without a start point, so the destination pill's disabled
+  // state is refreshed wherever the pills are (ONE owner — tdRefreshWhereGates).
+  if (typeof tdRefreshWhereGates === 'function') {
+    try { tdRefreshWhereGates(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
+};
+
+/**
+ * The WHERE chain's one prerequisite: an end point needs a start point.
+ *
+ * The end point is a FIELD on a chain, not a builder trigger, so it stays on
+ * screen (unlike Add-stop, which HIDES without an end point) — disabled, and
+ * with an accessible name that states the prerequisite rather than the action,
+ * because "Add end point" over a dead pill tells a screen reader nothing about
+ * why it does not respond.
+ *
+ * The observable is the same `tdOriginLabel` the pills renderer paints the
+ * start pill with, so "the start point is set" cannot mean two things.
+ */
+globalThis.tdRefreshWhereGates = function tdRefreshWhereGates(canvasEl, state) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var pill = canvasEl.querySelector('#td-pill-dest');
+  if (!pill) return;
+  var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  var originSet = !!(st && typeof tdOriginLabel === 'function' && tdOriginLabel(st));
+  var needsOrigin = tdResolveBadgeText('designer.where.dest.needsOrigin', 'Set a start point first');
+  if (pill.classList && typeof pill.classList.toggle === 'function') {
+    pill.classList.toggle('is-gated', !originSet);
+  }
+  pill.setAttribute('aria-disabled', originSet ? 'false' : 'true');
+  pill.setAttribute('aria-label', originSet
+    ? tdResolveBadgeText('designer.where.dest.aria', 'Set end point')
+    : needsOrigin);
+  if (originSet) {
+    if (pill.removeAttribute) pill.removeAttribute('title');
+  } else {
+    pill.setAttribute('title', needsOrigin);
+  }
+};
+
+/** Is the destination pill gated right now? The ONE read the handlers guard on
+ *  (the attribute the gate writes), so a state change and a click can never
+ *  disagree about whether the end point is reachable. */
+function _tdDestPillGated(pill) {
+  if (!pill || typeof pill.getAttribute !== 'function') return false;
+  return pill.getAttribute('aria-disabled') === 'true';
+}
+
+globalThis.tdClearStartPoint = function tdClearStartPoint(canvasEl) {
+  if (!canvasEl) return;
+  var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (!st) return;
+  // The start point anchors the chain. An end point and every stop sit AFTER
+  // it, so with the start gone they describe a route that cannot exist (user
+  // request: "the destination and stops points will be discarded too") — the
+  // same cascade the end point's own clear already applies to the stops.
+  st.origin = '';
+  st.originName = '';
+  st.originLat = null;
+  st.originLon = null;
+  st.originObj = null;
+  st.destination = '';
+  st.destinationName = '';
+  st.destinationLat = null;
+  st.destinationLon = null;
+  st.destinationObj = null;
+  st.startElev = null;
+  st.endElev = null;
+  if (typeof tdClearExtraStops === 'function') tdClearExtraStops(canvasEl);
+  // A calculated line was derived from this chain — it must not outlive the
+  // edit that broke it (same rule every point write applies).
+  if (typeof tdInvalidateInlineRoute === 'function') tdInvalidateInlineRoute(canvasEl);
+  var originInput = canvasEl.querySelector('#td-origin');
+  if (originInput) originInput.value = '';
+  var destInput = canvasEl.querySelector('#td-dest');
+  if (destInput) destInput.value = '';
+  if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, st);
+  if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+  if (typeof globalShowToast === 'function') {
+    globalShowToast(tdResolveBadgeText('designer.where.origin.cleared', 'Start point cleared'), 'info');
+  }
+};
+
+/**
+ * Remove the start point — always through the shared confirmation.
+ *
+ * Removing the start point is the one WHERE edit that takes other fields with
+ * it, so it always asks first (user request) and the message NAMES the cascade
+ * instead of asking an abstract "are you sure". The sentence adapts: with an
+ * end point or stops present it spells out that they go too; with nothing
+ * downstream it says only that a new start point can be set.
+ */
+globalThis.tdRequestClearStartPoint = function tdRequestClearStartPoint(canvasEl) {
+  if (!canvasEl) return;
+  var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+  var stopCount = (st && Array.isArray(st.destinations)) ? st.destinations.length : 0;
+  var endSet = !!(st && (st.destination || typeof st.destinationLat === 'number'));
+  var doClear = function () { tdClearStartPoint(canvasEl); };
+  // Nothing set → nothing to remove, and nothing to confirm.
+  if (!st || !tdOriginLabel(st)) { return; }
+  var title = tdResolveBadgeText('designer.where.origin.clearTitle', 'Remove the start point?');
+  var message = (endSet || stopCount > 0)
+    ? tdResolveBadgeText('designer.where.origin.clearMessage',
+      'The end point and every stop are discarded with it, along with any route you calculated.')
+    : tdResolveBadgeText('designer.where.origin.clearMessageSolo', 'You can set a new one at any time.');
+  var confirmLabel = tdResolveBadgeText('designer.where.origin.clearConfirm', 'Remove start point');
+  var cancelLabel = tdResolveBadgeText('designer.action.cancel', 'Cancel');
+  if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+    try {
+      window.globalShowConfirmDialogV2({
+        title: title, message: message, confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel, type: 'danger', onConfirm: doClear
+      });
+      return;
+    } catch (_) { /* fall through */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
+    try {
+      window.globalShowConfirmDialog(title, message, confirmLabel, cancelLabel, doClear);
+      return;
+    } catch (_) { /* fall through */ }
+  }
+  doClear();
 };
 
 // Compact km formatting: one decimal below 10 km, whole km from there on.
@@ -472,6 +735,20 @@ globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {
     });
   }
 
+  // Start-point clear (user request): ✕ on a filled pill removes the start
+  // point through the shared confirmation, which names the cascade it causes
+  // (end point + stops). Same mouse/touch-only convention as the pencil —
+  // hidden until filled, stopPropagation so the pill's open-picker click
+  // doesn't also fire.
+  var originClear = canvasEl.querySelector('#td-pill-origin-clear');
+  if (originClear) {
+    originClear.setAttribute('aria-label', tdResolveBadgeText('designer.where.origin.clear', 'Clear start point'));
+    originClear.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      tdRequestClearStartPoint(canvasEl);
+    });
+  }
+
   // Destination pill pencil: same edit affordance as the origin pill —
   // hidden until the pill holds a value, then right-aligned. Also
   // aria-hidden + tabindex=-1 (mouse/touch-only hint; the pill is the
@@ -532,8 +809,10 @@ globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {
   // closest() check for belt-and-suspenders like the extra-stop pills).
   var destPill = canvasEl.querySelector('#td-pill-dest');
   if (destPill) {
-    destPill.setAttribute('aria-label', tdResolveBadgeText('designer.where.dest.aria', 'Set end point'));
+    // The accessible name + disabled state are owned by tdRefreshWhereGates
+    // (it runs at the end of tdRenderLocationPills, below the initial render).
     destPill.addEventListener('click', function (ev) {
+      if (_tdDestPillGated(destPill)) return;
       if (ev && ev.target && typeof ev.target.closest === 'function'
         && ev.target.closest('.td-pill-clear')) return;
       if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
@@ -541,6 +820,7 @@ globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {
     destPill.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        if (_tdDestPillGated(destPill)) return;
         if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
       }
     });
@@ -598,9 +878,31 @@ globalThis._tdBuildLocationPickerHtml = function _tdBuildLocationPickerHtml(fiel
   });
 };
 
+/**
+ * The SetLocationPicker's init opts for a trip field — its own clear-confirm
+ * copy for the START POINT.
+ *
+ * The component's default clear dialog says "Your home base will be removed",
+ * which is the right sentence for the Preferences home base and the wrong one
+ * for a trip's start point, and it says nothing about the cascade (user
+ * request: the confirm must mention that the end point and the stops go too).
+ * The picker's documented contract is that the CALLER composes the copy, so the
+ * override lives here, per field — every other caller keeps the default.
+ */
+function _tdLocationPickerOpts(target, base) {
+  var opts = base || {};
+  if (target !== 'origin') return opts;
+  opts.clearTitle = tdResolveBadgeText('designer.where.origin.clearTitle', 'Remove the start point?');
+  opts.clearMessage = tdResolveBadgeText('designer.where.origin.clearMessage',
+    'The end point and every stop are discarded with it, along with any route you calculated.');
+  opts.clearConfirmLabel = tdResolveBadgeText('designer.where.origin.clearConfirm', 'Remove start point');
+  return opts;
+}
+
 globalThis._tdInitLocationPicker = function _tdInitLocationPicker(canvasEl, field) {
   if (typeof window === 'undefined' || typeof window.globalInitSetLocationPicker !== 'function') return;
   var existing = _tdFieldHome(field || _tdPickerField || 'origin');
+  var pickerTarget = field || _tdPickerField || 'origin';
   var api = window.globalInitSetLocationPicker('td-loc', {
     onApply: function (value) {
       if (!value || value.lat == null || value.lon == null) {
@@ -614,12 +916,23 @@ globalThis._tdInitLocationPicker = function _tdInitLocationPicker(canvasEl, fiel
       st[target + 'Lon'] = value.lon;
       if (typeof globalShowToast === 'function') globalShowToast('📍 ' + value.name + ' set', 'success');
       tdCloseLocationPicker();
+    },
+    // Clearing from INSIDE the picker must reach the trip, not just the
+    // picker's own fields: the component resets itself and hands the removal
+    // to its caller (docs: "persists the removal via the caller's onClear
+    // callback"). Unwired, clearing the start point here left origin,
+    // destination and stops untouched in the trip — the pill's ✕ and the
+    // picker's Clear would have disagreed about what "removed" means.
+    onClear: function () {
+      if (pickerTarget === 'origin' && typeof tdClearStartPoint === 'function') {
+        tdClearStartPoint(canvasEl);
+      }
     }
-  }, {
+  }, _tdLocationPickerOpts(pickerTarget, {
     initial: { name: existing.name, lat: existing.lat, lon: existing.lon },
     mapEnabled: typeof tdIsPluginEnabled === 'function' ? tdIsPluginEnabled('map') : undefined,
     exitEditOnApply: false
-  });
+  }));
   globalThis._tdPickerApi = api;
   // Prefill an already-set location so edits start from the current value
   // (verified state → map preview + enabled apply).
@@ -696,8 +1009,16 @@ globalThis.tdValidateManualLocation = function tdValidateManualLocation(canvasEl
       return;
     }
   }
-  // Not coordinates — treat as a city/place name. Store as-is.
+  // Not coordinates — treat as a city/place name. Store as-is: the LABEL the
+  // user typed is what the pill shows. The name still needs a POSITION for
+  // anything to be measured or drawn from it, so the placement seam is asked
+  // for it here too (tdPlaceNamedTripPoints — a saved route by that name
+  // answers immediately, otherwise the canonical forward-geocode does, and a
+  // failed lookup simply leaves the point as typed).
   tdSetField(canvasEl, field, val);
+  if (typeof tdPlaceNamedTripPoints === 'function') {
+    try { tdPlaceNamedTripPoints(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
   if (input) { if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
   if (msg) { msg.hidden = true; }
 };

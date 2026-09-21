@@ -393,11 +393,21 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   // from the header into the day row, so single-day trips hide the row).
   var dayRow = card.querySelector('#td-env-day-row');
   if (!state.startDate || !state.durationDays) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
-  var days = Math.max(1, Math.ceil((typeof state.durationDays === 'number' ? state.durationDays : 0.1)));
-  // Multi-day only: a 1-day trip has nothing to select between.
-  if (days < 2) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
+  // Count the actual calendar days the trip spans (start date → end date),
+  // not the stored fractional duration. An overnight plan whose durationDays
+  // is ~0.48 still spans 2 calendar days, so both get a chip.
+  var end = (typeof globalThis.tdTripEndDate === 'function') ? globalThis.tdTripEndDate(state) : null;
+  var calendarDays = 1;
+  if (end && !isNaN(end.getTime())) {
+    var startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    var endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    calendarDays = Math.round((endDay - startDay) / 86400000) + 1;
+  }
+  // Multi-day only: a 1-day trip has nothing to select between.
+  if (calendarDays < 2) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
+  var days = calendarDays;
   strip.hidden = false;
   if (dayRow) dayRow.hidden = false;
   // WHICH scope is on screen — the ONE resolver (environment.mjs), not a second

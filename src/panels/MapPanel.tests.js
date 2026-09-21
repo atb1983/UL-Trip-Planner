@@ -7669,6 +7669,43 @@ async function runTests() {
   t.equal(bareSearch.value, '', '...clearing the field after a hit');
   t.equal(bareSearch._focused, false, '...and giving the keyboard back to the map');
 
+  // ── 39d. The activity pill belongs to the activities-customization plugin ─
+  // The pill is the one place a user CHANGES the route's activity, and with
+  // the plugin off the designer hides the whole What section (and the canonical
+  // availability checker keeps only the hiking-family built-ins), so the map
+  // must not offer a choice the app no longer models (user request: "do not
+  // show this if activity customization is disabled (the plugin)").
+  console.log('\n39d. The header activity pill is withheld when the activities plugin is off');
+  var ACT_TILES = [{ id: 'osm', label: 'Street', icon: '\uD83C\uDF0D', name: 'OpenStreetMap' }];
+  var activitiesOnFx = makeSidebarWindow({}, { newRoute: true, waypoints: [] },
+    { tileOptions: function () { return ACT_TILES.slice(); } });
+  var activitiesOnHtml = String(activitiesOnFx.slot.innerHTML);
+  t.assert(activitiesOnHtml.indexOf('id="mp-activity-wrap"') !== -1
+    && activitiesOnHtml.indexOf('id="mp-activity-pill"') !== -1
+    && activitiesOnHtml.indexOf('id="mp-activity-popover"') !== -1,
+    'an enabled environment (no seam at all) keeps the activity pill + its popover');
+  t.assert(activitiesOnHtml.indexOf('id="mp-tile-pill"') !== -1,
+    'and the basemap picker is there in both cases, so the comparison below is about ONE control');
+
+  var activitiesOffFx = makeSidebarWindow({}, { newRoute: true, waypoints: [] },
+    { tileOptions: function () { return ACT_TILES.slice(); } });
+  activitiesOffFx.win.globalIsPluginEnabled = function (id) { return id !== 'activities'; };
+  // Re-mount against the SAME fixture window so the gate is read by the mount
+  // that renders the header (the markup is what withholds the control).
+  activitiesOffFx.win.MapPanel.mount(activitiesOffFx.slot, { newRoute: true, waypoints: [] });
+  var activitiesOffHtml = String(activitiesOffFx.slot.innerHTML);
+  t.assert(activitiesOffHtml.indexOf('id="mp-activity-wrap"') === -1
+    && activitiesOffHtml.indexOf('id="mp-activity-pill"') === -1
+    && activitiesOffHtml.indexOf('id="mp-activity-popover"') === -1,
+    'the activities plugin off renders NO activity wrap, pill or popover');
+  t.assert(activitiesOffHtml.indexOf('id="mp-tile-pill"') !== -1
+    && activitiesOffHtml.indexOf('id="mp-more-wrap"') !== -1,
+    '...while the basemap picker and the ⋮ menu stay (map options, not activity ones)');
+  t.assert(/_activitiesPluginOn\(\)/.test(mpSrc)
+    && /globalIsPluginEnabled\('activities'\)/.test(mpSrc)
+    && /plugin_activities'\)\s*!==\s*'false'/.test(mpSrc),
+    'the gate reads the canonical seams then the plugin_activities preference, fail-open');
+
   // Scenario 1 is unchanged — and its search box is live too (one rule for the
   // box, not one per scenario).
   t.assert(routeViewerHtml.indexOf('id="mp-activity-pill"') !== -1

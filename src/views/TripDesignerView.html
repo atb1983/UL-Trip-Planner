@@ -4625,6 +4625,29 @@
     outline-offset: 2px;
   }
 
+  /* Gated end point (user request): with no start point there is nothing for
+     an end point to follow, so the pill stays ON SCREEN — the chain still
+     reads "start ➔ end" and the user can see what is missing — but it goes
+     inert: dimmed, no pointer, no hover lift, and its edit/clear affordances
+     (which would each open a picker for a value that cannot exist) are gone.
+     State + accessible name are owned by tdRefreshWhereGates, so the styling
+     and the behavior can never disagree. */
+  .td-location-pill.is-gated {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .td-location-pill.is-gated:hover,
+  .td-location-pill.is-gated:focus-visible {
+    border-color: var(--td-border, rgba(255, 255, 255, 0.08));
+    background: transparent;
+    outline: none;
+  }
+  .td-location-pill.is-gated .td-pill-chevron,
+  .td-location-pill.is-gated .td-pill-edit,
+  .td-location-pill.is-gated .td-pill-clear {
+    display: none;
+  }
+
   /* ── Non-editable pill text ──────────────────────────────────────── */
   .td-pill-text {
     flex: 1;
@@ -6305,6 +6328,29 @@
     display: none;
   }
   .td-canvas-leaflet-host .leaflet-container {
+    background: #0c1526;
+  }
+  /* Container-level origin/destination thumbnail (the designer's legacy
+     origin map) — a host of its own, for the same reason the route preview
+     has one: a map must never be created ON .td-insp-map. It used to be, and
+     the `innerHTML = ""` that required destroyed the card's own layers with
+     it (the empty-state guidance, the SVG route fallback, the origin pin,
+     the coords/hint overlay) — which is how "No trip map yet" ended up
+     standing over a card that already had a chain, and why the guidance could
+     never come back afterwards. Same fill contract as the route host, one
+     step lower in z: when both exist the route preview is the one on top. */
+  .td-canvas-origin-host {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    background: linear-gradient(160deg, #0c1526 0%, #070b16 100%);
+  }
+  .td-canvas-origin-host[hidden] {
+    display: none;
+  }
+  .td-canvas-origin-host .leaflet-container {
     background: #0c1526;
   }
 
@@ -8616,6 +8662,17 @@
     background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
     border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
   }
+  /* Download map — the trip AREA's offline copy, riding the same row (user
+     request). Deliberately NEUTRAL, not a third accent: it is not a step of the
+     route's lifecycle (Calculate → Save), it stores what the route already is,
+     so it must not compete with the two actions beside it. The muted tone also
+     survives the theme switch, because it is mixed from the text token rather
+     than a fixed brand colour. */
+  .td-route-action--dl {
+    color: var(--text-secondary, #cbd5e1);
+    background: color-mix(in srgb, var(--text-secondary, #cbd5e1) 12%, transparent);
+    border-color: color-mix(in srgb, var(--text-secondary, #cbd5e1) 38%, transparent);
+  }
   @media (prefers-reduced-motion: reduce) { .td-route-action { transition: none; } }
   @media (max-width: 720px), (pointer: coarse) {
     .td-route-action { min-height: 44px; padding: 10px 14px; font-size: 11px; }
@@ -8773,27 +8830,6 @@
     gap: 4px;
   }
   .td-route-detail-status[hidden] {
-    display: none;
-  }
-
-  /* Stops micro-hint — the sentence about where a stop belongs. It shares the
-     route bar's row with #td-route-actions (user request: "try to put them
-     both in 1 line if space is available"): flex: 0 1 auto so it takes only the
-     width its text needs and the bar's own flex-wrap drops it onto its own
-     line when the form column is narrow. No margin-top — the bar's 8px gap is
-     the row's spacing, and a margin here would also add to the wrapped case.
-     Left-aligned now: it reads as the tail of a control row, not as a centered
-     caption of its own. Hidden while a route is applied (the route owns the
-     stops then) — tdRefreshAddStopCap owns that flag. */
-  .td-stops-hint {
-    flex: 0 1 auto;
-    min-width: 0;
-    font-size: 9.5px;
-    font-style: italic;
-    line-height: 1.35;
-    color: var(--td-text-tertiary, #64748b);
-  }
-  .td-stops-hint[hidden] {
     display: none;
   }
 
@@ -9729,12 +9765,28 @@
     'designer.where.origin.empty': { en: 'Set start point', es: 'Fijar punto de inicio' },
     'designer.where.origin.aria': { en: 'Set start point', es: 'Fijar punto de inicio' },
     'designer.where.origin.edit': { en: 'Edit start point', es: 'Editar punto de inicio' },
+    // Start-point removal (user request): the pill's ✕, the shared confirm it
+    // asks through, and the toast that reports it. The confirm NAMES the
+    // cascade because removing the start takes the end point and every stop
+    // with it — the message says so, and the solo variant is used when there
+    // is nothing downstream to lose.
+    'designer.where.origin.clear': { en: 'Clear start point', es: 'Borrar punto de inicio' },
+    'designer.where.origin.cleared': { en: 'Start point cleared', es: 'Punto de inicio borrado' },
+    'designer.where.origin.clearTitle': { en: 'Remove the start point?', es: '¿Quitar el punto de inicio?' },
+    'designer.where.origin.clearMessage': { en: 'The end point and every stop are discarded with it, along with any route you calculated.', es: 'El punto final y todas las paradas se descartan con él, junto con cualquier ruta que hayas calculado.' },
+    'designer.where.origin.clearMessageSolo': { en: 'You can set a new one at any time.', es: 'Puedes fijar otro cuando quieras.' },
+    'designer.where.origin.clearConfirm': { en: 'Remove start point', es: 'Quitar punto de inicio' },
     'designer.where.dest.edit': { en: 'Edit end point', es: 'Editar punto final' },
     'designer.where.dest.clear': { en: 'Clear end point', es: 'Borrar punto final' },
     'designer.where.dest.cleared': { en: 'End point cleared', es: 'Punto final borrado' },
     'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'designer.where.dest.empty': { en: 'Add end point (optional)', es: 'Añadir punto final (opcional)' },
     'designer.where.dest.aria': { en: 'Set end point', es: 'Fijar punto final' },
+    // The end point's prerequisite (user request): with no start point there
+    // is nothing for an end point to follow, so the pill goes inert and this
+    // is its accessible name + tooltip — it states WHY rather than repeating
+    // the action. Written by tdRefreshWhereGates, never by static markup.
+    'designer.where.dest.needsOrigin': { en: 'Set a start point first', es: 'Fija primero un punto de inicio' },
     // Extra stop pills ('Stop 1', 'Stop 2', …). {n} is substituted in JS.
     'designer.where.addStop': { en: 'Add stop', es: 'Añadir parada' },
     // Intermediate-stop caps (v13). Soft = nudge, hard = button disabled.
@@ -9757,7 +9809,6 @@
     'designer.where.routeApplied': { en: '✓ Route', es: '✓ Ruta' },
     'designer.where.routeClear': { en: 'Clear route', es: 'Quitar ruta' },
     'designer.where.routeSwap': { en: 'Change route', es: 'Cambiar ruta' },
-    'designer.where.stopsHint': { en: 'Stops go between start and end point.', es: 'Las paradas van entre el inicio y el punto final.' },
     'designer.where.badge.route': { en: '✓ Route', es: '✓ Ruta' },
     // Offline-map cache readiness (offline-map §12.5).
     'designer.where.cacheChecking': { en: 'Checking map cache…', es: 'Comprobando caché del mapa…' },
@@ -9769,6 +9820,9 @@
     'designer.where.cacheUnchecked': { en: 'Could not check the map cache — {est} to store it anyway.', es: 'No se pudo comprobar la caché del mapa — {est} para guardarlo igualmente.' },
     'designer.where.cacheTooLarge': { en: 'Area too large — zoom in or reduce distance', es: 'Zona demasiado grande — haz zoom o reduce la distancia' },
     'designer.where.cacheDownload': { en: 'Download map', es: 'Descargar mapa' },
+    // The row's control states the cost in its title/accessible name (it has no
+    // sentence beside it the way the notice's '{est} needed' line does).
+    'designer.where.cacheDownloadTitle': { en: 'Download this trip’s map area for offline use', es: 'Descarga la zona del mapa de este viaje para uso sin conexión' },
     'designer.where.cacheDismiss': { en: 'Dismiss map cache notice', es: 'Ocultar aviso de caché del mapa' },
     'designer.where.caching': { en: 'Caching…', es: 'Guardando…' },
     'designer.where.cacheDone': { en: 'Map cached for offline use', es: 'Mapa guardado para uso sin conexión' },

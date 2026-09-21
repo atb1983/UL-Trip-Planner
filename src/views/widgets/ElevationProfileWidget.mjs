@@ -120,6 +120,26 @@
     return [];
   }
 
+  /** Pre-boot fallback for the shared resolver (js/elevation-profile.mjs).
+   *
+   *  Only reached when the seam is not on the page — the built app always has
+   *  it. Deliberately WITHOUT the old "first saved route" last resort on an
+   *  Active Trip: that is what put a library route's profile on a trip that
+   *  never loaded one.
+   */
+  function _fallbackRoute(props, draft, routes) {
+    if (props && props.activeTripSummary === true) return null;
+    var id = (props && props.routeId) || (draft && draft.routeId) || null;
+    var list = Array.isArray(routes) ? routes : [];
+    if (id) {
+      for (var r = 0; r < list.length; r++) {
+        if (list[r] && (list[r].id === id || list[r]._id === id)) return list[r];
+      }
+      return null;
+    }
+    return list.length ? list[0] : null;
+  }
+
   function _extractElevationPoints(route) {
     // Shared extraction (js/elevation-profile.mjs) — never fabricate.
     if (typeof window !== 'undefined' && window.ElevationProfile
@@ -194,39 +214,35 @@
     props = props || {};
     if (!slotEl) return;
 
-    var route = null;
     var draft = props.draft || (typeof window !== 'undefined' && window.localStorage && (function () {
       try {
         var raw = window.localStorage.getItem('td_shell_designer_draft');
         return raw ? JSON.parse(raw) : null;
       } catch (_) { return null; }
     })());
-    // Primary: resolve the active trip's route via the canonical seam
-    // (RouteUiHelpers.findSavedRoute) — every other AT surface uses this.
-    var targetRouteId = props.routeId || (draft && draft.routeId);
-    if (targetRouteId && typeof window !== 'undefined' && window.RouteUiHelpers
-        && typeof window.RouteUiHelpers.findSavedRoute === 'function') {
-      try { route = window.RouteUiHelpers.findSavedRoute(targetRouteId); } catch (_) { route = null; }
-    }
-    // Fallback: manual search through localStorage routes (legacy path).
-    if (!route && targetRouteId) {
-      var routes = _loadRoutes();
-      for (var r = 0; r < routes.length; r++) {
-        if (routes[r].id === targetRouteId || routes[r]._id === targetRouteId) {
-          route = routes[r];
-          break;
-        }
-      }
-    }
-    // Last resort: first saved route (only when no active trip route exists).
-    if (!route && !targetRouteId) {
-      var routes = _loadRoutes();
-      if (routes.length > 0) route = routes[0];
-    }
+    // WHICH route this card describes is the shared rule (resolveRoute in
+    // js/elevation-profile.mjs), so the Active Trip card cannot draw a profile
+    // for a route the trip is not on: an AT mount resolves the TRIP's own route
+    // (its designer chain / calculated geometry / associated saved route) while
+    // a dashboard mount keeps its gallery contract (the most recent saved one).
+    var route = (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.resolveRoute === 'function')
+      ? window.ElevationProfile.resolveRoute(props, { draft: draft, routes: _loadRoutes() })
+      : _fallbackRoute(props, draft, _loadRoutes());
 
     var h = window.BaseWidget.header('⛰️', 'Elevation', null, { titleId: 'ep-widget-title', i18nKey: 'widget.title.elevation' });
 
     if (!route) {
+      // The copy names what is actually missing: on an Active Trip the saved
+      // -route library is not what this card is about, so it says the trip has
+      // no route yet instead of asking for a library the trip never uses.
+      var isAt = props.activeTripSummary === true;
+      var emptyName = isAt ? _t('widget.elevation.noTrip', 'No trip route yet')
+        : 'No saved routes';
+      var emptyHint = isAt ? _t('widget.elevation.noTripHint', 'Add a start point to see elevation')
+        : 'Save a route to see elevation';
+      var emptyBody = isAt ? _t('widget.elevation.noTripBody', '⛰️ Add a start point to this trip to see its elevation profile.')
+        : '⛰️ Save a route to see elevation profile.';
       // miniPreview must be a DIRECT child of the .widget wrapper (registry
       // keeps header + preview in mini mode). It also needs the
       // widget-mini-preview class — the bare .ep-mini-preview class alone
@@ -237,12 +253,12 @@
           '<div class="widget-mini-preview ep-mini-preview">' +
             '<div class="ep-mini-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</div>' +
             '<div class="ep-mini-body">' +
-              '<div class="ep-mini-name">No saved routes</div>' +
-              '<div class="ep-mini-gain">Save a route to see elevation</div>' +
+              '<div class="ep-mini-name">' + _esc(emptyName) + '</div>' +
+              '<div class="ep-mini-gain">' + _esc(emptyHint) + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="ep-root">' +
-            '<div class="ep-empty">⛰️ Save a route to see elevation profile.</div>' +
+            '<div class="ep-empty">' + _esc(emptyBody) + '</div>' +
           '</div>',
           'elevation-profile-widget',
           { labelledBy: 'ep-widget-title' }
@@ -259,6 +275,12 @@
     var hasChart = elevPts.length >= 2;
     // PR-TF.23: elevation displayed per the user's unit preference.
     var _uElev = function (m) { return (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') ? window.Units.formatElevation(m) : Math.round(m) + ' m'; };
+    // A trip whose route carries no per-point altitude (a manual chain) has
+    // nothing to report — `+0 m / −0 m` beside "No elevation data" reads as a
+    // measurement, so the tiles say '--' when there is no series to sum.
+    var hasStats = hasChart
+      || (typeof route.ascent === 'number' && route.ascent > 0)
+      || (typeof route.descent === 'number' && route.descent > 0);
 
     var high = null, low = null;
     for (var ei = 0; ei < elevPts.length; ei++) {
@@ -267,10 +289,9 @@
     }
 
     var miniPreview = '<div class="widget-mini-preview ep-mini-preview">'
-      + '<div class="ep-mini-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</div>'
-      + '<div class="ep-mini-body">'
+      + '<div class="ep-mini-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</div>'        + '<div class="ep-mini-body">'
         + '<div class="ep-mini-name">' + _esc(route.name || 'Latest Route') + '</div>'
-        + '<div class="ep-mini-gain">' + _uElev(ascent) + ' gain</div>'
+        + '<div class="ep-mini-gain">' + (hasStats ? _uElev(ascent) + ' gain' : _esc(_t('widget.elevation.noData', 'No elevation data'))) + '</div>'
       + '</div>'
     + '</div>';
 
@@ -291,8 +312,8 @@
         + (hasChart ? '<span class="ep-peak-chip">▲ ' + Math.round(high) + ' m</span>' : '')
       + '</div>'
       + '<div class="ep-tiles">'
-        + '<div class="ep-tile ep-tile--gain"><span class="l">Gain</span><strong>+' + _uElev(ascent) + '</strong></div>'
-        + '<div class="ep-tile ep-tile--loss"><span class="l">Descent</span><strong>-' + _uElev(descent) + '</strong></div>'
+        + '<div class="ep-tile ep-tile--gain"><span class="l">Gain</span><strong>' + (hasStats ? '+' + _uElev(ascent) : '--') + '</strong></div>'
+        + '<div class="ep-tile ep-tile--loss"><span class="l">Descent</span><strong>' + (hasStats ? '-' + _uElev(descent) : '--') + '</strong></div>'
         + '<div class="ep-tile ep-tile--high"><span class="l">High</span><strong>' + (high != null ? _uElev(Math.round(high)) : '--') + '</strong></div>'
         + '<div class="ep-tile ep-tile--low"><span class="l">Low</span><strong>' + (low != null ? _uElev(Math.round(low)) : '--') + '</strong></div>'
       + '</div>'

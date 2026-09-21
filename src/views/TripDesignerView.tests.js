@@ -408,6 +408,55 @@ function makeMockNode(canvas, fingerprint) {
       return Object.prototype.hasOwnProperty.call(this._attrs, key) ? this._attrs[key] : null;
     },
     removeAttribute(name) { delete this._attrs[String(name).toLowerCase()]; },
+    get hidden() {
+      return Object.prototype.hasOwnProperty.call(this._attrs, 'hidden');
+    },
+    set hidden(v) {
+      const key = 'hidden';
+      if (v) {
+        this._attrs[key] = '';
+        const html = canvas._innerHTML;
+        const fpIdx = html.indexOf(this._fingerprint);
+        if (fpIdx !== -1) {
+          const tagEndIdx = html.indexOf('>', fpIdx);
+          if (tagEndIdx !== -1) {
+            const tagStart = html.lastIndexOf('<', fpIdx);
+            if (tagStart !== -1) {
+              // `openTag` EXCLUDES the `>` at tagEndIdx, so the boolean
+              // attribute is appended bare and the `>` comes from the
+              // retained tail. Slicing the last character off first (an
+              // earlier revision of this setter did) ate the closing quote
+              // of the preceding attribute and emitted a second `>`: the
+              // node's own id became `id="td-env-day-strip hidden", so every
+              // later #id lookup for that element returned null.
+              const openTag = html.substring(tagStart, tagEndIdx);
+              if (!/\bhidden\b/.test(openTag)) {
+                const updated = openTag + ' hidden';
+                canvas._innerHTML = html.substring(0, tagStart) + updated + html.substring(tagEndIdx);
+              }
+            }
+          }
+        }
+      } else {
+        delete this._attrs[key];
+        const html = canvas._innerHTML;
+        const fpIdx = html.indexOf(this._fingerprint);
+        if (fpIdx !== -1) {
+          const tagEndIdx = html.indexOf('>', fpIdx);
+          if (tagEndIdx !== -1) {
+            const tagStart = html.lastIndexOf('<', fpIdx);
+            if (tagStart !== -1) {
+              const openTag = html.substring(tagStart, tagEndIdx);
+              const re = /\s*hidden(?:\s*=\s*["'][^"']*["'])?/g;
+              const cleaned = openTag.replace(re, '').replace(/\s{2,}/g, ' ').replace(/>\s+</g, '><').trim();
+              if (cleaned !== openTag) {
+                canvas._innerHTML = html.substring(0, tagStart) + cleaned + html.substring(tagEndIdx);
+              }
+            }
+          }
+        }
+      }
+    },
     classList: {
       _set: {},
       add(c) { this._set[c] = true; },
@@ -707,6 +756,14 @@ function minimalI18nDict() {
     'designer.where.origin.empty': { en: 'Set start point', es: 'Fijar punto de inicio' },
     'designer.where.origin.aria': { en: 'Set start point', es: 'Fijar punto de inicio' },
     'designer.where.origin.edit': { en: 'Edit start point', es: 'Editar punto de inicio' },
+    'designer.where.origin.clear': { en: 'Clear start point', es: 'Borrar punto de inicio' },
+    'designer.where.origin.cleared': { en: 'Start point cleared', es: 'Punto de inicio borrado' },
+    'designer.where.origin.clearTitle': { en: 'Remove the start point?', es: '¿Quitar el punto de inicio?' },
+    'designer.where.origin.clearMessage': { en: 'The end point and every stop are discarded with it, along with any route you calculated.', es: 'El punto final y todas las paradas se descartan con él, junto con cualquier ruta que hayas calculado.' },
+    'designer.where.origin.clearMessageSolo': { en: 'You can set a new one at any time.', es: 'Puedes fijar otro cuando quieras.' },
+    'designer.where.origin.clearConfirm': { en: 'Remove start point', es: 'Quitar punto de inicio' },
+    'designer.where.dest.aria': { en: 'Set end point', es: 'Fijar punto final' },
+    'designer.where.dest.needsOrigin': { en: 'Set a start point first', es: 'Fija primero un punto de inicio' },
     'designer.where.dest.edit': { en: 'Edit end point', es: 'Editar punto final' },
     'designer.where.dest.clear': { en: 'Clear end point', es: 'Borrar punto final' },
     'designer.where.dest.cleared': { en: 'End point cleared', es: 'Punto final borrado' },
@@ -1529,6 +1586,87 @@ async function runTests() {
       'a non-overnight plan sends no shape');
   });
 
+  // User report: a trip created with a route came back with that route already
+  // loaded — drawn on the Trip Map Preview and measured by Offline & freshness
+  // — while the WHERE section showed the manual chain and still offered to load
+  // a route. Reopening the designer must not auto-apply a route: the apply is
+  // the user's explicit act (Choose a saved route / Calculate).
+  await tester.group('edit restore: reopening the designer loads NO route', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // A deployed draft from a trip whose route the user CALCULATED: inline ORS
+    // geometry + a literal GPX on `route`, plus the library association the
+    // trip may also carry. This is the shape that used to re-publish the route
+    // onto the canvas (the hydrate's inline branch).
+    const inlineRoute = {
+      id: '', inline: true, name: 'Derived Ridge',
+      waypoints: [{ lat: 37.7456, lon: -119.5337 }, { lat: 37.72, lon: -119.46 }],
+      routeFeature: { geometry: { coordinates: [[-119.5337, 37.7456], [-119.46, 37.72]] } },
+      gpx: '<gpx/>'
+    };
+    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Lone Pine, CA', originName: 'Lone Pine, CA',
+      destination: 'Camp', destinationName: 'Camp',
+      destinations: ['Spring'],
+      routeId: 'sr-1789', routeName: 'Ridge Loop',
+      route: inlineRoute,
+      activity: 'hike', crew: 'solo', startDate: FUTURE_START, durationDays: 2
+    }));
+
+    // A stale handle from an earlier apply in the same canvas must not survive
+    // the restore either — the invariant is "no route is loaded", not "no new
+    // route was loaded".
+    sb.canvas._tdRoute = { id: 'stale', name: 'Stale Route' };
+    sb.sandbox.tdHydrateEditDraft(sb.canvas);
+
+    t.assert(sb.canvas._tdRoute === null,
+      'edit restore publishes NO applied-route handle (got '
+        + JSON.stringify(sb.canvas._tdRoute) + ')');
+    // The association + the trip's own route record still ride out on the next
+    // save, so a reopen never LOSES the trip's route — it just doesn't load it.
+    t.assert(st.routeId === 'sr-1789' && st.routeName === 'Ridge Loop',
+      'the saved-route association survives the restore (got ' + st.routeId + '/' + st.routeName + ')');
+    t.assert(st.route && st.route === inlineRoute || (st.route && st.route.name === 'Derived Ridge'),
+      'the trip\'s own route record survives for the next save (got '
+        + JSON.stringify(st.route && st.route.name) + ')');
+    t.assert(st.destination === 'Camp' && (st.destinations || []).indexOf('Spring') !== -1,
+      'the WHERE chain is still restored (the trip keeps its places)');
+
+    // The section peek answers with the WHERE chain, not the association: the
+    // peek used to announce "🗺️ Ridge Loop" over a designer with no route
+    // loaded, which is the same disagreement the report describes.
+    sb.sandbox.tdRefreshSectionPeeks(sb.canvas, st);
+    const peek = sb.canvas.querySelector('[data-peek="where"]');
+    t.assert(peek && peek.textContent.indexOf('Ridge Loop') === -1,
+      'the Where peek does not claim a loaded route (got: ' + (peek && peek.textContent) + ')');
+    t.assert(peek && peek.textContent.indexOf('Lone Pine') !== -1,
+      'the Where peek states the chain instead (got: ' + (peek && peek.textContent) + ')');
+
+    // …and the peek still announces it the moment a route IS loaded: the fix
+    // moves the peek onto the applied handle, it does not delete the behavior.
+    sb.canvas._tdRoute = { id: 'sr-1789', name: 'Ridge Loop', waypoints: inlineRoute.waypoints };
+    sb.sandbox.tdRefreshSectionPeeks(sb.canvas, st);
+    t.assert(peek.textContent.indexOf('Ridge Loop') !== -1,
+      'a loaded route still takes over the peek (got: ' + peek.textContent + ')');
+    sb.canvas._tdRoute = null;
+
+    // Source pin: the hydrate must not re-publish the handle again (the whole
+    // class of bug — one line putting the route back on every surface). Asserted
+    // against CODE, not prose: the comment above the line quotes the assignment
+    // it replaced, and a naive regex would read that quote as the bug.
+    const draftCode = fs.readFileSync(
+      path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'draft.mjs'), 'utf8')
+      .split('\n').filter((ln) => ln.trim().indexOf('//') !== 0).join('\n');
+    t.assert(!/canvasEl\._tdRoute\s*=\s*(st|draft)\./.test(draftCode),
+      'the edit hydrate never publishes a restored route as the applied handle');
+    t.assert(/canvasEl\._tdRoute = null;/.test(draftCode),
+      'the edit hydrate explicitly clears the applied handle');
+  });
+
   // User report: an overnight plan reopened for editing came back as a
   // same-day trip — the Conditions range read 07:46 → 19:47 (sunset − 30, i.e.
   // the DAY branch) while the saved plan was a night out. Root cause: every
@@ -1748,11 +1886,15 @@ async function runTests() {
     const startNode = sb.canvas.querySelector('[data-bind="insp-sum-start"]');
     t.assert(startNode && startNode.textContent !== 'Pending' && startNode.textContent.length > 0,
       'insp-sum-start resolved (got: ' + (startNode && startNode.textContent) + ')');
-    // Counter pill: 5/5 required filled + 1 optional → "5/5 REQ'D · 1 OPTIONAL".
+    // Counter pill: 5/5 REQUIRED filled. The optional count is NOT here (user
+    // request: "do not show the optionals here") — it is a fixed number that
+    // never moves, so quoting it in the completeness readout reads as work left.
     const counterNode = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
-    t.assert(counterNode && counterNode.textContent === "5/5 REQ'D · 1 OPTIONAL",
-      'insp-summary-counter reads "5/5 REQ\'D · 1 OPTIONAL" after all 5 required filled (got: ' +
+    t.assert(counterNode && counterNode.textContent === "5/5 REQ'D",
+      'insp-summary-counter reads "5/5 REQ\'D" after all 5 required filled (got: ' +
       (counterNode && counterNode.textContent) + ')');
+    t.assert(counterNode && String(counterNode.textContent).indexOf('OPTIONAL') === -1,
+      '...and never names the optional field (got: ' + (counterNode && counterNode.textContent) + ')');
   });
 
   // Group 10b — the section rules the 2026-09-19 served-app audit turned up.
@@ -3138,6 +3280,46 @@ async function runTests() {
     t.assert(idsC.indexOf('challenge') < 0 && idsC.indexOf('scenic') < 0 && idsC.indexOf('expedition') < 0,
       'activity-aware chips: hike archetypes dropped when hike disabled (got: ' + idsC.join(',') + ')');
 
+    // (c2) The filtered row can never fall back to a DISABLED activity (user
+    //      report): with walk AND hike switched off the row is exactly the
+    //      run/cycle archetypes. The old code fell back to the full set when
+    //      the filter came up empty, so the row kept offering Hike + Walk
+    //      chips the user had just turned off.
+    const sbC2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbC2.sandbox.window.localStorage.setItem('plugin_activities', 'true');
+    sbC2.sandbox.window.localStorage.setItem('activity_Walk', 'false');
+    sbC2.sandbox.window.localStorage.setItem('activity_Hike', 'false');
+    runDesigner(sbC2);
+    sbC2.sandbox.window.globalMountTripDesignerView(sbC2.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const containerC2 = sbC2.canvas.querySelector('#td-suggested-presets');
+    const idsC2 = (containerC2 && containerC2._children || []).map(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested');
+    }).filter(Boolean);
+    t.assert(idsC2.indexOf('relax') < 0,
+      'activity-aware chips: walk (relax) dropped when walk disabled (got: ' + idsC2.join(',') + ')');
+    t.assert(idsC2.indexOf('challenge') < 0 && idsC2.indexOf('scenic') < 0 && idsC2.indexOf('expedition') < 0,
+      'activity-aware chips: no hike chip returns via a fallback (got: ' + idsC2.join(',') + ')');
+    t.assert(idsC2.indexOf('trailrun') >= 0 && idsC2.indexOf('biketour') >= 0,
+      'activity-aware chips: run/cycle archetypes cover the enabled set (got: ' + idsC2.join(',') + ')');
+
+    // (c3) Nothing available (every canonical activity switched off) → the
+    //      row hides instead of resurrecting an unavailable chip.
+    const sbC3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbC3.sandbox.window.localStorage.setItem('plugin_activities', 'true');
+    ['Walk', 'Hike', 'Run', 'Cycle'].forEach(function (lbl) {
+      sbC3.sandbox.window.localStorage.setItem('activity_' + lbl, 'false');
+    });
+    runDesigner(sbC3);
+    sbC3.sandbox.window.globalMountTripDesignerView(sbC3.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const containerC3 = sbC3.canvas.querySelector('#td-suggested-presets');
+    const idsC3 = (containerC3 && containerC3._children || []).map(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested');
+    }).filter(Boolean);
+    t.assert(idsC3.length === 0,
+      'activity-aware chips: no chip renders when every activity is off (got: ' + idsC3.join(',') + ')');
+
     // (d) Custom chip renders when a custom activity is defined.
     const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
     sbD.sandbox.window.localStorage.setItem('plugin_activities', 'true');
@@ -3248,10 +3430,10 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const chips = (container && container._children) || [];
-    t.assert(chips.length === 4, '4 suggested chips render with personalization data present');
+    t.assert(chips.length === 6, '6 suggested chips render with personalization data present');
     // Chips sort with the user's top activity (hike) first: challenge,
-    // scenic, expedition, then relax. Pool order: River Loop, Ridge
-    // Ramble, Alpine Meadow — the 4th chip (relax) keeps its static dest.
+    // scenic, expedition, then relax/trailrun/biketour. Pool order: River
+    // Loop, Ridge Ramble, Alpine Meadow — chips past the pool keep no dest.
     const byId = {};
     chips.forEach(function (c) {
       const id = c.getAttribute && c.getAttribute('data-suggested');
@@ -3898,6 +4080,48 @@ async function runTests() {
       'past-start fix: draft marks the start as now-sourced');
     t.assert(toasts.length > 0 && /Start time set to/.test(toasts[0].msg),
       'past-start fix: success toast shown with the new time');
+
+    // ── The When HEADER's own Fix pill ─────────────────────────────────
+    // User request: the Fix button belongs "to the left of" the ⏰ In the past
+    // badge. The header states the problem on a COLLAPSED section, so it owes
+    // the one-tap repair — which lived only in the hero start pill and the Trip
+    // Summary row, two surfaces away from the header a user is reading. Its id
+    // differs from the summary row's #td-when-fix-past on purpose: that one is
+    // looked up root-wide, and one id on two elements wires whichever sits first
+    // in the document.
+    t.assert(/<button type="button" class="td-when-fix-btn" id="td-when-badge-fix" hidden[\s\S]{0,200}?data-i18n="designer\.insp\.pastFixBtn"[\s\S]{0,120}?title="Set start to now">Fix<\/button>/.test(mjsSrc),
+      'the When header carries a hidden Fix pill reusing the family copy');
+    t.assert(mjsSrc.indexOf('id="td-when-badge-fix"') < mjsSrc.indexOf('<span class="badge" data-badge="when">'),
+      'and it sits BEFORE the badge (to its left, as requested)');
+    // A control inside a disclosure header must not toggle the section — mouse
+    // click AND Enter/Space both bubble out of the focused button.
+    t.assert(/var onHeaderControl = function \(e\)/.test(tdWiringSrc)
+      && /e\.target\.closest\('button'\)/.test(tdWiringSrc)
+      && (tdWiringSrc.match(/if \(onHeaderControl\(e\)\) return;/g) || []).length === 2,
+      'the section header ignores activation that lands on a control inside it (click + keydown)');
+
+    const headerFix = sb.canvas.querySelector('#td-when-badge-fix');
+    t.assert(headerFix !== null, 'header Fix pill rendered');
+    // The hero click above moved the start to now, so the ONE predicate that
+    // paints the ⏰ badge hides the pill with it — no second rule to drift.
+    t.assert(headerFix && headerFix.hidden === true,
+      'a fixed start hides the header pill (same whenPast flag as the badge)');
+
+    // …and header-side repair, back on a past start: the click path a user
+    // reading the collapsed section actually takes.
+    st.startDate = new Date(Date.now() - 900000).toISOString();
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(headerFix.hidden === false, 'a past start shows the header pill again');
+    t.assert((headerFix._clickHandlers.click || []).length === 1,
+      'the header pill is wired once (got ' + (headerFix._clickHandlers.click || []).length + ')');
+    const beforeHeaderFix = Date.parse(st.startDate);
+    (headerFix._clickHandlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    await new Promise(function (r) { setTimeout(r, 10); });
+    t.assert(Date.parse(st.startDate) > beforeHeaderFix,
+      'the header pill runs the canonical fix (startDate moved to now, got '
+        + st.startDate + ')');
+    t.assert(toasts.length > 1 && /Start time set to/.test(toasts[toasts.length - 1].msg),
+      'and it confirms the new time like the other two entry points');
   });
 
   // Group — the compare dialog names the DAY in every row (user request:
@@ -8428,7 +8652,7 @@ async function runTests() {
     // the designer modules): the shared route vocabulary + duration formatter.
     sb.sandbox.window.RouteUiHelpers = {
       pointTypeIcon: function (wp) {
-        var icons = { water: '💧', summit: '⛰️', camp: '⛺', trailhead: '🥾' };
+        var icons = { water: '💧', summit: '⛰️', shelter: '🛖', trailhead: '🥾' };
         return (wp && icons[wp.pointType]) || null;
       },
       fmtDuration: function (sec) {
@@ -8472,7 +8696,7 @@ async function runTests() {
     const badge = sb.canvas.querySelector('#td-route-detail-waypoints');
     const badgeTxt = String((badge && badge.textContent) || '');
     t.assert(badgeTxt.indexOf('4 waypoints') !== -1
-      && badgeTxt.indexOf('💧1') !== -1 && badgeTxt.indexOf('⛰️1') !== -1 && badgeTxt.indexOf('⛺1') !== -1,
+      && badgeTxt.indexOf('💧1') !== -1 && badgeTxt.indexOf('⛰️1') !== -1 && badgeTxt.indexOf('🛖1') !== -1,
       'apply: waypoint badge counts the waypoints by type (got "' + badgeTxt + '")');
 
     // Location COORDINATES come from the route's own waypoints. A place-name
@@ -8496,8 +8720,8 @@ async function runTests() {
       return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
     })();
     t.assert(strip.indexOf('💧 Beck Head') !== -1
-      && strip.indexOf('💧 Beck Head') < strip.indexOf('⛺ Base Camp')
-      && strip.indexOf('⛰️ Summit Cairn') < strip.indexOf('⛺ Base Camp'),
+      && strip.indexOf('💧 Beck Head') < strip.indexOf('🛖 Base Camp')
+      && strip.indexOf('⛰️ Summit Cairn') < strip.indexOf('🛖 Base Camp'),
       'apply: waypoint strip runs in travel order with the route\u2019s point types (got "' + strip + '")');
 
     // Clear → exactly the pre-load values return (no route data left behind).
@@ -9452,6 +9676,77 @@ async function runTests() {
     t.assert(/tdTripDistanceLabel\(state\)/.test(tdFlashSrc)
       && tdFlashSrc.indexOf('haversineKm') === -1,
       'the Details pill delegates to the ONE resolver (no private haversine copy)');
+  });
+
+  // User report: "if I enter a start and destination I see the [Trip Summary
+  // Distance row] with the correct distance after I selected the destination,
+  // however [the Details pill] is not updated. we both need to always show the
+  // same." One resolver was not enough: the two surfaces were also painted by
+  // DIFFERENT passes — the pill had only the distance-picker / preset / draft
+  // paths refreshing it — so a plain chain edit moved one and not the other.
+  // The summary pass now paints both.
+  await tester.group('Trip distance: ONE pass paints the summary row and the Details pill', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // The chain measurement goes through the canonical modules, not a double.
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
+    loadModuleIntoWindow('js/units.mjs', sb.sandbox.window);
+    const pill = () => sb.canvas.querySelector('#td-distance-pill-val');
+    const inspectorSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'inspector.mjs'), 'utf8');
+    const tdFlashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
+
+    // Static: the summary pass ENDS by painting the pill, so whatever repaints
+    // the row repaints the pill in the same tick — the two cannot be moved
+    // apart again by a later edit.
+    t.assert(/tdRefreshDetailPillLabels\(rootEl\)/.test(inspectorSrc.slice(inspectorSrc.indexOf('tdRefreshTripSummary = function'))),
+      'tdRefreshTripSummary paints the Details pill in the same pass as the distance row');
+
+    // (a) The reported case: a manual chain, no distance of the trip's own.
+    //     The pill is sentinelled first, so a pass that skips it is visible.
+    sb.sandbox.tdSetField(sb.canvas, 'origin', 'Madrid');
+    st.originLat = 40.4168; st.originLon = -3.7038;
+    sb.sandbox.tdSetField(sb.canvas, 'destination', 'Toledo');
+    st.destinationLat = 39.8628; st.destinationLon = -4.0273;
+    st.distance = 0;
+    sb.sandbox.tdRefreshDetailPillLabels(sb.canvas);
+    const first = String(pill().textContent);
+    t.assert(/km$/.test(first) && first !== 'No distance set',
+      'the pill states a measured distance for a manual chain (got ' + JSON.stringify(first) + ')');
+    pill().textContent = 'SENTINEL';
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
+    const afterPass = String(pill().textContent);
+    t.assert(afterPass === first && afterPass !== 'SENTINEL',
+      'the summary pass repaints the pill with the same answer (got ' + JSON.stringify(afterPass) + ')');
+    t.assert(afterPass === sb.sandbox.tdTripDistanceLabel(st),
+      '...which is the ONE resolver\u2019s answer (got ' + JSON.stringify(afterPass) + ')');
+
+    // (b) An empty chain keeps the pill's own empty copy — the row's
+    //     "Optional" never leaks onto the pill.
+    st.origin = ''; st.destination = '';
+    st.originLat = null; st.originLon = null;
+    st.destinationLat = null; st.destinationLon = null;
+    st.distance = 0;
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
+    t.assert(String(pill().textContent) === 'No distance set',
+      'no chain → the pill keeps its own empty copy (got ' + JSON.stringify(String(pill().textContent)) + ')');
+
+    // (c) The pill lives in the CANVAS forms while the rows live in the
+    //     inspector, and one summary-pass call path hands it the INSPECTOR
+    //     root. A root that does not host the pill must still reach it (the
+    //     writer resolves the canvas) — otherwise that path would paint the
+    //     row and silently skip the pill, which is this bug again.
+    st.origin = 'Madrid'; st.originLat = 40.4168; st.originLon = -3.7038;
+    st.destination = 'Toledo'; st.destinationLat = 39.8628; st.destinationLon = -4.0273;
+    const foreignRoot = { querySelector: function () { return null; }, querySelectorAll: function () { return []; } };
+    pill().textContent = 'SENTINEL';
+    sb.sandbox.tdRefreshDetailPillLabels(foreignRoot);
+    const viaForeign = String(pill().textContent);
+    t.assert(viaForeign !== 'SENTINEL' && viaForeign === sb.sandbox.tdTripDistanceLabel(st),
+      'a root without the pill still paints the canvas pill (got ' + JSON.stringify(viaForeign) + ')');
+    t.assert(/document\.getElementById\('shell-canvas'\) \|\| document\.getElementById\('td-canvas'\)/.test(tdFlashSrc),
+      'the pill writer resolves the canvas when its root does not host the pill');
   });
 
   // Group 24d — Conditions Preview location selector: with a destination or
@@ -10632,13 +10927,23 @@ async function runTests() {
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
-    // (a) Map preview: empty-state guidance visible with no origin (the
-    //     template default — no hidden attr), hidden once an origin is set,
-    //     back when cleared.
+    // (a) Map preview: the guidance layer ships HIDDEN (fail-closed) and
+    //     tdRefreshCanvasMapPreview is its single owner — revealed only when
+    //     the card has nothing at all to draw, hidden once an origin exists,
+    //     back when cleared. Shipped visible, the layer stated something the
+    //     card had not measured yet: reopening a trip that already had a chain
+    //     printed "No trip map yet" over the drawn line until (and unless) a
+    //     state read reached it (user report: "it should work the same as
+    //     #td-canvas-map-card in this case").
     const mapEmpty = sb.canvas.querySelector('#td-canvas-map-empty');
     const mapHint = sb.canvas.querySelector('[data-bind="canvas-map-hint"]');
-    t.assert(mapEmpty && mapEmpty.getAttribute('hidden') === null,
-      'map empty-state visible by default when no origin is set');
+    t.assert(mapEmpty && mapEmpty.getAttribute('hidden') !== null,
+      'map empty-state ships hidden — only the state read may reveal it');
+    st.origin = '';
+    st.destination = '';
+    sb.sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(mapEmpty.hidden === false,
+      'nothing picked → the refresh reveals the guidance');
     st.origin = 'Yosemite Valley';
     sb.sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
     t.assert(mapEmpty.hidden === true,
@@ -10695,18 +11000,20 @@ async function runTests() {
     // and inert.
     t.assert(addBtn.hidden === true,
       'Add stop is hidden while the trip has no end point');
-    // The sentence next to it obeys the SAME gate (user request: "needs to be
-    // hidden unless there is a destination set"): explaining where stops go
-    // while the trigger that adds them is off screen reads as a stray rule.
-    const stopsHintEl = sb.canvas.querySelector('#td-stops-hint');
-    t.assert(stopsHintEl && stopsHintEl.hidden === true,
-      'the stops micro-hint is hidden too (no end point, nothing to sit between)');
+    // The "Stops go between start and end point." sentence is RETIRED (user
+    // request: remove `.td-stops-hint`). The rule it stated IS the gate above:
+    // the trigger is hidden without an end point and carries its own accessible
+    // name at the cap, so no node may re-introduce a second statement of it.
+    // Matched as MARKUP / a CSS rule / a dict key — not as a bare name, so the
+    // comment that records the removal cannot satisfy or fail the pin.
+    t.assert(!/class="td-stops-hint"/.test(mjsSrc) && !/id="td-stops-hint"/.test(mjsSrc)
+      && !/\.td-stops-hint\s*\{/.test(htmlSrc)
+      && !/designer\.where\.stopsHint/.test(htmlSrc),
+      'the retired stops sentence is gone from the template, its CSS and its i18n key');
     sb.sandbox.tdSetField(sb.canvas, 'destination', 'Ciudad Real');
     sb.sandbox.tdRefreshAddStopCap(sb.canvas);
     t.assert(addBtn.hidden === false,
       'setting an end point reveals the Add stop trigger');
-    t.assert(stopsHintEl.hidden === false,
-      '...and reveals the sentence about where stops go, from the same gate');
     // Stop pills are visually distinct: ⚑ flag icon (not the 📍 origin pin)
     // + a dedicated padding rule so the row reads as its own card.
     t.assert(/td-pill-ico\" aria-hidden=\"true\">⚑<\/span>/.test(mjsSrc),
@@ -10754,8 +11061,191 @@ async function runTests() {
       'the cleared stops leave state.destinations too (nothing orphaned)');
     t.assert(addBtn.hidden === true,
       'and the Add stop trigger hides again with no end point');
-    t.assert(stopsHintEl.hidden === true,
-      '...taking the stops sentence with it (one predicate, two nodes)');
+  });
+
+  // Group — WHERE gate (user request): the end point cannot be set before the
+  // start point. The chain is start → [stops] → end, so an end point with no
+  // start point is a field with nothing to follow: it stays ON SCREEN (the
+  // chain still reads "start ➔ end", so the user can see what is missing) but
+  // goes inert, and its accessible name states the PREREQUISITE instead of
+  // repeating an action it will not perform.
+  await tester.group('WHERE gate: the end point stays inert until a start point exists', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const locationSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'location.mjs'), 'utf8');
+
+    // (a) The gate is ONE seam, and it reads the SAME observable the pill
+    //     renderer paints the start pill with — so "the start point is set"
+    //     cannot mean two things.
+    t.assert(typeof sb.sandbox.tdRefreshWhereGates === 'function',
+      'the end-point prerequisite has one owner (tdRefreshWhereGates)');
+    t.assert(/var originSet = !!\(st && typeof tdOriginLabel === 'function' && tdOriginLabel\(st\)\)/.test(locationSrc),
+      'the gate reads tdOriginLabel, the start pill\'s own label source');
+
+    // (b) CSS source order is load-bearing: the gated selectors have the SAME
+    //     specificity as the .filled ones they override
+    //     (.td-location-pill.filled .td-pill-x vs .td-location-pill.is-gated
+    //     .td-pill-x), so whichever is declared LAST wins. A future .filled
+    //     block appended below would silently re-show the pencil/clear on a
+    //     gated pill.
+    const gatedIdx = htmlSrc.indexOf('.td-location-pill.is-gated {');
+    t.assert(gatedIdx > -1, 'the gated pill has its own CSS state (.td-location-pill.is-gated)');
+    t.assert(gatedIdx > htmlSrc.indexOf('.td-location-pill.filled .td-pill-clear {'),
+      'the gated rules are declared AFTER the .filled clear rule (same specificity → order decides)');
+    t.assert(gatedIdx > htmlSrc.indexOf('.td-location-pill.filled .td-pill-edit {'),
+      '...and after the .filled pencil rule');
+    t.assert(/\.td-location-pill\.is-gated \{\s*opacity: 0\.45;\s*cursor: not-allowed;/.test(htmlSrc),
+      'gated pill is dimmed and refuses the pointer cursor');
+    t.assert(/\.td-location-pill\.is-gated \.td-pill-chevron,\s*\.td-location-pill\.is-gated \.td-pill-edit,\s*\.td-location-pill\.is-gated \.td-pill-clear \{\s*display: none;/.test(htmlSrc),
+      'the picker chevron + pencil + clear are gone on a gated pill');
+
+    // (c) i18n: the prerequisite sentence is a DICT value, not a literal.
+    //     tdResolveBadgeText reads window.i18nDict (the view dict), so a key
+    //     that only lives in js/i18n-dict.mjs would leave every locale on the
+    //     English fallback — both dicts must carry it.
+    t.assert(/\'designer\.where\.dest\.needsOrigin\'\s*:\s*\{ en: 'Set a start point first', es: 'Fija primero un punto de inicio' \}/.test(htmlSrc),
+      'view dict carries the prerequisite sentence (EN/ES)');
+    const bridgeDictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/\'designer\.where\.dest\.needsOrigin\': 'Set a start point first',/.test(bridgeDictSrc)
+      && /\'designer\.where\.dest\.needsOrigin\': 'Fija primero un punto de inicio',/.test(bridgeDictSrc),
+      'js/i18n-dict.mjs mirrors the same key in both locales');
+
+    // (d) Fresh mount: no start point → the pill is gated, and the accessible
+    //     name + tooltip state WHY rather than repeating "Set end point".
+    const pill = sb.canvas.querySelector('#td-pill-dest');
+    t.assert(pill && pill.classList.contains('is-gated'),
+      'fresh designer (no start point) → the end-point pill carries .is-gated');
+    t.assert(pill.getAttribute('aria-disabled') === 'true',
+      '...and announces itself disabled to AT (aria-disabled=true)');
+    t.assert(pill.getAttribute('aria-label') === 'Set a start point first',
+      '...with the prerequisite as its name (got "' + pill.getAttribute('aria-label') + '")');
+    t.assert(pill.getAttribute('title') === 'Set a start point first',
+      '...and the same sentence as the pointer tooltip');
+
+    // (e) The gate is enforced on BOTH the pointer and the keyboard path —
+    //     the pill stays focusable (aria-disabled, never tabindex=-1) so a
+    //     screen-reader user can reach it and hear the reason.
+    const opened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { opened.push(field); };
+    (pill._clickHandlers.click || []).forEach(function (fn) { fn({ target: null }); });
+    t.assert(opened.length === 0,
+      'clicking the gated end-point pill opens nothing');
+    (pill._clickHandlers.keydown || []).forEach(function (fn) { fn({ key: 'Enter', preventDefault: function () {} }); });
+    (pill._clickHandlers.keydown || []).forEach(function (fn) { fn({ key: ' ', preventDefault: function () {} }); });
+    t.assert(opened.length === 0,
+      'Enter/Space on the gated pill open nothing either');
+    t.assert(pill.getAttribute('tabindex') === '0',
+      'the gated pill stays focusable (aria-disabled, not tabindex=-1)');
+
+    // (f) Setting the start point lifts the gate in place — same tick as the
+    //     render that repaints the pill (tdSetField → tdRenderLocationPills →
+    //     tdRefreshWhereGates), so a repaint and a click can never disagree.
+    sb.sandbox.tdSetField(sb.canvas, 'origin', 'Madrid');
+    t.assert(!pill.classList.contains('is-gated'),
+      'a start point lifts .is-gated');
+    t.assert(pill.getAttribute('aria-disabled') === 'false',
+      '...and re-enables the pill for AT');
+    t.assert(pill.getAttribute('aria-label') === 'Set end point',
+      '...and restores the action as its name (got "' + pill.getAttribute('aria-label') + '")');
+    t.assert(pill.getAttribute('title') === null,
+      '...dropping the prerequisite tooltip');
+    (pill._clickHandlers.click || []).forEach(function (fn) { fn({ target: null }); });
+    t.assert(opened.length === 1 && opened[0] === 'destination',
+      'the end-point picker opens once the start point exists');
+
+    // (g) The cascade other way: clearing the start point re-gates the pill.
+    sb.sandbox.tdClearStartPoint(sb.canvas);
+    t.assert(st.origin === '' && !st.originName,
+      'clearing the start point empties origin + originName');
+    t.assert(pill.classList.contains('is-gated') && pill.getAttribute('aria-disabled') === 'true',
+      '...and the end-point pill goes inert again');
+  });
+
+  // Group — the OTHER WHERE gate (user request): removing the start point asks
+  // first, and the question NAMES the cascade. The end point and every stop sit
+  // AFTER the start on the chain, so removing it takes them with it (the same
+  // rule the end point's own clear applies to the stops) — an abstract "are you
+  // sure?" would hide the one thing the user needs to know.
+  await tester.group('WHERE: removing the start point asks first and names the cascade', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const toasts = [];
+    // Both spellings: the designer calls this bare from location.mjs and
+    // window-prefixed elsewhere, and in the vm sandbox those are different
+    // objects (the contextified global vs `window`).
+    const recordToast = function (msg, kind) { toasts.push({ msg: String(msg), kind: kind }); };
+    sb.sandbox.window.globalShowToast = recordToast;
+    sb.sandbox.globalShowToast = recordToast;
+    const confirms = [];
+    sb.sandbox.window.globalShowConfirmDialogV2 = function (opts) { confirms.push(opts); };
+    let invalidated = 0;
+    sb.sandbox.tdInvalidateInlineRoute = function () { invalidated++; };
+
+    // Static: the pill's ✕ exists (mouse/touch-only, same convention as the
+    // pencil) and is wired to the CONFIRM path, never straight to the clear.
+    t.assert(/id="td-pill-origin-clear"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>✕<\/button>/.test(mjsSrc),
+      'start pill template includes the clear ✕ (aria-hidden, tabindex=-1)');
+    const locationSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'location.mjs'), 'utf8');
+    t.assert(/originClear\.addEventListener\('click', function \(e\) \{[\s\S]*?tdRequestClearStartPoint\(canvasEl\);/.test(locationSrc),
+      'the ✕ goes through tdRequestClearStartPoint, not straight to the clear');
+    // The picker's OWN Clear must reach the trip and ask with the SAME sentence
+    // (its default copy talks about the home base, not a trip's start point).
+    t.assert(/opts\.clearTitle = tdResolveBadgeText\('designer\.where\.origin\.clearTitle'/.test(locationSrc)
+      && /opts\.clearMessage = tdResolveBadgeText\('designer\.where\.origin\.clearMessage'/.test(locationSrc),
+      'the picker\'s clear dialog reuses the same title + message keys');
+
+    // (a) Nothing set: nothing to remove and nothing to ask.
+    st.origin = '';
+    sb.sandbox.tdRequestClearStartPoint(sb.canvas);
+    t.assert(confirms.length === 0,
+      'no start point → no confirmation is raised');
+
+    // (b) Start point only: the message does not claim a cascade that will not
+    //     happen (nothing downstream to lose).
+    sb.sandbox.tdSetField(sb.canvas, 'origin', 'Madrid');
+    sb.sandbox.tdRequestClearStartPoint(sb.canvas);
+    t.assert(confirms.length === 1 && confirms[0].title === 'Remove the start point?',
+      'start-point removal asks through the shared confirm (got ' + JSON.stringify(confirms[0] && confirms[0].title) + ')');
+    t.assert(confirms[0].message === 'You can set a new one at any time.',
+      'with nothing downstream the message does not promise a cascade (got "' + confirms[0].message + '")');
+    t.assert(confirms[0].type === 'danger' && confirms[0].confirmLabel === 'Remove start point',
+      'destructive type + an actionable confirm label');
+
+    // (c) Declining leaves the trip untouched.
+    t.assert(st.origin === 'Madrid' && !st.destination,
+      'declining the confirm changes nothing (onConfirm is not called for you)');
+
+    // (d) With an end point + stops present, the message names what goes too,
+    //     and only onConfirm performs the cascade.
+    sb.sandbox.tdSetField(sb.canvas, 'destination', 'Ciudad Real');
+    sb.sandbox.tdSetField(sb.canvas, 'destination-1', 'Alarcos');
+    confirms.length = 0;
+    sb.sandbox.tdRequestClearStartPoint(sb.canvas);
+    t.assert(confirms.length === 1, 'the filled chain asks before removing the start point');
+    t.assert(confirms[0].message === 'The end point and every stop are discarded with it, along with any route you calculated.',
+      'the message names the end point + stops (got "' + confirms[0].message + '")');
+    t.assert(st.destination === 'Ciudad Real' && st.destinations.length === 1,
+      '...and nothing is discarded until the user confirms');
+
+    confirms[0].onConfirm();
+    t.assert(st.origin === '' && st.originName === '' && st.originLat === null && st.originLon === null,
+      'confirming clears origin, originName and its coordinates');
+    t.assert(st.destination === '' && st.destinationName === '' && st.destinationLat === null,
+      '...takes the end point with it');
+    t.assert(!st.destinations || st.destinations.length === 0,
+      '...and every intermediate stop (nothing orphaned on the chain)');
+    t.assert(invalidated >= 1,
+      '...and drops the derived route (a calculated line cannot outlive its chain)');
+    t.assert(sb.canvas.querySelector('#td-add-stop').hidden === true,
+      '...which hides the Add stop trigger again (no end point to sit between)');
+    t.assert(toasts.length === 1 && toasts[0].msg === 'Start point cleared',
+      'and reports it once (got ' + JSON.stringify(toasts.map(function (x) { return x.msg; })) + ')');
+    t.assert(sb.canvas.querySelector('#td-pill-dest').getAttribute('aria-disabled') === 'true',
+      'the end-point pill is inert again after the cascade');
   });
 
   await tester.group('Where section caps intermediate stops (12 soft / 15 hard, gated on the destination)', async (t) => {
@@ -11021,8 +11511,11 @@ async function runTests() {
       'helper tdToggleFormSection exists');
     t.assert(/function tdIsAnchoringJump/.test(mjsSrc),
       'pure decision tdIsAnchoringJump exists');
-    t.assert(/hdr\.addEventListener\('click', function \(\) \{[\s\S]*?tdToggleFormSection\(canvasEl, section\);/.test(mjsSrc),
-      'section-header clicks route through tdToggleFormSection');
+    // The handler now starts with the control guard (a button INSIDE the header
+    // owns its own activation — the When header's past-start Fix pill), then
+    // routes to the toggle exactly as before.
+    t.assert(/hdr\.addEventListener\('click', function \(e\) \{\s*if \(onHeaderControl\(e\)\) return;[\s\S]{0,60}?tdToggleFormSection\(canvasEl, section\);/.test(mjsSrc),
+      'section-header clicks route through tdToggleFormSection (a control inside the header excepted)');
     // Whole-card toggle (user request): when a section is collapsed, the
     // entire card is a tap target to re-expand — its padding/gap included,
     // not just the narrow header row. The header still owns its own clicks
@@ -11502,7 +11995,12 @@ async function runTests() {
       'pencil tap opens the destination location picker');
     t.assert(stopped.length >= 1,
       'pencil tap stops propagation (no pill double-open)');
-    // The pill itself remains the keyboard control for the same action.
+    // The pill itself remains the keyboard control for the same action — with
+    // a START POINT set, because the end-point pill is inert without one
+    // (WHERE gate: an end point has nothing to follow). The pencil above is
+    // reached on a filled pill whose value could only have come through the
+    // gate, so it needs no such setup; a bare pill click does.
+    sb.sandbox.tdSetField(sb.canvas, 'origin', 'Madrid');
     const pillOpened = [];
     sb.sandbox.tdOpenLocationPicker = function (el, field) { pillOpened.push(field); };
     (pill._clickHandlers['click'] || []).forEach(function (fn) { fn({}); });
@@ -11915,6 +12413,27 @@ async function runTests() {
     // origin map survives when no route replaces it.
     t.assert(/if \(routePts\.length < 2\) \{(?:(?!cont\._leafletMap)[\s\S])*?return false;[\s\S]*?if \(cont\._leafletMap\)[\s\S]*?cont\._leafletMap\.remove\(\)/.test(mapCardSrc),
       'no-route teardown contains no container-map kill; the kill is gated behind the route-drawn branch (blank-preview fix)');
+    // …and the origin map gets a HOST of its own rather than being created ON
+    // .td-insp-map: the `innerHTML = ""` that required destroyed the card's own
+    // layers with it (the empty-state guidance, the SVG route fallback, the
+    // origin pin, the coords/hint overlay), which is how "No trip map yet"
+    // ended up standing over a card that already had a chain — and why the
+    // guidance could never be shown again afterwards.
+    t.assert(/mapContainer\.querySelector\('#td-canvas-origin-host'\)/.test(mjsSrc)
+      && /window\.L\.map\(originHost, \{/.test(mjsSrc),
+      'the origin thumbnail is created on its own host (#td-canvas-origin-host)');
+    // Read the DECLARATIONS, not the prose: the comments around this path
+    // exist precisely to QUOTE the retired `mapContainer.innerHTML = ""` (as
+    // does the one above the host), and an assertion that fails because a
+    // comment names the bug it documents is worthless. Block AND line comments
+    // go; a `//` inside a code line (a URL, a comment after a statement) is not
+    // a comment line and stays.
+    const mjsCode = mjsSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    t.assert(!/mapContainer\.innerHTML\s*=\s*""/.test(mjsCode),
+      'the origin map never wipes .td-insp-map (one owner per layer)');
+    t.assert(/\.td-canvas-origin-host \{[\s\S]*?z-index: 0;/.test(htmlSrc)
+      && /\.td-canvas-origin-host\[hidden\] \{[\s\S]*?display: none/.test(htmlSrc),
+      'the origin host fills the surface under the route host, and its [hidden] guard holds');
     t.assert(/SUMMARY_TEMPLATE\s*\+[\s\S]*?ENVIRONMENT_PREVIEW_TEMPLATE\s*\+[\s\S]*?MAP_PREVIEW_CANVAS_PLACEHOLDER\s*\+/.test(mjsSrc)
       && !/ROUTE_DETAILS_CANVAS_TEMPLATE/.test(mjsSrc)
       && !/td-canvas-route-card/.test(mjsSrc),
@@ -11937,25 +12456,16 @@ async function runTests() {
       'CSS guard: .td-route-picker-card[hidden] is really hidden');
     t.assert(/\.td-canvas-route-details\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-canvas-route-details[hidden] is really hidden');
-    t.assert(/\.td-stops-hint\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
-      'CSS guard: .td-stops-hint[hidden] hides it without a destination (its static state)');
-    // The hint shares the route bar's ROW with the route actions (user request:
-    // "try to put them both in 1 line if space is available"), so it is the
-    // bar's last child — after #td-route-actions — and not a centered line of
-    // its own anymore.
-    t.assert(/id="td-route-actions"[\s\S]*?id="td-stops-hint"/.test(mjsSrc),
-      'the stops micro-hint follows the route actions, both inside the bar below the chain');
-    // Scoped to the rule block (`[^}]` — a lazy `[\s\S]` would run past the
-    // closing brace and find any later declaration in the file).
-    t.assert(/\.td-stops-hint \{[^}]*flex: 0 1 auto;/.test(htmlSrc)
-      && !/\.td-stops-hint \{[^}]*text-align/.test(htmlSrc),
-      'CSS: it is a wrapped-row flex item (takes its text width, left-aligned, drops a line when narrow)');
-    // It now sits OUTSIDE the chain, so the ONE writer must also cover what the
-    // chain's own hidden flag used to hide for free: an applied library route.
+    // The stops micro-hint is retired (user request: remove `.td-stops-hint`):
+    // no node, no CSS rule, no i18n key, and no writer left behind — a rule the
+    // form no longer states cannot leave a dead flag in the refresh pass.
+    t.assert(!/class="td-stops-hint"/.test(mjsSrc) && !/id="td-stops-hint"/.test(mjsSrc)
+      && !/\.td-stops-hint\s*\{/.test(htmlSrc),
+      'the retired stops sentence is gone from the template + its CSS');
     const stopCapSrc = mjsSrc.slice(mjsSrc.indexOf('globalThis.tdRefreshAddStopCap'),
       mjsSrc.indexOf('globalThis.tdRefreshAddStopCap') + 1800);
-    t.assert(/appliedChip[\s\S]{0,200}?stopsHint\.hidden = !destSet \|\| routeOwnsSection/.test(stopCapSrc),
-      'the single writer hides the hint while an applied route owns the section');
+    t.assert(!/stopsHint|routeOwnsSection/.test(stopCapSrc),
+      'the Add-stop refresh carries no stops-hint flag (the gate IS the rule)');
     t.assert(/\.td-map-route\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-map-route[hidden] is really hidden');
     t.assert(/\.td-canvas-leaflet-host\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
@@ -11966,7 +12476,7 @@ async function runTests() {
       'designer.where.loadRoute', 'designer.where.loadRouteHint',
       'designer.where.loadRouteQuiet', 'designer.where.loadRouteAria',
       'designer.where.routeApplied', 'designer.where.routeClear',
-      'designer.where.stopsHint', 'designer.where.badge.route',
+      'designer.where.badge.route',
       'designer.routePicker.title', 'designer.routePicker.backAria',
       'designer.routePicker.searchPh', 'designer.routePicker.emptyTitle',
       'designer.routePicker.emptyDesc', 'designer.routePicker.create',
@@ -11978,6 +12488,7 @@ async function runTests() {
       'designer.where.cacheChecking', 'designer.where.cacheMissing',
       'designer.where.cachePartial', 'designer.where.cacheError',
       'designer.where.cacheTooLarge', 'designer.where.cacheDownload',
+      'designer.where.cacheDownloadTitle',
       'designer.where.cacheDismiss', 'designer.where.caching',
       'designer.where.cacheDone', 'designer.where.cacheRetry',
       'designer.where.cacheFailed',
@@ -12246,9 +12757,8 @@ async function runTests() {
     const trigger = sb.canvas.querySelector('#td-route-open');
     const applied = sb.canvas.querySelector('#td-route-applied');
     const details = sb.canvas.querySelector('#td-canvas-route-details');
-    // By ID, the canonical handle the source uses (tdRefreshAddStopCap): the
-    // class here would resolve to a different mock node — the harness caches
-    // per fingerprint, and `class="td-stops-hint` is not `id="td-stops-hint"`.
+    // The stops micro-hint is retired (user request): the section must not
+    // carry the sentence again, whatever state the route is in.
     const stopsHint = sb.canvas.querySelector('#td-stops-hint');
 
     // Edge case: a single-waypoint route must clear a STALE end point
@@ -12272,15 +12782,8 @@ async function runTests() {
 
     t.assert(chain && chain.hidden === true, 'apply: pills chain hides (chip carries the details)');
     t.assert(trigger && trigger.hidden === true, 'apply: Load trigger hides');
-    // The hint now lives in the route BAR, outside the chain, so it can no
-    // longer hide itself by inheritance: the apply path hides the chain and
-    // tdRefreshAddStopCap (the ONE writer of the hint's flag) hides the sentence
-    // too, because an applied route owns the section — the same rule the chain
-    // used to enforce for free.
-    t.assert(stopsHint && chain.hidden === true && stopsHint.hidden === true,
-      'apply: the stops micro-hint hides with the route that owns the section'
-        + ' (chain.hidden=' + (chain && chain.hidden) + ', hint.hidden='
-        + (stopsHint && stopsHint.hidden) + ')');
+    t.assert(stopsHint === null,
+      'apply: the retired stops sentence is not on the surface at all');
     t.assert(applied && applied.hidden === false, 'apply: applied chip shows');
     t.assert(applied && applied.querySelector('#td-route-name')
       && applied.querySelector('#td-route-name').textContent === 'Sierra Grand Loop'
@@ -12342,14 +12845,10 @@ async function runTests() {
     const st2 = sb.sandbox.window.__tripDesignerState;
     t.assert(chain && chain.hidden === false, 'clear: pills chain returns');
     t.assert(trigger && trigger.hidden === false, 'clear: Load trigger returns');
-    // ...and clearing must NOT bring it back on its own: this path drops the
-    // destination with the route, so the sentence about where stops go has
-    // nothing to describe (the old unconditional `hidden = false` was the
-    // reported bug).
-    t.assert(stopsHint && stopsHint.hidden === true,
-      'clear: the stops micro-hint stays hidden — clearing the route cleared the destination'
-        + ' (hint.hidden=' + (stopsHint && stopsHint.hidden) + ', dest="'
-        + (st2 && st2.destination) + '")');
+    // ...and clearing cannot bring it back either: the node is gone for good.
+    t.assert(stopsHint === null,
+      'clear: the retired stops sentence stays off the surface (node removed)'
+        + ' (dest="' + (st2 && st2.destination) + '")');
     t.assert(applied && applied.hidden === true, 'clear: applied chip hides');
     t.assert(details && details.hidden === true, 'clear: map card saved-route details hide');
     t.assert(routeSvg && routeSvg.hidden === true, 'clear: map route layer hides');
@@ -12783,7 +13282,7 @@ async function runTests() {
     sandbox.tdRefreshCacheReadiness(sb.canvas);
     await new Promise(r => setTimeout(r, 0));
     await new Promise(r => setTimeout(r, 0));
-    t.assert(mapChip.getAttribute('data-state') === 'none'
+    t.assert(mapChip.getAttribute('data-state') === 'empty'
       && /Add a location/.test(sb.canvas.querySelector('[data-bind="td-off-map-sub"]').textContent),
       'no places: the map row asks for a location instead of quoting coverage (got '
         + mapChip.getAttribute('data-state') + ' / '
@@ -12949,6 +13448,139 @@ async function runTests() {
     t.assert(sbLate.canvas.querySelector('#td-cache-readiness').hidden === false
       && sbLate.canvas.querySelector('#td-cache-readiness-action').hidden === false,
       'and the row that started unmeasured ends with a working download path');
+  });
+
+  // The WHERE route action row offers the trip AREA's download too (user
+  // request: "id=td-route-actions we need to be able to download the map,
+  // something similar to <td-cache-readiness-action>Download map"). Two entry
+  // points, ONE job: one bbox, one warm call site, one progress line, one
+  // verdict — and one control on screen at a time, with the row as the fallback
+  // for the states where the card's notice is unreachable (collapsed card,
+  // dismissed strip, no card at all), which is how a trip ended up with no
+  // download path at all.
+  await tester.group('TripDesignerView: the WHERE row downloads the trip area (one job, two entry points)', async (t) => {
+    const i18n = minimalI18nDict();
+    const mapSrcNow = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+    const offlineSrcNow = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'offline.mjs'), 'utf8');
+
+    // ── Static: the control, its tone, and the SINGLE warm call site ──
+    t.assert(/<button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden\s*\n\s*data-i18n="designer\.where\.cacheDownload">Download map<\/button>/.test(mjsSrc),
+      'the route action row carries a bare-text Download map control (no icon span: one label protocol with the notice)');
+    t.assert(/\.td-route-action--dl\s*\{[\s\S]*?var\(--text-secondary/.test(htmlSrc),
+      'the download control is toned down — a neutral action, not a third route-lifecycle accent');
+    // ONE warm call site for the trip area: whichever control starts it, the
+    // download goes through the same runner, so the two can never diverge into
+    // two warms (or two progress lines) for one area.
+    // …counted as CALLS: the `globalThis.tdCacheTripArea = function …`
+    // definition line is not a call site.
+    const warmCalls = mapSrcNow.match(/^\s+tdCacheTripArea\(/gm) || [];
+    t.assert(warmCalls.length === 1,
+      'exactly ONE warm call site for the trip area (got ' + warmCalls.length + ')');
+    t.assert(/function _tdRunAreaDownload/.test(mapSrcNow)
+      && /btn\.addEventListener\('click', function \(\) \{ _tdRunAreaDownload\(canvasEl, btn\); \}\)/.test(mapSrcNow),
+      'both download controls are wired to that ONE runner');
+    t.assert(/function _tdSyncAreaDownload/.test(mapSrcNow)
+      && /_tdSyncAreaDownload\(canvasEl, cov\);/.test(mapSrcNow),
+      'the row control is painted from the coverage reading the notice already took (no second measurement)');
+    // The ownership rule moves when the CARD's disclosure moves, with no new
+    // coverage read: its ONE writer (the card's collapse setter) re-hands the
+    // download, so a user who collapses the card gets a working control in the
+    // same tick instead of waiting for the next measurement.
+    t.assert(/tdRefreshAreaDownloadControl = function/.test(mapSrcNow)
+      && /tdRefreshAreaDownloadControl\(canvasEl\);/.test(offlineSrcNow)
+      && /function _applyOfflineCardState[\s\S]*?tdRefreshAreaDownloadControl/.test(offlineSrcNow),
+      'the card\u2019s collapse/expand writes the download ownership too (one writer, no extra read)');
+
+    // ── Runtime: visibility follows the measurement, and the press is one job ──
+    let coverage = { state: 'missing', cached: 0, total: 100 };
+    let warms = 0;
+    const mapLeaflet = {
+      bboxForPoints() { return [40, -3, 40.05, -2.95]; },
+      countTilesForBbox() { return 100; },
+      checkCacheCoverage() { return Promise.resolve(coverage); },
+      warmTilesForBbox() { warms++; return Promise.resolve({ cached: 100, failed: 0, verified: 100, total: 100 }); }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window['AppCache'] = { peek() { return { ts: Date.now(), ttl: 21600, data: { temp: 18 } }; } };
+    sb.sandbox.window['mapLeaflet'] = mapLeaflet;
+    sb.sandbox.window['OfflineMapAction'] = { AVG_TILE_BYTES: 1024 };
+    const toasts = [];
+    sb.sandbox.window.globalShowToast = (m, l) => toasts.push({ msg: m, level: l });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const st = sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.originLat = 40.41; st.originLon = -3.70;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.86; st.destinationLon = -4.02;
+    st.startDate = new Date().toISOString();
+    sandbox.tdRefreshCacheReadiness(sb.canvas);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+
+    const dl = sb.canvas.querySelector('#td-route-download');
+    const noticeAction = sb.canvas.querySelector('#td-cache-readiness-action');
+    t.assert(dl !== null && noticeAction !== null,
+      'precondition: both download controls mounted');
+    t.assert(dl.hidden === true,
+      'an expanded card leaves the download to the notice — ONE control per action on screen');
+
+    // The card is COLLAPSED (the state this user keeps it in): the notice's body
+    // is unreachable, so the row owes the action — in the SAME tick, with no new
+    // coverage read (a collapse used to leave the row control waiting for one).
+    sandbox.tdSetOfflineCard(sb.canvas, true);
+    t.assert(dl.hidden === false,
+      'a collapsed card hands the trip-area download to the WHERE row');
+    t.assert(/^Download map/.test(dl.textContent) && /^Download this trip/.test(dl.getAttribute('title') || ''),
+      'and the control states the cost in its title, since it has no sentence beside it (got '
+        + JSON.stringify(dl.textContent) + ' / ' + JSON.stringify(dl.getAttribute('title')) + ')');
+
+    // …and expanding it again takes the ownership straight back (two-way, like
+    // the disclosure itself).
+    sandbox.tdSetOfflineCard(sb.canvas, false);
+    t.assert(dl.hidden === true, 'expanding the card hands it back to the notice');
+    sandbox.tdSetOfflineCard(sb.canvas, true);
+    t.assert(dl.hidden === false, 'and collapsing it returns the action to the row');
+    t.assert(dl.getAttribute('aria-label') === 'Download map · ~100 KB',
+      'the accessible name carries the same cost (got ' + JSON.stringify(dl.getAttribute('aria-label')) + ')');
+
+    const clicks = dl._clickHandlers.click || [];
+    t.assert(clicks.length === 1, 'precondition: the row control is wired once');
+    clicks.forEach(fn => fn({}));
+    t.assert(warms === 1, 'ONE press = ONE warm (got ' + warms + ')');
+    t.assert(/Caching/.test(dl.textContent) && /Caching/.test(noticeAction.textContent),
+      'and both controls state the same running job (got ' + JSON.stringify(dl.textContent)
+        + ' / ' + JSON.stringify(noticeAction.textContent) + ')');
+    t.assert(dl.disabled === true && noticeAction.disabled === true,
+      'neither can start a second one while the warm runs');
+
+    // The warm stores the area, so the post-settle MEASUREMENT (not the toast)
+    // is what takes the control away again.
+    coverage = { state: 'ready', cached: 100, total: 100 };
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(toasts.some(x => x.level === 'success' && /cached/i.test(x.msg)),
+      'the finished download is confirmed (got ' + JSON.stringify(toasts) + ')');
+    t.assert(dl.hidden === true && dl.disabled === false,
+      'a stored area retires the control instead of offering the same download again');
+
+    // A REFUSED download must not leave a dead control behind: the reason is
+    // toasted and the control comes back usable for the retry.
+    coverage = { state: 'missing', cached: 0, total: 100 };
+    mapLeaflet.warmTilesForBbox = () => { warms++; return Promise.resolve({ cacheUnavailable: true }); };
+    sandbox.tdRefreshOfflineReadiness(sb.canvas);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(dl.hidden === false, 'precondition: the area reads not-cached again');
+    toasts.length = 0;
+    (dl._clickHandlers.click || []).forEach(fn => fn({}));
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(toasts.some(x => x.level === 'error' && /offline maps are not available/i.test(x.msg)),
+      'a refused download says why (got ' + JSON.stringify(toasts) + ')');
+    t.assert(dl.disabled === false && /Download map|Retry/.test(dl.textContent),
+      'and the control is usable again (got ' + JSON.stringify(dl.textContent) + ')' );
   });
 
   // A finished download is a MEASUREMENT, and the notice's own control must
@@ -13831,8 +14463,8 @@ async function runTests() {
     // separator stacked on top of it (measured 25.5px from the link text to the
     // pills row). Scoped off for the quiet state only; the dashed CTA over an
     // empty chain still owes the separator.
-    t.assert(/\.td-route-bar--manual \{ margin-bottom: 0; \}/.test(htmlSrc)
-      && /\.td-route-bar \{[\s\S]*?margin-bottom: 10px/.test(htmlSrc),
+    t.assert(/\.td-route-bar--manual\s*\{[^}]*margin-bottom:\s*0/.test(htmlSrc)
+      && /\.td-route-bar\s*\{[^}]*margin-bottom:\s*10px/.test(htmlSrc),
       'the quiet state drops the bar separator while the full CTA keeps it');
     t.assert(/tdRefreshRouteBarMode = function/.test(tdRouteActionsSrc)
       && /classList\.toggle\('td-route-bar--manual', quiet\)/.test(tdRouteActionsSrc),
@@ -14611,6 +15243,157 @@ async function runTests() {
     t.assert(/cacheItem\.hidden = \(st !== 'cached'\);/.test(mapSrc)
       && /partialItem\.hidden = \(st !== 'partial'\);/.test(mapSrc),
       'both chips are hidden unless their own exact state was measured');
+  });
+
+  // Group — the RETURN LEG: a trip that comes back to the designer with a
+  // NAMED point and no coordinates must still be a trip the map can draw.
+  //
+  // User report: «I have a start point and destination. I go to the active trip
+  // and go back to the trip designer … it is not loading the route selected. we
+  // need to save as a route when the user creates a trip, even if the route it
+  // is not calculated (we only have a straight line between A and B, or even if
+  // we only have A)». A point with no coordinates is a point the chain resolver
+  // DROPS, so the restored trip collapsed to its first point — one origin pin,
+  // no line, an empty action bar — even though the trip's own route record (the
+  // one CREATE TRIP writes) sat in state, unread.
+  await tester.group('return leg: a NAMED trip point gets a POSITION (its own route, a saved route by name)', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
+    // The bundle re-exposes the designer's globals on the SANDBOX (globalThis),
+    // while `win` is the sandbox's window object — the shared resolvers live on
+    // the window, the designer's own seams on the sandbox global.
+    const sbx = sb.sandbox;
+    const win = sb.win;
+    const RECORD = {
+      id: null, inline: true, name: 'Trip route', activity: 'hike', transportMode: 'foot',
+      waypoints: [
+        { name: 'Madrid', lat: 40.4168, lon: -3.7038 },
+        { name: 'Toledo', lat: 39.8628, lon: -4.0273 },
+      ],
+      routeFeature: null, gpx: null,
+    };
+
+    // (1) The reported draft: labels + the trip's own record, no point coords.
+    const st1 = {};
+    const okO = sbx.tdRestorePointCoords(st1, {
+      origin: 'Madrid', originName: 'Madrid',
+      destination: 'Toledo', destinationName: 'Toledo', route: RECORD,
+    }, 'origin');
+    t.assert(okO === true && st1.originLat === 40.4168 && st1.originLon === -3.7038,
+      'the start point is placed from the trip’s OWN route record (got ' +
+        st1.originLat + ',' + st1.originLon + ')');
+    const okD = sbx.tdRestorePointCoords(st1, {
+      origin: 'Madrid', originName: 'Madrid',
+      destination: 'Toledo', destinationName: 'Toledo', route: RECORD,
+    }, 'destination');
+    t.assert(okD === true && st1.destinationLat === 39.8628 && st1.destinationLon === -4.0273,
+      '…and the end point too, so the chain is two located points (got ' +
+        st1.destinationLat + ',' + st1.destinationLon + ')');
+
+    // (2) The draft’s OWN numbers always win — the record is a fallback, never
+    // a correction of what the trip itself persisted.
+    const st2 = {};
+    sbx.tdRestorePointCoords(st2, { origin: 'Madrid', originName: 'Madrid', originLat: 1, originLon: 2, route: RECORD }, 'origin');
+    t.assert(st2.originLat === 1 && st2.originLon === 2,
+      'a coordinate the draft carries is never replaced by the record (got ' + st2.originLat + ')' );
+
+    // (3) A NAME match beats position: a point whose label IS a later waypoint
+    // takes that waypoint’s coordinates — not the chain’s first point.
+    const st3 = {};
+    sbx.tdRestorePointCoords(st3, { origin: 'Toledo', originName: 'Toledo', route: RECORD }, 'origin');
+    t.assert(st3.originLat === 39.8628,
+      'the label matches its own waypoint inside the record (got ' + st3.originLat + ')');
+
+    // (4) A start-only record can never place the END point: its single
+    // waypoint is the START, and handing it to the destination would pin the
+    // trip’s end on top of its beginning.
+    const st4 = {};
+    sbx.tdRestorePointCoords(st4, {
+      origin: 'Madrid', originName: 'Madrid', destination: 'Sierra', destinationName: 'Sierra',
+      route: { id: null, inline: true, waypoints: [{ name: 'Madrid', lat: 40.4168, lon: -3.7038 }] },
+    }, 'origin');
+    const okSolo = sbx.tdRestorePointCoords(st4, {
+      origin: 'Madrid', originName: 'Madrid', destination: 'Sierra', destinationName: 'Sierra',
+      route: { id: null, inline: true, waypoints: [{ name: 'Madrid', lat: 40.4168, lon: -3.7038 }] },
+    }, 'destination');
+    t.assert(okSolo === false && st4.destinationLat === undefined,
+      'a one-waypoint record answers nothing for the destination (no invented end point)');
+
+    // (5) Nothing to read → nothing is written.
+    const st5 = {};
+    const okNone = sbx.tdRestorePointCoords(st5, { origin: 'Madrid', originName: 'Madrid' }, 'origin');
+    t.assert(okNone === false && st5.originLat === undefined,
+      'a trip with no route record restores no coordinates (never a guess)');
+
+    // (6) A destination that is only a NAME is placed from a saved route with
+    // that name — its own END, with no network call — which is exactly what a
+    // suggested preset hands the trip.
+    win.localStorage.setItem('td_saved_routes', JSON.stringify([{
+      id: 'sr-ridge', name: 'Ridge Loop', distance: 67.5,
+      waypoints: [
+        { name: 'Madrid', lat: 40.4168, lon: -3.7038 },
+        { name: 'Toledo', lat: 39.8628, lon: -4.0273 },
+      ],
+    }]));
+    sbx._tdResetPlaceAttempts();
+    const st6 = { destination: 'Ridge Loop' };
+    const placed6 = sbx.tdPlaceNamedTripPoints(sb.canvas, st6);
+    t.assert(placed6 === 1 && st6.destinationLat === 39.8628 && st6.destinationLon === -4.0273,
+      'a name-only destination is placed from the saved route that carries that name (got ' +
+        placed6 + '/' + st6.destinationLat + ')');
+    const st6b = { origin: 'Ridge Loop' };
+    sbx.tdPlaceNamedTripPoints(sb.canvas, st6b);
+    t.assert(st6b.originLat === 40.4168,
+      '…and an origin named after a route takes that route’s START (got ' + st6b.originLat + ')');
+
+    // (7) A point that already HAS a position is left alone, and costs no
+    // lookup: the ledger is only written for a point that really needs one.
+    const st7 = { destination: 'Ridge Loop', destinationLat: 7, destinationLon: 8 };
+    const placed7 = sbx.tdPlaceNamedTripPoints(sb.canvas, st7);
+    t.assert(placed7 === 0 && st7.destinationLat === 7 && st7.destinationLon === 8,
+      'an already-placed point is never re-placed (got ' + placed7 + '/' + st7.destinationLat + ')');
+
+    // (8) An answerless name is never invented onto the trip, and it is tried
+    // ONCE: the second pass places nothing again (the ledger keys field+label).
+    const st8 = { destination: 'Nowhere At All' };
+    const first8 = sbx.tdPlaceNamedTripPoints(sb.canvas, st8);
+    const second8 = sbx.tdPlaceNamedTripPoints(sb.canvas, st8);
+    t.assert(first8 === 0 && second8 === 0 && st8.destinationLat === undefined,
+      'a name that resolves to nothing leaves the point exactly as typed');
+    t.assert(typeof sbx._tdResetPlaceAttempts === 'function',
+      'the once-per-mount ledger has one reset seam (mount clears it)');
+
+    // (9) The call sites that make all of this reach the user.
+    const locSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'location.mjs'), 'utf8');
+    const presetsSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'presets.mjs'), 'utf8');
+    const mountSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'mount.mjs'), 'utf8');
+    t.assert(/globalThis\.tdPlaceNamedTripPoints = function/.test(locSrc),
+      'the placement seam is a named global (one owner)');
+    const hydrateCalls = (tdDraftSrc.match(/tdPlaceNamedTripPoints\(canvasEl, st\)/g) || []).length;
+    t.assert(hydrateCalls >= 2,
+      'both restore paths ask for placement (edit + resume), got ' + hydrateCalls);
+    t.assert(/A suggestion's destination is a NAME/.test(presetsSrc)
+      && /tdPlaceNamedTripPoints\(canvasEl, state\)/.test(presetsSrc),
+      'a suggested preset places its destination where the label lands');
+    t.assert(/tdPlaceNamedTripPoints\(canvasEl, state\)/.test(locSrc),
+      'a manually typed place name asks for its position too');
+    t.assert(/_tdResetPlaceAttempts/.test(mountSrc),
+      'a fresh mount clears the placement ledger (a new trip gets its own attempt)');
+    t.assert(/resolveActiveRoute\(draft, \{ synthesize: false \}\)/.test(tdDraftSrc),
+      'the record fallback resolves through the shared route resolver (inline record OR the selected library route)');
+    // The lookup itself must name a method this server really serves:
+    // `geocode` is not in its RPC method set, so a name-only point answered
+    // "unknown method" and stayed unplaced forever; `validateLocation` is the
+    // forward-geocode the location validation face is built on.
+    t.assert(/cachedRpc\('validateLocation', q, \{ ttl: 21600 \}\)/.test(locSrc)
+      && /window\.API\.rpc\('validateLocation', q\)/.test(locSrc),
+      'the forward-geocode asks validateLocation (the served method) before the phantom geocode');
+    t.assert(/const LOCATION_METHODS = new Set\b/.test(
+      fs.readFileSync(path.join(REPO_ROOT, 'server', 'rpc', 'location.js'), 'utf8'))
+      && !/'geocode',\n/.test(fs.readFileSync(path.join(REPO_ROOT, 'server', 'rpc', 'location.js'), 'utf8')),
+      'the server still has no `geocode` method (the reason the fallback is not the primary)');
   });
 
   return tester.report();

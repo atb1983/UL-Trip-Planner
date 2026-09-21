@@ -516,8 +516,16 @@ globalThis.tdEnvPreviewDayIndex = function tdEnvPreviewDayIndex(state) {
   var t0 = new Date(tripDay + 'T00:00:00');
   var p0 = new Date(pDay + 'T00:00:00');
   if (isNaN(t0.getTime()) || isNaN(p0.getTime())) { globalThis._tdEnvPreviewDay = null; return -1; }
-  var days = (typeof state.durationDays === 'number')
-    ? Math.max(1, Math.ceil(state.durationDays)) : 1;
+  // Calendar-day count from the trip's actual end date, not the stored
+  // fractional duration — an overnight plan (durationDays ≈ 0.48) spans
+  // 2 calendar days, so both chips are valid selection targets.
+  var end = (typeof globalThis.tdTripEndDate === 'function') ? globalThis.tdTripEndDate(state) : null;
+  var days = 1;
+  if (end && !isNaN(end.getTime())) {
+    var startDay = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate());
+    var endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    days = Math.round((endDay - startDay) / 86400000) + 1;
+  }
   var diff = Math.round((p0 - t0) / 86400000);
   if (diff < 0 || diff >= days) { globalThis._tdEnvPreviewDay = null; return -1; }
   return diff;

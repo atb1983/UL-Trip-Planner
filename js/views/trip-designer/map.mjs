@@ -377,6 +377,11 @@ function _tdPaintCacheNotice(canvasEl, cov) {
   // disabled on "🔎 Verifying… N/N" forever once the banner had been re-shown
   // by a later re-render (user report: an un-clickable "Verifying…" button).
   _tdRestoreCacheAction(action);
+  // …and the WHERE row's own Download control from the SAME reading, BEFORE any
+  // of the early returns below: a dismissed notice, a stored area and an empty
+  // trip all leave from here, and every one of them changes what the row owes
+  // (a dismissal hands the download to the row; a stored area takes it away).
+  _tdSyncAreaDownload(canvasEl, cov);
   if (_tdCacheReadinessDismissed) { banner.hidden = true; return; }
   var suffix = canvasEl.querySelector('[data-bind="td-cache-readiness-suffix"]');
   // No area → nothing to warn about. The card's row carries the "Add a location
@@ -467,6 +472,9 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl, 
   // Gate: offline support disabled — hide the cache readiness banner.
   if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
     banner.hidden = true;
+    // Nothing can be offered without offline support, row control included: this
+    // is the state where the row's button must not sit there as a dead end.
+    _tdSyncAreaDownload(canvasEl, { state: 'off' });
     return;
   }
   // Delegate BEFORE the plugin gate: the Offline & freshness card owns the
@@ -478,9 +486,16 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl, 
   }
   if (typeof tdIsPluginEnabled === 'function' && !tdIsPluginEnabled('map')) {
     banner.hidden = true;
+    _tdSyncAreaDownload(canvasEl, { state: 'off' });
     return;
   }
-  if (precomputed === null) { banner.hidden = true; return; }
+  if (precomputed === null) {
+    banner.hidden = true;
+    // "Nothing to probe" is not a verdict about coverage: it means the plugin is
+    // off or there is no area at all, and neither leaves anything to download.
+    _tdSyncAreaDownload(canvasEl, { state: 'off' });
+    return;
+  }
   if (precomputed) { _tdPaintCacheNotice(canvasEl, precomputed); return; }
   // Nothing placed yet → nothing to cache → hide.
   var bbox = tdTripCacheBbox(canvasEl);
@@ -554,6 +569,242 @@ function _tdRestoreCacheAction(action) {
   action.textContent = tdResolveBadgeText('designer.where.cacheDownload', 'Download map');
 }
 
+// ── The trip AREA's download controls (two entry points, one job) ───────
+// The Offline & freshness notice has carried the trip-area download since the
+// offline section was consolidated. The WHERE route action row now offers it too
+// (user request: "id=td-route-actions we need to be able to download the map")
+// — the row is where the route is being built, and the notice is unreachable
+// whenever its card is collapsed or the user dismissed the strip, which left the
+// trip with NO way to store its area (the ✕ latch lasts for the whole planning
+// context).
+//
+// Everything about the job stays singular: ONE bbox (tdTripCacheBbox), ONE warm
+// (tdCacheTripArea → the shared tile-cache seam), ONE progress/retry line, ONE
+// verdict. Both controls are painted by the writers below, so neither can price
+// or measure the area differently from the other — the failure mode that got the
+// canvas map card's own download button retired.
+
+/** The controls that can start this trip's area download. */
+function _tdDlControls(canvasEl) {
+  var out = [];
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return out;
+  var notice = canvasEl.querySelector('#td-cache-readiness-action');
+  if (notice) out.push(notice);
+  var row = canvasEl.querySelector('#td-route-download');
+  if (row) out.push(row);
+  return out;
+}
+
+/**
+ * Does the WHERE row need to be the surface that offers the trip-area download?
+ *
+ * ONE control per action on screen is the house rule (the same rule that keeps
+ * exactly one Calculate and one Save between the map card and this row), so the
+ * row's control is the FALLBACK: it appears while no other surface is offering
+ * the same download, and stays out of the way while one is. Two surfaces can own
+ * it — the notice (when its card is on screen and expanded) and the applied-route
+ * chip's own OfflineMapAction control — and both MEASURE the same trip area, so
+ * deferring to them costs the user nothing.
+ */
+function _tdAreaDownloadIsRowOwned(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return false;
+  // The applied-route chip states the cache once, on a control that can also
+  // delete it. It only counts while the chip it lives in is on screen: the
+  // controller keeps painting its button while its container is hidden (an
+  // inline calculated route hides the chip but not the button), and reading the
+  // button's own flag alone would then hide the row's control with nothing
+  // visible to replace it.
+  var chipWrap = canvasEl.querySelector('#td-route-applied');
+  var chipBtn = canvasEl.querySelector('[data-bind="td-route-cache"]');
+  if (chipWrap && !chipWrap.hidden && chipBtn && !chipBtn.hidden) return false;
+  // The card's notice carries the sentence AND the action together — but only
+  // where the user can reach both. A collapsed card hides its body (the notice
+  // is inside it) and dropdown-arrow state lives on the header's aria-expanded,
+  // the same observable the disclosure itself reads.
+  var card = canvasEl.querySelector('#td-canvas-offline');
+  if (card && !card.hidden) {
+    var head = card.querySelector('#td-off-head-toggle');
+    var open = !head || typeof head.getAttribute !== 'function'
+      || head.getAttribute('aria-expanded') !== 'false';
+    if (open) return false;
+  }
+  return true;
+}
+
+/**
+ * Paint the WHERE row's Download control from a coverage reading.
+ *
+ * Visibility is a MEASUREMENT, never a guess: the control appears only when
+ * offline support is on, the map plugin is on, a device can warm tiles, the trip
+ * has an area that a single warm could store, and the coverage read does not say
+ * it is already stored. 'unknown' SHOWS it — a check that could not be made is
+ * not a verdict (the notice makes the same call), and hiding the control there
+ * would leave the user with no download path at all, which is the report the
+ * notice's own copy was written for.
+ *
+ * @param {Element} canvasEl
+ * @param {object|null} cov — the coverage read ({state}), or {state:'off'} for
+ *   "there is nothing to offer" (plugin off, offline support off, no area) — the
+ *   same value the notice painter receives.
+ */
+function _tdSyncAreaDownload(canvasEl, cov) {
+  var btn = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-route-download') : null;
+  if (!btn) return;
+  // An in-flight download owns the control: its label, its disabled state and
+  // its visibility are the job's (the same rule as the notice's action).
+  if (typeof btn.getAttribute === 'function' && btn.getAttribute('data-td-warming') === '1') return;
+  var allowed = !(typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function')
+    || window.isOfflineSupportAllowed();
+  var mapOn = (typeof tdIsPluginEnabled !== 'function') || !!tdIsPluginEnabled('map');
+  var canWarm = !!(typeof window !== 'undefined' && window.mapLeaflet
+    && typeof window.mapLeaflet.warmTilesForBbox === 'function');
+  var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+  var est = bbox ? tdCacheEstimate(bbox) : null;
+  var state = (cov && cov.state) || 'missing';
+  // The card's vocabulary ('ready') → the notice's ('cached'), exactly as the
+  // notice painter maps it: one area state, one meaning.
+  if (state === 'ready') state = 'cached';
+  var stored = (state === 'cached');
+  var offerable = (state !== 'off') && !stored;
+  var show = !!allowed && !!mapOn && canWarm && !!est && !est.tooLarge && offerable
+    && _tdAreaDownloadIsRowOwned(canvasEl);
+  btn.hidden = !show;
+  btn.disabled = false;
+  var label = tdResolveBadgeText('designer.where.cacheDownload', 'Download map');
+  btn.textContent = label;
+  // The cost belongs in the name/title, because this control has no sentence
+  // beside it the way the notice's does (the notice writes '{est} needed').
+  var size = est ? (formatBytes((est.kb || 0) * 1024) || '') : '';
+  if (typeof btn.setAttribute === 'function') {
+    var title = tdResolveBadgeText('designer.where.cacheDownloadTitle',
+      'Download this trip\u2019s map area for offline use');
+    if (size) title += ' \u00b7 ' + size;
+    btn.setAttribute('title', title);
+    btn.setAttribute('aria-label', size ? label + ' \u00b7 ' + size : label);
+  }
+}
+
+/**
+ * Run the ONE trip-area download behind BOTH controls.
+ *
+ * Extracted from the notice's own click handler when the WHERE row gained its
+ * control (user request): a second copy of this flow would be a second warm, a
+ * second label protocol and a second set of failure verdicts for one job. Both
+ * controls are armed together (same progress line, both disabled) so a press on
+ * either shows the job that is really running and neither can start a second one.
+ */
+/**
+ * Re-paint the row's control for a change that moves the OWNERSHIP rule without
+ * moving the coverage: collapsing or expanding the Offline & freshness card
+ * (its notice — sentence AND action — is only reachable while the card is open).
+ *
+ * The input is the card's own published measurement, the `td-off-map-state`
+ * chip's `data-state`, so this stays ONE reading rather than a second probe. A
+ * state the card has not reached yet (`checking`, an absent chip) leaves the
+ * control exactly as it was: moving it on a hunch is how a control appears and
+ * disappears while the one measurement it should follow is still travelling.
+ */
+globalThis.tdRefreshAreaDownloadControl = function tdRefreshAreaDownloadControl(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var chip = canvasEl.querySelector('[data-bind="td-off-map-state"]');
+  var state = (chip && typeof chip.getAttribute === 'function')
+    ? chip.getAttribute('data-state') : null;
+  if (!state || state === 'checking') return;
+  _tdSyncAreaDownload(canvasEl, { state: state });
+};
+
+function _tdRunAreaDownload(canvasEl, btn) {
+  if (!canvasEl || !btn) return;
+  var controls = _tdDlControls(canvasEl);
+  var arm = function (phase, done, total) {
+    var verifying = phase === 'verifying';
+    var line = (verifying ? '\uD83D\uDD0E ' : '\u23F3 ')
+      + tdResolveBadgeText(verifying ? 'designer.where.verifying' : 'designer.where.caching',
+        verifying ? 'Verifying\u2026' : 'Caching\u2026');
+    if (typeof done === 'number' && typeof total === 'number') line += ' ' + done + '/' + total;
+    for (var i = 0; i < controls.length; i++) {
+      var c = controls[i];
+      c.disabled = true;
+      // The warm owns the label until it settles; every repaint of this notice
+      // (the card re-probing, a Where edit) must leave the progress line alone.
+      if (typeof c.setAttribute === 'function') {
+        c.setAttribute('data-td-warming', '1');
+        c.setAttribute('aria-busy', 'true');
+      }
+      c.textContent = line;
+    }
+  };
+  var disarm = function (retry) {
+    for (var i = 0; i < controls.length; i++) {
+      var c = controls[i];
+      c.disabled = false;
+      if (typeof c.removeAttribute === 'function') {
+        c.removeAttribute('data-td-warming');
+        c.removeAttribute('aria-busy');
+      }
+      if (retry) {
+        c.textContent = '\u21BB ' + tdResolveBadgeText('designer.where.cacheRetry', 'Retry');
+      }
+    }
+  };
+  var toast = function (key, fallback, level) {
+    if (typeof window !== 'undefined' && window.globalShowToast) {
+      try { window.globalShowToast(tdResolveBadgeText(key, fallback), level || 'error'); } catch (_) {}
+    }
+  };
+  arm('caching');
+  tdCacheTripArea(canvasEl, {
+    // Two phases (see warmTilesForBbox): tile fetching, then the slower cache
+    // verification — surfaced separately so the label never looks frozen on the
+    // last warm count.
+    onProgress: function (done, total, phase) { arm(phase, done, total); },
+  }).then(function (result) {
+    // Fail closed, like the shared controller: a device with no tile store and a
+    // warm that stored nothing must NOT be announced as "cached". (This used to
+    // fall through to the success toast whenever no worker was controlling the
+    // document.)
+    function refused(key, fallback) {
+      disarm(true);
+      toast(key, fallback);
+      tdRefreshCacheReadiness(canvasEl);
+    }
+    // Deadline hit — the warm always settles now, so report it and offer Retry
+    // rather than leaving the button on "Caching…" forever.
+    if (result && result.timedOut) {
+      return refused('designer.where.cacheTimeout', 'Map download timed out — try again');
+    }
+    if (result && result.cacheUnavailable) {
+      return refused('designer.where.cacheUnavailable', 'Offline maps are not available on this device');
+    }
+    var verified = (result && typeof result.verified === 'number') ? result.verified : null;
+    if (verified === 0) {
+      return refused('designer.where.cacheStoreFailed',
+        'The map could not be stored for offline use — try again');
+    }
+    toast('designer.where.cacheDone', 'Map cached for offline use', 'success');
+    _tdCacheReadinessDismissed = true;
+    var banner = canvasEl.querySelector('#td-cache-readiness');
+    if (banner) banner.hidden = true;
+    tdRefreshRouteCacheBadges(canvasEl);
+    // …and MEASURE again. Hiding the notice is not a measurement: the card's map
+    // row kept the pre-download reading ("Not cached" / "Partial") until
+    // something unrelated re-rendered the card, so a finished download looked
+    // like it had done nothing (user report: "just downloaded the map
+    // successfully but it says that it is partially downloaded").
+    disarm(false);
+    // Forget the pre-download reading and look again: a re-render alone would
+    // reuse it, because the AREA is unchanged even though its coverage is not
+    // (see tdRefreshOfflineReadiness).
+    if (typeof tdRefreshOfflineReadiness === 'function') tdRefreshOfflineReadiness(canvasEl);
+    else if (typeof tdRefreshCacheReadiness === 'function') tdRefreshCacheReadiness(canvasEl);
+  }).catch(function () {
+    disarm(true);
+    toast('designer.where.cacheFailed', 'Could not cache the map — check your connection');
+    tdRefreshCacheReadiness(canvasEl);
+  });
+}
+
 // Human-readable storage estimate (offline-map §12.5). Formatting is the
 // SHARED seam (js/offline-readiness.mjs → formatBytes), so this notice and the
 // readiness card's map row always print the same size for the same area.
@@ -572,80 +823,17 @@ globalThis.tdWireCacheReadiness = function tdWireCacheReadiness(canvasEl) {
   if (!canvasEl) return;
   var banner = canvasEl.querySelector('#td-cache-readiness');
   if (!banner) return;
-  var action = canvasEl.querySelector('#td-cache-readiness-action');
-  if (action && action.getAttribute('data-wired') === null) {
-    action.setAttribute('data-wired', '');
-    action.addEventListener('click', function () {
-      var btn = action;
-      btn.disabled = true;
-      // The warm owns the label until it settles; every repaint of this notice
-      // (the card re-probing, a Where edit) must leave the progress line alone.
-      btn.setAttribute('data-td-warming', '1');
-      btn.textContent = '⏳ ' + tdResolveBadgeText('designer.where.caching', 'Caching…');
-      tdCacheTripArea(canvasEl, {
-        // Two phases (see warmTilesForBbox): tile fetching, then the slower
-        // cache verification — surfaced separately so the label never looks
-        // frozen on the last warm count.
-        onProgress: function (done, total, phase) {
-          var verifying = phase === 'verifying';
-          btn.textContent = (verifying ? '🔎 ' : '⏳ ')
-            + tdResolveBadgeText(verifying ? 'designer.where.verifying' : 'designer.where.caching', verifying ? 'Verifying…' : 'Caching…')
-            + ' ' + done + '/' + total;
-        },
-      }).then(function (result) {
-        // Fail closed, like the shared controller: a device with no tile store
-        // and a warm that stored nothing must NOT be announced as "cached".
-        // (This used to fall through to the success toast whenever no worker
-        // was controlling the document.)
-        function refused(key, fallback) {
-          btn.removeAttribute('data-td-warming');
-          btn.disabled = false;
-          btn.textContent = '↻ ' + tdResolveBadgeText('designer.where.cacheRetry', 'Retry');
-          if (typeof window !== 'undefined' && window.globalShowToast) {
-            try { window.globalShowToast(tdResolveBadgeText(key, fallback), 'error'); } catch (_) {}
-          }
-          tdRefreshCacheReadiness(canvasEl);
-        }
-        // Deadline hit — the warm always settles now, so report it and offer
-        // Retry rather than leaving the button on “Caching…” forever.
-        if (result && result.timedOut) {
-          return refused('designer.where.cacheTimeout', 'Map download timed out — try again');
-        }
-        if (result && result.cacheUnavailable) {
-          return refused('designer.where.cacheUnavailable', 'Offline maps are not available on this device');
-        }
-        var verified = (result && typeof result.verified === 'number') ? result.verified : null;
-        if (verified === 0) {
-          return refused('designer.where.cacheStoreFailed',
-            'The map could not be stored for offline use — try again');
-        }
-        if (typeof window !== 'undefined' && window.globalShowToast) {
-          try { window.globalShowToast(tdResolveBadgeText('designer.where.cacheDone', 'Map cached for offline use'), 'success'); } catch (_) {}
-        }
-        _tdCacheReadinessDismissed = true;
-        banner.hidden = true;
-        tdRefreshRouteCacheBadges(canvasEl);
-        // …and MEASURE again. Hiding the notice is not a measurement: the card's
-        // map row kept the pre-download reading ("Not cached" / "Partial") until
-        // something unrelated re-rendered the card, so a finished download looked
-        // like it had done nothing (user report: "just downloaded the map
-        // successfully but it says that it is partially downloaded").
-        btn.removeAttribute('data-td-warming');
-        // Forget the pre-download reading and look again: a re-render alone
-        // would reuse it, because the AREA is unchanged even though its
-        // coverage is not (see tdRefreshOfflineReadiness).
-        if (typeof tdRefreshOfflineReadiness === 'function') tdRefreshOfflineReadiness(canvasEl);
-        else if (typeof tdRefreshCacheReadiness === 'function') tdRefreshCacheReadiness(canvasEl);
-      }).catch(function () {
-        btn.removeAttribute('data-td-warming');
-        btn.disabled = false;
-        btn.textContent = '↻ ' + tdResolveBadgeText('designer.where.cacheRetry', 'Retry');
-        if (typeof window !== 'undefined' && window.globalShowToast) {
-          try { window.globalShowToast(tdResolveBadgeText('designer.where.cacheFailed', 'Could not cache the map — check your connection'), 'error'); } catch (_) {}
-        }
-        tdRefreshCacheReadiness(canvasEl);
-      });
-    });
+  // BOTH controls that can start this trip's area download are wired here, to
+  // ONE handler (see _tdRunAreaDownload): the notice's action and the WHERE
+  // row's Download map. Sharing the handler is what keeps the job singular — one
+  // warm, one progress line, one verdict — however the user starts it.
+  var controls = _tdDlControls(canvasEl);
+  for (var ci = 0; ci < controls.length; ci++) {
+    (function (btn) {
+      if (btn.getAttribute('data-wired') !== null) return;
+      btn.setAttribute('data-wired', '');
+      btn.addEventListener('click', function () { _tdRunAreaDownload(canvasEl, btn); });
+    })(controls[ci]);
   }
   var close = canvasEl.querySelector('#td-cache-readiness-close');
   if (close && close.getAttribute('data-wired') === null) {
@@ -1748,9 +1936,25 @@ globalThis.tdTryInitLeafletMap = function tdTryInitLeafletMap(rootEl, state) {
       _routeHost._tdLeafletPolyline = null;
       _routeHost._tdLeafletMarkers = null;
     }
-    mapContainer.innerHTML = "";
+    // This map gets a HOST of its own, exactly like the route preview above —
+    // never the .td-insp-map container itself. Creating it on the container
+    // required `mapContainer.innerHTML = ""`, and that wipe took the CARD's
+    // own layers with it: the empty-state guidance, the SVG route fallback,
+    // the origin pin and the coords/hint overlay all live in that container,
+    // so one coord-origin init left the card unable to show — or hide — any of
+    // them ever again (user report: "No trip map yet" standing over a card
+    // that already has a start + destination chain). One owner per layer: this
+    // map fills the surface, the card's layers stay above it.
+    var originHost = mapContainer.querySelector('#td-canvas-origin-host');
+    if (!originHost) {
+      originHost = document.createElement('div');
+      originHost.id = 'td-canvas-origin-host';
+      originHost.className = 'td-canvas-origin-host';
+      mapContainer.insertBefore(originHost, mapContainer.firstChild);
+    }
+    originHost.hidden = false;
     mapContainer.style.background = "none";
-    var map = window.L.map(mapContainer, {
+    var map = window.L.map(originHost, {
       zoomControl: false, attributionControl: true, dragging: false,
       scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
       keyboard: false, tap: false, touchZoom: false

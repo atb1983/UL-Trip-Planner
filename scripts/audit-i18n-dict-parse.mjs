@@ -79,7 +79,7 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   662_000, // raised 661K → 662K (2026-09): Preferences offlineSupport tile (EN+ES)
+      charcountMax:   670_000, // raised 667K → 670K (2026-09): elevation empty-state copy (widget.elevation.noTrip/noTripHint/noTripBody, EN+ES). Each raise is dated because this bound only exists to catch a runaway insertion or an accidental dict reset — the dict legitimately grows with every keyed string, so keep the headroom small and record what filled it.
     // Trip Designer's ✨ Triggers rows (designer.triggers.*: button/title/aria,
     // empty state, activity + intensity, the two trip-shape rows, gear/journal,
     // weather tags, warnings, route state, EN+ES) — measured 652,629 at the
