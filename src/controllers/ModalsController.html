@@ -3459,8 +3459,19 @@
     if (window.__developerEnvApiKeysPromise && typeof window.__developerEnvApiKeysPromise.then === 'function') {
       return window.__developerEnvApiKeysPromise;
     }
-    window.__developerEnvApiKeysPromise = fetch('/api/auth/api-key-status')
-      .then(r => (r && typeof r.json === 'function') ? r.json() : ({}))
+    // Declared `cache` in js/api-endpoint-policy.mjs: the response is a masked
+    // status map (never a credential — server/api-keys-dto.js masks it), stored
+    // on success and served while offline, so an offline boot keeps reporting
+    // saved provider keys as configured instead of every one reading "Missing".
+    // A bare fetch stays as the pre-boot fallback for the window before
+    // api.service.mjs's module has evaluated.
+    const readKeyStatus = (window.API && typeof window.API.apiGet === 'function')
+      ? function () { return window.API.apiGet('/api/auth/api-key-status'); }
+      : function () {
+        return fetch('/api/auth/api-key-status')
+          .then(r => (r && typeof r.json === 'function') ? r.json() : ({}));
+      };
+    window.__developerEnvApiKeysPromise = readKeyStatus()
       .then(d => {
         // Phase 45 PR-N (review-tweaked) — generation guard. If
         // globalClearDeveloperCache was called WHILE this fetch was
@@ -3517,7 +3528,18 @@
   // Kick off at script-load time so the dev fallback is ready before
   // any user interaction. The helper itself short-circuits when fetch
   // isn't a function, so no defensive wrapper is needed here.
-  globalFetchDeveloperEnvApiKeys();
+  //
+  // PRE-BOOT OFFLINE GUARD: this classic script evaluates during parsing, so
+  // neither the connection monitor nor `window.API.apiGet` (both published by
+  // DEFERRED modules, which run after parsing) exists yet — the read above can
+  // only fall back to a bare fetch, which an offline load would report as a
+  // network error. The platform signal is the one that IS available here, so
+  // the warm-up is skipped outright while the browser knows it is offline; the
+  // post-boot refill in globalUpdateUserInfo routes through the helper like
+  // every other read.
+  var _preBootOnline = true;
+  try { _preBootOnline = (typeof navigator === 'undefined' || navigator.onLine !== false); } catch (_) {}
+  if (_preBootOnline) globalFetchDeveloperEnvApiKeys();
 
   function globalUpdateUserInfo() {
     // Fetch user info from server
@@ -3530,8 +3552,16 @@
     // session expired, so we sign out instead of leaving stale identity up.
     const hadIdentity = !!(window.__userIdentity
       && (window.__userIdentity.email || window.__userIdentity.username || window.__userIdentity.displayName));
-    return fetch('/api/auth/check')
-      .then(res => res.json())
+    // Read through the shared offline-aware GET helper. `/api/auth/check` is
+    // declared `silent` in js/api-endpoint-policy.mjs, so offline this makes NO
+    // request at all (no browser-level network error per boot) and rejects with
+    // an `offline`-tagged error that the catch below treats as an expected state
+    // rather than a fault. The raw fetch stays as the pre-boot fallback for the
+    // window before api.service.mjs's module has evaluated.
+    const readAuthCheck = (window.API && typeof window.API.apiGet === 'function')
+      ? function () { return window.API.apiGet('/api/auth/check'); }
+      : function () { return fetch('/api/auth/check').then(res => res.json()); };
+    return readAuthCheck()
       .then(data => {
           if (data.authenticated && data.user) {
           const user = data.user;
@@ -3708,8 +3738,11 @@
         // cached/local state instead of blank/error. Never resolves identity
         // when no snapshot exists; the snapshot is metadata only and is only
         // ever refreshed from the success path above. Console.error is the
-        // sanctioned logging seam (AGENTS.md §4.5).
-        console.error('Failed to fetch user info:', err);
+        // sanctioned logging seam (AGENTS.md §4.5) — but NOT for an offline
+        // boot, which is an expected state the snapshot branch below exists to
+        // serve: `err.offline` is the GET helper's tag for exactly that, and
+        // logging it once per offline load is what made the boot look broken.
+        if (!(err && err.offline)) console.error('Failed to fetch user info:', err);
         try {
           // The snapshot is read FIRST because two things need it and they must
           // not depend on each other: hydrating `__userIdentity`, and scoping

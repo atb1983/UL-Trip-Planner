@@ -34,8 +34,14 @@ const PluginsPresenter = {
    */
   async getPluginsWithStatus() {
     try {
-      const res = await fetch('/api/auth/api-key-status');
-      const data = await res.json();
+      // Declared `cache` in js/api-endpoint-policy.mjs: the masked status map is
+      // stored on success and served while offline, so a key-gated plugin is not
+      // reported unconfigured merely because the connection is down. A bare
+      // fetch stays as the pre-boot fallback.
+      const api = (typeof window !== 'undefined' && window.API) ? window.API : null;
+      const data = (api && typeof api.apiGet === 'function')
+        ? await api.apiGet('/api/auth/api-key-status')
+        : await (await fetch('/api/auth/api-key-status')).json();
       const status = (data && data.status) || {};
 
       return this._plugins.map(plugin => ({

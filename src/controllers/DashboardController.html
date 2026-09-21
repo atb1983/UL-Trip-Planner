@@ -1300,8 +1300,15 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   // the rest of the briefing (gear, nutrition, advice, journal) and add
   // the key any time to unlock the forecast.
   if (weatherMode === 'live' && localStorage.getItem('plugin_weather') !== 'false') {
-    fetch('/api/auth/api-key-status')
-      .then(r => r.json())
+    // Declared `cache` in js/api-endpoint-policy.mjs: the masked status map is
+    // stored on success and served while offline, so the key gate answers from
+    // the last-known state instead of reading “no key” (or throwing) on a
+    // connection that is simply down. A bare fetch stays as the pre-boot
+    // fallback for the window before api.service.mjs has evaluated.
+    const readKeyStatusForGate = (window.API && typeof window.API.apiGet === 'function')
+      ? function () { return window.API.apiGet('/api/auth/api-key-status'); }
+      : function () { return fetch('/api/auth/api-key-status').then(r => r.json()); };
+    readKeyStatusForGate()
       .then(data => {
         // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys
         // into `effectiveApiKeys` (dev-priority, user-floor). A single
@@ -1377,7 +1384,11 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         return;
       })
       .catch(err => {
-        console.warn("[API KEY CHECK] Could not verify API keys, falling through to server:", err);
+        // Offline is expected (the helper tags it) and the fall-through below is
+        // the correct path — only a real fault is worth a line.
+        if (!(err && err.offline)) {
+          console.warn("[API KEY CHECK] Could not verify API keys, falling through to server:", err);
+        }
         doRpcCall();
       });
   } else {
@@ -1755,8 +1766,15 @@ function globalUpdateStatusBadges() {
       if (connTooltip) connTooltip.innerText = 'Offline — using cached data.';
     } else {
       // Online / degraded / monitor absent → server reachability check.
-      fetch('/api/health')
-        .then(r => r.json())
+      // Read through the shared offline-aware GET helper: `/api/health` is
+      // declared `silent` in js/api-endpoint-policy.mjs, so a connection that
+      // drops between the monitor read above and this call makes no doomed
+      // request and the reject lands in the gray-offline branch below. A bare
+      // fetch stays as the pre-boot fallback.
+      const readHealth = (window.API && typeof window.API.apiGet === 'function')
+        ? function () { return window.API.apiGet('/api/health'); }
+        : function () { return fetch('/api/health').then(r => r.json()); };
+      readHealth()
         .then(data => {
           // Race guard: connectivity may have dropped while the health fetch
           // was in flight (the monitor bridge already painted gray). Re-check

@@ -2340,6 +2340,17 @@
     // Status-only contract: preferences and extension availability need only
     // configured/masked state, never raw credentials. Raw values remain in
     // the input/save flow until the provider-consumer migration is complete.
+    //
+    // Declared `cache` in js/api-endpoint-policy.mjs: the masked status map is
+    // stored on success and served while offline, so this panel reports the
+    // last-known configured state instead of every key reading "Missing" (or the
+    // whole call failing) on a connection that is simply down. Both branches
+    // resolve an object — the panel's contract is unchanged.
+    if (window.API && typeof window.API.apiGet === 'function') {
+      return window.API.apiGet('/api/auth/api-key-status')
+        .then(function (data) { return (data && data.status) || {}; })
+        .catch(function () { return {}; });
+    }
     if (typeof fetch !== 'function') return Promise.resolve({});
     return new Promise(resolve => {
       fetch('/api/auth/api-key-status')

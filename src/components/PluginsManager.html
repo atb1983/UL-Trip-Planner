@@ -148,8 +148,15 @@
   }
 
   function globalSyncUserPreferences() {
-    fetch('/api/auth/preferences')
-      .then(res => res.json())
+    // Declared `cache` in js/api-endpoint-policy.mjs: the restored settings are
+    // the user's own, so the last-known copy answers while offline — the
+    // localStorage mirror is this path's floor either way, and the server copy
+    // is the reconciliation source. A bare fetch stays as the pre-boot fallback
+    // for the window before api.service.mjs's module has evaluated.
+    const readPreferences = (window.API && typeof window.API.apiGet === 'function')
+      ? function () { return window.API.apiGet('/api/auth/preferences'); }
+      : function () { return fetch('/api/auth/preferences').then(res => res.json()); };
+    readPreferences()
       .then(data => {
         if (data.preferences) {
           // Snapshot the current widget-layout keys BEFORE the restore
@@ -225,7 +232,11 @@
           }
         }
       })
-      .catch(err => console.error("Failed to sync preferences:", err));
+      .catch(err => {
+        // An offline boot is an expected state here (localStorage is the floor),
+        // not a fault — the GET helper tags it, so only a real error logs.
+        if (!(err && err.offline)) console.error("Failed to sync preferences:", err);
+      });
   }
   window.globalSyncUserPreferences = globalSyncUserPreferences;
 

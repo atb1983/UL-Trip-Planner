@@ -72,6 +72,39 @@ function isRetryableRead(method) {
   return RETRYABLE_METHODS.has(String(method || 'GET').toUpperCase());
 }
 
+/**
+ * Is this failure a CONNECTION failure — the kind that says "the network is
+ * gone", never an HTTP/server answer?
+ *
+ * ONE owner, shared by `offlineAwareFetch`'s consumers: `api.service.mjs` uses
+ * it to decide whether a declared read may answer from the offline store, for
+ * BOTH transports (`API.rpc`'s cache-through and the `apiGet` endpoint helper).
+ * Two private copies of this rule is how one path would serve a cached copy
+ * after a 500 while the other correctly refused.
+ *
+ * A TIMEOUT is deliberately NOT a connection failure: the server is reachable,
+ * just slow, and answering from the store would hide that. An `err.status` (or
+ * any HTTP answer) is not one either — the network works, the request failed.
+ *
+ * @param {*} err any thrown value
+ * @returns {boolean}
+ */
+export function isConnectionFailure(err) {
+  if (!err) return false;
+  if (err.code === OFFLINE_CODES.OFFLINE) return true;
+  // The offline-aware wrapper re-codes an exhausted fetch failure as NETWORK
+  // (with the original TypeError as `cause`); the browser's monitor is what
+  // normally flips, so this is the code the real offline path carries.
+  if (err.code === OFFLINE_CODES.NETWORK) return true;
+  if (err.code === OFFLINE_CODES.TIMEOUT) return false; // the server is reachable, just slow
+  if (err.status) return false; // an HTTP answer came back — the network works
+  if (getMonitorStatus() === 'offline') return true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) return true;
+  } catch (_) { /* fall through */ }
+  return err.name === 'TypeError'; // fetch's network failure (DNS/refused/CORS)
+}
+
 /** Jittered exponential backoff matching server/external-http.js (50–100% jitter, cap 8× base). */
 export function jitteredDelay(attempt, baseMs = BASE_DELAY_MS) {
   const exponential = Math.min(Math.pow(2, attempt), 8) * baseMs;
