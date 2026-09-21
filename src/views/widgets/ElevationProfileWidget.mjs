@@ -210,25 +210,72 @@
     + '</svg>';
   }
 
+  /** The draft a mount reads its route from: the caller's, else the designer
+   *  draft in storage (the pre-boot shape). */
+  function _readDraft(props) {
+    if (props && props.draft) return props.draft;
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('td_shell_designer_draft') : null;
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  }
+
+  /** WHICH route this card describes — the shared rule (resolveRoute in
+   *  js/elevation-profile.mjs), so the Active Trip card cannot draw a profile
+   *  for a route the trip is not on: an AT mount resolves the TRIP's own route
+   *  (its designer chain / calculated geometry / associated saved route) while
+   *  a dashboard mount keeps its gallery contract (the most recent saved one).
+   *
+   *  ONE resolver call site for mount AND refresh (see
+   *  refreshElevationProfileWidget) — a second copy is how a refreshed card
+   *  and a mounted card end up answering different questions. */
+  function _resolveRoute(props) {
+    var draft = _readDraft(props);
+    var routes = _loadRoutes();
+    return (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.resolveRoute === 'function')
+      ? window.ElevationProfile.resolveRoute(props, { draft: draft, routes: routes })
+      : _fallbackRoute(props, draft, routes);
+  }
+
+  /** A stable fingerprint of the route a card is drawing.
+   *
+   *  Identity is NOT usable: the trip's own route is ASSEMBLED on every call
+   *  (_activeTripRoute builds a fresh object from the draft), so `===` would
+   *  report a change on every read. The fields below are what the card actually
+   *  draws — its name, its chain ends, its geometry length and its stats — so a
+   *  trip edit registers while an unrelated re-sync does not. */
+  function _routeSignature(route) {
+    if (!route) return '';
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    var first = wps.length ? wps[0] : null;
+    var last = wps.length > 1 ? wps[wps.length - 1] : null;
+    var coords = route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    var end = function (w) {
+      return w ? [w.lat, w.lon, w.name || ''].join(',') : '';
+    };
+    return [
+      route.id || 'inline', route.name || '', wps.length,
+      end(first), end(last),
+      Array.isArray(coords) ? coords.length : 0,
+      (typeof route.distance === 'number') ? route.distance : '',
+      (typeof route.ascent === 'number') ? route.ascent : ''
+    ].join('|');
+  }
+
   function mountElevationProfileWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
 
-    var draft = props.draft || (typeof window !== 'undefined' && window.localStorage && (function () {
-      try {
-        var raw = window.localStorage.getItem('td_shell_designer_draft');
-        return raw ? JSON.parse(raw) : null;
-      } catch (_) { return null; }
-    })());
-    // WHICH route this card describes is the shared rule (resolveRoute in
-    // js/elevation-profile.mjs), so the Active Trip card cannot draw a profile
-    // for a route the trip is not on: an AT mount resolves the TRIP's own route
-    // (its designer chain / calculated geometry / associated saved route) while
-    // a dashboard mount keeps its gallery contract (the most recent saved one).
-    var route = (typeof window !== 'undefined' && window.ElevationProfile
-        && typeof window.ElevationProfile.resolveRoute === 'function')
-      ? window.ElevationProfile.resolveRoute(props, { draft: draft, routes: _loadRoutes() })
-      : _fallbackRoute(props, draft, _loadRoutes());
+    // What the registry handed us, kept on the slot: the card has no re-mount
+    // of its own, so this is the ONLY way a refresh can re-resolve with the
+    // same context (a dashboard card keeps its library contract, the AT card
+    // keeps activeTripSummary) instead of guessing.
+    slotEl.__epProps = props;
+    var route = _resolveRoute(props);
+    slotEl.__epRouteSig = _routeSignature(route);
 
     var h = window.BaseWidget.header('⛰️', 'Elevation', null, { titleId: 'ep-widget-title', i18nKey: 'widget.title.elevation' });
 
@@ -390,12 +437,47 @@
       try { slotEl._epScrubDetach(); } catch (_) {}
       slotEl._epScrubDetach = null;
     }
+    slotEl.__epRouteSig = '';
     slotEl.innerHTML = '';
+  }
+
+  /** The widget-action-menu refresh hook (window.refresh{Name}Widget, the
+   *  convention WidgetActionMenu auto-detects) — and the seam the Active Trip's
+   *  central UI sync calls. Re-resolves the route through the SAME rule the
+   *  mount used and repaints, so a card can never outlive the route it drew.
+   *
+   *  That last part is the bug this exists for: a card resolved ONCE at mount
+   *  kept drawing it after the trip's route changed (a library route the trip
+   *  was associated with, kept on screen after the trip moved on — user report:
+   *  "it is not showing the one related to the active trip"). The resolution
+   *  rule was already right; nothing re-ran it.
+   *
+   *  `opts.ifRouteChanged` makes a call cheap and non-disruptive for a central
+   *  sync that runs on every unrelated state change: the card repaints only
+   *  when the resolved route actually differs (so a scrub position, a running
+   *  animation or the ⋯ menu is never destroyed for nothing). A bare call —
+   *  what the ⋯ menu's Refresh item makes — repaints unconditionally.
+   *
+   *  Returns true when the card was repainted. */
+  function refreshElevationProfileWidget(slotEl, opts) {
+    var el = slotEl || ((typeof document !== 'undefined'
+      && typeof document.querySelector === 'function')
+      ? document.querySelector('[data-widget="ElevationProfile"]') : null);
+    if (!el) return false;
+    var o = (opts && typeof opts === 'object') ? opts : {};
+    var props = el.__epProps || {};
+    if (o.ifRouteChanged && _routeSignature(_resolveRoute(props)) === el.__epRouteSig) {
+      return false;
+    }
+    unmountElevationProfileWidget(el);
+    mountElevationProfileWidget(el, props);
+    return true;
   }
 
   if (typeof window !== 'undefined') {
     window.mountElevationProfileWidget = mountElevationProfileWidget;
     window.unmountElevationProfileWidget = unmountElevationProfileWidget;
+    window.refreshElevationProfileWidget = refreshElevationProfileWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('ElevationProfile', {
         mount: mountElevationProfileWidget,
@@ -405,4 +487,4 @@
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { mountElevationProfileWidget, unmountElevationProfileWidget };
+export { mountElevationProfileWidget, unmountElevationProfileWidget, refreshElevationProfileWidget };

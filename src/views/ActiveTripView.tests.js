@@ -5583,6 +5583,37 @@ tester.group('Group 24-D8 — mid-session deploy re-runs mountProfile with the a
     'complete transition re-runs mountProfile with at-complete');
 });
 
+// A canvas card resolves its route ONCE at mount; a trip whose route changed
+// under a live canvas (a chain edit, a new calculated route, an association
+// dropped) left the old profile on screen — the card drew a route the trip was
+// no longer on (user report: "it is not showing the one related to the active
+// trip"). The widget owns the re-resolution (so the resolver call is not
+// duplicated); the central sync only ASKS, and only when the resolved route
+// really differs, so an unrelated state sync never rebuilds the card.
+tester.group('Group 24-D9 — the elevation card follows the trip through the central UI sync', function () {
+  const fs = require('fs');
+  const path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
+  const widgetSrc = fs.readFileSync(
+    path.join(__dirname, 'widgets', 'ElevationProfileWidget.mjs'), 'utf8');
+
+  tester.assert(/refreshElevationProfileWidget\s*=\s*/.test(widgetSrc)
+    && /window\.refreshElevationProfileWidget\s*=/.test(widgetSrc),
+    'the widget owns the refresh hook (window.refresh{Name}Widget convention)');
+  tester.assert(/querySelector\('\[data-widget="ElevationProfile"\]'\)/.test(src),
+    'globalUpdateTripUI looks the elevation card up on the canvas');
+  tester.assert(/refreshElevationProfileWidget\(\s*epSlot\s*,\s*\{\s*ifRouteChanged:\s*true\s*\}/.test(src),
+    'and asks it to re-resolve, guarded by ifRouteChanged (no churn on unrelated syncs)');
+  tester.assert(/typeof window\.refreshElevationProfileWidget === 'function'/.test(src),
+    'the call is feature-detected (pre-boot page / older build has no hook)');
+  tester.assert(/try\s*\{\s*\n\s*var epSlot[\s\S]{0,600}catch \(_\)/.test(src),
+    'and wrapped so a widget failure can never break the UI sync');
+  // ONE resolver call site inside the widget: a refresh that resolved through a
+  // second copy is how a refreshed card and a mounted card answer differently.
+  tester.assert((widgetSrc.match(/ElevationProfile\.resolveRoute\(/g) || []).length === 1,
+    'the widget resolves the route in exactly one place (mount + refresh share it)');
+});
+
 // ─── Group 24-E: CONFIRM FORECAST (no warnings) labels + confirms + advances ──
 // User request: the no-warnings step-1 CTA said "REVIEW FORECAST (STEP 1/2)"
 // and only opened the weather panel — it should say "CONFIRM FORECAST" and

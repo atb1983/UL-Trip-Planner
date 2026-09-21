@@ -12878,6 +12878,21 @@ function globalUpdateTripUI(canvas) {
     }
   } catch (_) {}
 
+  // Elevation card follows the TRIP's route (user report: the card kept
+  // drawing a route the trip was no longer on). It resolves through the shared
+  // rule at MOUNT and had nothing to re-run it, so a trip whose route changed
+  // under a live canvas — a chain edit, a new calculated route, an association
+  // dropped — left the old profile on screen. The widget owns the refresh (so
+  // the resolver call cannot be duplicated); this sync only asks for it, and
+  // only when the resolved route actually differs, so an unrelated state sync
+  // never rebuilds a card the user may be scrubbing.
+  try {
+    var epSlot = canvas.querySelector('[data-widget="ElevationProfile"]');
+    if (epSlot && typeof window.refreshElevationProfileWidget === 'function') {
+      window.refreshElevationProfileWidget(epSlot, { ifRouteChanged: true });
+    }
+  } catch (_) { /* best-effort — never break a UI sync */ }
+
   // Overview hero badge.
   var ovStateBadge = canvas.querySelector('[data-bind="at-ov-badge"]');
   if (ovStateBadge) {

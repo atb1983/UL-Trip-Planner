@@ -402,6 +402,83 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
     sb.sandbox.window.unmountElevationProfileWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
+    t.assert(slot.__epRouteSig === '', 'unmount drops the drawn-route fingerprint');
+  });
+
+  // ── The refresh seam (user report: the card kept drawing a route the trip
+  //    was no longer on) ───────────────────────────────────────────────────
+  // A card resolved ONCE at mount had nothing to re-run the rule. The hook is
+  // the widget-action-menu convention (window.refresh{Name}Widget) AND the
+  // seam the Active Trip's central sync calls, so these assertions are about
+  // the two behaviours those two callers depend on: a bare call repaints, and
+  // an `ifRouteChanged` call is a no-op unless the route really moved.
+  await tester.group('refresh hook: the card follows the route it was mounted with', (t) => {
+    t.assert(/window\.refreshElevationProfileWidget\s*=/.test(mjsSrc),
+      'attached to window.refreshElevationProfileWidget (the ⋯ menu convention)');
+    t.assert(/export \{[^}]*refreshElevationProfileWidget/.test(mjsSrc),
+      'exported for the ESM consumers');
+
+    const otherRoute = {
+      id: 'other', name: 'Other Ridge', distance: 9.9,
+      routeFeature: { geometry: { coordinates: [[-3, 40, 600], [-3.1, 40.1, 1100]] } }
+    };
+    const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const props = { route: SAMPLE_ROUTE };
+    sb.sandbox.window.mountElevationProfileWidget(slot, props);
+    t.assert(/Alpine Loop/.test(slot._innerHTML), 'precondition: the card drew the handed route');
+    t.assert(slot.__epProps === props, 'the mount props are kept on the slot for the refresh');
+
+    // Unchanged route + the central-sync guard → nothing to repaint.
+    t.assert(sb.sandbox.window.refreshElevationProfileWidget(slot, { ifRouteChanged: true }) === false,
+      'an unchanged route is not repainted (a central sync must not churn the card)');
+
+    // The trip moved on → the card follows it, through the SAME props context.
+    slot.__epProps = { route: otherRoute };
+    t.assert(sb.sandbox.window.refreshElevationProfileWidget(slot, { ifRouteChanged: true }) === true,
+      'a changed route repaints');
+    t.assert(/Other Ridge/.test(slot._innerHTML), 'the repainted card names the NEW route');
+    t.assert(!/Alpine Loop/.test(slot._innerHTML), 'and no longer names the old one');
+
+    // The ⋯ menu's bare call repaints unconditionally (the user asked).
+    t.assert(sb.sandbox.window.refreshElevationProfileWidget(slot) === true,
+      'a bare call repaints even when nothing changed');
+
+    // A drag of the old route back in must be seen (the signature is not
+    // "has it got an id" — it is what the card draws).
+    slot.__epProps = { route: SAMPLE_ROUTE };
+    t.assert(/Alpine Loop/.test(slot._innerHTML) === false, 'precondition: card still on the other route');
+    t.assert(sb.sandbox.window.refreshElevationProfileWidget(slot, { ifRouteChanged: true }) === true,
+      'switching back to the first route registers as a change');
+    t.assert(/Alpine Loop/.test(slot._innerHTML), 'and the card draws it again');
+
+    // The Active Trip's own shape: the SAME trip assembled twice must compare
+    // equal (the resolver builds a fresh object per call, so identity would
+    // report a change on every read and rebuild the card forever).
+    const assembled = () => ({
+      id: null, inline: true, name: 'Cascade Ridge', distance: 12.4, ascent: 540,
+      waypoints: [{ lat: 1, lon: 2, name: 'Start' }, { lat: 3, lon: 4, name: 'End' }],
+      routeFeature: { geometry: { coordinates: [[2, 1, 700], [4, 3, 1240]] } }
+    });
+    const sb2 = buildSandbox({ routes: [] });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountElevationProfileWidget(slot2, { route: assembled() });
+    slot2.__epProps = { route: assembled() };
+    t.assert(sb2.sandbox.window.refreshElevationProfileWidget(slot2, { ifRouteChanged: true }) === false,
+      'a re-assembled identical trip does not count as a change');
+    slot2.__epProps = { route: assembled(), };
+    slot2.__epProps.route.waypoints[1] = { lat: 9, lon: 9, name: 'End' };
+    t.assert(sb2.sandbox.window.refreshElevationProfileWidget(slot2, { ifRouteChanged: true }) === true,
+      'a moved end point does count as a change');
+  });
+
+  await tester.group('refresh hook with no slot at all is a safe no-op', (t) => {
+    const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    t.assert(sb.sandbox.window.refreshElevationProfileWidget() === false,
+      'no slot + no DOM lookup available → false, never a throw');
   });
 
   return tester.report();
