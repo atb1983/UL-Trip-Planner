@@ -169,16 +169,30 @@ prep read explicitly rather than assuming boot order.
 
 ## 5. Still open (deliberate)
 
-1. **Writes are fail-closed, not queued, outside the outbox.** Only the
-   surfaces that explicitly `enqueue` to `OfflineOutbox` (today: `trip.save`)
-   survive an offline edit. Everything else rejects, which is honest, but the
-   user loses the edit.
-3. **The stale banner is per-surface.** `PluginEventBus('cached-rpc',
-   'stale-data')` fires with the entry's real age (and now names the `endpoint`
-   as well as the `method`); not every consumer renders it yet.
-4. **TTL is not a purge.** The store is TTL-driven on read; a mutation does not
+1. **Writes are fail-closed, not queued, outside the outbox.** Only two
+   mutations are queued for replay — `trip.save` (the designer's save, and the
+   association reconcile) and `mission.save` (deploy / finish). Every other
+   mutation rejects offline, which is honest, but the user loses the edit; the
+   surfaces that also mirror locally (preferences, widget layout) keep the change
+   on the device and simply do not sync it.
+2. **The stale banner is per-surface.** `PluginEventBus('cached-rpc',
+   'stale-data')` fires with the entry's real age (and names the `endpoint` as
+   well as the `method`); not every consumer renders it yet, so "this is the
+   last-known copy" is usually visible only in the cache log.
+3. **TTL is not a purge.** The store is TTL-driven on read; a mutation does not
    invalidate an entry. The `invalidation` field on each policy names the
    mutation that *should* purge it — the follow-up is a mutation-aware purge.
+4. **The offline identity is device-historic, not time-limited — and it is
+   written in exactly one place.** The snapshot (`td_identity_snapshot`,
+   metadata only: id/email/displayName/tier) is recorded on a SUCCESSFUL
+   `/api/auth/check`, so a device that has never completed an online auth check
+   has no identity offline, and with no identity there is no per-user scope, so
+   every private read is refused (fail-closed, but the app reads as empty). It
+   carries a `savedAt` that nothing enforces: no expiry, no refresh path, and it
+   is wiped only by the sign-out `resetOwned()` sweep. Judged acceptable because
+   the snapshot holds no credential and the session itself is the real gate, but
+   it does mean "the app works offline" is conditioned on a prior online boot on
+   THAT device.
 
 ---
 
