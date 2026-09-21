@@ -129,9 +129,19 @@ globalThis.tdAutoDetectOrigin = function tdAutoDetectOrigin(canvasEl) {
   }
 };
 
+// The ⚡ SOON start's offset: how far out "right about now" sits (user
+// request: "soon … currently it set time now + 5mins lets change it to
+// +10mins"). Deliberately its own number rather than the clamp floor below:
+// the floor answers "the earliest start the app will accept" (a trip can't
+// begin in the past) and is shared by the range picker, the presets and the
+// save-time guard, so tuning how soon SOON feels must not move all of them.
+var TD_SOON_MINUTES = 10;
+
 globalThis.tdStartISOForSegment = function tdStartISOForSegment(segment) {
   var now = new Date();
-  // Minimum allowed start: now + 5 minutes (trips can't start in the past)
+  // Floor for every segment: an accepted start is never in the past. SOON is
+  // deliberately later than this (TD_SOON_MINUTES), so clamps and the SOON
+  // value can't be read as the same rule.
   var minDate = new Date(now.getTime() + 5 * 60 * 1000);
   var y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
 
@@ -142,12 +152,12 @@ globalThis.tdStartISOForSegment = function tdStartISOForSegment(segment) {
 
   switch (segment) {
     case 'now':
-      return tdFormatDateToISO(_clampPast(minDate));
+      return tdFormatDateToISO(_clampPast(new Date(now.getTime() + TD_SOON_MINUTES * 60 * 1000)));
     case 'today':
       // TODAY = a trip you're leaving within the next couple of hours:
       // now + 90 minutes (user request: "TODAY ≈ 1-2 hours from now", vs
-      // SOON's now+5min). NOT "today at 08:00" — once 08:00 passed that
-      // clamped to the same value as SOON, so the chip did nothing.
+      // SOON, which is minutes out). NOT "today at 08:00" — once 08:00
+      // passed that clamped to the SOON value, so the chip did nothing.
       return tdFormatDateToISO(_clampPast(new Date(now.getTime() + 90 * 60 * 1000)));
     case 'tomorrow':
       return tdFormatDateToISO(_clampPast(new Date(y, m, d + 1, 8, 0, 0)));
@@ -174,11 +184,12 @@ globalThis.tdSetStartSegment = function tdSetStartSegment(canvasEl, segment) {
   // the range picker popover if it is open.
   tdCloseInlineRangePicker(canvasEl);
   // Intent flag: 🛡️ Recommended stays pressed even when its departure ISO
-  // collides with the NOW value (daytime: both ≈ now+5min). ☀️ TODAY also
+  // lands next to the SOON value (daytime: both sit on the "now" floor).
+  // ☀️ TODAY also
   // records intent: its value is now+90min and drifts every minute, so an
   // ISO exact-match can never keep it pressed — the chip must re-derive
   // from the explicit choice (see tdSyncWhenChips). The other quick chips
-  // stay value-derived: NOW is covered by the ±45min window and
+  // stay value-derived: SOON is covered by the ±45min window and
   // TOMORROW/+2 carry stable canonical times. Any other concrete pick
   // (range pill, preset, AI) clears intent.
   state.startSource = (segment === 'recommended' || segment === 'today')
