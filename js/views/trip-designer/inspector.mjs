@@ -629,9 +629,34 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // is what keeps a swap flicker-free).
     var forecastLoading = noCoverageYet
       && (typeof tdForecastIsLoading === 'function') && tdForecastIsLoading();
+    // A manual Refresh that did NOT land, read from the fetch's own bookkeeping
+    // (`__tdForecastError`, written by every failing settle path). It outranks
+    // the guidance — "hit Refresh" beside a click that just failed would say
+    // nothing happened — and it shows even when a payload for this place is
+    // already on screen, because then the honest report is that the REFRESH
+    // failed while the last known forecast still renders. Scoped to the SELECTED
+    // location: changing the place moves on from the failure the user did not
+    // ask this place to have.
+    var fcError = (typeof window !== 'undefined') ? window.__tdForecastError : null;
+    var forecastError = false;
+    if (fcError && typeof fcError === 'object') {
+      var errSelKey = (typeof tdEnvSelectedLocKey === 'function') ? tdEnvSelectedLocKey(state) : '';
+      // …and only while the ↻ it points at can be offered: its copy ends in
+      // "tap Refresh to try again", so reporting a failure on a deck where that
+      // control is hidden (no RPC bridge — the one failing path the predicate
+      // rejects) would send the user to something that is not there.
+      var canRetry = (typeof tdForecastRefreshAvailable === 'function')
+        && tdForecastRefreshAvailable(state);
+      forecastError = canRetry
+        && (!fcError.selKey || !errSelKey || String(fcError.selKey) === String(errSelKey));
+    }
     if (envEmpty.classList) {
       if (forecastLoading) envEmpty.classList.add('td-env-empty--loading');
       else envEmpty.classList.remove('td-env-empty--loading');
+      // Same discipline for the error variant: applied on EVERY repaint, both
+      // ways, so a failed attempt's tint can never outlive the report.
+      if (forecastError) envEmpty.classList.add('td-env-empty--error');
+      else envEmpty.classList.remove('td-env-empty--error');
     }
     if (!hasStart) {
       envEmpty.hidden = false;
@@ -640,13 +665,23 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.');
     } else if (forecastLoading) {
       envEmpty.hidden = false;
-      var loadLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
+      // The place is not named here either (same rule as the guidance): the
+      // chip beside this line states it, and the loading sentence only has to
+      // say what is happening.
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.loading.title', 'Fetching conditions…');
       if (emptyDescEl) {
-        emptyDescEl.textContent = loadLoc
-          ? tdI18nText('designer.env.empty.loading.desc', 'Getting the forecast for {loc}…')
-              .replace('{loc}', loadLoc)
-          : tdI18nText('designer.env.empty.loading.descNoLoc', 'Getting the forecast…');
+        emptyDescEl.textContent = tdI18nText('designer.env.empty.loading.descNoLoc', 'Getting the forecast…');
+      }
+    } else if (forecastError) {
+      // The click was made and the fetch did not land. Same strip (it IS the
+      // card's status surface), different sentence, and no place in it: the
+      // selected place is stated by the chip one line above (user request: no
+      // duplicated text), and the retry is the ↻ in that same line.
+      envEmpty.hidden = false;
+      if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.error.title', 'Refresh failed');
+      if (emptyDescEl) {
+        emptyDescEl.textContent = tdI18nText('designer.env.empty.error.desc',
+          'Check your connection, then tap Refresh to try again.');
       }
     } else if (noCoverageYet) {
       // No forecast for the selected location AND no fetch in flight for it —
@@ -656,21 +691,18 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       // neither a live key nor a demo seam exists, the seasonal sample renders
       // below instead, so the strip stays hidden (pre-existing behavior).
       envEmpty.hidden = false;
-      var noFcLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.noForecast.title', 'No forecast for this location yet');
       if (emptyDescEl) {
-        // The start point / forecast-location dropdown may already name a
-        // place — then the only missing step is the fetch, so the copy must
-        // NOT tell the user to "Pick a location" again (user report: picked
-        // a starting point, the card still read "Pick a location and hit
-        // Refresh to fetch conditions for My Location"). With a picked
-        // location the guidance is just the Refresh action; without one it
-        // keeps the pick-a-location instruction (and drops the dangling
-        // "for ." suffix).
+        // The place is NOT named here (user request: consolidate + remove
+        // duplicated text): whatever names it — the pressed chip one line above,
+        // or the status line when there is no chip — sits right next to this
+        // sentence, and "for Malagón" under a pressed "🏔️ Destination — Malagón"
+        // said it twice. The copy keeps only what the user must DO (or, with no
+        // place picked at all, that a place is still missing).
+        var noFcLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
         if (noFcLoc) {
           emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.desc',
-            'Hit Refresh to fetch conditions for {loc}.')
-            .replace('{loc}', noFcLoc);
+            'Hit Refresh to fetch conditions.');
         } else {
           emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.descNoLoc',
             'Pick a location and hit Refresh to fetch conditions.');

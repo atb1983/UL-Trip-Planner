@@ -704,12 +704,25 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          about freshness cannot contradict the card that measures it.
          Both legacy IDs are preserved for the render + wire seams. -->
     <div class="td-env-loc-row" id="td-env-loc-row" hidden>
+      <!-- ONE line (user request: "consolidate and remove duplicated text and
+           save some height"): the place or the chips, then the refresh. The
+           chips used to sit on a row of their own BELOW a status line whose
+           only content was the chips' own caption, so the bar spent two lines
+           saying one thing. The status text is the place statement for the
+           single-location case (where there is no chip to state it) and yields
+           to the pressed chip otherwise — one element, two modes, never two
+           statements of the same fact. tdEnvRenderFreshness owns the text and
+           the refresh control's visibility, tdEnvRenderLocationSelector fills
+           the chips. -->
       <div class="td-env-status-row">
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
         <!-- The graded trip-window min/max that used to sit here is retired
              (user request): the row states the PLACE the forecast describes,
              and the numbers themselves belong to the forecast surfaces that
              own them. -->
+        <div class="td-env-loc-row-inner">
+          <div class="td-env-loc-chips" id="td-env-loc-chips" role="group" aria-label="Forecast location" data-i18n-aria-label="designer.env.loc.aria"></div>
+        </div>
         <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
       </div>
       <!-- Empty-state guidance (moved INTO the freshness bar — user
@@ -731,17 +744,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <span class="td-env-empty-title" data-i18n="designer.env.empty.title" data-bind="env-empty-title">Waiting for a start date</span>
           <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
         </div>
-      </div>
-      <!-- Forecast-location chips (user request): a horizontal scrollable
-           row of pills in route order — Start → waypoints → Destination —
-           replacing the old dropdown. Tap a chip to switch the forecast
-           location (same envForecastLoc state the dropdown wrote).
-           While this row is VISIBLE it owns the place statement: the status
-           line above becomes its caption instead of naming the selected
-           place a second time (ONE rule — tdEnvLocHasChoice — decides, and
-           the status copy outranks it). -->
-      <div class="td-env-loc-row-inner">
-        <div class="td-env-loc-chips" id="td-env-loc-chips" role="group" aria-label="Forecast location"></div>
       </div>
     </div>
 

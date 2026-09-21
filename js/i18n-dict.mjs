@@ -4618,10 +4618,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // the place it selects, so the card says a fetch is running instead of
     // asking for a Refresh the user should not have to make.
     'designer.env.empty.loading.title': 'Fetching conditions…',
-    'designer.env.empty.loading.desc': 'Getting the forecast for {loc}…',
     'designer.env.empty.loading.descNoLoc': 'Getting the forecast…',
-    'designer.env.empty.noForecast.desc': 'Hit Refresh to fetch conditions for {loc}.',
+    'designer.env.empty.noForecast.desc': 'Hit Refresh to fetch conditions.',
     'designer.env.empty.noForecast.descNoLoc': 'Pick a location and hit Refresh to fetch conditions.',
+    'designer.env.empty.error.title': 'Refresh failed',
+    'designer.env.empty.error.desc': 'Check your connection, then tap Refresh to try again.',
     'designer.env.empty.noForecast.title': 'No forecast for this location yet',
     'designer.env.feel': 'feels like',
     'designer.env.fresh.cached': 'Cached',
@@ -9774,10 +9775,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // the place it selects, so the card says a fetch is running instead of
     // asking for a Refresh the user should not have to make.
     'designer.env.empty.loading.title': 'Obteniendo condiciones…',
-    'designer.env.empty.loading.desc': 'Obteniendo el pronóstico de {loc}…',
     'designer.env.empty.loading.descNoLoc': 'Obteniendo el pronóstico…',
-    'designer.env.empty.noForecast.desc': 'Pulsa Actualizar para obtener las condiciones de {loc}.',
+    'designer.env.empty.noForecast.desc': 'Pulsa Actualizar para obtener las condiciones.',
     'designer.env.empty.noForecast.descNoLoc': 'Elige una ubicación y pulsa Actualizar para obtener las condiciones.',
+    'designer.env.empty.error.title': 'No se pudo actualizar',
+    'designer.env.empty.error.desc': 'Revisa tu conexión y pulsa Actualizar para intentarlo de nuevo.',
     'designer.env.empty.noForecast.title': 'Aún no hay pronóstico para esta ubicación',
     'designer.env.feel': 'sensación',
     'designer.env.fresh.cached': 'En caché',

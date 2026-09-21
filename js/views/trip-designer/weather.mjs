@@ -223,6 +223,41 @@ globalThis.tdWeatherLive = function tdWeatherLive() {
   return false;
 };
 
+/**
+ * Can the Conditions card's ↻ Refresh actually DO something right now?
+ *
+ * ONE predicate for both halves of that control — the render pass hides the
+ * button with it and the click handler re-checks it — because the two used to
+ * answer the question separately and disagreed. Visibility asked only
+ * `tdWeatherLive()`; the ACTION also required `state.forecastSource === 'live'`
+ * and a usable place/RPC bridge (`tdRefreshForecastForLocation`,
+ * `tdFetchRealForecast`). So a deck that had a key in one store and a
+ * non-live source in the other offered a ↻ that every click silently returned
+ * from: no fetch, no state change, no repaint (user report: "I click on refresh
+ * and nothing happens"). A control that cannot act is not offered — the same
+ * rule the header Stale chip follows when it DISABLES instead of hiding,
+ * because there the chip is status copy rather than an affordance.
+ *
+ * A keyless install is NOT refreshable: `tdWeatherLive()` is satisfied by the
+ * served key status, and the fetch needs the RPC bridge as well.
+ */
+globalThis.tdForecastRefreshAvailable = function tdForecastRefreshAvailable(state) {
+  if (typeof window === 'undefined') return false;
+  var st = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+  if (!st || !st.origin) return false;
+  if (st.forecastSource !== 'live') return false;
+  if (!tdWeatherLive()) return false;
+  // The place must RESOLVE: a refresh of nothing cannot describe anything.
+  try {
+    if (typeof tdResolveForecastLocation === 'function' && !tdResolveForecastLocation(st)) return false;
+  } catch (_) { return false; }
+  // ...and the transport must exist. Without it the fetch chain settles
+  // immediately on "no bridge", which is a click that changes nothing.
+  if (!window.API || typeof window.API.rpc !== 'function') return false;
+  if (typeof window.cachedRpc !== 'function') return false;
+  return true;
+};
+
 globalThis.tdResolveDemoWeather = function tdResolveDemoWeather() {
   try {
     if (typeof window === 'undefined') return null;
