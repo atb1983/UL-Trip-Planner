@@ -93,6 +93,50 @@ function matchingRoute(id) {
   };
 }
 
+/**
+ * A residue INLINE record: the Calculate action's own shape (`inline: true`, a
+ * real ORS routeFeature, a literal GPX, no library id) for a chain the trip is
+ * no longer on.
+ */
+function residueInlineRoute() {
+  return {
+    id: null,
+    inline: true,
+    name: 'Old Calculated Ridge',
+    activity: 'hiking',
+    waypoints: [
+      { lat: VALENCIA.lat, lon: VALENCIA.lon, name: 'Waypoint 1' },
+      { lat: ZARAGOZA.lat, lon: ZARAGOZA.lon, name: 'Waypoint 2' }
+    ],
+    routeFeature: {
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: [
+        [VALENCIA.lon, VALENCIA.lat], [ZARAGOZA.lon, ZARAGOZA.lat]] }
+    },
+    gpx: '<gpx/>'
+  };
+}
+
+/** The same record, derived from the trip's OWN chain (Madrid → Toledo). */
+function matchingInlineRoute() {
+  return {
+    id: null,
+    inline: true,
+    name: 'Sunday Walk',
+    activity: 'hiking',
+    waypoints: [
+      { lat: MADRID.lat, lon: MADRID.lon, name: 'Madrid' },
+      { lat: TOLEDO.lat, lon: TOLEDO.lon, name: 'Toledo' }
+    ],
+    routeFeature: {
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: [
+        [MADRID.lon, MADRID.lat], [TOLEDO.lon, TOLEDO.lat]] }
+    },
+    gpx: '<gpx/>'
+  };
+}
+
 /** A stored draft whose own chain is Madrid → Toledo. */
 function tripDraft(extra) {
   return Object.assign({
@@ -154,7 +198,8 @@ function makeWindow(opts) {
     setRoutes: (r) => { routes = r; },
     setItemThrowsTo: (v) => { setItemThrows = v; },
     draft: () => { const raw = store['td_shell_designer_draft']; return raw ? JSON.parse(raw) : null; },
-    marker: () => (Object.prototype.hasOwnProperty.call(store, o.markerKey || 'td_route_assoc_reconcile_v1') ? store[o.markerKey || 'td_route_assoc_reconcile_v1'] : null)
+    marker: () => (Object.prototype.hasOwnProperty.call(store, o.markerKey || 'td_route_assoc_reconcile_v1') ? store[o.markerKey || 'td_route_assoc_reconcile_v1'] : null),
+    inlineMarker: () => (Object.prototype.hasOwnProperty.call(store, 'td_route_inline_reconcile_v1') ? store['td_route_inline_reconcile_v1'] : null)
   };
 }
 
@@ -291,10 +336,14 @@ async function runTests() {
       'a trip still on its route is left completely alone: ' + JSON.stringify(res2));
     t.assert(ok.draft().routeId === 'sr-match' && ok.draft().routeName === 'Madrid → Toledo',
       'its association and name are untouched');
-    t.assert(ok.rpcCalls.length === 0 && ok.puts.length === 1 && ok.puts[0].key === 'td_route_assoc_reconcile_v1',
-      'and nothing was written except the marker (the pass agreed, so there is nothing to correct): '
+    t.assert(ok.rpcCalls.length === 0
+      && ok.puts.length === 2
+      && ok.puts.map((p) => p.key).sort().join(',') === 'td_route_assoc_reconcile_v1,td_route_inline_reconcile_v1'
+      && ok.puts[0].value === '1',
+      'and nothing was written except the two half markers (both halves agreed, so there is nothing to correct): '
       + JSON.stringify(ok.puts.map((p) => p.key)));
-    t.assert(ok.marker() === '1', 'the marker is still recorded — the sweep RAN');
+    t.assert(ok.marker() === '1' && ok.inlineMarker() === '1',
+      'both markers are recorded — the sweep RAN and each half reached a verdict');
 
     const none = makeWindow({ routes: [residueRoute()], storage: { [DRAFT_KEY]: JSON.stringify(tripDraft({})) } });
     const res3 = await sweep(mod, none);
@@ -305,11 +354,14 @@ async function runTests() {
   await tester.group('one-time — the marker is what makes it once, and what makes it SAFE to skip', async (t) => {
     const once = makeWindow({
       routes: [residueRoute()],
-      storage: { [DRAFT_KEY]: JSON.stringify(tripDraft({ routeId: 'sr-1789642833922' })), td_route_assoc_reconcile_v1: '1' }
+      storage: {
+        [DRAFT_KEY]: JSON.stringify(tripDraft({ routeId: 'sr-1789642833922' })),
+        td_route_assoc_reconcile_v1: '1', td_route_inline_reconcile_v1: '1'
+      }
     });
     const res = await sweep(mod, once);
     t.assert(res.ran === false && res.reason === 'already-reconciled',
-      'a device that already ran the pass does nothing: ' + JSON.stringify(res));
+      'a device that already ran BOTH halves does nothing: ' + JSON.stringify(res));
     t.assert(once.puts.length === 0 && once.rpcCalls.length === 0 && once.queued.length === 0,
       'and it reads nothing, writes nothing, uploads nothing');
 
@@ -317,16 +369,40 @@ async function runTests() {
     t.assert(forced.ran === true && forced.dropped === true,
       'force re-runs it (tools/tests only)');
 
-    // THE case that matters: an empty library must not burn the marker.
+    // THE reason the inline half owns a separate key: the association pass has
+    // already shipped, so every device that ran it carries that marker — and a
+    // shared key would have made the inline cleanup skip the drafts it exists
+    // for. A marked half stays quiet while the other still works.
+    const halfMarked = makeWindow({
+      routes: [residueRoute()],
+      storage: {
+        [DRAFT_KEY]: JSON.stringify(tripDraft({
+          routeId: 'sr-1789642833922',
+          route: residueInlineRoute()
+        })),
+        td_route_assoc_reconcile_v1: '1'
+      }
+    });
+    const halfRes = await sweep(mod, halfMarked);
+    t.assert(halfRes.ran === true && halfRes.dropped === false,
+      'with the association marker burned, the association half does NOT act (its decision was already applied)');
+    t.assert(halfRes.inlineDropped === true && !halfMarked.draft().route,
+      'and the inline half still cleans its own residue: ' + JSON.stringify({ inline: halfRes.inlineDropped }));
+    t.assert(halfMarked.draft().routeId === 'sr-1789642833922',
+      'leaving the association exactly where the earlier pass left it');
+
+    // THE case that matters: an empty library must not burn the ASSOCIATION marker.
     const early = makeWindow({
       routes: [],
       storage: { [DRAFT_KEY]: JSON.stringify(tripDraft({ routeId: 'sr-1789642833922' })) }
     });
     const res2 = await sweep(mod, early);
-    t.assert(res2.ran === false && res2.reason === 'no-library',
-      'an empty library is not a judgement — the sweep skips it: ' + JSON.stringify(res2));
+    t.assert(res2.dropped === false && res2.reason === 'route-not-found' && res2.repaired === false,
+      'an empty library is not a judgement — the association half drops nothing: ' + JSON.stringify(res2));
     t.assert(early.marker() === null && early.draft().routeId === 'sr-1789642833922',
-      'and it leaves BOTH the draft and the marker alone (a valid reference is never deleted blind)');
+      'and it leaves BOTH the draft and the association marker alone (a valid reference is never deleted blind)');
+    t.assert(early.inlineMarker() === '1',
+      'the INLINE half still answers for itself — it needs no library, so a missing one is not its problem');
 
     // …so the next boot — library present — still performs the cleanup.
     early.setRoutes([residueRoute()]);
@@ -407,6 +483,73 @@ async function runTests() {
       'a trip still on its route keeps its bucket exactly where it is');
     t.assert(JSON.parse(kept.store.td_wp_checkins)[0].routeKey === 'sr-match',
       'and its record was not touched');
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // The INLINE half (user request 2026-09-21): a calculated route is DERIVED
+  // from the trip's chain, so a stored draft edited past it still carries
+  // geometry the trip is no longer on — and `resolveActiveRoute` reads that
+  // record BEFORE the association and the itinerary, so it silently won the
+  // chart.
+  await tester.group('the sweep — drops an inline calculated route whose chain moved on', async (t) => {
+    const fake = makeWindow({
+      routes: [],
+      storage: { [DRAFT_KEY]: JSON.stringify(tripDraft({ route: residueInlineRoute() })) }
+    });
+    const res = await sweep(mod, fake);
+    t.assert(res.repaired === true && res.inlineDropped === true && res.inlineReason === 'chain-differs',
+      'the sweep reports the inline drop: ' + JSON.stringify({ inline: res.inlineDropped, why: res.inlineReason }));
+    t.assert(res.inlineName === 'Old Calculated Ridge',
+      'and names the record it dropped, so a caller can report what happened');
+    t.assert(fake.draft() && !fake.draft().route,
+      'the stored draft no longer carries the calculated record');
+    t.assert(fake.draft() && fake.draft().destinationName === 'Toledo'
+      && fake.draft().originLat === MADRID.lat,
+      'nothing else about the trip was touched (its own chain is untouched — it is the truth)');
+    t.assert(fake.inlineMarker() === '1' && fake.marker() === '1',
+      'both halves recorded their verdict');
+
+    // The payoff, read through the resolver every surface uses.
+    const after = await resolvedRouteFor(mod, fake.draft());
+    t.assert(after.source === 'itinerary'
+      && Math.abs(after.waypoints[0].lat - MADRID.lat) < 0.001
+      && Math.abs(after.waypoints[1].lat - TOLEDO.lat) < 0.001,
+      'after the sweep the trip charts its OWN chain instead of the residue line (source '
+      + after.source + ')');
+    t.assert(after.routeFeature === null,
+      'and the dropped record\'s geometry cannot come back through the resolver');
+
+    // A residue inline record is NOT an association problem: the trip's
+    // check-in bucket is keyed off `routeId`, which this half never touches.
+    t.assert(res.dropped === false && res.checkinsMoved === undefined,
+      'the association half stays quiet and no check-in bucket moves');
+  });
+
+  await tester.group('the sweep — a matching inline route is kept, and a library record is not this half\u2019s business', async (t) => {
+    const ok = makeWindow({
+      routes: [],
+      storage: { [DRAFT_KEY]: JSON.stringify(tripDraft({ route: matchingInlineRoute() })) }
+    });
+    const res = await sweep(mod, ok);
+    t.assert(res.repaired === false && res.inlineDropped === false && res.inlineReason === 'matches-chain',
+      'a calculated route that still describes the trip is left alone: ' + JSON.stringify(res.inlineReason));
+    t.assert(ok.draft().route && ok.draft().route.routeFeature,
+      'its geometry and its record survive intact (a routed track cannot be regenerated offline)');
+    t.assert(ok.rpcCalls.length === 0 && ok.queued.length === 0,
+      'and nothing was uploaded, because nothing changed');
+
+    // A LIBRARY record on the draft is the association half's subject, never
+    // this one — the two halves must not fight over the same field.
+    const lib = makeWindow({
+      routes: [residueRoute()],
+      storage: { [DRAFT_KEY]: JSON.stringify(tripDraft({
+        routeId: 'sr-1789642833922',
+        route: { id: 'sr-1789642833922', name: 'Waypoint 1 → Waypoint 2', waypoints: residueRoute().waypoints }
+      })) }
+    });
+    const res2 = await sweep(mod, lib);
+    t.assert(res2.inlineDropped === false,
+      'a record carrying a library id is the association half\'s subject, not the inline half\'s');
   });
 
   await tester.group('fail-soft — every broken input leaves the app exactly as it was', async (t) => {
