@@ -335,7 +335,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "5d61fb8238ae75b2",
+      "dest": "aff7951d56605cbf",
       "inputs": {
         "scripts/build-theme-css.mjs": "699e63325eac72a8",
         "src/utils/Theme.mjs": "7407239ebd23f243"

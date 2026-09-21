@@ -600,6 +600,81 @@ async function runTests() {
     t.assert(nameOnly.resolveActiveRoute({ routeId: 'r2' }, { coordsOnly: true }).waypoints.length === 0,
       'coordsOnly drops coordinate-less waypoints instead of guessing them');
 
+    // An association is honoured while it still DESCRIBES the trip, and is
+    // otherwise residue. The reported symptom this closes: a library route
+    // (a drawn "Waypoint 1 → Waypoint 2", 209.3 km away) charted by the whole
+    // Active Trip — hero, map, Trip Route card, elevation profile — over a
+    // trip whose own WHERE pair read malagon → madrid, with no route visible
+    // anywhere to explain it (the designer's peek reads the APPLIED handle,
+    // never this association). Same reasoning as "a derived route never
+    // outlives its chain", other half.
+    const chainAt = (lat, lon) => ({ origin: 'A', originName: 'A', originLat: lat, originLon: lon,
+      destination: 'B', destinationName: 'B', destinationLat: lat + 1, destinationLon: lon + 1 });
+    const matchPanel = { getRoutes: () => [{
+      id: 'rm', name: 'The real one',
+      waypoints: [{ name: 'A', lat: 40, lon: -3 }, { name: 'B', lat: 41, lon: -2 }],
+    }] };
+    const matchDraft = Object.assign(chainAt(40, -3), { routeId: 'rm' });
+    const matched = loadHelpers({ SavedRoutesPanel: matchPanel }).exports
+      .resolveActiveRoute(matchDraft, { synthesize: true });
+    t.assert(matched.source === 'saved' && matched.routeName === 'The real one',
+      'a route that still connects the trip\u2019s own points still wins (source saved)');
+
+    const farDraft = Object.assign(chainAt(38.9, -3.9), { routeId: 'rm' });
+    const far = loadHelpers({ SavedRoutesPanel: matchPanel }).exports
+      .resolveActiveRoute(farDraft, { synthesize: true });
+    t.assert(far.source === 'itinerary' && far.routeId === null,
+      'a route whose ends are kilometres from the trip\u2019s own points is residue, not the trip\u2019s route');
+    t.assert(far.waypoints.length === 2 && far.waypoints[0].lat === 38.9,
+      'and the trip\u2019s own chain answers instead (its placed points, in order)');
+
+    // Fail-soft: nothing placed, an unplaced start, or a route with no
+    // comparable ends keeps the association — it is still the best answer.
+    t.assert(loadHelpers({ SavedRoutesPanel: matchPanel }).exports
+      .resolveActiveRoute({ routeId: 'rm' }).source === 'saved',
+      'no placed points \u2192 the association is kept');
+    const unplacedStart = loadHelpers({ SavedRoutesPanel: matchPanel }).exports
+      .resolveActiveRoute({ routeId: 'rm', destination: 'B', destinationLat: 41, destinationLon: -2,
+        activity: 'hike' }, { synthesize: true });
+    t.assert(unplacedStart.source === 'saved',
+      'an UNPLACED start cannot align the ends \u2192 the association is kept');
+    t.assert(loadHelpers({ SavedRoutesPanel: { getRoutes: () => [
+      { id: 'rn', name: 'Nameless ends', waypoints: [{ name: 'A' }, { name: 'B' }] },
+    ] } }).exports.resolveActiveRoute(Object.assign(chainAt(38.9, -3.9), { routeId: 'rn' })).source === 'saved',
+      'a route with no comparable ends is never judged (fail-soft)');
+
+    // A route carrying only geometry is compared on its first/last vertex, so
+    // an imported route without waypoints is still judged (note it can never
+    // be TAKEN — rule 4 needs waypoints — so the drop direction is the one
+    // that shows here).
+    const geoPanel = { getRoutes: () => [{
+      id: 'rg', name: 'Geometry only',
+      routeFeature: { geometry: { coordinates: [[-3, 40], [-2, 41]] } },
+    }] };
+    t.assert(loadHelpers({ SavedRoutesPanel: geoPanel }).exports
+      .resolveActiveRoute(Object.assign(chainAt(38.9, -3.9), { routeId: 'rg' }), { synthesize: true }).source === 'itinerary',
+      'a geometry-only route whose ends are elsewhere is dropped on its vertices');
+
+    // A single placed point (start only) still compares: a route that starts
+    // somewhere else does not describe this trip.
+    t.assert(loadHelpers({ SavedRoutesPanel: matchPanel }).exports
+      .resolveActiveRoute({ routeId: 'rm', origin: 'A', originName: 'A', originLat: 38.9, originLon: -3.9,
+        activity: 'hike' }, { synthesize: true }).source === 'itinerary',
+      'a start-only trip whose start is kilometres from the route\u2019s start drops it');
+    t.assert(loadHelpers({ SavedRoutesPanel: matchPanel }).exports
+      .resolveActiveRoute({ routeId: 'rm', origin: 'A', originName: 'A', originLat: 40, originLon: -3,
+        activity: 'hike' }, { synthesize: true }).source === 'saved',
+      'a start-only trip ON the route\u2019s start keeps it');
+
+    // The stored-home fallback is the app's guess and must never be what
+    // drops the trip's route (it is turned off for this decision only).
+    const homeDraft = { routeId: 'rm', origin: 'Home', originObj: null, activity: 'hike' };
+    t.assert(loadHelpers({
+      SavedRoutesPanel: matchPanel,
+      localStorage: { getItem: (k) => (k === 'user_location_coords' ? JSON.stringify({ lat: 10, lon: 10 }) : null) },
+    }).exports.resolveActiveRoute(homeDraft, { synthesize: true }).source === 'saved',
+      'a coordinate-less start does not become the reason a route is dropped');
+
     // Synthesized itinerary: the trip's own start → stops → destination.
     const syn = loadHelpers().exports.resolveActiveRoute({
       origin: 'Start', originName: 'Start', originLat: 41, originLon: 2,
