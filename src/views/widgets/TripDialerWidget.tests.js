@@ -337,10 +337,17 @@ async function runTests() {
     // big empty gap between the header and the body — directly above the
     // What's-next box when the suggestion column is empty. The shell must
     // hug content to the top (flex-start).
-    t.assert(/\.tp-widget-shell\{[^}]*justify-content:flex-start/.test(mjsSrc),
+    // The shell's own sizing is scoped to the EXPANDED card: it declares a
+    // `min-height: 175px` to stop the body re-render from jumping, and a
+    // min-height beats the shared collapsed card's `height` — which is how
+    // this card stayed 175px while every neighbour was 84px (user request:
+    // every collapsed card the exact same height).
+    t.assert(/\.tp-widget-shell:not\(\[data-widget-state="mini"\]\)\{[^}]*justify-content:flex-start/.test(mjsSrc),
       'shell hugs content to the top (flex-start, no space-between gap)');
     t.assert(!/\.tp-widget-shell\{[^}]*justify-content:space-between/.test(mjsSrc),
       'shell never uses space-between (would gap above What\'s next in stretched grid rows)');
+    t.assert(/\.tp-widget-shell:not\(\[data-widget-state="mini"\]\)\{[^}]*min-height:175px/.test(mjsSrc),
+      'the 175px floor applies to the expanded card only (min-height would beat the collapsed 84px)');
     t.assert(/\.tp-widget-shell\{border:1px solid rgba\(99,102,241,0\.22\)\}/.test(mjsSrc),
       'the indigo border accent is preserved as TripDialer identity');
     // Canonical chrome compliance (user request: the card must match its
@@ -4088,8 +4095,12 @@ async function runTests() {
     // must ship a .widget-mini-preview so the collapsed card is not blank.
     t.assert(mjsSrc.indexOf('class="widget-mini-preview tp-mini-preview"') !== -1,
       'template renders a .widget-mini-preview element (collapse hook)');
-    t.assert(/tp-widget-shell\[data-widget-state="mini"\]\{gap:2px\}/.test(mjsSrc),
-      'mini state tightens the shell gap so the preview hugs the header');
+    // The collapsed card's BOX (84px = 12px padding + 30px header + 28px row)
+    // is owned by one rule in src/styles/styles/_widgets.css, so this widget
+    // must not restate any of it — its old `gap:2px` mini rule took 2px off
+    // the preview row while every neighbour's row kept all of it.
+    t.assert(!/tp-widget-shell\[data-widget-state="mini"\][^{}]*\{[^{}]*(?:gap|padding|min-height|height)\s*:/.test(mjsSrc),
+      'the mini state sets no card box of its own (one owner: _widgets.css)');
 
     const i18n = minimalI18nDict();
     const lsMock = {

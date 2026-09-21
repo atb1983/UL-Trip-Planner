@@ -100,11 +100,17 @@
     + '.gow-empty{padding:18px 12px;text-align:center;color:var(--text-tertiary,#94a3b8);font-size:12px;line-height:1.45}'
     + '.gow-empty .gow-empty-h{font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--text-secondary,#cbd5e1);margin-bottom:6px}'
     // ── Mini preview (collapsed state) ─────────────────────────────────────
-    + '.gow-mini{display:flex;align-items:center;gap:10px;padding:4px 2px 6px}'
-    + '.gow-mini-orb{position:relative;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;background:conic-gradient(var(--success,#10b981) 0deg 120deg,rgba(255,255,255,0.10) 120deg 360deg);border:1px solid rgba(255,255,255,0.10);flex-shrink:0;color:#0f172a}'
+    // The collapsed row is 28px of the uniform 84px card (see
+    // src/styles/styles/_widgets.css), so the mini preview is sized for it: a
+    // 24px orb, no row padding of its own, and two tight text lines. The orb
+    // used to be 36px with 10px of row padding = a 46px row inside a 28px box,
+    // i.e. the savings dial was cut off top and bottom while every neighbour's
+    // preview sat at the same place (user request: same height, no offset).
+    + '.gow-mini{display:flex;align-items:center;gap:8px;padding:0}'
+    + '.gow-mini-orb{position:relative;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;background:conic-gradient(var(--success,#10b981) 0deg 120deg,rgba(255,255,255,0.10) 120deg 360deg);border:1px solid rgba(255,255,255,0.10);flex-shrink:0;color:#0f172a}'
     + '.gow-mini-body{flex:1;min-width:0}'
-    + '.gow-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3}'
-    + '.gow-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:1px}'
+    + '.gow-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);line-height:1.25}'
+    + '.gow-mini-sub{font-size:8.5px;color:var(--text-secondary,#94a3b8);font-weight:700;line-height:1.2}'
     + '.widget-mini-preview .gow-pad,.widget-mini-preview .gow-empty,[data-widget-state="mini"] .gow-pad,[data-widget-state="mini"] .gow-empty{display:none}'
     // ── Reduced motion ─────────────────────────────────────────────────────
     + '@media (prefers-reduced-motion:reduce){.gow-bar-fill{transition:none!important}.gow-cov-cell{transition:none!important}}'

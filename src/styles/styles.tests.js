@@ -35,6 +35,13 @@
  *      console error. A panel shipping `font: 700 10px/1 var(--font-body)`
  *      lost its size, weight, line-height and family at once and rendered its
  *      micro-labels at the inherited 13px.
+ *   8. The collapsed widget card is ONE box with ONE owner. `_widgets.css`
+ *      states it (84px = 1px border + 12px padding + 30px header + 28px row +
+ *      12px padding + 1px border) and NO other source may restate a box
+ *      property on the collapsed card, its header band or its preview row —
+ *      that is how the same 84px card still put its title at four different
+ *      heights, and how one card sat at 175px (a widget `min-height` beats a
+ *      fixed `height`). Widgets style their preview CONTENTS only.
  *
  * Run: node src/styles/styles.tests.js
  */
@@ -187,12 +194,109 @@ assert(shorthandOffenders.length === 0,
 // family) but the same trap silently discards the intended stack, so it needs
 // the fallback too — the app's own convention uses one everywhere else
 // (e.g. BriefingPanel's `var(--font-mono, 'JetBrains Mono', monospace)`).
-const BARE_FONT_FAMILY = /(?:^|[;{])\s*font-family\s*:\s*var\(\s*--font-[a-z-]+\s*\)\s*(?:;|})?/;
+const BARE_FONT_FAMILY = /(?:^|[;{])\s*font-family\s*:\s*var\(\s*--font-[a-z-]+\s*\)\s*(?:;|}|$)/;
 const familyOffenders = partials
   .filter((p) => BARE_FONT_FAMILY.test(p.css))
   .map((p) => p.name);
 assert(familyOffenders.length === 0,
   'no font-family uses a fallback-less font token: ' + familyOffenders.join(', '));
+
+// ── 8. The collapsed card is ONE box, with ONE owner ───────────────────────
+// User request: every collapsed dashboard card the exact same height,
+// including the widgets that override it for their own reasons, and no offset
+// between the mini versions. Equal height was never enough — the same 84px
+// card could still put its title at four different heights (headers measured
+// 14 / 18 / 23 / 26px) because the header and the preview row were both
+// content-sized and traded space, and one card sat at 175px because a
+// widget's own `min-height` beats a fixed `height`.
+//
+// So the box is stated once, in numbers, in _widgets.css:
+//   84px = 1px border + 12px padding + 30px header + 28px row + 12px padding + 1px border.
+// This rule pins the numbers AND the ownership: a widget may style its own
+// preview CONTENTS, but a selector that targets the collapsed CARD (or the
+// preview ROW's box) and restates a box property is a second owner, and the
+// next widget to do it re-opens exactly the bug this closed. Measured on the
+// built app (see .freebuff/mini-uniform-heights.cjs): 4/8 before, 8/8 after.
+// A selector that resolves to the collapsed CARD, its HEADER, or its preview
+// ROW — and is immediately followed by its declaration block. Requiring the
+// `{` right after the compound is what separates "restyles the card" from
+// "styles something inside it" (the latter is content and is fine). The
+// attribute quotes are backslash-escaped when the CSS lives in a .mjs string.
+const MINI_ATTR = '\\[data-widget-state=\\\\?"mini\\\\?"\\]';
+const MINI_SCOPE = '(?:\\.widget)?' + MINI_ATTR + '(?::has\\([^)]*\\))?';
+const BOX_PROPS = 'height|min-height|max-height|padding|padding-top|padding-right|padding-bottom|padding-left'
+  + '|margin|margin-top|margin-right|margin-bottom|margin-left|gap|row-gap|column-gap|box-sizing|flex|flex-direction';
+const BOX_DECL = new RegExp('(?:^|;)\\s*(' + BOX_PROPS + ')\\s*:', 'g');
+const MINI_TARGETS = [
+  { what: 'card', re: new RegExp(MINI_SCOPE + '\\s*\\{', 'g') },
+  { what: 'header', re: new RegExp(MINI_SCOPE + '\\s+>?\\s*\\.w-h\\s*\\{', 'g') },
+  { what: 'preview row', re: new RegExp(MINI_SCOPE + '\\s+>?\\s*\\.widget-mini-preview\\s*\\{', 'g') },
+];
+// Every source that may ship a widget's own CSS: the partials, the standalone
+// stylesheets, the widget modules (their CSS lives in string literals) and the
+// widget gallery.
+const WIDGET_DIR = path.join(__dirname, '..', 'views', 'widgets');
+const CSS_SOURCES = []
+  .concat(partials.map((p) => ({ name: p.name, css: p.css })))
+  .concat(fs.readdirSync(__dirname)
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => ({ name: f, css: fs.readFileSync(path.join(__dirname, f), 'utf8') })))
+  .concat(fs.readdirSync(WIDGET_DIR)
+    .filter((f) => f.endsWith('.mjs') && !f.endsWith('.tests.js'))
+    .map((f) => ({ name: 'widgets/' + f, css: fs.readFileSync(path.join(WIDGET_DIR, f), 'utf8') })))
+  .concat([{ name: 'WidgetsPanel.html', css: fs.readFileSync(path.join(__dirname, '..', 'components', 'WidgetsPanel.html'), 'utf8') }]);
+
+const boxOverrides = [];
+for (const { name, css } of CSS_SOURCES) {
+  if (name === '_widgets.css') continue; // the owner
+  for (const { what, re } of MINI_TARGETS) {
+    const local = new RegExp(re.source, re.flags);
+    let m;
+    while ((m = local.exec(css))) {
+      const end = css.indexOf('}', m.index + m[0].length);
+      if (end === -1) break;
+      const body = css.slice(m.index + m[0].length, end);
+      for (const decl of body.matchAll(BOX_DECL)) {
+        boxOverrides.push(`${name}: collapsed ${what} restyles ${decl[1].trim()} (${m[0].trim()})`);
+      }
+    }
+  }
+}
+assert(boxOverrides.length === 0,
+  'the collapsed box has ONE owner (_widgets.css) — no widget may restyle the card, its'
+  + ' header band or the preview row box: ' + boxOverrides.join(' | '));
+
+const owner = partials.find((p) => p.name === '_widgets.css');
+assert(!!owner, '_widgets.css exists');
+if (owner) {
+  const cardRule = (() => {
+    const re = new RegExp('(?:^|\\n)' + MINI_SCOPE + '\\s*\\{', 'g');
+    const m = re.exec(owner.css);
+    if (!m) return null;
+    const end = owner.css.indexOf('}', m.index + m[0].length);
+    return { sel: m[0].trim(), body: owner.css.slice(m.index + m[0].length, end) };
+  })();
+  assert(!!cardRule, '_widgets.css declares the collapsed card box');
+  const card = cardRule || { body: '' };
+  assert(/height:\s*84px/.test(card.body) && /min-height:\s*84px/.test(card.body),
+    'the collapsed card is 84px — with `min-height` repeated, because it beats `height`'
+    + ' (a widget min-height once held one card at 175px)');
+  assert(/padding:\s*12px\s+14px/.test(card.body),
+    'the collapsed card keeps its 12px/14px padding (part of the 84px arithmetic)');
+  const headRule = rules(owner.css)
+    .find((r) => /\[data-widget-state="mini"\]/.test(r.sel) && /(^|\s|>)\.w-h\s*$/.test(r.sel));
+  assert(!!headRule && /height:\s*30px/.test(headRule.body),
+    'the header is a FIXED 30px band in the collapsed card — the tallest header chrome'
+    + ' (the 28px ⋯ trigger, 30px action buttons) fits it, and the row can no longer squeeze it');
+  const rowRule = rules(owner.css)
+    .find((r) => /\[data-widget-state="mini"\]\s*>\s*\.widget-mini-preview/.test(r.sel));
+  assert(!!rowRule && /flex:\s*1 1 auto/.test(rowRule.body) && /padding:\s*0/.test(rowRule.body),
+    'the preview row owns the remaining 28px (flex: 1 1 auto, no padding of its own)');
+}
+// The composition is a build artifact: a partial edited without `sync:styles`
+// would leave the served card on the old numbers.
+assert(/\[data-widget-state="mini"\][^{}]{0,40}\{[^{}]{0,300}?min-height:\s*84px/.test(composedClean),
+  'composed Styles.html carries the 84px collapsed box (run: npm run sync:styles)');
 
 console.log(`\nstyles (cascade guards): ${pass} passed, ${fail} failed`);
 for (const f of failures) console.log('  ✗ ' + f);

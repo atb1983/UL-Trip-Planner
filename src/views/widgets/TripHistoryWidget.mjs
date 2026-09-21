@@ -60,14 +60,24 @@
     // the no-dict fallback (early boot / tests).
     var h = window.BaseWidget.header('📜', 'Trip History', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
-      h + '<div class="widget-mini-preview thw-mini-preview" style="display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;margin-bottom:10px;">'+
+      // The collapsed row is the canonical .widget-mini-preview: its box (30px
+      // of the 84px card) is owned by src/styles/styles/_widgets.css, so this
+      // row carries no padding and no bottom margin of its own. An inline
+      // `margin-bottom:10px` here was silently shrinking the row inside the
+      // fixed card and lifting its content 5px off every neighbour's centre
+      // (user request: the mini versions must not offset). Contents only.
+      h + '<div class="widget-mini-preview thw-mini-preview" style="display:flex;align-items:center;gap:6px;border-radius:8px;">'+
         '<span data-bind="thw-mini-count" style="font-size:13px;font-weight:900;color:var(--accent,#06b6d4);font-family:\'Sora\',sans-serif;">0</span>'+
         '<span data-bind="thw-mini-label" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.4px;">trips</span>'+
         '<span data-bind="thw-mini-km" style="margin-left:auto;font-size:10.5px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;"></span>'+
       '</div>'+
-      '<div class="thw-timeline" style="position:relative;display:flex;flex-direction:column;gap:4px;">',
+      // The 6px breathing room under the last timeline entry used to be a
+      // `padding-bottom:6px` on the CARD (an inline style, so it outranked the
+      // shared box rule and gave this card a different interior in mini). It
+      // belongs to the timeline — the pin's own content, not the card's box.
+      '<div class="thw-timeline" style="position:relative;display:flex;flex-direction:column;gap:4px;padding-bottom:6px;">',
       'trip-history-widget',
-      { labelledBy: 'trip-history-widget-title', style: 'cursor:pointer;padding-bottom:6px;' }
+      { labelledBy: 'trip-history-widget-title', style: 'cursor:pointer;' }
     );
   })();
 

@@ -42,7 +42,12 @@ var TP_CSS = ''
   // ABOVE the What's-next box whenever the suggestion column is empty
   // (user report). Content hugs the top; stretch space collects invisibly
   // below the tracker.
-  + '.tp-widget-shell{position:relative;display:flex;flex-direction:column;justify-content:flex-start;gap:9px;min-height:175px}'
+  // The card IS the shell, so this min-height lands on the card: it exists to
+  // keep the EXPANDED card from jumping while its body re-renders, and it must
+  // not apply while collapsed — `min-height` beats the uniform box's `height`,
+  // which is how this one card stayed 175px while every neighbour was 84px
+  // (user request: every collapsed card the exact same height).
+  + '.tp-widget-shell:not([data-widget-state="mini"]){position:relative;display:flex;flex-direction:column;justify-content:flex-start;gap:9px;min-height:175px}'
   // Header uses the canonical .widget .w-h chrome (separator line, shared
   // title/emoji scale, in-header ⋯ trigger). No custom .tp-header styles,
   // and no ::before override — the shared .widget::before top-accent line
@@ -191,12 +196,12 @@ var TP_CSS = ''
   // body — WidgetActionMenu's collapse hides every wrapper child except
   // .w-h and .widget-mini-preview, and Trip Dialer shipped neither). The
   // generic .widget-mini-preview chrome (flex, ellipsis, padding) applies;
-  // these rules make the summary mono + scannable. The shell gap is
-  // tightened in mini so the preview hugs the header.
+  // these rules make the summary mono + scannable. No mini-state gap: the
+  // collapsed card's spacing is owned by the one box rule in
+  // src/styles/styles/_widgets.css (a `gap:2px` here took 2px of the row).
   + '.tp-mini-preview{font-family:JetBrains Mono,monospace;font-size:10px;font-weight:700;letter-spacing:0.2px;color:var(--text-secondary,#94a3b8)}'
   + '.tp-mini-preview .tp-mp-ico{flex-shrink:0;font-size:13px;line-height:1}'
   + '.tp-mini-preview .tp-mp-pct{color:var(--text-primary,#f8fafc);font-weight:800}'
-  + '.tp-widget-shell[data-widget-state="mini"]{gap:2px}'
   // Wrap stats row
   + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
   + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
