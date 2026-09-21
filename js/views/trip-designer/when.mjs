@@ -218,8 +218,9 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
   } else if (state.startSource === 'recommended') {
     // 🛡️ Recommended intent: the user tapped the Recommended chip, so it
     // stays pressed. We rely on the intent flag, NOT an ISO match — during
-    // daylight the recommended departure equals the NOW value (now+5min),
-    // so a value match alone cannot distinguish intent.
+    // daylight the recommended departure lands minutes from the SOON value
+    // (both sit on the "now" floor), so a value match alone cannot
+    // distinguish intent.
     startSegment = 'recommended';
   } else if (state.startSource === 'today') {
     // ☀️ TODAY intent: the user explicitly tapped TODAY (start = now+90min
@@ -237,9 +238,9 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
   // flag, or an implausible TODAY) so the group never drifts to zero
   // selection for fresh/NOW plans.
   if (!startSegment) {
-    // 1) "Right about now" first: a fresh plan / NOW click stores
-    //    now+5min — exact-matching a later preset first would mislabel a
-    //    NOW start as a date-pinned one.
+    // 1) "Right about now" first: a fresh plan / SOON click stores the
+    //    SOON offset (tdStartISOForSegment) — exact-matching a later preset
+    //    first would mislabel a SOON start as a date-pinned one.
     var storedMs = new Date(state.startDate).getTime();
     if (!isNaN(storedMs) && Math.abs(Date.now() - storedMs) <= 45 * 60 * 1000) {
       startSegment = 'now';

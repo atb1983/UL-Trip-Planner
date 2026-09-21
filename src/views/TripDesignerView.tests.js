@@ -5176,6 +5176,58 @@ async function runTests() {
     t.assert(st.durationDays === 1, 'state.durationDays = 1 after Day Trip click');
   });
 
+  // User request: the ⚡ SOON chip means ten minutes from now, not five —
+  // "soon option currently it set time now + 5mins lets change it to
+  // +10mins". The offset is its own number (TD_SOON_MINUTES), deliberately
+  // distinct from the now+5min CLAMP FLOOR every segment shares, so the
+  // min-viable-start rule the range picker / presets / save-time guard use
+  // does not move with it.
+  await tester.group('When → SOON chip = now + 10 min, and the clamp floor is untouched', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+    const st = sb.sandbox.window.__tripDesignerState;
+    const soonChip = () => sb.canvas.querySelector('[data-start-segment="now"]');
+    const startChips = () => sb.canvas.querySelectorAll('.td-when-chip[data-start-segment]');
+    const pressedCount = (list) => list.filter((n) => n.getAttribute('aria-pressed') === 'true').length;
+
+    // (a) The segment value is ~10 minutes out (tdFormatDateToISO keeps minute
+    //     precision, so allow the truncation slack).
+    const soonIso = sb.sandbox.tdStartISOForSegment('now');
+    const deltaMin = (Date.parse(soonIso) - Date.now()) / 60000;
+    t.assert(deltaMin > 8.5 && deltaMin <= 10.5,
+      'SOON start is ~10 min from now (got ' + deltaMin.toFixed(1) + ' min)');
+    t.assert(deltaMin > 5.5,
+      'SOON is no longer the old 5-minute value (got ' + deltaMin.toFixed(1) + ' min)');
+
+    // (b) The chip carries that value onto the plan, records the segment
+    //     intent and stays the single pressed chip.
+    click(soonChip());
+    t.assert(Math.abs(Date.parse(st.startDate) - Date.parse(soonIso)) < 60000,
+      'SOON tap applies the ~10 min start (got ' + st.startDate + ')');
+    t.assert(soonChip().getAttribute('aria-pressed') === 'true',
+      'SOON chip pressed right after the tap');
+    t.assert(pressedCount(startChips()) === 1,
+      'exactly one start chip pressed after SOON (got ' + pressedCount(startChips()) + ')');
+    // The ±45min window is what keeps the chip lit from the value alone once
+    // the intent flag is gone (e.g. a restored draft) — still true at 10.
+    st.startSource = '';
+    sb.sandbox.tdSyncWhenChips(sb.canvas);
+    t.assert(soonChip().getAttribute('aria-pressed') === 'true',
+      'a restored "right about now" start still lights the SOON chip');
+
+    // (c) The clamp floor every other segment shares is still 5 minutes — the
+    //     SOON offset moved, the min-viable-start rule did not. A start three
+    //     hours in the past clamps to ~now+5, not ~now+10.
+    const pastIso = new Date(Date.now() - 3 * 3600000).toISOString();
+    sb.sandbox.tdApplyInlineRange(sb.canvas, { startDate: pastIso, durationDays: 1 });
+    const floorDeltaMin = (Date.parse(st.startDate) - Date.now()) / 60000;
+    t.assert(floorDeltaMin > 3.5 && floorDeltaMin <= 5.5,
+      'the past-start clamp floor is still now+5min, not the SOON offset (got ' + floorDeltaMin.toFixed(1) + ' min)');
+  });
+
   // User request: the ☀️ TODAY chip means "1-2 hours from now", NOT "today
   // at 08:00". Previously 08:00 clamped to now+5min once it passed, so
   // TODAY silently produced the same start as ⚡ SOON and its drifting
@@ -5195,13 +5247,13 @@ async function runTests() {
     const pressedCount = (list) => list.filter((n) => n.getAttribute('aria-pressed') === 'true').length;
 
     // (a) TODAY resolves to now+90min — inside the user's 1-2h window and
-    //     strictly later than SOON's now+5min.
+    //     strictly later than SOON's ~10min.
     const todayIso = sb.sandbox.tdStartISOForSegment('today');
     const deltaMin = (Date.parse(todayIso) - Date.now()) / 60000;
     t.assert(deltaMin >= 60 && deltaMin <= 121,
       'TODAY start is ~1-2h from now (got ' + Math.round(deltaMin) + ' min)');
     t.assert(Date.parse(todayIso) > Date.parse(sb.sandbox.tdStartISOForSegment('now')),
-      'TODAY starts later than SOON (now+5min)');
+      'TODAY starts later than SOON');
 
     // (b) Tapping TODAY applies the 90-min start, records segment intent,
     //     and presses exactly the TODAY chip.
