@@ -3711,22 +3711,49 @@
         // sanctioned logging seam (AGENTS.md §4.5).
         console.error('Failed to fetch user info:', err);
         try {
-          if (!window.__userIdentity && typeof window.TripDialedStorage === 'object' &&
-              typeof window.TripDialedStorage.get === 'function') {
-            const snap = window.TripDialedStorage.get('td_identity_snapshot', null);
-            if (snap && (snap.email || snap.displayName)) {
-              const snapName = snap.displayName || (snap.email || 'User').split('@')[0] || 'User';
-              window.__userIdentity = {
-                displayName: snapName,
-                username: snap.email ? snap.email.split('@')[0] : snapName,
-                email: snap.email || '',
-                initial: snapName.charAt(0).toUpperCase(),
-                avatarUrl: '',
-                tier: snap.tier || 'basic',
-                isDeveloper: false,
-                offline: true
-              };
-            }
+          // The snapshot is read FIRST because two things need it and they must
+          // not depend on each other: hydrating `__userIdentity`, and scoping
+          // the RPC cache (see the block below). Reading it inside the
+          // identity guard is what made the scope unreachable whenever
+          // something else had already set `__userIdentity`.
+          const snap = (typeof window.TripDialedStorage === 'object' &&
+              typeof window.TripDialedStorage.get === 'function')
+            ? window.TripDialedStorage.get('td_identity_snapshot', null)
+            : null;
+          if (!window.__userIdentity && snap && (snap.email || snap.displayName)) {
+            const snapName = snap.displayName || (snap.email || 'User').split('@')[0] || 'User';
+            window.__userIdentity = {
+              displayName: snapName,
+              username: snap.email ? snap.email.split('@')[0] : snapName,
+              email: snap.email || '',
+              initial: snapName.charAt(0).toUpperCase(),
+              avatarUrl: '',
+              tier: snap.tier || 'basic',
+              isDeveloper: false,
+              offline: true
+            };
+          }
+          // Re-scope the RPC cache from the snapshot's identity, not only from a
+          // live auth check. The success path above scopes the store when
+          // identity resolves OVER THE NETWORK; offline there is no such pass,
+          // so the store stayed unscoped and every private read (the user's
+          // trips, crew, gear, POIs — the data the offline cache exists for) was
+          // refused by the policy gate. Measured on the built app with the
+          // network cut: `isUserScoped()` false and 0 entries served, while the
+          // shell and its modules booted fine.
+          //
+          // Deliberately OUTSIDE the identity-hydration guard above: who already
+          // set `__userIdentity` is not what makes the cache safe to read — the
+          // SNAPSHOT is, and the store's own scope is what has to be true. Same
+          // email → the same scope hash the online session wrote, so this reads
+          // exactly that user's entries; sign-out wipes the snapshot and resets
+          // the scope, so a shared device still cannot hand one account's data
+          // to the next. `scopeToUser` refuses an empty email (fail-closed).
+          if (snap && (snap.email || snap.displayName) && window.AppCache &&
+              typeof window.AppCache.scopeToUser === 'function' &&
+              typeof window.AppCache.isUserScoped === 'function' &&
+              !window.AppCache.isUserScoped()) {
+            window.AppCache.scopeToUser(snap.email || '');
           }
         } catch (_) { /* best-effort */ }
       });

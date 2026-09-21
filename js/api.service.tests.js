@@ -1684,6 +1684,178 @@ async function runTests() {
   });
 
   // ─────────────────────────────────────────────────────────────────────
+  // ── Offline read cache-through ──────────────────────────────────────────
+  // User request: "i want the app works offline". Measured in the built app
+  // (.freebuff/offline-app-audit.cjs): after a normal online visit the shell,
+  // its modules and the dashboard all boot offline from the service worker and
+  // the ONLY failing requests are /api/* — so every card rendered with no data.
+  // The cache layer already existed (`cachedRpc` + AppCache + the shared policy
+  // table) but only the ~10 surfaces that call `cachedRpc` used it; `API.rpc` —
+  // the path the rest of the app calls — threw.
+  //
+  // This group pins the shared-policy cache-through: a DECLARED READ is stored
+  // on success and served (marked stale) when the network is gone, and nothing
+  // else changes — undeclared methods, writes, HTTP errors and timeouts behave
+  // exactly as before.
+  await tester.group('API.rpc — offline read cache-through (one shared policy)', async (t) => {
+    const policyUrl = 'file://' + path.join(__dirname, 'rpc-cache-policy.mjs');
+    const policy = await import(policyUrl);
+    const savedWindow = globalThis.window;
+
+    const makeFakeWindow = (opts) => {
+      const puts = [];
+      const peeks = [];
+      const events = [];
+      const entries = new Map();
+      (opts && opts.entries ? opts.entries : []).forEach((e) => entries.set(e.m, e));
+      const win = {
+        AppCache: {
+          put: (m, p, d, ttl) => { puts.push({ m, p, d, ttl }); entries.set(m, { m, p, d, ts: Date.now() }); },
+          get: () => null,
+          peek: (m, p) => {
+            peeks.push({ m, p });
+            const hit = entries.get(m);
+            return hit ? { data: hit.d, ts: hit.ts || (Date.now() - 600000), ttl: 21600 } : null;
+          },
+          isUserScoped: () => (opts && opts.scoped === false) ? false : true,
+        },
+        PluginEventBus: { emit: (ns, ev, payload) => events.push({ ns, ev, payload }) },
+      };
+      if (opts && opts.offlineAllowed === false) win.isOfflineSupportAllowed = () => false;
+      const status = { value: (opts && opts.monitor) || 'online' };
+      win.ConnectionMonitor = { getStatus: () => status.value };
+      // A test may flip the connection mid-group (online success first, then the
+      // network disappears) — the module reads the monitor at CALL time.
+      return { win, puts, peeks, events, setStatus: (s) => { status.value = s; } };
+    };
+    const install = (fake) => { globalThis.window = fake.win; };
+    const cleanup = () => {
+      restoreFetch();
+      if (savedWindow === undefined) delete globalThis.window;
+      else globalThis.window = savedWindow;
+    };
+
+    try {
+      // (a) A declared read POPULATES the store for the next offline session.
+      const a = makeFakeWindow({});
+      install(a);
+      setMockFetch(() => Promise.resolve(okJson({ result: { members: [1, 2] } })));
+      const aData = await rpc('getCrewMembers');
+      t.assert(JSON.stringify(aData) === JSON.stringify({ members: [1, 2] }),
+        'a declared read still resolves with the server payload');
+      t.assert(a.puts.length === 1 && a.puts[0].m === 'getCrewMembers',
+        'the successful declared read is stored (one put): ' + JSON.stringify(a.puts.map((p) => p.m)));
+      t.assert(a.puts.length === 1 && a.puts[0].ttl === 21600,
+        "the stored entry carries the policy's TTL (21600s)");
+      t.assert(a.puts.length === 1 && JSON.stringify(a.puts[0].p) === '{}',
+        'a no-arg call stores under the empty params key (the key cachedRpc would derive)');
+      t.assert(a.peeks.length === 0,
+        'a SUCCESSFUL call never consults the cache (the network always wins online)');
+
+      // (b) An UNDECLARED method is never stored — fail-closed, so a new or
+      //     stray method name cannot leak an un-scoped payload into the store.
+      const b = makeFakeWindow({});
+      install(b);
+      setMockFetch(() => Promise.resolve(okJson({ result: { ok: true } })));
+      await rpc('someFutureMethod', { x: 1 });
+      t.assert(b.puts.length === 0,
+        'an UNDECLARED method is never cached (fail-closed): ' + JSON.stringify(b.puts.map((p) => p.m)));
+
+      // (c) A WRITE is never served from the cache, even if it failed.
+      const c = makeFakeWindow({ monitor: 'offline', entries: [{ m: 'saveTripDraft', d: { saved: true } }] });
+      install(c);
+      setMockFetch(() => Promise.resolve(okJson({ result: { saved: true } })));
+      let writeErr = null;
+      try { await rpc('saveTripDraft', { name: 'x' }); } catch (e) { writeErr = e; }
+      t.assert(!!writeErr && writeErr.code === 'OFFLINE',
+        'a mutation while offline REJECTS (never a fake success): ' + (writeErr && writeErr.code));
+      t.assert(c.peeks.length === 0,
+        'the cache is not even consulted for a method the policy does not declare');
+
+      // (d) A declared read offline with NO stored entry still reports offline
+      //     honestly, so the surface can show its own empty/error state.
+      const d = makeFakeWindow({ monitor: 'offline' });
+      install(d);
+      setMockFetch(() => Promise.resolve(okJson({ result: { members: [] } })));
+      let dErr = null;
+      try { await rpc('getCrewMembers'); } catch (e) { dErr = e; }
+      t.assert(!!dErr && dErr.code === 'OFFLINE',
+        'offline with nothing cached rejects with the OFFLINE code, not a silent empty result');
+
+      // (e) A declared read offline WITH an entry resolves the last-known value
+      //     and announces it, so a surface can label an offline copy.
+      const e = makeFakeWindow({ monitor: 'offline', entries: [{ m: 'getCrewMembers', d: { members: [9] } }] });
+      install(e);
+      setMockFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+      const eData = await rpc('getCrewMembers');
+      t.assert(JSON.stringify(eData) === JSON.stringify({ members: [9] }),
+        'a declared read offline resolves the last-known value (the card renders)');
+      t.assert(e.events.length === 1 && e.events[0].ns === 'cached-rpc' && e.events[0].ev === 'stale-data',
+        'serving a cached copy announces stale-data on the shared bus: ' + JSON.stringify(e.events));
+      t.assert(e.events.length === 1 && e.events[0].payload && e.events[0].payload.method === 'getCrewMembers'
+        && typeof e.events[0].payload.ageMs === 'number',
+        'the stale event names the method and the real age of the copy');
+
+      // (f) A user-PRIVATE read stays uncached until identity scopes the store
+      //     (fail-closed before login / after sign-out — R1.7).
+      const f = makeFakeWindow({ scoped: false, entries: [{ m: 'getCrewMembers', d: { members: [7] } }] });
+      install(f);
+      setMockFetch(() => Promise.resolve(okJson({ result: { members: [1] } })));
+      await rpc('getCrewMembers');
+      t.assert(f.puts.length === 0, 'an unscoped store never holds a private read');
+      f.setStatus('offline');
+      let fErr = null;
+      try { await rpc('getCrewMembers'); } catch (err) { fErr = err; }
+      t.assert(!!fErr, 'and a private read is not served from it either (no cross-user leak)');
+
+      // (g) An HTTP/server answer is NOT a connection failure — the error is
+      //     reported as-is rather than masked by a cached copy.
+      const g = makeFakeWindow({ entries: [{ m: 'getCrewMembers', d: { members: [9] } }] });
+      install(g);
+      setMockFetch(() => Promise.resolve(errorStatus(500, { error: 'boom' })));
+      let gErr = null;
+      try { await rpc('getCrewMembers'); } catch (err) { gErr = err; }
+      t.assert(!!gErr && /boom/.test(gErr.message) && g.peeks.length === 0,
+        'a 500 rejects with the server error and never serves stale data');
+
+      // (h) A TIMEOUT is not a connection loss either: the server is reachable.
+      const h = makeFakeWindow({ entries: [{ m: 'getCrewMembers', d: { members: [9] } }] });
+      install(h);
+      setMockFetch(() => { const e2 = new Error('aborted'); e2.name = 'AbortError'; return Promise.reject(e2); });
+      let hErr = null;
+      try { await rpc('getCrewMembers'); } catch (err) { hErr = err; }
+      t.assert(!!hErr && hErr.code === 'TIMEOUT',
+        'a timeout keeps its TIMEOUT code (a slow server is not an offline read)');
+
+      // (i) A first network failure that the monitor has not seen yet (the
+      //     failed call IS the proof) still serves a declared read.
+      const i = makeFakeWindow({ entries: [{ m: 'getCrewMembers', d: { members: [3] } }] });
+      install(i);
+      setMockFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+      const iData = await rpc('getCrewMembers');
+      t.assert(JSON.stringify(iData) === JSON.stringify({ members: [3] }),
+        'a fetch-level network failure serves the cached copy before the monitor flips');
+
+      // (j) Offline support turned OFF (a mode/preference) disables both halves.
+      const j = makeFakeWindow({ offlineAllowed: false, entries: [{ m: 'getCrewMembers', d: { members: [4] } }] });
+      install(j);
+      setMockFetch(() => Promise.resolve(okJson({ result: { members: [1] } })));
+      await rpc('getCrewMembers');
+      t.assert(j.puts.length === 0, 'offline support disabled → nothing is stored');
+      j.setStatus('offline');
+      let jErr = null;
+      try { await rpc('getCrewMembers'); } catch (err) { jErr = err; }
+      t.assert(!!jErr, 'and nothing is served (the user asked for no offline data)');
+
+      // (k) The policy table itself is the cross-check against the server
+      //     allowlist — see js/rpc-cache-policy.tests.js for the full contract.
+      t.assert(policy.isCacheableRead('getCrewMembers') && !policy.isCacheableRead('saveCrewMember'),
+        'the shared registry classifies a read as cacheable and a write as not');
+    } finally {
+      cleanup();
+    }
+  });
+
   return tester.report();
 }
 

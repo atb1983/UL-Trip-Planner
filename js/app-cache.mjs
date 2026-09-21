@@ -365,7 +365,14 @@
      * @param {string} email
      */
     scopeToUser: function (email) {
-      _userScope = _emailHash(email);
+      // Fail-closed on a missing identity: `_emailHash('')` is a real, TRUTHY
+      // key, so scoping on an empty email would mark the store "user-scoped"
+      // and let private entries cache under one shared key — the opposite of
+      // what the scope exists for. No email → no scope (private methods stay
+      // uncacheable until a real identity arrives).
+      var key = String(email == null ? '' : email).trim();
+      if (!key) { _userScope = ''; return; }
+      _userScope = _emailHash(key);
     },
 
     /**
