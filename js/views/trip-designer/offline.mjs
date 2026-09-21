@@ -571,6 +571,14 @@ function _applyOfflineCardState(canvasEl, collapsed) {
   if (header && typeof header.setAttribute === 'function') {
     header.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
   }
+  // The disclosure also decides WHO offers the trip-area download: this notice
+  // (sentence + action together) while the card is open, the WHERE row's own
+  // control while its body is unreachable. Collapsing used to leave the row's
+  // control waiting for the next coverage read — i.e. a user who collapsed the
+  // card had no download path until something unrelated re-measured the area.
+  if (typeof tdRefreshAreaDownloadControl === 'function') {
+    try { tdRefreshAreaDownloadControl(canvasEl); } catch (_) { /* best-effort */ }
+  }
 }
 
 globalThis.tdSetOfflineCard = function tdSetOfflineCard(canvasEl, collapsed) {

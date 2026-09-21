@@ -137,12 +137,23 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
     el.textContent = (text || (optional ? '' : notSet));
   };
 
-  // Where — origin (+ destination when set). A loaded route takes over
-  // the peek: the route name + stops read at a glance without expanding.
+  // Where — origin (+ destination when set). A LOADED route takes over the
+  // peek: the route name + stops read at a glance without expanding.
+  //
+  // "Loaded" is the canvas-local applied handle (`canvasEl._tdRoute`), the same
+  // observable the map card, the offline card's bbox and the WHERE route bar
+  // read — NOT `state.routeId`. That field is only the trip's ASSOCIATION, and
+  // it deliberately survives a reopen so a re-save keeps it: keying the peek on
+  // it announced "🗺️ Ridge Loop · 2 stops" over a designer that had no route
+  // loaded, which is the same disagreement between surfaces the user reported.
+  var appliedRoute = (canvasEl && canvasEl._tdRoute) ? canvasEl._tdRoute : null;
+  // A nameless handle is not a route the peek can name — fall through to the
+  // chain rather than printing "🗺️  · 2 stops".
+  var routeLabel = appliedRoute ? (appliedRoute.name || state.routeName || '') : '';
   var whereParts = [];
-  if (state.routeId && state.routeName) {
+  if (routeLabel) {
     var rStops = Math.max(0, (state.destinations ? state.destinations.length : 0));
-    whereParts.push('🗺️ ' + state.routeName + (rStops > 0 ? ' · ' + rStops + ' stops' : ''));
+    whereParts.push('🗺️ ' + routeLabel + (rStops > 0 ? ' · ' + rStops + ' stops' : ''));
   } else {
     if (state.origin) whereParts.push(tdFormatLocation(state.originName || state.origin));
     if (state.destination) whereParts.push('➔ ' + tdFormatLocation(state.destination));
@@ -222,9 +233,21 @@ globalThis.tdFlashCrewKeepOneNote = function tdFlashCrewKeepOneNote(canvasEl) {
 };
 
 globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvasEl) {
-  if (!canvasEl) return;
+  // The pill lives in the CANVAS forms while the summary row lives in the
+  // inspector, and the two are refreshed by one pass (tdRefreshTripSummary) —
+  // which is handed the inspector root on one of its call paths. Resolve the
+  // canvas whenever the root we were given does not host the pill, so the pass
+  // that paints the row can never skip the pill by calling with the other root.
+  var root = canvasEl;
+  if (!root || typeof root.querySelector !== 'function'
+      || !root.querySelector('#td-distance-pill-val')) {
+    if (typeof document !== 'undefined') {
+      root = document.getElementById('shell-canvas') || document.getElementById('td-canvas') || root;
+    }
+  }
+  if (!root || typeof root.querySelector !== 'function') return;
   var state = tdGetState();
-  var distPill = canvasEl.querySelector('#td-distance-pill-val');
+  var distPill = root.querySelector('#td-distance-pill-val');
   if (!distPill) return;
   // ONE distance reading for this pill AND the Trip Summary row
   // (tdTripDistanceLabel, form.mjs): the trip's own distance first, then the

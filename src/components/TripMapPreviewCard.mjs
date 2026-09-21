@@ -324,8 +324,15 @@
     <!-- Empty-state guidance: shown until an origin is set, then hidden.
          Explains what appears (route line, origin/destination pins) so the
          placeholder reads as a live preview waiting for input, not a
-         broken tile. refresh toggles it. -->
-    <div class="td-map-empty" id="td-canvas-map-empty" data-bind="canvas-map-empty">
+         broken tile. refresh toggles it — and it ships HIDDEN so that
+         "refresh is the only thing that reveals it" is true from the first
+         paint: shipped visible, the layer stood over a card that already had
+         a chain whenever the first state read hadn't reached it yet (a mount
+         with a saved start + destination did exactly that, user report). The
+         fail-closed default is cheap — a preview with no guidance for one
+         frame is a missing hint, while guidance over a drawn map is a wrong
+         statement. -->
+    <div class="td-map-empty" id="td-canvas-map-empty" data-bind="canvas-map-empty" hidden>
       <span class="td-map-empty-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span>
       <span class="td-map-empty-title" data-i18n="designer.canvas.map.empty.title">No trip map yet</span>
       <span class="td-map-empty-desc" data-i18n="designer.canvas.map.empty.desc">Set an origin to watch your route take shape.</span>

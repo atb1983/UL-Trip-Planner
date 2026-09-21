@@ -1275,15 +1275,15 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'hero top uses a dedicated icon column and centers telemetry across the two content rows');
   tester.assert(/\.ha-row1-end \{[\s\S]*?grid-column: 4;[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc)
     && /\.ha-row1 \{[\s\S]*?grid-column: 2;/.test(cssSrc)
-    && /\.ha-row2 \{[\s\S]*?grid-column: 2;/.test(cssSrc),
-    'row 1 + chips stack in the content column; chips never span into the telemetry column');
+    && /\.ha-chips-slot \{[\s\S]*?grid-column: 2;/.test(cssSrc),
+    'row 1 + the chip slot stack in the content column; chips never span into the telemetry column');
   // User request: chips must not collide with the telemetry capsule — the
   // chip row is confined to column 2, so wrapped chips wrap to a second
   // line INSIDE the content column instead of flowing under the capsule
   // (which keeps grid-column 3 + rows 1/3) or the score cluster (col 4).
-  tester.assert(!/\.ha-row2 \{[\s\S]*?grid-column: 2 \/ 4;/.test(cssSrc)
-    && !/\.ha-row2 \{[\s\S]*?grid-column: 2 \/ 3;/.test(cssSrc),
-    'chip row never spans into the telemetry/score columns (no capsule overlap)');
+  tester.assert(!/\.ha-chips-slot \{[\s\S]*?grid-column: 2 \/ 4;/.test(cssSrc)
+    && !/\.ha-chips-slot \{[\s\S]*?grid-column: 2 \/ 3;/.test(cssSrc),
+    'the chip slot never spans into the telemetry/score columns (no capsule overlap)');
   // Mockup parity: telemetry capsule is a 2-column grid — weather cell
   // (current temp on line 1, hi/lo on line 2) and timer cell (sub label
   // on line 1, timer value on line 2), separated by a vertical divider.
@@ -1302,6 +1302,78 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'hero row 1 wraps at the ≤1080 breakpoint');
   tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-top-grid \{[\s\S]*?display: flex;/.test(cssSrc),
     'hero top grid collapses to a wrap row at the ≤1080 breakpoint');
+  // User request: "we show #at-chips-hint until we hover … and we show
+  // #at-hero-chips. but because of this, the banner 'jumps' a bit during the
+  // transition". The reveal is a FADE, never a layout change — and the width
+  // that broke it was the ≤1080px flex hero: there the hint is a flex item, so
+  // a hint that did not fit beside the title took a flex line of its own and
+  // the hover deleted that line (measured in a real browser: 400.31px →
+  // 363.31px at a 700px hero, 456.31px → 419.31px at 520px). The retired
+  // `max-height: 0` + `margin-top: 0` pair on the row is the earlier version of
+  // the same mistake (measured: a 27px jump when it was the row's own box).
+  //
+  // The contract now: ONE slot owns the line, both readings live in its single
+  // cell, and NEITHER is ever taken out of flow — the swap is opacity for the
+  // row and `visibility` for the hint.
+  //
+  // The rules are read as BLOCKS (brace-matched from the selector), not by a
+  // character window: the comments above the declarations are long on purpose,
+  // and a window that has to grow with a comment is a test that fails for the
+  // wrong reason.
+  // The match is LINE-ANCHORED: `.ha-row2 {` also occurs INSIDE the slot's
+  // child rule (`.ha-chips-slot > .ha-row2 {`), and a bare indexOf() would hand
+  // back that child's two declarations as if they were the row's whole rule.
+  const cssRule = (sel) => {
+    const re = new RegExp('(?:^|\\n)[ \\t]*' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const m = re.exec(cssSrc);
+    if (!m) return '';
+    const at = m.index + m[0].length - sel.length;
+    const end = cssSrc.indexOf('}', at);
+    return end === -1 ? cssSrc.slice(at) : cssSrc.slice(at, end + 1);
+  };
+  // Declarations only: the comments above them NAME the retired properties
+  // (`max-height: 0`, `margin-top: 0`, `display: none`), and asserting against
+  // a block that still spells them out in prose would fail for the wrong
+  // reason.
+  const decls = (sel) => cssRule(sel).replace(/\/\*[\s\S]*?\*\//g, '');
+  const slotRule = decls('.ha-chips-slot {');
+  const rowRule = decls('.ha-row2 {');
+  const rowHoverRule = decls('.at-hero:hover .ha-row2,');
+  const hintRule = decls('.ha-chips-hint {');
+  const hintRestRule = decls('.at-hero:not(:hover):not(:focus-within) .ha-chips-hint {');
+  tester.assert(slotRule.indexOf('display: grid;') !== -1
+    && slotRule.indexOf('margin-top: 6px;') !== -1
+    && slotRule.indexOf('grid-template-columns: minmax(0, 1fr);') !== -1,
+    'one slot owns row 2 \u2014 a grid with one shrinkable track and the 6px lead-in');
+  tester.assert(/\.ha-chips-slot > \.ha-chips-hint,[\s\S]{0,120}?\.ha-chips-slot > \.ha-row2 \{[\s\S]{0,200}?grid-area: 1 \/ 1;/.test(cssSrc),
+    'the hint and the chip row share the slot\u2019s ONE cell (they cannot queue on separate lines)');
+  tester.assert(rowRule.indexOf('transition: opacity 0.25s ease;') !== -1
+    && rowRule.indexOf('margin-top:') === -1,
+    'the chip row fades with opacity alone (the slot owns the lead-in)');
+  tester.assert(rowRule.indexOf('max-height:') === -1 && rowRule.indexOf('overflow: hidden') === -1,
+    '...and its collapsed state no longer collapses its own box (no max-height/overflow clip)');
+  tester.assert(rowRule.indexOf('pointer-events: none;') !== -1
+    && rowHoverRule.indexOf('pointer-events: auto;') !== -1 && rowHoverRule.indexOf('opacity: 1;') !== -1,
+    'an invisible chip row cannot answer a hover with a tooltip (pointer-events follows the fade)');
+  tester.assert(hintRule.indexOf('display: flex;') !== -1
+    && hintRule.indexOf('visibility: hidden;') !== -1
+    && hintRule.indexOf('white-space: nowrap;') !== -1
+    && hintRule.indexOf('text-overflow: ellipsis;') !== -1,
+    'the hint is always in flow (visibility, never display) and can never out-measure one line');
+  tester.assert(hintRestRule.indexOf('visibility: visible;') !== -1,
+    'at rest the hint is revealed by visibility, so its box never leaves the slot');
+  // The structural guard: no rule anywhere may take the hint out of flow. That
+  // `display: none` IS the jump, in whichever layout the two are not co-located.
+  const hintBlocks = cssSrc.match(/\.ha-chips-hint[^{}]*\{[^{}]*\}/g) || [];
+  tester.assert(hintBlocks.length >= 2 && !hintBlocks.some((b) => /display:\s*none/.test(b)),
+    'no rule removes the hint from flow (display: none is what moved the banner)');
+  // ...and the markup holds the same shape: both readings inside ONE slot. The
+  // CSS above is only meaningful while they are co-located, so a future edit
+  // that unwraps them has to fail here rather than in a browser.
+  tester.assert(/<div class="ha-chips-slot" id="at-chips-slot">[\s\S]{0,900}?id="at-chips-hint"[\s\S]*?id="at-hero-chips"[\s\S]{0,6000}?<\/div><!-- \/.ha-chips-slot -->/.test(mjsSrc),
+    'the hero template keeps both readings inside #at-chips-slot');
+  tester.assert(/prefers-reduced-motion: reduce\) \{[\s\S]{0,400}?\.ha-row2 \{ transition: none; \}/.test(cssSrc),
+    'the chip fade respects prefers-reduced-motion');
   // User request: clicking the mission-score ring scrolls to the Trip Score
   // widget and flashes it. The ring is promoted to a keyboard-accessible
   // button (role + tabindex + Enter/Space), and the flash targets the
@@ -14687,6 +14759,120 @@ tester.group('Group 44 — live bridge publishes real weather into the env-previ
     'valid key + unlocatable origin → null + no env-preview publish');
 });
 
+tester.group('AT weather: the trip\u2019s place resolves by its label OR its place name — and the hero never invents a hi/lo', function () {
+  // A trip created from a saved route labels its start "Waypoint 1" while the
+  // place it resolved to is "Madrid". The origin lookup compared only
+  // `originName || origin` against the asked label, so it matched neither, found
+  // no location and returned null — every AT weather surface fell back to
+  // placeholders while the trip's own coordinates sat on the draft (user
+  // report: the hero reads `--°` / `9°` where today's max/min belong).
+  const TRIP = {
+    origin: 'Waypoint 1', originName: 'Madrid', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  };
+  // Real normalized payload shape: the day's warmest/coldest forecast blocks
+  // carry today's range (atTodayHiLo reads peak/cold before any current-slot
+  // pair), plus the non-empty `days` the bridge's cache gate requires.
+  const MADRID = {
+    location: 'Madrid',
+    current: { temp: 21, condition: 'Clear', wind: 5, rain: 0, tempMin: 15, tempMax: 17 },
+    days: [{ weekday: 'Tue', tempMin: 9, tempMax: 24, peak: { temp: 24 }, cold: { temp: 9 } }],
+  };
+
+  // ── a) The bridge resolves BOTH of the trip's names, keyed by its coords ──
+  const bridgeWin = makeDefaultSandboxWindow();
+  bridgeWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP));
+  const bridgeSb = runOrchestratorInSandbox(bridgeWin);
+  const bw = bridgeSb.window;
+  let peekArgs = null;
+  bw.AppCache = { peek: function (method, args) { peekArgs = args; return { data: MADRID }; } };
+  bw.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  const byLabel = bw.__tdWeatherService.getWeatherData('Waypoint 1', false, 'live');
+  tester.assert(byLabel === MADRID,
+    'the label ("Waypoint 1") resolves the trip\u2019s own origin even though the place name differs');
+  tester.assert(peekArgs && peekArgs.lat === 40.4 && peekArgs.lon === -3.7 && peekArgs.name === 'Madrid',
+    'and the lookup is keyed by the trip\u2019s coordinates + place name, not by the label');
+  const byName = bw.__tdWeatherService.getWeatherData('Madrid', false, 'live');
+  tester.assert(byName === MADRID, 'the recorded place name resolves the same place');
+  // A name that is neither of the trip's two must still resolve NOTHING — the
+  // fix may not turn the bridge into "any name → the trip's location".
+  tester.assert(bw.__tdWeatherService.getWeatherData('Somewhere Else', false, 'live') === null,
+    'a third name resolves nothing (never substituted with the trip\u2019s place)');
+
+  // ── b) The hero prints TODAY's max/min from a payload that names the place ─
+  function heroCanvas(writes) {
+    const stubs = {};
+    const getStub = function (sel) {
+      if (!stubs[sel]) {
+        stubs[sel] = {
+          _sel: sel, innerHTML: '', style: {},
+          classList: {
+            add: function () {}, remove: function () {}, toggle: function () {},
+            contains: function () { return false; },
+          },
+          setAttribute: function () {}, removeAttribute: function () {},
+          addEventListener: function () {}, querySelectorAll: function () { return []; },
+        };
+        Object.defineProperty(stubs[sel], 'textContent', {
+          get: function () { return writes[sel] || ''; },
+          set: function (v) { writes[sel] = v; },
+        });
+      }
+      return stubs[sel];
+    };
+    return {
+      querySelector: function (sel) { return getStub(sel); },
+      querySelectorAll: function () { return []; },
+    };
+  }
+  const hiSel = '[data-bind="at-header-wx-hi"]';
+  const loSel = '[data-bind="at-header-wx-lo"]';
+  const heroWrites = {};
+  bw.atHydrateHeroWeather(heroCanvas(heroWrites), TRIP);
+  tester.assert(heroWrites[hiSel] === '24°' && heroWrites[loSel] === '9°',
+    'the hero states today\u2019s real max/min (24°/9°) — got ' + heroWrites[hiSel] + ' / ' + heroWrites[loSel]);
+  tester.assert('' + heroWrites['[data-bind="at-header-wx-icon"]'] === '☀️',
+    'and the icon follows the live condition');
+
+  // ── c) A payload for a DIFFERENT place is still refused ────────────────
+  const foreignWin = makeDefaultSandboxWindow();
+  foreignWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP));
+  const foreignSb = runOrchestratorInSandbox(foreignWin);
+  const fw = foreignSb.window;
+  fw.AppCache = {
+    peek: function () {
+      return {
+        data: {
+          location: 'Mock City',
+          current: { temp: 20, condition: 'Clear' },
+          days: [{ weekday: 'Tue', tempMin: 15, tempMax: 17, peak: { temp: 17 }, cold: { temp: 15 } }],
+        },
+      };
+    },
+  };
+  fw.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  const foreignWrites = {};
+  fw.atHydrateHeroWeather(heroCanvas(foreignWrites), TRIP);
+  tester.assert(foreignWrites[hiSel] === '--°' && foreignWrites[loSel] === '--°',
+    'a payload naming another city is refused, not printed as this trip\u2019s temps — got '
+      + foreignWrites[hiSel] + ' / ' + foreignWrites[loSel]);
+
+  // ── d) No payload at all ⇒ unknown, never a made-up pair ───────────────
+  const emptyWin = makeDefaultSandboxWindow();
+  emptyWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP));
+  const emptySb = runOrchestratorInSandbox(emptyWin);
+  const ew = emptySb.window;
+  ew.AppCache = { peek: function () { return null; } };
+  ew.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  const emptyWrites = {};
+  ew.atHydrateHeroWeather(heroCanvas(emptyWrites), TRIP);
+  tester.assert(emptyWrites[hiSel] === '--°' && emptyWrites[loSel] === '--°',
+    'with no forecast the pair stays unknown — no temp+4 / temp−6 invention (got '
+      + emptyWrites[hiSel] + ' / ' + emptyWrites[loSel] + ')');
+  tester.assert(!!emptyWrites['.wx-temp-now .wx-temp-val'],
+    'while the intensity preview still paints a current temp (the capsule is never empty)');
+});
+
 tester.group('Group 44-B — live bridge: unknown key status (empty __apiKeyStatus) never strands the hero on mock — kicks the real fill and swaps in real data', function () {
   // Boot race (user report: the dashboard hero capsule shows the wrong
   // weather while the AT shows the real forecast): the server key-status
@@ -15737,12 +15923,26 @@ tester.group('hero hi/lo states TODAY (day range, never the current-conditions p
   let r = hiLo({ current: { temp: 17, tempMin: 15, tempMax: 17 }, daily: [{ tempMax: 24, tempMin: 11 }] });
   tester.assertEq(r, { hi: 24, lo: 11 }, 'the daily range wins over the current-conditions pair');
 
-  // 2. No daily entry → today's own warmest / coldest forecast blocks.
+  // 2. Today's REAL extremes lead: a block extreme only covers the hours
+  //    still ahead, so it under-reads the day the user is living (17:00's
+  //    observed max of 17 here vs the remaining blocks' 23/11).
   r = hiLo({
     current: { temp: 17, tempMin: 15, tempMax: 17 },
     days: [{ peak: { temp: 23.4 }, cold: { temp: 10.6 }, actualHigh: 17, actualLow: 15 }],
   });
-  tester.assertEq(r, { hi: 23, lo: 11 }, 'today\'s own blocks are the range when the daily entry is absent');
+  tester.assertEq(r, { hi: 17, lo: 15 }, 'today\'s real extremes (actualHigh/actualLow) outrank the remaining blocks');
+
+  // 2b. No day extremes in the payload (mock / manual) → the blocks are the
+  //     only real source, so they answer both sides.
+  r = hiLo({
+    current: { temp: 17, tempMin: 15, tempMax: 17 },
+    days: [{ peak: { temp: 23.4 }, cold: { temp: 10.6 } }],
+  });
+  tester.assertEq(r, { hi: 23, lo: 11 }, 'without day extremes the remaining blocks answer both sides');
+
+  // 2c. A half-answered day: the block fills only the side nothing else did.
+  r = hiLo({ days: [{ peak: { temp: 23.4 }, cold: { temp: 10.6 }, actualHigh: 29 }] });
+  tester.assertEq(r, { hi: 29, lo: 11 }, 'a side the day extremes answer is not overridden by its block');
 
   // 3. Only the service's today extremes → those.
   r = hiLo({ days: [{ actualHigh: 21, actualLow: 6 }] });
@@ -15778,12 +15978,12 @@ tester.group('hero hi/lo states TODAY (day range, never the current-conditions p
   tester.assertEq(r, { hi: 24, lo: 24 },
     'peak=cold collapse with matching actuals keeps the shared value');
 
-  // 7c. Peak/cold differ → no collapse override, even when actuals exist.
+  // 7c. Day extremes still lead when they disagree with the blocks.
   r = hiLo({
     days: [{ peak: { temp: 23.4 }, cold: { temp: 10.6 }, actualHigh: 17, actualLow: 15 }],
   });
-  tester.assertEq(r, { hi: 23, lo: 11 },
-    'different peak/cold values keep their own range (no override)');
+  tester.assertEq(r, { hi: 17, lo: 15 },
+    'the day\'s own extremes keep the range when they disagree with the blocks');
 
   // The hero + the focus card both consume it (one resolver, two surfaces).
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');

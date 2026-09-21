@@ -201,6 +201,36 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       // bar already signal "pending").
       badge.textContent = badgeText;
       badge.style.display = badgeText ? '' : 'none';
+      // Past-start Fix beside that badge (user request: the button "to the left
+      // of" the ⏰ In the past badge): the header states the problem, so it owes
+      // the one-tap repair — which lived only in the hero start pill and the Trip
+      // Summary row, i.e. two surfaces away from the header a user reads while the
+      // section is collapsed. `whenPast` is the SAME flag that just chose the
+      // badge copy, so the two can never disagree about whether the start is past.
+      if (sec === 'when') {
+        const headerFix = canvasEl.querySelector('#td-when-badge-fix');
+        if (headerFix) {
+          headerFix.hidden = !whenPast;
+          if (!headerFix._tdWired) {
+            headerFix._tdWired = true;
+            headerFix.addEventListener('click', function (ev) {
+              // Not the section's disclosure — the header itself is a
+              // role="button"; wiring.mjs also ignores clicks/keydowns that land
+              // on a button inside a header, and this keeps the intent explicit.
+              if (ev && ev.stopPropagation) ev.stopPropagation();
+              // The CANVAS, not whichever root this pass was handed: a Fix
+              // pressed while the inspector owns the render must still repair
+              // the canvas-side hero + badge (the foreign-root lesson the
+              // distance pill already paid for).
+              const cEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+                ? (document.getElementById('shell-canvas') || canvasEl) : canvasEl;
+              if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+                window.tdFixPastStart(cEl);
+              }
+            });
+          }
+        }
+      }
     }
   }
   // Details (optional) badge — only shows once something is entered.
@@ -960,10 +990,6 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     if (r < 60) return '#38bdf8';
     return '#2563eb';
   };
-  var humidityColor = _WG.humidityColor || function (h) {
-    if (h == null) return null;
-    return h > 80 ? '#38bdf8' : '#7dd3fc';
-  };
   // Universal temperature color grading — delegates to GearKit.tempColorForDisplay
   // (15–30 °C white; above 30 °C yellow→orange→red→deep-red; below 15 °C cool-side).
   var tempColor = _WG.tempColor || function (t) {
@@ -1102,12 +1128,10 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     }
     // Multi-day ranges: every tile becomes a lo–hi range across the window
     // (coldest low / warmest high handled by the banner line; the tiles
-    // carry wind/rain/humidity ranges). Peak-risk value (the range max)
+    // carry wind/rain ranges). Peak-risk value (the range max)
     // drives the color grading.
     var dispWind = (subDayAgg && typeof subDayAgg.wind === 'number') ? subDayAgg.wind : wxAll.wind;
-    var dispHum = (subDayAgg && typeof subDayAgg.humidity === 'number') ? subDayAgg.humidity : wxAll.humidity;
     var windVal = (scopeAgg && scopeAgg.windHi != null) ? scopeAgg.windHi : dispWind;
-    var humVal = (scopeAgg && scopeAgg.humHi != null) ? scopeAgg.humHi : dispHum;
     var rainVal = (scopeAgg && scopeAgg.rainHi != null) ? scopeAgg.rainHi : rainProb;
     // Direction renders as a rotated arrow so it survives the narrow tile;
     // the exact degrees ride on the tile title (hover).
@@ -1133,22 +1157,17 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
           + ' km/h' + (_hasWindDeg ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
       }
     }
-    setText('env-humidity', scopeAgg && scopeAgg.humLo != null && scopeAgg.humHi != null
-      ? scopeAgg.humLo + '–' + scopeAgg.humHi + '%'
-      : (dispHum !== null ? Math.round(dispHum) + '%' : '\u2014'));
     setText('env-rain', scopeAgg && scopeAgg.rainLo != null && scopeAgg.rainHi != null
       ? scopeAgg.rainLo + '–' + scopeAgg.rainHi + '%'
       : (rainProb !== null ? Math.round(rainProb) + '%' : na));
     setGrad('env-wind', 'wind', windVal != null ? windColor(windVal) : null);
     setGrad('env-rain', 'rain', rainVal != null ? rainColor(rainVal) : null);
-    setGrad('env-humidity', 'hum', humidityColor(humVal));
   } else {
     // No data — honest dashes everywhere.
     setText('env-temp-now', '\u2014');
     setText('env-wind', '\u2014');
     setText('env-rain', '\u2014');
     setText('env-feel', '');
-    setText('env-humidity', '\u2014');
     setText('env-cond', '');
     setText('env-cond-ico', '🌡️');
     // No payload at all: the lo/hi pair has nothing to state either — hidden,
@@ -1158,7 +1177,6 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setGrad('env-temp-now', '', null);
     setGrad('env-wind', '', null);
     setGrad('env-rain', '', null);
-    setGrad('env-humidity', '', null);
   }
   // The banner CAPTION follows the scope (user request): the All chip states
   // "Variable conditions across the window" (one caption cannot describe 3
@@ -1769,7 +1787,15 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   var allFilled = done >= totalReq;
   var counterEl = rootEl.querySelector('[data-bind="insp-summary-counter"]');
   if (counterEl) {
-    counterEl.textContent = allFilled ? (done + '/' + totalReq + " REQ'D · 1 OPTIONAL") : (done + '/' + totalReq + ' required');
+    // REQUIRED fields only (user request: "do not show the optionals here").
+    // The counter answers "how much of this trip is still unfilled", and an
+    // optional field is not unfilled work — quoting it here put a second,
+    // unrelated number in the completeness readout ("3/3 REQ'D · 1 OPTIONAL",
+    // which never changes and so reads as an unfinished task). Which fields are
+    // optional is stated where it belongs: on the row's own "Optional" status.
+    counterEl.textContent = allFilled
+      ? (done + '/' + totalReq + " REQ'D")
+      : (done + '/' + totalReq + ' required');
   }
   // A2 of the preset-first flow: the whole summary card gets the green
   // border + ✓ check treatment once every required field is set. Also
@@ -1784,6 +1810,14 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   // rows are built on OPEN from the live state, so a refresh never pays for
   // the risk derivation this card does not display.
   if (typeof tdWireTriggers === 'function') tdWireTriggers(rootEl);
+  // The Details section's 📏 pill is painted HERE, in the same pass that just
+  // painted the Distance row above (user report: entering a start + an end point
+  // filled the summary row with the right distance while the pill still read
+  // "No distance set" — only the distance-picker, preset and draft paths ever
+  // refreshed the pill, so a plain chain edit moved one surface and not the
+  // other). Both read the ONE rule (tdTripDistanceLabel), and now ONE pass
+  // writes both, so they cannot quote different kilometres for one trip.
+  if (typeof tdRefreshDetailPillLabels === 'function') tdRefreshDetailPillLabels(rootEl);
 };
 
 globalThis.tdMarkPreviewTappable = function tdMarkPreviewTappable(mapContainer, lat, lon, destCoords) {

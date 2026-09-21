@@ -5324,11 +5324,23 @@
   }
 
   /* ── Row 2: Subtitle pills ───────────────────────────────── */
-  .ha-row2 {
-    display: flex;
+  /* The SLOT is what row 2 is made of: it owns the column, the lead-in and
+     the reserved line, and both readings of that line (the rest-state hint
+     and the hover chip row) sit in ONE cell inside it, so whichever one is
+     showing the slot is the same box.
+
+     Why the slot exists: the hint and the row used to be siblings in the
+     grid column, which only worked while the top grid WAS a grid. At the
+     ≤1080px breakpoint it is a flex-wrap row, and there the hint is an item
+     with its own content width: whenever it does not fit beside the title it
+     takes a flex line of its own, so removing it on hover deleted a whole
+     line from the banner (measured: 400.31px → 363.31px on a 700px hero, and
+     456.31px → 419.31px at 520px — the reported "jumps"). A grid cell makes
+     the two overlap instead of queue. */
+  .ha-chips-slot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
     /* User request: the chip row must NEVER collide with the telemetry
        capsule (col 3) or the score cluster (col 4). Confined to the
        content column, wrapped chips stack in a second line INSIDE column 2
@@ -5338,27 +5350,54 @@
     grid-column: 2;
     grid-row: 2;
     min-width: 0;
+    margin-top: 6px;
+  }
+  /* Both readings share the slot's only cell. min-width:0 on each is what
+     lets the row (and its ≤640px horizontal scroll) shrink inside the
+     minmax(0,1fr) track instead of blowing the column out. */
+  .ha-chips-slot > .ha-chips-hint,
+  .ha-chips-slot > .ha-row2 {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .ha-row2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
     /* Hover-reveal: chips hidden by default, revealed on hero hover.
        Keeps the hero compact on glance; full detail on interaction.
-       Touch devices always show chips (no hover available). */
+       Touch devices always show chips (no hover available).
+
+       The BOX is stable and only the OPACITY animates. Collapsing the row's
+       own height (the retired max-height: 0 / margin-top: 0 pair) made the
+       hover-swap a LAYOUT change, not a fade: the hint is removed from flow the
+       instant the pointer arrives, and the row then rebuilt its line from zero,
+       so the banner grew/ shrank under the cursor (measured on the ≤1080px hero:
+       the banner jumped 27.22px during the reveal, and the chip line slid 6px
+       into place). A row that keeps its line in BOTH states exchanges one
+       reserved line for a banner that never moves — the same call the compact
+       weather capsule's hi/lo line already makes (`visibility`, never
+       `display`). `pointer-events` follows the fade so an invisible row cannot
+       answer a hover with a chip tooltip. */
     opacity: 0;
-    max-height: 0;
-    overflow: hidden;
-    margin-top: 0;
-    transition: opacity 0.25s ease, max-height 0.3s ease, margin-top 0.25s ease;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
   }
   .at-hero:hover .ha-row2,
   .at-hero:focus-within .ha-row2 {
     opacity: 1;
-    max-height: 60px;
-    margin-top: 6px;
+    pointer-events: auto;
   }
   @media (hover: none) {
     .ha-row2 {
       opacity: 1;
-      max-height: 60px;
-      margin-top: 6px;
+      pointer-events: auto;
     }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ha-row2 { transition: none; }
   }
 
   /* ── Compact weather capsule (user request) ────────────────────
@@ -5385,16 +5424,20 @@
     }
   }
   /* Compact hint shown when chips are collapsed.
-     The hint and the chip row occupy the SAME grid cell (2/2), so they must
-     also agree on HEIGHT or the whole banner jumps on hover (user request:
-     "keep #at-hero-chips and #at-chips-hint the same height"). The chip row
-     is one 21px line + 6px margin when revealed; the hint reserves exactly
-     that box with min-height + its own 6px lead-in, so swapping one for the
-     other cannot move anything below them. */
+     The hint and the chip row share the slot's ONE cell and the hint is
+     ALWAYS in flow — its rest/hover swap is `visibility`, never `display`
+     (user request: "keep #at-hero-chips and #at-chips-hint the same height").
+     A display swap is a layout change wherever the two are not co-located:
+     in the flex hero the hint's own line vanished under the pointer and the
+     banner shrank. `visibility` keeps the box (and the cell's height) exactly
+     as it was, and the hint is aria-hidden decoration whose glyphs are
+     repeated by the chip row, so nothing is lost by leaving it in the tree.
+
+     The one line is enforced, not hoped for: nowrap + ellipsis keeps the
+     hint from ever being TALLER than the chip row it stands in for, so the
+     cell's height is the row's box in both states. */
   .ha-chips-hint {
-    grid-column: 2;
-    grid-row: 2;
-    display: none;
+    display: flex;
     align-items: center;
     gap: 5px;
     font-size: 9px;
@@ -5404,7 +5447,11 @@
     cursor: default;
     min-width: 0;
     min-height: 21px;
-    margin-top: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    visibility: hidden;
+    pointer-events: none;
   }
   .ha-chips-hint .hint-dot {
     width: 3px;
@@ -5413,14 +5460,13 @@
     background: rgba(255, 255, 255, 0.2);
   }
   .at-hero:not(:hover):not(:focus-within) .ha-chips-hint {
-    display: flex;
+    visibility: visible;
   }
-  .at-hero:hover .ha-chips-hint,
-  .at-hero:focus-within .ha-chips-hint {
-    display: none;
-  }
+  /* Touch devices never reveal the chips, so the hint is never the reading
+     on screen — but it still holds its box (see above), which is why this is
+     a visibility rule and not the retired `display: none !important`. */
   @media (hover: none) {
-    .ha-chips-hint { display: none !important; }
+    .ha-chips-hint { visibility: hidden; }
   }
   @media (max-width: 640px) {
     .ha-row2 {
@@ -7788,7 +7834,9 @@
     }
     .ha-icon { flex: 0 0 46px; }
     .ha-row1 { flex: 1 1 200px; min-width: 0; }
-    .ha-row2 { flex: 1 1 calc(100% - 56px); margin-left: 56px; }
+    /* The SLOT takes the indented line (it is the flex item now), so the hint
+       and the chip row can never be split across two flex lines. */
+    .ha-chips-slot { flex: 1 1 calc(100% - 56px); margin-left: 56px; }
     .ha-row2 { gap: 4px; }
     /* Keep the compact roadmap on one row so each explicit rail remains
        centered against its milestone instead of wrapping independently. */

@@ -927,7 +927,14 @@ var AT_HERO_TEMPLATE = `
        the AT-only extras (day · intensity · distance · elevation · bpw)
        keep the ha-stat contract so atHydrateHeroStat / atHydrateHeroBpw
        still drive them. Empty stats are hidden entirely (no "--" badges). -->
-  <!-- Compact hint shown when chips are collapsed (hover-reveal) -->
+  <!-- ONE slot, two readings of the same line: the compact hint while the
+       hero is at rest and the chip row across the hover. They live in the
+       SAME box (.ha-chips-slot) on purpose — the hover used to swap them by
+       taking the hint out of flow, and in the ≤1080px flex hero the hint owns
+       a line of its own whenever it does not fit beside the title, so the
+       banner shrank as the pointer arrived (measured: 400.31px → 363.31px at
+       a 700px hero). Both stay in flow in both states now and only fade. -->
+  <div class="ha-chips-slot" id="at-chips-slot">
   <div class="ha-chips-hint" id="at-chips-hint" aria-hidden="true">
     <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
     <span id="at-chips-hint-text" data-i18n="at.hero.chips.loading">Loading…</span>
@@ -975,6 +982,7 @@ var AT_HERO_TEMPLATE = `
          hidden when no contact is configured. Hydrated by atHydrateHeroSos. -->
     <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
   </div>
+  </div><!-- /.ha-chips-slot -->
   </div><!-- /.ha-top-grid -->
   <!-- Journal and the dead-weight audit moved into the Wrap hub (post-
        finish checklist) — the hero no longer hosts them. Finish-without-
@@ -1941,8 +1949,8 @@ function atWxIsDemo() {
 // cannot be located — the bridge then reports unavailable rather than mock.
 function atLocForOrigin(origin) {
   try {
-    if (!origin || String(origin) === 'Mock City') return null;
-    var name = String(origin).trim();
+    if (String(origin) === 'Mock City') return null;
+    var name = String(origin == null ? '' : origin).trim();
     var m = name.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
     if (m) {
       var lat = parseFloat(m[1]); var lon = parseFloat(m[2]);
@@ -1950,6 +1958,34 @@ function atLocForOrigin(origin) {
         return { lat: lat, lon: lon, name: name };
       }
     }
+    // The trip's OWN placed origin, resolved before the home-location branches
+    // and against BOTH of the trip's names for it. The trip keeps a LABEL the
+    // user sees (`origin` — possibly a route's "Waypoint 1") and the PLACE it
+    // resolved to (`originName` — "Madrid"); this lookup is asked with one of
+    // them. Comparing only `originName || origin` against the asked name meant a
+    // trip whose label and place name differ failed to resolve at all, so the
+    // bridge returned null and every Active Trip weather surface fell back to
+    // placeholders while the trip's coordinates sat right there on the draft
+    // (user report: the hero reads `--°` / `9°`). A name that is neither of the
+    // trip's own still falls through — asking for somewhere else must never
+    // answer with the trip's place.
+    var d = atReadTripDraft();
+    if (d) {
+      var dLabel = String(d.origin || '').trim().toLowerCase();
+      var dPlace = String(d.originName || '').trim().toLowerCase();
+      var asked = name.toLowerCase();
+      var isTripOrigin = !asked || asked === dLabel || asked === dPlace;
+      var dLat = (typeof d.originLat === 'number' && isFinite(d.originLat)) ? d.originLat : null;
+      var dLon = (typeof d.originLon === 'number' && isFinite(d.originLon)) ? d.originLon : null;
+      if (isTripOrigin && dLat !== null && dLon !== null
+          && dLat >= -90 && dLat <= 90 && dLon >= -180 && dLon <= 180) {
+        return { lat: dLat, lon: dLon, name: d.originName || d.origin || name };
+      }
+    }
+    // Nothing left to match by name (an old trip whose origin label was never
+    // written, or a caller that passed '') — with no trip start either there is
+    // no place to resolve.
+    if (!name) return null;
     if (typeof window !== 'undefined' && window.globalLocationStore &&
         typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
       try {
@@ -1960,17 +1996,6 @@ function atLocForOrigin(origin) {
           return { lat: home.lat, lon: home.lon || home.lng, name: name };
         }
       } catch (_) { /* best-effort */ }
-    }
-    var d = atReadTripDraft();
-    if (d) {
-      var dName = d.originName || d.origin || '';
-      if (dName === name || dName.toLowerCase() === name.toLowerCase()) {
-        var dLat = (typeof d.originLat === 'number' && isFinite(d.originLat)) ? d.originLat : null;
-        var dLon = (typeof d.originLon === 'number' && isFinite(d.originLon)) ? d.originLon : null;
-        if (dLat !== null && dLon !== null) {
-          return { lat: dLat, lon: dLon, name: d.originName || d.origin || name };
-        }
-      }
     }
     // Stored home-coords fallback (mirrors ConditionsPreview._deriveState and
     // the AT waypoint resolver): after a restart the home-location store may
@@ -2004,13 +2029,33 @@ function atLocForOrigin(origin) {
 // only REJECTS a demonstrable mismatch: a payload that names a clearly
 // different place. An unnamed payload, or a request with no origin, counts
 // as matching — we can only reject what we can prove is wrong.
+//
+// The trip keeps TWO names for its start: the LABEL the user sees (`origin`,
+// possibly a route's "Waypoint 1") and the PLACE the trip resolved to
+// (`originName`, e.g. "Madrid"). The provider answers with its own city name,
+// so checking the label alone threw away the trip's own forecast whenever the
+// two differed — the hero fell back to its intensity placeholder (`--°`) while
+// the fetch had actually succeeded. Both names are checked; a lookup keyed by
+// the trip's coordinates cannot come back as another place, so a name is a
+// sanity check here, not the identity.
 function _atWeatherCoversOrigin(data, origin) {
   if (!data || typeof data !== 'object') return false;
-  if (!origin || !String(origin).trim()) return true;
   var got = String(data.location || data.name || '').trim().toLowerCase();
   if (!got) return true;
-  var want = String(origin).trim().toLowerCase();
-  return got.indexOf(want) !== -1 || want.indexOf(got) !== -1;
+  var names = [origin];
+  try {
+    var d = atReadTripDraft();
+    if (d) { names.push(d.originName); names.push(d.origin); }
+  } catch (_) { /* best-effort — the caller's name still counts */ }
+  var checked = 0;
+  for (var i = 0; i < names.length; i++) {
+    var want = String(names[i] == null ? '' : names[i]).trim().toLowerCase();
+    if (!want) continue;
+    checked++;
+    if (got.indexOf(want) !== -1 || want.indexOf(got) !== -1) return true;
+  }
+  // Nothing to compare against: a coordinate-keyed lookup is its own identity.
+  return checked === 0;
 }
 
 // The bridge object: a synchronous getWeatherData() (the legacy consumers'
@@ -9047,8 +9092,18 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountHydrationTrackerFull) window.mountHydrationTrackerFull(document.getElementById('at-insp-hydration-tracker')); } catch (_) {}
   try { if (window.mountPackWeightSummaryFull) window.mountPackWeightSummaryFull(document.getElementById('at-insp-pack-weight')); } catch (_) {}
   try {
+    // activeTripSummary is the flag the elevation surfaces branch on to describe
+    // the TRIP's own route (js/elevation-profile.mjs resolveRoute) — the same
+    // signal MapWidget/JournalWidget use. Without it this panel charted whatever
+    // the saved-route library happened to hold first, i.e. a route the trip was
+    // not on (user report). `routeId` stays for the library association.
     var _epDraft = atReadTripDraft() || {};
-    if (window.mountElevationProfileFull) window.mountElevationProfileFull(document.getElementById('at-insp-elevation'), { routeId: _epDraft.routeId || null });
+    if (window.mountElevationProfileFull) {
+      window.mountElevationProfileFull(document.getElementById('at-insp-elevation'), {
+        routeId: _epDraft.routeId || null,
+        activeTripSummary: true
+      });
+    }
   } catch (_) {}
   try { if (window.mountGearFull) window.mountGearFull(document.getElementById('at-insp-gear')); } catch (_) {}
   try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
@@ -9981,12 +10036,17 @@ function atDeadWeightSnapshot() {
  *     its own docs describe as the temperature "at the moment". Preferring it
  *     is what printed a near-now band as the day's high and low.
  *   • the /forecast list only carries blocks from the next 3h step, so the
- *     block extremes MISS this morning's cold — that is why the daily entry
- *     (which models the whole calendar day) leads.
+ *     block extremes MISS what the day has already done — the 15:00 peak and
+ *     this morning's cold are both gone by mid-afternoon. That is why the
+ *     day's OWN extremes (days[0].actualHigh/actualLow, which the service
+ *     computes for today from the provider's observed min/max and falls back
+ *     to the block extremes only when the provider carries none) lead, and
+ *     the future-only peak/cold blocks only FILL a side nothing else answered
+ *     (user report: "it should show today's max and min temperatures").
  *
- * Order: today's daily range → today's own warmest/coldest forecast blocks →
- * the service's today extremes (observed pair while live, block extremes in
- * demo) → the current slot's pair. Nothing here invents a number: the caller
+ * Order: today's daily range → today's real extremes (actualHigh/actualLow) →
+ * the remaining warmest/coldest blocks (a side the day's own extremes did not
+ * answer) → the current slot's pair. Nothing here invents a number: the caller
  * keeps its intensity heuristic for the empty case, and `null` is a real
  * answer.
  */
@@ -10003,25 +10063,21 @@ function atTodayHiLo(wData) {
   // 1. Today's daily forecast range — the whole calendar day.
   if (d0) { out.hi = num(d0.tempMax); out.lo = num(d0.tempMin); }
   if (day0) {
-    // 2. Today's own warmest / coldest forecast blocks.
+    // 2. Today's REAL extremes — the whole day, including the hours already
+    //    behind us. For idx 0 the service answers these from the provider's
+    //    observed day min/max and only falls back to the block extremes when
+    //    the provider carries none, so this is the day's max/min whenever the
+    //    live payload can state it.
+    if (out.hi == null) out.hi = num(day0.actualHigh);
+    if (out.lo == null) out.lo = num(day0.actualLow);
+    // 3. The blocks still AHEAD of "now" fill a side the day's own extremes
+    //    did not answer (mock / manual payloads), plus the legacy `hot` alias.
     if (out.hi == null && day0.peak) out.hi = num(day0.peak.temp);
     if (out.hi == null && day0.hot) out.hi = num(day0.hot.temp);
     if (out.lo == null && day0.cold) out.lo = num(day0.cold.temp);
-    // When there's only one forecast block left in the day, peak and cold
-    // are the same block → hi === lo. The service's actualHigh/actualLow
-    // carry the real observed min/max (from OWM /weather for today, block
-    // extremes for future days), so prefer those when they disagree.
-    if (out.hi != null && out.lo != null && out.hi === out.lo) {
-      var _aHi = num(day0.actualHigh), _aLo = num(day0.actualLow);
-      if (_aHi != null && _aLo != null && _aHi !== _aLo) {
-        out.hi = _aHi; out.lo = _aLo;
-      }
-    }
-    // 3. The service's today extremes (fallback when peak/cold absent).
-    if (out.hi == null) out.hi = num(day0.actualHigh);
-    if (out.lo == null) out.lo = num(day0.actualLow);
   }
-  // 4. The current slot's pair ("at the moment" — last resort).
+  // 4. The current slot's pair ("at the moment" — last resort, and the only
+  //    source an incomplete payload can offer).
   if (cur) {
     if (out.hi == null) out.hi = num(cur.tempMax != null ? cur.tempMax : cur.hi);
     if (out.lo == null) out.lo = num(cur.tempMin != null ? cur.tempMin : cur.lo);
@@ -10084,10 +10140,11 @@ function atHydrateHeroWeather(canvas, draft) {
     var _today = atTodayHiLo(wData);
     hi = _today.hi;
     lo = _today.lo;
-    // Nothing real to state: keep the intensity-derived fallback so the
-    // capsule never renders empty (the format is still "H / L").
-    if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
-    if (hi == null && temp != null) hi = temp + 4;
+    // A side the payload does not carry stays UNKNOWN (`--°`). Completing it
+    // from the current reading (hi = temp + 4 / lo = temp − 6) put a number no
+    // forecast ever said next to a real one — the same rule that forbids a
+    // fabricated elevation profile applies to a fabricated high (user report:
+    // "it should show today's max and min temperatures").
 
     var wind = cur.wind != null ? Math.round(cur.wind) : null;
 
@@ -10123,10 +10180,10 @@ function atHydrateHeroWeather(canvas, draft) {
       chips.push({ icon: '🥵', label: 'Hot', severity: 'med', title: 'Hot day — up to ' + Math.round(_warm) + '°C · hydrate + plan around midday heat' });
     }
   } else {
-    // No live data: keep the intensity-derived preview (icon + temp + a
-    // plausible night low) and a small intensity advisory so the block
-    // never renders empty.
-    lo = temp != null ? Math.max(-40, temp - 6) : null;
+    // No live data: keep the intensity-derived preview (icon + temp) and a
+    // small intensity advisory so the block never renders empty — but the
+    // hi/lo stay unknown (`--°`). A made-up low is not a fallback, it is a
+    // different number than the one the forecast would have given.
     if (intensity === 'high') {
       chips.push({ icon: '🚩', label: 'Wind', severity: 'high', title: 'High winds — gust risk on exposed ridges' });
     }

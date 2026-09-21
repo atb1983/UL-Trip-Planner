@@ -641,33 +641,25 @@ globalThis.tdClearExtraStops = function tdClearExtraStops(canvasEl) {
   if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
 };
 
-// Reflect the cap on the Add-stop button + its hint. Runs on wire, after
-// every state change (removing a stop must re-enable the button), and when a
-// stop is refused — the rule is the button's disabled state, and the click
-// guard is the backstop.
+// Reflect the cap on the Add-stop button + its own cap hint. Runs on wire,
+// after every state change (removing a stop must re-enable the button), and
+// when a stop is refused — the rule is the button's disabled state, and the
+// click guard is the backstop.
+//
+// The separate "Stops go between start and end point." sentence is retired
+// (user request): the gate below IS that rule — the trigger is hidden while
+// there is no end point for a stop to belong between, and its accessible name
+// carries the cap when there is — so the row no longer pays a line for copy
+// about a control that may not be on screen.
 globalThis.tdRefreshAddStopCap = function tdRefreshAddStopCap(canvasEl) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
   var cap = globalThis.tdStopCapState();
   var btn = canvasEl.querySelector('#td-add-stop');
   var hint = canvasEl.querySelector('#td-stop-cap-hint');
-  var stopsHint = canvasEl.querySelector('#td-stops-hint');
   // Gate on the destination: without an end point a stop has nowhere to
   // belong, so the trigger is hidden outright rather than disabled (a
   // disabled button would imply "you could add one, but not yet").
   var destSet = _tdDestinationSet(cap.state);
-  // The stops micro-hint states the RULE that gate enforces ("stops go
-  // between start and end point"), so it is shown only when there IS an end
-  // point to sit between (user request) — otherwise the section explains a
-  // trigger that is not on screen. ONE writer of this flag: it shares the route
-  // bar's row with the route actions, which is OUTSIDE #td-route-chain, so this
-  // writer also covers the case the chain's own hidden flag used to hide for
-  // free — an applied library route owns the section (its chip is showing) and
-  // there are no pills for a stop to sit between. Both writers set
-  // #td-route-applied before they call this, so the flag is already current.
-  var appliedChip = (typeof canvasEl.querySelector === 'function')
-    ? canvasEl.querySelector('#td-route-applied') : null;
-  var routeOwnsSection = !!(appliedChip && appliedChip.hidden === false);
-  if (stopsHint) stopsHint.hidden = !destSet || routeOwnsSection;
   if (btn) {
     btn.hidden = !destSet;
     if (!destSet) {
@@ -975,13 +967,24 @@ globalThis.tdWireSectionHeaders = function tdWireSectionHeaders(canvasEl) {
       if (typeof hdr.setAttribute === 'function') {
         hdr.setAttribute('aria-expanded', section.classList.contains('collapsed') ? 'false' : 'true');
       }
-      hdr.addEventListener('click', function () {
+      // A real control INSIDE the header owns its own activation: the When
+      // header's past-start Fix pill would otherwise toggle the section as well
+      // as fix the start (mouse click AND Enter/Space, both of which bubble from
+      // the focused button). Same rule the Conditions card's toggle header uses
+      // (`closest('button')`), so a header may host an action instead of being
+      // the only thing a user can press.
+      var onHeaderControl = function (e) {
+        return !!(e && e.target && typeof e.target.closest === 'function' && e.target.closest('button'));
+      };
+      hdr.addEventListener('click', function (e) {
+        if (onHeaderControl(e)) return;
         tdToggleFormSection(canvasEl, section);
       });
       // Keyboard toggle (a11y): the header is a role=button with
       // tabindex=0, so Enter/Space must do what a click does. Same
       // pattern as the presets-banner toggle and the location pills.
       hdr.addEventListener('keydown', function (e) {
+        if (onHeaderControl(e)) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           tdToggleFormSection(canvasEl, section);

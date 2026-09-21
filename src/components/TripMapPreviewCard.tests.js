@@ -235,6 +235,13 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
     'the map surface keeps its tappable marker + expand aria-label hook (both affordances stay)');
   t.assert(/id="td-canvas-map-empty"[\s\S]*?designer\.canvas\.map\.empty\.title/.test(T),
     'empty-state guidance + i18n key');
+  // The guidance layer ships HIDDEN: refresh() is the only thing that reveals
+  // it, and a layer whose template default is "shown" states something the
+  // card has not measured yet — reopening a trip that already had a chain
+  // printed "No trip map yet" over the drawn line until a state read reached
+  // it. Fail closed: a missing hint for one frame is not a wrong statement.
+  t.assert(/id="td-canvas-map-empty"[\s\S]{0,120}?hidden>/.test(T),
+    'empty-state guidance ships hidden (only the state read may reveal it)');
   t.assert(/id="td-canvas-leaflet-host"[\s\S]*?hidden/.test(T),
     'real-map host present, hidden by default');
   // …and that host is the CANONICAL preview markup (mapPreviewHtml), not the

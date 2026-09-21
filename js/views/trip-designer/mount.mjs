@@ -45,6 +45,13 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     globalThis.tdAutoNameDisabled = false;
     // Fresh mount: any preview-day selection belongs to a previous trip.
     globalThis._tdEnvPreviewDay = null;
+    // Fresh mount: the named-point placement ledger (tdPlaceNamedTripPoints)
+    // is per-mount — a label that could not be placed last time (offline, an
+    // unknown name) gets its own attempt on the next mount instead of staying
+    // unplaced for the life of the page.
+    if (typeof globalThis._tdResetPlaceAttempts === 'function') {
+      try { globalThis._tdResetPlaceAttempts(); } catch (_) { /* best-effort */ }
+    }
 
     // Fresh-entry guarantee (user request): a "new trip" must always
     // mount with the compact roadmap — every section collapsed, no

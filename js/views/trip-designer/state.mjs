@@ -129,6 +129,15 @@ globalThis.WHERE_TEMPLATE = `
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
           <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point">✏️</button>
+          <!-- Start-point clear affordance (user request): mirrors the end
+               point's ✕ — hidden until the pill holds a value, then a
+               right-aligned ✕ that REMOVES the start point. Removing it is
+               not a local edit: the end point and every stop sit after the
+               start, so the confirm + the discard both live in
+               tdRequestClearStartPoint / tdClearStartPoint (location.mjs).
+               Same aria-hidden + tabindex=-1 convention as the pencil (the
+               pill itself stays the keyboard control). -->
+          <button type="button" class="td-pill-clear" id="td-pill-origin-clear" aria-hidden="true" tabindex="-1" aria-label="Clear start point" title="Clear start point">✕</button>
           <!-- Chevron affordance: signals the pill opens the location picker
                (aria-hidden — decorative, the pill is the real control). -->
           <span class="td-pill-chevron" aria-hidden="true">▸</span>
@@ -295,22 +304,32 @@ globalThis.WHERE_TEMPLATE = `
           <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
             <span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
           </button>
+          <!-- Download map — the trip AREA's offline copy, offered from this row
+               so the action is at hand while the route is being built (user
+               request: "id=td-route-actions we need to be able to download the
+               map, something similar to <td-cache-readiness-action>Download
+               map"). Deliberately a BARE TEXT control with no icon span: it is
+               painted by the code that paints the Offline & freshness notice's
+               own Download control (map.mjs _tdSyncAreaDownload /
+               _tdRunAreaDownload), and that painter writes the label node's
+               textContent for the resting, progress and retry lines alike — one
+               label protocol, so a second control cannot invent a different
+               one. Its visibility is measured, never guessed: it appears only
+               while there IS an area to store and the ONE coverage read says it
+               is not stored yet. It RIDES this row instead of creating it: the
+               row appears when there is a route to act on (Calculate / Save),
+               and a download that conjured the row into existence would leave
+               the row meaning nothing. -->
+          <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
+            data-i18n="designer.where.cacheDownload">Download map</button>
         </div>
-        <!-- Stops micro-hint — the sentence about where a stop belongs. It sits
-             in the SAME row as the route actions (user request: "try to put
-             them both in 1 line if space is available"), because the row it
-             used to end has the Add-stop trigger and a line of its own for one
-             short sentence while this row had room to spare: the bar is a
-             wrapping flex row, so the hint shares the line when the form
-             column is wide and drops to its own line under the actions when it
-             is not.
-
-             Its gate is unchanged and still has ONE writer: tdRefreshAddStopCap
-             shows it only while there is a destination for a stop to belong
-             between, and — because it now lives OUTSIDE #td-route-chain — that
-             same writer also hides it while an applied library route owns the
-             section (the chain used to hide it for free). -->
-        <div class="td-stops-hint" id="td-stops-hint" data-i18n="designer.where.stopsHint" hidden>Stops go between start and end point.</div>
+        <!-- The stops micro-hint used to sit here ("Stops go between start and
+             end point.", #td-stops-hint, removed on user request). The rule it
+             stated is stated where it is ACTED on: the Add-stop trigger is
+             hidden without an end point to sit between and carries
+             aria-disabled + its own accessible name at the cap
+             (tdRefreshAddStopCap is that ONE writer), so no row pays a line for
+             a sentence about a control that is not on screen. -->
       </div>
 
       <!-- The offline-map cache notice used to sit here, under the route bar.
@@ -387,6 +406,28 @@ globalThis.WHEN_TEMPLATE = `
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
       <span class="sec-sub-label">— Date & Duration</span>
       <span class="td-sec-peek" data-peek="when"></span>
+      <!-- Past-start Fix, to the LEFT of the badge (user request: "we need
+           [the Fix button] here: [the ⏰ In the past badge] (to the left of)").
+           The badge states the problem; the repair used to live two surfaces
+           away (the hero start pill and the Trip Summary row), so a user reading
+           a collapsed When header was told the start was in the past with no way
+           to act on it. The hidden attribute is authoritative (the preamble's
+           baseline), and the VISIBILITY is owned by the same whenPast flag that
+           writes the badge text (tdRefreshCompletion in inspector.mjs) — one
+           condition, so the badge and its Fix can never disagree. The id differs
+           from the summary row's own #td-when-fix-past on purpose: that one is
+           looked up root-wide, and two elements sharing an id would wire
+           whichever came first in the document.
+
+           A control INSIDE the disclosure header has to survive the header's
+           own toggle — wiring.mjs guards both the header's click and its
+           Enter/Space keydown on closest('button'), the same rule the Conditions
+           card's header uses. Not a 44px mobile target: this is the dense
+           desktop rail, the documented exception .td-when-fix-btn (hero pill,
+           summary row) already carries. -->
+      <button type="button" class="td-when-fix-btn" id="td-when-badge-fix" hidden
+        data-i18n="designer.insp.pastFixBtn" data-i18n-title="designer.insp.pastFixTitle"
+        title="Set start to now">Fix</button>
       <span class="badge" data-badge="when">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
@@ -736,59 +777,43 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
-    <!-- Weather detail rows (user request): current temp + min/max over
-         the trip range, max wind over the range, and rain probability.
-         Multi-day trips show range values (see tdEnvWindowAggregate). -->
+    <!-- Weather detail rows (v2 — user request): banner + stat tiles merged
+         into ONE compact hero row. Wind and rain are inline metrics on the
+         right side instead of a separate 3-column tile grid below. -->
     <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid" hidden>
-      <!-- Condition banner (user request: show the data the weather
-           service actually provides, color-graded) -->
-      <div class="td-env-wx-banner" id="td-env-wx-banner">
+      <div class="td-env-wx-banner td-env-wx-hero" id="td-env-wx-banner">
         <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgThermometer || ''}</span>
         <span class="td-env-wx-main">
           <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
           <span class="td-env-wx-feel" data-bind="env-feel"></span>
         </span>
         <span class="td-env-wx-side">
-          <!-- Multi-day window aggregate (user requirement): for trips
-               spanning 2+ days the banner cond line switches to
-               "Variable conditions across the window" and the big temp
-               (env-temp-now) becomes the lo–hi range across the window
-               (e.g. "4–18°C") — coldest low to warmest high. The old
-               #td-env-wx-range line was removed per user request. -->
-          <!-- Hover-revealed low/high for the scope on screen (user request:
-               hovering the banner states the min and the max to the LEFT of
-               the condition text). The renderer leaves this one hidden
-               whenever there is no pair to state, so the reveal can only ever
-               surface a value that really exists — never a fabricated range. -->
           <span class="td-env-wx-hilo" data-bind="env-temp-range" hidden></span>
           <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
+          <!-- v2 inline metrics (was .td-env-wx-tiles grid below banner) -->
+          <span class="td-env-wx-metrics">
+            <span class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgWind || ''}️</span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
+                <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind">—</span>
+              </span>
+            </span>
+            <span class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudRain || ''}️</span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
+                <span class="td-env-wx-tile-val" data-bind="env-rain">—</span>
+              </span>
+            </span>
+          </span>
         </span>
-      </div>
-      <!-- Color-graded stat tiles (user requirement: keep the tile grid but
-           show ONLY wind / rain — the compact 2-metric row;
-           min/max, UV, clouds and humidity tiles are removed). -->
-      <div class="td-env-wx-tiles">
-        <div class="td-env-wx-tile">
-          <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgWind || ''}️</span>
-          <span class="td-env-wx-tile-body">
-            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
-            <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind">—</span>
-          </span>
-        </div>
-        <div class="td-env-wx-tile">
-          <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudRain || ''}️</span>
-          <span class="td-env-wx-tile-body">
-            <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
-            <span class="td-env-wx-tile-val" data-bind="env-rain">—</span>
-          </span>
-        </div>
       </div>
     </div>
 
-    <!-- Recommended start / return pills (user request): the depart +
-         arrive values mirror the 🛡️ Recommended WHEN chips — the safest
-         start and the safest return (start + recommended duration). Moved
-         BELOW the weather tiles (user request). -->
+    <!-- v2: actions + nowcast merged into one compact block. The nowcast
+         sits directly below the pills with minimal gap instead of a separate
+         bordered row. -->
     <div class="td-env-actions" id="td-env-actions" hidden>
       <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
         <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
@@ -806,10 +831,9 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </button>
     </div>
 
-    <!-- Nowcast row — next 60–120 min weather changes at a glance.
-         Shows precipitation, temperature spikes, or wind alerts when
-         the hourly forecast indicates a change coming soon. -->
-    <div class="td-nowcast" id="td-nowcast" hidden>
+    <!-- Nowcast (v2): compact inline row directly below the action pills,
+         sharing the same block instead of a separate bordered section. -->
+    <div class="td-nowcast td-nowcast--inline" id="td-nowcast" hidden>
       <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">${(window.UL_ICONS || {}).svgCloudSun || ''}️</div>
       <div class="td-nowcast-copy">
         <span class="td-nowcast-msg" data-bind="nowcast-msg">No significant changes expected in the next hour</span>
