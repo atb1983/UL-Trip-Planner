@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "0e7b45de52589d71",
+      "dest": "bf3b801865f81362",
       "inputs": {
         "Utils/Cache.mjs": "6201970c4d365015",
         "fixtures/advice-content.json5": "231cf9caa97caa5f",
@@ -216,7 +216,7 @@
         "src/utils/GearDataImporter.html": "8a3d08d9d3e9ba8b",
         "src/utils/GlobalCore.html": "e3571a5a90a16c7d",
         "src/utils/GlobalJournal.html": "03abfc58e3d1cab8",
-        "src/utils/GlobalPdf.html": "92f40d311280a07c",
+        "src/utils/GlobalPdf.html": "e8de972431309810",
         "src/utils/GlobalPreferences.html": "f1c1278eda1d80f4",
         "src/utils/GlobalRoster.html": "9ba47a094bccef33",
         "src/utils/Logger.mjs": "d0b4044c749c990e",
@@ -227,7 +227,7 @@
         "src/utils/offline-support-gate.mjs": "0debc123f430b71c",
         "src/utils/ver.html": "e815b666f33a26d4",
         "src/views/ActiveTripView.html": "5fb2671d25384c8e",
-        "src/views/ActiveTripView.mjs": "d9ca1c7d5791fa09",
+        "src/views/ActiveTripView.mjs": "542e0de55dc2f243",
         "src/views/DashboardCustomizeMenu.mjs": "f851aa38f95465dc",
         "src/views/DashboardView.html": "1fa42edc4ef46277",
         "src/views/DashboardView.mjs": "7de34dc070365e0c",

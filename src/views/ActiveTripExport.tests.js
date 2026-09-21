@@ -169,5 +169,88 @@ group('atBuildExportReport: pitch only when the guide was shown', (t) => {
   t.assert(reportB && reportB.pitch && reportB.pitch.score === 90, 'live export includes pitch once the guide is shown');
 });
 
+// ── The Export PDF subject (user report: "active trip -> export PDF it is
+// showing data and a trip from older trips! instead of the active trip") ────
+// globalDownloadTripSummary (src/utils/GlobalPdf.html) composes the report
+// (`atBuildExportReport` — always the LIVE draft) with the journal widget's
+// pack pages, and it used to resolve those pages from
+// `atReadLatestArchivedTrip()` UNCONDITIONALLY: the first page described the
+// active trip and every page after it described the last FINISHED one. The
+// rule under test is ONE subject for the whole document — the trip the
+// caller is exporting — with the archived entry reached only when there is
+// no live trip at all (the history gallery's own export).
+function loadGlobalPdfInto(sandbox) {
+  const html = fs.readFileSync(path.join(REPO_ROOT, 'src', 'utils', 'GlobalPdf.html'), 'utf8');
+  const body = html.replace(/^\s*<script>\s*/i, '').replace(/<\/script>\s*$/i, '');
+  vm.runInContext(body, sandbox);
+}
+
+/** Drive the real export handler and report the trip it handed to the pages. */
+function runExportSubject(seed, opts) {
+  const o = opts || {};
+  const win = { __lsStore: {} };
+  const sb = buildSandbox(win);
+  Object.keys(seed).forEach((k) => sb.window.localStorage.setItem(k, seed[k]));
+  // `lastApiResult` / `globalPreferenceManager` are bare globals in that file.
+  sb.lastApiResult = null;
+  sb.globalPreferenceManager = undefined;
+  sb.window.globalShowToast = function () {};
+  sb.window.JournalService = { readJournalState: function () { return null; } };
+  const seen = { pack: null, report: null };
+  if (o.noPackBridge !== true) {
+    sb.window._jfExportTripPackPdf = function (state, trip) { seen.pack = trip; return true; };
+  }
+  sb.window.PrintExport = { openTripReport: function (r) { seen.report = r; return true; }, openTripPackPdf: function () { return true; } };
+  loadGlobalPdfInto(sb);
+  // The Active Trip call site is `globalDownloadTripSummary(ev, atReadTripDraft())`,
+  // so the plan-data argument is the trip being exported.
+  sb.window.globalDownloadTripSummary(null, o.planData || null);
+  return seen;
+}
+
+group('globalDownloadTripSummary: the whole PDF describes ONE trip — the one being exported', (t) => {
+  const LIVE = JSON.stringify({
+    tripName: 'Live Ridge Walk', origin: 'Live Creek', activity: 'hike',
+    startDate: '2026-10-01T07:30', durationDays: 1, distance: 12.4, ascent: 640,
+  });
+  const OLD = JSON.stringify([{
+    id: 'log-old-1', title: 'Old Glacier Trek', name: 'Old Glacier Trek',
+    origin: 'Old Lake', activity: 'cycle', durationDays: 3, distance: 209.32,
+    days: { D0: { notes: 'old day one' } },
+  }]);
+
+  // (a) A live trip plus an unrelated archived one → the pages are the LIVE trip.
+  const live = runExportSubject({ td_shell_designer_draft: LIVE, trip_dialed_pastLogs_cache: OLD },
+    { planData: JSON.parse(LIVE) });
+  t.assert(live.pack && live.pack.origin === 'Live Creek',
+    'a live trip exports the LIVE trip\u2019s pages (origin ' + (live.pack && live.pack.origin) + ')');
+  t.assert(live.pack && Number(live.pack.distance) === 12.4,
+    'the pages carry the live trip\u2019s numbers, never the archived trip\u2019s (distance ' + (live.pack && live.pack.distance) + ')');
+  t.assert(!live.pack || String(live.pack.title || live.pack.name || '').indexOf('Old') === -1,
+    'the archived trip\u2019s name never titles a live export');
+
+  // (b) No live trip (history gallery) → the archived entry is still reachable,
+  //     so the history export keeps working.
+  const archived = runExportSubject({ trip_dialed_pastLogs_cache: OLD },
+    { planData: JSON.parse(OLD)[0] });
+  t.assert(archived.pack && archived.pack.origin === 'Old Lake',
+    'with no live trip the archived entry is the subject (history export unchanged)');
+
+  // (c) The journal pack bridge is absent (the journal widget never loaded) →
+  //     the export must still reach the plain report instead of dying on the
+  //     undeclared-`opened` ReferenceError that used to sit on that path.
+  let threw = null;
+  let fallback = null;
+  try { fallback = runExportSubject({ td_shell_designer_draft: LIVE }, { noPackBridge: true, planData: JSON.parse(LIVE) }); } catch (e) { threw = e; }
+  t.assert(threw === null, 'no pack bridge \u2192 the handler does not throw (' + (threw && threw.message) + ')');
+  t.assert(!!(fallback && fallback.report && fallback.report.origin === 'Live Creek'),
+    'no pack bridge \u2192 the plain report is still opened for the same trip');
+
+  // (d) No trip anywhere → the guidance toast path answers and nothing throws.
+  let threwEmpty = null;
+  try { runExportSubject({}); } catch (e) { threwEmpty = e; }
+  t.assert(threwEmpty === null, 'no trip at all \u2192 the handler returns instead of throwing (' + (threwEmpty && threwEmpty.message) + ')');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);

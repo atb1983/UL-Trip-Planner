@@ -221,6 +221,20 @@ The `es` parameter is unreachable on every path. Its one call site is `_jfTT('Yo
 | `generateSocialShareHtml` (RPC, live) | trip summary | share card fragment | works |
 | `exportJournalOnlyPdf` / `exportMissionPdf` (RPC) | — | `{url:null, skipped:true}` (`server/rpc/journal.js:72`) | **dead surface** (J10) |
 
+### J8-fixed — ONE export, ONE subject (2026-09-21)
+
+**The bug.** `globalDownloadTripSummary` (`src/utils/GlobalPdf.html`) composed two halves that could describe two different trips. The first page came from `atBuildExportReport()` — always the LIVE draft — while the journal/gear/pitch pages were handed `atReadLatestArchivedTrip()`, the **newest ARCHIVED** entry, unconditionally. So exporting the active trip printed the active trip's report over the last *finished* trip's journey. User report: *"active trip -> export PDF it is showing data and a trip from older trips! instead of the active trip."*
+
+**The rule now.** The subject of the document is the trip the caller is exporting, resolved in this order:
+
+1. the **report** (`atBuildExportReport`) when it carries trip identity (an origin / tripName / title) — that is the Active Trip's own trip;
+2. `atResolveTripSummaryDraft()` — the live draft while a trip is in flight, the newest archived entry once the draft key has been cleared at finish;
+3. `atReadLatestArchivedTrip()` — only for a caller with no trip of its own (the history gallery), so that path is unchanged.
+
+**The same subject rule was leaking in four more places**, all of which asked the archive FIRST while a live trip was on screen — `atOpenWrapSummaryDetails` (the wrap-up "View Summary" / PDF Report drawer), the summary step's journal slot, the GPX export's file name and the Social Card's file name. All four now go through `atResolveTripSummaryDraft()`. Pinned in `src/views/ActiveTripView.tests.js` (details + GPX + card) and `src/views/ActiveTripExport.tests.js` (the PDF seam); reproduced end to end by `.freebuff/at-export-subject.cjs`, which drives the real built app with a live draft *and* an unrelated archived trip and reads what each export seam was handed (14/14 with the fix, 7/14 with it reverted).
+
+**Also fixed on the way:** `opened` was an **implicit global** in `globalDownloadTripSummary` (only created by the assignment inside the `_jfExportTripPackPdf` branch), so with that bridge absent the next `if (!opened && …)` threw `ReferenceError: opened is not defined` and Export PDF died silently instead of falling through to the plain report. It is now declared (`let opened = false;`).
+
 ### J9 — the two text exports disagree
 
 Both write only the **active day** and title the file with the raw day key (`':: ' + activeDayKey` → ":: D0"), so a five-day trip exported as text silently contains one day and a zero-based key the user has never seen. They also disagree on content: the widget's includes a Hazards block, the full panel's does not. Since the full panel is the surface that also owns the PDF export, the two text paths should collapse into one shared serializer — the PDF payload already proves the data is available for all days.
