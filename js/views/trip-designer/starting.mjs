@@ -333,6 +333,19 @@ globalThis.tdHeroStartParts = function tdHeroStartParts(iso) {
     if (isNaN(d.getTime())) return null;
     var h = d.getHours();
     var mins = String(d.getMinutes()).padStart(2, '0');
-    return { day: 'Departing', time: String(h).padStart(2, '0') + ':' + mins };
+    var time = String(h).padStart(2, '0') + ':' + mins;
+    var rel = tdRelativeStart(iso);
+    var day = 'Departing';
+    if (rel) {
+      if (rel === 'starts today') day = 'Departing';
+      else if (rel === 'starts tomorrow') day = 'Tomorrow';
+      else if (rel.indexOf('starts in ') === 0) {
+        var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        day = days[d.getDay()];
+      } else if (rel.indexOf('starts on ') === 0) {
+        day = rel.slice('starts on '.length);
+      }
+    }
+    return { day: day, time: time };
   } catch (_) { return null; }
 };

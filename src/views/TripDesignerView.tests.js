@@ -1101,11 +1101,12 @@ async function runTests() {
     sb0.sandbox.tdRefreshHeroStart(sb0.canvas, {});
     t.assert(badgeEmpty && badgeEmpty.hidden === true, 'badge hidden when no start is set');
 
-    // With a future start → badge visible: day reads the static DEPARTING
-    // word, time reads a 24-hour clock (future date avoids the flaky
-    // Today/Tomorrow relative branch).
+    // With a future start → badge visible: day reads the day-of-week
+    // label (Tomorrow / Sat / Mon 9/28) and time reads a 24-hour clock.
     const future = new Date(Date.now() + 10 * 86400000);
     future.setHours(14, 7, 0, 0);
+    var futureDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var expectedDay = futureDays[future.getDay()];
     const pad2 = function (n) { return String(n).padStart(2, '0'); };
     const iso = future.getFullYear() + '-' + pad2(future.getMonth() + 1) + '-' + pad2(future.getDate())
       + 'T' + pad2(future.getHours()) + ':' + pad2(future.getMinutes());
@@ -1116,8 +1117,8 @@ async function runTests() {
     const dayEl = sb.canvas.querySelector('#td-hero-start-day');
     const timeEl = sb.canvas.querySelector('#td-hero-start-time');
     t.assert(badge && badge.hidden === false, 'badge visible once a start is set');
-    t.assert(dayEl && dayEl.textContent === 'Departing',
-      'badge day reads the static DEPARTING word (got ' + (dayEl && dayEl.textContent) + ')');
+    t.assert(dayEl && dayEl.textContent === expectedDay,
+      'badge day reads the day name (got ' + (dayEl && dayEl.textContent) + ')');
     t.assert(timeEl && timeEl.textContent === '14:07',
       'badge time is a 24-hour clock (got ' + (timeEl && timeEl.textContent) + ')');
   });
