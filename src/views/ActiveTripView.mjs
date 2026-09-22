@@ -3454,10 +3454,12 @@ function _atBriefingT(key, fallback) {
     // hides the note body, persisted under td_at_brief_notes_visible
     // (missing key = visible).
     var toggleAria = _atBriefingT('widget.notes.toggle', 'Show or hide notes');
+    var openNotesAria = _atBriefingT('widget.notes.openFull', 'Open notes');
     var html = '<div class="at-brief-notes">'
       + '<div class="at-brief-notes-head"><span class="at-brief-notes-ico" aria-hidden="true">\u{1F4DD}</span>'
       + '<span class="at-brief-notes-title">' + escapeHtml(title) + '</span>'
       + '<span class="at-brief-notes-count">' + notes.length + '</span>'
+      + '<button type="button" class="at-brief-notes-open" aria-label="' + escapeHtml(openNotesAria) + '" title="' + escapeHtml(openNotesAria) + '">📝</button>'
       + '<button type="button" class="at-brief-notes-toggle" aria-expanded="true" aria-label="' + escapeHtml(toggleAria) + '" title="' + escapeHtml(toggleAria) + '">▾</button>'
       + '</div>'
       + '<div class="at-brief-notes-body">';
@@ -3617,6 +3619,16 @@ function _atBriefingT(key, fallback) {
             }
           } catch (_) { /* storage unavailable — state still applies in-memory */ }
           apply(expanded);
+        });
+      }
+      var openBtn = sec && typeof sec.querySelector === 'function' ? sec.querySelector('.at-brief-notes-open') : null;
+      if (openBtn && !openBtn._tdWired && typeof openBtn.addEventListener === 'function') {
+        openBtn._tdWired = true;
+        openBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (typeof window.globalOpenWidgetFullPanel === 'function') {
+            window.globalOpenWidgetFullPanel('Notes');
+          }
         });
       }
     } catch (_) { /* best-effort */ }

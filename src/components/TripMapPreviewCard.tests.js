@@ -377,8 +377,8 @@ tester.group('refresh — loaded-route mode (SVG fallback, no Leaflet)', (t) => 
   t.assert(bySel['#td-canvas-map-route-start'].getAttribute('cx') !== null
     && bySel['#td-canvas-map-route-end'].getAttribute('cx') !== null,
     'start/end dots positioned');
-  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '0 stops · 1.0 km',
-    'coords read stops · km');
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '2 waypoints · 1.0 km',
+    'coords read waypoints · km');
   t.assert(mapCont.getAttribute('data-tappable') === 'true',
     'map surface marked tappable with a coordinate route');
   t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display === 'none',
@@ -508,8 +508,8 @@ tester.group('refresh — the trip\u2019s own points draw a chain (no saved rout
     'chain drawn through the SVG fallback layer (no tiles)');
   t.assert(/^M[\s\S]*L/.test(bySel['#td-canvas-map-route-line'].getAttribute('d') || ''),
     'polyline built from the trip points');
-  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '1 stops \u00B7 82.4 km',
-    'stops = points - 2 and the km total comes from the shared haversine');
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '3 waypoints · 82.4 km',
+    'waypoints = total points and the km total comes from the shared haversine');
   t.assert(bySel['[data-bind="canvas-map-hint"]'].textContent === 'Straight line between your trip\u2019s points',
     'hint says it is a straight line, not a routed track');
   t.assert(bySel['#td-canvas-map-empty'].hidden === true, 'empty state hidden');
@@ -544,7 +544,7 @@ tester.group('refresh — the trip\u2019s own points draw a chain (no saved rout
   });
   t.assert(routeCalls.length === 0,
     'an applied route short-circuits the trip chain (resolver not consulted)');
-  t.assert(b3['[data-bind="canvas-map-coords"]'].textContent === '0 stops \u00B7 12.5 km',
+  t.assert(b3['[data-bind="canvas-map-coords"]'].textContent === '2 waypoints \u00B7 12.5 km',
     'saved-route distance still comes from the route itself');
 });
 
