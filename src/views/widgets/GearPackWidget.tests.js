@@ -96,6 +96,14 @@ function groupHtml(html, cat) {
   return html.slice(start, next === -1 ? html.length : next);
 }
 
+/** The row's own OPENING TAG for one item — the tick lives on that tag
+ *  (`<div class="gp-item gp-checked" data-gp-item="…">`), so a slice between
+ *  two items would misread the row order (a newly added row is inserted at the
+ *  TOP of its category). Returns '' when the item is not on the list. */
+function rowHtml(html, name) {
+  return (html.match(new RegExp('<div class="gp-item[^"]*"[^>]*data-gp-item="' + name + '"')) || [''])[0];
+}
+
 /** Slot mock: captures innerHTML + the single card click handler. The real
  *  widget queries `.at-card` for wiring and fires one delegated handler. */
 function buildMockSlot(closestSel) {
@@ -1561,6 +1569,62 @@ async function runTests() {
       'manual mode: no REQUIRED recommendation badges either');
     t.assert(slotManual._innerHTML.indexOf('Puffy Jacket') !== -1 && slotManual._innerHTML.indexOf('Rain Shell') !== -1,
       'manual mode: the gear the user added renders (the list is the user\u2019s own)');
+
+    // PRESENCE puts a row on that list, never its tick (user report: "gear
+    // checklist should be able to show added items but unpacked. right now we
+    // are removing elements when I unpack them"). An item the user ADDED and
+    // has not packed — the state the quick add writes — must be visible AND
+    // tickable; unticking one must not delete it. Measured on the served modal
+    // by .freebuff/gp-checklist-unpack.cjs (24/24; 13/24 with the packed-only
+    // filter restored).
+    const sbUnpacked = buildSandbox({
+      gear: gear,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false, 'Rain Shell': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbUnpacked.sandbox);
+    const slotUnpacked = buildMockSlot();
+    sbUnpacked.sandbox.window.mountGearPackWidget(slotUnpacked);
+    const unpackedPuffy = rowHtml(slotUnpacked._innerHTML, 'Puffy Jacket');
+    const unpackedRain = rowHtml(slotUnpacked._innerHTML, 'Rain Shell');
+    t.assert(!!unpackedPuffy, 'manual mode: an ADDED-but-unpacked item renders (presence, not packed state)');
+    t.assert(unpackedPuffy.indexOf('gp-checked') === -1,
+      'manual mode: that row renders UNTICKED (and stays tickable)');
+    t.assert(!!unpackedRain && unpackedRain.indexOf('gp-checked') !== -1,
+      'manual mode: its packed sibling keeps its tick');
+
+    // Nothing packed at all is still not an EMPTY pack: the added rows stay.
+    const sbAllUnpacked = buildSandbox({
+      gear: gear,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false, 'Rain Shell': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbAllUnpacked.sandbox);
+    const slotAllUnpacked = buildMockSlot();
+    sbAllUnpacked.sandbox.window.mountGearPackWidget(slotAllUnpacked);
+    t.assert(slotAllUnpacked._innerHTML.indexOf('data-gp-item="Puffy Jacket"') !== -1
+      && slotAllUnpacked._innerHTML.indexOf('data-gp-item="Rain Shell"') !== -1,
+      'manual mode: unpacking EVERYTHING leaves the added rows on the list');
+    t.assert(slotAllUnpacked._innerHTML.indexOf('Your pack is empty') === -1,
+      'manual mode: an unpacked (but non-empty) checklist is not the empty state');
+
+    // Contrast: an item that is only in the CLOSET (never added) is not listed.
+    const sbClosetOnly = buildSandbox({
+      gear: gear.concat([{ name: 'Ski Poles', category: 'Other', weight: 400 }]),
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbClosetOnly.sandbox);
+    const slotClosetOnly = buildMockSlot();
+    sbClosetOnly.sandbox.window.mountGearPackWidget(slotClosetOnly);
+    t.assert(slotClosetOnly._innerHTML.indexOf('Ski Poles') === -1,
+      'manual mode: ownership alone still does not list a row (only ADDING does)');
 
     // Same closet, default strategy (recommended) → the rows DO appear
     // (contrast — recommended keeps the suggestions).

@@ -132,6 +132,28 @@ async function runTests() {
     t.assert(api._packedKeyHas(set, '') === false && api._packedKeyHas(null, 'Tent') === false,
       'empty name / missing index are false, never a throw');
 
+    // PRESENCE is the other question, and it is answered by the other helper:
+    // a checklist ENTRY exists whether or not it is ticked, which is what puts
+    // a row on the manual pack list (user report: "show added items but
+    // unpacked — right now we are removing elements when I unpack them").
+    const present = api._checklistPresentSet({ 'Puffy Jacket 🧥': false, Tent: true, 'Fuel Canister': false });
+    t.assert(api._packedKeyHas(present, 'Puffy Jacket') === true,
+      'an UNTICKED entry is present (the manual list keeps it)');
+    t.assert(api._packedKeyHas(present, 'Fuel Canister') === true,
+      'a second unticked entry is present too (same rule for every writer)');
+    t.assert(api._packedKeyHas(present, 'Tent') === true, 'a ticked entry is present');
+    t.assert(api._packedKeyHas(present, 'Ski Poles') === false,
+      'an item that was never added is NOT present (ownership is not presence)');
+    t.assert(api._packedKeyHas(present, '') === false && api._packedKeyHas(null, 'Tent') === false
+      && Object.keys(api._checklistPresentSet(null)).length === 0,
+      'empty name / missing map are false, never a throw');
+    // …and the two can never be confused: the packed set excludes what the
+    // presence set includes, which is exactly the difference between
+    // "in the bag" and "on the list".
+    t.assert(api._packedKeyHas(set, 'Fuel Canister') === false
+      && api._packedKeyHas(present, 'Fuel Canister') === true,
+      'packed-state and presence answer different questions about one entry');
+
     // The weight surfaces read packed state through GearLogicCore, so its key
     // rule must be the SAME rule — otherwise one surface counts an item the
     // other misses. (GearLogicCore is a service; core resolves it through the

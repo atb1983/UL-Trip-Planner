@@ -27,7 +27,7 @@
  * core/render sources so the same names resolve (MapWidget pattern).
  */
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _packedKeyHas, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
@@ -2488,19 +2488,25 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // EMPTY and gear is added by hand — the quick-add search, a category's
     // ✚ (or the card's Add to Pack action). Nothing is seeded from the
     // closet or from lastApiResult, so the list holds exactly what the user
-    // put in it; ghost-packed rows pass this filter because they ARE packed
-    // by definition. Unticking therefore takes a row out of the pack list,
-    // which is what "my own list" means here — re-add it from the search.
+    // put in it.
+    //
+    // PRESENCE puts a row on that list, never its tick: an added item the user
+    // has not packed yet — the quick add writes exactly that — must be VISIBLE
+    // and tickable, and unticking one must not delete it (user report: "gear
+    // checklist should be able to show added items but unpacked; right now we
+    // are removing elements when I unpack them"). The row renders unticked
+    // from the very same map, so the list and the checkboxes can't disagree.
     // Applies however manual was reached: an explicit Manual pick and the
     // forced manual when weather (or the API key) is unavailable are the
     // same mode, and must not disagree.
     if (currentStrategy === 'manual') {
+      var _manualPresent = _checklistPresentSet(packed);
       var _manualItems = [];
       for (var _mli = 0; _mli < allItems.length; _mli++) {
         var _mlIt = allItems[_mli];
         if (!_mlIt) continue;
         var _mlName = _mlIt._name || _mlIt.name || _mlIt.item || '';
-        if (!_mlName || packed[_mlName] !== true) continue;
+        if (!_mlName || !_packedKeyHas(_manualPresent, _mlName)) continue;
         _manualItems.push(_mlIt);
       }
       allItems = _manualItems;
@@ -2891,22 +2897,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       }
     } catch (_) {}
     _updateMobileBar(progress.packed, progress.total, carryWt, slotEl);
-
-    // PR-TF.10: end-of-day camp setup checklist — additive card appended
-    // below the pack card. Self-contained (js/camp-checklist.mjs): owns its
-    // own persistence, toggles, progress + handlers; re-renders on mount
-    // without touching the pack render above. Absent module = no-op.
-    try {
-      if (typeof window.CampChecklist === 'object' &&
-          typeof window.CampChecklist.render === 'function') {
-        var _campTitle = 'End-of-day camp setup';
-        if (typeof window.globalT === 'function') {
-          var _campT = window.globalT('widget.gearpack.camp.title');
-          if (_campT && _campT !== 'widget.gearpack.camp.title') _campTitle = _campT;
-        }
-        window.CampChecklist.render(slotEl, { title: '🏕️ ' + _campTitle });
-      }
-    } catch (_) { /* additive; never break the pack */ }
 
     // ── Wire event handlers ────────────────────────────────────────────
     var card = slotEl.querySelector('.at-card');

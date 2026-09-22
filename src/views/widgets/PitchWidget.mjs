@@ -72,7 +72,44 @@
     + '.pw-btn-full{flex:1.4}'
     + '.pw-btn:hover{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.5)}'
     + '.pw-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '@media (prefers-reduced-motion:reduce){.pw-ring-fg,.pw-day,.pw-btn,.pw-open-btn,.pw-mini-box{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.pw-ring-fg,.pw-day,.pw-btn,.pw-open-btn,.pw-mini-box{transition:none!important}}'
+    // ── Day scrubber (tabstrip) ────────────────────────────────────
+    + '.wt-mn-tabs{display:flex;gap:4px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:4px}'
+    + '.wt-mn-tab{margin:0;flex:1;padding:6px 4px;min-height:36px;justify-content:center;text-align:center;border-radius:6px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:1px}'
+    + '.wt-mn-tab:hover{background:rgba(255,255,255,0.05)}'
+    + '.wt-mn-tab.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
+    + '.wt-mn-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.day-dot{width:6px;height:6px;border-radius:50%;flex:none;transition:background 0.15s}'
+    + '.wt-mn-tab.active .day-dot{background:var(--accent,#06b6d4)}'
+    + '@media (prefers-reduced-motion:reduce){.wt-mn-tab,.day-dot{transition:none!important}}'
+    // ── Camp checklist modal ────────────────────────────────────────
+    + '.cc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}'
+    + '.cc-modal{background:rgba(15,23,42,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:16px;width:100%;max-width:420px;max-height:90vh;display:flex;flex-direction:column;backdrop-filter:blur(12px)}'
+    + '.cc-modal-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between}'
+    + '.cc-modal-title{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
+    + '.cc-modal-close{background:none;border:none;color:var(--text-secondary,#94a3b8);font-size:18px;cursor:pointer;padding:4px;line-height:1}'
+    + '.cc-modal-close:hover{color:var(--text-primary,#f8fafc)}'
+    + '.cc-days{display:flex;gap:4px;padding:8px 12px;background:rgba(255,255,255,0.02);border-bottom:1px solid rgba(255,255,255,0.06)}'
+    + '.cc-day{margin:0;flex:1;padding:6px 4px;min-height:32px;justify-content:center;text-align:center;border-radius:6px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:1px}'
+    + '.cc-day:hover{background:rgba(255,255,255,0.05)}'
+    + '.cc-day.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
+    + '.cc-day-name{font-size:9px;font-weight:800}'
+    + '.cc-day.active .cc-day-name{color:var(--accent,#06b6d4)}'
+    + '.cc-day-pct{font-size:8px;font-family:var(--font-mono,monospace);font-weight:700}'
+    + '.cc-list{flex:1 1 auto;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:3px}'
+    + '.cc-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;color:var(--text-primary,#f8fafc);transition:background 0.15s}'
+    + '.cc-row:hover{background:rgba(255,255,255,0.04)}'
+    + '.cc-row.is-done{opacity:0.7}'
+    + '.cc-ico{flex:none;font-size:14px;opacity:0.9}'
+    + '.cc-label{flex:1;min-width:0;font-size:12px;font-weight:600}'
+    + '.cc-row.is-done .cc-label{color:var(--text-tertiary,#64748b);text-decoration:line-through}'
+    + '.cc-check{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(148,163,184,0.5);display:grid;place-items:center;font-size:11px;color:transparent;transition:all 0.15s ease}'
+    + '.cc-row.is-done .cc-check{background:var(--success,#10b981);border-color:var(--success,#10b981);color:#04150d}'
+    + '.cc-foot{padding:10px 12px;border-top:1px solid rgba(255,255,255,0.06);display:flex;gap:8px}'
+    + '.cc-reset{margin:0;flex:1;padding:7px;border-radius:7px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s}'
+    + '.cc-reset:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08)}'
+    + '.cc-all-done{font-size:10px;font-weight:800;color:var(--success,#10b981);text-align:center;padding:6px}'
+    + '@media (prefers-reduced-motion:reduce){.cc-row,.cc-check,.cc-day,.cc-modal{transition:none!important}}';
 
   // ─── Wind direction helpers ─────────────────────────────────────
   var WIND_DIR_NAMES = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
@@ -83,6 +120,202 @@
     var index = Math.round(deg / 22.5) % 16;
     return WIND_DIR_NAMES[index];
   }
+
+  // ── Camp checklist (modal) ──────────────────────────────────────
+  var CC_KEY = 'td_pitch_camp_checklist';
+  var CC_ITEMS = [
+    { key: 'pitch', ico: '⛺', label: 'Pitch tent' },
+    { key: 'sleep', ico: '🛌', label: 'Set up sleeping system' },
+    { key: 'water', ico: '💧', label: 'Filter & store water' },
+    { key: 'cook', ico: '🍳', label: 'Cook dinner' },
+    { key: 'food', ico: '🐻', label: 'Hang / store food' },
+    { key: 'wash', ico: '🧼', label: 'Wash up away from water' },
+    { key: 'gear', ico: '🎒', label: 'Stage gear for morning' },
+    { key: 'layers', ico: '🧥', label: 'Lay out warm layers' }
+  ];
+
+  function _ccReadState() {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return {};
+      var raw = window.localStorage.getItem(CC_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    } catch (_) {}
+    return {};
+  }
+
+  function _ccWriteState(state) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(CC_KEY, JSON.stringify(state || {}));
+      }
+    } catch (_) {}
+  }
+
+  function _ccProgress(state, dayCount) {
+    var done = 0;
+    var total = CC_ITEMS.length * Math.max(1, dayCount);
+    for (var d = 0; d < dayCount; d++) {
+      var dayState = state[d] || {};
+      for (var i = 0; i < CC_ITEMS.length; i++) {
+        if (dayState[CC_ITEMS[i].key]) done++;
+      }
+    }
+    return { done: done, total: total, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
+  }
+
+  function _renderCampChecklistModal(dayCount) {
+    var state = _ccReadState();
+    var days = [];
+    for (var d = 0; d < dayCount; d++) days.push(d);
+
+    var daysHtml = '';
+    for (var di = 0; di < days.length; di++) {
+      var dIdx = days[di];
+      var dayState = state[dIdx] || {};
+      var dayDone = 0;
+      for (var ddi = 0; ddi < CC_ITEMS.length; ddi++) {
+        if (dayState[CC_ITEMS[ddi].key]) dayDone++;
+      }
+      var dayPct = CC_ITEMS.length > 0 ? Math.round((dayDone / CC_ITEMS.length) * 100) : 0;
+      daysHtml += '<button type="button" class="cc-day' + (dIdx === 0 ? ' active' : '') + '" data-cc-day="' + dIdx + '" aria-pressed="' + (dIdx === 0 ? 'true' : 'false') + '">' +
+        '<span class="cc-day-name">' + _t('widget.pitch.day', 'Day {n}', { n: dIdx + 1 }) + '</span>' +
+        '<span class="cc-day-pct">' + dayPct + '%</span>' +
+      '</button>';
+    }
+
+    var itemsHtml = '';
+    for (var ii = 0; ii < CC_ITEMS.length; ii++) {
+      var item = CC_ITEMS[ii];
+      var dayState0 = state[0] || {};
+      var checked = !!dayState0[item.key];
+      itemsHtml += '<div class="cc-row' + (checked ? ' is-done' : '') + '" data-cc-key="' + item.key + '" role="checkbox" aria-checked="' + (checked ? 'true' : 'false') + '" tabindex="0">' +
+        '<span class="cc-ico" aria-hidden="true">' + item.ico + '</span>' +
+        '<span class="cc-label">' + _esc(item.label) + '</span>' +
+        '<span class="cc-check" aria-hidden="true">✓</span>' +
+      '</div>';
+    }
+
+    return '<div class="cc-modal-backdrop" id="cc-modal-backdrop">' +
+      '<div class="cc-modal" role="dialog" aria-label="' + _esc(_t('widget.pitch.campChecklist', 'Camp Setup Checklist')) + '">' +
+        '<div class="cc-modal-head">' +
+          '<span class="cc-modal-title">🏕️ ' + _esc(_t('widget.pitch.campChecklist', 'Camp Setup Checklist')) + '</span>' +
+          '<button type="button" class="cc-modal-close" id="cc-modal-close" aria-label="' + _esc(_t('common.close', 'Close')) + '">✕</button>' +
+        '</div>' +
+        '<div class="cc-days" role="tablist" aria-label="' + _esc(_t('widget.pitch.days', 'Days')) + '">' + daysHtml + '</div>' +
+        '<div class="cc-list" id="cc-list">' + itemsHtml + '</div>' +
+        '<div class="cc-foot">' +
+          '<button type="button" class="cc-reset" id="cc-reset">↺ ' + _esc(_t('widget.pitch.resetDay', 'Reset day')) + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function _openCampChecklist() {
+    try {
+      if (typeof window === 'undefined') return;
+      var draft = (typeof window.atReadTripDraft === 'function') ? window.atReadTripDraft() : null;
+      var dayCount = 1;
+      if (draft) {
+        if (typeof draft.durationDays === 'number' && draft.durationDays > 1) dayCount = Math.max(1, Math.round(draft.durationDays));
+        else if (typeof draft.nights === 'number' && draft.nights > 0) dayCount = Math.max(1, draft.nights);
+        else if (draft.tripType === 'overnight') dayCount = 2;
+      }
+      var modalHtml = _renderCampChecklistModal(dayCount);
+      var container = document.createElement('div');
+      container.id = 'cc-modal-container';
+      container.innerHTML = modalHtml;
+      document.body.appendChild(container);
+
+    var backdrop = container.querySelector('#cc-modal-backdrop');
+    var closeBtn = container.querySelector('#cc-modal-close');
+    var resetBtn = container.querySelector('#cc-reset');
+    var listEl = container.querySelector('#cc-list');
+    var dayBtns = container.querySelectorAll('[data-cc-day]');
+    var activeDay = 0;
+
+    function close() {
+      if (container.parentNode) container.parentNode.removeChild(container);
+    }
+
+    function renderDay(dayIdx) {
+      activeDay = dayIdx;
+      var state = _ccReadState();
+      var dayState = state[dayIdx] || {};
+      var html = '';
+      for (var i = 0; i < CC_ITEMS.length; i++) {
+        var item = CC_ITEMS[i];
+        var checked = !!dayState[item.key];
+        html += '<div class="cc-row' + (checked ? ' is-done' : '') + '" data-cc-key="' + item.key + '" role="checkbox" aria-checked="' + (checked ? 'true' : 'false') + '" tabindex="0">' +
+          '<span class="cc-ico" aria-hidden="true">' + item.ico + '</span>' +
+          '<span class="cc-label">' + _esc(item.label) + '</span>' +
+          '<span class="cc-check" aria-hidden="true">✓</span>' +
+        '</div>';
+      }
+      listEl.innerHTML = html;
+      var rows = listEl.querySelectorAll('.cc-row');
+      for (var r = 0; r < rows.length; r++) {
+        (function (row) {
+          row.addEventListener('click', function () {
+            var key = row.getAttribute('data-cc-key');
+            var st = _ccReadState();
+            var ds = st[activeDay] || {};
+            ds[key] = !ds[key];
+            st[activeDay] = ds;
+            _ccWriteState(st);
+            renderDay(activeDay);
+          });
+          row.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              row.click();
+            }
+          });
+        })(rows[r]);
+      }
+      for (var di2 = 0; di2 < dayBtns.length; di2++) {
+        var btn = dayBtns[di2];
+        var btnDay = parseInt(btn.getAttribute('data-cc-day'), 10) || 0;
+        btn.classList.toggle('active', btnDay === activeDay);
+        btn.setAttribute('aria-pressed', btnDay === activeDay ? 'true' : 'false');
+      }
+    }
+
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (resetBtn) resetBtn.addEventListener('click', function () {
+      var st = _ccReadState();
+      st[activeDay] = {};
+      _ccWriteState(st);
+      renderDay(activeDay);
+    });
+    if (backdrop) backdrop.addEventListener('click', function (ev) {
+      if (ev.target === backdrop) close();
+    });
+
+    for (var di = 0; di < dayBtns.length; di++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var dayIdx = parseInt(btn.getAttribute('data-cc-day'), 10) || 0;
+          renderDay(dayIdx);
+        });
+      })(dayBtns[di]);
+    }
+
+    renderDay(0);
+
+    document.addEventListener('keydown', function escHandler(ev) {
+      if (ev.key === 'Escape') {
+        document.removeEventListener('keydown', escHandler);
+        close();
+      }
+    });
+    } catch (err) {
+      if (typeof console !== 'undefined' && console.error) {
+        console.error('[PitchWidget] _openCampChecklist failed:', err);
+      }
+    }
+  }
+
+  // ─── Score color / grade ────────────────────────────────────────
 
   function _scoreColor(score) {
     if (score >= 80) return '#10b981';
@@ -362,15 +595,26 @@
   }
 
   // ── Day scrubber + mini campsite visual (mockup parity) ─────────
-  // Native buttons with aria-pressed (AGENTS.md §5.2): a single-select
-  // day switcher, not a tabpanel — aria-pressed is the honest semantic.
-  function _renderDayScrubber(days, activeIdx) {
-    var html = '<div class="pw-days" role="group" aria-label="' + _esc(_t('widget.pitch.daysAria', 'Trip days')) + '">';
+  // Tabstrip-style day selector with score-colored dot indicator.
+  function _dayWeekdayLabel(draft, dayIndex) {
+    if (!draft || !draft.startDate) return '';
+    try {
+      var start = new Date(draft.startDate);
+      if (isNaN(start.getTime())) return '';
+      var d = new Date(start.getTime() + dayIndex * 86400000);
+      var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      return days[d.getDay()];
+    } catch (_) { return ''; }
+  }
+
+  function _renderDayScrubber(days, activeIdx, draft) {
+    var html = '<div class="wt-mn-tabs" role="tablist" aria-label="' + _esc(_t('widget.pitch.daysAria', 'Trekking Day')) + '">';
     for (var i = 0; i < days.length; i++) {
       var dd = days[i];
-      html += '<button type="button" class="pw-day' + (i === activeIdx ? ' active' : '') + '" data-pw-day="' + i + '" aria-pressed="' + (i === activeIdx ? 'true' : 'false') + '">' +
-        '<span class="pw-day-name">' + _esc(_t('widget.pitch.day', 'Day {n}', { n: i + 1 })) + '</span>' +
-        '<span class="pw-day-score" style="color:' + _scoreColor(dd.score) + ';">' + dd.score + '</span>' +
+      var wd = _dayWeekdayLabel(draft, i);
+      html += '<button type="button" class="wt-mn-tab' + (i === activeIdx ? ' active' : '') + '" data-wt-day="' + (i + 1) + '" role="tab" aria-selected="' + (i === activeIdx ? 'true' : 'false') + '">' +
+        '<span class="day-dot" style="background:' + _scoreColor(dd.score) + ';" aria-hidden="true"></span>' +
+        ' D' + (i + 1) + (wd ? ' &middot; ' + _esc(wd) : '') +
       '</button>';
     }
     return html + '</div>';
@@ -722,7 +966,7 @@
 
     var days = _fetchPitchDays(data.weather, data.draft);
     var bodyHtml = '' +
-      _renderDayScrubber(days, _pwActiveDay) +
+      _renderDayScrubber(days, _pwActiveDay, data.draft) +
       '<div class="pw-hero">' +
         _renderScoreRing(score, demoReason) +
         '<div class="pw-info">' +
@@ -732,6 +976,7 @@
       '</div>' +
       _renderMiniCampsite(data) +
       '<div class="pw-actions">' +
+        '<button type="button" class="pw-btn" id="pwBtnCampChecklist">🏕️ ' + _esc(_t('widget.pitch.campChecklist', 'Camp Checklist')) + '</button>' +
         '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>' +
       '</div>';
 
@@ -780,12 +1025,12 @@
       }
     }
 
-    var pwDayBtns = slotEl.querySelectorAll('[data-pw-day]');
+    var pwDayBtns = slotEl.querySelectorAll('[data-wt-day]');
     for (var pdi = 0; pdi < pwDayBtns.length; pdi++) {
       (function (btn) {
         btn.addEventListener('click', function (ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _pwActiveDay = parseInt(btn.getAttribute('data-pw-day'), 10) || 0;
+          _pwActiveDay = (parseInt(btn.getAttribute('data-wt-day'), 10) || 1) - 1;
           mountPitchWidget(slotEl, props);
           if (typeof btn.scrollIntoView === 'function') {
             btn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -807,6 +1052,14 @@
       pwFullBtn.addEventListener('click', function (ev) {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
         openFullGuide();
+      });
+    }
+
+    var pwCcBtn = slotEl.querySelector('#pwBtnCampChecklist');
+    if (pwCcBtn) {
+      pwCcBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openCampChecklist();
       });
     }
 
