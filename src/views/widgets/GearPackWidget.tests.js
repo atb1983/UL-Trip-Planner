@@ -1413,9 +1413,29 @@ async function runTests() {
       { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
       { name: 'Rain Shell', category: 'Clothing', weight: 320 },
     ];
-    const sbManual = buildSandbox({
+    // Manual mode is the user's OWN list (user request): it starts EMPTY and
+    // holds exactly what was added, so the pack must be seeded for rows to
+    // render at all — ownership alone no longer puts a row on the list.
+    const sbManualEmpty = buildSandbox({
       gear: gear,
       storage: { 'td_gear_pack_strategy': 'manual' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbManualEmpty.sandbox);
+    const slotManualEmpty = buildMockSlot();
+    sbManualEmpty.sandbox.window.mountGearPackWidget(slotManualEmpty);
+    t.assert(slotManualEmpty._innerHTML.indexOf('Puffy Jacket') === -1
+      && slotManualEmpty._innerHTML.indexOf('Rain Shell') === -1,
+      'manual mode starts EMPTY: owned closet gear does not seed the list (user request)');
+    t.assert(slotManualEmpty._innerHTML.indexOf('widget.gearpack.manualEmpty') === -1
+      || slotManualEmpty._innerHTML.indexOf('gp-empty') !== -1,
+      'manual mode with nothing added states that the pack is empty');
+
+    const sbManual = buildSandbox({
+      gear: gear,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true }),
+      },
     });
     vm.runInContext(stripEsm(mjsSrc), sbManual.sandbox);
     const slotManual = buildMockSlot();
@@ -1427,7 +1447,7 @@ async function runTests() {
     t.assert(slotManual._innerHTML.indexOf('gp-badge-must') === -1 && slotManual._innerHTML.indexOf('REQUIRED') === -1,
       'manual mode: no REQUIRED recommendation badges either');
     t.assert(slotManual._innerHTML.indexOf('Puffy Jacket') !== -1 && slotManual._innerHTML.indexOf('Rain Shell') !== -1,
-      'manual mode: owned closet gear still renders');
+      'manual mode: the gear the user added renders (the list is the user\u2019s own)');
 
     // Same closet, default strategy (recommended) → the rows DO appear
     // (contrast — recommended keeps the suggestions).
@@ -2388,8 +2408,11 @@ async function runTests() {
       return m ? { cls: (m[1] || '').trim(), text: m[2] } : null;
     }
 
-    // Manual mode (no required rows) + sparse closet: nothing packed → every
-    // category badge is RED and reads "0 packed · N left".
+    // Manual mode (no required rows) + sparse closet: nothing added yet →
+    // the category renders its shell (so the + Add chips are reachable) with
+    // the zero-row badge "0 item" — there is no packed/left pair to state.
+    // The old contract listed the whole closet and read RED "0 packed · N
+    // left" for gear the user never added.
     const gear = [
       { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
       { name: 'Rain Shell', category: 'Clothing', weight: 320 },
@@ -2403,14 +2426,18 @@ async function runTests() {
     const slotEmpty = buildMockSlot();
     sbEmpty.sandbox.window.mountGearPackWidget(slotEmpty);
     let g = catGcount(slotEmpty._innerHTML, 'Clothing');
-    t.assert(g && g.cls.indexOf('is-red') !== -1 && g.text === '0 packed \u00b7 2 left',
-      'nothing packed → Clothing badge RED "0 packed · 2 left" (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls === '' && g.text === '0 item',
+      'nothing added → Clothing badge states "0 item", no packed/left pair (got ' + JSON.stringify(g) + ')');
     g = catGcount(slotEmpty._innerHTML, 'Essentials');
-    t.assert(g && g.cls.indexOf('is-red') !== -1 && g.text === '0 packed \u00b7 1 left',
-      'nothing packed → Essentials badge RED too (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls === '' && g.text === '0 item',
+      'nothing added → Essentials badge states "0 item" too (got ' + JSON.stringify(g) + ')');
+    t.assert(slotEmpty._innerHTML.indexOf('gp-empty') !== -1,
+      'nothing added → the empty-pack message states where the rows would be');
 
-    // Pack only the Puffy: Clothing is now PARTIAL → neutral (no required
-    // items, so no red), Essentials stays RED (nothing packed there yet).
+    // Add only the Puffy: the list holds one row and it is packed → GREEN
+    // "1 packed · 0 left". Essentials has no rows in the pack, so its badge
+    // stays the zero-row "0 item" (it never counted the gear the user did
+    // not add).
     const sbPartial = buildSandbox({
       gear: gear,
       storage: {
@@ -2422,11 +2449,11 @@ async function runTests() {
     const slotPartial = buildMockSlot();
     sbPartial.sandbox.window.mountGearPackWidget(slotPartial);
     g = catGcount(slotPartial._innerHTML, 'Clothing');
-    t.assert(g && g.cls === '' && g.text === '1 packed \u00b7 1 left',
-      'partial pack (no required) → Clothing badge neutral "1 packed · 1 left" (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === '1 packed \u00b7 0 left',
+      'the whole listed category packed → GREEN "1 packed · 0 left" (got ' + JSON.stringify(g) + ')');
     g = catGcount(slotPartial._innerHTML, 'Essentials');
-    t.assert(g && g.cls.indexOf('is-red') !== -1 && g.text === '0 packed \u00b7 1 left',
-      'unpacked category stays RED (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls === '' && g.text === '0 item',
+      'a category with nothing in the pack keeps the zero-row badge (got ' + JSON.stringify(g) + ')');
 
     // Pack everything → GREEN.
     const sbFull = buildSandbox({
@@ -4718,7 +4745,8 @@ async function runTests() {
     // collapse into ONE horizontal chip row at the bottom of the category
     // (user: "everything pushed downwards… with duplicates" — no stacked
     // header+row per empty sub, no duplicate add buttons).
-    // MANUAL strategy: recommended/missing rows are suppressed, so every
+    // MANUAL strategy: recommended/missing rows are suppressed AND the list
+    // holds only what the user added (rows are seeded packed), so every
     // Clothing sub EXCEPT the owned one is genuinely empty (the user's exact
     // use case: "so the user in manual mode can add them"). With
     // recommendations on, Bottoms/Socks/… fill with NOT-IN-CLOSET rows and
@@ -4733,6 +4761,9 @@ async function runTests() {
         // range_gt18; hiking activity).
         'td_shell_designer_draft': '{"origin":"Sierra","activity":"hiking","tempHigh":24,"tempLow":11,"durationDays":2,"nights":1}',
         'td_gear_pack_strategy': 'manual',
+        // Manual mode starts empty, so the owned row is IN the pack here —
+        // the subject of this group is where a row buckets once it exists.
+        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -5403,6 +5434,9 @@ async function runTests() {
       storage: {
         'td_gear_pack_strategy': 'manual',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 20, tempLow: 10 }),
+        // Manual mode holds only what the user added — the T-Shirt is in the
+        // pack, which is the row the no-rec-badge assertion talks about.
+        'td_gear_checklist': JSON.stringify({ 'T-Shirt': true }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
@@ -6406,6 +6440,259 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('_computeFootProgressCardArgs') === -1
       && mjsSrc.indexOf('_wireEditModalFootButtons') === -1,
       '...and the foot\u2019s Pack All / Unpack All / Summary / Confirm wiring is gone with it');
+  });
+
+  await tester.group('Gear Pack v2 status card (proposal/gear-pack-v2.html) — AT gear slot only (phase-independent)', (t) => {
+    const FULL_CLOSET = [
+      { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+      { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
+      { name: 'Trail Running Shoes', category: 'Clothing', weight: 600 },
+      { name: 'Merino Wool Hiking Socks', category: 'Clothing', weight: 60 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Sun Cap', category: 'Clothing', weight: 45 },
+    ];
+    const packedAll = {};
+    FULL_CLOSET.forEach(function (g) { packedAll[g.name] = true; });
+    const liveState = JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
+    const preDeployState = JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
+
+    // ── State A: fully packed → ok pill, ✓ Packed badge, Edit Pack ──
+    // plugin_weather off ⇒ manual strategy ⇒ no injected recommendation rows,
+    // so "everything packed" really is the packed state.
+    const sbPacked = buildSandbox({
+      gear: FULL_CLOSET,
+      storage: {
+        'plugin_weather': 'false',
+        'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
+        'td_active_trip_confirm_state': liveState,
+        'td_gear_checklist': JSON.stringify(packedAll),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbPacked.sandbox);
+    const atSlot = buildMockSlot();
+    atSlot.id = 'slot-gearpack-at';
+    // Capture the two summary wirings (the mock returns [] for unknown
+    // selectors, so the v2 action row must be asked for explicitly).
+    const wired = {};
+    atSlot.querySelectorAll = function (sel) {
+      if (sel === '[data-gp-action="edit-pack"]' || sel === '[data-gp-action="open-gear-optimizer"]') {
+        return [{ addEventListener: function (type, fn) { if (type === 'click') wired[sel] = fn; } }];
+      }
+      if (sel === '[data-gp-derived-hydration]') return [];
+      return [];
+    };
+    sbPacked.sandbox.window.mountGearPackWidget(atSlot, {});
+    const v2 = atSlot._innerHTML;
+
+    t.assert(v2.indexOf('gp-summary-card--v2') !== -1,
+      '#slot-gearpack-at renders the v2 status card');
+    t.assert(v2.indexOf('gp2-status--ok') !== -1 && v2.indexOf('gp2-pct--ok">100%') !== -1,
+      'fully packed → ok status pill at 100%');
+    t.assert(v2.indexOf('w-meta success') !== -1 && v2.indexOf('Packed</span>') !== -1,
+      'header badge uses the canonical .w-meta.success modifier');
+    t.assert(v2.indexOf('gp2-metrics') !== -1 && (v2.match(/gp2-tile"/g) || []).length === 4,
+      'weight-by-role row renders exactly four tiles');
+    t.assert(v2.indexOf('gp-summary-metrics') === -1 && v2.indexOf('gp-summary-cats') === -1,
+      'v2 drops the v1 metric tiles + category chips');
+    t.assert(v2.indexOf('widget-mini-preview gearpack-mini') !== -1 && v2.indexOf('class="w-h"') !== -1,
+      'shared header + mini preview survive (registry mini contract)');
+    t.assert(v2.indexOf('gp2-actions') !== -1
+      && (v2.match(/data-gp-action="edit-pack"/g) || []).length === 2,
+      'v2 carries the Edit Pack escape in BOTH the header and the action row');
+    t.assert(!!wired['[data-gp-action="edit-pack"]'] && !!wired['[data-gp-action="open-gear-optimizer"]'],
+      'summary wires the Edit Pack + Optimize actions directly (no delegation)');
+    t.assert(v2.indexOf('Missing — REQUIRED') === -1 && v2.indexOf('NOT PACKED') === -1,
+      'state A shows no Missing section');
+
+    // ── Gate: the AT slot is the condition, NOT the deploy phase ──
+    // The AT mounts its canvas widgets before globalDeployMission() writes
+    // tripState:'active', so a phase-gated card was unreachable in practice
+    // (user report: "it shows the dashboard version of the widget"). A
+    // pre-deploy AT slot must therefore render v2 too — the mockup's own
+    // headline state is advice for BEFORE leaving.
+    const sbPre = buildSandbox({
+      gear: FULL_CLOSET,
+      storage: {
+        'plugin_weather': 'false',
+        'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
+        'td_active_trip_confirm_state': preDeployState,
+        'td_gear_checklist': JSON.stringify(packedAll),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbPre.sandbox);
+    const preSlot = buildMockSlot();
+    preSlot.id = 'slot-gearpack-at';
+    sbPre.sandbox.window.mountGearPackWidget(preSlot, {});
+    t.assert(preSlot._innerHTML.indexOf('gp-summary-card--v2') !== -1
+      && preSlot._innerHTML.indexOf('gp2-status') !== -1,
+      'pre-deploy AT slot renders the v2 card (phase is not the gate)');
+    t.assert(preSlot._innerHTML.indexOf('gp-summary-metrics') === -1
+      && preSlot._innerHTML.indexOf('gp-summary-cats') === -1,
+      'pre-deploy AT slot drops the v1 metric tiles + category chips');
+
+    // The real-world shape that broke the card: the persisted confirm state
+    // carries NO tripState at all until the trip is deployed. The slot alone
+    // must still select v2.
+    const sbNoPhase = buildSandbox({
+      gear: FULL_CLOSET,
+      storage: {
+        'plugin_weather': 'false',
+        'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true }),
+        'td_gear_checklist': JSON.stringify(packedAll),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNoPhase.sandbox);
+    const noPhaseSlot = buildMockSlot();
+    noPhaseSlot.id = 'slot-gearpack-at';
+    sbNoPhase.sandbox.window.mountGearPackWidget(noPhaseSlot, {});
+    t.assert(noPhaseSlot._innerHTML.indexOf('gp-summary-card--v2') !== -1,
+      'a confirm state with no tripState still renders v2 on the AT slot');
+
+    // ── Gate: a LIVE trip on the DASHBOARD slot stays v1 ──
+    const sbDash = buildSandbox({
+      gear: FULL_CLOSET,
+      storage: {
+        'plugin_weather': 'false',
+        'td_active_trip_confirm_state': liveState,
+        'td_gear_checklist': JSON.stringify(packedAll),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbDash.sandbox);
+    const dashSlot = buildMockSlot();
+    dashSlot.id = 'slot-gearpack';
+    sbDash.sandbox.window.mountGearPackWidget(dashSlot, {});
+    t.assert(dashSlot._innerHTML.indexOf('gp-summary-card--v2') === -1
+      && dashSlot._innerHTML.indexOf('gp-summary-metrics') !== -1,
+      'dashboard slot stays v1 even while the trip is live');
+
+    // ── State B: REQUIRED items still missing → warn/crit pill, Missing
+    // section first, NOT PACKED rows, "Add Missing Items" ──
+    const sbMiss = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
+        'td_active_trip_confirm_state': liveState,
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbMiss.sandbox);
+    const missSlot = buildMockSlot();
+    missSlot.id = 'slot-gearpack-at';
+    sbMiss.sandbox.window.mountGearPackWidget(missSlot, {});
+    const missHtml = missSlot._innerHTML;
+    t.assert(missHtml.indexOf('gp2-status--crit') !== -1,
+      'missing REQUIRED items with nothing packed → critical pill');
+    t.assert(missHtml.indexOf('missing') !== -1 && /w-meta warning/.test(missHtml),
+      'header badge switches to the warning modifier');
+    t.assert(missHtml.indexOf('Missing — REQUIRED') !== -1,
+      'Missing section renders');
+    t.assert(missHtml.indexOf('NOT PACKED') !== -1,
+      'missing rows are stamped NOT PACKED');
+    t.assert(missHtml.indexOf('Add Missing Items') !== -1,
+      'primary action becomes Add Missing Items');
+    t.assert(missHtml.indexOf('gp2-drift') === -1,
+      'no drift row when nothing is excluded by trip rules');
+
+    // ── State C: day trip with nothing to carry → "No pack needed" ──
+    const sbDay = buildSandbox({
+      gear: FULL_CLOSET,
+      storage: {
+        'plugin_weather': 'false',
+        'td_shell_designer_draft': '{"origin":"Sierra","durationHours":6}',
+        'td_active_trip_confirm_state': liveState,
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbDay.sandbox);
+    const daySlot = buildMockSlot();
+    daySlot.id = 'slot-gearpack-at';
+    sbDay.sandbox.window.mountGearPackWidget(daySlot, {});
+    const dayHtml = daySlot._innerHTML;
+    t.assert(dayHtml.indexOf('No pack needed') !== -1,
+      'day trip with nothing packed says "No pack needed"');
+    t.assert(dayHtml.indexOf('gp2-pct--ok">\u2014') !== -1,
+      'day-trip pill shows an em dash instead of a completion %');
+    t.assert(dayHtml.indexOf('Add to Pack') !== -1,
+      'day-trip primary action becomes Add to Pack');
+    t.assert(dayHtml.indexOf('Pack</span>') !== -1 || dayHtml.indexOf('gp2-tile') !== -1,
+      'day-trip tiles still render');
+
+    // ── Drift: closet items this trip's OWN rules exclude ──
+    const sbDrift = buildSandbox({
+      gear: FULL_CLOSET,
+      storage: {
+        'plugin_weather': 'false',
+        'td_shell_designer_draft': '{"origin":"Sierra","durationHours":6}',
+        'td_active_trip_confirm_state': liveState,
+        // A Sleep item the closet owns; a day trip gates the Sleep category,
+        // so it genuinely sits OUTSIDE this trip's pack list.
+        'td_gear_closet': JSON.stringify([{ name: 'Quilt', category: 'Sleep', weight: 540 }]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbDrift.sandbox);
+    const driftSlot = buildMockSlot();
+    driftSlot.id = 'slot-gearpack-at';
+    sbDrift.sandbox.window.mountGearPackWidget(driftSlot, {});
+    t.assert(driftSlot._innerHTML.indexOf('gp2-drift') !== -1,
+      'closet item excluded by the day-trip rule surfaces the drift row');
+    t.assert(driftSlot._innerHTML.indexOf('items from your Gear Closet are not in this trip') !== -1,
+      'drift row states the mockup copy with its count');
+  });
+
+  await tester.group('Gear Pack v2: build contract (scroll cap, mini hide, a11y, module seam)', (t) => {
+    // The card must not grow unbounded — the item list is the ONE scrollable
+    // region (user request: cap the widget height so long packs scroll).
+    t.assert(/\.gp2-rows \{[^}]*max-height:[^}]*overflow-y:auto/.test(mjsSrc),
+      '.gp2-rows caps its height and scrolls');
+    t.assert(/min\(46vh,340px\)/.test(mjsSrc),
+      'scroll cap is viewport-relative with a hard ceiling');
+    // Collapsing the widget must hide the v2 body like the v1 body.
+    t.assert(/\[data-widget-state="mini"\] \.gp2,/.test(mjsSrc),
+      'mini state hides the .gp2 body alongside the v1 blocks');
+    // Cascade safety: this style block is injected into document.head, so an
+    // unscoped .gp2-* rule would also style the AT panel's own gear-v2 card
+    // (`ActiveTripFullWidget` renders .gp2-* markup scoped under
+    // `.atf-gear-v2`). No rule may open on a bare .gp2-* selector.
+    t.assert(!/(?:^|[';{}]\s*)\.gp2-[a-z]/m.test(mjsSrc),
+      'no v2 rule opens on a bare .gp2-* selector (every rule is card-scoped)');
+    t.assert(/\.gp-summary-card--v2 \.gp2 {/.test(mjsSrc)
+      && /\.gp-summary-card--v2 \.gp2-status {/.test(mjsSrc)
+      && /\.gp-summary-card--v2 \.gp2-row {/.test(mjsSrc)
+      && /\.gp-summary-card--v2 \.gp2-btn {/.test(mjsSrc),
+      'the v2 card is the scoping ancestor for the body, pill, rows and actions');
+    // Accessibility baseline: touch target, focus ring, reduced motion.
+    t.assert(/\.gp2-btn \{[^}]*min-height:44px/.test(mjsSrc),
+      'action buttons keep the 44px touch floor');
+    t.assert(/\.gp2-btn:focus-visible/.test(mjsSrc),
+      'action buttons expose a visible focus ring');
+    t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc),
+      'button transitions honour prefers-reduced-motion');
+    // Decomposition seam: the builders are pure and live in GearPackRender.
+    t.assert(/import \{[^}]*buildGearPackSummaryV2Model[^}]*_buildGearPackSummaryV2Html[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'widget imports the v2 builders from GearPackRender');
+    t.assert(/export \{[^}]*buildGearPackSummaryV2Model[^}]*_buildGearPackSummaryV2Html/.test(renderSrc),
+      'GearPackRender exports the v2 builders');
+    // The gate is the SLOT alone, and it must not re-add the deploy phase:
+    // the AT mounts this card before globalDeployMission() writes
+    // tripState:'active', so requiring the phase left the card unreachable.
+    t.assert(/function _gpSummaryV2\(slotEl\)/.test(mjsSrc)
+      && /slotEl\.id === 'slot-gearpack-at'/.test(mjsSrc),
+      'the v2 gate is the AT gear slot');
+    (function () {
+      const g0 = mjsSrc.indexOf('function _gpSummaryV2(');
+      const g1 = mjsSrc.indexOf('\n  }', g0);
+      const gateSrc = mjsSrc.slice(g0, g1 > 0 ? g1 : g0 + 400);
+      t.assert(g0 !== -1 && gateSrc.indexOf('tripState') === -1,
+        'the v2 gate does not depend on the deploy phase');
+    }());
+    // i18n: every new user-facing string is keyed EN+ES (AGENTS §5.5).
+    const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    ['badgePacked', 'badgeMissing', 'badgeDayTrip', 'itemsLine', 'missingLine', 'noPackNeeded',
+      'secMissing', 'secPacked', 'secWorn', 'secCons', 'notPacked', 'drift', 'driftCta',
+      'actEdit', 'actAddMissing', 'actAdd', 'actOptimize', 'empty'].forEach(function (k) {
+      const n = (dict.match(new RegExp("'widget\\.gearpack\\.v2\\." + k + "':", 'g')) || []).length;
+      t.assert(n === 2, 'i18n key widget.gearpack.v2.' + k + ' present in BOTH locales (got ' + n + ')');
+    });
   });
 
   return tester.report();

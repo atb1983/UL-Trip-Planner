@@ -753,4 +753,269 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
   // The drawer is a SWAP surface (row 🔄 → replace an item). The group-header
   // ✚ focuses the quick-add search prefilled with the category instead.
 
-export { _buildPackSummaryHtml, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
+  // Shared chrome for BOTH summary cards: the standard widget header (the
+  // registry preserves .w-h in mini state) + the compact mini preview. One
+  // frame means the collapsed card can never differ between v1 and v2.
+  function _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, totalG) {
+    return '<div class="w-h"><span class="w-emoji" aria-hidden="true">🎒</span>' +
+        '<span class="w-title" id="gp-widget-title">Gear Pack</span>' +
+        '<span class="w-meta' + metaCls + '">' + metaTxt + '</span>' +
+        '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button></span>' +
+      '</div>' +
+      // Mini version (data-widget-state="mini") — compact stat row shown
+      // when the card is collapsed in a secondary-grid slot (the AT canvas
+      // collapses secondary-grid widgets via setWidgetState('mini')). The
+      // interactive checklist carries .w-h + .widget-mini-preview, so the
+      // registry preserves them; this summary card has NEITHER, so without
+      // this block EVERY child would be hidden and the card would vanish
+      // from the canvas (user report: gear pack missing on the active trip).
+      '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
+        '<div class="gp-mini-row">' +
+          '<span class="mp-ico" aria-hidden="true">&#127754;</span>' +
+          '<span class="gp-mini-pct">' + (totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0) + '%</span>' +
+          '<div class="gp-mini-info">' +
+            '<span class="gp-mini-label">' + packedCount + '/' + totalCount + ' packed</span>' +
+            '<span class="gp-mini-wt">' + _fmtWt(totalG) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gp-mini-bar" aria-hidden="true">' +
+          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, Math.round((totalCount > 0 ? packedCount / totalCount : 0) * 100)) + '%"></div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  // ── Gear Pack v2 (proposal/gear-pack-v2.html) ────────────────────────────
+  //
+  // Trip-specific pack STATUS card, rendered ONLY into the Active Trip's
+  // #slot-gearpack-at while the trip is live (the gate lives in
+  // GearPackWidget._mountGearPackSummary — every other surface keeps v1).
+  // Where v1 states closet-wide metric tiles + category chips, v2 states what
+  // THIS trip's pack actually holds: completion status, weight by role, the
+  // items under each role, the REQUIRED items still missing, and the closet
+  // items this trip's own rules keep out of the pack.
+  //
+  // Both builders are pure — the caller owns the gate, the i18n resolver and
+  // the event wiring.
+  function buildGearPackSummaryV2Model(o) {
+    o = o || {};
+    var t = o.t || null;
+    var tt = function (key, fb) {
+      var s = t ? t(key, fb) : fb;
+      return (s === undefined || s === null || s === '') ? fb : s;
+    };
+    var fill = function (s, vars) {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) s = s.split('{' + vk + '}').join(String(vars[vk]));
+      }
+      return s;
+    };
+    var K = 'widget.gearpack.v2.';
+
+    var allItems = o.allItems || [];
+    var packed = o.packed || {};
+    var wornState = o.wornState || {};
+
+    // Required-but-unpacked rows the caller already detected (manual strategy
+    // hands back none). _thumb mirrors the checklist row's icon fallback.
+    var srcMissing = o.missingItems || [];
+    var missing = [];
+    for (var mi = 0; mi < srcMissing.length; mi++) {
+      var mm = srcMissing[mi];
+      if (!mm) continue;
+      var mnm = mm._name || mm.name || mm.item || '';
+      if (!mnm) continue;
+      missing.push({ name: mnm, icon: mm._thumb || _thumb(mm), must: mm._must === true });
+    }
+
+    var baseG = 0, wornG = 0, consG = 0;
+    var totalCount = 0, packedCount = 0;
+    var packedRows = [], wornRows = [], consRows = [];
+
+    for (var i = 0; i < allItems.length; i++) {
+      var it = allItems[i];
+      if (!it) continue;
+      var nm = it._name || it.name || it.item || '';
+      var wt = Number(it.weight || it.weightG) || 0;
+      // Counts mirror v1 exactly (truthy lookup, every item totals) so the v2
+      // status badge can never disagree with the mini preview beside it.
+      totalCount++;
+      if (!packed[nm]) continue;
+      packedCount++;
+      var row = { name: nm, icon: it._thumb || _thumb(it), wt: wt, tag: '' };
+      var isWorn = wornState[nm] === true || it.weightType === 'worn' || Number(it.weightType) === 1;
+      var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
+      if (isWorn) { wornG += wt; row.tag = 'worn'; wornRows.push(row); }
+      else if (isCons) { consG += wt; row.tag = 'cons'; consRows.push(row); }
+      else {
+        baseG += wt;
+        row.tag = it._badge === 'must' ? 'must' : (it._badge === 'auto' ? 'auto' : '');
+        packedRows.push(row);
+      }
+    }
+    var totalG = baseG + wornG + consG;
+
+    // Drift = closet items THIS TRIP'S RULES keep out of the pack list (a day
+    // trip drops Sleep gear, no companion drops Companion gear). The pack's
+    // item list is plan ∪ closet, so the category rules are the only way a
+    // closet item genuinely lands outside it — and the only drift this card
+    // can state truthfully.
+    var driftCount = 0;
+    var owned = _getOwnedClosetItems();
+    for (var d = 0; d < owned.length; d++) {
+      var oi = owned[d];
+      if (!oi) continue;
+      if (!(oi.name || oi.item || '')) continue;
+      if (!_isCategoryAllowed(_catOfItem(oi), o.draft || null)) driftCount++;
+    }
+
+    var pct = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
+    // Day-trip state is first class: nothing to carry, so there is no pack to
+    // complete and the card says so instead of showing 0%.
+    var noPackNeeded = !!o.isDayTrip && baseG === 0;
+    var state = missing.length ? 'missing'
+      : noPackNeeded ? 'daytrip'
+      : (totalCount > 0 && packedCount >= totalCount) ? 'packed'
+      : 'partial';
+    // Mockup: green → amber → red as completion drops.
+    var tone = (state === 'packed' || state === 'daytrip') ? 'ok' : (pct >= 60 ? 'warn' : 'crit');
+
+    var badgeTxt, badgeCls;
+    if (state === 'missing') {
+      badgeTxt = fill(tt(K + 'badgeMissing', '&#9888;&#65039; {n} missing'), { n: missing.length });
+      badgeCls = 'warning';
+    } else if (state === 'daytrip') {
+      badgeTxt = tt(K + 'badgeDayTrip', 'Day trip');
+      badgeCls = 'success';
+    } else if (state === 'packed') {
+      badgeTxt = tt(K + 'badgePacked', '&#10003; Packed');
+      badgeCls = 'success';
+    } else {
+      badgeTxt = fill(tt(K + 'badgePartial', '{packed}/{total} packed'), { packed: packedCount, total: totalCount });
+      badgeCls = '';
+    }
+
+    return {
+      state: state, tone: tone, pct: pct,
+      badgeTxt: badgeTxt, badgeCls: badgeCls,
+      totalCount: totalCount, packedCount: packedCount,
+      baseG: baseG, wornG: wornG, consG: consG, totalG: totalG,
+      missing: missing, packedRows: packedRows, wornRows: wornRows, consRows: consRows,
+      driftCount: driftCount,
+      t: tt, fill: fill
+    };
+  }
+
+  // Markup for the model above. i18n labels are app-authored (dict + fallback),
+  // so they are NOT escaped — several carry HTML entities; every USER-controlled
+  // value (item names) is.
+  function _buildGearPackSummaryV2Html(m) {
+    var K = 'widget.gearpack.v2.';
+    var tt = m.t, fill = m.fill;
+    var html = '';
+
+    // ── Status pill ──
+    var pctTxt = m.state === 'daytrip' ? '\u2014' : m.pct + '%';
+    var line1, line2;
+    if (m.state === 'daytrip') {
+      line1 = '<b>' + tt(K + 'noPackNeeded', 'No pack needed') + '</b> ' + tt(K + 'forDayTrip', 'for this day trip');
+      line2 = fill(tt(K + 'wornConsLine', '{w} worn + consumables'), { w: _fmtWt(m.wornG + m.consG) });
+    } else {
+      line1 = '<b>' + fill(tt(K + 'itemsLine', '{packed} / {total} items'), { packed: m.packedCount, total: m.totalCount }) + '</b> ' +
+        tt(K + 'packedForTrip', 'packed for this trip');
+      line2 = m.state === 'missing'
+        ? '<span class="gp2-warn">' + fill(tt(K + 'missingLine', '{n} REQUIRED items still need to go in the bag'), { n: m.missing.length }) + '</span>'
+        : fill(tt(K + 'totalWeight', '{w} total pack weight'), { w: _fmtWt(m.totalG) });
+    }
+    html += '<div class="gp2-status gp2-status--' + m.tone + '">' +
+      '<div class="gp2-pct gp2-pct--' + m.tone + '">' + pctTxt + '</div>' +
+      '<div class="gp2-status-meta">' + line1 + '<br>' + line2 + '</div>' +
+      '</div>';
+
+    // ── Weight by role ──
+    var tiles = m.state === 'daytrip'
+      ? [
+          { l: tt(K + 'tWorn', 'Worn'), v: _fmtWt(m.wornG), c: 'green' },
+          { l: tt(K + 'tConsum', 'Consum.'), v: _fmtWt(m.consG), c: 'purple' },
+          { l: tt(K + 'tTotal', 'Total'), v: _fmtWt(m.totalG), c: 'accent' },
+          { l: tt(K + 'tPack', 'Pack'), v: '\u2014', c: 'dim' }
+        ]
+      : [
+          { l: tt(K + 'tTotal', 'Total'), v: _fmtWt(m.totalG), c: 'accent' },
+          { l: tt(K + 'tBase', 'Base'), v: _fmtWt(m.baseG), c: 'green' },
+          { l: tt(K + 'tWorn', 'Worn'), v: _fmtWt(m.wornG), c: '' },
+          { l: tt(K + 'tConsum', 'Consum.'), v: _fmtWt(m.consG), c: 'purple' }
+        ];
+    html += '<div class="gp2-metrics">';
+    for (var ti = 0; ti < tiles.length; ti++) {
+      html += '<div class="gp2-tile">' +
+        '<span class="gp2-tile-lbl">' + tiles[ti].l + '</span>' +
+        '<span class="gp2-tile-val' + (tiles[ti].c ? ' ' + tiles[ti].c : '') + '">' + tiles[ti].v + '</span>' +
+        '</div>';
+    }
+    html += '</div>';
+
+    // ── Item list: REQUIRED-but-missing first, then what is actually packed ──
+    var tagOf = function (tag) {
+      if (tag === 'must') return tt(K + 'tagMust', 'MUST');
+      if (tag === 'auto') return tt(K + 'tagAuto', 'AUTO');
+      if (tag === 'worn') return tt(K + 'tagWorn', 'WORN');
+      if (tag === 'cons') return tt(K + 'tagCons', 'CONS');
+      return '';
+    };
+    var section = function (label, list, missingRows) {
+      if (!list.length) return '';
+      var out = '<div class="gp2-sec-h' + (missingRows ? ' gp2-sec-h--missing' : '') + '">' + label + ' (' + list.length + ')</div>';
+      for (var ri = 0; ri < list.length; ri++) {
+        var r = list[ri];
+        out += '<div class="gp2-row' + (missingRows ? ' gp2-row--missing' : '') + '">' +
+          '<span class="ico" aria-hidden="true">' + r.icon + '</span>' +
+          '<span class="name">' + _esc(r.name) + '</span>' +
+          (missingRows
+            ? (r.must ? '<span class="gp2-tag must">' + tagOf('must') + '</span>' : '') +
+              '<span class="meta">' + tt(K + 'notPacked', 'NOT PACKED') + '</span>'
+            : (r.tag ? '<span class="gp2-tag ' + r.tag + '">' + tagOf(r.tag) + '</span>' : '') +
+              '<span class="wt">' + _fmtWt(r.wt) + '</span>') +
+          '</div>';
+      }
+      return out;
+    };
+    var rows = '' +
+      section(tt(K + 'secMissing', 'Missing \u2014 REQUIRED'), m.missing, true) +
+      section(tt(K + 'secPacked', 'Packed'), m.packedRows, false) +
+      section(tt(K + 'secWorn', 'Worn'), m.wornRows, false) +
+      section(tt(K + 'secCons', 'Consumables'), m.consRows, false);
+    if (!rows) rows = '<div class="gp2-empty">' + tt(K + 'empty', 'Nothing packed yet \u2014 open Edit Pack to start.') + '</div>';
+
+    // ── Drift ──
+    if (m.driftCount > 0) {
+      rows += '<div class="gp2-drift">' +
+        '<span class="ico" aria-hidden="true">&#9888;&#65039;</span>' +
+        '<span><b>' + fill(tt(K + 'drift', "{n} items from your Gear Closet are not in this trip's pack list."), { n: m.driftCount }) + '</b> ' +
+        tt(K + 'driftCta', 'Tap "Edit Pack" to review or add them.') + '</span>' +
+        '</div>';
+    }
+
+    html += '<div class="gp2-rows">' + rows + '</div>';
+
+    // ── Contextual actions (mockup: Edit Pack / Add Missing Items / Add to
+    // Pack, with Optimize always secondary) ──
+    var primary, primaryCls;
+    if (m.state === 'missing') {
+      primary = tt(K + 'actAddMissing', '&#9999;&#65039; Add Missing Items');
+      primaryCls = 'gp2-btn-warn';
+    } else if (m.state === 'daytrip') {
+      primary = tt(K + 'actAdd', '&#9999;&#65039; Add to Pack');
+      primaryCls = 'gp2-btn-primary';
+    } else {
+      primary = tt(K + 'actEdit', '&#9999;&#65039; Edit Pack');
+      primaryCls = 'gp2-btn-primary';
+    }
+    html += '<div class="gp2-actions">' +
+      '<button type="button" class="gp2-btn ' + primaryCls + '" data-gp-action="edit-pack">' + primary + '</button>' +
+      '<button type="button" class="gp2-btn gp2-btn-ghost" data-gp-action="open-gear-optimizer">' + tt(K + 'actOptimize', '&#9878;&#65039; Optimize') + '</button>' +
+      '</div>';
+
+    return html;
+  }
+
+export { _buildPackSummaryHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
