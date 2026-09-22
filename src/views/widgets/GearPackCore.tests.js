@@ -234,6 +234,88 @@ async function runTests() {
       'malformed mode/checklist falls back to AUTO + empty map, never to a false claim of being packed');
   });
 
+  await tester.group('gearPackChecklistProgress: packed / IN THE CHECKLIST (never the closet)', (t) => {
+    // User report: the Gear Weight card's confirm button read "Confirm gear
+    // packed (1/67)" — 67 being the user's whole closet. The pair is the
+    // CHECKLIST's own items: every td_gear_checklist entry (presence = in the
+    // checklist, `=== true` = packed), the plan's list, and ghost-packed rows.
+    const api = (opts) => buildCore(opts).api;
+
+    // Nothing anywhere.
+    const none = api({}).gearPackChecklistProgress({ planItems: [], ghosts: {}, checklist: {} });
+    t.assert(none.total === 0 && none.packed === 0 && none.pct === 0,
+      'an empty checklist with no plan states 0/0 at 0%');
+
+    // The plan alone answers the size before the first tick.
+    const planned = api({}).gearPackChecklistProgress({
+      planItems: [{ name: 'Tent' }, { name: 'Quilt' }, { name: 'Stove' }],
+      ghosts: {}, checklist: {}
+    });
+    t.assert(planned.total === 3 && planned.packed === 0 && planned.pct === 0,
+      'the plan list is the denominator before anything is ticked (0/3)');
+
+    // Checklist presence: TRUE = packed, FALSE = added-but-unpacked (the
+    // planner writes false when it adds a row).
+    const mixed = api({}).gearPackChecklistProgress({
+      planItems: [], ghosts: {},
+      checklist: { Tent: true, 'Food Rations 0.50kg': false }
+    });
+    t.assert(mixed.total === 2 && mixed.packed === 1 && mixed.pct === 50,
+      'an added-not-packed row counts in the total, not in packed (1/2, 50%)');
+
+    // A plan row the checklist also holds is ONE item, and packed wins from
+    // either side.
+    const merged = api({}).gearPackChecklistProgress({
+      planItems: [{ name: 'Tent', packed: true }, { name: 'Quilt' }],
+      ghosts: {}, checklist: { Tent: false }
+    });
+    t.assert(merged.total === 2 && merged.packed === 1,
+      'plan ∪ checklist dedupes one item, and packed wins from either side');
+
+    // Name normalization: the checklist key may carry an emoji suffix while
+    // the plan row does not (the pack's own key rule).
+    const norm = api({}).gearPackChecklistProgress({
+      planItems: [{ name: 'Puffy Jacket' }, { name: 'Quilt' }],
+      ghosts: {}, checklist: { 'Puffy Jacket 🧥': true }
+    });
+    t.assert(norm.total === 2 && norm.packed === 1,
+      'a normalized twin key counts once (2 items, 1 packed)');
+
+    // Ghost-packed: carried without a closet record — in the checklist AND
+    // packed by definition.
+    const ghost = api({}).gearPackChecklistProgress({
+      planItems: [], checklist: {}, ghosts: { 'Tent 2': { wt: 900 } }
+    });
+    t.assert(ghost.total === 1 && ghost.packed === 1 && ghost.pct === 100,
+      'a ghost-packed item is one item, packed');
+
+    // The closets is NOT an input: a full closet with an empty checklist is
+    // still 0/0 — the number the card must state.
+    const closetOnly = buildCore({ storage: {
+      'td_gear_closet': JSON.stringify([{ name: 'Tent' }, { name: 'Quilt' }])
+    } }).api.gearPackChecklistProgress({ planItems: [], ghosts: {}, checklist: {} });
+    t.assert(closetOnly.total === 0,
+      'the closet never contributes to the checklist total');
+
+    // Defaults read the live seams (td_gear_checklist + lastApiResult.totalList).
+    const live = buildCore({
+      lastApiResult: { totalList: [{ name: 'Tent' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true, Quilt: true }) }
+    }).api.gearPackChecklistProgress();
+    t.assert(live.total === 2 && live.packed === 2 && live.pct === 100,
+      'the default read uses the live checklist + the plan list (2/2)');
+
+    // Malformed / legacy shapes stay bounded.
+    const junk = api({ storage: { 'td_gear_checklist': 'not json' } })
+      .gearPackChecklistProgress({ planItems: [{ name: 'Tent', packed: true }], ghosts: {} });
+    t.assert(junk.total === 1 && junk.packed === 1,
+      'an unparseable checklist falls back to the plan alone');
+    const legacyArray = api({ storage: { 'td_gear_checklist': '["Tent","Quilt"]' } })
+      .gearPackChecklistProgress({ planItems: [], ghosts: {} });
+    t.assert(legacyArray.total === 2 && legacyArray.packed === 2,
+      'the legacy ARRAY checklist heals into the packed set (2/2)');
+  });
+
   await tester.group('_writeChecklist always re-syncs the AT deploy row (footer CTA X/N tracks the live pack before confirmation)', (t) => {
     // User request: "I unpack all but the gear-confirm CTA is not updated."
     // _invalidateGearConfirmation only re-syncs the AT chrome when a

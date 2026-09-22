@@ -24,7 +24,7 @@
 // confirmation contract; _writeChecklist persists the live checklist (and
 // invalidates confirmation) so the sidebar's Pack All / Unpack All buttons
 // mutate the SAME pack state the Gear Pack widget reads.
-import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist, _normGearName, _packedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -335,7 +335,10 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     var packedKeys = _packedKeySet(packed);
     var wornState = _getWornState();
 
-    var carryWt = 0, wornWt = 0, consWt = 0, packedCount = 0;
+    // Weights walk the LIST (an item's weight comes off its own row); the
+    // progress numbers come from the checklist itself (below) — two subjects,
+    // so the loop counts nothing.
+    var carryWt = 0, wornWt = 0, consWt = 0;
 
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
@@ -344,7 +347,6 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       if (!name) continue;
       var isPacked = _packedKeyHas(packedKeys, name);
       if (!isPacked) continue;
-      packedCount++;
       var wt = item.weight != null ? Number(item.weight) : 0;
       var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
       // Canonical weight-type semantics: numeric markedAsWeightType 1 = worn,
@@ -361,13 +363,22 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       else carryWt += wt;
     }
 
+    // Packing progress = the GEAR CHECKLIST, not the closet (user report: the
+    // button read "Confirm gear packed (1/67)" — 67 being every item the user
+    // owns). The pair comes from the one seam that owns it
+    // (GearPackCore.gearPackChecklistProgress: the checklist's own entries ∪
+    // the plan's list ∪ ghost-packed), so this row and its confirm button can
+    // never drift apart, and the number moves the moment the user adds or
+    // ticks an item.
+    var progress = gearPackChecklistProgress();
+    var packedCount = progress.packed;
+    var totalCount = progress.total;
+    var pctPacked = progress.pct;
     // Empty-pack warning state — the SAME condition as the Gear Pack's
     // confirm CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the
     // card warns in the same amber when nothing is packed instead of showing
     // a misleading green "Dialed" badge.
     var emptyPack = packedCount === 0;
-    var totalCount = items.length;
-    var pctPacked = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
     // UL base-pack (carry-only) target — 4.5 kg, read from the canonical
     // GearLogicCore constants. NOT the 5.0 kg UL_TARGET_GRAMS the Pack Weight
     // cards compare: that one measures TOTAL packed weight (carry + worn +

@@ -342,6 +342,9 @@ async function runTests() {
       'card still renders');
 
     // Contrast: closet items present but NOTHING packed → still warns.
+    // Contrast: a closet whose items are NOT in the checklist is an empty
+    // checklist — the progress states 0 of 0 (a closet is not a checklist),
+    // and the amber warning still fires.
     const sbEmpty = buildSandbox({
       storage: {
         'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1200, weightType: 'carry' }]),
@@ -350,8 +353,45 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
     const slot2 = buildMockSlot();
     sbEmpty.sandbox.window.mountGearWeightWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1 && slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
-      'nothing packed (even with a closet) → still warns via progress row + amber tip (badge removed in dedup audit)');
+    t.assert(slot2._innerHTML.indexOf('0 of 0 Packed (0%)') !== -1 && slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
+      'nothing in the checklist (even with a closet) → 0 of 0 + the amber tip (badge removed in dedup audit)');
+
+    // The CHECKLIST decides the denominator (user report: a 3-item closet made
+    // a 1-item checklist read "1/67"): one added item reads 1 of 1, and the
+    // closet's other items are not counted.
+    const sbOneOfOne = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Tent', weight: 1200, weightType: 'carry' },
+          { name: 'Jacket', weight: 400, weightType: 'worn' },
+          { name: 'Fuel', weight: 300, weightType: 'consumable' },
+        ]),
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOneOfOne.sandbox);
+    const slotOneOfOne = buildMockSlot();
+    sbOneOfOne.sandbox.window.mountGearWeightWidget(slotOneOfOne);
+    t.assert(slotOneOfOne._innerHTML.indexOf('1 of 1 Packed (100%)') !== -1
+      && slotOneOfOne._innerHTML.indexOf('Confirm gear packed (1/1)') !== -1,
+      'a 3-item closet with 1 checklist item reads 1 of 1 (the closet is not the checklist)');
+    t.assert(slotOneOfOne._innerHTML.indexOf(' (1/3)') === -1 && slotOneOfOne._innerHTML.indexOf(' of 3 Packed') === -1,
+      'the closet total is never the denominator');
+
+    // An added-but-unpacked row (the planner writes FALSE) counts in the total
+    // and not in the packed count — that is what makes the pair informative.
+    const sbAdded = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1200, weightType: 'carry' }]),
+        'td_gear_checklist': JSON.stringify({ Tent: true, 'Food Rations 0.50kg': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbAdded.sandbox);
+    const slotAdded = buildMockSlot();
+    sbAdded.sandbox.window.mountGearWeightWidget(slotAdded);
+    t.assert(slotAdded._innerHTML.indexOf('1 of 2 Packed (50%)') !== -1
+      && slotAdded._innerHTML.indexOf('Confirm gear packed (1/2)') !== -1,
+      'an added-not-packed checklist row is in the total, not in the packed count (1 of 2)');
   });
 
   await tester.group('packed state resolves through the canonical name key (audit O4)', (t) => {
@@ -403,8 +443,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbOther.sandbox);
     const slotOther = buildMockSlot();
     sbOther.sandbox.window.mountGearWeightWidget(slotOther);
-    t.assert(slotOther._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1,
-      'a DIFFERENT item name (Tent 2 vs Tent) is still unpacked');
+    t.assert(slotOther._innerHTML.indexOf('>0.00</span><span class="gw-bpw-unit">kg</span>') !== -1,
+      'a DIFFERENT item name (Tent 2 vs Tent) contributes NO packed weight');
+    t.assert(slotOther._innerHTML.indexOf('1 of 1 Packed (100%)') !== -1,
+      'the progress states the CHECKLIST (a packed Tent), never the closet\u2019s twin name');
 
     // The card must not look the packed flag up by raw name again.
     t.assert(mjsSrc.indexOf('packed[name] === true') === -1 && mjsSrc.indexOf('packed[hName]') === -1,

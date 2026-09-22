@@ -8361,10 +8361,12 @@ tester.group('Group 24-F — confirmed gear step merges the packed/unpacked coun
   sandbox.window.atClearActiveTripState();
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  // The count measures the CHECKLIST's own items (never the closet), so the
+  // legacy array's two truthy entries are the whole checklist: 2 packed.
   sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify(['Tent', 'Stove', '']));
   sandbox.window.atHydrateStepper(canvas);
-  tester.assert(gearState() === 'Packed ✓ · 2 packed · 1 left',
-    'legacy array checklist counts truthy entries as packed (got "' + gearState() + '")');
+  tester.assert(gearState() === 'Packed ✓ · 2 packed · 0 left',
+    'legacy array checklist heals to its packed entries — which ARE the checklist (got "' + gearState() + '")');
 
   // No checklist + no snapshot → 0/0, still visible on a confirmed step.
   sandbox.window.atClearActiveTripState();
@@ -8417,15 +8419,20 @@ tester.group('Group 24-G — gear step counts the canonical pack list + camp tic
 
   sandboxWindow.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
-  // 3-item closet + a checklist whose extra keys belong to a previous trip.
+  // 3-item closet + a checklist that also carries a previous trip's keys.
+  // The frame is the CHECKLIST itself (user request: the progress counts the
+  // items added to the gear checklist, not the closet), so the count states
+  // exactly what the checklist holds — the guard against a finished trip's
+  // keys leaking into the next one is the TEARDOWN (asserted below), which
+  // clears td_gear_checklist with the other active-trip keys.
   sandboxWindow.localStorage.setItem('td_gear_closet', JSON.stringify([
     { name: 'Pack' }, { name: 'Sleep bag' }, { name: 'Shell' },
   ]));
   sandboxWindow.localStorage.setItem('td_gear_checklist',
     JSON.stringify({ 'Pack': true, 'Old Tent': true, 'Old Stove': true }));
   sandboxWindow.atHydrateStepper(canvas);
-  tester.assert(gearState() === 'Packed ✓ · 1 packed · 2 left',
-    'stale checklist keys do not inflate the count: "Packed ✓ · 1 packed · 2 left" (got "' + gearState() + '")');
+  tester.assert(gearState() === 'Packed ✓ · 3 packed · 0 left',
+    'the count states the checklist itself — the closet is never the frame (got "' + gearState() + '")');
 
   // The end-of-day camp checklist rides the active-trip teardown (a new trip
   // starts with an unticked camp routine, like the pack checklist).
@@ -15248,11 +15255,20 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
   // draft → Brief auto-satisfied) → the confirm CTA becomes the amber
   // REVIEW GEAR & CONTINUE action, START stays hidden, the footer hint
   // warns and carries the Review gear pack button.
-  const s1 = runDeployRow(w, { intensity: 'low' });
+  // The ratio on the label is the CHECKLIST's (the pair the Gear Weight card's
+  // confirm button states) — the 3-item CLOSET alone is not a pack.
+  const s1 = runDeployRow(w, {
+    intensity: 'low',
+    checklist: { 'Pack': false, 'Sleep bag': false, 'Shell': false },
+  });
   tester.assert(s1.wxCta.style.display === '' && s1.btn.style.display === 'none',
     'scenario 1: amber gear CTA shown instead of the green START button (gear pending)');
   tester.assert(s1.wxLabel === 'REVIEW GEAR & CONTINUE (0/3)' && s1.wxIcon === '🎒',
-    'scenario 1: CTA reads REVIEW GEAR & CONTINUE (0/3) — ratio on the label (got "' + s1.wxLabel + '")');
+    'scenario 1: CTA reads REVIEW GEAR & CONTINUE (0/3) — the CHECKLIST pair on the label (got "' + s1.wxLabel + '")');
+  // Contrast: no checklist at all → no ratio to state (the closet is not one).
+  const s1NoList = runDeployRow(w, { intensity: 'low' });
+  tester.assert(s1NoList.wxLabel === 'REVIEW GEAR & CONTINUE',
+    'scenario 1: an empty checklist drops the ratio instead of borrowing the closet (got "' + s1NoList.wxLabel + '")');
   tester.assert(s1.wxCta._attrs['title'] && s1.wxCta._attrs['title'].indexOf('gear checklist') !== -1,
     'scenario 1: CTA tooltip points at the gear checklist review');
   tester.assert(s1.wxCta._classes['warn-amber'] === true && s1.wxCta._classes['emerald'] !== true && s1.wxCta._classes['warn-red'] !== true,
