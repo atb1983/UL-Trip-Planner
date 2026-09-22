@@ -1093,6 +1093,17 @@ const TD_ATTR_BRIDGE_DICT = {
     // Manual-mode checklist: the list is the user's own, so an empty pack
     // says so instead of listing the closet (GearPackWidget.getGearItems).
     'widget.gearpack.manualEmpty': 'Your pack is empty \u2014 add gear from your closet.',
+    // Edit Pack modal's segmented control. The trip's phase decides which
+    // segments are enabled and which one the modal opens on (checklist while
+    // planning, dead weight once live, summary once finished); the *Locked
+    // entries are the disabled segments' own reason, carried as a tooltip.
+    // The icon lives in the VALUE: the label is resolved as one string.
+    'widget.gearpack.seg.aria': 'Pack view',
+    'widget.gearpack.seg.edit': '✏️ Edit Pack',
+    'widget.gearpack.seg.deadweight': '⚖️ Dead Weight',
+    'widget.gearpack.seg.summary': '📊 Summary',
+    'widget.gearpack.seg.deadweightLocked': 'Dead weight unlocks once you start the trip',
+    'widget.gearpack.seg.summaryLocked': 'Summary unlocks once you finish the trip',
     // Gear Pack v2 — trip-specific status card (proposal/gear-pack-v2.html),
     // live AT gear slot only. {n}/{packed}/{total}/{w} interpolate at render.
     'widget.gearpack.v2.badgePacked': '&#10003; Packed',
@@ -6603,6 +6614,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.v2.actOptimize': '&#9878;&#65039; Optimizar',
     'widget.gearpack.v2.empty': 'Aún no hay nada preparado \u2014 abre Editar mochila para empezar.',
     'widget.gearpack.manualEmpty': 'Tu mochila está vacía \u2014 añade equipo desde tu armario.',
+    'widget.gearpack.seg.aria': 'Vista de la mochila',
+    'widget.gearpack.seg.edit': '✏️ Editar mochila',
+    'widget.gearpack.seg.deadweight': '⚖️ Peso muerto',
+    'widget.gearpack.seg.summary': '📊 Resumen',
+    'widget.gearpack.seg.deadweightLocked': 'El peso muerto se activa al iniciar el viaje',
+    'widget.gearpack.seg.summaryLocked': 'El resumen se activa al terminar el viaje',
     'widget.title.weatherSnapshot': 'Resumen del Tiempo',
     'widget.title.forecast': 'Pronóstico',
     'widget.title.forecastFull': 'Detalle del Pronóstico',

@@ -1688,9 +1688,76 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   var _gpEditModalEscHandler = null;
   var _gpEditModalCssInjected = false;
   // Segmented control inside the Edit Pack modal: 'edit' (checklist) /
-  // 'deadweight' (used/unused audit) / 'summary' (read-only card). Reset to
-  // 'edit' on every open; the modal re-mounts its main canvas per mode.
+  // 'deadweight' (used/unused audit) / 'summary' (read-only card). The
+  // modal re-mounts its main canvas per mode.
   var _gpEditModalMode = 'edit';
+
+  // ── Which segments a trip's phase offers (user request) ────────────────
+  // The trip's lifecycle decides what the pack surface is FOR:
+  //   created  (pre-deploy) → checklist only;         default checklist
+  //   started  (active)     → checklist + dead weight; default dead weight
+  //   finished (complete)   → dead weight + summary;   default summary
+  // Editing the checklist is planning the load you still have to carry; dead
+  // weight audits what you actually carried; the summary reports a finished
+  // trip. ONE phase answer (`_gpTripPhase`) and ONE availability table
+  // (`_gpEditSegState`) feed the seg markup, the click guard and the
+  // segment the modal opens on, so a disabled view can never be selected.
+  function _gpTripPhase() {
+    var cs = _readConfirmState() || {};
+    if (cs.tripState === 'active' || cs.tripState === 'complete') return cs.tripState;
+    // A confirm state that predates the phase key (legacy is_mission_locked
+    // builds): the deploy/complete stamps are the same markers the Active
+    // Trip derives its own state from, so fall back to them rather than
+    // calling a live trip "created".
+    try {
+      if (window.localStorage && window.localStorage.getItem('mission_completed_at')) return 'complete';
+      if (window.localStorage && window.localStorage.getItem('mission_deployed_at')) return 'active';
+    } catch (_) {}
+    return 'pre-deploy';
+  }
+
+  var GP_EDIT_SEG_MODES = ['edit', 'deadweight', 'summary'];
+
+  function _gpEditSegState(phase) {
+    if (phase === 'complete') return { edit: false, deadweight: true, summary: true, def: 'summary' };
+    if (phase === 'active') return { edit: true, deadweight: true, summary: false, def: 'deadweight' };
+    return { edit: true, deadweight: false, summary: false, def: 'edit' };
+  }
+
+  // Segment labels: the DICT VALUE carries the icon, so a label is resolved
+  // as one string and the markup never holds an icon the dict would replace.
+  // The fallbacks are the shipped English copy.
+  var GP_EDIT_SEG_LABELS = {
+    edit: ['widget.gearpack.seg.edit', '\u270F\uFE0F Edit Pack'],
+    deadweight: ['widget.gearpack.seg.deadweight', '\u2696\uFE0F Dead Weight'],
+    summary: ['widget.gearpack.seg.summary', '\uD83D\uDCCA Summary']
+  };
+
+  // Why a locked segment is locked — stated on the control itself, so the
+  // rule is readable without guessing at the trip's state.
+  function _gpEditSegLockedCopy(mode) {
+    return mode === 'summary'
+      ? _tGp('widget.gearpack.seg.summaryLocked', 'Summary unlocks once you finish the trip')
+      : _tGp('widget.gearpack.seg.deadweightLocked', 'Dead weight unlocks once you start the trip');
+  }
+
+  // The segmented control, built from the phase's availability table: the
+  // phase default carries .active + aria-selected, a segment the phase does
+  // not offer is disabled (native `disabled` so it leaves the tab order, plus
+  // aria-disabled + a title stating the reason).
+  function _gpEditSegHtml(st) {
+    var html = '<div class="gp-em-seg" role="tablist" aria-label="' +
+      _tGp('widget.gearpack.seg.aria', 'Pack view') + '">';
+    for (var i = 0; i < GP_EDIT_SEG_MODES.length; i++) {
+      var m = GP_EDIT_SEG_MODES[i];
+      var on = st[m] === true && m === st.def;
+      html += '<button type="button" class="gp-em-seg-btn' + (on ? ' active' : '') +
+        '" data-gp-em-mode="' + m + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '"';
+      if (!st[m]) html += ' disabled aria-disabled="true" title="' + _gpEditSegLockedCopy(m) + '"';
+      html += '>' + _tGp(GP_EDIT_SEG_LABELS[m][0], GP_EDIT_SEG_LABELS[m][1]) + '</button>';
+    }
+    return html + '</div>';
+  }
 
   function _injectGpEditModalCss() {
     if (_gpEditModalCssInjected || typeof document === 'undefined' || !document.head) return;
@@ -1711,6 +1778,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-em-seg-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.06);} ' +
       '.gp-em-seg-btn.active{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.4);color:#7dd3fc;} ' +
       '.gp-em-seg-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+      // A segment the trip's phase does not offer (see _gpEditSegState):
+      // dimmed, not clickable, and its hover state is neutralized — the
+      // generic .gp-em-seg-btn:hover would otherwise light it up as if it
+      // were selectable. cursor:not-allowed states what the pointer does.
+      '.gp-em-seg-btn:disabled{opacity:0.4;cursor:not-allowed;} ' +
+      '.gp-em-seg-btn:disabled:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
       '.gp-em-close{margin:0;width:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
       '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
       '.gp-em-close:focus-visible,.gp-em-update:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
@@ -1774,8 +1847,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     if (!mainEl) return;
     var packed = _getPackedState();
     var used = _readUsedState();
-    var confirmState = _readConfirmState();
-    var live = confirmState && (confirmState.tripState === 'active' || confirmState.tripState === 'complete');
+    var live = _gpTripPhase() !== 'pre-deploy';
     var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
       ? window.lastApiResult.totalList : [];
     var rows = '';
@@ -1837,15 +1909,35 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // breakdown never disappears.
   function _setEditModalMode(ov, mode, slotEl, props) {
     if (!ov || !ov.querySelector) return;
+    // A segment the trip's phase does not offer is never selected: a stale
+    // handler — or the summary view's own Edit Pack door on a finished trip
+    // — is refused instead of resurrecting a view the seg is
+    // showing as disabled. A refused switch keeps the segment already on
+    // screen (the locked tab is a no-op, not a jump to somewhere else); only
+    // a call with nothing valid selected lands on the phase default.
+    var st = _gpEditSegState(_gpTripPhase());
+    if (st[mode] !== true) mode = st[_gpEditModalMode] === true ? _gpEditModalMode : st.def;
     _gpEditModalMode = mode;
     var segBtns = ov.querySelectorAll ? ov.querySelectorAll('[data-gp-em-mode]') : [];
     for (var i = 0; i < segBtns.length; i++) {
-      var on = segBtns[i].getAttribute('data-gp-em-mode') === mode;
+      var btnMode = segBtns[i].getAttribute('data-gp-em-mode');
+      var avail = st[btnMode] === true;
+      var on = btnMode === mode;
       if (segBtns[i].classList) {
         if (on) segBtns[i].classList.add('active');
         else segBtns[i].classList.remove('active');
       }
       if (segBtns[i].setAttribute) segBtns[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      // Re-state availability as well as selection: the modal can outlive a
+      // phase change (the trip is finished while it is open) and both come
+      // from the one table either way.
+      if (segBtns[i].setAttribute) segBtns[i].setAttribute('aria-disabled', avail ? 'false' : 'true');
+      if (avail) {
+        if (segBtns[i].removeAttribute) segBtns[i].removeAttribute('title');
+      } else if (segBtns[i].setAttribute) {
+        segBtns[i].setAttribute('title', _gpEditSegLockedCopy(btnMode));
+      }
+      segBtns[i].disabled = !avail;
     }
     var mainEl = ov.querySelector('[data-gp-em-main]');
     if (!mainEl) return;
@@ -1936,6 +2028,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       return;
     }
     _injectGpEditModalCss();
+    var segState = _gpEditSegState(_gpTripPhase());
     var ov = document.createElement('div');
     ov.className = 'gp-em';
     ov.setAttribute('role', 'dialog');
@@ -1946,12 +2039,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         '<div class="gp-em-title"><span class="gp-em-ico" aria-hidden="true">🎒</span> Gear Checklist</div>' +
         // Segmented control (user request): switches the modal's main canvas
         // between the editable checklist, the dead-weight audit, and the
-        // read-only summary. role=tablist + aria-selected on native buttons.
-        '<div class="gp-em-seg" role="tablist" aria-label="Pack view">' +
-          '<button type="button" class="gp-em-seg-btn active" data-gp-em-mode="edit" role="tab" aria-selected="true">✏️ Edit Pack</button>' +
-          '<button type="button" class="gp-em-seg-btn" data-gp-em-mode="deadweight" role="tab" aria-selected="false">⚖️ Dead Weight</button>' +
-          '<button type="button" class="gp-em-seg-btn" data-gp-em-mode="summary" role="tab" aria-selected="false">📊 Summary</button>' +
-        '</div>' +
+        // read-only summary. Which of the three a trip offers — and which
+        // one it opens on — is the phase's table (_gpEditSegState).
+        _gpEditSegHtml(segState) +
         '<div class="gp-em-head-note">Toggles save to your pack instantly.</div>' +
         '<button type="button" class="gp-em-close" data-gp-em-close aria-label="Close edit pack">✕</button>' +
       '</div>' +
@@ -1968,7 +2058,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     try { document.body.appendChild(ov); } catch (_) { return; }
     _gpEditModalEl = ov;
     _gpEditModalOwner = slotEl || null;
-    _gpEditModalMode = 'edit';
+    _gpEditModalMode = segState.def;
 
     var mainEl = ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
     _gpEditModalMainEl = mainEl || null;
@@ -1985,22 +2075,15 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         }
       });
     }
-    if (mainEl && window.mountGearPackWidget) {
-      try {
-        // The modal's main canvas is ALWAYS the editable checklist — strip
-        // every summary-forcing flag the caller may have passed (e.g. the
-        // Active Trip route sends readOnly:true for the slot's own summary
-        // card, which would otherwise short-circuit isSummary and mount the
-        // read-only summary inside the edit dialog instead).
-        window.mountGearPackWidget(mainEl, Object.assign({}, props, {
-          forceEdit: true,
-          mode: 'checklist',
-          readOnly: false,
-          activeTripSummary: false
-        }));
-      } catch (_) {}
-    }
-    _refreshEditModalCompanion(ov);
+    // The main canvas mounts the PHASE's default segment (checklist while
+    // planning, dead weight once live, summary once finished) through the
+    // same switch the seg buttons use — so the modal can never open on a
+    // view its own segmented control is showing as disabled. Every branch
+    // strips the caller's summary-forcing flags (the Active Trip route sends
+    // readOnly:true for the slot's own summary card, which would otherwise
+    // short-circuit isSummary and mount a read-only card in place of the
+    // view the segment asked for).
+    _setEditModalMode(ov, segState.def, slotEl, props);
 
     // Delegated on the main canvas (survives the checklist's innerHTML
     // re-renders): any interaction re-syncs the companion cards.

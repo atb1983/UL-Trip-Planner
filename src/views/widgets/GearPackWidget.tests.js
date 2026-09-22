@@ -1080,112 +1080,162 @@ async function runTests() {
   });
 
   await tester.group('Edit Pack modal: segmented control (Edit Pack / Dead Weight / Summary)', (t) => {
-    // User request: the full-panel Edit Pack modal carries a segmented
-    // control — EDIT PACK / DEAD WEIGHT / SUMMARY — that switches the main
-    // canvas. EDIT PACK keeps the editable checklist, DEAD WEIGHT renders
-    // the used/unused audit, SUMMARY mounts the read-only card.
-    const sb = buildSandbox({
-      storage: {
-        'td_shell_designer_draft': '{"origin":"Sierra"}',
-        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
-        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Quilt': true }),
-        'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': false, 'Quilt': true }),
-      },
-    });
-    const md = buildModalDoc();
-    sb.sandbox.document = md.document;
-    sb.sandbox.window.mountGearWeightWidget = function (el) { el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
-    sb.sandbox.window.mountGearCategoryWidget = function (el) { el.innerHTML = '<div class="gc-card">Categories</div>'; };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    let editPackHandler = null;
-    slot.querySelectorAll = function (sel) {
-      if (sel === '[data-gp-action="edit-pack"]') {
-        return [{ addEventListener: function (type, fn) { if (type === 'click') editPackHandler = fn; } }];
-      }
-      return [];
-    };
-    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
-    editPackHandler({ stopPropagation: function () {} });
+    // User request: the trip lifecycle decides which segments the modal
+    // offers AND which one it opens on —
+    //   created  (pre-deploy) → checklist only;          default checklist
+    //   started  (active)     → checklist + dead weight;  default dead weight
+    //   finished (complete)   → dead weight + summary;    default summary
+    //                           (the checklist / Edit Pack segment is DISABLED)
+    // Availability is asserted from the REAL header markup: the mock parses
+    // its [data-gp-em-mode] buttons from that markup and synthesizes them
+    // (always edit + aria-selected), so those buttons cannot prove what
+    // shipped — only the overlay's own HTML can.
+    function segMarkup(html, mode) {
+      const at = html.indexOf('data-gp-em-mode="' + mode + '"');
+      if (at === -1) return '';
+      return html.slice(html.lastIndexOf('<button', at), html.indexOf('</button>', at));
+    }
 
-    let ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
-    t.assert(ov, 'Edit Pack modal opens');
-    const segBtns = ov.querySelectorAll('[data-gp-em-mode]');
-    t.assert(segBtns.length === 3, 'segmented control renders three modes (Edit/Dead Weight/Summary)');
-    t.assert(segBtns[0].getAttribute('data-gp-em-mode') === 'edit' && segBtns[0].getAttribute('aria-selected') === 'true',
-      'EDIT PACK is the default active segment');
+    function openModal(confirmState) {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': '{"origin":"Sierra"}',
+          'td_active_trip_confirm_state': JSON.stringify(confirmState),
+          'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Quilt': true }),
+          'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': false, 'Quilt': true }),
+        },
+      });
+      const md = buildModalDoc();
+      sb.sandbox.document = md.document;
+      sb.sandbox.window.mountGearWeightWidget = function (el) { el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
+      sb.sandbox.window.mountGearCategoryWidget = function (el) { el.innerHTML = '<div class="gc-card">Categories</div>'; };
+      sb.sandbox.window.lastApiResult = { totalList: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ] };
+      // The modal's main canvas is re-mounted per segment (the checklist and
+      // the summary go through mountGearPackWidget); recording those calls is
+      // how the segment SWITCH is proven — the overlay's own innerHTML is a
+      // static string and the mock only mutates its synthesized buttons.
+      const mounts = [];
+      // The spy wraps whatever the module installs: it records the call and
+      // then delegates, so the modal's canvases really render.
+      let realMount = null;
+      const spy = function (el, p) {
+        mounts.push({ el: el, props: p || {} });
+        return realMount ? realMount.apply(sb.sandbox.window, arguments) : undefined;
+      };
+      sb.sandbox.window.mountGearPackWidget = spy;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      realMount = sb.sandbox.window.mountGearPackWidget;
+      sb.sandbox.window.mountGearPackWidget = spy;
+      const slot = buildMockSlot();
+      let editPackHandler = null;
+      slot.querySelectorAll = function (sel) {
+        if (sel === '[data-gp-action="edit-pack"]') {
+          return [{ addEventListener: function (type, fn) { if (type === 'click') editPackHandler = fn; } }];
+        }
+        return [];
+      };
+      // The spy must be visible to the widget's own module scope too: it
+      // looks the global up at call time, so re-arming after the run keeps
+      // the recorded calls.
+      sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+      sb.sandbox.window.mountGearPackWidget = function (el, p) {
+        mounts.push({ el: el, props: p || {} });
+        return realMount.apply(sb.sandbox.window, arguments);
+      };
+      editPackHandler({ stopPropagation: function () {} });
+      const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+      const segBtns = ov.querySelectorAll('[data-gp-em-mode]');
+      return {
+        ov: ov, slot: slot, segBtns: segBtns,
+        mainEl: ov.querySelector('[data-gp-em-main]'),
+        mainMounts: function () {
+          const main = ov.querySelector('[data-gp-em-main]');
+          return mounts.filter((m) => m.el === main);
+        },
+        clickSeg: function (i) {
+          ov.fire('click', {
+            target: { closest: (sel) => (sel === '[data-gp-em-mode]' ? segBtns[i] : null) },
+            stopPropagation: function () {},
+          });
+        },
+      };
+    }
 
-    // Default main canvas is the editable checklist (mountGearPackWidget
-    // re-enters with forceEdit — the sandbox's checklist render is stubbed
-    // but the re-mount call path is what we assert: switching modes calls
-    // mountGearPackWidget with the matching mode flags).
-    const mainEl = ov.querySelector('[data-gp-em-main]');
+    // ── created: the checklist is the only view ─────────────────────────
+    const pre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
+    t.assert(pre.ov, 'Edit Pack modal opens');
+    t.assert(pre.segBtns.length === 3, 'segmented control renders three modes (Edit/Dead Weight/Summary)');
+    t.assert(segMarkup(pre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1
+      && segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-selected="true"') !== -1,
+      'created: the checklist segment is active and the modal opens on it');
+    t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('disabled aria-disabled="true"') !== -1,
+      'created: Dead Weight is disabled (nothing carried yet)');
+    t.assert(segMarkup(pre.ov._innerHTML, 'summary').indexOf('disabled aria-disabled="true"') !== -1,
+      'created: Summary is disabled (trip not finished)');
+    t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('title="Dead weight unlocks once you start the trip"') !== -1,
+      'created: the disabled Dead Weight segment states its reason');
+    pre.clickSeg(1);
+    pre.clickSeg(2);
+    t.assert(pre.segBtns[0].getAttribute('aria-selected') === 'true'
+      && pre.segBtns[1].getAttribute('aria-selected') === 'false'
+      && pre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
+      'created: clicking a disabled segment never selects it (the checklist stays)');
 
-    // DEAD WEIGHT: toggle via the seg button (delegated on the modal).
-    const deadBtn = segBtns[1];
-    ov.fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-em-mode]' ? deadBtn : null) },
-      stopPropagation: function () {},
-    });
-    t.assert(deadBtn.getAttribute('aria-selected') === 'true', 'Dead Weight segment becomes selected');
-    t.assert(mainEl._innerHTML.indexOf('gp-em-dw') !== -1, 'main canvas renders the dead-weight audit');
-    t.assert(mainEl._innerHTML.indexOf('Dead weight:') !== -1, 'dead-weight total renders');
-    t.assert(mainEl._innerHTML.indexOf('Puffy Jacket') !== -1, 'packed item listed in the dead-weight audit');
-    t.assert(mainEl._innerHTML.indexOf('✗ unused') !== -1, 'unused flag renders for the packed-but-unused item');
-    t.assert(mainEl._innerHTML.indexOf('data-gp-dw-toggle') !== -1, 'live trip renders used/unused toggles');
+    // ── started: dead weight leads, the checklist stays available ────────
+    const live = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
+    t.assert(segMarkup(live.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1
+      && segMarkup(live.ov._innerHTML, 'deadweight').indexOf('disabled') === -1,
+      'started: Dead Weight is the default (enabled) segment');
+    t.assert(segMarkup(live.ov._innerHTML, 'edit').indexOf('disabled') === -1,
+      'started: the checklist segment is still enabled');
+    t.assert(segMarkup(live.ov._innerHTML, 'summary').indexOf('disabled aria-disabled="true"') !== -1,
+      'started: Summary is still disabled');
+    t.assert(live.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
+      'started: the modal opens on the dead-weight audit');
+    t.assert(live.mainEl._innerHTML.indexOf('Dead weight:') !== -1, 'dead-weight total renders');
+    t.assert(live.mainEl._innerHTML.indexOf('Puffy Jacket') !== -1, 'packed item listed in the dead-weight audit');
+    t.assert(live.mainEl._innerHTML.indexOf('✗ unused') !== -1, 'unused flag renders for the packed-but-unused item');
+    t.assert(live.mainEl._innerHTML.indexOf('data-gp-dw-toggle') !== -1, 'live trip renders used/unused toggles');
+    live.clickSeg(0);
+    const liveEditMount = live.mainMounts();
+    t.assert(live.segBtns[0].getAttribute('aria-selected') === 'true'
+      && liveEditMount.length === 1
+      && liveEditMount[0].props.mode === 'checklist' && liveEditMount[0].props.readOnly === false,
+      'started: Edit Pack re-mounts the main canvas as the editable checklist');
+    live.clickSeg(2);
+    const liveAfterRefusal = live.mainMounts();
+    t.assert(live.segBtns[0].getAttribute('aria-selected') === 'true'
+      && liveAfterRefusal[liveAfterRefusal.length - 1].props.mode === 'checklist',
+      'started: the disabled Summary segment refuses the click and stays on the checklist (got '
+        + live.segBtns[0].getAttribute('aria-selected') + ' / '
+        + JSON.stringify(liveAfterRefusal.map(function (m) { return m.props.mode; })) + ')');
 
-    // SUMMARY: the read-only card mounts in the main canvas.
-    const sumBtn = segBtns[2];
-    ov.fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-em-mode]' ? sumBtn : null) },
-      stopPropagation: function () {},
-    });
-    t.assert(sumBtn.getAttribute('aria-selected') === 'true', 'Summary segment becomes selected');
-    t.assert(mainEl._innerHTML.indexOf('gp-summary-card') !== -1 || mainEl._innerHTML.indexOf('Gear Pack') !== -1,
-      'summary view mounts the read-only pack card');
-
-    // EDIT PACK: back to the checklist mode flags.
-    const editBtn2 = segBtns[0];
-    ov.fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-em-mode]' ? editBtn2 : null) },
-      stopPropagation: function () {},
-    });
-    t.assert(editBtn2.getAttribute('aria-selected') === 'true', 'Edit Pack segment re-selected');
-
-    // PRE-DEPLOY: no live trip → dead weight renders read-only tags (no
-    // toggles) and notes the flags unlock once live.
-    const sb2 = buildSandbox({
-      storage: {
-        'td_shell_designer_draft': '{"origin":"Sierra"}',
-        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
-        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
-      },
-    });
-    const md2 = buildModalDoc();
-    sb2.sandbox.document = md2.document;
-    sb2.sandbox.window.mountGearWeightWidget = function (el) { el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
-    sb2.sandbox.window.mountGearCategoryWidget = function (el) { el.innerHTML = '<div class="gc-card">Categories</div>'; };
-    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
-    const slot2 = buildMockSlot();
-    let editPackHandler2 = null;
-    slot2.querySelectorAll = function (sel) {
-      if (sel === '[data-gp-action="edit-pack"]') {
-        return [{ addEventListener: function (type, fn) { if (type === 'click') editPackHandler2 = fn; } }];
-      }
-      return [];
-    };
-    sb2.sandbox.window.mountGearPackWidget(slot2, { showConfirm: true });
-    editPackHandler2({ stopPropagation: function () {} });
-    const ov2 = md2.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
-    const seg2 = ov2.querySelectorAll('[data-gp-em-mode]');
-    ov2.fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-em-mode]' ? seg2[1] : null) },
-      stopPropagation: function () {},
-    });
-    const main2 = ov2.querySelector('[data-gp-em-main]');
-    t.assert(main2._innerHTML.indexOf('data-gp-dw-toggle') === -1, 'pre-deploy dead weight has no toggles');
-    t.assert(main2._innerHTML.indexOf('flags unlock once the trip is live') !== -1,
-      'pre-deploy dead weight explains the live-only gate');
+    // ── finished: the summary leads and the checklist is closed ─────────
+    const done = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' });
+    t.assert(segMarkup(done.ov._innerHTML, 'summary').indexOf('class="gp-em-seg-btn active"') !== -1,
+      'finished: Summary is the default segment');
+    t.assert(segMarkup(done.ov._innerHTML, 'edit').indexOf('disabled aria-disabled="true"') !== -1,
+      'finished: the checklist segment is disabled (the trip is over)');
+    t.assert(segMarkup(done.ov._innerHTML, 'deadweight').indexOf('disabled') === -1,
+      'finished: Dead Weight is still enabled');
+    t.assert(done.mainEl._innerHTML.indexOf('gp-summary-card') !== -1 || done.mainEl._innerHTML.indexOf('Gear Pack') !== -1,
+      'finished: the modal opens on the read-only summary card (got: ' + String(done.mainEl._innerHTML).slice(0, 160) + ')');
+    const doneMount = done.mainMounts();
+    t.assert(doneMount.length === 1 && doneMount[0].props.mode === 'summary' && doneMount[0].props.readOnly === true,
+      'finished: the main canvas is mounted read-only as the summary (got '
+        + JSON.stringify(doneMount.map(function (m) { return { mode: m.props.mode, readOnly: m.props.readOnly, forceEdit: m.props.forceEdit }; })) + ')');
+    done.clickSeg(0);
+    t.assert(done.segBtns[2].getAttribute('aria-selected') === 'true'
+      && done.segBtns[0].getAttribute('aria-selected') === 'false'
+      && done.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
+      'finished: the checklist cannot be selected — the summary stays');
+    done.clickSeg(1);
+    t.assert(done.segBtns[1].getAttribute('aria-selected') === 'true'
+      && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
+      'finished: Dead Weight is still reachable after the trip');
   });
 
   await tester.group('Edit Pack modal: Update Pack / close / Escape all re-mount the slot', (t) => {
