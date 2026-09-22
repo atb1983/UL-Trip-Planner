@@ -28,7 +28,7 @@
  * Bridge: attaches to `window.GearKit` when a window exists. This is the
  * THIRD sanctioned service window-bridge alongside `window.ConnectionMonitor`
  * and `window.GearTaxonomy` (AGENTS.md §8): classic include-pipeline
- * consumers (GearOptimizerPanel, GearPackWidget) cannot `import`, so they
+  * consumers (GearPackWidget) cannot `import`, so they
  * read the kit through the bridge at call time (mount/open, after the
  * deferred module block has run). ESM consumers may import the named export
  * — it resolves to the same module instance via the shared

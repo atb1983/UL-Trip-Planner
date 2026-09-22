@@ -135,7 +135,7 @@ Deferred by explicit scope decision (chose A10 + A7). Tracked for later: separat
 
 ## 7. Performance status (current)
 
-From the 2026-08-23 client/server static analysis. **Done (2026-08-24):** gate `new Error().stack` behind a runtime flag (P0); `_pending` timeout/eviction in `cached-rpc.mjs` (P0); store `on()` unsubscribe handles and call in `globalUnmount*View()` (P1); remove `opts.onclick` from `BaseWidget.container` (P1); gate `response.clone().arrayBuffer()` behind a 1 MiB `Content-Length` threshold (P2); sort-based `AppCache` eviction (P3); `WeakMap`/cleanup-adjacent lifecycle fixes; debounce `AppCache` writes (50ms); remove legacy `td_widget_placement` key on boot + optimize visibility version write (P3); `ActiveTripView`/`DashboardView`/`GearOptimizerWidget` listener cleanup.
+From the 2026-08-23 client/server static analysis. **Done (2026-08-24):** gate `new Error().stack` behind a runtime flag (P0); `_pending` timeout/eviction in `cached-rpc.mjs` (P0); store `on()` unsubscribe handles and call in `globalUnmount*View()` (P1); remove `opts.onclick` from `BaseWidget.container` (P1); gate `response.clone().arrayBuffer()` behind a 1 MiB `Content-Length` threshold (P2); sort-based `AppCache` eviction (P3); `WeakMap`/cleanup-adjacent lifecycle fixes; debounce `AppCache` writes (50ms); remove legacy `td_widget_placement` key on boot + optimize visibility version write (P3); `ActiveTripView`/`DashboardView` listener cleanup.
 
 **Open:** finish `document.addEventListener` → `removeEventListener` audit across remaining widgets (P1, partial); tie `SetLocationPanel` poll lifetime to DOM node, not consumer `stop()` (P2); migrate subscriber registries to `WeakMap` (P3).
 

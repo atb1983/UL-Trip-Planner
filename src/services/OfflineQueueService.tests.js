@@ -47,7 +47,7 @@ console.log('✅ All OfflineQueueService tests passed!\n');
 
 // ── Runtime bridge regression ────────────────────────────────────────────
 // Proves the page-load path materializes `window.OfflineQueueService` on the
-// SAME module instance the gear panels (GearClosetPanel, GearOptimizerPanel)
+ // SAME module instance the gear panels (GearClosetPanel)
 // call via window.OfflineQueueService.enqueue / registerHandler. This is the
 // fix for the dead-code bug where src/services/OfflineQueueService.mjs was
 // never loaded, so offline gear deletes/edits were silently dropped.

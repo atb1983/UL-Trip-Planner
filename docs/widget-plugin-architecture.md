@@ -342,7 +342,7 @@ must match the exact dispatch target (see the two event rows).
 | Event | Dispatch target (producer) | Producers | Consumers (bind target) |
 |---|---|---|---|
 | `td:hydration-changed` | **`document`** (`HydrationTrackerFullWidget` after persisting `htfp_scenario_state`) | `HydrationTrackerFullWidget` | GearPack AUTO-row re-derive, compact `HydrationTrackerWidget` live-sync — bound on `document` |
-| `td:gear-closet-changed` | **`window`** | `GearPackCore._writeChecklist`, `HydrationTrackerFullWidget._writeGearChecklist`, TripDialer Pack All | GearOptimizer(Full), TripDialer, BriefingPanel, `HydrationTrackerFullWidget._wirePackLiveSync` — all bound on `window` |
+ | `td:gear-closet-changed` | **`window`** | `GearPackCore._writeChecklist`, `HydrationTrackerFullWidget._writeGearChecklist`, TripDialer Pack All | TripDialer, BriefingPanel, `HydrationTrackerFullWidget._wirePackLiveSync` — all bound on `window` |
 
 **The asymmetry is intentional and pinned by tests:** `td:hydration-changed`
 fires on `document` (bubbles to `window` listeners too — strictly more

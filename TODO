@@ -1,8 +1,3 @@
-- in this case we are departing tomorrow but we just say 08:00 if departing a day that it is not today, we need to indicate the day<div class="td-hero-start" id="td-hero-start">
-        <span class="td-hero-start-ico" aria-hidden="true"><img class="td-hero-start-ico-img" src="assets/svg/start trip.svg" alt="" draggable="false"></span>
-        <span class="td-hero-start-day" id="td-hero-start-day">Departing</span>
-        <span class="td-hero-start-sep" aria-hidden="true">·</span>
-        <span class="td-hero-start-time" id="td-hero-start-time">08:00</span>
-        <span class="td-hero-start-count" id="td-hero-start-count">21h</span>
-        <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display:none;" title="Set start to now">Fix</button>
-      </div>
+
+
+

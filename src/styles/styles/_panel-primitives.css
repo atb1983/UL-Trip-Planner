@@ -3,7 +3,7 @@
 /* ═════════════════════════════════════════════════════════════════════
  *  Panel Primitives — Shared CSS classes for inspector panels
  *
- *  All panels (Favourites, Discovery, Crew, Stats, GearOptimizer, etc.)
+ *  All panels (Favourites, Discovery, Crew, Stats, GearCloset, etc.)
  *  should use these classes instead of defining their own button,
  *  card, or form field styles. This eliminates the alignment/sizing
  *  drift that happens when every panel redefines the same primitives.
