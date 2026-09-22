@@ -79,7 +79,7 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   670_000, // raised 667K → 670K (2026-09): elevation empty-state copy (widget.elevation.noTrip/noTripHint/noTripBody, EN+ES). Each raise is dated because this bound only exists to catch a runaway insertion or an accidental dict reset — the dict legitimately grows with every keyed string, so keep the headroom small and record what filled it.
+      charcountMax:   672_000, // raised 670K → 672K (2026-09, twenty-first pass): the Conditions card's v2 band vocabulary (designer.env.band.*: five captions + scope pair + hover-hint title), the Active Trip panel's STOPS copy (widget.activeTrip.tab.route, route.stopsOne/Many/Count, route.empty, status.nextStop) and the conditions-detail row (widget.activeTrip.conditions.detail/detailAria) — EN+ES, measured 670,168 at the raise. Each raise is dated because this bound only exists to catch a runaway insertion or an accidental dict reset — the dict legitimately grows with every keyed string, so keep the headroom small and record what filled it.
     // Trip Designer's ✨ Triggers rows (designer.triggers.*: button/title/aria,
     // empty state, activity + intensity, the two trip-shape rows, gear/journal,
     // weather tags, warnings, route state, EN+ES) — measured 652,629 at the

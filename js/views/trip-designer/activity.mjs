@@ -47,13 +47,31 @@ globalThis.tdActivityAvailable = function tdActivityAvailable(activityId) {
   if (activityId === 'custom') return tdIsPluginEnabled('activities') && tdHasCustomActivity();
   var label = tdActivityStorageLabel(activityId);
   if (!label) return true;
-  if (!tdIsPluginEnabled('activities')) return true;
+  // With the Activities Customisation plugin OFF the app IS a hiking app
+  // (user request: "if activity customization plugin is disabled, we can only
+  // show presets related to hiking activities"). Everything that selects an
+  // activity is gone in that state — the What section (`tdSyncPluginSections`
+  // hides it), the activity presets (`tdFilterPresets`) and the gear dialogs'
+  // activity pills — while the app's own fallback activity is `'hike'`
+  // everywhere (`state.activity || 'hike'`, the map's default meta). So the
+  // BASE activity is the only one available, and this checker says so: the
+  // derived surfaces that ask it (the Quick presets row, the map's own
+  // activity control, a Surprise Me pick that has to be remapped) then cannot
+  // offer a trip the user has no way to describe. Availability is one rule
+  // with one owner — a per-surface "is the plugin off?" filter would be a
+  // second, and they would drift.
+  if (!tdIsPluginEnabled('activities')) return activityId === 'hike';
   var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
   try {
     return !ls || ls.getItem('activity_' + label) !== 'false';
   } catch (_) { return true; }
 };
 
+// The activity a fallback lands on: the first the user can actually take.
+// With the Activities Customisation plugin off that is 'hike' — the base
+// activity and the app's own default — so a deleted custom activity, or a
+// Surprise Me mood whose activity is unavailable, lands on a hiking trip
+// rather than on a walk the plugin-off UI cannot name.
 globalThis.tdFirstAvailableActivity = function tdFirstAvailableActivity() {
   var defaults = ['walk', 'hike', 'run', 'cycle'];
   for (var i = 0; i < defaults.length; i++) {

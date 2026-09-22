@@ -21,17 +21,24 @@
   var CSS = ''
     + '.ep-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
     // Compact mini row — matches the other widgets' collapsed previews
-    // (SavedRoutes/Forecast are a single ~36-40px row). The icon drives the
-    // height: 32px + tight 4px padding keeps the collapsed card uniform.
-    // Hidden by default; the mini selector below shows it. Self-contained on
-    // purpose: it matches on the SLOT attribute too, so a host that sets
-    // data-widget-state="mini" before/without mirroring it onto the .widget
-    // wrapper still renders the preview instead of a blank collapsed card.
-    + '.ep-mini-preview{display:none;align-items:center;gap:8px;padding:4px 2px 4px}'
-    + '.ep-mini-ico{width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(167,139,250,0.16));border:1px solid rgba(6,182,212,0.35);box-shadow:0 4px 14px rgba(6,182,212,0.18),inset 0 1px 1px rgba(255,255,255,0.12)}'
+    // (SavedRoutes/Forecast/Map are a single row inside the collapsed card's
+    // shared 28px band). This widget styles its preview CONTENTS only: the row
+    // box is owned by _widgets.css (`flex: 1 1 auto; padding: 0`), and nothing
+    // here may restate it. Hidden by default; the mini selector below shows it.
+    // Self-contained on purpose: it matches on the SLOT attribute too, so a host
+    // that sets data-widget-state="mini" before/without mirroring it onto the
+    // .widget wrapper still renders the preview instead of a blank collapsed
+    // card.
+    // The 24px chip is the tallest the band carries (same size as Gear
+    // Optimizer's orb and Celestial Outlook's medal): a 32px chip in a 28px
+    // row was sliced 2px at the top AND the bottom, and the two text lines
+    // overflowed it by another 0.63px each — the row's own `overflow: hidden`
+    // turned that into a visible cut on the card, not a taller card.
+    + '.ep-mini-preview{display:none;align-items:center;gap:8px}'
+    + '.ep-mini-ico{width:24px;height:24px;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(167,139,250,0.16));border:1px solid rgba(6,182,212,0.35);box-shadow:0 4px 14px rgba(6,182,212,0.18),inset 0 1px 1px rgba(255,255,255,0.12)}'
     + '.ep-mini-body{flex:1;min-width:0}'
-    + '.ep-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12.5px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.ep-mini-gain{font-size:9.5px;color:var(--accent,#06b6d4);font-weight:800;margin-top:2px;letter-spacing:0.2px}'
+    + '.ep-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12.5px;color:var(--text-primary,#f8fafc);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ep-mini-gain{font-size:9.5px;color:var(--accent,#06b6d4);font-weight:800;line-height:1.2;margin-top:1px;letter-spacing:0.2px}'
     + '.ep-body{display:block}'
     + '[data-widget-state="mini"] .ep-body{display:none!important}'
     + '[data-widget-state="mini"] .ep-mini-preview{display:flex!important}'

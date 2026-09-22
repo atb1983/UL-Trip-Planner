@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>As served — Quick Log (moments first) + Conditions (five bands)</title>
+<style>
+  body { margin: 0; background: #0b1220; color: #cbd5e1;
+         font: 13px/1.5 Inter, system-ui, sans-serif; padding: 16px; }
+  h1 { font-size: 14px; font-weight: 700; letter-spacing: .3px; margin: 0 0 4px; color: #e2e8f0; }
+  p { margin: 0 0 14px; color: #94a3b8; max-width: 900px; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font-size: 11px; text-transform: uppercase; letter-spacing: .8px;
+               color: #64748b; margin-bottom: 6px; }
+  img { max-width: 100%; display: block; border: 1px solid #1e293b; border-radius: 8px; background: #0f172a; }
+  .narrow img { max-width: 400px; }
+</style>
+</head>
+<body>
+  <h1>The two cards, as the SERVED app paints them</h1>
+  <p>Both captured by the probes against the built <code>public/</code> bundle (headless Chromium), not from markup.
+     Left: the Active Trip Quick Log with the <strong>moments group leading</strong> after the swap.
+     Right: the Trip designer Conditions card's five bands.</p>
+  <div class="row">
+    <figure class="narrow">
+      <figcaption>Quick Log — moments first, purple, expanded</figcaption>
+      <img src="atf-quicklog-card.png" alt="Quick Log card: Moments group above the Journal group">
+    </figure>
+    <figure class="narrow">
+      <figcaption>Quick Log — collapsed (both groups hidden, head kept)</figcaption>
+      <img src="atf-quicklog-collapsed.png" alt="Quick Log card collapsed to its head row">
+    </figure>
+    <figure class="narrow">
+      <figcaption>Conditions — five bands</figcaption>
+      <img src="env-bands-card.png" alt="Conditions card: Forecast, Conditions, Plan, Assessment, Route bands">
+    </figure>
+  </div>
+</body>
+</html>

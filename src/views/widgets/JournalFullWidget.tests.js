@@ -248,7 +248,13 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Movement & Trail') !== -1, 'renders Movement & Trail section');
     t.assert(slot._innerHTML.indexOf('Gear & Pack Delta') !== -1, 'renders Gear & Pack Delta section');
     t.assert(slot._innerHTML.indexOf('Weather Reality') !== -1, 'renders Weather Reality section');
-    t.assert(slot._innerHTML.indexOf('Copy Summary') !== -1 || slot._innerHTML.indexOf('Copy') !== -1, 'renders Copy CTA button');
+    // User request: the footer's second Copy CTA (the drawer header already
+    // copies the same text) is replaced by "Plan similar trip".
+    t.assert(slot._innerHTML.indexOf('data-jfs-action="plan-similar"') !== -1
+      && slot._innerHTML.indexOf('Plan similar trip') !== -1,
+      'renders the Plan similar trip CTA (replaces the duplicate footer Copy)');
+    t.assert(slot._innerHTML.indexOf('data-jfs-action="copy-summary"') === -1,
+      'the duplicate footer Copy CTA is retired (the drawer header still copies)');
     t.assert(slot._innerHTML.indexOf('Edit Trip Log') !== -1 || slot._innerHTML.indexOf('Edit') !== -1, 'renders Edit Trip CTA button');
   });
 
@@ -748,6 +754,122 @@ async function runTests() {
       'archived D1-space day pills label 1-based without a double shift');
   });
 
+  await tester.group('Plan similar trip: seeds the designer from the trip being read', (t) => {
+    // User request: the summary's footer CTA hands the trip over to the Trip
+    // Designer pre-filled. The handoff is the app's existing "described trip →
+    // designer draft" seam (the Inspiration widget's): write a draft + flag the
+    // next mount to hydrate it + flip the shell to 'designing'.
+    const trip = {
+      title: 'Old Ridge Loop',
+      missionParams: {
+        origin: 'Malagon', originName: 'Malagon', originLat: 39.05, originLon: -3.85,
+        destination: 'Madrid', destinationName: 'Madrid', destinationLat: 40.4168, destinationLon: -3.7038,
+        activity: 'Hiking', durationDays: 3, distanceKm: 42.5,
+      },
+    };
+    const store = {};
+    let mode = null;
+    let gates = 0;
+    let closed = 0;
+    const sb = buildSandbox({
+      localStorage: store,
+      inspector: { close: function () { closed++; } },
+      globals: {
+        globalConfirmTripCreation: function (fn) { gates++; sb.window.__proceed = fn; },
+        globalShellMode: { set: function (m) { mode = m; } },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: trip });
+    const planBtn = slot.querySelector('[data-jfs-action="plan-similar"]');
+    t.assert(!!planBtn, 'the Plan similar trip CTA is rendered + wired');
+    if (planBtn) planBtn.click();
+
+    t.assert(gates === 1, 'the shared create-trip gate is the only exit (never a silent handoff)');
+    t.assert(!store['td_shell_designer_draft'] && !sb.window.__tdInspirationDraft && mode === null,
+      'nothing is written or navigated while the gate is still undecided');
+
+    // The gate's canonical teardown clears the draft key before proceeding —
+    // the seed must have been read BEFORE that (a live trip would otherwise
+    // seed from nothing).
+    delete store['td_shell_designer_draft'];
+    if (typeof sb.window.__proceed === 'function') sb.window.__proceed();
+    const seed = store['td_shell_designer_draft'] ? JSON.parse(store['td_shell_designer_draft']) : {};
+    t.assert(seed.origin === 'Malagon' && seed.originLat === 39.05 && seed.originLon === -3.85,
+      'seed carries the first WHERE end label + position');
+    t.assert(seed.destination === 'Madrid' && seed.destinationLat === 40.4168 && seed.destinationLon === -3.7038,
+      'seed carries the second WHERE end label + position');
+    t.assert(seed.activity === 'Hiking' && seed.durationDays === 3 && seed.estimatedDistance === 42.5,
+      'seed carries WHAT + how long + the distance');
+    t.assert(seed.tripName === undefined && seed.routeId === undefined && seed.startDate === undefined,
+      'seed invents no name, no route association and no dates');
+    t.assert(sb.window.__tdInspirationDraft === true,
+      'the mount is flagged to hydrate this draft (not mount blank)');
+    t.assert(mode === 'designing' && closed === 1,
+      'the drawer closes and the shell flips to designing');
+  });
+
+  await tester.group('Plan similar trip: a LIVE trip seeds from its own draft before the gate wipes it', (t) => {
+    // The hazard this pins: for a live trip the subject and the target are the
+    // SAME key, and the gate's canonical teardown (atClearActiveTripState)
+    // clears it — so a subject read inside the proceed callback seeds from
+    // nothing exactly when the user is mid-trip.
+    const liveDraft = {
+      origin: 'Barcelona', originName: 'Barcelona', originLat: 41.39, originLon: 2.17,
+      destination: 'Girona', destinationLat: 41.98, destinationLon: 2.82,
+      activity: 'cycle', durationDays: 2, distance: 120, tripName: 'Coast Run',
+    };
+    const store = { td_shell_designer_draft: JSON.stringify(liveDraft) };
+    let mode = null;
+    let gates = 0;
+    const sb = buildSandbox({
+      localStorage: store,
+      globals: {
+        globalConfirmTripCreation: function (fn) { gates++; sb.window.__proceed = fn; },
+        globalShellMode: { set: function (m) { mode = m; } },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    // A live summary mount carries no trip object → the subject is the live
+    // designer draft (the trip this summary is about).
+    sb.window.mountJournalFull(slot, { mode: 'summary' });
+    const planBtnLive = slot.querySelector('[data-jfs-action="plan-similar"]');
+    if (planBtnLive) planBtnLive.click();
+    t.assert(gates === 1, 'a live trip goes through the same gate');
+
+    // The gate's teardown, then its proceed.
+    delete store['td_shell_designer_draft'];
+    if (typeof sb.window.__proceed === 'function') sb.window.__proceed();
+    const seed = store['td_shell_designer_draft'] ? JSON.parse(store['td_shell_designer_draft']) : {};
+    t.assert(seed.origin === 'Barcelona' && seed.destination === 'Girona',
+      'a live trip seeds both WHERE ends from its own draft');
+    t.assert(seed.activity === 'cycle' && seed.durationDays === 2 && seed.estimatedDistance === 120,
+      'a live trip seeds activity, length and distance (draft.distance chain)');
+    t.assert(seed.tripName === undefined && seed.originLat === 41.39,
+      'the new trip gets its own name but keeps the located end');
+    t.assert(sb.window.__tdInspirationDraft === true && mode === 'designing',
+      'the handoff completes after the gate approves');
+
+    // No gate available (pre-gate sandboxes) → the handoff still runs.
+    const store2 = { td_shell_designer_draft: JSON.stringify(liveDraft) };
+    let mode2 = null;
+    const sb2 = buildSandbox({
+      localStorage: store2,
+      globals: { globalShellMode: { set: function (m) { mode2 = m; } } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2);
+    const slot2 = buildMockSlot();
+    sb2.window.mountJournalFull(slot2, { mode: 'summary' });
+    const planBtn2 = slot2.querySelector('[data-jfs-action="plan-similar"]');
+    if (planBtn2) planBtn2.click();
+    const seed2 = store2['td_shell_designer_draft'] ? JSON.parse(store2['td_shell_designer_draft']) : {};
+    t.assert(sb2.window.__tdInspirationDraft === true && mode2 === 'designing'
+      && seed2.origin === 'Barcelona',
+      'no gate available → the handoff still completes');
+  });
+
   await tester.group('historical trip summary is truly read-only (Edit hidden, Copy/Close kept)', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);
@@ -762,8 +884,11 @@ async function runTests() {
       && pastSlot._innerHTML.indexOf('data-jfs-action="edit-btn"') === -1
       && pastSlot._innerHTML.indexOf('Edit Trip Log') === -1,
       'past trip summary hides every Edit affordance');
-    t.assert(pastSlot._innerHTML.indexOf('Copy Summary') !== -1 && pastSlot._innerHTML.indexOf('Copy') !== -1,
-      'past trip summary keeps Copy');
+    t.assert(pastSlot._innerHTML.indexOf('data-jfs-action="copy-summary"') === -1
+      && pastSlot._innerHTML.indexOf('data-jfs-action="plan-similar"') !== -1,
+      'past trip summary swaps the duplicate Copy for Plan similar trip');
+    t.assert(pastSlot._innerHTML.indexOf('data-jfs-action="copy"') !== -1,
+      'past trip summary keeps the header Copy');
     t.assert(pastSlot._innerHTML.indexOf('data-jfs-action="close"') !== -1,
       'past trip summary keeps Close');
 

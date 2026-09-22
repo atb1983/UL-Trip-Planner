@@ -670,27 +670,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
   </div>
   <div class="td-env-content" role="region" aria-label="Conditions details" id="td-env-content">
 
-    <!-- Trip range (user request): the Conditions card opens with the
-         trip's ACTUAL date range — the designer-selected start (calendar
-         day + exact time) → the planned end (start + durationDays) — so
-         the briefing always shows when the trip runs, mirroring the When
-         range pill's 📅 day · time → 🏁 day · time segments. Filled by
-         tdEnvRenderTripRange; hidden until a start date + duration exist
-         (dates/times are written via textContent — never innerHTML). -->
-    <div class="td-env-range" id="td-env-range" hidden>
-      <span class="td-env-range-seg td-env-range-start">
-        <span class="td-env-range-ico" aria-hidden="true">📅</span>
-        <span class="td-env-range-day" data-bind="env-range-start-day">—</span>
-        <span class="td-env-range-time" data-bind="env-range-start-time"></span>
-      </span>
-      <span class="td-env-range-arrow" aria-hidden="true">→</span>
-      <span class="td-env-range-seg td-env-range-end">
-        <span class="td-env-range-ico" aria-hidden="true">🏁</span>
-        <span class="td-env-range-day" data-bind="env-range-end-day">—</span>
-        <span class="td-env-range-time" data-bind="env-range-end-time"></span>
-      </span>
-    </div>
-
+    <div class="td-env-band td-env-band--forecast" data-env-band="forecast" data-env-band-needs="td-env-loc-row td-env-day-row">
+      <div class="td-env-band-cap">
+        <span class="td-env-band-lbl" data-i18n="designer.env.band.forecast">Forecast</span>
+      </div>
+      <div class="td-env-band-body">
     <!-- Location bar (was "Freshness + location"): the forecast-location
          line on top (which place the numbers below describe + the refresh),
          the location chips row beneath it.
@@ -746,24 +730,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         </div>
       </div>
     </div>
-
-    <!-- Waypoint strip (user requirement): a compact route readout of the
-         stops followed by the Destination (primary, highlighted), in travel
-         order, with → connectors. Filled by tdRefreshEnvironmentPreview from
-         state.destination + state.destinations (using the loaded route's own
-         waypoint types for the icons); hidden when there is nothing to show. -->
-    <div class="td-env-waypoints" id="td-env-waypoints" hidden>
-      <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
-    </div>
-
-    <!-- Trip weather envelope (docs/trip-weather-envelope.md): the overall
-         weather across the WHOLE trip — coldest low → warmest high, peak
-         wind and hazard chips — not a forecast per waypoint. Reuses the
-         waypoints row styling (no new card CSS). -->
-    <div class="td-env-waypoints td-env-envelope" id="td-env-envelope" hidden>
-      <span class="td-env-waypoints-list" id="td-env-envelope-list"></span>
-    </div>
-
     <!-- Day selector row (v2, user request): the day-selector chips.
          Multi-day trips only (the whole row hides for a 1-day trip). The
          row had a redundant date-label button beside the chips showing the
@@ -778,7 +744,37 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <button type="button" class="td-env-day-chip wt-mn-tab" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-month">—</span><span class="td-env-day-num">—</span></button>
       </div>
     </div>
+      </div>
+      <div class="td-env-band-more">
+    <!-- Trip range (user request): the Conditions card opens with the
+         trip's ACTUAL date range — the designer-selected start (calendar
+         day + exact time) → the planned end (start + durationDays) — so
+         the briefing always shows when the trip runs, mirroring the When
+         range pill's 📅 day · time → 🏁 day · time segments. Filled by
+         tdEnvRenderTripRange; hidden until a start date + duration exist
+         (dates/times are written via textContent — never innerHTML). -->
+    <div class="td-env-range" id="td-env-range" hidden>
+      <span class="td-env-range-seg td-env-range-start">
+        <span class="td-env-range-ico" aria-hidden="true">📅</span>
+        <span class="td-env-range-day" data-bind="env-range-start-day">—</span>
+        <span class="td-env-range-time" data-bind="env-range-start-time"></span>
+      </span>
+      <span class="td-env-range-arrow" aria-hidden="true">→</span>
+      <span class="td-env-range-seg td-env-range-end">
+        <span class="td-env-range-ico" aria-hidden="true">🏁</span>
+        <span class="td-env-range-day" data-bind="env-range-end-day">—</span>
+        <span class="td-env-range-time" data-bind="env-range-end-time"></span>
+      </span>
+    </div>
+      </div>
+    </div>
 
+    <div class="td-env-band td-env-band--conditions" data-env-band="conditions" data-env-band-needs="td-env-weather-grid td-env-envelope">
+      <div class="td-env-band-cap">
+        <span class="td-env-band-lbl" data-i18n="designer.env.band.conditions">Conditions</span>
+        <span class="td-env-band-scope" data-bind="env-band-scope">—</span>
+      </div>
+      <div class="td-env-band-body">
     <!-- Weather detail rows (v2 — user request): banner + stat tiles merged
          into ONE compact hero row. Wind and rain are inline metrics on the
          right side instead of a separate 3-column tile grid below. -->
@@ -812,7 +808,23 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         </span>
       </div>
     </div>
+      </div>
+      <div class="td-env-band-more">
+    <!-- Trip weather envelope (docs/trip-weather-envelope.md): the overall
+         weather across the WHOLE trip — coldest low → warmest high, peak
+         wind and hazard chips — not a forecast per waypoint. Reuses the
+         waypoints row styling (no new card CSS). -->
+    <div class="td-env-waypoints td-env-envelope" id="td-env-envelope" hidden>
+      <span class="td-env-waypoints-list" id="td-env-envelope-list"></span>
+    </div>
+      </div>
+    </div>
 
+    <div class="td-env-band td-env-band--plan" data-env-band="plan" data-env-band-needs="td-env-actions td-nowcast td-env-risks">
+      <div class="td-env-band-cap">
+        <span class="td-env-band-lbl" data-i18n="designer.env.band.plan">Plan</span>
+      </div>
+      <div class="td-env-band-body">
     <!-- v2: actions + nowcast merged into one compact block. The nowcast
          sits directly below the pills with minimal gap instead of a separate
          bordered row. -->
@@ -832,7 +844,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         </span>
       </button>
     </div>
-
     <!-- Nowcast (v2): compact inline row directly below the action pills,
          sharing the same block instead of a separate bordered section. -->
     <div class="td-nowcast td-nowcast--inline" id="td-nowcast" hidden>
@@ -842,7 +853,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <span class="td-nowcast-detail" data-bind="nowcast-detail"></span>
       </div>
     </div>
-
     <!-- Quick Risks (v2) — card component with canonical chevron +
          .collapsed toggle (same pattern as the form sections / env card). -->
     <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
@@ -855,14 +865,20 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <div class="br-risks-list" id="td-env-risks-list"></div>
       </div>
     </div>
+      </div>
+    </div>
 
+    <div class="td-env-band td-env-band--assessment" data-env-band="assessment" data-env-band-needs="td-env-score-card">
+      <div class="td-env-band-cap">
+        <span class="td-env-band-lbl" data-i18n="designer.env.band.assessment">Assessment</span>
+      </div>
+      <div class="td-env-band-body">
     <!-- Trip Score (v2) — card component below Quick Risks, gated by insights plugin -->
     <div class="td-insp-card td-risk-card td-score-card" id="td-env-score-card" hidden>
-      <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-score-body">
+      <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle">
         <span class="td-risk-card-title td-score-card-title"><span class="br-chip" aria-hidden="true">📊</span> <span data-i18n="designer.env.score.title">Trip Score</span></span>
         <div class="td-score-h-right" style="display:flex;align-items:center;gap:6px;">
           <span class="td-score-val-badge" id="td-env-score-badge" data-bind="env-score-badge">—</span>
-          <span class="td-sec-chevron" aria-hidden="true">▾</span>
         </div>
       </div>
       <div class="td-risk-card-body td-score-card-body" id="td-env-score-body">
@@ -877,6 +893,25 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         </div>
       </div>
     </div>
+      </div>
+    </div>
+
+    <div class="td-env-band td-env-band--route" data-env-band="route" data-env-band-needs="td-env-waypoints">
+      <div class="td-env-band-cap">
+        <span class="td-env-band-lbl" data-i18n="designer.env.band.route">Route</span>
+      </div>
+      <div class="td-env-band-body">
+    <!-- Waypoint strip (user requirement): a compact route readout of the
+         stops followed by the Destination (primary, highlighted), in travel
+         order, with → connectors. Filled by tdRefreshEnvironmentPreview from
+         state.destination + state.destinations (using the loaded route's own
+         waypoint types for the icons); hidden when there is nothing to show. -->
+    <div class="td-env-waypoints" id="td-env-waypoints" hidden>
+      <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
+    </div>
+      </div>
+    </div>
+
 
   </div>
 </div>

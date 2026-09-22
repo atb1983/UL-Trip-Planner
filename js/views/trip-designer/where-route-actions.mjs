@@ -10,6 +10,8 @@
  *      Routes visibility (the rule itself is owned by the card module's
  *      actionState()).
  *   3. tdCalculateRoute — the Calculate action.
+ *   4. tdResetCanvasRouteState — the BOUNDARY release for the canvas-scoped
+ *      applied route (mount / unmount), so a route never crosses a mount.
  *
  * Shared state lives in ./state.mjs (globalThis); these are attached to
  * globalThis so bare calls resolve in real ES modules, the same convention as
@@ -21,6 +23,33 @@
 // module scopes, so a bare cross-module call would resolve there and still
 // throw in a real browser ESM module.
 import { orderedTripPoints } from '../../route-ui-helpers.mjs';
+
+// The applied route lives on the canvas ELEMENT, and `canvasEl._tdRoute` IS "a
+// route is loaded" for every route surface (the map card and its pins, the
+// WHERE chip and its bar mode, the section peek, the offline card's bbox and
+// map.mjs's cached-action singleton). `#shell-canvas` is ONE node for the whole
+// session — every view mounts into it and clears its CHILDREN — so a route
+// loaded by one trip kept decorating the next (user report: "I'm still seeing a
+// loaded route in the trip designer when I just created a new trip"). The mount
+// calls this in its fresh-entry guarantee (before every hydration and before
+// `props.route`, so a route the user asked for still lands) and the unmount
+// calls it too; `tdClearRoute` (Reset / the chip's ✕) keeps its own copy of the
+// three fields. See AGENTS.md §8 — do not re-solve this per surface.
+//
+// `_tdRouteFieldBackup` is tdApplyRoute's before/after snapshot: keeping it
+// would let the next trip's first tdClearRoute "restore" the PREVIOUS trip's
+// distance, name and activity. `_tdResetRouteCacheAction` releases the
+// offline-map controller, a module singleton bound to the DOM the route was
+// loaded in (it would otherwise price and warm the old route's area).
+globalThis.tdResetCanvasRouteState = function tdResetCanvasRouteState(canvasEl) {
+  if (!canvasEl) return;
+  canvasEl._tdRoute = null;
+  canvasEl._tdSelectedRouteId = null;
+  canvasEl._tdRouteFieldBackup = null;
+  if (typeof globalThis._tdResetRouteCacheAction === 'function') {
+    try { globalThis._tdResetRouteCacheAction(); } catch (_) { /* best-effort */ }
+  }
+};
 
 // Mirror the map card's Calculate / Save actions into the WHERE chain.
 //

@@ -28,7 +28,15 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     + '.hydration-tracker-widget .w-h .plugin-demo-badge{margin-left:auto}'
     + '.hydration-tracker-widget .w-h .plugin-demo-badge + .wam-trigger{margin-left:6px}'
     + '.ht-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
-    + '.ht-mini-preview{display:flex;flex-direction:column;gap:6px;padding:6px 0 2px}'
+    // The row's own layout lives here, NOT on the mini-scoped rule: the
+    // preview row's BOX (height, padding, flex, gap) is owned by _widgets.css,
+    // so a `[data-widget-state="mini"] .ht-mini-preview{…gap:8px}` restated a
+    // box property on the same element — the collapse guard in
+    // src/styles/styles.tests.js catches it now. These declarations are what
+    // the visible row renders either way (the shared global
+    // `.widget-mini-preview{display:none!important}` is what keeps it off the
+    // expanded card), so the mini rule below only has to show it.
+    + '.ht-mini-preview{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}'
     // Dashboard "Your scenario" badge — same right-aligned slot as the demo
     // pill (mirrors .plugin-demo-badge chrome) but informational (no click).
     + '.hydration-tracker-widget .w-h .ht-scenario-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.38);color:#6ee7b7;font-size:8.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;margin-left:auto;line-height:1.5;white-space:nowrap}'
@@ -60,7 +68,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     // info when condensed"). !important beats the global
     // .widget-mini-preview{display:none!important} hide rule when the slot is
     // collapsed, while expanded cards keep the preview hidden.
-    + '[data-widget-state="mini"] .ht-mini-preview{display:flex!important;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}'
+    + '[data-widget-state="mini"] .ht-mini-preview{display:flex!important}'
     + '[data-widget-state="mini"] .ht-mini-sub{display:none}'
     + '[data-widget-state="mini"] .ht-mini-bar{display:none}'
     + '.widget-mini-preview .ht-body{display:none}'

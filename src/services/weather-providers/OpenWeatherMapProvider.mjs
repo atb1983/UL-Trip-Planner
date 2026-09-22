@@ -414,13 +414,15 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
       humidity: (match.main ? match.main.humidity : 0),
       condition: (match.weather && match.weather[0] ? match.weather[0].main : "") || "",
       thermalIcon: tempVal > 30 ? "🔥" : (tempVal < 5 ? "🧊" : "🌡️"),
-      // Real DAILY min/max for the CURRENT /weather response: OWM puts the
-      // day's observed low/high on main.temp_min/temp_max. The 5-day
-      // /forecast list only carries blocks from the next 3h step, so it
-      // MISSES today's earlier extremes (e.g. the 15:00 peak on a heatwave
-      // day) — consumers were inventing ranges from the current temp
-      // (user report: "31°–44°C" when today's real max was 40°). Carry the
-      // real values so day cards / freshness bars stop fabricating highs.
+      // OWM's "/weather" main.temp_min/temp_max are the reading's OWN
+      // instantaneous band ("temperature at the moment" in their wording) —
+      // NOT the day's observed low/high, which is what this shape used to
+      // claim. They are carried for context only (`atTodayHiLo`'s last
+      // resort) and are never the day's range: the ONE owner of that is
+      // WeatherService._processForecastDays, which unions the day's own
+      // /forecast blocks with today's reading (a current reading of 19° used
+      // to be published as a 19/19 "day range" beside blocks running to 34°).
+      // 5-day payload, no /weather pair.
       tempMin: (isRealTime && match.main && typeof match.main.temp_min === 'number' && isFinite(match.main.temp_min))
         ? Math.round(match.main.temp_min) : null,
       tempMax: (isRealTime && match.main && typeof match.main.temp_max === 'number' && isFinite(match.main.temp_max))

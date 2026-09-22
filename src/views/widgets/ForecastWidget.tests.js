@@ -669,12 +669,27 @@ async function runTests() {
     vm.runInContext(stripEsm(source), context.sandbox);
     vm.runInContext(stripEsm(fullSrc), context.sandbox);
     const slot = buildMockSlot();
+    // The trip's places are offered by a TRIP surface (see the day-range
+    // group): the panel reads the same declaration the compact widget does.
     context.sandbox.window.mountForecastFull(slot, {
       weather: { current: { temp: 15, condition: 'Clear' }, days: [{ actualHigh: 20, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' }, hourly: [] }] },
       homeLocation: { lat: 40.4, lon: -3.7, name: 'Sierra' },
+      surface: 'active',
     });
     const pills = slot.querySelectorAll('.fcf-loc-pill');
-    t.assert(pills.length === 3, 'base + two draft waypoints render as pills (got ' + pills.length + ')');
+    t.assert(pills.length === 3, 'base + two draft waypoints render as pills on a trip surface (got ' + pills.length + ')');
+    // ...and a PLAIN mount (no declaration → dashboard) offers the place
+    // alone — the same panel opened from the dashboard must not list the
+    // trip's waypoints as forecast places.
+    const plainSlot = buildMockSlot();
+    context.sandbox.window.mountForecastFull(plainSlot, {
+      weather: { current: { temp: 15, condition: 'Clear' }, days: [{ actualHigh: 20, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' }, hourly: [] }] },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Sierra' },
+      surface: 'dashboard',
+    });
+    t.assert(plainSlot.querySelectorAll('.fcf-loc-pill').length === 1,
+      'plain mount: one pill (the place), no trip waypoints (got '
+      + plainSlot.querySelectorAll('.fcf-loc-pill').length + ')');
     t.assert(pills[0].getAttribute('aria-pressed') === 'true' && pills[1].getAttribute('aria-pressed') === 'false',
       'base pill is selected by default');
     const meta = slot.querySelector('.w-meta');
@@ -844,8 +859,8 @@ async function runTests() {
     // the hazard time) using the unified red/yellow system, plus the same
     // trip day-range highlight as the compact widget.
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
-    t.assert(fullSrc.indexOf("import { _buildDemoWeather, _readTripWindow } from '/js/widgets/ForecastWidget.mjs'") !== -1,
-      'full widget imports the shared trip-window resolver (_readTripWindow)');
+    t.assert(fullSrc.indexOf("import { _buildDemoWeather, _readTripWindow, _resolveTripSurface } from '/js/widgets/ForecastWidget.mjs'") !== -1,
+      'full widget imports the shared trip-window resolver (_readTripWindow) AND the one trip-surface rule (_resolveTripSurface)');
     t.assert(fullSrc.indexOf("import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs'") !== -1,
       'full widget imports the unified hazard helper (forecastDayHazard)');
     // User request: the fcf-haz-card is SHARED — markup, card CSS and the
@@ -857,7 +872,7 @@ async function runTests() {
     t.assert(/WEATHER_HAZARD_CARD_CSS/.test(fullSrc) && /weatherHazardListHtml\(/.test(fullSrc)
       && /wireWeatherHazardCards\(slotEl/.test(fullSrc),
       'full widget embeds the shared card CSS + builds/wires via the shared kit');
-    t.assert(/_buildHazards\(wx, i\)/.test(fullSrc), 'hazards are scoped to the selected day detail');
+    t.assert(/_buildHazards\(wx, i, tripAware\)/.test(fullSrc), 'hazards are scoped to the selected day detail (and read the surface decision)');
     t.assert(/\.fcf-haz-card\{/.test(hazKitSrc), 'shared kit ships the hazard card chrome (fcf-haz-card)');
     t.assert(/\.fcf-haz-card\.red\{/.test(hazKitSrc), 'shared kit ships the red severe card variant');
     t.assert(/weatherHazardListHtml/.test(hazKitSrc) && /fcf-haz-sev/.test(hazKitSrc) && /fcf-haz-time/.test(hazKitSrc),
@@ -1051,7 +1066,9 @@ async function runTests() {
       slotH.innerHTML.indexOf('data-fcf-haz-cal="1"') !== -1,
       'hazard card carries the time and the Calendar action (Remind is source-gated on the notifications plugin, so it stays a source-level pin)');
 
-    // Trip legend + green tint: legend shows only with an active draft.
+    // Trip legend + green tint: legend shows only on a TRIP SURFACE with an
+    // active draft — the panel reads the same declaration the compact widget
+    // does (user report: the dashboard's Forecast must not follow the trip).
     const now0 = new Date();
     now0.setHours(12, 0, 0, 0);
     const tripDraft = JSON.stringify({
@@ -1070,18 +1087,32 @@ async function runTests() {
     vm.runInContext(stripEsm(fullSrc), ctxT.sandbox);
     const slotT = buildMockSlot();
     const dtDay = function (i) { return Math.floor(new Date(now0.getTime() + i * 86400000).getTime() / 1000); };
+    const tripWeather = { current: {}, days: [0, 1, 2].map(function (i) {
+      return { dt: dtDay(i), actualHigh: 20 + i, actualLow: 10 + i, weekday: 'Day', start: { condition: 'Clear' }, hourly: [{ time: '09:00', slot: { temp: 12, rain: 0, wind: 5 } }] };
+    }) };
     ctxT.sandbox.window.mountForecastFull(slotT, {
-      weather: { current: {}, days: [0, 1, 2].map(function (i) {
-        return { dt: dtDay(i), actualHigh: 20 + i, actualLow: 10 + i, weekday: 'Day', start: { condition: 'Clear' }, hourly: [{ time: '09:00', slot: { temp: 12, rain: 0, wind: 5 } }] };
-      }) },
+      weather: tripWeather,
       homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+      surface: 'active',
     });
     t.assert(slotT.innerHTML.indexOf('Green = Trip Days') !== -1,
-      'trip legend renders above the tabs when the trip overlaps the window');
+      'trip legend renders above the tabs when the trip overlaps the window (trip surface)');
     t.assert(/class="fcf-day-tab trip"/.test(slotT.innerHTML),
       'in-trip day tabs keep the green trip tint');
     t.assert(slotT.innerHTML.indexOf('🎒') === -1 && slotT.innerHTML.indexOf('fcf-trip-chip') === -1,
       'trip days carry NO backpack icon or chip');
+    // Same draft, DASHBOARD surface → no legend, no tint: the panel behind the
+    // dashboard card states the weather, not the trip.
+    const slotTPlain = buildMockSlot();
+    ctxT.sandbox.window.mountForecastFull(slotTPlain, {
+      weather: tripWeather,
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+      surface: 'dashboard',
+    });
+    t.assert(slotTPlain.innerHTML.indexOf('Green = Trip Days') === -1,
+      'dashboard surface: no trip legend');
+    t.assert(!/class="fcf-day-tab trip"/.test(slotTPlain.innerHTML),
+      'dashboard surface: no trip tint on the day tabs');
   });
 
   await tester.group('full widget demo pre-check: no-key renders demo without fetching', (t) => {
@@ -1331,11 +1362,18 @@ async function runTests() {
       'canonical scale boundary: mild ends at 14°C, warm starts at 15°C');
   });
 
-  await tester.group('trip day-range: highlights in-window days with the green tint + Trip chip', (t) => {
+  await tester.group('trip day-range: a TRIP surface highlights in-window days with the green tint + Trip chip', (t) => {
     // User request: the forecast highlights the trip's day range on the
     // in-range day cards (the explanatory note was removed per user
     // request). Build a synthetic 4-day forecast whose days carry dt
     // timestamps so _readTripWindow can map them to calendar days.
+    //
+    // TRIP CONTEXT IS DECLARED (user report: "when mounted on the dashboard,
+    // it should only show the forecast without taking into account the active
+    // trip"): every mount below passes `activeTripSummary: true`, which is how
+    // the Active Trip canvas marks its own slots. A mount that does NOT say so
+    // gets the plain forecast even with an overlapping draft on disk — pinned
+    // at the end of this group.
     const day0 = new Date();
     day0.setHours(12, 0, 0, 0);
     const dt = function (i) { return Math.floor(new Date(day0.getTime() + i * 86400000).getTime() / 1000); };
@@ -1360,7 +1398,7 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(source), ctxIn.sandbox);
     const slotIn = buildMockSlot();
-    ctxIn.sandbox.window.mountForecastWidget(slotIn, { weather: TRIP_WEATHER });
+    ctxIn.sandbox.window.mountForecastWidget(slotIn, { weather: TRIP_WEATHER, activeTripSummary: true });
     t.assert(slotIn.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
       'day 0 (trip start) is highlighted as in-trip');
     t.assert(slotIn.querySelector('[data-bind="fc-day-1"]').classList.contains('fc-day-trip'),
@@ -1390,7 +1428,7 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(source), ctxOut.sandbox);
     const slotOut = buildMockSlot();
-    ctxOut.sandbox.window.mountForecastWidget(slotOut, { weather: TRIP_WEATHER });
+    ctxOut.sandbox.window.mountForecastWidget(slotOut, { weather: TRIP_WEATHER, activeTripSummary: true });
     t.assert(!slotOut.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
       'no day highlighted when the trip start is outside the forecast');
 
@@ -1401,7 +1439,7 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(source), ctxNone.sandbox);
     const slotNone = buildMockSlot();
-    ctxNone.sandbox.window.mountForecastWidget(slotNone, { weather: TRIP_WEATHER });
+    ctxNone.sandbox.window.mountForecastWidget(slotNone, { weather: TRIP_WEATHER, activeTripSummary: true });
     t.assert(!slotNone.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
       'no highlight without a draft');
 
@@ -1422,9 +1460,70 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(source), ctxQuick.sandbox);
     const slotQuick = buildMockSlot();
-    ctxQuick.sandbox.window.mountForecastWidget(slotQuick, { weather: TRIP_WEATHER });
+    ctxQuick.sandbox.window.mountForecastWidget(slotQuick, { weather: TRIP_WEATHER, activeTripSummary: true });
     t.assert(!slotQuick.querySelector('[data-bind="fc-day-1"]').classList.contains('fc-day-trip'),
       'quick trip highlights only the start day, not the next day');
+
+    // ── The dashboard mount is TRIP-BLIND (user report) ─────────────
+    // Same overlapping draft, same forecast, NO declaration → a plain
+    // forecast for the place. This is the reported bug: the dashboard card
+    // used to tint the trip's days, chip them and (when the trip was overdue)
+    // claim the forecast was for the trip window.
+    const ctxPlain = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        user_location_name: 'Nowhere',
+        td_shell_designer_draft: overlapDraft,
+      },
+    });
+    vm.runInContext(stripEsm(source), ctxPlain.sandbox);
+    // The trip is OVERDUE: the trip-window note's own trigger, which a plain
+    // mount must not honour. Set on the sandbox window because the widget
+    // reads it at render time.
+    ctxPlain.sandbox.window.atActiveTripOverdue = function () { return true; };
+    const slotPlain = buildMockSlot();
+    ctxPlain.sandbox.window.mountForecastWidget(slotPlain, { weather: TRIP_WEATHER });
+    t.assert(!slotPlain.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip')
+      && !slotPlain.querySelector('[data-bind="fc-day-1"]').classList.contains('fc-day-trip'),
+      'plain mount: no trip tint on the in-window days');
+    t.assert(slotPlain.querySelector('[data-bind="fc-trip-0"]').hidden === true,
+      'plain mount: no Trip chip');
+    t.assert(slotPlain.querySelector('[data-bind="fc-stale-note"]').hidden === true,
+      'plain mount: the trip-window stale note stays hidden even when the trip is overdue');
+    // The location control offers the PLACE, not the trip's places.
+    const plainSelectHtml = slotPlain.querySelector('#fc-loc-select').innerHTML;
+    t.assert((String(plainSelectHtml).match(/<option/g) || []).length === 1,
+      'plain mount: exactly one location option (got ' + plainSelectHtml + ')');
+    t.assert(String(plainSelectHtml).indexOf('malagon') === -1 && String(plainSelectHtml).indexOf('🚩') === -1,
+      'plain mount: no trip waypoint offered as a forecast place');
+    t.assert(slotPlain.querySelector('#fc-loc-select').disabled === true,
+      'plain mount: the one-place control is disabled (it is a statement, not a chooser)');
+
+    // ...and `surface: 'active'` is the OTHER canonical declaration (the prop
+    // globalOpenWidgetFullPanel attaches for the AT canvas).
+    const ctxSurface = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        td_shell_designer_draft: overlapDraft,
+      },
+    });
+    vm.runInContext(stripEsm(source), ctxSurface.sandbox);
+    const slotSurface = buildMockSlot();
+    ctxSurface.sandbox.window.mountForecastWidget(slotSurface, { weather: TRIP_WEATHER, surface: 'active' });
+    t.assert(slotSurface.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
+      'surface: "active" declares the trip too (full-panel surface prop)');
+
+    // The flag survives the widget's own remount (↻ Refresh passes no
+    // declaration): a trip surface must not quietly become plain.
+    ctxIn.sandbox.window.refreshForecastWidget(slotIn, { weather: TRIP_WEATHER });
+    t.assert(slotIn.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
+      'the declared trip context sticks to the slot across a remount');
+    // ...while a remount of the PLAIN card stays plain.
+    ctxPlain.sandbox.window.refreshForecastWidget(slotPlain, { weather: TRIP_WEATHER });
+    t.assert(!slotPlain.querySelector('[data-bind="fc-day-0"]').classList.contains('fc-day-trip'),
+      'the plain mount stays trip-blind across a remount');
   });
 
   await tester.group('stale-data hint (offline step 5): last-synced note appears on cached fallback', (t) => {
@@ -1663,7 +1762,10 @@ async function runTests() {
       startDate: new Date().toISOString().slice(0, 16), durationDays: 2,
     }));
     const slot = buildMockSlot();
-    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    // Trip surface: the canonical-key swap writes through to the trip draft,
+    // which only a mount that declares the trip does (a plain mount offers the
+    // place alone and has nothing to swap to).
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER, activeTripSummary: true });
     const select = slot.querySelector('#fc-loc-select');
     t.assert(!!select, 'the location select is wired at mount');
     const handler = select && (select._listeners.change || [])[0];

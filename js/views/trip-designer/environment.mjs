@@ -291,9 +291,13 @@ globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
   ];
   if (sum.basis !== 'forecast') parts.splice(1, 0, sum.basisLabel);
   if (sum.reanchored) parts.push('\uD83D\uDCCD ' + sum.reanchoredLabel);
-  var haz = (sum.hazards || []).map(function (h) { return h.icon + ' ' + h.label; });
+  // The envelope's HAZARDS are deliberately NOT printed here (v2 dedupe):
+  // tdEnvDeriveRisks already folds every one of them into the ONE warning
+  // list (with its own "… on the route" copy), so joining them onto this
+  // line made the same hazard a parallel statement of a fact the risk card
+  // owns — two statements, two sources, one card. The footnote keeps the
+  // readings only (the route-wide range, peak wind, basis, out-of-range).
   var text = parts.join(' \u00B7 ');
-  if (haz.length) text += ' \u00B7 ' + haz.join(' \u00B7 ');
   if (sum.outOfRange > 0 && sum.basis !== 'complete') {
     text += ' \u00B7 ' + t('designer.env.envelope.outOfRange', '{n} beyond forecast')
       .replace('{n}', String(sum.outOfRange));
@@ -1028,15 +1032,6 @@ globalThis.tdToggleRisksCard = function tdToggleRisksCard(card) {
   if (!card || !card.classList) return;
   var collapsed = card.classList.toggle('collapsed');
   var hdr = card.querySelector ? card.querySelector('#td-env-risks-toggle') : null;
-  if (hdr && typeof hdr.setAttribute === 'function') {
-    hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  }
-};;
-
-globalThis.tdToggleScoreCard = function tdToggleScoreCard(card) {
-  if (!card || !card.classList) return;
-  var collapsed = card.classList.toggle('collapsed');
-  var hdr = card.querySelector ? card.querySelector('#td-env-score-toggle') : null;
   if (hdr && typeof hdr.setAttribute === 'function') {
     hdr.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
   }

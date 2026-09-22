@@ -8,13 +8,27 @@
  * 2 things. right now we show journal completion related at the top and then
  * open full journal at the bottom, but we put the moments in between".
  *
+ * User request (later): "swap the journal section for the moments section (the
+ * order)" — the MOMENTS group leads, the JOURNAL group follows.
+ *
  * Checks, against an active trip mounted from the served bundle:
- *   - the card has TWO labelled groups: JOURNAL (ring + remaining + the CTA
- *     into the journal) and MOMENTS (list + add row);
- *   - the journal CTA lives INSIDE the journal group, not below the moments;
+ *   - the card has TWO labelled groups, MOMENTS first: MOMENTS (list + add row)
+ *     and JOURNAL (ring + remaining + the CTA into the journal);
+ *   - the journal CTA lives INSIDE the journal group, not among the moments;
  *   - the head states no completion figure and the fraction appears once (ring);
  *   - the two groups are visually separate blocks (a real gap, own surface);
- *   - adding a moment still works and the layout survives the re-render.
+ *   - adding a moment still works, relabels the MOMENTS group and leaves the
+ *     JOURNAL's label alone (it used to resolve "the card's first
+ *     .atf-ql-glabel", which rewrote the journal's label with "Moments (n)" —
+ *     observed on this very probe at the pre-swap order: labels
+ *     ["Moments (3)","Moments (2)"]);
+ *   - the layout survives the re-render.
+ *
+ * The two groups are resolved by their LABELS, and which one leads is asserted
+ * separately, so a future reorder breaks one check instead of four.
+ * The ring pins the CANONICAL fraction (window.JournalService's 10 gated
+ * sections), not the retired local mirror's /8 — this check read "3/8" while
+ * the card had been stating 3/10 since the canonical model landed.
  *
  * Run: node .freebuff/atf-quicklog-card.cjs    (exit 0 = all checks pass)
  */
@@ -123,6 +137,27 @@ const READ = () => {
   const groups = Array.from(card.querySelectorAll('.atf-ql-group'));
   const g0 = groups[0] || null;
   const g1 = groups[1] || null;
+  // The card's own accent, resolved (a custom property computes through var()
+  // substitution) AND painted: the chip's border is a color-mix of it, so its
+  // channel balance is the honest "is this purple or amber" answer.
+  const toggle = card.querySelector('.br-card-toggle');
+  // What the accent actually PAINTS, read off a throwaway child that inherits
+  // the card's own custom property — the chip's border is a color-mix(), whose
+  // computed string is not worth parsing.
+  const rgb = (() => {
+    const probe = document.createElement('span');
+    probe.style.background = 'var(--atf-acc)';
+    card.appendChild(probe);
+    const raw = String(getComputedStyle(probe).backgroundColor);
+    probe.remove();
+    const m = raw.match(/\d+/g);
+    return m ? { r: +m[0], g: +m[1], b: +m[2], raw: raw } : { raw: raw };
+  })();
+  // Resolved by what each group SAYS, so the containment checks do not silently
+  // encode the order as well — the order is asserted on its own below.
+  const labelOf = (g) => (g ? text(g.querySelector('.atf-ql-glabel')) : '');
+  const momentsGroup = groups.filter((g) => /^Moments/.test(labelOf(g)))[0] || null;
+  const journalGroup = groups.filter((g) => labelOf(g) === 'Journal')[0] || null;
   const cta = card.querySelector('#atf-ql-open-journal');
   const input = card.querySelector('#atf-ql-input');
   const add = card.querySelector('#atf-ql-add');
@@ -133,12 +168,30 @@ const READ = () => {
     found: true,
     groupCount: groups.length,
     labels: groups.map((g) => text(g.querySelector('.atf-ql-glabel'))),
+    order: groups.map(labelOf),
+    accent: cs(card) ? String(cs(card).getPropertyValue('--atf-acc') || '').trim() : null,
+    chipRgb: rgb,
+    toggleInHead: !!(toggle && card.querySelector('.atf-card-head')
+      && card.querySelector('.atf-card-head').contains(toggle)),
+    toggleChevron: toggle ? String(toggle.textContent || '').trim() : null,
+    toggleAria: toggle ? toggle.getAttribute('aria-expanded') : null,
+    toggleCount: card.querySelectorAll('.br-card-toggle').length,
+    headVisible: !!card.querySelector('.atf-card-head')
+      && cs(card.querySelector('.atf-card-head')).display !== 'none',
+    groupDisplay: groups.map((g) => cs(g).display),
+    momentsLeads: !!(momentsGroup && g0 && momentsGroup === g0),
     ctaInGroup0: !!(g0 && cta && g0.contains(cta)),
     ctaInGroup1: !!(g1 && cta && g1.contains(cta)),
+    ctaInJournal: !!(journalGroup && cta && journalGroup.contains(cta)),
+    ctaInMoments: !!(momentsGroup && cta && momentsGroup.contains(cta)),
     ctaTag: cta ? cta.tagName : null,
     listInGroup1: !!(g1 && g1.contains(card.querySelector('#atf-ql-moments'))),
     inputInGroup1: !!(g1 && input && g1.contains(input)),
+    listInMoments: !!(momentsGroup && momentsGroup.contains(card.querySelector('#atf-ql-moments'))),
+    inputInMoments: !!(momentsGroup && input && momentsGroup.contains(input)),
     ringInGroup0: !!(g0 && ring && g0.contains(ring)),
+    ringInJournal: !!(journalGroup && ring && journalGroup.contains(ring)),
+    ringInMoments: !!(momentsGroup && ring && momentsGroup.contains(ring)),
     ringVal: ring ? String(ring.textContent || '').trim() : null,
     sub: text(card.querySelector('.atf-ql-jsub')),
     headText: headText,
@@ -197,17 +250,19 @@ const READ = () => {
     ok('the Quick Log card renders', !!(card && card.found),
       card && !card.found ? JSON.stringify(card.cards) : '');
     if (card && card.found) {
-      ok('the card is TWO labelled groups, journal first', card.groupCount === 2
-        && card.labels[0] === 'Journal' && /^Moments \(\d+\)$/.test(String(card.labels[1])),
+      ok('the card is TWO labelled groups, MOMENTS first', card.groupCount === 2
+        && /^Moments \(\d+\)$/.test(String(card.order[0])) && card.order[1] === 'Journal',
         JSON.stringify(card.labels));
-      ok('the ring + its remaining-count sit in the journal group',
-        card.ringInGroup0 && card.ringVal === '3/8' && /5 sections remaining/.test(String(card.sub)),
+      ok('the ring + its remaining-count sit in the JOURNAL group',
+        card.ringInJournal && !card.ringInMoments
+          && card.ringVal === '3/10' && /7 sections remaining/.test(String(card.sub)),
         'ring=' + card.ringVal + ' sub=' + card.sub);
-      ok('the journal CTA is INSIDE the journal group (not below the moments)',
-        card.ctaInGroup0 && !card.ctaInGroup1, 'g0=' + card.ctaInGroup0 + ' g1=' + card.ctaInGroup1);
-      ok('the moments list + add row sit in the SECOND group',
-        card.listInGroup1 && card.inputInGroup1,
-        'list=' + card.listInGroup1 + ' input=' + card.inputInGroup1);
+      ok('the journal CTA is INSIDE the journal group (not among the moments)',
+        card.ctaInJournal && !card.ctaInMoments,
+        'journal=' + card.ctaInJournal + ' moments=' + card.ctaInMoments);
+      ok('the moments list + add row sit in the MOMENTS group',
+        card.listInMoments && card.inputInMoments && !card.listInGroup1 && !card.inputInGroup1,
+        'list=' + card.listInMoments + ' input=' + card.inputInMoments);
       ok('the head states no completion figure of its own',
         !/\d/.test(String(card.headText)) && String(card.headText).indexOf('sections') === -1,
         JSON.stringify(card.headText));
@@ -240,10 +295,55 @@ const READ = () => {
       await page.click('#atf-harness #atf-ql-add');
       await page.waitForTimeout(600);
       const after = await page.evaluate(READ);
-      ok('adding a moment updates the MOMENTS group (and leaves the layout intact)',
-        after && after.groupCount === 2 && /^Moments \(3\)$/.test(String(after.labels[1]))
-          && after.momentRows.length === 3 && after.ctaInGroup0 && !after.ctaInGroup1,
-        JSON.stringify({ labels: after && after.labels, rows: after && after.momentRows.length }));
+      ok('adding a moment updates the MOMENTS group and leaves the JOURNAL label alone',
+        after && after.groupCount === 2 && /^Moments \(3\)$/.test(String(after.order[0]))
+          && after.order[1] === 'Journal' && after.momentRows.length === 3
+          && after.ctaInJournal && !after.ctaInMoments,
+        JSON.stringify({ order: after && after.order, rows: after && after.momentRows.length }));
+      // ── The purple accent + the collapse toggle (user request) ──────────
+      ok('the card takes a PURPLE accent, not the amber it shipped with',
+        card.chipRgb && card.chipRgb.b > card.chipRgb.g && card.chipRgb.r > card.chipRgb.g,
+        JSON.stringify({ accent: card.accent, chipBorder: card.chipRgb }));
+      ok('the accent resolves through the design token (--accent-purple)',
+        /a78bfa/i.test(String(card.accent)), '—atf-acc resolved to ' + card.accent);
+      ok('the card head carries exactly ONE collapse toggle',
+        card.toggleInHead && card.toggleCount === 1,
+        'inHead=' + card.toggleInHead + ' count=' + card.toggleCount);
+      ok('it starts expanded (▾ + aria-expanded=true)',
+        card.toggleChevron === '\u25be' && card.toggleAria === 'true',
+        card.toggleChevron + ' / ' + card.toggleAria);
+
+      await page.click('#atf-harness [data-atf-card="quicklog"] .br-card-toggle');
+      await page.waitForTimeout(350);
+      const shut = await page.evaluate(READ);
+      ok('clicking it collapses the card (both groups gone, head kept)',
+        shut.toggleChevron === '\u25b8' && shut.toggleAria === 'false' && shut.headVisible
+          && shut.groupDisplay.every((d) => d === 'none'),
+        JSON.stringify({ chevron: shut.toggleChevron, aria: shut.toggleAria,
+          head: shut.headVisible, groups: shut.groupDisplay }));
+      ok('and the collapse persists under its OWN key',
+        await page.evaluate(() => window.localStorage.getItem('td_atf_quicklog_card_expanded')) === '0',
+        'td_atf_quicklog_card_expanded');
+      ok('the other cards\u2019 keys are untouched',
+        await page.evaluate(() => window.localStorage.getItem('td_atf_status_card_expanded') === null
+          && window.localStorage.getItem('td_atf_cond_card_expanded') === null),
+        'status/conditions keys');
+
+      // The COLLAPSED card, kept as an artefact next to the expanded one.
+      await page.screenshot({ path: path.join(__dirname, 'atf-quicklog-collapsed.png'), clip: await page.evaluate(() => {
+        const c = document.getElementById('atf-harness').querySelector('[data-atf-card="quicklog"]');
+        const r = c.getBoundingClientRect();
+        return { x: Math.max(0, Math.floor(r.x) - 8), y: Math.max(0, Math.floor(r.y) - 8),
+          width: Math.ceil(r.width) + 16, height: Math.ceil(r.height) + 16 };
+      }) });
+      await page.click('#atf-harness [data-atf-card="quicklog"] .br-card-toggle');
+      await page.waitForTimeout(350);
+      const reopened = await page.evaluate(READ);
+      ok("clicking it again brings the card back",
+        reopened.toggleChevron === '\u25be' && reopened.toggleAria === 'true'
+          && reopened.groupDisplay.every((d) => d !== 'none'),
+        JSON.stringify({ chevron: reopened.toggleChevron, groups: reopened.groupDisplay }));
+
       ok('and it is persisted to the journal day',
         await page.evaluate(() => {
           try {

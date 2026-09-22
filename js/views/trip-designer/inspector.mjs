@@ -1474,6 +1474,11 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   if (typeof tdEnvRenderTripScore === 'function') tdEnvRenderTripScore(card, state, wx);
   if (typeof tdEnvRenderNowcast === 'function') tdEnvRenderNowcast(card, wx);
   tdWireEnvRefresh(card);
+  // LAST, because it reads what every pass above decided: which blocks are on
+  // screen (a band disappears when its own content is hidden), whether the
+  // secondary line holds anything, and the scope the caption attributes the
+  // numbers to.
+  if (typeof tdEnvSyncBands === 'function') tdEnvSyncBands(card, state);
 };
 
 globalThis.tdRefreshInspector = function tdRefreshInspector(canvasEl) {

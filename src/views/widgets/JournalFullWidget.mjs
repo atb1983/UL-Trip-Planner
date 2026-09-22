@@ -1335,6 +1335,168 @@ function _jfDeleteHistoricalTrip(trip) {
   }
 }
 
+/* ── Plan similar trip ────────────────────────────────────────────────────
+ * The summary's footer action used to be a SECOND Copy affordance — the same
+ * text its drawer header already copies (data-jfs-action="copy"). It now
+ * carries what a finished trip actually invites: plan another one like it,
+ * with WHERE / WHAT / WHEN — and the distance — filled in from the trip on
+ * screen.
+ *
+ * The handoff is the app's EXISTING "described trip → designer draft" seam,
+ * the one the Inspiration widget ships: write a designer draft, set
+ * window.__tdInspirationDraft so the next mount HYDRATES it instead of
+ * mounting blank (the mount consumes + clears the flag on the same tick it
+ * reads it), then flip the shell to 'designing'. No new designer API and no
+ * second hydrator — tdHydrateInspirationDraft already restores both ends
+ * (label + position, via tdRestorePointCoords), the activity (its
+ * tdMapInspirationActivity accepts a canonical id OR a display name), the
+ * length, the distance and the name, and expands the roadmap.
+ *
+ * Deliberately NOT carried: the route. A route is its own record with its own
+ * association + staleness rules (RouteUiHelpers.resolveActiveRoute), the draft
+ * it lives on is a record of the trip that just ended, and the draft hydrator
+ * restores no routeId — "Load a route" from Saved Routes is the flow that
+ * exists for that, and it also owns the offline window it warms.
+ *
+ * The seed is read BEFORE the create-trip gate runs: that gate's canonical
+ * teardown (atClearActiveTripState) clears this very draft key when an active
+ * trip is discarded, so a subject read inside the proceed callback would seed
+ * from nothing whenever the user is mid-trip. The gate itself is not optional:
+ * planning a similar trip over an ACTIVE one must confirm first (and it is the
+ * same gate every other Plan-Trip entry point uses).
+ */
+
+/**
+ * The app-wide resolver (window.globalT) for this widget's own copy, with the
+ * shared `|| fallback` shape used across the widgets. `v !== key` is the extra
+ * guard that shape needs: lookupKey returns the RAW KEY when a key is missing
+ * in both locales, so `globalT(key) || fallback` would paint
+ * "widget.journal.planSimilar" on the button instead of English.
+ */
+function _jfT(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+  } catch (_) { /* dict unavailable */ }
+  return fallback;
+}
+
+/**
+ * Build a Trip Designer draft from the trip a summary describes. The subject
+ * is draft-shaped for a live trip (props.trip = atResolveTripSummaryDraft) and
+ * entry-shaped for an archived one (props.trip from History), so every field
+ * is read through a fallback chain covering both. Only keys with a real value
+ * are written: a draft that says destination="" would restore nothing anyway
+ * but would also read as "set" to anything counting keys.
+ */
+function _jfSimilarTripSeed(subject) {
+  var seed = {};
+  if (!subject || typeof subject !== 'object') return seed;
+  var mp = (subject.missionParams && typeof subject.missionParams === 'object') ? subject.missionParams : {};
+  function str() {
+    for (var i = 0; i < arguments.length; i++) {
+      var v = arguments[i];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+    }
+    return '';
+  }
+  function num() {
+    for (var i = 0; i < arguments.length; i++) {
+      var v = arguments[i];
+      if (typeof v === 'number' && isFinite(v)) return v;
+    }
+    return null;
+  }
+  // WHERE — label + position per end. The designer's mount already seeded the
+  // home location, so a label without its position would come back pinned at
+  // home (see tdRestorePointCoords).
+  var origin = str(subject.origin, subject.originName, mp.origin, mp.cityInput, mp.locationLabel, mp.originName);
+  if (origin) {
+    seed.origin = origin;
+    var oName = str(subject.originName, mp.originName, mp.locationLabel);
+    if (oName) seed.originName = oName;
+    var oLat = num(subject.originLat, subject.lat, mp.originLat, mp.lat);
+    var oLon = num(subject.originLon, subject.lon, mp.originLon, mp.lon);
+    if (oLat !== null && oLon !== null) { seed.originLat = oLat; seed.originLon = oLon; }
+  }
+  var destination = str(subject.destination, subject.destinationName, mp.destination, mp.destinationName);
+  if (destination) {
+    seed.destination = destination;
+    var dName = str(subject.destinationName, mp.destinationName);
+    if (dName) seed.destinationName = dName;
+    var dLat = num(subject.destinationLat, mp.destinationLat);
+    var dLon = num(subject.destinationLon, mp.destinationLon);
+    if (dLat !== null && dLon !== null) { seed.destinationLat = dLat; seed.destinationLon = dLon; }
+  }
+  // WHAT — a canonical id or a display name; tdMapInspirationActivity reads both.
+  var activity = str(subject.activity, mp.activity);
+  if (activity) seed.activity = activity;
+  // WHEN — the length, never the dates: a similar trip is planned for the
+  // user's own window, and the designer's default start is deliberate
+  // (tdDefaultStartISO).
+  var days = num(subject.durationDays, mp.durationDays);
+  if (days !== null && days > 0) seed.durationDays = days;
+  // Distance — the same chain the journal editor seeds a day with
+  // (estimatedDistance for a planner draft, distance for an archived entry).
+  var km = num(subject.estimatedDistance, subject.distance, subject.distanceKm, subject.km,
+    mp.distanceKm, mp.estimatedDistance, mp.distance);
+  if (km !== null && km > 0) seed.estimatedDistance = km;
+  return seed;
+}
+
+/** The live designer draft (the trip this widget's live summary is about). */
+function _jfLiveTripDraft() {
+  try {
+    var raw = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem('td_shell_designer_draft') : null;
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object') ? parsed : null;
+  } catch (_) { return null; }
+}
+
+/**
+ * Open the Trip Designer seeded from `trip` (null = the live trip's draft).
+ */
+function _jfPlanSimilarTrip(trip) {
+  if (typeof window === 'undefined') return;
+  // Read the subject FIRST — the gate below may clear the draft it lives on.
+  var subject = trip || _jfLiveTripDraft();
+  var seed = _jfSimilarTripSeed(subject);
+  var proceed = function () {
+    try {
+      if (window.localStorage && Object.keys(seed).length) {
+        window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(seed));
+      }
+      // Prefill seam: the next designer mount hydrates this draft (including
+      // activity/distance/name) instead of mounting a blank form. The mount
+      // consumes + clears the flag on the same tick it reads it, so nothing
+      // async may sit between setting it and the mode flip below.
+      window.__tdInspirationDraft = true;
+      // Drawer mounts (Trip Details / the journal summary subpanel) sit over
+      // the canvas the designer is about to own — close them, exactly like the
+      // other two Plan-Trip exits (HistoryPanel's CTA, _sharedPanel's replan).
+      if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+        try { window.globalRightInspector.close(); } catch (_) {}
+      }
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('designing');
+      }
+    } catch (_) { /* best-effort — a failed handoff must not break the summary */ }
+  };
+  // Single source of truth: the shared create-trip gate (globalConfirmTripCreation)
+  // shows the discard confirmation when an active trip exists, then runs
+  // proceed() AFTER the canonical teardown. Falls back to proceeding directly
+  // when the gate is unavailable (pre-gate sandboxes).
+  if (typeof window.globalConfirmTripCreation === 'function') {
+    window.globalConfirmTripCreation(proceed);
+  } else {
+    proceed();
+  }
+}
+
 // Print-isolated stylesheet for the trip-details summary (Export PDF).
 // Mirrors the GearOptimizerPanel @media print pattern: hide every other
 // element, make only the summary card visible, and force light surfaces
@@ -1723,7 +1885,10 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '<!-- Actions -->' +
       '<div class="jf-actions">' +
         (isHistorical ? '' : '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>') +
-        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="copy-summary">📋 Copy Summary</button>' +
+        // Plan similar trip (user request — replaces the footer's duplicate
+        // Copy CTA; the drawer header still copies the same text). Opens the
+        // Trip Designer seeded from the trip this summary describes.
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="plan-similar">🔁 ' + _esc(_jfT('widget.journal.planSimilar', 'Plan similar trip')) + '</button>' +
         // Export PDF works for EVERY summary state (user request: the same
         // export affordance the archived trip had now applies to live
         // summaries + the finish preview). Delete stays history-only.
@@ -1821,7 +1986,8 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   }
 
   // Action Buttons
-  var copyBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="copy-summary"]') : null;
+  // The footer copy affordance is RETIRED (it duplicated the header's Copy
+  // button, user request) — the drawer header owns copying now.
   var copyHeaderBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="copy"]') : null;
   function handleCopy() {
     var text = '🏔️ ' + tripName + ' — ' + activeDayKey + ' Summary\n' +
@@ -1830,18 +1996,14 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '• Pack Delta: ' + (deltaVal || 'On Plan') + '\n' +
       (notes ? '• Notes: ' + notes : '');
     function _copySuccess() {
-      if (copyBtn) copyBtn.textContent = '✓ Copied to Clipboard!';
       if (copyHeaderBtn) copyHeaderBtn.textContent = '✓ Copied!';
       setTimeout(function() {
-        if (copyBtn) copyBtn.textContent = '📋 Copy Summary';
         if (copyHeaderBtn) copyHeaderBtn.textContent = '📋 Copy';
       }, 2000);
     }
     function _copyFail() {
-      if (copyBtn) copyBtn.textContent = '✕ Copy failed';
       if (copyHeaderBtn) copyHeaderBtn.textContent = '✕ Failed';
       setTimeout(function() {
-        if (copyBtn) copyBtn.textContent = '📋 Copy Summary';
         if (copyHeaderBtn) copyHeaderBtn.textContent = '📋 Copy';
       }, 2000);
     }
@@ -1863,8 +2025,14 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       _copyFail();
     }
   }
-  if (copyBtn && copyBtn.addEventListener) copyBtn.addEventListener('click', handleCopy);
   if (copyHeaderBtn && copyHeaderBtn.addEventListener) copyHeaderBtn.addEventListener('click', handleCopy);
+
+  // Plan similar trip — the drawer header's Copy stays; this CTA hands the
+  // trip over to the designer (seeded) instead of copying it.
+  var planBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="plan-similar"]') : null;
+  if (planBtn && planBtn.addEventListener) {
+    planBtn.addEventListener('click', function () { _jfPlanSimilarTrip(trip); });
+  }
 
   // Export PDF — the SINGLE export path for every summary state (live
   // summary, archived Trip Details, finish preview). Routes through the

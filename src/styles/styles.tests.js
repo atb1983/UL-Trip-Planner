@@ -42,6 +42,13 @@
  *      that is how the same 84px card still put its title at four different
  *      heights, and how one card sat at 175px (a widget `min-height` beats a
  *      fixed `height`). Widgets style their preview CONTENTS only.
+ *      The row is recognised by its content classes, not only by the shared
+ *      `widget-mini-preview` name: a widget's own alias class (the
+ *      `ep-mini-preview` in `class="widget-mini-preview ep-mini-preview"`) sits
+ *      on the very same element, so a box property there is the same second
+ *      owner. A preview whose contents are taller than the 28px band is
+ *      clipped, not a reason to reopen the box — the fix belongs in that
+ *      widget's own preview markup.
  *
  * Run: node src/styles/styles.tests.js
  */
@@ -265,6 +272,42 @@ for (const { name, css } of CSS_SOURCES) {
 assert(boxOverrides.length === 0,
   'the collapsed box has ONE owner (_widgets.css) — no widget may restyle the card, its'
   + ' header band or the preview row box: ' + boxOverrides.join(' | '));
+
+// The row is identified by its CONTENT classes, not only by the shared name. A
+// widget ships `<div class="widget-mini-preview ep-mini-preview">`, so a rule
+// whose target compound is the widget's OWN alias targets that exact element —
+// and the name-keyed scan above cannot see it. Elevation Profile shipped
+// `.ep-mini-preview{padding:4px 2px 4px}` under a comment claiming that 4px
+// padding was what kept the collapsed card uniform: a second owner of the row's
+// box, saved from mattering only by the stylesheet's higher specificity, and
+// paired (unnoticed) with a 32px icon that overflowed the 28px band by 2px at
+// the top and 2px at the bottom. Derive each source's aliases from its own
+// markup: any class sharing an element with `widget-mini-preview` IS the row.
+const aliasOverrides = [];
+for (const { name, css } of CSS_SOURCES) {
+  if (name === '_widgets.css') continue;
+  const aliases = new Set();
+  for (const m of css.matchAll(/class=(["'])([^"']*widget-mini-preview[^"']*)\1/g)) {
+    for (const cls of m[2].split(/\s+/)) {
+      if (cls && cls !== 'widget-mini-preview') aliases.add(cls);
+    }
+  }
+  for (const alias of aliases) {
+    const re = new RegExp(MINI_SCOPE + '\\s+>?\\s*\\.' + alias + '\\s*\\{', 'g');
+    let m;
+    while ((m = re.exec(css))) {
+      const end = css.indexOf('}', m.index + m[0].length);
+      if (end === -1) break;
+      const body = css.slice(m.index + m[0].length, end);
+      for (const decl of body.matchAll(BOX_DECL)) {
+        aliasOverrides.push(`${name}: collapsed preview row (alias .${alias}) restyles ${decl[1].trim()}`);
+      }
+    }
+  }
+}
+assert(aliasOverrides.length === 0,
+  'a widget\'s own preview-row class names the SAME row box — it may not restyle it either: '
+  + aliasOverrides.join(' | '));
 
 const owner = partials.find((p) => p.name === '_widgets.css');
 assert(!!owner, '_widgets.css exists');

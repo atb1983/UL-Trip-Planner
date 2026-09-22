@@ -2070,7 +2070,13 @@ globalThis.tdOpenMapLocationPicker = function tdOpenMapLocationPicker(canvasEl, 
 globalThis.tdMapInspirationActivity = function tdMapInspirationActivity(label) {
   if (!label) return '';
   var s = String(label).toLowerCase();
-  if (s.indexOf('hike') !== -1 || s.indexOf('trek') !== -1) return 'hike';
+  // 'hik' (not 'hike'): the app's canonical display label is 'Hiking'
+  // (`RouteUiHelpers.ACTIVITY_LABELS`, the route importer, the gear dialogs),
+  // and 'hiking' = h-i-k-i-n-g contains no 'hike' — so the 'hike' stem matched
+  // only the short label 'Hike' and every HIKING draft came back with What
+  // empty (measured on the served app: a 'Hiking' prefill through this mapper
+  // returned ''). 'trek' stays for the trekking alias.
+  if (s.indexOf('hik') !== -1 || s.indexOf('trek') !== -1) return 'hike';
   if (s.indexOf('walk') !== -1) return 'walk';
   if (s.indexOf('run') !== -1 || s.indexOf('jog') !== -1) return 'run';
   if (s.indexOf('cycl') !== -1 || s.indexOf('bike') !== -1) return 'cycle';

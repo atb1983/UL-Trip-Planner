@@ -29,7 +29,7 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-import { _buildDemoWeather, _readTripWindow } from '/js/widgets/ForecastWidget.mjs';
+import { _buildDemoWeather, _readTripWindow, _resolveTripSurface } from '/js/widgets/ForecastWidget.mjs';
 import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 // Shared hazard ACTION CARD kit (user request): markup + styles + Remind /
 // Add-to-calendar wiring live in one module consumed by BOTH forecast
@@ -462,14 +462,16 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // the trip's available locations — the base location first, then the
   // draft's destinations (waypoints/camps). Only the base pill has a fetched
   // forecast; selecting a waypoint pill shows the no-weather header state.
-  function _buildLocationBar(homeLocation, selectedLoc) {
+  function _buildLocationBar(homeLocation, selectedLoc, tripAware) {
     var locName = (homeLocation && homeLocation.name) || 'Base Location';
     selectedLoc = selectedLoc || 'base';
     var pressed = function (id) { return selectedLoc === id ? 'true' : 'false'; };
     var pillsHtml = '<button type="button" class="fcf-loc-pill" data-fcf-loc="base" aria-pressed="' + pressed('base') + '">📍 ' + _esc(locName) + '</button>';
     try {
+      // Only a trip surface offers the trip's places; a plain mount offers the
+      // place it is showing, which is why the draft is not even read here.
       var draft = null;
-      if (typeof window !== 'undefined' && window.localStorage) {
+      if (tripAware && typeof window !== 'undefined' && window.localStorage) {
         var raw = window.localStorage.getItem('td_shell_designer_draft');
         if (raw) { try { draft = JSON.parse(raw); } catch (_) {} }
       }
@@ -486,7 +488,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
     } catch (_) {}
 
-    return '<div class="fcf-loc-pills" role="group" aria-label="' + _esc(_t('widget.forecastFull.selectLocation', 'Select forecast waypoint or camp')) + '">' +
+    // A one-place group is not a chooser: on a plain mount the group states
+    // the location instead of promising a choice between nothing and nothing.
+    var groupLabel = tripAware
+      ? _t('widget.forecastFull.selectLocation', 'Select forecast waypoint or camp')
+      : _t('widget.forecast.loc.aria', 'Forecast location');
+    return '<div class="fcf-loc-pills" role="group" aria-label="' + _esc(groupLabel) + '">' +
       pillsHtml +
     '</div>';
   }
@@ -547,9 +554,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   // ── 5-Day tab strip (with trip-range tint; no backpack chips) ──
-  function _buildDayTabs(wx) {
+  function _buildDayTabs(wx, tripAware) {
     if (!wx || !Array.isArray(wx.days) || !wx.days.length) return '';
-    var days = wx.days.slice(0, 5), tripWin = _tripWindowFor(wx);
+    var days = wx.days.slice(0, 5), tripWin = _tripWindowFor(wx, tripAware);
     var legend = (tripWin && tripWin.hasTrip)
       ? '<span class="fcf-sec-meta">' + _esc(_t('widget.forecastFull.tripLegend', 'Green = Trip Days')) + '</span>'
       : '';
@@ -852,14 +859,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return n + ' ' + word;
   }
 
-  function _buildHazards(wx, selectedIndex) {
+  function _buildHazards(wx, selectedIndex, tripAware) {
     if (!wx || !wx.days || !wx.days.length) return '';
     var day = wx.days[selectedIndex];
     if (!day) return '';
     var haz;
     try { haz = forecastDayHazard(day); } catch (_) { haz = null; }
     if (!haz || !haz.hazards || !haz.hazards.length) return '';
-    var tripWin = _tripWindowFor(wx);
+    var tripWin = _tripWindowFor(wx, tripAware);
     if (tripWin && tripWin.hasTrip && tripWin.draft) {
       var _whF = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
       var _wWinF = (_whF && typeof _whF.tripWindowFromDraft === 'function') ? _whF.tripWindowFromDraft(tripWin.draft) : null;
@@ -895,7 +902,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   // ── Selected-day detail assembly ──────────────────────────────
-  function _buildDayDetails(wx) {
+  function _buildDayDetails(wx, tripAware) {
     if (!wx || !Array.isArray(wx.days) || !wx.days.length) return '';
     var days = wx.days.slice(0, 5), html = '<div class="fcf-selected-detail">';
     for (var i = 0; i < days.length; i++) {
@@ -904,7 +911,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var trendHtml = _buildDayTrend(day, i);
       html += '<section class="fcf-day-detail" id="fcf-day-detail-' + i + '" role="tabpanel" aria-labelledby="fcf-day-tab-' + i + '" data-fcf-day-detail="' + i + '"' + (i === 0 ? '' : ' hidden') + '>' +
         _buildSelectedHero(wx, day, i) +
-        _buildHazards(wx, i) +
+        _buildHazards(wx, i, tripAware) +
         _buildMetrics(wx, day, i) +
         _buildHourly(day, i) +
         trendHtml +
@@ -913,14 +920,24 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return html + '</div>';
   }
 
-  function _tripWindowFor(wx) {
+  // ── Trip context is a PROPERTY OF THE SURFACE ── and ONE rule, imported:
+  // the panel reads the same declaration the compact widget does
+  // (`_resolveTripSurface` — props.activeTripSummary, or the `surface` prop
+  // globalOpenWidgetFullPanel() attaches). The panel used to read the
+  // active-trip draft from ANY mount, so the detail view opened from the
+  // DASHBOARD still tinted trip days, listed the trip's waypoints as forecast
+  // places and classified hazards against the trip window. The answer sticks
+  // to the slot because the panel re-mounts itself (location change / ↻)
+  // without props.
+  function _tripWindowFor(wx, tripAware) {
+    if (!tripAware) return null;
     try {
       return _readTripWindow(wx && wx.days);
     } catch (_) { return null; }
   }
 
-  function _buildDayList(wx) {
-    return _buildDayTabs(wx) + _buildDayDetails(wx);
+  function _buildDayList(wx, tripAware) {
+    return _buildDayTabs(wx, tripAware) + _buildDayDetails(wx, tripAware);
   }
 
   // Hazard action labels — resolved once per render from the shared catalog
@@ -1141,8 +1158,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           _esc(_t('widget.forecastFull.openWeather', 'View on OpenWeather')) +
         '</a>'
       : '';
+    // One decision per render, read from the slot's own mount context.
+    var tripAware = _resolveTripSurface(slotEl);
     var body = '<div class="fcf-stack">' +
-      _buildLocationBar(homeLocation, slotEl.__fcfSelectedLoc) + _buildDayTabs(wx) + _buildDayDetails(wx) +
+      _buildLocationBar(homeLocation, slotEl.__fcfSelectedLoc, tripAware) + _buildDayTabs(wx, tripAware) + _buildDayDetails(wx, tripAware) +
       owLinkHtml +
       '</div>';
 
@@ -1314,6 +1333,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   function mountForecastFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
+    // Which surface is this? The one shared rule (see _tripWindowFor).
+    _resolveTripSurface(slotEl, props);
     // Store the initial day selection so _render can apply it after wiring tabs.
     if (props.selectedDay != null && isFinite(Number(props.selectedDay))) {
       slotEl.__fcfInitialDay = Number(props.selectedDay);
@@ -1445,6 +1466,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
       slotEl.__fcfRendered = false;
       slotEl.__fcfHomeKey = null;
+      // Drop the surface flag with the markup (a re-used slot must not inherit
+      // the previous mount's trip context).
+      try { delete slotEl.__fcTripAware; } catch (_) { slotEl.__fcTripAware = false; }
       slotEl.innerHTML = '';
     }
   }
