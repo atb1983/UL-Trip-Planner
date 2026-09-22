@@ -37,7 +37,7 @@
       'slot-stats', 'slot-inspiration',
       'slot-trip-dialer', 'slot-notes',
       'slot-tips', 'slot-history',
-      'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer',
+      'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet',
       'slot-hydration',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
       'slot-celestial-outlook', 'slot-pitch', 'slot-waypoint',

@@ -588,7 +588,6 @@
       widget: [
         { slot: 'slot-gear-checklist',  span: 1, tint: 'red', label: 'Gear Checklist',  focus: [] },
         { slot: 'slot-gear-closet',     span: 1, tint: 'red-light',  label: 'Gear Closet',     focus: [] },
-        { slot: 'slot-gear-optimizer',  span: 1, tint: 'red-dark',  label: 'Gear Optimizer',  focus: ['returning', 'active'] },
         // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
         // ONLY — their surfaces live in the AT canvas (slot-gearpack-at /
         // at-insp-pack-weight), never on the dashboard grid. Gear Pack's
