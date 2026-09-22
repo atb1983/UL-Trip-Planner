@@ -68,6 +68,14 @@ const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8
 // cell hover; the production shell includes it in the module block).
 const GID_DIR = path.join(__dirname, '..', '..', 'components');
 const gidSrc = fs.readFileSync(path.join(GID_DIR, 'GearItemDetail.mjs'), 'utf8');
+// Canonical effort grade (src/services/EffortGrade.mjs) — the shared
+// HydrationScenario service grades the trip through `effortGrade(...)`, so the
+// module MUST be installed in the sandbox alongside it. Without it every
+// calculateScenario call threw `effortGrade is not defined`, the widget's
+// derived-row block swallowed it (scenario math is best-effort), and the
+// Water/Food/Electrolyte assertions measured nothing. AGENTS §8 records this
+// exact trap for vm-based harnesses: install the module, not just the reader.
+const effortGradeSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'EffortGrade.mjs'), 'utf8');
 // Shared HydrationScenario service (single source of truth for the derived
 // Water/Food/Electrolytes rows) — injected alongside core/render.
 const hydrationScenarioSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'HydrationScenario.mjs'), 'utf8');
@@ -406,6 +414,11 @@ function buildSandbox(opts) {
   // run AFTER taxonomy/gearKit/gid so the core's bridge reads resolve.
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* render is best-effort in tests */ }
+  // EffortGrade first: HydrationScenario's calculateScenario grades the trip
+  // through it, and the module's own bridge (`window.EffortGrade`) is what the
+  // include-pipeline consumers read. Installing it here is what makes the
+  // scenario (and therefore every derived-row assertion) measurable.
+  try { vm.runInContext(stripEsm(effortGradeSrc), sb); } catch (e) { /* effort grade is best-effort in tests */ }
   // Inject the shared HydrationScenario service (the widget's derived AUTO
   // rows import it as real ESM; the sandbox strips that import, so the same
   // names resolve here — mirrors the core/render injection above).
@@ -1528,7 +1541,7 @@ async function runTests() {
 
     const advAt = slot._innerHTML.indexOf('Packing Advisory');
     t.assert(advAt !== -1, 'advisory renders');
-    const advSlice = slot._innerHTML.slice(advAt, advAt + 900);
+    const advSlice = slot._innerHTML.slice(advAt, advAt + 2400);
     t.assert(advSlice.indexOf('gp-wx-manual-cta') !== -1
         && advSlice.indexOf('data-gp-advisory-strategy="recommended"') !== -1
         && advSlice.indexOf('data-gp-advisory-strategy="ultralight"') !== -1,
@@ -1538,6 +1551,32 @@ async function runTests() {
         && advSlice.indexOf('items auto-flagged') === -1,
       'manual advisory has no recommendation counts');
     t.assert(advSlice.indexOf('Prefer see recommendations') !== -1 || advSlice.indexOf('Prefer auto-packing') !== -1, 'shortcut label present');
+
+    // The four trail-weather trigger chips. Each reading carries its OWN unit
+    // (the context values are '18°C' / '26°C' / '7 km/h' / '0%'), so a chip
+    // prints the value as-is — appending one again printed exactly what was
+    // reported: '34°C°C', '7 km/h km/h', '0%%'. A reading the payload does not
+    // state prints as a bare '--' instead of inventing a unit.
+    t.assert(advSlice.indexOf('Dawn Low (18°C)') !== -1 && advSlice.indexOf('Day Peak (26°C)') !== -1,
+      'the stated readings print one unit each (' + advSlice.slice(advSlice.indexOf('gp-wx-manual-triggers'), advSlice.indexOf('gp-wx-manual-triggers') + 120) + ')');
+    t.assert(advSlice.indexOf('°C°C') === -1 && advSlice.indexOf('%%') === -1 && advSlice.indexOf('km/h km/h') === -1,
+      'no chip doubles its unit');
+    t.assert(advSlice.indexOf('Gusts (--)') !== -1,
+      'a reading the payload does not state stays bare (no invented unit)');
+    t.assert(advSlice.indexOf('Precip (0%)') !== -1 && advSlice.indexOf('DRY') !== -1,
+      'precip prints its own % and keeps its state badge');
+    t.assert(advSlice.indexOf('gp-wx-manual-triggers') !== -1 && advSlice.indexOf('wx-rule-chip') !== -1,
+      'the trigger grid renders its chips');
+    // Structure only: the grid and the badge sizing are class rules. The old
+    // markup carried them inline (and the chips had no CSS at all, which is
+    // why they rendered as bare stacked text).
+    t.assert(slot._innerHTML.indexOf('style="display:grid') === -1
+      && slot._innerHTML.indexOf('style="font-size:8px;"') === -1,
+      'the trigger grid + badge sizing are class-styled, not inline');
+    t.assert(/\.gp-wx-manual-triggers \{[^}]*display:grid/.test(mjsSrc)
+      && /\.gp-wx-manual-triggers \.wx-rule-chip \{[^}]*border-radius/.test(mjsSrc)
+      && /\.gp-wx-manual-triggers \.card-badge\.critical \{/.test(mjsSrc),
+      'the grid, the chip box and the four badge states have scoped rules');
 
     // Clicking the Recommended shortcut persists the mode and re-mounts in
     // recommended (missing rows + NOT IN CLOSET badges appear, shortcut gone).
@@ -6281,6 +6320,68 @@ async function runTests() {
       'a new trip does NOT inherit the previous trip\'s announced plan');
     t.assert(/data-gp-item="Water Carry \d/.test(slot2._innerHTML),
       'the new trip derives its own Water Carry row from the live draft');
+  });
+
+  await tester.group('Hydration & Nutrition sync: MANUAL pack sync never auto-adds the plan rows', (t) => {
+    // User request: "if htfp-pack-sync is manual, do not add automatically the
+    // nutrition or hydration to the gear pack". The hydration planner's chip
+    // (HydrationTrackerFullWidget, .htfp-pack-sync) owns `htfp_pack_mode`:
+    //   AUTO   — the plan owns the rows; the pack lists them (as before).
+    //   MANUAL — the user owns the list, so a derived row appears only once it
+    //            is IN the checklist, which is exactly what the planner's
+    //            "Add to gear checklist" writes. Presence, not packed state:
+    //            the planner writes added rows unpacked (false).
+    function cookHtml(storage) {
+      const sb = buildSandbox({ storage: storage });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return slot._innerHTML;
+    }
+
+    const autoHtml = cookHtml({ 'htfp_pack_mode': 'AUTO' });
+    t.assert(autoHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && autoHtml.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1
+      && autoHtml.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'AUTO: the plan rows are part of the pack list');
+
+    const manualHtml = cookHtml({ 'htfp_pack_mode': 'MANUAL' });
+    t.assert(manualHtml.indexOf('Water Carry') === -1
+      && manualHtml.indexOf('Food Rations') === -1
+      && manualHtml.indexOf('Electrolyte Tabs') === -1
+      && manualHtml.indexOf('data-gp-derived-hydration') === -1,
+      'MANUAL (nothing added yet): the pack adds none of them (got '
+        + JSON.stringify((manualHtml.match(/data-gp-item="[^"]+"/g) || []).slice(0, 8)) + ')');
+
+    // The planner's explicit Add writes the rows as UNPACKED checklist entries
+    // — the pack must show them again from that moment on.
+    const addedHtml = cookHtml({
+      'htfp_pack_mode': 'MANUAL',
+      'td_gear_checklist': JSON.stringify({
+        'Water Carry 1.0L': false, 'Food Rations 0.28kg': false, 'Electrolyte Tabs x2': false,
+      }),
+    });
+    t.assert(addedHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && addedHtml.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1
+      && addedHtml.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'MANUAL + explicit Add: the rows render (they are in the checklist, still unpacked)');
+    t.assert(addedHtml.indexOf('data-gp-derived-hydration') !== -1,
+      'MANUAL + explicit Add: they keep the shared derived-row marker/handling');
+
+    // One added row is not the others: the gate is per row, never all-or-none.
+    const partialHtml = cookHtml({
+      'htfp_pack_mode': 'MANUAL',
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false }),
+    });
+    t.assert(partialHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && partialHtml.indexOf('Food Rations') === -1
+      && partialHtml.indexOf('Electrolyte Tabs') === -1,
+      'MANUAL: only the row the user actually added renders');
+
+    // The key is read through its owner (GearPackCore), so a private copy of
+    // the literal cannot creep back into either widget.
+    t.assert(mjsSrc.indexOf("'htfp_pack_mode'") === -1,
+      'the pack never restates the mode key — it asks GearPackCore');
   });
 
   await tester.group('weight picker: confirm re-renders the surface it was opened on', (t) => {

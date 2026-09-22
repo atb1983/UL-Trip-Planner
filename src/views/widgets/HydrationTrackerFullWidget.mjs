@@ -20,7 +20,10 @@
   // gear pack, re-hydrates the Active Trip chrome and announces
   // td:gear-closet-changed. Packing a derived Water/Food/Electrolyte row is a
   // real pack mutation, so it must invalidate like every other one.
-  import { _writeChecklist } from '/js/widgets/GearPackCore.mjs';
+  // The pack-sync mode (AUTO/MANUAL) is owned by the same module: the Gear
+  // Pack READS it when deciding whether to render a derived row, so the chip
+  // that writes it goes through the one owner rather than restating the key.
+  import { _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode } from '/js/widgets/GearPackCore.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -319,11 +322,22 @@
   // pack immediately updates the strip's packed count (and the AUTO sync
   // reconciles any stale plan names).
 
-  // Derived-row name pattern — used to prune stale plan-amount names from
-  // the checklist without touching user inventory (names always carry the
-  // English base labels + amount suffix; locale is irrelevant here because
-  // both this widget and the pack derive without a t() lookup).
-  var DERIVED_NAME_RE = /^(Water Carry \d+(\.\d+)?L|Food Rations \d+(\.\d+)?kg|Electrolyte Tabs x\d+)$/;
+  // Derived-row name pattern — used to prune stale plan-amount names from the
+  // checklist without touching user inventory, and to recognize a row the user
+  // has taken ownership of. It is built from the SAME labels the rows are
+  // WRITTEN with (`_t` over the three bases, each + its amount suffix), so it
+  // follows the active locale. A hardcoded English pattern was fine only while
+  // the checklist keys were English too; the keys are the row names, so an
+  // English-only pattern on a Spanish device could neither prune a stale amount
+  // nor notice a row the user had packed.
+  function _derivedNameRe() {
+    var base = function (key, fallback) {
+      return String(_t(key, fallback)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    };
+    return new RegExp('^(' + base('widget.gearPack.waterCarry', 'Water Carry') + ' \\d+(\\.\\d+)?L'
+      + '|' + base('widget.gearPack.foodRations', 'Food Rations') + ' \\d+(\\.\\d+)?kg'
+      + '|' + base('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs') + ' x\\d+)$');
+  }
 
   // TWO-WAY (pack → planner): every pack mutation funnels through
   // GearPackCore._writeChecklist, which dispatches td:gear-closet-changed;
@@ -353,16 +367,9 @@
     }
   }
 
-  function _readPackMode() {
-    try {
-      var m = window.localStorage && window.localStorage.getItem('htfp_pack_mode');
-      if (m === 'MANUAL' || m === 'AUTO') return m;
-    } catch (_) {}
-    return 'AUTO';
-  }
-  function _writePackMode(mode) {
-    try { if (window.localStorage) window.localStorage.setItem('htfp_pack_mode', mode); } catch (_) {}
-  }
+  // Thin delegates: GearPackCore owns `htfp_pack_mode` (see the note there).
+  function _readPackMode() { return _readHydrationPackMode(); }
+  function _writePackMode(mode) { _writeHydrationPackMode(mode); }
 
   function _readGearChecklist() {
     try {
@@ -397,8 +404,14 @@
     return eff;
   }
 
+  // The derived rows' NAMES are the checklist KEYS this widget writes, and the
+  // Gear Pack derives the same rows to decide whether they are in the pack —
+  // so both sides must resolve the label through the SAME resolver (`_t` here,
+  // `_tGp` there, one dict + one locale). Without it a Spanish device wrote
+  // 'Water Carry 1.0L' keys while its pack asked for 'Agua para llevar 1.0L',
+  // and a MANUAL add would never show up in the pack.
   function _recommendedHydrationNames(result) {
-    return deriveHydrationRows(result || {}).map(function (r) { return r.name; })
+    return deriveHydrationRows(result || {}, _t).map(function (r) { return r.name; })
       .filter(function (n) { return !!n; });
   }
 
@@ -407,8 +420,9 @@
   // true on a derived name can only come from the user ticking it in the pack.
   function _hasOwnedDerivedRows(map) {
     var keys = Object.keys(map || {});
+    var re = _derivedNameRe();
     for (var i = 0; i < keys.length; i++) {
-      if (map[keys[i]] === true && DERIVED_NAME_RE.test(keys[i])) return true;
+      if (map[keys[i]] === true && re.test(keys[i])) return true;
     }
     return false;
   }
@@ -426,9 +440,10 @@
       inSet[n] = true;
       if (map[n] === undefined) { map[n] = false; changed = true; }
     });
+    var re = _derivedNameRe();
     Object.keys(map).forEach(function (key) {
       // Never delete a PACKED derived row — the user owns it (their tick).
-      if (DERIVED_NAME_RE.test(key) && !inSet[key] && map[key] !== true) { delete map[key]; changed = true; }
+      if (re.test(key) && !inSet[key] && map[key] !== true) { delete map[key]; changed = true; }
     });
     if (!changed) return false;
     _writeGearChecklist(map);

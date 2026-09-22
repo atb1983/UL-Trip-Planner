@@ -567,6 +567,80 @@ function assert(condition, message) {
     (trip.html.match(/htfp-ctx-pill"/g) || []).length >= 5,
     'result context renders as pills (activity/intensity/duration/conditions/group)');
 
+  // The rows' NAMES are the checklist KEYS this widget writes, and the Gear
+  // Pack derives the same rows (from the same service) to decide whether they
+  // are in the pack — so both sides must resolve the label through the dict.
+  // English-based keys on a Spanish device would make the two surfaces
+  // disagree about the same three rows: a MANUAL add would never appear in the
+  // pack, and AUTO would leave a second, English-named trio behind.
+  const esDict = {
+    'widget.gearPack.waterCarry': { en: 'Water Carry', es: 'Agua para llevar' },
+    'widget.gearPack.foodRations': { en: 'Food Rations', es: 'Raciones de comida' },
+    'widget.gearPack.electrolyteTabs': { en: 'Electrolyte Tabs', es: 'Pastillas de electrolitos' }
+  };
+  const esW = Object.assign({}, window, {
+    globalShellMode: { currentMode: 'deployed' },
+    globalIsPluginEnabled: (id) => id === 'gearManager',
+    globalShowToast: function () {},
+    globalUpdateTripUI: function () {},
+    i18nDict: esDict,
+    localStorage: makeStore({ td_locale: 'es' })
+  });
+  const esSb = { window: esW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(esSb);
+  vm.runInContext(source, esSb);
+  let esHtml = '';
+  const esSlot = {
+    set innerHTML(v) { esHtml = String(v); },
+    get innerHTML() { return esHtml; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  esSb.window.mountHydrationTrackerFull(esSlot, {});
+  assert(esHtml.indexOf('Agua para llevar') !== -1,
+    'localized: the strip lists the derived rows under the active locale');
+  const esKeys = Object.keys(JSON.parse(esW.localStorage.getItem('td_gear_checklist') || '{}'));
+  assert(esKeys.length === 3 && esKeys.every((k) => /^(Agua|Raciones|Pastillas)/.test(k)),
+    'localized: the checklist keys the planner writes carry the same localized names the pack derives (got ' + esKeys.join(' | ') + ')');
+
+  // Ownership + stale-amount pruning both recognize a derived row BY NAME, so
+  // they must see the localized names too: this is the same hand-over fixture
+  // as the English case above, with the Spanish labels.
+  const esOwnedW = Object.assign({}, window, {
+    globalShellMode: { currentMode: 'deployed' },
+    globalIsPluginEnabled: (id) => id === 'gearManager',
+    globalShowToast: function () {},
+    globalUpdateTripUI: function () {},
+    i18nDict: esDict,
+    localStorage: makeStore({
+      td_locale: 'es',
+      td_gear_checklist: JSON.stringify({
+        'Agua para llevar 1.0L': true, 'Raciones de comida 0.28kg': false, 'Pastillas de electrolitos x2': false
+      })
+    })
+  });
+  const esOwnedSb = { window: esOwnedW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(esOwnedSb);
+  vm.runInContext(source, esOwnedSb);
+  let esOwnedHtml = '';
+  const esOwnedSlot = {
+    set innerHTML(v) { esOwnedHtml = String(v); },
+    get innerHTML() { return esOwnedHtml; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  esOwnedSb.window.mountHydrationTrackerFull(esOwnedSlot, {});
+  assert(esOwnedW.localStorage.getItem('htfp_pack_mode') === 'MANUAL',
+    'localized: a user-packed localized row triggers the ownership hand-over (the name pattern is locale-aware)');
+  assert(esOwnedHtml.indexOf('>MANUAL<') !== -1 && esOwnedHtml.indexOf('1 of ') !== -1,
+    'localized: the strip reports the MANUAL already-added state with the real packed count');
+
   // Gear manager disabled → nothing to report, strip gone.
   const offW = Object.assign({}, window, {
     globalShellMode: { currentMode: 'deployed' },
