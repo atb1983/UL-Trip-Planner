@@ -7599,6 +7599,33 @@
     transform: rotate(-90deg);
     color: var(--text-tertiary, #64748b);
   }
+  .at-brief-notes-open {
+    background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
+    color: var(--accent, #06b6d4);
+    font-size: 14px;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+  }
+  .at-brief-notes-open:hover {
+    background: color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent);
+  }
+  .at-brief-notes-open:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
   .at-brief-notes-body[hidden] {
     display: none !important;
   }

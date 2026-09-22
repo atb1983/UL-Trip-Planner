@@ -553,7 +553,7 @@
         ? straightLineKm(routePts)
         : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0');
       if (pin) pin.style.display = 'none';
-      if (coords) coords.textContent = stops + ' stops' + (chainKm ? ' · ' + chainKm + ' km' : '');
+      if (coords) coords.textContent = routePts.length + ' waypoints' + (chainKm ? ' · ' + chainKm + ' km' : '');
       if (hint) hint.textContent = chainFromTrip
         ? resolveText('designer.canvas.map.tripChainHint', 'Straight line between your trip\u2019s points')
         : routeName;
