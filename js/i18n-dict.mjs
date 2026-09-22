@@ -1174,6 +1174,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.packModeAria': 'Gear Pack sync mode — click to switch between AUTO (keeps the checklist in sync) and MANUAL (add it yourself)',
     'widget.hydration.packAddCta': 'Add to gear checklist',
     'widget.hydration.packAddedCta': 'Already added · {packed} of {total} packed',
+    // Active Trip compact card: is the plan's hydration & nutrition IN the
+    // pack? (the verdict itself is GearPackCore's — these are its words)
+    'widget.hydration.packLineAdded': 'In your gear pack',
+    'widget.hydration.packLinePacked': '{packed} of {total} packed',
+    'widget.hydration.packLinePartial': '{present} of {total} in your gear pack',
+    'widget.hydration.packLineMissing': 'Not in your gear pack yet — add it in the planner',
     'widget.hydration.packOpenPackAria': 'Open the Gear Pack',
     'widget.hydration.packAdjustTitle': 'Adjust before adding',
     'widget.hydration.packAddToast': 'Added to your gear checklist',
@@ -6556,6 +6562,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.packModeAria': 'Modo de sincronización con la mochila — haz clic para alternar entre AUTO (mantiene el checklist sincronizado) y MANUAL (añádelo tú mismo)',
     'widget.hydration.packAddCta': 'Añadir al checklist de la mochila',
     'widget.hydration.packAddedCta': 'Ya añadido · {packed} de {total} empaquetados',
+    'widget.hydration.packLineAdded': 'En tu mochila',
+    'widget.hydration.packLinePacked': '{packed} de {total} empaquetados',
+    'widget.hydration.packLinePartial': '{present} de {total} en tu mochila',
+    'widget.hydration.packLineMissing': 'Aún no está en tu mochila — añádelo en el planificador',
     'widget.hydration.packOpenPackAria': 'Abrir el Gear Pack',
     'widget.hydration.packAdjustTitle': 'Ajustar antes de añadir',
     'widget.hydration.packAddToast': 'Añadido a tu checklist de la mochila',

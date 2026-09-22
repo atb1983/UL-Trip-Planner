@@ -58,10 +58,69 @@ const hydrationScenarioSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '
 // stripEsm loader removes, so the sandbox gets the REAL service first — not a
 // test double — exactly as it does with the scenario service above.
 const effortGradeSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'EffortGrade.mjs'), 'utf8');
+// The Gear Pack sync line reads the pack's own seams: the checklist + the
+// AUTO/MANUAL mode key are owned by GearPackCore (the ONE verdict,
+// gearPackPlanSyncState). Production gets those through the module imports the
+// stripEsm loader removes, so the sandbox injects the REAL core source first —
+// same MapWidget pattern as the two services above.
+const gearPackCoreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
 
 function loadWidget(sandbox) {
   vm.runInContext(stripEsm(effortGradeSrc), sandbox, { filename: 'EffortGrade.mjs' });
+  vm.runInContext(stripEsm(gearPackCoreSrc), sandbox, { filename: 'GearPackCore.mjs' });
+  // Row NAMES are the checklist keys, so the widget derives them through the
+  // shared scenario service — the same derivation the pack renders.
+  vm.runInContext(stripEsm(hydrationScenarioSrc), sandbox, { filename: 'HydrationScenario.mjs' });
   vm.runInContext(stripEsm(mjsSrc), sandbox);
+}
+
+// Shared NUTRITION_CONFIG fixture (same shape the Gear Pack tests use): the
+// scenario math reads it off window, so every AT group needs the same stub.
+const NUTRITION_CONFIG_STUB = {
+  intensity: { rates: {
+    low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+    standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+    aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
+  } },
+  environment: { tiers: [
+    { tempC: 35, envMult: 1.5, exclusive: false },
+    { tempC: 28, envMult: 1.3, exclusive: false },
+    { tempC: 25, envMult: 1.1, exclusive: true }
+  ] },
+  electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+  human: { restWater: 0.6, restCal: 1 },
+  dog: { restWater: 0.9, restCal: 1.6 },
+  consumables: { kcalPerKg: 4000 }
+};
+
+// Active-Trip sandbox with the FULL scenario bridge (the shape production
+// exposes: window.HydrationScenarioCalculator from HydrationTrackerFull) plus
+// the persisted draft the pack's own recipe reads. `extraStorage` seeds the
+// checklist and the pack-sync mode key.
+function buildAtSandbox(extraStorage) {
+  const storage = Object.assign({
+    'td_shell_mode': 'deployed',
+    'td_shell_designer_draft': JSON.stringify({ activity: 'hike', durationDays: 1 })
+  }, extraStorage || {});
+  const sb = buildSandbox({ storage: storage });
+  sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
+  loadWidget(sb.sandbox);
+  // The bridge is wired AFTER the sources are evaluated: it hands over the
+  // sandbox's own functions, so assigning it first would copy `undefined`
+  // (the service hasn't run yet) and the widget would see a bridge whose
+  // methods are missing.
+  sb.sandbox.window.HydrationScenarioCalculator = {
+    tripDraftScenario: sb.sandbox.tripDraftScenario,
+    readTripDraftScenario: sb.sandbox.readTripDraftScenario,
+    calculate: sb.sandbox.calculateScenario
+  };
+  sb.storage = storage;
+  // The pack's plan rows, derived exactly as the pack derives them — the row
+  // NAMES are the checklist keys, so the assertions below key the same map the
+  // production pack would.
+  sb.planRows = sb.sandbox.deriveHydrationRows(sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario()),
+    function (k, f) { return f; });
+  return sb;
 }
 
 function buildMockSlot() {
@@ -167,12 +226,23 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('HydrationTrackerWidget.mjs: static source check', (t) => {
-    // The widget is loaded by the shell as a real module and reads the trip's
-    // ONE effort grade from the shared service — the single import it may
-    // declare (any second one means a surface grew its own copy again).
-    const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []);
-    t.assert(imports.length === 1 && /from '\/js\/services\/EffortGrade\.mjs'/.test(imports[0]),
-      'exactly one import: the shared effort grade (' + imports.join(' | ') + ')');
+    // The widget is loaded by the shell as a real module and reads every fact
+    // from a SHARED seam — the ONE effort grade, the pack's plan rows (the
+    // scenario service the pack derives them from) and the pack-sync verdict +
+    // plugin gate (GearPackCore, which owns the checklist and the mode key).
+    // Any other import means a surface grew its own copy again.
+    const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []).map(function (s) {
+      return s.replace(/\s+/g, ' ').trim();
+    });
+    t.assert(imports.length === 3
+      && imports.some(function (i) { return /from '\/js\/services\/EffortGrade\.mjs';$/.test(i); })
+      && imports.some(function (i) { return /from '\/js\/services\/HydrationScenario\.mjs';$/.test(i) && /deriveHydrationRows/.test(i); })
+      && imports.some(function (i) { return /from '\/js\/widgets\/GearPackCore\.mjs';$/.test(i) && /gearPackPlanSyncState/.test(i) && /_isPluginEnabled/.test(i); }),
+      'imports are the sanctioned shared seams only (' + imports.join(' | ') + ')');
+    // The verdict has exactly ONE owner: this card reads it, never re-derives
+    // it (no private mode read + presence math beside the pack's).
+    t.assert(!/_readHydrationPackMode/.test(mjsSrc) && !/td_gear_checklist/.test(mjsSrc),
+      'the pack-sync card does not read the pack keys itself — GearPackCore owns them');
     t.assert(!/var intensity = draft\.intensity/.test(mjsSrc),
       'no reader falls back to the draft\u2019s raw intensity mirror');
     t.assert((mjsSrc.match(/effortGrade\(draft\)/g) || []).length === 2,
@@ -276,22 +346,7 @@ async function runTests() {
     // Scenario mode: the activity label embeds the pace ("· 0.20 L/h") and the
     // headline also shows it — the mini must not repeat it in the sub line.
     const sb = buildSandbox({ storage: { 'td_shell_mode': 'deployed' } });
-    sb.sandbox.window.NUTRITION_CONFIG = {
-      intensity: { rates: {
-        low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
-        standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
-        aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
-      } },
-      environment: { tiers: [
-        { tempC: 35, envMult: 1.5, exclusive: false },
-        { tempC: 28, envMult: 1.3, exclusive: false },
-        { tempC: 25, envMult: 1.1, exclusive: true }
-      ] },
-      electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
-      human: { restWater: 0.6, restCal: 1 },
-      dog: { restWater: 0.9, restCal: 1.6 },
-      consumables: { kcalPerKg: 4000 }
-    };
+    sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
     try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb.sandbox); } catch (e) { /* best-effort */ }
     sb.sandbox.window.HydrationScenarioCalculator = {
       tripDraftScenario: sb.sandbox.tripDraftScenario,
@@ -533,22 +588,7 @@ async function runTests() {
     // as window.HydrationScenarioCalculator (production: the full planner's
     // module block sets it). Same NUTRITION_CONFIG the Gear Pack tests use.
     const sb = buildSandbox({ storage: { 'td_shell_mode': 'deployed' } });
-    sb.sandbox.window.NUTRITION_CONFIG = {
-      intensity: { rates: {
-        low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
-        standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
-        aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
-      } },
-      environment: { tiers: [
-        { tempC: 35, envMult: 1.5, exclusive: false },
-        { tempC: 28, envMult: 1.3, exclusive: false },
-        { tempC: 25, envMult: 1.1, exclusive: true }
-      ] },
-      electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
-      human: { restWater: 0.6, restCal: 1 },
-      dog: { restWater: 0.9, restCal: 1.6 },
-      consumables: { kcalPerKg: 4000 }
-    };
+    sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
     try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb.sandbox); } catch (e) { /* best-effort */ }
     sb.sandbox.window.HydrationScenarioCalculator = {
       tripDraftScenario: sb.sandbox.tripDraftScenario,
@@ -585,6 +625,110 @@ async function runTests() {
     sbDash.sandbox.window.mountHydrationTrackerWidget(slotDash);
     t.assert(slotDash._innerHTML.indexOf('>per day<') !== -1,
       'dashboard (no trip) labels the heuristic amount per day');
+  });
+
+  await tester.group('active trip: the card states whether the plan is in the Gear Pack', (t) => {
+    // User request: on the Active Trip the compact card must inform the user
+    // whether the recommended hydration & nutrition made it into the Gear Pack
+    // — and say nothing when the Gear Manager plugin is off (no pack to be in).
+    // The verdict is GearPackCore's, so these assertions read the SAME seams the
+    // pack reads: the checklist map (td_gear_checklist) and htfp_pack_mode.
+    const plainT = function (k, f) { return f; };
+
+    // ── AUTO: the plan owns the rows, so they are in the pack ──
+    const auto = buildAtSandbox({});
+    const slotAuto = buildMockSlot();
+    auto.sandbox.window.mountHydrationTrackerWidget(slotAuto, { draft: { activity: 'hike' } });
+    t.assert(auto.planRows.length >= 2, 'plan derives water + food rows (precondition)');
+    t.assert(slotAuto._innerHTML.indexOf('class="ht-pack-status is-added"') !== -1,
+      'AUTO mode states the rows are in the pack');
+    t.assert(slotAuto._innerHTML.indexOf('In your gear pack') !== -1,
+      'the added line reads "In your gear pack"');
+    t.assert(slotAuto._innerHTML.indexOf('</div><div class="ht-pack-status') !== -1,
+      'the line follows the intensity pill inside the compact body');
+    t.assert(slotAuto._innerHTML.indexOf('packed') === -1,
+      'no packed count before the user has packed anything');
+
+    // ── packed count rides the same line once the user ticks rows ──
+    const packedMap = {};
+    auto.planRows.forEach(function (r) { packedMap[r.name] = true; });
+    auto.storage['td_gear_checklist'] = JSON.stringify(packedMap);
+    const slotPacked = buildMockSlot();
+    auto.sandbox.window.mountHydrationTrackerWidget(slotPacked, { draft: { activity: 'hike' } });
+    t.assert(slotPacked._innerHTML.indexOf(' · ' + auto.planRows.length + ' of ' + auto.planRows.length + ' packed') !== -1,
+      'packed rows are counted on the same line (' + auto.planRows.length + ' of ' + auto.planRows.length + ')');
+
+    // ── MANUAL: the user owns the list, so PRESENCE is the answer ──
+    const manualSolo = buildAtSandbox({ 'htfp_pack_mode': 'MANUAL' });
+    const slotNone = buildMockSlot();
+    manualSolo.sandbox.window.mountHydrationTrackerWidget(slotNone, { draft: { activity: 'hike' } });
+    t.assert(slotNone._innerHTML.indexOf('class="ht-pack-status is-missing"') !== -1,
+      'MANUAL with an empty pack is stated as missing');
+    t.assert(slotNone._innerHTML.indexOf('Not in your gear pack yet') !== -1,
+      'the missing line names the state');
+    t.assert(/add it in the planner/.test(slotNone._innerHTML),
+      'the missing line names where to add it (the card tap opens the planner)');
+
+    const manualPart = buildAtSandbox({ 'htfp_pack_mode': 'MANUAL' });
+    const partMap = {};
+    partMap[manualPart.planRows[0].name] = false; // added by the planner, not packed
+    manualPart.storage['td_gear_checklist'] = JSON.stringify(partMap);
+    const slotPart = buildMockSlot();
+    manualPart.sandbox.window.mountHydrationTrackerWidget(slotPart, { draft: { activity: 'hike' } });
+    t.assert(slotPart._innerHTML.indexOf('1 of ' + manualPart.planRows.length + ' in your gear pack') !== -1,
+      'a partially added pack is counted (1 of ' + manualPart.planRows.length + ')');
+
+    const manualAll = buildAtSandbox({ 'htfp_pack_mode': 'MANUAL' });
+    const allMap = {};
+    // Presence, not packed state: the planner writes added rows as UNPACKED.
+    manualAll.planRows.forEach(function (r) { allMap[r.name] = false; });
+    manualAll.storage['td_gear_checklist'] = JSON.stringify(allMap);
+    const slotAll = buildMockSlot();
+    manualAll.sandbox.window.mountHydrationTrackerWidget(slotAll, { draft: { activity: 'hike' } });
+    t.assert(slotAll._innerHTML.indexOf('class="ht-pack-status is-added"') !== -1,
+      'MANUAL + all rows added (unpacked) reads as in the pack');
+    t.assert(slotAll._innerHTML.indexOf('Not in your gear pack yet') === -1,
+      'the missing sentence is gone once every row is there');
+
+    // ── plugin off: no pack to be in ──
+    const pluginOff = buildAtSandbox({ 'plugin_gearManager': 'false' });
+    const slotOff = buildMockSlot();
+    pluginOff.sandbox.window.mountHydrationTrackerWidget(slotOff, { draft: { activity: 'hike' } });
+    t.assert(slotOff._innerHTML.indexOf('<div class="ht-pack-status') === -1,
+      'Gear Manager plugin off: the line is not rendered at all');
+
+    // ── dashboard: the line belongs to the ACTIVE TRIP ──
+    const dash = buildSandbox({});
+    dash.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
+    loadWidget(dash.sandbox);
+    const slotDash = buildMockSlot();
+    dash.sandbox.window.mountHydrationTrackerWidget(slotDash, { draft: { activity: 'hike' } });
+    t.assert(slotDash._innerHTML.indexOf('<div class="ht-pack-status') === -1,
+      'dashboard mount states nothing about the pack (active trip only)');
+
+    // ── an incomplete bridge states nothing instead of guessing ──
+    const noReader = buildAtSandbox({});
+    delete noReader.sandbox.window.HydrationScenarioCalculator.readTripDraftScenario;
+    const slotNoReader = buildMockSlot();
+    noReader.sandbox.window.mountHydrationTrackerWidget(slotNoReader, { draft: { activity: 'hike' } });
+    t.assert(slotNoReader._innerHTML.indexOf('<div class="ht-pack-status') === -1,
+      'a bridge without the pack recipe reader renders no line (never a guessed one)');
+
+    // ── one verdict, one owner ──
+    t.assert((gearPackCoreSrc.match(/function gearPackPlanSyncState/g) || []).length === 1,
+      'the pack-sync verdict has exactly one definition (GearPackCore)');
+    const fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'HydrationTrackerFullWidget.mjs'), 'utf8');
+    t.assert(/gearPackPlanSyncState\(/.test(fullSrc),
+      "the full planner's pack-sync bar reads the same verdict (no second copy)");
+    t.assert(!/\[data-widget-state="mini"\][^\n]*ht-pack-status/.test(mjsSrc),
+      'no mini-state rule for the line: the collapsed card keeps its geometry');
+    // The four strings ship in both locales (audit-i18n-dict-parse is the
+    // parity gate; this pins that the widget's own keys reached the dict at all).
+    const dictSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    ['packLineAdded', 'packLinePacked', 'packLinePartial', 'packLineMissing'].forEach(function (k) {
+      const hits = (dictSrc.match(new RegExp("'widget\\.hydration\\." + k + "'", 'g')) || []).length;
+      t.assert(hits === 2, 'widget.hydration.' + k + ' has an EN + ES entry (' + hits + ')');
+    });
   });
 
   await tester.group('unmount clears the slot', (t) => {

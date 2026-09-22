@@ -126,6 +126,52 @@
     } catch (_) {}
   }
 
+  // "Is the plan's hydration & nutrition in the pack?" — ONE verdict for every
+  // surface that asks. The planner's Gear Pack sync bar and the compact Active
+  // Trip hydration card both state this, and both are making a claim about the
+  // SAME checklist map, so neither may compute it privately (a private copy is
+  // how one surface says "added" while the pack list shows nothing).
+  //
+  // `rows` is the caller's own deriveHydrationRows(result, t) output: the row
+  // NAMES are the checklist keys, so a caller that derives its own names would
+  // be tracking a different set than the pack renders.
+  //
+  // AUTO owns the rows — the pack renders them by virtue of the mode, whether
+  // or not the checklist has been written yet — so there they count as in the
+  // pack. MANUAL hands the list to the user, so PRESENCE in the checklist is
+  // the answer: `!== undefined`, because the planner's "Add to gear checklist"
+  // writes added rows as UNPACKED (false) and packed (true) is a later,
+  // separate fact.
+  function gearPackPlanSyncState(rows, opts) {
+    opts = opts || {};
+    var map = opts.checklist || _getPackedState() || {};
+    var names = [];
+    for (var i = 0; i < (rows || []).length; i++) {
+      var n = rows[i] && rows[i].name;
+      if (n) names.push(n);
+    }
+    var mode = _readHydrationPackMode();
+    var present = 0, packedCount = 0;
+    for (var j = 0; j < names.length; j++) {
+      if (map[names[j]] !== undefined) present++;
+      if (map[names[j]] === true) packedCount++;
+    }
+    var total = names.length;
+    // `total > 0` first: with nothing derived there is nothing to be in the
+    // pack, and a vacuous `true` here is how a surface would announce "in your
+    // gear pack" over an empty plan.
+    var added = total > 0 && (mode === 'AUTO' || present === total);
+    return {
+      mode: mode,
+      names: names,
+      total: total,
+      present: present,
+      packed: packedCount,
+      added: added,
+      partial: !added && present > 0
+    };
+  }
+
   // Best-effort persistence fallback when globalFinishPacking isn't wired
   // yet (isolated context / early boot) — mirrors ActiveTripView's
   // atSaveConfirmState. Manual merge (ES5-style module, no Object.assign).
@@ -2223,4 +2269,4 @@ try {
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };

@@ -186,6 +186,54 @@ async function runTests() {
       'legacy array checklist normalizes to name→true map');
   });
 
+  await tester.group('gearPackPlanSyncState: ONE verdict for "is the plan in the pack?"', (t) => {
+    // The planner's pack-sync bar and the compact AT hydration card both state
+    // this, and both make a claim about the same checklist — so the answer has
+    // one owner. AUTO owns the rows (the pack renders them by virtue of the
+    // mode); MANUAL hands the list to the user, so PRESENCE is the answer, and
+    // "added" is `!== undefined` because the planner writes added rows UNPACKED.
+    const rows = [{ name: 'Water Carry 1.0L' }, { name: 'Food Rations 0.50kg' }, { name: 'Electrolyte Tabs x3' }];
+
+    // AUTO: in the pack before the checklist has even been written.
+    const auto = buildCore({}).api.gearPackPlanSyncState(rows);
+    t.assert(auto.mode === 'AUTO' && auto.total === 3 && auto.present === 0 && auto.packed === 0 && auto.added === true,
+      'AUTO: the plan is in the pack with an empty checklist (added, nothing present)');
+    t.assert(auto.partial === false, 'AUTO is never partial');
+
+    // MANUAL, nothing added yet.
+    const none = buildCore({ storage: { htfp_pack_mode: 'MANUAL' } }).api.gearPackPlanSyncState(rows);
+    t.assert(none.mode === 'MANUAL' && none.added === false && none.partial === false && none.present === 0,
+      'MANUAL + empty checklist: not added, not partial');
+
+    // MANUAL, one row added by the planner (written as false: added ≠ packed).
+    const part = buildCore({ storage: {
+      htfp_pack_mode: 'MANUAL',
+      td_gear_checklist: JSON.stringify({ 'Water Carry 1.0L': false })
+    } }).api.gearPackPlanSyncState(rows);
+    t.assert(part.added === false && part.partial === true && part.present === 1 && part.packed === 0,
+      'MANUAL + one added (unpacked) row: partial, 1 present, 0 packed');
+
+    // MANUAL, every row present → added; the user's ticks are the packed count.
+    const all = buildCore({ storage: {
+      htfp_pack_mode: 'MANUAL',
+      td_gear_checklist: JSON.stringify({
+        'Water Carry 1.0L': true, 'Food Rations 0.50kg': false, 'Electrolyte Tabs x3': true
+      })
+    } }).api.gearPackPlanSyncState(rows);
+    t.assert(all.added === true && all.present === 3 && all.packed === 2 && all.partial === false,
+      'MANUAL + all present: added, 2 of 3 packed');
+
+    // Bounded inputs: no rows → nothing to state; unreadable mode/storage
+    // fails OPEN to AUTO, the same default the pack itself renders under.
+    const empty = buildCore({}).api.gearPackPlanSyncState([]);
+    t.assert(empty.total === 0 && empty.added === false,
+      'no derived rows: total 0 and not added (the callers render nothing)');
+    const junk = buildCore({ storage: { htfp_pack_mode: 'SOMETHING', td_gear_checklist: 'not json' } })
+      .api.gearPackPlanSyncState(rows);
+    t.assert(junk.mode === 'AUTO' && junk.added === true,
+      'malformed mode/checklist falls back to AUTO + empty map, never to a false claim of being packed');
+  });
+
   await tester.group('_writeChecklist always re-syncs the AT deploy row (footer CTA X/N tracks the live pack before confirmation)', (t) => {
     // User request: "I unpack all but the gear-confirm CTA is not updated."
     // _invalidateGearConfirmation only re-syncs the AT chrome when a
