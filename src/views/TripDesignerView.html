@@ -8658,35 +8658,26 @@
   /* Two-way mode exclusion (see tdRefreshRouteBarMode): once a starting point
      is committed the manual chain IS the section, so the library entry point
      stops competing with it — full call-to-action → quiet secondary link.
-     The trigger carries BOTH labels and exactly one is displayable per mode,
-     so the i18n bridge translates the hidden one on a language switch too.
      The 44px minimum target is kept in the quiet state (only the chrome goes),
      because a smaller tap target is not a "quieter" affordance. */
   .td-route-lbl--quiet { display: none; }
-  .td-route-bar--manual .td-route-ico,
-  .td-route-bar--manual .td-route-lbl--full,
-  .td-route-bar--manual .td-route-hint { display: none; }
-  .td-route-bar--manual .td-route-lbl--quiet { display: inline; }
-  .td-route-bar--manual .td-route-trigger {
-    /* Hug the text in the quiet state (the CTA's grow would stretch a 2-word
-       underline link across the row) and let the row's align-items centre it. */
-    flex: 0 1 auto;
+  .td-route-bar--manual .td-route-trigger,
+  .td-route-bar--manual .td-route-ico { display: none; }
+  .td-route-bar--manual .td-route-lbl--quiet {
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
-    padding: 4px 0;
-    gap: 6px;
+    margin-left: auto;
     font-size: 10.5px;
     font-weight: 600;
     color: var(--td-text-tertiary, #64748b);
-    background: none;
-    border: 0;
     text-decoration: underline;
     text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
     text-underline-offset: 3px;
+    cursor: pointer;
   }
-  .td-route-bar--manual .td-route-trigger:hover {
+  .td-route-bar--manual .td-route-lbl--quiet:hover {
     color: var(--td-accent, #06b6d4);
-    background: none;
-    border: 0;
   }
   /* The quiet link keeps its 44px target, so ~15px of that box sits empty under
      its 13px line; the bar's 10px separator then stacked on top of it into a
