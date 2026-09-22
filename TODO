@@ -1,8 +1,3 @@
-replace this <div class="td-env-band-cap">
-        <span class="td-env-band-lbl">Conditions</span>
-        <span class="td-env-band-scope" data-bind="env-band-scope">All days</span>
-      </div> with this label if it is nedded otherwhise do not show that label <span class="td-env-wx-cond-txt" data-bind="env-cond">Variable conditions across the window</span>
-
 - in this case we are departing tomorrow but we just say 08:00 if departing a day that it is not today, we need to indicate the day<div class="td-hero-start" id="td-hero-start">
         <span class="td-hero-start-ico" aria-hidden="true"><img class="td-hero-start-ico-img" src="assets/svg/start trip.svg" alt="" draggable="false"></span>
         <span class="td-hero-start-day" id="td-hero-start-day">Departing</span>

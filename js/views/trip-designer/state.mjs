@@ -761,9 +761,8 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     </div>
 
     <div class="td-env-band td-env-band--conditions" data-env-band="conditions" data-env-band-needs="td-env-weather-grid td-env-envelope">
-      <div class="td-env-band-cap">
-        <span class="td-env-band-lbl" data-i18n="designer.env.band.conditions">Conditions</span>
-        <span class="td-env-band-scope" data-bind="env-band-scope">—</span>
+      <div class="td-env-band-cap td-env-cond-cap" hidden>
+        <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
       </div>
       <div class="td-env-band-body">
     <!-- Weather detail rows (v2 — user request): banner + stat tiles merged
@@ -778,7 +777,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         </span>
         <span class="td-env-wx-side">
           <span class="td-env-wx-hilo" data-bind="env-temp-range" hidden></span>
-          <span class="td-env-wx-cond-txt" data-bind="env-cond"></span>
           <!-- v2 inline metrics (was .td-env-wx-tiles grid below banner) -->
           <span class="td-env-wx-metrics">
             <span class="td-env-wx-tile">
