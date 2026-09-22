@@ -144,26 +144,77 @@ function _getConfirm() {
   return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
 }
 
-// Aggregate the real pack: lastApiResult.totalList + live checklist + worn
-// state → packed counts, weights (base/worn/consumable), and category rows.
+// Normalized name for dedup — strips emoji/punctuation so a planned item
+// ('Puffy Jacket 🧥') and its checklist key ('Puffy Jacket') still match.
+function _normGearName(n) {
+  return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+// Owned closet items (GearRepository → td_gear_closet → td_all_gear), matching
+// GearPackCore._getOwnedClosetItems so the Active Trip tab has a fallback when
+// no plan/result is loaded.
+function _getOwnedClosetItems() {
+  var closet = [];
+  try {
+    if (typeof window !== 'undefined' && window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+      var all = window.GearRepository.getAll();
+      if (Array.isArray(all) && all.length > 0) closet = all.slice();
+    }
+  } catch (_) {}
+  if (!closet.length) {
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage) ?
+        (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear')) : null;
+      if (raw) closet = JSON.parse(raw);
+    } catch (_) {}
+  }
+  return closet;
+}
+
+// Aggregate the real pack: lastApiResult.totalList → draft.totalList → owned
+// closet, then merge with live checklist + worn state using normalized-name
+// matching so packed counts and weights are correct even when names carry
+// emoji/case differences.
 function _getGearPack() {
   var out = { items: [], total: 0, packedCount: 0, baseG: 0, wornG: 0, consG: 0, pct: 0, groups: {} };
   try {
-    var all = (typeof window !== 'undefined' && window.lastApiResult &&
-      Array.isArray(window.lastApiResult.totalList)) ? window.lastApiResult.totalList : [];
+    var all = [];
+    try {
+      if (typeof window !== 'undefined' && window.lastApiResult &&
+          Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length > 0) {
+        all = window.lastApiResult.totalList.slice();
+      }
+    } catch (_) {}
+    if (!all.length) {
+      var draft = _getDraft();
+      if (draft && Array.isArray(draft.totalList) && draft.totalList.length > 0) {
+        all = draft.totalList.slice();
+      }
+    }
+    if (!all.length) {
+      all = _getOwnedClosetItems();
+    }
     var checklist = {};
     try { var rawC = window.localStorage.getItem('td_gear_checklist'); if (rawC) checklist = JSON.parse(rawC) || {}; } catch (_) {}
     var worn = {};
     try { var rawW = window.localStorage.getItem('td_gear_worn_state'); if (rawW) worn = JSON.parse(rawW) || {}; } catch (_) {}
+    var packedKeys = {};
+    for (var k in checklist) {
+      if (Object.prototype.hasOwnProperty.call(checklist, k) && checklist[k] === true) {
+        var pk = _normGearName(k);
+        if (pk) packedKeys[pk] = true;
+      }
+    }
     for (var i = 0; i < all.length; i++) {
       var it = all[i];
       if (!it) continue;
       var name = it.name || it.item || it._name || '';
       if (!name) continue;
       var wt = Number(it.weight || it.weightG) || 0;
-      var isWorn = worn[name] === true || it.weightType === 'worn' || Number(it.weightType) === 1;
+      var nk = _normGearName(name);
+      var isWorn = (worn[name] === true) || (nk && worn[nk] === true) || it.weightType === 'worn' || Number(it.weightType) === 1;
       var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
-      var packed = checklist[name] === true;
+      var packed = (nk && packedKeys[nk] === true);
       out.items.push({ name: name, category: it.category || 'Essentials', wt: wt, type: isWorn ? 'worn' : (isCons ? 'cons' : 'base'), packed: packed, badge: it._badge || '' });
       out.total++;
       if (packed) {
