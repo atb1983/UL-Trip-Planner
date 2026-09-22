@@ -1109,15 +1109,21 @@ async function runTests() {
       return html.slice(html.lastIndexOf('<button', at), html.indexOf('</button>', at));
     }
 
-    function openModal(confirmState) {
+    function openModal(confirmState, extra) {
+      extra = extra || {};
       const sb = buildSandbox({
-        storage: {
+        storage: Object.assign({
           'td_shell_designer_draft': '{"origin":"Sierra"}',
           'td_active_trip_confirm_state': JSON.stringify(confirmState),
           'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Quilt': true }),
           'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': false, 'Quilt': true }),
-        },
+        }, extra.storage || {}),
       });
+      // The Active Trip's own phase reader is the canonical seam; when a case
+      // supplies it, the seg must follow ITS answer.
+      if (typeof extra.atDeriveTripState === 'function') {
+        sb.sandbox.window.atDeriveTripState = extra.atDeriveTripState;
+      }
       const md = buildModalDoc();
       sb.sandbox.document = md.document;
       sb.sandbox.window.mountGearWeightWidget = function (el) { el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
@@ -1249,6 +1255,50 @@ async function runTests() {
     t.assert(done.segBtns[1].getAttribute('aria-selected') === 'true'
       && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'finished: Dead Weight is still reachable after the trip');
+
+    // ── the PHASE outranks a leftover legacy stamp (user report) ───────────
+    // An Active Trip the user has NOT started must open on the checklist with
+    // Dead Weight + Summary locked — even when an earlier trip left a deploy
+    // or completion stamp in localStorage. The stamps are a rescue for a
+    // confirm state that predates the phase key, never an override of one.
+    const stampPre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
+      { storage: { 'mission_deployed_at': '1700000000000' } });
+    t.assert(segMarkup(stampPre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1,
+      'unstarted trip + leftover mission_deployed_at: Edit Pack is the default segment');
+    t.assert(segMarkup(stampPre.ov._innerHTML, 'deadweight').indexOf('disabled aria-disabled="true"') !== -1
+      && segMarkup(stampPre.ov._innerHTML, 'summary').indexOf('disabled aria-disabled="true"') !== -1,
+      'unstarted trip + leftover stamp: Dead Weight and Summary stay locked');
+    t.assert(stampPre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
+      'unstarted trip + leftover stamp: the modal opens on the checklist, not the audit');
+
+    const stampDone = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
+      { storage: { 'mission_completed_at': '1700000000000', 'is_mission_locked': 'true' } });
+    t.assert(segMarkup(stampDone.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1
+      && segMarkup(stampDone.ov._innerHTML, 'summary').indexOf('disabled aria-disabled="true"') !== -1,
+      'unstarted trip + leftover completion/lock stamps: still the checklist, Summary locked');
+
+    // The canonical phase reader wins over the private fallback: the seg states
+    // whatever the Active Trip states (its stepper, hero and Caution all read
+    // the same function).
+    const canonicalActive = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
+      { atDeriveTripState: function () { return 'active'; } });
+    t.assert(segMarkup(canonicalActive.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1,
+      "the Active Trip's atDeriveTripState('active') drives the seg (Dead Weight default)");
+    const canonicalPre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' },
+      { atDeriveTripState: function () { return 'pre-deploy'; } });
+    t.assert(segMarkup(canonicalPre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1,
+      "the Active Trip's atDeriveTripState('pre-deploy') wins over the local state (checklist default)");
+
+    // An unreadable phase value is not evidence that a trip started.
+    const weird = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'something-else' });
+    t.assert(segMarkup(weird.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1,
+      'an unknown phase value resolves to the checklist, never to a live-trip view');
+
+    // No confirm state at all + no stamps: the legacy path still answers.
+    const legacyLive = openModal({ weatherConfirmed: true, packedComplete: true },
+      { storage: { 'mission_deployed_at': '1700000000000' } });
+    t.assert(segMarkup(legacyLive.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1,
+      'a legacy LIVE trip (no phase key, deploy stamp only) keeps Dead Weight as its default');
   });
 
   await tester.group('Edit Pack modal: Update Pack / close / Escape all re-mount the slot', (t) => {

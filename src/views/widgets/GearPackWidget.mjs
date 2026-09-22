@@ -1703,16 +1703,39 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // (`_gpEditSegState`) feed the seg markup, the click guard and the
   // segment the modal opens on, so a disabled view can never be selected.
   function _gpTripPhase() {
+    // The phase has ONE owner outside this widget: the Active Trip's own
+    // `atDeriveTripState` (Briefing, Timer, the companion card and Debrief all
+    // ask it first). Ask it first here too — the seg must never disagree with
+    // the phase the rest of the app is showing, and it is the only reader that
+    // also self-heals a fresh draft left beside a finished trip's state.
+    try {
+      if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+        return _gpNormalizePhase(window.atDeriveTripState());
+      }
+    } catch (_) {}
     var cs = _readConfirmState() || {};
-    if (cs.tripState === 'active' || cs.tripState === 'complete') return cs.tripState;
-    // A confirm state that predates the phase key (legacy is_mission_locked
-    // builds): the deploy/complete stamps are the same markers the Active
-    // Trip derives its own state from, so fall back to them rather than
-    // calling a live trip "created".
+    // An explicit phase answers for itself — INCLUDING 'pre-deploy'. The
+    // stamps below are a rescue for a confirm state that PREDATES the key;
+    // letting them outvote a recorded phase is how a leftover
+    // `mission_deployed_at` from an earlier trip made a trip the app still
+    // calls unstarted open on the dead-weight audit instead of the checklist
+    // (user report: an Active Trip that has not been started must default to
+    // Edit Pack, with Dead Weight and Summary locked). Same order as
+    // atDeriveTripState.
+    if (cs.tripState) return _gpNormalizePhase(cs.tripState);
     try {
       if (window.localStorage && window.localStorage.getItem('mission_completed_at')) return 'complete';
       if (window.localStorage && window.localStorage.getItem('mission_deployed_at')) return 'active';
     } catch (_) {}
+    return 'pre-deploy';
+  }
+
+  // The app's phase vocabulary is atDeriveTripState's: 'pre-deploy' | 'active'
+  // | 'complete'. Anything else is not evidence that a trip started, so it
+  // resolves to the checklist view — never to a live-trip one.
+  function _gpNormalizePhase(raw) {
+    if (raw === 'active' || raw === 'deployed' || raw === 'live') return 'active';
+    if (raw === 'complete' || raw === 'completed' || raw === 'finished') return 'complete';
     return 'pre-deploy';
   }
 
