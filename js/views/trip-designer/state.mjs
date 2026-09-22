@@ -138,9 +138,6 @@ globalThis.WHERE_TEMPLATE = `
                Same aria-hidden + tabindex=-1 convention as the pencil (the
                pill itself stays the keyboard control). -->
           <button type="button" class="td-pill-clear" id="td-pill-origin-clear" aria-hidden="true" tabindex="-1" aria-label="Clear start point" title="Clear start point">✕</button>
-          <!-- Chevron affordance: signals the pill opens the location picker
-               (aria-hidden — decorative, the pill is the real control). -->
-          <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </div>
         <div class="td-route-arrow" aria-hidden="true">➔</div>
         <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point">
@@ -160,9 +157,6 @@ globalThis.WHERE_TEMPLATE = `
                aria-hidden + tabindex=-1 convention as the pencil (the
                pill itself stays the keyboard control). -->
           <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point">✕</button>
-          <!-- Chevron affordance: signals the pill opens the location picker
-               (aria-hidden — decorative, the pill is the real control). -->
-          <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </div>
       </div>
       <!-- Extra stops + the Add stop trigger. The trigger opens the
@@ -227,7 +221,6 @@ globalThis.WHERE_TEMPLATE = `
           <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Load a saved route</span>
           <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">Load a saved route instead</span>
           <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">Fills in the start, stops and end point</span>
-          <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </button>
         <div class="td-route-applied" id="td-route-applied" hidden>
           <!-- Tapping the chip re-opens the saved-routes drawer so the user
@@ -473,7 +466,6 @@ globalThis.WHEN_TEMPLATE = `
                ✨ Custom chip whenever the plan really was fine-tuned in the
                picker. One claim, and it is the true one. -->
           <span class="td-when-range-val" id="td-range-val">Start &amp; End</span>
-          <span class="td-pill-chevron" aria-hidden="true">▾</span>
         </button>
       </div>
       <div class="td-inline-picker" id="td-inline-range-picker" role="dialog" aria-label="Start & End" hidden>
@@ -513,7 +505,6 @@ globalThis.DETAILS_TEMPLATE = `
                   aria-haspopup="dialog" aria-expanded="false">
             <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
             <span class="td-detail-pill-val" id="td-distance-pill-val">No distance set</span>
-            <span class="td-pill-chevron" aria-hidden="true">▾</span>
           </button>
           <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" hidden>
             <div id="td-inline-distance-host"></div>

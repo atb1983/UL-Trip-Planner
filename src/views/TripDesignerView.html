@@ -3530,7 +3530,6 @@
     }
     /* Route bar / picker / details — kill transitions + hover lift. */
     .td-route-trigger,
-    .td-route-trigger .td-pill-chevron,
     .td-route-clear,
     .td-route-picker-back,
     .td-route-search,
@@ -3543,12 +3542,6 @@
     }
     .td-route-use:hover:not(:disabled) {
       transform: none;
-    }
-    .td-route-trigger:hover .td-pill-chevron {
-      transform: none;
-    }
-    .td-location-pill .td-pill-chevron {
-      transition: none;
     }
   }
 
@@ -4769,7 +4762,6 @@
     background: transparent;
     outline: none;
   }
-  .td-location-pill.is-gated .td-pill-chevron,
   .td-location-pill.is-gated .td-pill-edit,
   .td-location-pill.is-gated .td-pill-clear {
     display: none;
@@ -4825,35 +4817,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 28ch;
-  }
-
-  .td-pill-chevron {
-    font-size: 11px;
-    color: var(--td-accent, #06b6d4);
-    opacity: 0.55;
-    flex-shrink: 0;
-    margin-left: auto;
-    transition: opacity 0.2s ease, transform 0.2s ease;
-  }
-
-  .td-location-pill:hover .td-pill-chevron {
-    opacity: 1;
-  }
-
-  /* Chevron inside the origin/end pills: the pencil button owns the
-     right-edge push (its own margin-left: auto), so the chevron must NOT
-     also auto-push — two auto margins would split the free space and leave
-     the pencil stranded mid-pill. With margin-left: 0 the chevron sits
-     flush after the pencil when filled. While the pill is UNFILLED (pencil
-     hidden, no auto margin in the row) the chevron pins itself to the
-     right edge — same affordance as the route-trigger chevron — instead of
-     floating after the text's 28ch cap on wide pills. */
-  .td-location-pill .td-pill-chevron {
-    margin-left: 0;
-    font-size: 12px;
-  }
-  .td-location-pill:not(.filled) .td-pill-chevron {
-    margin-left: auto;
   }
 
   .td-pill-arrow {
@@ -8133,10 +8096,6 @@
       border-color: var(--td-accent, #06b6d4);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
     }
-    .td-when-range-pill[aria-expanded="true"] .td-pill-chevron {
-      transform: rotate(180deg);
-    }
-
     .td-inline-picker.open {
       opacity: 1;
       pointer-events: auto;
@@ -8222,10 +8181,6 @@
       border-color: var(--td-accent, #06b6d4);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
     }
-    .td-detail-pill[aria-expanded="true"] .td-pill-chevron {
-      transform: rotate(180deg);
-    }
-
     /* Keep the canonical panels from overflowing their popover columns. */
     .td-inline-picker .tdp-panel,
     .td-inline-picker .ttp-panel {
@@ -8689,15 +8644,6 @@
     font-weight: 600;
     color: var(--td-text-tertiary, #64748b);
     white-space: nowrap;
-  }
-  .td-route-trigger .td-pill-chevron {
-    font-size: 10px;
-    color: var(--td-text-tertiary, #64748b);
-    flex-shrink: 0;
-    transition: transform 0.2s ease;
-  }
-  .td-route-trigger:hover .td-pill-chevron {
-    transform: translateX(2px);
   }
 
   /* Two-way mode exclusion (see tdRefreshRouteBarMode): once a starting point
