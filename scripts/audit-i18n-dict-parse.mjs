@@ -79,7 +79,11 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   677_000, // raised 672K → 677K (2026-09, twenty-second pass): the Gear Pack v2 status card's copy (widget.gearpack.v2.*: header badges, status-pill lines, the four weight-tile labels, the four section headings, NOT PACKED + the MUST/AUTO/WORN/CONS tags, the closet-drift sentence + CTA, the four contextual actions and the empty state) — EN+ES, measured 674,947 at the raise. Same reasoning as every prior raise: the bound exists to catch a runaway insertion or an accidental dict reset, not to cap localization.
+      charcountMax:   678_000, // raised 677K → 678K (2026-09, twenty-third pass): the Active Trip
+    // hydration card's Gear Pack sync line (widget.hydration.packLineAdded/Packed/Partial/Missing —
+    // EN+ES), measured 677,189 at the raise. Same reasoning as every prior raise: the bound exists to
+    // catch a runaway insertion or an accidental dict reset, not to cap localization.
+      // raised 672K → 677K (2026-09, twenty-second pass): the Gear Pack v2 status card's copy (widget.gearpack.v2.*: header badges, status-pill lines, the four weight-tile labels, the four section headings, NOT PACKED + the MUST/AUTO/WORN/CONS tags, the closet-drift sentence + CTA, the four contextual actions and the empty state) — EN+ES, measured 674,947 at the raise. Same reasoning as every prior raise: the bound exists to catch a runaway insertion or an accidental dict reset, not to cap localization.
     // Raised 670K → 672K (2026-09, twenty-first pass): the Conditions card's v2 band vocabulary (designer.env.band.*: five captions + scope pair + hover-hint title), the Active Trip panel's STOPS copy (widget.activeTrip.tab.route, route.stopsOne/Many/Count, route.empty, status.nextStop) and the conditions-detail row (widget.activeTrip.conditions.detail/detailAria) — EN+ES, measured 670,168 at the raise. Each raise is dated because this bound only exists to catch a runaway insertion or an accidental dict reset — the dict legitimately grows with every keyed string, so keep the headroom small and record what filled it.
     // Trip Designer's ✨ Triggers rows (designer.triggers.*: button/title/aria,
     // empty state, activity + intensity, the two trip-shape rows, gear/journal,

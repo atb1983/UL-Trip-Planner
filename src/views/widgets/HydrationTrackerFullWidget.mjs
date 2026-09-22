@@ -23,7 +23,7 @@
   // The pack-sync mode (AUTO/MANUAL) is owned by the same module: the Gear
   // Pack READS it when deciding whether to render a derived row, so the chip
   // that writes it goes through the one owner rather than restating the key.
-  import { _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode } from '/js/widgets/GearPackCore.mjs';
+  import { _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState } from '/js/widgets/GearPackCore.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -477,17 +477,16 @@
   function _packStatusHtml(result, inTrip, adjust) {
     if (!inTrip) return '';
     if (!_pluginEnabled('gearManager')) return '';
-    var mode = _readPackMode();
     var eff = _packEffectiveResult(result, adjust);
     var names = _recommendedHydrationNames(eff);
     if (!names.length) return '';
-    var map = _readGearChecklist();
-    var packed = 0, present = 0;
-    names.forEach(function (n) {
-      if (map[n] !== undefined) present++;
-      if (map[n] === true) packed++;
-    });
-    var added = mode === 'AUTO' || present === names.length;
+    // The verdict (mode + presence + packed) is owned by GearPackCore — the
+    // same call the compact Active Trip card makes, so the planner's bar and
+    // that card can never state different things about one checklist.
+    var sync = gearPackPlanSyncState(names.map(function (n) { return { name: n }; }));
+    var mode = sync.mode;
+    var packed = sync.packed;
+    var added = sync.added;
     // Single CTA. User requests: no separate status line (the CTA label
     // already carries the packed count) and no compact popover — the CTA
     // opens the Gear Pack FULL surface directly.

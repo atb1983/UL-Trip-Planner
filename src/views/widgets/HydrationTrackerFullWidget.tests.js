@@ -342,6 +342,15 @@ function assert(condition, message) {
   assert(source.indexOf('_readPackMode') !== -1 &&
     source.indexOf("htfp_pack_mode") !== -1,
     'pack sync mode (AUTO/MANUAL) persists under htfp_pack_mode');
+  // The "is the plan in the pack?" verdict has ONE owner (GearPackCore): the
+  // strip reads it, so this bar and the compact Active Trip card can never
+  // state different things about the same checklist.
+  assert(source.indexOf('gearPackPlanSyncState(') !== -1 &&
+    /var sync = gearPackPlanSyncState\(/.test(source) &&
+    /var packed = sync\.packed;/.test(source) &&
+    /var added = sync\.added;/.test(source) &&
+    source.indexOf('present === names.length') === -1,
+    'the sync strip reads GearPackCore\'s verdict instead of re-deriving mode + presence');
   assert(source.indexOf('data-htfp-pack-mode') !== -1 &&
     source.indexOf('data-htfp-pack-add') !== -1 &&
     source.indexOf('data-htfp-open-gear') !== -1 &&

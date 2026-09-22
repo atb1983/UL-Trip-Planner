@@ -12,9 +12,22 @@
  * HydrationTrackerWidget.mjs'`), so the effort grade comes straight from the
  * shared service — the ONE resolver (js/services/EffortGrade.mjs), never the
  * draft's `intensity` mirror. Same read the full planner's scenario math uses.
+ *
+ * On the ACTIVE TRIP (and only there) the card states whether the plan's
+ * hydration & nutrition rows are in the Gear Pack (user request). That line
+ * reads the SAME shared seams the pack does — the rows from the scenario
+ * service, the verdict from GearPackCore, which owns the checklist and the
+ * pack-sync mode key — so the card and the pack list cannot disagree.
  */
 
 import { effortGrade } from '/js/services/EffortGrade.mjs';
+// Row NAMES are the checklist keys, so they come from the same derivation the
+// pack renders (`deriveHydrationRows`) — a private derivation would track a
+// different set and the "in your gear pack" claim would be about nothing.
+import { deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
+// The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
+// plugin gate are owned with the keys they read: GearPackCore.
+import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -103,6 +116,15 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     + '.ht-fuel-track:hover .ht-fuel-fill{animation:htFuelFillPulse .8s ease 1;box-shadow:0 0 18px rgba(52,211,153,0.4)}'
     + '@keyframes htFuelFillPulse{0%{box-shadow:0 0 14px rgba(34,197,94,0.28)}50%{box-shadow:0 0 20px rgba(52,211,153,0.5)}100%{box-shadow:0 0 14px rgba(34,197,94,0.28)}}'
     + '.ht-intensity{display:inline-flex;align-items:center;gap:5px;margin-top:13px;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:700;transition:background .2s ease,border-color .2s ease,transform .2s ease}'
+    // Gear Pack sync line (ACTIVE TRIP only): states whether the plan's
+    // hydration & nutrition rows sit in the pack. Lives INSIDE .ht-body, so
+    // the collapsed (mini) card keeps its 84px geometry untouched — the mini
+    // state hides .ht-body wholesale, this adds no rule to that path.
+    + '.ht-pack-status{display:flex;align-items:center;gap:6px;margin-top:9px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font-size:9.5px;font-weight:700;line-height:1.35}'
+    + '.ht-pack-status .ht-pack-ico{font-size:12px;line-height:1;flex:0 0 auto}'
+    + '.ht-pack-status-txt{min-width:0}'
+    + '.ht-pack-status.is-added{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
+    + '.ht-pack-status.is-missing{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
     + '.ht-intensity:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35);transform:translateY(-1px)}'
     + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite}'
     + '.ht-intensity:hover .ht-intensity-dot{animation:htDotPulse 1.2s ease-in-out infinite;box-shadow:0 0 14px currentColor}'
@@ -384,6 +406,59 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     };
   }
 
+  // "Is the plan's hydration & nutrition in the Gear Pack?" — ACTIVE TRIP
+  // only (user request), and only while the Gear Manager plugin is on: with
+  // the plugin off there is no pack for those rows to be in, so the line
+  // would be a statement about nothing.
+  //
+  // Nothing here decides the answer: the rows come from the shared scenario
+  // derivation and the verdict (AUTO owns the rows; MANUAL = presence in the
+  // checklist) from GearPackCore — the same two seams the pack itself reads,
+  // so this line can never claim "in your gear pack" over an empty pack list.
+  // A missing state names the action the whole-card tap already performs
+  // (the full planner's ➕ Add to gear checklist).
+  function _buildPackStatusHtml() {
+    if (!_inActiveTrip()) return '';
+    if (!_isPluginEnabled('gearManager')) return '';
+    var sync = null;
+    try {
+      // The pack's OWN plan rows: the recipe GearPackWidget's `_gpHydResult()`
+      // runs (`readTripDraftScenario()` → `calculateScenario`), deliberately
+      // WITHOUT the headline scenario's `weatherPrimary` temperature
+      // preference — the row NAMES carry the amounts, so the status has to
+      // speak about the rows the pack actually lists, not about the number the
+      // card happens to show. Same bridge the card's scenario math already
+      // uses; a bridge without the reader states nothing rather than guessing.
+      var hsc = (typeof window !== 'undefined' && window.HydrationScenarioCalculator) || null;
+      if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.readTripDraftScenario !== 'function') return '';
+      var rows = deriveHydrationRows(hsc.calculate(hsc.readTripDraftScenario()) || {}, _t) || [];
+      sync = gearPackPlanSyncState(rows);
+    } catch (_) { return ''; }
+    if (!sync || !sync.total) return '';
+    var txt, cls;
+    if (sync.added) {
+      txt = _t('widget.hydration.packLineAdded', 'In your gear pack');
+      // The packed count is a separate fact (the user's own ticks); it is
+      // stated only once there is one, so the resting line stays short.
+      if (sync.packed > 0) {
+        txt += ' · ' + _t('widget.hydration.packLinePacked', '{packed} of {total} packed')
+          .replace('{packed}', sync.packed).replace('{total}', sync.total);
+      }
+      cls = ' is-added';
+    } else if (sync.partial) {
+      txt = _t('widget.hydration.packLinePartial', '{present} of {total} in your gear pack')
+        .replace('{present}', sync.present).replace('{total}', sync.total);
+      cls = ' is-missing';
+    } else {
+      txt = _t('widget.hydration.packLineMissing', 'Not in your gear pack yet — add it in the planner');
+      cls = ' is-missing';
+    }
+    return '<div class="ht-pack-status' + cls + '">'
+      + '<span class="ht-pack-ico" aria-hidden="true">🎒</span>'
+      + '<span class="ht-pack-status-txt">' + _esc(txt) + '</span>'
+      + '</div>';
+  }
+
   // Live-sync bridge (user request: the compact card + mini must follow the
   // full planner in real time, not only after a refresh). The planner emits
   // td:hydration-changed on every recompute; we re-mount the live slot so it
@@ -519,6 +594,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
         + '</div>'
       + '</div>'
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
+      + _buildPackStatusHtml()
     + '</div>';
 
     // Dashboard: the weather demo-data badge is NEVER shown (user request:
