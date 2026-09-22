@@ -1783,10 +1783,12 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
     const html = slot._innerHTML;
-    t.assert(html.indexOf('Dead Weight') !== -1, 'gear tab title switches to Dead Weight when active');
-    t.assert(html.indexOf('Dead Weight Audit') !== -1, 'renders Dead Weight Audit card');
-    t.assert(html.indexOf('450 g') !== -1, 'dead weight total shows unused item weight');
-    t.assert(html.indexOf('data-atf-dw-toggle') !== -1, 'renders dead weight toggle buttons');
+    t.assert(html.indexOf('gp2-status') !== -1, 'gear tab renders v2 status pill');
+    t.assert(html.indexOf('gp2-pct') !== -1, 'gear tab renders completion percentage');
+    t.assert(html.indexOf('gp2-tile-lbl') !== -1, 'gear tab renders weight breakdown tiles');
+    t.assert(html.indexOf('gp2-actions') !== -1, 'gear tab renders action buttons');
+    t.assert(html.indexOf('atf-pack-all') !== -1 && html.indexOf('atf-reset-pack') !== -1,
+      'gear tab keeps Pack All and Reset buttons');
   });
 
   // ── 2026-09 audit pass: correctness + briefing-parity additions ──────────

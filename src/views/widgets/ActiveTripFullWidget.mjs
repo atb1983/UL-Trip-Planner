@@ -502,6 +502,42 @@ function _injectActiveTripStyles() {
     '.atf-dw-toggle.used { background:rgba(16, 185, 129, 0.15); border-color:rgba(16, 185, 129, 0.4); color:#6ee7b7; }' +
     '.atf-dw-toggle.unused { background:rgba(239, 68, 68, 0.15); border-color:rgba(239, 68, 68, 0.4); color:#fca5a5; }' +
     '.atf-dw-toggle:hover { filter:brightness(1.2); transform:translateY(-1px); }' +
+    // Gear Pack v2 styles (active trip — status-first, max-height scroll, no optimize btn)
+    '.atf-gear-v2 { display:flex; flex-direction:column; gap:10px; max-height:420px; overflow:hidden; }' +
+    '.atf-gear-v2 .gp2-status { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.08); background:rgba(16,185,129,0.08); }' +
+    '.atf-gear-v2 .gp2-status.warn { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.25); }' +
+    '.atf-gear-v2 .gp2-pct { font-size:22px; font-weight:800; color:#6ee7b7; line-height:1; }' +
+    '.atf-gear-v2 .gp2-pct.warn { color:#fbbf24; }' +
+    '.atf-gear-v2 .gp2-status-meta { font-size:10.5px; color:#94a3b8; line-height:1.35; }' +
+    '.atf-gear-v2 .gp2-status-meta b { color:#f8fafc; font-weight:700; }' +
+    '.atf-gear-v2 .gp2-metrics { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
+    '.atf-gear-v2 .gp2-tile { background:rgba(8,14,28,0.6); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:1px; }' +
+    '.atf-gear-v2 .gp2-tile-lbl { font-size:8.5px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }' +
+    '.atf-gear-v2 .gp2-tile-val { font-size:12px; font-weight:800; margin-top:1px; }' +
+    '.atf-gear-v2 .gp2-tile-val.accent { color:#06b6d4; }' +
+    '.atf-gear-v2 .gp2-tile-val.green { color:#10b981; }' +
+    '.atf-gear-v2 .gp2-tile-val.purple { color:#a855f7; }' +
+    '.atf-gear-v2 .gp2-tile-val.red { color:#ef4444; }' +
+    '.atf-gear-v2 .gp2-section { font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:.6px; color:#64748b; margin:2px 0 3px; }' +
+    '.atf-gear-v2 .gp2-section.missing { color:#fca5a5; }' +
+    '.atf-gear-v2 .gp2-row { display:flex; align-items:center; gap:8px; padding:6px 8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05); border-radius:6px; font-size:11px; }' +
+    '.atf-gear-v2 .gp2-row .ico { font-size:12px; width:16px; text-align:center; flex-shrink:0; }' +
+    '.atf-gear-v2 .gp2-row .name { flex:1; min-width:0; color:#f8fafc; font-weight:600; }' +
+    '.atf-gear-v2 .gp2-row .meta { font-size:9.5px; color:#ef4444; font-weight:700; white-space:nowrap; }' +
+    '.atf-gear-v2 .gp2-row .wt { font-size:10px; font-weight:700; color:#94a3b8; white-space:nowrap; }' +
+    '.atf-gear-v2 .gp2-row .badge { font-size:8.5px; padding:1px 5px; border-radius:4px; font-weight:800; text-transform:uppercase; letter-spacing:.3px; flex-shrink:0; }' +
+    '.atf-gear-v2 .gp2-row .badge-must { background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.3); }' +
+    '.atf-gear-v2 .gp2-row .badge-auto { background:rgba(245,158,11,0.15); color:#fde68a; border:1px solid rgba(245,158,11,0.3); }' +
+    '.atf-gear-v2 .gp2-row .badge-worn { background:rgba(16,185,129,0.15); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3); }' +
+    '.atf-gear-v2 .gp2-row .badge-cons { background:rgba(168,85,247,0.15); color:#d8b4fe; border:1px solid rgba(168,85,247,0.3); }' +
+    '.atf-gear-v2 .gp2-list { flex:1 1 auto; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:4px; }' +
+    '.atf-gear-v2 .gp2-actions { display:flex; gap:8px; flex-shrink:0; }' +
+    '.atf-gear-v2 .gp2-btn { flex:1; padding:8px; border-radius:6px; font-size:10.5px; font-weight:800; cursor:pointer; border:1px solid; text-align:center; }' +
+    '.atf-gear-v2 .gp2-btn-primary { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.4); color:#67e8f9; }' +
+    '.atf-gear-v2 .gp2-btn-ghost { background:transparent; border-color:rgba(255,255,255,0.1); color:#94a3b8; }' +
+    '.atf-gear-v2 .gp2-empty { font-size:10.5px; color:#64748b; text-align:center; padding:10px; }' +
+    '.atf-gear-v2 .gp2-missing-row { border-color:rgba(239,68,68,0.18); background:rgba(239,68,68,0.04); }' +
+    '.atf-gear-v2 .gp2-missing-row .meta { color:#fca5a5; }' +
 
     // Launch CTA Footer
     '.atf-footer { padding:14px 16px; background:rgba(15, 23, 42, 0.95); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
@@ -2565,73 +2601,107 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
 
-  // Active state: Dead Weight view instead of pre-trip packing checklist
-  var usedState = _readUsedState();
-  var deadG = 0;
-  var deadItemsCount = 0;
-  var deadWeightRowsHtml = '';
-
-  for (var pi = 0; pi < gear.items.length; pi++) {
-    var pItem = gear.items[pi];
-    if (!pItem.packed) continue;
-    var isUnused = usedState[pItem.name] === false;
-    if (isUnused) {
-      deadG += pItem.wt;
-      deadItemsCount++;
-    }
-    deadWeightRowsHtml += '<div class="atf-gear-item" data-atf-dw-item="' + _esc(pItem.name) + '" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-top:1px solid rgba(255,255,255,0.04);font-size:11px;">' +
-      '<div style="display:flex;align-items:center;gap:8px;">' +
-        '<span style="font-size:13px;" aria-hidden="true">' + (isUnused ? '⚠️' : '🎒') + '</span>' +
-        '<span style="font-weight:600;' + (isUnused ? 'color:#fda4af;' : '') + '">' + _esc(pItem.name) + '</span>' +
-      '</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;">' +
-        '<span style="font-family:monospace;font-size:10px;color:#94a3b8;">' + _fmtWt(pItem.wt) + '</span>' +
-        '<button type="button" class="atf-dw-toggle ' + (isUnused ? 'unused' : 'used') + '" data-atf-dw-toggle="1" data-atf-dw-name="' + _esc(pItem.name) + '">' +
-          (isUnused ? '✗ unused' : '✓ used') +
-        '</button>' +
-      '</div>' +
+  // v2 Active state: status-first pack card with missing-items surfacing,
+  // max-height scroll, and no Optimize button.
+  var packedPct = gear.total > 0 ? Math.round((gear.packedCount / gear.total) * 100) : 0;
+  var missingItems = gear.items.filter(function (it) { return it.badge === 'must' && !it.packed; });
+  var packedItems = gear.items.filter(function (it) { return it.packed; });
+  var missingItemsHtml = '';
+  for (var mi = 0; mi < missingItems.length; mi++) {
+    var mit = missingItems[mi];
+    missingItemsHtml += '<div class="gp2-row gp2-missing-row">' +
+      '<span class="ico">⚠️</span>' +
+      '<span class="name">' + _esc(mit.name) + '</span>' +
+      '<span class="badge badge-must">MUST</span>' +
+      '<span class="meta">NOT PACKED</span>' +
     '</div>';
+  }
+  var packedGroupsHtml = '';
+  var packedGroupKeys = Object.keys(gear.groups).filter(function (k) {
+    return gear.groups[k].some(function (it) { return it.packed; });
+  });
+  if (packedGroupKeys.length === 0 && packedItems.length === 0) {
+    packedGroupsHtml = '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>';
+  } else {
+    for (var pgi = 0; pgi < packedGroupKeys.length; pgi++) {
+      var pgk = packedGroupKeys[pgi];
+      var pgItems = gear.groups[pgk].filter(function (it) { return it.packed; });
+      packedGroupsHtml += '<div class="atf-gear-group">' +
+        '<div class="atf-gear-group-hd"><span>🎒 ' + _esc(pgk) + ' (' + pgItems.length + ')</span></div>';
+      for (var pgi2 = 0; pgi2 < pgItems.length; pgi2++) {
+        var pgiItem = pgItems[pgi2];
+        var pgiBadgeTxt, pgiBadgeStyle;
+        if (pgiItem.badge === 'must') { pgiBadgeTxt = '⚠ REQUIRED'; pgiBadgeStyle = 'background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
+        else if (pgiItem.badge === 'auto') { pgiBadgeTxt = 'AUTO'; pgiBadgeStyle = 'background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
+        else if (pgiItem.type === 'worn') { pgiBadgeTxt = 'Worn'; pgiBadgeStyle = 'font-size:9px; color:#f59e0b; font-weight:700;'; }
+        else if (pgiItem.type === 'cons') { pgiBadgeTxt = 'Consumable'; pgiBadgeStyle = 'font-size:9px; color:#a855f7; font-weight:700;'; }
+        else { pgiBadgeTxt = _fmtWt(pgiItem.wt); pgiBadgeStyle = 'font-family:monospace; font-size:9.5px; color:#94a3b8;'; }
+        packedGroupsHtml += '<div class="atf-gear-item" data-weight="' + pgiItem.wt + '" data-type="' + pgiItem.type + '" data-name="' + _esc(pgiItem.name) + '">' +
+          '<div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (pgiItem.packed ? ' checked' : '') + '"></div><span>' + _esc(pgiItem.name) + '</span></div>' +
+          '<span style="' + pgiBadgeStyle + '">' + _esc(pgiBadgeTxt) + '</span>' +
+        '</div>';
+      }
+      packedGroupsHtml += '</div>';
+    }
   }
 
   var activeGearPaneHtml =
-    '<div class="atf-gear-metrics">' +
-      '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">' + _fmtWt(gearTotalWt) + '</div></div>' +
-      '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">' + _fmtWt(gear.baseG) + '</div></div>' +
-      '<div class="atf-gear-box"><div class="lbl">Dead Wt</div><div class="val" id="atf-g-dead" style="color:' + (deadG > 0 ? '#ef4444' : '#10b981') + ';">' + (deadG > 0 ? _fmtWt(deadG) : '0 g') + '</div></div>' +
-      '<div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" id="atf-g-cons" style="color:#a855f7;">' + _fmtWt(gear.consG) + '</div></div>' +
-    '</div>' +
-
-    '<div style="background:linear-gradient(165deg, rgba(15,23,42,0.85), rgba(8,14,28,0.92)); border:1px solid ' + (deadG > 0 ? 'rgba(239,68,68,0.35)' : 'rgba(255,255,255,0.08)') + '; border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:4px;">' +
-      '<div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px;">' +
-        '<span style="font-weight:800; color:#fff;">⚖️ Dead Weight Audit</span>' +
-        '<span style="font-weight:800; color:' + (deadG > 0 ? '#fca5a5' : '#6ee7b7') + ';" id="atf-dw-status">' + (deadG > 0 ? _fmtWt(deadG) + ' (' + deadItemsCount + ' unused)' : '0 g · No dead weight') + '</span>' +
+    '<div class="atf-gear-v2">' +
+      '<div class="gp2-status' + (packedPct < 100 ? ' warn' : '') + '">' +
+        '<div class="gp2-pct' + (packedPct < 100 ? ' warn' : '') + '">' + packedPct + '%</div>' +
+        '<div class="gp2-status-meta"><b>' + gear.packedCount + ' / ' + gear.total + ' items</b> packed for this trip<br>' + _fmtWt(gearTotalWt) + ' pack weight</div>' +
       '</div>' +
-      '<div style="font-size:10px; color:#94a3b8; line-height:1.4;">Mark items you carried but did not need or use on trail to optimize your pack for next time.</div>' +
-    '</div>' +
-
-    '<div class="atf-gear-group">' +
-      '<div class="atf-gear-group-hd"><span>🎒 Packed Items (' + gear.packedCount + ')</span><span style="color:#64748b; font-size:10px;">Tap to audit</span></div>' +
-      (deadWeightRowsHtml || '<div style="font-size:11px;color:#94a3b8;padding:12px;text-align:center;">No packed items to audit.</div>') +
+      '<div class="gp2-metrics">' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">Total</div><div class="gp2-tile-val accent" id="atf-g-tot">' + _fmtWt(gearTotalWt) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">Base</div><div class="gp2-tile-val green" id="atf-g-base">' + _fmtWt(gear.baseG) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">Worn</div><div class="gp2-tile-val" id="atf-g-worn">' + _fmtWt(gear.wornG) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">Consum.</div><div class="gp2-tile-val purple" id="atf-g-cons">' + _fmtWt(gear.consG) + '</div></div>' +
+      '</div>' +
+      (missingItems.length > 0 ? '<div class="gp2-section missing">Missing — REQUIRED</div>' + missingItemsHtml : '') +
+      '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>') + '</div>' +
+      '<div class="gp2-actions">' +
+        '<button type="button" class="gp2-btn gp2-btn-primary" id="atf-pack-all">✓ Pack All</button>' +
+        '<button type="button" class="gp2-btn gp2-btn-ghost" id="atf-reset-pack">↺ Reset</button>' +
+      '</div>' +
     '</div>';
 
   // Completed state: the checklist is closed — a read-only pack summary with
   // the trail's Dead Weight audit totals (no Pack All/Reset actions left).
-  var completeGearPaneHtml = '<div class="atf-gear-metrics">' +
-      '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" style="color:#06b6d4;">' + _fmtWt(gearTotalWt) + '</div></div>' +
-      '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" style="color:#10b981;">' + _fmtWt(gear.baseG) + '</div></div>' +
-      '<div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" style="color:#a855f7;">' + _fmtWt(gear.consG) + '</div></div>' +
-      '<div class="atf-gear-box"><div class="lbl">Dead Wt</div><div class="val" style="color:' + (deadG > 0 ? '#ef4444' : '#10b981') + ';">' + (deadG > 0 ? _fmtWt(deadG) : '0 g') + '</div></div>' +
-    '</div>' +
-    '<div class="atf-wrap-box' + (deadG > 0 ? ' warn' : '') + '">' +
-      '<b>' + _esc(_t('widget.activeTrip.status.tripComplete', 'Trip complete')) + '</b>' +
-      '<span>' + _esc(_t('widget.activeTrip.gear.wrapLinePacked', 'Packed {packed} of {total} items')
-        .replace('{packed}', String(gear.packedCount)).replace('{total}', String(gear.total))) + ' · '
-        + (deadG > 0
-          ? _esc(_t('widget.activeTrip.gear.wrapDead', '{count} marked unused ({wt})')
-              .replace('{count}', String(deadItemsCount)).replace('{wt}', _fmtWt(deadG)))
-          : _esc(_t('widget.activeTrip.gear.wrapClean', 'no items marked unused on trail'))) + '.</span>' +
-    '</div>' +
-    '<button type="button" class="atf-sub-btn" id="atf-complete-summary" style="flex:none;width:100%;">📊 ' + _esc(_t('widget.activeTrip.gear.openSummary', 'Open Trip Summary')) + '</button>';
+  var usedState = _readUsedState();
+  var deadG = 0;
+  var deadItemsCount = 0;
+  for (var dgi = 0; dgi < gear.items.length; dgi++) {
+    var dgiItem = gear.items[dgi];
+    if (!dgiItem.packed) continue;
+    if (usedState[dgiItem.name] === false) {
+      deadG += dgiItem.wt;
+      deadItemsCount++;
+    }
+  }
+  var completeGearPaneHtml = '<div class="atf-gear-v2">' +
+      '<div class="gp2-status">' +
+        '<div class="gp2-pct">' + Math.round(gear.pct) + '%</div>' +
+        '<div class="gp2-status-meta"><b>' + gear.packedCount + ' / ' + gear.total + ' items</b> packed for this trip<br>' + _fmtWt(gearTotalWt) + ' pack weight</div>' +
+      '</div>' +
+      '<div class="gp2-metrics">' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">Total</div><div class="gp2-tile-val accent">' + _fmtWt(gearTotalWt) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">Base</div><div class="gp2-tile-val green">' + _fmtWt(gear.baseG) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">Worn</div><div class="gp2-tile-val">' + _fmtWt(gear.wornG) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">Consum.</div><div class="gp2-tile-val purple">' + _fmtWt(gear.consG) + '</div></div>' +
+        (deadG > 0 ? '<div class="gp2-tile"><div class="gp2-tile-lbl">Dead Wt</div><div class="gp2-tile-val red">' + _fmtWt(deadG) + '</div></div>' : '') +
+      '</div>' +
+      '<div class="gp2-list">' + packedGroupsHtml + '</div>' +
+      '<div class="atf-wrap-box' + (deadG > 0 ? ' warn' : '') + '">' +
+        '<b>' + _esc(_t('widget.activeTrip.status.tripComplete', 'Trip complete')) + '</b>' +
+        '<span>' + _esc(_t('widget.activeTrip.gear.wrapLinePacked', 'Packed {packed} of {total} items')
+          .replace('{packed}', String(gear.packedCount)).replace('{total}', String(gear.total))) + ' · '
+          + (deadG > 0
+            ? _esc(_t('widget.activeTrip.gear.wrapDead', '{count} marked unused ({wt})')
+                .replace('{count}', String(deadItemsCount)).replace('{wt}', _fmtWt(deadG)))
+            : _esc(_t('widget.activeTrip.gear.wrapClean', 'no items marked unused on trail'))) + '.</span>' +
+      '</div>' +
+      '<button type="button" class="atf-sub-btn" id="atf-complete-summary" style="flex:none;width:100%;">📊 ' + _esc(_t('widget.activeTrip.gear.openSummary', 'Open Trip Summary')) + '</button>' +
+    '</div>';
 
   // Route pane → real waypoint rows (or a neutral empty state).
   var routeWpsHtml = '';
