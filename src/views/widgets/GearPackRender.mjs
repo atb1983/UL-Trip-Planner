@@ -756,7 +756,15 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
   // Shared chrome for BOTH summary cards: the standard widget header (the
   // registry preserves .w-h in mini state) + the compact mini preview. One
   // frame means the collapsed card can never differ between v1 and v2.
-  function _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, totalG) {
+  // `t` is the caller's string resolver (GearPackWidget._tGp): an empty
+  // checklist states its own copy instead of a vacant "0/0 packed" + "0%"
+  // (user request: the badge and the Weight card's confirm button must read
+  // properly when the checklist holds nothing).
+  function _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, totalG, t) {
+    var miniLbl = totalCount > 0
+      ? packedCount + '/' + totalCount + ' packed'
+      : (t ? t('widget.gearpack.badgeEmpty', 'No items yet') : 'No items yet');
+    var miniPct = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) + '%' : '\u2014';
     return '<div class="w-h"><span class="w-emoji" aria-hidden="true">🎒</span>' +
         '<span class="w-title" id="gp-widget-title">Gear Pack</span>' +
         '<span class="w-meta' + metaCls + '">' + metaTxt + '</span>' +
@@ -772,14 +780,14 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
         '<div class="gp-mini-row">' +
           '<span class="mp-ico" aria-hidden="true">&#127754;</span>' +
-          '<span class="gp-mini-pct">' + (totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0) + '%</span>' +
+          '<span class="gp-mini-pct">' + miniPct + '</span>' +
           '<div class="gp-mini-info">' +
-            '<span class="gp-mini-label">' + packedCount + '/' + totalCount + ' packed</span>' +
+            '<span class="gp-mini-label">' + miniLbl + '</span>' +
             '<span class="gp-mini-wt">' + _fmtWt(totalG) + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="gp-mini-bar" aria-hidden="true">' +
-          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, Math.round((totalCount > 0 ? packedCount / totalCount : 0) * 100)) + '%"></div>' +
+          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0) + '%"></div>' +
         '</div>' +
       '</div>';
   }
@@ -854,6 +862,18 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
     }
     var totalG = baseG + wornG + consG;
 
+    // The completion PAIR is the checklist's, never the pack list's: `o.progress`
+    // is GearPackCore's gearPackChecklistProgress (the caller computes it once),
+    // the same read the v1 badge, the mini preview and the Gear Weight card's
+    // `Confirm gear packed (x/y)` button state. The rows above stay the pack
+    // list — browsable content, not the fraction. Absent progress (a direct
+    // model call) keeps the list counts.
+    var prog = o.progress;
+    if (prog && prog.total !== undefined && prog.total !== null) {
+      totalCount = Math.max(0, Number(prog.total) || 0);
+      packedCount = Math.min(Math.max(0, Number(prog.packed) || 0), totalCount);
+    }
+
     // Drift = closet items THIS TRIP'S RULES keep out of the pack list (a day
     // trip drops Sleep gear, no companion drops Companion gear). The pack's
     // item list is plan ∪ closet, so the category rules are the only way a
@@ -872,15 +892,24 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
     // Day-trip state is first class: nothing to carry, so there is no pack to
     // complete and the card says so instead of showing 0%.
     var noPackNeeded = !!o.isDayTrip && baseG === 0;
+    // 'empty' = nothing in the checklist: there is no fraction to state, so the
+    // card says so instead of "0/0 packed".
     var state = missing.length ? 'missing'
       : noPackNeeded ? 'daytrip'
-      : (totalCount > 0 && packedCount >= totalCount) ? 'packed'
+      : totalCount === 0 ? 'empty'
+      : (packedCount >= totalCount) ? 'packed'
       : 'partial';
-    // Mockup: green → amber → red as completion drops.
-    var tone = (state === 'packed' || state === 'daytrip') ? 'ok' : (pct >= 60 ? 'warn' : 'crit');
+    // Mockup: green → amber → red as completion drops. An EMPTY checklist is
+    // amber (something to do), never red — there is no failure to report.
+    var tone = (state === 'packed' || state === 'daytrip') ? 'ok'
+      : state === 'empty' ? 'warn'
+      : (pct >= 60 ? 'warn' : 'crit');
 
     var badgeTxt, badgeCls;
-    if (state === 'missing') {
+    if (state === 'empty') {
+      badgeTxt = tt(K + 'badgeEmpty', 'No items yet');
+      badgeCls = '';
+    } else if (state === 'missing') {
       badgeTxt = fill(tt(K + 'badgeMissing', '&#9888;&#65039; {n} missing'), { n: missing.length });
       badgeCls = 'warning';
     } else if (state === 'daytrip') {
@@ -914,11 +943,16 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
     var html = '';
 
     // ── Status pill ──
-    var pctTxt = m.state === 'daytrip' ? '\u2014' : m.pct + '%';
+    // No fraction to state = no number: the day-trip state and an empty
+    // checklist both read a dash rather than "0%".
+    var pctTxt = (m.state === 'daytrip' || m.state === 'empty') ? '\u2014' : m.pct + '%';
     var line1, line2;
     if (m.state === 'daytrip') {
       line1 = '<b>' + tt(K + 'noPackNeeded', 'No pack needed') + '</b> ' + tt(K + 'forDayTrip', 'for this day trip');
       line2 = fill(tt(K + 'wornConsLine', '{w} worn + consumables'), { w: _fmtWt(m.wornG + m.consG) });
+    } else if (m.state === 'empty') {
+      line1 = '<b>' + tt(K + 'itemsEmpty', 'No items in your checklist yet') + '</b>';
+      line2 = tt(K + 'itemsEmptyHint', 'Add gear in Edit Pack to start packing');
     } else {
       line1 = '<b>' + fill(tt(K + 'itemsLine', '{packed} / {total} items'), { packed: m.packedCount, total: m.totalCount }) + '</b> ' +
         tt(K + 'packedForTrip', 'packed for this trip');

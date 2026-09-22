@@ -1691,7 +1691,12 @@ async function runTests() {
     // just-added item on re-mount.
     const sb = buildSandbox({
       gear: [{ name: 'Sun Hoody', category: 'Clothing', weight: 180 }],
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        // A row the user already ticked — it must survive an add of a
+        // DIFFERENT item (the assertion below reads two rows, not one).
+        'td_gear_checklist': '{"Sun Hoody":true}',
+      },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -1723,8 +1728,83 @@ async function runTests() {
     card.fire('click', { target: addTarget });
     t.assert(slot._innerHTML.indexOf('data-gp-item="Down jacket"') !== -1,
       'emoji-category quick-add item renders after add (re-mount kept it)');
-    t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
-      'added item renders checked (packed)');
+    // ＋ Add is not a pack instruction (user request): the row is present and
+    // UNTICKED, while the items the user had packed stay ticked.
+    const addedRow = slot._innerHTML.slice(slot._innerHTML.indexOf('data-gp-item="Down jacket"'));
+    t.assert(addedRow.indexOf('gp-checked') === -1,
+      'the quick-added row renders unchecked');
+    // The tick the user ALREADY had stays put — the add is a new row, never a
+    // rewrite of the checklist's existing state. Read the ROW's own opening tag
+    // rather than a slice between two items: the new row is inserted at the top
+    // of its category, so "everything before the added row" is empty.
+    const keptRow = (slot._innerHTML.match(/<div class="gp-item[^"]*"[^>]*data-gp-item="Sun Hoody"/) || [''])[0];
+    t.assert(keptRow.indexOf('gp-checked') !== -1,
+      'the already-packed rows keep their tick');
+    t.assert(JSON.parse(sb.storage['td_gear_checklist'])['Sun Hoody'] === true,
+      'the existing checkbox state is not rewritten by the add');
+  });
+
+  await tester.group('quick add: ＋ Add never packs, the Pack CTA still does (user request)', (t) => {
+    // The quick-add bar's ＋ Add is an ADD action: the row joins the checklist
+    // unpacked. An explicit pack action (the recommendation's Pack CTA) keeps
+    // its own meaning, and re-adding a row the user has already ticked leaves
+    // their tick alone.
+    function runClick(attrs, storage) {
+      const sb = buildSandbox({
+        storage: Object.assign({
+          'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+          'td_gear_closet': JSON.stringify([
+            { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+            { name: 'Down jacket', category: 'Clothing', weight: 280 },
+          ]),
+        }, storage || {}),
+      });
+      sb.sandbox.window.lastApiResult = { totalList: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450, packed: true },
+      ] };
+      const md = buildModalDoc();
+      sb.sandbox.document = md.document;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot, {});
+      const card = slot._card;
+      const target = {
+        closest: function (sel) {
+          if (sel !== attrs.sel) return null;
+          return { getAttribute: function (a) { return attrs.attrs[a] === undefined ? null : attrs.attrs[a]; } };
+        },
+      };
+      card.fire('click', { target: target });
+      const cl = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+      const list = sb.sandbox.window.lastApiResult.totalList;
+      const find = (n) => list.find((it) => (it.name || it.item) === n);
+      return { cl: cl, list: list, find: find };
+    }
+
+    // ＋ Add a closet item → unpacked row.
+    const add = runClick({ sel: '[data-gp-qa-add]', attrs: {
+      'data-gp-qa-add': 'Down jacket', 'data-gp-qa-cat': 'Clothing',
+      'data-gp-qa-wt': '280', 'data-gp-qa-sub': 'Active Layer',
+    } });
+    t.assert(add.cl['Down jacket'] === false, '＋ Add: checklist entry is FALSE (added, unpacked)');
+    t.assert(add.find('Down jacket') && add.find('Down jacket').packed === false,
+      '＋ Add: the pack-list row is unpacked too');
+    t.assert(add.cl['Puffy Jacket'] === true, 'the user\u2019s own ticked row is untouched');
+
+    // Re-adding a row the user HAS ticked keeps the tick (an add is not an
+    // unpack instruction).
+    const readd = runClick({ sel: '[data-gp-qa-add]', attrs: {
+      'data-gp-qa-add': 'Puffy Jacket', 'data-gp-qa-cat': 'Clothing', 'data-gp-qa-wt': '450',
+    } });
+    t.assert(readd.cl['Puffy Jacket'] === true && readd.find('Puffy Jacket').packed === true,
+      're-adding an already-packed row never silently unpacks it');
+
+    // The recommendation's Pack CTA is an explicit pack action → still packs.
+    const packCta = runClick({ sel: '[data-gp-pack]', attrs: {
+      'data-gp-pack': 'Down jacket', 'data-gp-pack-cat': 'Clothing', 'data-gp-pack-wt': '280',
+    } });
+    t.assert(packCta.cl['Down jacket'] === true && packCta.find('Down jacket').packed === true,
+      'the Pack CTA still marks the item packed');
   });
 
   await tester.group('Missing recommendation rows show typical weight, worn/carry, and swap affordance', (t) => {
@@ -4155,10 +4235,16 @@ async function runTests() {
     const added = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Down jacket');
     t.assert(added && added.weight === 280, 'added item keeps closet weight');
     t.assert(names.indexOf('Puffy Jacket') !== -1, 'existing pack items preserved');
-    // Shared helper's stateful side effect: the item is marked packed in
-    // td_gear_checklist (sandbox localStorage writes through to sb.storage).
+    // User request: ＋ Add puts the item IN THE CHECKLIST, not in the bag —
+    // presence with FALSE (unpacked), so the row lands unticked and the user
+    // ticks it when it actually goes in. The pack list entry follows.
     const checklist = sb.storage['td_gear_checklist'];
-    t.assert(checklist && JSON.parse(checklist)['Down jacket'] === true, 'added item marked packed in td_gear_checklist');
+    t.assert(checklist && JSON.parse(checklist)['Down jacket'] === false,
+      '＋ Add writes the row UNPACKED (false) — presence, no tick');
+    t.assert(added && added.packed === false, 'the pack-list entry is unpacked too');
+    const row = slot._innerHTML.slice(slot._innerHTML.indexOf('data-gp-item="Down jacket"'));
+    t.assert(row.indexOf('gp-checked') === -1 || row.indexOf('gp-checked') > row.indexOf('</div>'),
+      'the added row renders unchecked (no gp-checked)');
   });
 
   await tester.group('V3 parity: detail popover toggles open on ⓘ', (t) => {
@@ -5449,13 +5535,56 @@ async function runTests() {
       'renders Consumables metric tile');
     t.assert(slot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
       'renders Edit Pack button');
-    // Badge reflects the actual packed state (fixture packs 0 of 3 items),
-    // and flips to ✓ Packed once everything is packed (user: dashboard
-    // summary/edit version shows real progress).
-    t.assert(slot._innerHTML.indexOf('0/3 packed') !== -1,
-      'renders a dynamic x/y packed status badge');
+    // Badge reflects the CHECKLIST progress (user request: the card badge and
+    // the Gear Weight card's confirm button must state one pair): the fixture
+    // ticks Down Jacket + Tent and the plan's list adds 3 more rows, so the
+    // pair is 2/5 — NOT the pack list's 0/3. It flips to ✓ Packed once
+    // everything in the checklist is packed.
+    t.assert(slot._innerHTML.indexOf('2/5 packed') !== -1,
+      'renders a dynamic x/y packed status badge from the checklist progress');
+    t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
+      'the badge does NOT state the pack list\u2019s own pair');
     t.assert(slot._innerHTML.indexOf('✓ Packed') === -1,
       'no static ✓ Packed badge while items remain unpacked');
+
+    // An EMPTY checklist (user request: "instead of 0/0") states its own copy —
+    // in the badge AND in the mini preview beside it. `lastApiResult` is
+    // cleared so the seam has no plan list either.
+    const sbEmpty = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+        'td_gear_checklist': '{}',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
+    const slotEmpty = buildMockSlot();
+    sbEmpty.sandbox.window.mountGearPackWidget(slotEmpty, { mode: 'summary' });
+    t.assert(slotEmpty._innerHTML.indexOf('0/0 packed') === -1,
+      'an empty checklist never renders a vacant 0/0 packed badge');
+    t.assert(slotEmpty._innerHTML.indexOf('No items yet') !== -1,
+      'the empty checklist states No items yet (badge + mini label)');
+  });
+
+  await tester.group('gearPackChecklistProgress bridge (the rail status + AT counts read it)', (t) => {
+    // The left rail's Packed/Partial/Not packed status and ActiveTripView's
+    // hero/stepper counts are include-pipeline modules (no ESM imports), so
+    // they read the canonical rule through this bridge. It must be published
+    // at module scope and return the checklist-progress pair.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    t.assert(typeof sb.sandbox.window.gearPackChecklistProgress === 'function',
+      'GearPackWidget publishes window.gearPackChecklistProgress');
+    const pair = sb.sandbox.window.gearPackChecklistProgress();
+    // checklist (2 entries, 1 ticked) ∪ the plan's 3 rows (none packed, one of
+    // them the same normalized name) = 1/4.
+    t.assert(pair && pair.packed === 1 && pair.total === 4,
+      'the bridge answers the checklist-progress pair (got ' + JSON.stringify(pair) + ')');
   });
 
   await tester.group('summary card survives secondary-grid mini collapse (widget-mini-preview present)', (t) => {
@@ -6487,6 +6616,31 @@ async function runTests() {
       'the other mounted surface is untouched');
   });
 
+  await tester.group('Edit Pack modal: ONE scroll for the whole view (neither column is a scroller)', (t) => {
+    // User report: "Gear Checklist we have 2 columns, 1 with the main gear
+    // checklist and a sidebar column with its own individual scroll. we need
+    // only 1 scroll for the whole view." The modal BODY owns the scroll; both
+    // columns are plain flow inside it, so the checklist and the breakdown can
+    // never drift apart under the pointer. Measured on the served app by
+    // .freebuff/gp-em-single-scroll.cjs (14/14, desktop + 420px).
+    t.assert(/\.gp-em-body\{[^}]*overflow:\s*auto/.test(mjsSrc),
+      'the modal body is the ONE scroll container (overflow:auto)');
+    t.assert(/\.gp-em-main\{[^}]*\}/.test(mjsSrc) && !/\.gp-em-main\{[^}]*overflow:\s*(auto|scroll)/.test(mjsSrc),
+      'the main checklist column does NOT scroll');
+    t.assert(/\.gp-em-side\{[^}]*\}/.test(mjsSrc) && !/\.gp-em-side\{[^}]*overflow:\s*(auto|scroll)/.test(mjsSrc),
+      'the sidebar column does NOT scroll');
+    // `min-height:0` on a column is what pinned the single grid ROW to the
+    // viewport: each card's border/background ended after one screen while its
+    // rows kept painting (measured: main 721px tall with 3,674px of rows).
+    t.assert(!/\.gp-em-main\{[^}]*min-height:\s*0/.test(mjsSrc)
+      && !/\.gp-em-side\{[^}]*min-height:\s*0/.test(mjsSrc),
+      'neither column re-declares min-height:0 (it pins the grid row to the viewport)');
+    t.assert(/\.gp-em-body\{[^}]*align-content:\s*start/.test(mjsSrc),
+      'the grid row is content-sized so both cards wrap ALL of their rows');
+    t.assert(/@media \(max-width:900px\)\{\.gp-em-body\{grid-template-columns:1fr;\}/.test(mjsSrc),
+      'the narrow layout collapses to one column without adding a second scroller');
+  });
+
   await tester.group('Edit Pack modal belongs to the surface that opened it', (t) => {
     // The modal is page-level (one at a time) but its teardown re-mounts its
     // SOURCE slot, so only that slot may close it: the AT tool panel's modal
@@ -6705,6 +6859,59 @@ async function runTests() {
       'summary wires the Edit Pack + Optimize actions directly (no delegation)');
     t.assert(v2.indexOf('Missing — REQUIRED') === -1 && v2.indexOf('NOT PACKED') === -1,
       'state A shows no Missing section');
+
+    // ── State A2: the completion PAIR is the CHECKLIST's (user request: the
+    // card badge and the Gear Weight card's confirm button must agree) ──
+    // The closet holds 7 rows; the checklist holds 2 with 1 ticked, so the
+    // header badge AND the status pill state 1/2 — never 1/7.
+    const sbPair = buildSandbox({
+      gear: FULL_CLOSET,
+      noLastApiResult: true,
+      storage: {
+        'plugin_weather': 'false',
+        'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
+        'td_active_trip_confirm_state': liveState,
+        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true, 'Rain Shell': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbPair.sandbox);
+    const pairSlot = buildMockSlot();
+    pairSlot.id = 'slot-gearpack-at';
+    sbPair.sandbox.window.mountGearPackWidget(pairSlot, {});
+    const v2Pair = pairSlot._innerHTML;
+    t.assert(v2Pair.indexOf('>1/2 packed</span>') !== -1,
+      'v2 header badge states the checklist pair (got 1/2 packed expected; 7 closet rows present)');
+    t.assert(v2Pair.indexOf('1 / 7 items') === -1,
+      'v2 never states the closet row count as the pair');
+    t.assert(v2Pair.indexOf('1 / 2 items') !== -1 && v2Pair.indexOf('gp2-pct--crit">50%') !== -1,
+      'v2 status pill states the same pair (1 / 2 items at 50%)');
+
+    // ── State A3: an EMPTY checklist states its own copy, never "0/0" ──
+    const sbEmptyV2 = buildSandbox({
+      gear: FULL_CLOSET,
+      noLastApiResult: true,
+      storage: {
+        'plugin_weather': 'false',
+        'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
+        'td_active_trip_confirm_state': liveState,
+        'td_gear_checklist': '{}',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbEmptyV2.sandbox);
+    const emptySlot = buildMockSlot();
+    emptySlot.id = 'slot-gearpack-at';
+    sbEmptyV2.sandbox.window.mountGearPackWidget(emptySlot, {});
+    const v2Empty = emptySlot._innerHTML;
+    t.assert(v2Empty.indexOf('0/0 packed') === -1 && v2Empty.indexOf('0 / 0 items') === -1,
+      'the empty v2 checklist renders no vacant 0/0 pair');
+    t.assert(v2Empty.indexOf('No items yet') !== -1,
+      'the empty v2 badge/mini label says No items yet');
+    t.assert(v2Empty.indexOf('No items in your checklist yet') !== -1
+      && v2Empty.indexOf('Add gear in Edit Pack to start packing') !== -1,
+      'the empty v2 status pill says what is missing and how to fix it');
+    t.assert(v2Empty.indexOf('No items yet</span>') !== -1
+      && v2Empty.indexOf('gp2-pct--warn">\u2014') !== -1,
+      'the empty v2 pill shows a dash (amber, not red) instead of 0%');
 
     // ── Gate: the AT slot is the condition, NOT the deploy phase ──
     // The AT mounts its canvas widgets before globalDeployMission() writes

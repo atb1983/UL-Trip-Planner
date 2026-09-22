@@ -1620,18 +1620,28 @@ function updateBadge(tabId, count) {
  * after each renderRail() call. Safe to call externally (tear-out).
  */
 function _readGearPackRailStatus() {
-  // Canonical tally: the trip's planned list (when a plan is in memory) ∪
-  // the OWNED CLOSET, counted against the live `td_gear_checklist` map. The
-  // Active Trip nulls the plan cache (window.lastApiResult = null when a
-  // fresh draft supersedes a completed trip) and the Gear Pack / Gear Weight
-  // widgets then list the closet — so the rail badge must fall back to the
-  // closet too, or it reports a different trip's totals.
-  //
-  // The earlier probe for a canonical ActiveTripView ratio helper was dead:
-  // that function is never exported on window, so the typeof guard always
-  // failed and the badge silently used this local tally.
+  // ONE rule, read from its owner. The rail's "Packed / Partial / Not packed"
+  // describes the trip's CHECKLIST, so it reads the checklist-progress seam
+  // (GearPackCore.gearPackChecklistProgress, published as
+  // window.gearPackChecklistProgress by GearPackWidget.mjs) — the same read the
+  // Gear Weight card's `Confirm gear packed (x/y)` button and the Gear Pack
+  // card's own badge state. The rail used to resolve its OWN list (the plan's
+  // cache ∪ the owned closet) and count the checklist against that, which is
+  // how a 12-item checklist reported the closet's 67 and disagreed with the
+  // card beside it.
+  try {
+    if (typeof window.gearPackChecklistProgress === 'function') {
+      var p = window.gearPackChecklistProgress();
+      if (p && typeof p.total === 'number') {
+        return { packed: Math.max(0, Number(p.packed) || 0), total: Math.max(0, Number(p.total) || 0) };
+      }
+    }
+  } catch (_) { /* fall through to the raw checklist */ }
+  // Fallback when the pack module has not been evaluated yet (pre-boot, or a
+  // test sandbox without the widget): the raw checklist keys — the seam's own
+  // primary input, so the two can only differ by the plan's list and the
+  // ghost-packed rows.
   var packed = {};
-  var total = [];
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
     packed = raw ? JSON.parse(raw) || {} : {};
@@ -1642,42 +1652,6 @@ function _readGearPackRailStatus() {
       packed = arrMap;
     }
   } catch (_) {}
-  try {
-    total = window.lastApiResult && Array.isArray(window.lastApiResult.totalList)
-      ? window.lastApiResult.totalList.slice() : [];
-  } catch (_) {}
-  // Owned gear closet — the list the pack widgets fall back to on the AT.
-  try {
-    var rawCloset = window.localStorage && window.localStorage.getItem('td_gear_closet');
-    var closet = rawCloset ? JSON.parse(rawCloset) : [];
-    if (Array.isArray(closet) && closet.length) {
-      var seenNames = {};
-      for (var ti = 0; ti < total.length; ti++) {
-        var tn = total[ti] && (total[ti].name || total[ti].item || total[ti]._name || '');
-        if (tn) seenNames[tn] = true;
-      }
-      for (var ci = 0; ci < closet.length; ci++) {
-        var co = closet[ci] || {};
-        var cn = co.name || co.item || (typeof co === 'string' ? co : '');
-        if (!cn || seenNames[cn]) continue;
-        seenNames[cn] = true;
-        total.push(co);
-      }
-    }
-  } catch (_) {}
-  if (total.length) {
-    var seen = {};
-    var packedCount = 0;
-    for (var i = 0; i < total.length; i++) {
-      var name = total[i] && (total[i].name || total[i].item || total[i]._name || '');
-      if (!name || seen[name]) continue;
-      seen[name] = true;
-      if (packed[name] === true) packedCount++;
-    }
-    return { packed: packedCount, total: Object.keys(seen).length };
-  }
-  // No list resolvable at all (context-less / early boot): fall back to the
-  // raw checklist keys, which is the pre-existing behaviour.
   var keys = Object.keys(packed);
   var fallbackPacked = keys.filter(function (key) { return packed[key] === true; }).length;
   return { packed: fallbackPacked, total: keys.length };
@@ -1705,7 +1679,10 @@ function refreshDeployedToolStatuses() {
   }
   if (button) {
     var stateText = status.textContent;
-    button.setAttribute('aria-label', 'Gear Pack — ' + stateText + ' (' + counts.packed + '/' + counts.total + ')');
+    // The pair is stated only when the checklist HAS one — an empty checklist
+    // states its own status without a vacant "(0/0)".
+    button.setAttribute('aria-label', 'Gear Pack — ' + stateText +
+      (counts.total > 0 ? ' (' + counts.packed + '/' + counts.total + ')' : ''));
   }
 }
 

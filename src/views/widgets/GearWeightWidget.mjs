@@ -43,6 +43,21 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
   // render, so a pack that already starts dialed does NOT celebrate.
   var _prevUnder = undefined;
 
+  // Locale-aware copy for the strings this card AUTHORS (the rest of its
+  // chrome predates the i18n pass — see widget.gearWeight.* in js/i18n-dict.mjs).
+  // Same `globalT → flat dict → td_locale` shape as the Gear Pack's _tGp.
+  function _tGw(key, fallback) {
+    try {
+      var dict = typeof window !== 'undefined' && window.i18nDict;
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') {
+        var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+        return entry[locale] || entry.en || fallback || key;
+      }
+    } catch (_) {}
+    return fallback || key;
+  }
+
   function _fmtWt(g) {
     if (g == null || isNaN(g)) return '--';
     if (g >= 1000) return (g / 1000).toFixed(2) + ' kg';
@@ -374,6 +389,13 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     var packedCount = progress.packed;
     var totalCount = progress.total;
     var pctPacked = progress.pct;
+    // An EMPTY checklist has no fraction to state (user report: the button and
+    // the progress row both read "0/0"): the row names what is missing instead
+    // and the confirm CTA drops its pair.
+    var hasChecklist = totalCount > 0;
+    var progressStatus = hasChecklist
+      ? '&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
+      : '&#127890; ' + _tGw('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
     // Empty-pack warning state — the SAME condition as the Gear Pack's
     // confirm CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the
     // card warns in the same amber when nothing is packed instead of showing
@@ -445,6 +467,9 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     var ctaIco, ctaLbl, ctaCls;
     if (packedComplete && packedCount > 0) {
       ctaIco = '&#128274;'; ctaLbl = 'Gear Confirmed &#10003;'; ctaCls = ' dialed';
+    } else if (!hasChecklist) {
+      // Nothing to confirm yet: state the ACTION without a vacant pair.
+      ctaIco = '&#9888;&#65039;'; ctaLbl = _tGw('widget.gearWeight.confirmBare', 'Confirm gear packed'); ctaCls = ' warning';
     } else if (packedCount === 0) {
       ctaIco = '&#9888;&#65039;'; ctaLbl = 'Confirm gear packed (0/' + totalCount + ')'; ctaCls = ' warning';
     } else {
@@ -527,7 +552,7 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       // Unified Packing Progress & Confirm Card
       '<div class="gw-progress-card">' +
         '<div class="gw-pp-top">' +
-          '<span class="gw-pp-status">&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)</span>' +
+          '<span class="gw-pp-status">' + progressStatus + '</span>' +
         '</div>' +
         '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
         '<div class="gw-pp-actions">' +

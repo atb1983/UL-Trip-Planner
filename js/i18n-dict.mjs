@@ -1093,6 +1093,17 @@ const TD_ATTR_BRIDGE_DICT = {
     // Manual-mode checklist: the list is the user's own, so an empty pack
     // says so instead of listing the closet (GearPackWidget.getGearItems).
     'widget.gearpack.manualEmpty': 'Your pack is empty \u2014 add gear from your closet.',
+    // An EMPTY checklist states nothing rather than a vacant "0/0 packed" —
+    // the Gear Pack card's badge/mini label (widget.gearpack.badgeEmpty), its
+    // v2 status pill (widget.gearpack.v2.itemsEmpty*) and the Gear Weight
+    // card's progress row + confirm button (widget.gearWeight.emptyChecklist /
+    // confirmBare) all read the checklist-progress seam.
+    'widget.gearpack.badgeEmpty': 'No items yet',
+    'widget.gearpack.v2.badgeEmpty': 'No items yet',
+    'widget.gearpack.v2.itemsEmpty': 'No items in your checklist yet',
+    'widget.gearpack.v2.itemsEmptyHint': 'Add gear in Edit Pack to start packing',
+    'widget.gearWeight.emptyChecklist': 'No items in your checklist yet',
+    'widget.gearWeight.confirmBare': 'Confirm gear packed',
     // Edit Pack modal's segmented control. The trip's phase decides which
     // segments are enabled and which one the modal opens on (checklist while
     // planning, dead weight once live, summary once finished); the *Locked
@@ -6624,6 +6635,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.v2.actOptimize': '&#9878;&#65039; Optimizar',
     'widget.gearpack.v2.empty': 'Aún no hay nada preparado \u2014 abre Editar mochila para empezar.',
     'widget.gearpack.manualEmpty': 'Tu mochila está vacía \u2014 añade equipo desde tu armario.',
+    'widget.gearpack.badgeEmpty': 'Aún no hay nada',
+    'widget.gearpack.v2.badgeEmpty': 'Aún no hay nada',
+    'widget.gearpack.v2.itemsEmpty': 'Aún no hay nada en tu lista',
+    'widget.gearpack.v2.itemsEmptyHint': 'Añade equipo en Editar mochila para empezar',
+    'widget.gearWeight.emptyChecklist': 'Aún no hay nada en tu lista',
+    'widget.gearWeight.confirmBare': 'Confirmar equipo preparado',
     'widget.gearpack.seg.aria': 'Vista de la mochila',
     'widget.gearpack.seg.edit': '✏️ Editar mochila',
     'widget.gearpack.seg.deadweight': '⚖️ Peso muerto',

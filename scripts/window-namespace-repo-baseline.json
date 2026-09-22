@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-09-11T19:21:17.745Z",
+  "updated": "2026-09-22T00:00:00.000Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -1731,10 +1731,11 @@
       "AppCache",
       "DemoDataDialog",
       "GearKit",
-      "InsightsWidgetAdvisories",        "L",
-        "OfflineMapAction",
-        "OpenWeatherMapProvider",
-        "RouteUiHelpers",
+      "InsightsWidgetAdvisories",
+      "L",
+      "OfflineMapAction",
+      "OpenWeatherMapProvider",
+      "RouteUiHelpers",
       "TD_PRESETS_ENTRY_FLASH_DELAY_MS",
       "TD_PRESETS_FLASH_MS",
       "WeatherDemoState",
@@ -1918,6 +1919,7 @@
     ],
     "src/views/widgets/GearPackWidget.mjs": [
       "gearPackCheckClosetDrift",
+      "gearPackChecklistProgress",
       "gearPackOpenEditModal",
       "gearPackSurfaceDriftToasts",
       "lastApiResult",

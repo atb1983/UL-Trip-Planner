@@ -2555,14 +2555,17 @@ async function runTests() {
       'RailMounts.mjs must NOT contain `import ...;` statements (GAS include-pipeline GOTCHA)');
     t.assert(/globalShellRegistry\.register\(['"]rail['"]/.test(railMountsSrc),
       'RailMounts.mjs auto-registers itself with `globalShellRegistry.register(\'rail\', ...)` at module init');
-    // Gear Pack rail status (Packed / Partial / Not packed) must tally the
-    // same list the Gear Pack + Gear Weight widgets do. On the Active Trip
-    // the plan cache is null, so the reader has to fall back to the OWNED
-    // CLOSET; counting raw `td_gear_checklist` keys instead reported a
-    // previous trip's pack as this trip's state.
+    // Gear Pack rail status (Packed / Partial / Not packed) describes the
+    // trip's CHECKLIST, so it reads the checklist-progress seam its owner
+    // publishes — the same read the Gear Weight card's `Confirm gear packed
+    // (x/y)` button and the Gear Pack card's badge state. The rail used to
+    // resolve its own list (plan cache ∪ owned closet) and count the checklist
+    // against THAT, which is how a 12-item checklist reported the closet's 67.
     t.assert(/function _readGearPackRailStatus/.test(railMountsSrc)
-      && /td_gear_closet/.test(railMountsSrc),
-      'RailMounts gear status falls back to the owned gear closet when no plan list is in memory');
+      && /window\.gearPackChecklistProgress/.test(railMountsSrc),
+      'RailMounts gear status reads the canonical checklist-progress bridge');
+    t.assert(!/td_gear_closet/.test(railMountsSrc),
+      'RailMounts no longer resolves its own plan ∪ closet list (one owner for the pair)');
     t.assert(!/atGearPackedRatio/.test(railMountsSrc),
       'RailMounts no longer probes window.atGearPackedRatio (never exported by ActiveTripView — dead guard)');
   });
