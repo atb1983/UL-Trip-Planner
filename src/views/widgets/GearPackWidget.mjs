@@ -27,8 +27,8 @@
  * core/render sources so the same names resolve (MapWidget pattern).
  */
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _getGearShortcutsHtml } from '/js/widgets/GearPackRender.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -1510,7 +1510,25 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     _weightTriggerEl = null;
   }
 
-  function _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized) {
+  // v2 gate (proposal/gear-pack-v2.html): the trip-specific status card is
+  // the ACTIVE TRIP surface's own design, so the SLOT is the whole condition
+  // — #slot-gearpack-at exists only in the Active Trip view (the dashboard
+  // gear card is #slot-gearpack; the inspector's is at-insp-gear-pack-body),
+  // and everything else keeps the v1 metric tiles + category chips.
+  //
+  // The trip PHASE is deliberately NOT part of this. The first version also
+  // required confirmState.tripState === 'active', which made the card
+  // practically unreachable: the AT mounts its canvas widgets before
+  // globalDeployMission() writes 'active', so during briefing and at the gear
+  // step itself the user only ever got v1 (user report: "it shows the
+  // dashboard version of the widget"). It also contradicted the mockup's own
+  // headline state — "REQUIRED items still need to go in the bag" is advice
+  // for BEFORE leaving, and the day-trip/missing states are planning states.
+  function _gpSummaryV2(slotEl) {
+    return !!(slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack-at');
+  }
+
+  function _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized, missingItems) {
     var baseG = 0, wornG = 0, consG = 0, totalG = 0;
     var totalCount = 0, packedCount = 0;
     var wornState = _getWornState();
@@ -1542,35 +1560,26 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       }
     }
 
-    var html = '<div class="at-card widget gp-card gp-summary-card">' +
-      // Standard widget header — preserved by WidgetRegistry in mini state.
-      '<div class="w-h"><span class="w-emoji" aria-hidden="true">🎒</span>' +
-        '<span class="w-title" id="gp-widget-title">Gear Pack</span>' +
-        '<span class="w-meta">' + (totalCount > 0 && packedCount >= totalCount ? '&#10003; Packed' : packedCount + '/' + totalCount + ' packed') + '</span>' +
-        '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button></span>' +
-      '</div>' +
-
-      // Mini version (data-widget-state="mini") — compact stat row shown
-      // when the card is collapsed in a secondary-grid slot (the AT canvas
-      // collapses secondary-grid widgets via setWidgetState('mini')). The
-      // interactive checklist carries .w-h + .widget-mini-preview, so the
-      // registry preserves them; this summary card has NEITHER, so without
-      // this block EVERY child would be hidden and the card would vanish
-      // from the canvas (user report: gear pack missing on the active trip).
-      '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
-        '<div class="gp-mini-row">' +
-          '<span class="mp-ico" aria-hidden="true">&#127754;</span>' +
-          '<span class="gp-mini-pct">' + (totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0) + '%</span>' +
-          '<div class="gp-mini-info">' +
-            '<span class="gp-mini-label">' + packedCount + '/' + totalCount + ' packed</span>' +
-            '<span class="gp-mini-wt">' + _fmtWt(totalG) + '</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="gp-mini-bar" aria-hidden="true">' +
-          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, Math.round((totalCount > 0 ? packedCount / totalCount : 0) * 100)) + '%"></div>' +
-        '</div>' +
-      '</div>' +
-
+    // v2 (live trip + AT gear slot ONLY): trip-specific status card — status
+    // pill, weight by role, role-grouped rows, REQUIRED-missing first, the
+    // closet items this trip's rules exclude, and contextual actions. Every
+    // other surface keeps the v1 metric tiles + category chips.
+    var metaTxt, metaCls, bodyHtml;
+    var cardCls = 'at-card widget gp-card gp-summary-card';
+    if (_gpSummaryV2(slotEl)) {
+      var v2m = buildGearPackSummaryV2Model({
+        allItems: allItems, packed: packed, wornState: wornState,
+        missingItems: missingItems || [], draft: draft,
+        isDayTrip: !_isOvernightTrip(draft), t: _tGp
+      });
+      metaTxt = v2m.badgeTxt;
+      metaCls = v2m.badgeCls ? ' ' + v2m.badgeCls : '';
+      bodyHtml = '<div class="gp2">' + _buildGearPackSummaryV2Html(v2m) + '</div>';
+      cardCls += ' gp-summary-card--v2';
+    } else {
+      metaTxt = totalCount > 0 && packedCount >= totalCount ? '&#10003; Packed' : packedCount + '/' + totalCount + ' packed';
+      metaCls = '';
+      bodyHtml =
       '<div class="gp-summary-metrics">' +
         '<div class="gp-summary-tile"><span class="gp-st-label">Total Pack</span><span class="gp-st-value gp-st-total">' + _fmtWt(totalG) + '</span></div>' +
         '<div class="gp-summary-tile"><span class="gp-st-label">Base Wt</span><span class="gp-st-value gp-st-base">' + _fmtWt(baseG) + '</span></div>' +
@@ -1580,7 +1589,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
       '<div class="gp-summary-cats">' +
         catChips.join('') +
-      '</div>' +
+      '</div>';
+    }
+    var html = '<div class="' + cardCls + '">' +
+      _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, totalG) +
+      bodyHtml +
     '</div>';
 
     // User request: the read-only summary is a compact card designed for a
@@ -1620,6 +1633,25 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           if (window.globalShowPanel && typeof window.globalShowPanel === 'function') {
             try { window.globalShowPanel('gear'); return; } catch (_) {}
           }
+        }
+      });
+    }
+
+    // v2's secondary ⚖ Optimize action. The interactive checklist answers
+    // this through its own delegated .gp-card handler; the summary card has
+    // no delegation, so it wires the control directly — same target, same
+    // fullscreen-first preference.
+    var optBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-action="open-gear-optimizer"]') : [];
+    for (var ob = 0; ob < optBtns.length; ob++) {
+      optBtns[ob].addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (typeof window === 'undefined') return;
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          try { window.globalRightInspector.mountPanel('gear-optimizer', {}, { fullscreen: true }); return; } catch (_) {}
+          try { window.globalRightInspector.mountPanel('gear-optimizer'); return; } catch (_) {}
+        }
+        if (window.globalShowPanel && typeof window.globalShowPanel === 'function') {
+          try { window.globalShowPanel('gear-optimizer'); return; } catch (_) {}
         }
       });
     }
@@ -2291,6 +2323,28 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       }, (gd && gd.cat) || 'Essentials');
     }
 
+    // Manual mode is the user's OWN list (user request): the pack starts
+    // EMPTY and gear is added by hand — the quick-add search, a category's
+    // ✚ (or the card's Add to Pack action). Nothing is seeded from the
+    // closet or from lastApiResult, so the list holds exactly what the user
+    // put in it; ghost-packed rows pass this filter because they ARE packed
+    // by definition. Unticking therefore takes a row out of the pack list,
+    // which is what "my own list" means here — re-add it from the search.
+    // Applies however manual was reached: an explicit Manual pick and the
+    // forced manual when weather (or the API key) is unavailable are the
+    // same mode, and must not disagree.
+    if (currentStrategy === 'manual') {
+      var _manualItems = [];
+      for (var _mli = 0; _mli < allItems.length; _mli++) {
+        var _mlIt = allItems[_mli];
+        if (!_mlIt) continue;
+        var _mlName = _mlIt._name || _mlIt.name || _mlIt.item || '';
+        if (!_mlName || packed[_mlName] !== true) continue;
+        _manualItems.push(_mlIt);
+      }
+      allItems = _manualItems;
+    }
+
     // Detect missing mandatory gear. Manual mode = "your closet only" — the
     // Gear Optimizer shows NO suggestion chips in manual, so the pack must
     // not inject NOT-IN-CLOSET / MUST recommendation rows either (user
@@ -2432,7 +2486,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       isDashboardSlot || isSecondarySlot ||
       (showConfirm === true && confirmState.packedComplete === true && !props.forceEdit);
     if (isSummary) {
-      _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized);
+      _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized, missingItems);
       return;
     }
 
@@ -2476,7 +2530,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '<div style="display:flex; align-items:center; gap:8px;">' +
         '<span style="font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8);">Strategy:</span>' +
         '<div class="strategy-segment gp-strategy-segment">' +
-          '<button type="button" class="strat-btn' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual" title="Manual mode: unchecks all items for custom selection & shows trail weather triggers">📋 Manual</button>' +
+          '<button type="button" class="strat-btn' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual" title="Manual mode: your own pack list — starts empty, add gear manually & see trail weather triggers">📋 Manual</button>' +
           '<button type="button" class="strat-btn' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>✨ Recommended</button>' +
           '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>&#129693; Ultralight</button>' +
         '</div>' +
@@ -2535,6 +2589,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
     // Gear items
     body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual', _slotFilter);
+
+    // Manual mode starts empty (see the list filter above): with nothing added
+    // yet there are no groups to render at all, and a body that is just the
+    // search bar reads as a broken card — say where the rows would be.
+    if (currentStrategy === 'manual' && filtered.length === 0) {
+      body += '<div class="gp-empty">' + _tGp('widget.gearpack.manualEmpty', 'Your pack is empty \u2014 add gear from your closet.') + '</div>';
+    }
 
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
@@ -4411,6 +4472,76 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // a 2-across grid — the card sits in a normal 1-column slot, so a
       // 2-col inner grid was cramped.
       '.gp-summary-metrics { display:grid; grid-template-columns:1fr; gap:6px; } ' +
+      // ── Gear Pack v2 (proposal/gear-pack-v2.html) ──────────────────────
+      // Trip-specific status card, live AT gear slot only. .gp-summary-card
+      // already owns the card padding + outer gap, so .gp2 only stacks.
+      //
+      // SCOPED to the v2 card on purpose: every rule lands in ONE global
+      // cascade (this style is injected into document.head and shared by all
+      // surfaces), and the AT panel's own gear-v2 card already renders
+      // .gp2-* markup scoped under `.atf-gear-v2`. Unscoped rules here would
+      // silently leak into it — borrowed properties the panel never asked
+      // for (its `.gp2-btn` gained `min-height:44px`/`white-space:nowrap
+      // from this block, its `.gp2-tile-val` gained overflow/ellipsis and the
+      // display font) — while the panel's `.atf-gear-v2 …` rules would keep
+      // winning wherever both declare, which is exactly the cascade drift
+      // AGENTS §5.1 forbids. One ancestor each, no cross-talk either way.
+      '.gp-summary-card--v2 .gp2 { display:flex; flex-direction:column; gap:10px; min-width:0; } ' +
+      // Status pill — green → amber → red as completion drops.
+      '.gp-summary-card--v2 .gp2-status { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid; background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.2); } ' +
+      '.gp-summary-card--v2 .gp2-status--warn { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.25); } ' +
+      '.gp-summary-card--v2 .gp2-status--crit { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.25); } ' +
+      '.gp-summary-card--v2 .gp2-pct { font-family:var(--font-display,Sora,sans-serif); font-size:22px; font-weight:800; line-height:1; color:var(--accent-green,#10b981); flex:0 0 auto; } ' +
+      '.gp-summary-card--v2 .gp2-pct--warn { color:#fbbf24; } ' +
+      '.gp-summary-card--v2 .gp2-pct--crit { color:#fca5a5; } ' +
+      '.gp-summary-card--v2 .gp2-status-meta { font-size:10.5px; line-height:1.35; color:var(--text-secondary,#94a3b8); min-width:0; } ' +
+      '.gp-summary-card--v2 .gp2-status-meta b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
+      '.gp-summary-card--v2 .gp2-status-meta .gp2-warn { color:#fbbf24; font-weight:700; } ' +
+      // Weight by role — 4 tiles across, collapsing to 2-up on narrow slots.
+      '.gp-summary-card--v2 .gp2-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; } ' +
+      '.gp-summary-card--v2 .gp2-tile { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:2px; min-width:0; } ' +
+      '.gp-summary-card--v2 .gp2-tile-lbl { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-summary-card--v2 .gp2-tile-val { font-family:var(--font-display,Sora,sans-serif); font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gp-summary-card--v2 .gp2-tile-val.accent { color:var(--accent,#06b6d4); } ' +
+      '.gp-summary-card--v2 .gp2-tile-val.green { color:var(--accent-green,#10b981); } ' +
+      '.gp-summary-card--v2 .gp2-tile-val.purple { color:var(--accent-purple,#a855f7); } ' +
+      '.gp-summary-card--v2 .gp2-tile-val.dim { color:var(--text-tertiary,#64748b); } ' +
+      '@media (max-width:420px) { .gp-summary-card--v2 .gp2-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } } ' +
+      // Item list — the ONE scrollable region, so a 67-item pack cannot grow
+      // the card unbounded (the header, pill, tiles and actions stay put).
+      '.gp-summary-card--v2 .gp2-rows { display:flex; flex-direction:column; gap:6px; min-width:0; max-height:min(46vh,340px); overflow-y:auto; overscroll-behavior:contain; padding-right:2px; } ' +
+      '.gp-summary-card--v2 .gp2-rows::-webkit-scrollbar { width:8px; } ' +
+      '.gp-summary-card--v2 .gp2-rows::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.14); border-radius:99px; } ' +
+      '.gp-summary-card--v2 .gp2-sec-h { margin:10px 0 0; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-summary-card--v2 .gp2-rows > .gp2-sec-h:first-child { margin-top:0; } ' +
+      '.gp-summary-card--v2 .gp2-sec-h--missing { color:#fca5a5; } ' +
+      '.gp-summary-card--v2 .gp2-row { display:flex; align-items:center; gap:8px; padding:6px 8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.05); border-radius:6px; font-size:11.5px; min-width:0; } ' +
+      '.gp-summary-card--v2 .gp2-row--missing { border-color:rgba(239,68,68,0.15); background:rgba(239,68,68,0.04); } ' +
+      '.gp-summary-card--v2 .gp2-row .ico { font-size:13px; width:18px; text-align:center; flex:0 0 auto; } ' +
+      '.gp-summary-card--v2 .gp2-row .name { flex:1; min-width:0; color:var(--text-primary,#f8fafc); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gp-summary-card--v2 .gp2-row .wt { font-family:var(--font-display,Sora,sans-serif); font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; flex:0 0 auto; } ' +
+      '.gp-summary-card--v2 .gp2-row .meta { font-size:10px; font-weight:700; color:var(--critical,#ef4444); white-space:nowrap; flex:0 0 auto; } ' +
+      '.gp-summary-card--v2 .gp2-tag { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; padding:1px 6px; border-radius:999px; border:1px solid transparent; white-space:nowrap; flex:0 0 auto; } ' +
+      '.gp-summary-card--v2 .gp2-tag.must { background:rgba(239,68,68,0.15); color:#fca5a5; border-color:rgba(239,68,68,0.3); } ' +
+      '.gp-summary-card--v2 .gp2-tag.auto { background:rgba(59,130,246,0.15); color:#93c5fd; border-color:rgba(59,130,246,0.3); } ' +
+      '.gp-summary-card--v2 .gp2-tag.worn { background:rgba(16,185,129,0.15); color:#6ee7b7; border-color:rgba(16,185,129,0.3); } ' +
+      '.gp-summary-card--v2 .gp2-tag.cons { background:rgba(168,85,247,0.15); color:#d8b4fe; border-color:rgba(168,85,247,0.3); } ' +
+      '.gp-summary-card--v2 .gp2-drift { display:flex; align-items:flex-start; gap:8px; margin-top:4px; padding:8px 10px; background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.2); border-radius:8px; font-size:10.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-summary-card--v2 .gp2-drift .ico { font-size:13px; flex:0 0 auto; } ' +
+      '.gp-summary-card--v2 .gp2-drift b { color:var(--text-primary,#f8fafc); } ' +
+      '.gp-summary-card--v2 .gp2-empty { font-size:11px; color:var(--text-tertiary,#64748b); text-align:center; padding:14px; } ' +
+      // Actions — 44px min-height keeps the touch floor. width:auto is the
+      // grid child, not a reset (the legacy button rules are #setup-view).
+      '.gp-summary-card--v2 .gp2-actions { display:flex; gap:8px; } ' +
+      '.gp-summary-card--v2 .gp2-btn { flex:1 1 0; min-width:0; min-height:44px; padding:9px 10px; border:1px solid; border-radius:8px; background:transparent; color:inherit; font-family:inherit; font-size:11px; font-weight:800; line-height:1.2; text-align:center; white-space:nowrap; cursor:pointer; transition:background 0.15s, border-color 0.15s; } ' +
+      '.gp-summary-card--v2 .gp2-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-summary-card--v2 .gp2-btn-primary { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.4); color:#67e8f9; } ' +
+      '.gp-summary-card--v2 .gp2-btn-primary:hover { background:rgba(6,182,212,0.26); } ' +
+      '.gp-summary-card--v2 .gp2-btn-warn { background:rgba(245,158,11,0.18); border-color:rgba(245,158,11,0.45); color:#fbbf24; } ' +
+      '.gp-summary-card--v2 .gp2-btn-warn:hover { background:rgba(245,158,11,0.3); } ' +
+      '.gp-summary-card--v2 .gp2-btn-ghost { flex:0 1 auto; border-color:rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-summary-card--v2 .gp2-btn-ghost:hover { background:rgba(255,255,255,0.06); } ' +
+      '@media (prefers-reduced-motion:reduce) { .gp-summary-card--v2 .gp2-btn { transition:none; } } ' +
       '.gp-summary-tile { background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 12px; text-align:left; display:flex; align-items:center; justify-content:space-between; gap:10px; } ' +
       '.gp-st-label { font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase; display:block; } ' +
       '.gp-st-value { font-size:13px; font-weight:800; margin-top:2px; } ' +
@@ -4690,7 +4821,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // hide the interactive checklist / summary body and show only the mini-preview.
       '.gp-summary-card[data-widget-state-hidden] > :not(.widget-mini-preview):not(.w-h) { display:none !important; } ' +
       '.gp-card[data-widget-state-hidden] > :not(.widget-mini-preview):not(.w-h) { display:none !important; } ' +
-      '[data-widget-state="mini"] .gp-summary-metrics,[data-widget-state="mini"] .gp-summary-cats,[data-widget-state="mini"] .gp-confirm-wrap,[data-widget-state="mini"] .gp-card-body,[data-widget-state="mini"] .gp-filter-bar,[data-widget-state="mini"] .gp-items { display:none !important; } ' +
+      '[data-widget-state="mini"] .gp2,[data-widget-state="mini"] .gp-summary-metrics,[data-widget-state="mini"] .gp-summary-cats,[data-widget-state="mini"] .gp-confirm-wrap,[data-widget-state="mini"] .gp-card-body,[data-widget-state="mini"] .gp-filter-bar,[data-widget-state="mini"] .gp-items { display:none !important; } ' +
       // Shared gear-item detail popover styles (GearItemDetail.mjs) — the
       // same dialog the Gear Optimizer renders on cell hover.
       (window.GearItemDetail && typeof window.GearItemDetail.css === 'function' ? window.GearItemDetail.css() : '');

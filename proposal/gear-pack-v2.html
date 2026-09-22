@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gear Pack v2 — Active Trip mockup</title>
+<style>
+  :root {
+    --bg: #0b0f19; --card: #111a2e; --surface-2: #0f1624;
+    --accent: #06b6d4; --accent-green: #10b981; --accent-purple: #a855f7;
+    --warning: #f59e0b; --critical: #ef4444;
+    --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+    --border-strong: rgba(255,255,255,0.12); --surface: rgba(255,255,255,0.05);
+    --radius-sm: 8px; --radius: 12px; --radius-lg: 16px;
+    --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 24px 64px;
+    background: radial-gradient(1200px 600px at 20% -10%, #14203a 0%, var(--bg) 60%);
+    color: var(--text-primary);
+    font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  h1 + p { margin: 0 0 22px; color: var(--text-secondary); font-size: 13px; max-width: 900px; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-tertiary);
+       margin: 0 0 10px; font-weight: 700; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 26px; align-items: start; }
+  .col { max-width: 440px; min-width: 0; }
+  .tagline { font-size: 11.5px; color: var(--text-tertiary); margin: 0 0 8px; }
+
+  /* ── Card shell ─────────────────────────────────────────────────────── */
+  .card {
+    position: relative; background: linear-gradient(180deg, rgba(17,26,46,.96), rgba(15,22,36,.96));
+    border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card); overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--accent) 50%, transparent) 50%, transparent 96%);
+    opacity: .7;
+  }
+  .head {
+    display: flex; align-items: center; gap: 8px; padding: 12px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .head .emoji { font-size: 15px; }
+  .head .title { font-weight: 700; font-size: 14px; flex: 1; }
+  .head-right { display: flex; align-items: center; gap: 6px; }
+  .badge {
+    font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .4px;
+  }
+  .badge-ok { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); }
+  .badge-warn { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+  .badge-crit { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+  .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* ── v2-specific styles ────────────────────────────────────────────── */
+  .gp2-status {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2); border-radius: var(--radius);
+  }
+  .gp2-status.warn { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.25); }
+  .gp2-status.crit { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.25); }
+  .gp2-pct { font-size: 22px; font-weight: 800; color: var(--accent-green); line-height: 1; }
+  .gp2-pct.warn { color: #fbbf24; }
+  .gp2-pct.crit { color: #fca5a5; }
+  .gp2-status-meta { font-size: 10.5px; color: var(--text-secondary); line-height: 1.35; }
+  .gp2-status-meta b { color: var(--text-primary); font-weight: 700; }
+
+  .gp2-metrics {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  }
+  .gp2-tile {
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius-sm);
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .gp2-tile-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--text-tertiary); }
+  .gp2-tile-val { font-size: 13px; font-weight: 800; color: var(--text-primary); }
+  .gp2-tile-val.accent { color: var(--accent); }
+  .gp2-tile-val.green { color: var(--accent-green); }
+  .gp2-tile-val.purple { color: var(--accent-purple); }
+  .gp2-tile-val.red { color: var(--critical); }
+
+  .gp2-section { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--text-tertiary); margin: 2px 0 4px; }
+  .gp2-row {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.05); border-radius: 6px;
+    font-size: 11.5px;
+  }
+  .gp2-row .ico { font-size: 13px; width: 18px; text-align: center; flex-shrink: 0; }
+  .gp2-row .name { flex: 1; min-width: 0; color: var(--text-primary); font-weight: 600; }
+  .gp2-row .meta { font-size: 10px; color: var(--text-tertiary); white-space: nowrap; }
+  .gp2-row .wt { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
+  .gp2-row .badge { font-size: 9px; padding: 1px 6px; border-radius: 999px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; }
+  .gp2-row .badge-must { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+  .gp2-row .badge-auto { background: rgba(59,130,246,0.15); color: #93c5fd; border: 1px solid rgba(59,130,246,0.3); }
+  .gp2-row .badge-worn { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); }
+  .gp2-row .badge-cons { background: rgba(168,85,247,0.15); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.3); }
+  .gp2-missing { color: var(--critical); font-weight: 700; }
+  .gp2-missing-row { border-color: rgba(239,68,68,0.15); background: rgba(239,68,68,0.04); }
+
+  .gp2-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .gp2-btn {
+    flex: 1; padding: 9px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 800;
+    cursor: pointer; border: 1px solid; text-align: center;
+  }
+  .gp2-btn-primary { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+  .gp2-btn-ghost { background: transparent; border-color: rgba(255,255,255,0.1); color: var(--text-secondary); }
+
+  .gp2-empty { font-size: 11px; color: var(--text-tertiary); text-align: center; padding: 14px; }
+
+  .gp2-drift {
+    display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
+    background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.2); border-radius: var(--radius-sm);
+    font-size: 10.5px; color: var(--text-secondary); line-height: 1.4;
+  }
+  .gp2-drift .ico { font-size: 13px; flex-shrink: 0; }
+  .gp2-drift b { color: var(--text-primary); }
+</style>
+</head>
+<body>
+
+<h1>🎒 Gear Pack — Active Trip v2 mockup</h1>
+<p>Shows what the user is actually taking on THIS trip (packed / missing / weight by role), not the full gear closet. The old card showed generic closet data; v2 surfaces trip-specific pack state at a glance.</p>
+
+<div class="pair">
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       STATE A — FULLY PACKED (green)
+       ═══════════════════════════════════════════════════════════════════ -->
+  <div class="col">
+    <h2>State A — Fully packed</h2>
+    <p class="tagline">All REQUIRED + AUTO items packed. Light pack, no warnings.</p>
+
+    <div class="card">
+      <div class="head">
+        <span class="emoji" aria-hidden="true">🎒</span>
+        <span class="title">Gear Pack</span>
+        <span class="badge badge-ok">✓ Packed</span>
+      </div>
+      <div class="body">
+
+        <!-- Status pill -->
+        <div class="gp2-status">
+          <div class="gp2-pct">100%</div>
+          <div class="gp2-status-meta">
+            <b>12 / 12 items</b> packed for this trip<br>
+            8.4 kg total pack weight
+          </div>
+        </div>
+
+        <!-- Weight breakdown tiles -->
+        <div class="gp2-metrics">
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Total</div>
+            <div class="gp2-tile-val accent">8.4 kg</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Base</div>
+            <div class="gp2-tile-val green">5.2 kg</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Worn</div>
+            <div class="gp2-tile-val">1.8 kg</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Consum.</div>
+            <div class="gp2-tile-val purple">1.4 kg</div>
+          </div>
+        </div>
+
+        <!-- What's packed — grouped by category -->
+        <div class="gp2-section">Packed — Essentials (8)</div>
+        <div class="gp2-row">
+          <span class="ico">🎒</span>
+          <span class="name">Backpack 40L</span>
+          <span class="badge badge-must">MUST</span>
+          <span class="wt">1.2 kg</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🛏️</span>
+          <span class="name">Sleeping Bag -10°C</span>
+          <span class="badge badge-must">MUST</span>
+          <span class="wt">1.4 kg</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">⛺</span>
+          <span class="name">2P Tent</span>
+          <span class="badge badge-auto">AUTO</span>
+          <span class="wt">1.8 kg</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🍲</span>
+          <span class="name">Stove + Pot Set</span>
+          <span class="badge badge-auto">AUTO</span>
+          <span class="wt">320 g</span>
+        </div>
+
+        <div class="gp2-section">Worn (2)</div>
+        <div class="gp2-row">
+          <span class="ico">🥾</span>
+          <span class="name">Trail Runners</span>
+          <span class="badge badge-worn">WORN</span>
+          <span class="wt">680 g</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🧥</span>
+          <span class="name">Rain Shell</span>
+          <span class="badge badge-worn">WORN</span>
+          <span class="wt">240 g</span>
+        </div>
+
+        <div class="gp2-section">Consumables (2)</div>
+        <div class="gp2-row">
+          <span class="ico">💧</span>
+          <span class="name">Water 2L + Filter</span>
+          <span class="badge badge-cons">CONS</span>
+          <span class="wt">1.1 kg</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🍫</span>
+          <span class="name">Food 2 days</span>
+          <span class="badge badge-cons">CONS</span>
+          <span class="wt">600 g</span>
+        </div>
+
+        <div class="gp2-actions">
+          <button class="gp2-btn gp2-btn-primary">✎ Edit Pack</button>
+          <button class="gp2-btn gp2-btn-ghost">⚖ Optimize</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       STATE B — MISSING REQUIRED ITEMS (amber warning)
+       ═══════════════════════════════════════════════════════════════════ -->
+  <div class="col">
+    <h2>State B — Missing REQUIRED items</h2>
+    <p class="tagline">Two MUST items not yet packed. The card surfaces what's missing so the user can act before leaving.</p>
+
+    <div class="card">
+      <div class="head">
+        <span class="emoji" aria-hidden="true">🎒</span>
+        <span class="title">Gear Pack</span>
+        <span class="badge badge-warn">⚠ 2 missing</span>
+      </div>
+      <div class="body">
+
+        <!-- Status pill — warning state -->
+        <div class="gp2-status warn">
+          <div class="gp2-pct warn">67%</div>
+          <div class="gp2-status-meta">
+            <b>8 / 12 items</b> packed for this trip<br>
+            <span style="color:#fbbf24;">2 REQUIRED items still need to go in the bag</span>
+          </div>
+        </div>
+
+        <!-- Weight tiles — same shape, totals reflect packed subset -->
+        <div class="gp2-metrics">
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Total</div>
+            <div class="gp2-tile-val accent">6.8 kg</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Base</div>
+            <div class="gp2-tile-val green">4.6 kg</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Worn</div>
+            <div class="gp2-tile-val">1.8 kg</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Consum.</div>
+            <div class="gp2-tile-val purple">600 g</div>
+          </div>
+        </div>
+
+        <!-- MISSING section — surfaced first so it cannot be missed -->
+        <div class="gp2-section" style="color:#fca5a5;">Missing — REQUIRED</div>
+        <div class="gp2-row gp2-missing-row">
+          <span class="ico">🧭</span>
+          <span class="name">Map + Compass</span>
+          <span class="badge badge-must">MUST</span>
+          <span class="meta gp2-missing">NOT PACKED</span>
+        </div>
+        <div class="gp2-row gp2-missing-row">
+          <span class="ico">⛑️</span>
+          <span class="name">First Aid Kit</span>
+          <span class="badge badge-must">MUST</span>
+          <span class="meta gp2-missing">NOT PACKED</span>
+        </div>
+
+        <!-- What IS packed (condensed) -->
+        <div class="gp2-section">Packed — Essentials (6)</div>
+        <div class="gp2-row">
+          <span class="ico">🎒</span>
+          <span class="name">Backpack 40L</span>
+          <span class="badge badge-must">MUST</span>
+          <span class="wt">1.2 kg</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🛏️</span>
+          <span class="name">Sleeping Bag -10°C</span>
+          <span class="badge badge-must">MUST</span>
+          <span class="wt">1.4 kg</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🍲</span>
+          <span class="name">Stove + Pot Set</span>
+          <span class="badge badge-auto">AUTO</span>
+          <span class="wt">320 g</span>
+        </div>
+
+        <div class="gp2-section">Worn (2)</div>
+        <div class="gp2-row">
+          <span class="ico">🥾</span>
+          <span class="name">Trail Runners</span>
+          <span class="badge badge-worn">WORN</span>
+          <span class="wt">680 g</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🧥</span>
+          <span class="name">Rain Shell</span>
+          <span class="badge badge-worn">WORN</span>
+          <span class="wt">240 g</span>
+        </div>
+
+        <!-- Drift notice -->
+        <div class="gp2-drift">
+          <span class="ico">⚠️</span>
+          <span><b>2 items from your Gear Closet are not in this trip's pack list.</b> Tap "Edit Pack" to review or add them.</span>
+        </div>
+
+        <div class="gp2-actions">
+          <button class="gp2-btn gp2-btn-primary" style="background:rgba(245,158,11,0.18); border-color:rgba(245,158,11,0.45); color:#fbbf24;">✎ Add Missing Items</button>
+          <button class="gp2-btn gp2-btn-ghost">⚖ Optimize</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       STATE C — LIGHT / ULTRALIGHT (no pack, just worn + consumables)
+       ═══════════════════════════════════════════════════════════════════ -->
+  <div class="col">
+    <h2>State C — Day trip / ultralight</h2>
+    <p class="tagline">No overnight gear. Pack is just worn items + consumables.</p>
+
+    <div class="card">
+      <div class="head">
+        <span class="emoji" aria-hidden="true">🎒</span>
+        <span class="title">Gear Pack</span>
+        <span class="badge badge-ok">Day trip</span>
+      </div>
+      <div class="body">
+
+        <div class="gp2-status">
+          <div class="gp2-pct">—</div>
+          <div class="gp2-status-meta">
+            <b>No pack needed</b> for this day trip<br>
+            2.4 kg worn + consumables
+          </div>
+        </div>
+
+        <div class="gp2-metrics">
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Worn</div>
+            <div class="gp2-tile-val green">1.8 kg</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Consum.</div>
+            <div class="gp2-tile-val purple">600 g</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Total</div>
+            <div class="gp2-tile-val accent">2.4 kg</div>
+          </div>
+          <div class="gp2-tile">
+            <div class="gp2-tile-lbl">Pack</div>
+            <div class="gp2-tile-val" style="color:var(--text-tertiary);">—</div>
+          </div>
+        </div>
+
+        <div class="gp2-section">Worn (2)</div>
+        <div class="gp2-row">
+          <span class="ico">🥾</span>
+          <span class="name">Trail Runners</span>
+          <span class="badge badge-worn">WORN</span>
+          <span class="wt">680 g</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🧥</span>
+          <span class="name">Rain Shell</span>
+          <span class="badge badge-worn">WORN</span>
+          <span class="wt">240 g</span>
+        </div>
+
+        <div class="gp2-section">Consumables (2)</div>
+        <div class="gp2-row">
+          <span class="ico">💧</span>
+          <span class="name">Water 1L</span>
+          <span class="badge badge-cons">CONS</span>
+          <span class="wt">500 g</span>
+        </div>
+        <div class="gp2-row">
+          <span class="ico">🍫</span>
+          <span class="name">Snacks</span>
+          <span class="badge badge-cons">CONS</span>
+          <span class="wt">300 g</span>
+        </div>
+
+        <div class="gp2-actions">
+          <button class="gp2-btn gp2-btn-primary">✎ Add to Pack</button>
+          <button class="gp2-btn gp2-btn-ghost">⚖ Optimize</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     DESIGN NOTES
+     ═══════════════════════════════════════════════════════════════════════ -->
+<h2 style="margin-top:36px;">Design notes</h2>
+<div style="max-width:900px; font-size:12.5px; color:var(--text-secondary); line-height:1.6; display:flex; flex-direction:column; gap:10px;">
+  <div><b style="color:var(--text-primary);">1. Trip-specific, not closet-specific.</b> The card shows items the user actually packed for THIS trip, not every item in their Gear Closet. The "Missing" section replaces the old generic closet list.</div>
+  <div><b style="color:var(--text-primary);">2. Status pill first.</b> Pack completion % + item count at the top tells the whole story in one glance. Color shifts green → amber → red as completion drops.</div>
+  <div><b style="color:var(--text-primary);">3. Weight by role, not raw list.</b> The four tiles (Total / Base / Worn / Consumables) are the actionable breakdown. "Dead weight" moves into the Optimizer flow rather than cluttering the card.</div>
+  <div><b style="color:var(--text-primary);">4. Badges are semantic, not decorative.</b> MUST / AUTO / WORN / CONSUMABLE let the user scan priorities. Missing REQUIRED items get a dedicated red row at the top of the list, never buried.</div>
+  <div><b style="color:var(--text-primary);">5. Day-trip state is first-class.</b> When there's no overnight gear the card doesn't show an empty pack section — it shows "No pack needed" with worn + consumables only.</div>
+  <div><b style="color:var(--text-primary);">6. Actions are contextual.</b> "Edit Pack" on a complete trip; "Add Missing Items" when there are gaps; "Add to Pack" on a day trip. Optimizer is always available but secondary.</div>
+</div>
+
+</body>
+</html>
