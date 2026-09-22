@@ -1,6 +1,6 @@
 # God-File Decomposition Plan
 
-**Purpose:** The extraction sequence for large source files. Use this when decomposing a file identified by `scripts/audit-god-files.mjs` or the roadmap §3.1 transitional-god-file table (e.g. `PreferencesPanel.html`, `ActiveTripView`, `ModalsController.html`, `AllGearManager.html`, `WidgetsPanel.html`, `FavouritesPanel.mjs`, `DiscoveryPanel.mjs`, `GearOptimizerPanel.mjs`, `DialogSavedLocation.html`, `logicTuner`). `TripDesignerView.mjs` was the first decomposed (Aug 2026 → `js/views/trip-designer/`).
+**Purpose:** The extraction sequence for large source files. Use this when decomposing a file identified by `scripts/audit-god-files.mjs` or the roadmap §3.1 transitional-god-file table (e.g. `PreferencesPanel.html`, `ActiveTripView`, `ModalsController.html`, `AllGearManager.html`, `WidgetsPanel.html`, `FavouritesPanel.mjs`, `DiscoveryPanel.mjs`, `DialogSavedLocation.html`, `logicTuner`). `TripDesignerView.mjs` was the first decomposed (Aug 2026 → `js/views/trip-designer/`).
 
 ## Extraction sequence (one responsibility at a time)
 

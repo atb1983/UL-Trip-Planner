@@ -391,8 +391,7 @@ const GearLogicManagerPanel = {
 | `src/services/GearLogicService.mjs` | Server-side data pipeline (MongoDB → rules) |
 | `server/server.js` | RPC dispatcher + `getGearLogicHtml` implementation |
 | `server/rpc-schemas.js` | Zod validation schemas for all RPC methods |
-| `src/panels/GearOptimizerPanel.mjs` | Panel wrapper that fetches `getGearLogicHtml` with client fallback |
-| `src/components/GearLogicManagerComponent.mjs` | Also re-used server-side via Node `import()` |
+ | `src/components/GearLogicManagerComponent.mjs` | Also re-used server-side via Node `import()` |
 
 ---
 

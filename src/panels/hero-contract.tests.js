@@ -14,7 +14,6 @@ const cases = [
   ['StatsPanel.mjs', 'panel-hero-tint--purple'],
   ['AchievementsPanel.mjs', 'panel-hero-tint--yellow'],
   ['GearClosetPanel.mjs', 'panel-hero-tint--red'],
-  ['GearOptimizerPanel.mjs', 'panel-hero-tint--red'],
   ['HistoryPanel.mjs', 'panel-hero-tint--slate'],
   ['MapPanel.mjs', 'panel-hero-tint--emerald'],
   ['SavedRoutesPanel.mjs', 'panel-hero-tint--emerald'],
