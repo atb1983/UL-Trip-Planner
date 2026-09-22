@@ -1202,6 +1202,8 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setText('env-feel', '');
     setText('env-cond', '');
     setText('env-cond-ico', '🌡️');
+    var condCapNoData = card.querySelector('.td-env-cond-cap');
+    if (condCapNoData) condCapNoData.hidden = true;
     // No payload at all: the lo/hi pair has nothing to state either — hidden,
     // so a previous render's pair can never survive into an empty card.
     var hiloNoDataEl = q('[data-bind="env-temp-range"]');
@@ -1217,6 +1219,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // selected location (wxAll null), so a cached payload for ANOTHER place can
   // never masquerade as the selected window.
   var wxCondEl = q('[data-bind="env-cond"]');
+  var condCap = card.querySelector('.td-env-cond-cap');
   if (scopeAgg && wxCondEl) {
     if (scopeAgg.days > 1) {
       wxCondEl.textContent = tdI18nText('designer.env.window.variable', 'Variable conditions across the window');
@@ -1227,6 +1230,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       var wxCondIcoEl = q('[data-bind="env-cond-ico"]');
       if (wxCondIcoEl) wxCondIcoEl.textContent = tdEnvCondIcon(scopeAgg.condition);
     }
+    if (condCap) condCap.hidden = false;
+  } else if (condCap) {
+    condCap.hidden = true;
   }
   // Weather grid visibility: a live card must have a real payload for the
   // selected location before its data grid is shown. Sun times alone are
