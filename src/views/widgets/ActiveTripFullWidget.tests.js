@@ -176,7 +176,7 @@ async function runTests() {
         t.assert(mjsSrc.indexOf(dummy) === -1,
           'dummy data removed from source: ' + dummy);
       });
-    t.assert(/_getWeather\(\)/.test(mjsSrc) && /_getGearPack\(\)/.test(mjsSrc)
+    t.assert(/_getWeather\(\)/.test(mjsSrc) && /_getGearPackChecklist\(\)/.test(mjsSrc)
       && /_getRoute\(\)/.test(mjsSrc),
       'real-data helpers wired (weather / gear / route)');
     // User request: remove Share Plan from the right panel footer — the

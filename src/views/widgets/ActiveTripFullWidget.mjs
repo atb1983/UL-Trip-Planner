@@ -171,11 +171,11 @@ function _getOwnedClosetItems() {
   return closet;
 }
 
-// Aggregate the real pack: lastApiResult.totalList → draft.totalList → owned
-// closet, then merge with live checklist + worn state using normalized-name
-// matching so packed counts and weights are correct even when names carry
-// emoji/case differences.
-function _getGearPack() {
+// Checklist/companion gear pack: aggregates items from lastApiResult.totalList
+// → draft.totalList → owned closet, then merges with live checklist + worn
+// state using normalized-name matching so packed counts and weights are correct
+// even when names carry emoji/case differences.
+function _getGearPackChecklist() {
   var out = { items: [], total: 0, packedCount: 0, baseG: 0, wornG: 0, consG: 0, pct: 0, groups: {} };
   try {
     var all = [];
@@ -1737,7 +1737,7 @@ function _companionCardHtml(draft, state, wData) {
     } else {
       // Pre-collector bridge (older shell): still render, with the widget's
       // own gear pack numbers instead of the checklist model.
-      var gp = _getGearPack();
+      var gp = _getGearPackChecklist();
       params = {
         draft: draft,
         phase: state === 'active' ? 'active' : (state === 'complete' ? 'wrap' : 'prep'),
@@ -2130,7 +2130,7 @@ function mountActiveTripFull(slotEl, props) {
   var cs = _getConfirm();
   var wData = _getWeather();
   var route = _getRoute();
-  var gear = _getGearPack();
+  var gear = _getGearPackChecklist();
   var lastResult = (typeof window !== 'undefined' && window.lastApiResult) ? window.lastApiResult : null;
   var score = (lastResult && typeof lastResult.score === 'number') ? lastResult.score : null;
   var alertCount = 0;
@@ -2696,6 +2696,20 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
 
+  // Active-state dead weight pre-compute (feeds the tile + the summary, and
+  // is re-computed by the toggle wiring on every click).
+  var activeUsedState = _readUsedState();
+  var activeDeadG = 0;
+  var activeDeadCount = 0;
+  for (var adi = 0; adi < gear.items.length; adi++) {
+    var adiItem = gear.items[adi];
+    if (!adiItem.packed) continue;
+    if (activeUsedState[adiItem.name] === false) {
+      activeDeadG += adiItem.wt;
+      activeDeadCount++;
+    }
+  }
+
   var activeGearPaneHtml =
     '<div class="atf-gear-v2">' +
       '<div class="gp2-status' + (packedPct < 100 ? ' warn' : '') + '">' +
@@ -2707,6 +2721,14 @@ function mountActiveTripFull(slotEl, props) {
         '<div class="gp2-tile"><div class="gp2-tile-lbl">Base</div><div class="gp2-tile-val green" id="atf-g-base">' + _fmtWt(gear.baseG) + '</div></div>' +
         '<div class="gp2-tile"><div class="gp2-tile-lbl">Worn</div><div class="gp2-tile-val" id="atf-g-worn">' + _fmtWt(gear.wornG) + '</div></div>' +
         '<div class="gp2-tile"><div class="gp2-tile-lbl">Consum.</div><div class="gp2-tile-val purple" id="atf-g-cons">' + _fmtWt(gear.consG) + '</div></div>' +
+        (activeDeadG > 0 ? '<div class="gp2-tile"><div class="gp2-tile-lbl">Dead Wt</div><div class="gp2-tile-val red" id="atf-g-dead">' + _fmtWt(activeDeadG) + '</div></div>' : '') +
+      '</div>' +
+      '<div style="background:linear-gradient(165deg, rgba(15,23,42,0.85), rgba(8,14,28,0.92)); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:4px;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px;">' +
+          '<span style="font-weight:800; color:#fff;">⚖️ Dead Weight Audit</span>' +
+          '<span style="font-weight:800; color:#6ee7b7;" id="atf-dw-status">' + (activeDeadG > 0 ? _fmtWt(activeDeadG) + ' (' + activeDeadCount + ' unused)' : '0 g · No dead weight') + '</span>' +
+        '</div>' +
+        '<div style="font-size:10px; color:#94a3b8; line-height:1.4;">Mark items you carried but did not need or use on trail to optimize your pack for next time.</div>' +
       '</div>' +
       (missingItems.length > 0 ? '<div class="gp2-section missing">Missing — REQUIRED</div>' + missingItemsHtml : '') +
       '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">No items packed yet — tap rows below to add them to your pack.</div>') + '</div>' +
@@ -3608,6 +3630,39 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
+  // Active state: inject dead-weight toggle buttons into each packed row and
+  // wire them. The shared packedGroupsHtml stays toggle-free so the complete
+  // state (which reuses it) never advertises actions it does not honour.
+  if (state === 'active') {
+    var packedRows = slotEl.querySelectorAll('.atf-gear-item');
+    packedRows.forEach(function (row) {
+      var chk = row.querySelector('.atf-gear-chk');
+      if (!chk || !chk.classList.contains('checked')) return;
+      var name = row.getAttribute('data-name') || '';
+      if (!name) return;
+      var icon = document.createElement ? document.createElement('span') : null;
+      if (icon) {
+        icon.className = 'atf-gear-ico';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = '🎒';
+        row.insertBefore(icon, row.firstChild);
+      }
+      var nameSpan = row.querySelector('div > span');
+      if (nameSpan) nameSpan.className = 'atf-gear-name';
+      var btn = document.createElement ? document.createElement('button') : null;
+      if (btn) {
+        btn.type = 'button';
+        btn.setAttribute('data-atf-dw-toggle', '');
+        btn.setAttribute('data-atf-dw-name', name);
+        btn.className = 'atf-dw-btn used';
+        btn.setAttribute('aria-label', 'Mark item as used');
+        btn.title = 'Mark as used / unused';
+        btn.textContent = '✓ used';
+        row.appendChild(btn);
+      }
+    });
+  }
+
   // Active state: dead weight toggles wiring
   if (state === 'active') {
     var dwBtns = slotEl.querySelectorAll('[data-atf-dw-toggle]');
@@ -3626,9 +3681,9 @@ function mountActiveTripFull(slotEl, props) {
 
         var rowItem = btn.closest ? btn.closest('.atf-gear-item') : null;
         if (rowItem) {
-          var nameSpan = rowItem.querySelector('span:nth-child(2)');
+          var nameSpan = rowItem.querySelector('span.atf-gear-name');
           if (nameSpan) nameSpan.style.color = isNowUnused ? '#fda4af' : '';
-          var iconSpan = rowItem.querySelector('span:first-child');
+          var iconSpan = rowItem.querySelector('span.atf-gear-ico');
           if (iconSpan) iconSpan.textContent = isNowUnused ? '⚠️' : '🎒';
         }
 
