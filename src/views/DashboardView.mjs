@@ -508,7 +508,6 @@ var WIDGET_GRID_TEMPLATE = `
            remain the journal's tool surfaces). -->
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="indigo"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="red-light"></div>
-      <div id="slot-gear-optimizer" data-widget="GearOptimizer" class="grid-span-1" data-widget-cat="gear" data-widget-tint="red-dark"></div>
       <!-- User requests: Gear Pack AND Pack Weight are Active-Trip widgets
            ONLY — neither is declared on the dashboard grid (the AT mounts
            them in slot-gearpack-at / at-insp-pack-weight with trip
@@ -566,7 +565,7 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips', 'slot-notes',
   'slot-history',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-hydration',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-hydration',
   'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-celestial-outlook'];
 
@@ -636,7 +635,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'TripHistory': 'slot-history',
   'LunarPhase': 'slot-lunar-phase',
   'GearCloset': 'slot-gear-closet',
-  'GearOptimizer': 'slot-gear-optimizer',
   'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
@@ -681,7 +679,6 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-lunar-phase': 'LunarPhase',
   'slot-gear-checklist': 'GearChecklist',
   'slot-gear-closet': 'GearCloset',
-  'slot-gear-optimizer': 'GearOptimizer',
   'slot-hydration': 'HydrationTracker',
   'slot-support': 'Support',
   'slot-sponsor': 'Sponsor',
@@ -694,7 +691,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
 var DASHBOARD_SLOT_CATEGORIES = {
   'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
   'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
-  'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
+  'slot-gear-closet': 'gear', 'slot-hydration': 'activity',
   'slot-support': 'discovery', 'slot-sponsor': 'discovery',
   'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-celestial-outlook': 'celestial',
   'slot-water-radar': 'activity', 'slot-weather-timeline': 'weather'
@@ -1096,14 +1093,14 @@ function globalArrangeDashboardWidgets() {
   // else" — removed from the Focus grid on every profile.
   var DW_SCENARIO_FOCUS_ORDER = {
     'at-dashboard-welcome': ['slot-trip-dialer', 'slot-forecast', 'slot-inspiration'],
-    'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast', 'slot-gear-optimizer'],
+    'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast'],
     'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {
     'at-dashboard-welcome': [
       'slot-notes',
-      'slot-gear-closet', 'slot-gear-optimizer', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
+      'slot-gear-closet', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
       'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
@@ -1113,7 +1110,7 @@ function globalArrangeDashboardWidgets() {
     ],
     'at-dashboard-returning': [
       'slot-notes',
-      'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-achievements',
+      'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-achievements',
       'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
   };
@@ -1123,7 +1120,7 @@ function globalArrangeDashboardWidgets() {
       'slot-history', 'slot-stats'
     ],
     'at-dashboard-active': [
-      'slot-history', 'slot-inspiration', 'slot-gear-optimizer'
+      'slot-history', 'slot-inspiration'
     ],
     'at-dashboard-returning': [
     ]

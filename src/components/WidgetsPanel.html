@@ -2128,7 +2128,6 @@
       // preview. Kept in the map for catalogue completeness.
       'slot-gear-checklist': 'GearChecklist',
       'slot-gear-closet': 'GearCloset',
-      'slot-gear-optimizer': 'GearOptimizer',
       // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
       // only — no dashboard slot, so no preview mount entries here.
       // User request: Elevation Profile is an Active-Trip widget only —
@@ -2177,7 +2176,6 @@
       'slot-lunar-phase': { phaseName: 'Waxing Gibbous', illumination: 78, nextPhase: 'Full Moon', nextPhaseDate: '2026-08-12', peakDate: '2026-08-12' },
       'slot-gear-checklist': { packed: 8, total: 12, baseWeight: 2.4, items: [{ name: 'Tent', packed: true }, { name: 'Bag', packed: true }, { name: 'Stove', packed: false }] },
       'slot-gear-closet': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
-      'slot-gear-optimizer': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
       'slot-mission-tips-at': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
       // Trip Route seeds routeData: the widget reads props.routeData first, so
       // the gallery preview shows a real route instead of the AT's empty state
@@ -2828,20 +2826,6 @@
           + '</div>';
       },
       'slot-gear-checklist': function (w) {
-        return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:66%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">8 / 12</span></div>'
-          + '<div class="wg-pv-desc" style="margin-top:6px">' + _s('widget.gallery.pv.baseWeight', 'Base weight') + ': 2.4 kg</div>'
-          + '</div>';
-      },
-      'slot-gear-optimizer': function (w) {
-        return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '20 0%,' + w.accent + '08 100%);border:1px solid ' + w.accent + '33">'
-          + '<div class="wg-pv-hero-stat"><span class="wg-pv-stat-num" style="color:' + w.accent + '">−1.2 kg</span><span class="wg-pv-stat-cap">' + _s('widget.gallery.pv.goingUltralight', 'going ultralight') + '</span></div>'
-          + '<div class="wg-pv-progress" style="margin-top:6px"><span class="bar" style="background:' + w.accent + '20"><i style="width:38%;background:' + w.accent + '"></i></span></div>'
-          + '<div class="wg-pv-desc" style="margin-top:4px">' + _s('widget.gallery.pv.savings', 'See savings vs. recommended picks.') + '</div>'
-          + '</div></div>';
-      },
-      'slot-inspiration': function (w) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
           + '<span class="tag" style="color:' + w.accent + '">' + _s('widget.gallery.pv.featured', 'FEATURED') + '</span>'
