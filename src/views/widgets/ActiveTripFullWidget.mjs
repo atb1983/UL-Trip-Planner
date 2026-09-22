@@ -638,6 +638,29 @@ function _injectActiveTripStyles() {
     '.atf-cond-cell .val.wx-heavy { color:#2563eb; }' +
     '.atf-cond-note { margin-top:8px; padding:7px 10px; border-radius:8px; font-size:10.5px; line-height:1.45; color:var(--text-tertiary, #94a3b8); background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.22); }' +
 
+    // Conditions DETAIL region (user request: the metric grid, the sun chips
+    // and the hourly strip collapse as ONE region). The row is the region's
+    // caption AND its control, so the block is never an unattributed pile of
+    // numbers. It is styled on this card's existing caption vocabulary (9px
+    // uppercase label like .atf-hourly-lbl) so it is not a new control system.
+    // 24px tall by design: the sibling card control (.br-card-toggle) is a
+    // 22×22 chevron, and this is a full-width button — strictly MORE hit area
+    // than the control it sits beside, not a new small-target exception.
+    '.atf-cond-more { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; box-sizing:border-box; margin:10px 0 0; padding:4px 9px; min-height:24px; border-radius:8px; background:rgba(255, 255, 255, 0.03); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); font-family:inherit; cursor:pointer; text-align:left; }' +
+    '.atf-cond-more:hover { background:rgba(255, 255, 255, 0.07); color:#fff; }' +
+    '.atf-cond-more:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
+    '.atf-cond-more-lbl { font-size:9px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; }' +
+    '.atf-cond-more-chev { font-size:10px; line-height:1; color:var(--text-tertiary, #64748b); }' +
+    '.atf-cond-detail { margin-top:8px; }' +
+    // The region's top gap belongs to the row above it (one owner); the grid
+    // keeps its own 10px only where nothing precedes it.
+    '.atf-cond-detail > .atf-cond-grid { margin-top:0; }' +
+    // ONE rule hides the region, and it is a CLASS on the card rather than an
+    // inline display, because the card-level ▾/▸ writes `display` on the
+    // card's direct children: an inline hide here would be wiped by every
+    // re-expand of the card and the two states would disagree.
+    '.atf-card.atf-cond-detail-collapsed .atf-cond-detail { display:none; }' +
+
     // Briefing day-pill row. Base layout (flex row, gap, scroll) comes from
     // the shared journal day-pill primitive .jfs-day-pills in
     // src/styles/JournalWidget.css; this is only the narrow-column delta —
@@ -1425,7 +1448,18 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
       return '<div class="atf-cond-cell"><div class="lbl">' + _esc(_t(key, fb)) + '</div>'
         + '<div class="val' + (cls ? ' ' + cls : '') + '"' + (color ? ' style="color:' + color + '"' : '') + '>' + (val != null ? val + unit : '—') + '</div></div>';
     };
-    html += '<div class="atf-cond-grid">'
+    // The card's DETAIL — the metric grid, the sun chips and the hourly strip
+    // — built as ONE region (user request: these three collapse together). The
+    // card's ANSWER (the now reading + the day pills above it) is never part of
+    // it; the region is what the user gives up to get the height back.
+    //
+    // The control is emitted WITH the region and names what it governs, so the
+    // card never shows a control for something that isn't there, and collapses
+    // by ONE class on the card rather than a `style.display` write per block:
+    // the card-level ▾/▸ writes `display` on the card's direct children, so an
+    // inline hide here would be resurrected by every re-expand of the card
+    // (see _wireAtfCondDetail).
+    var detailHtml = '<div class="atf-cond-grid">'
       + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', hiGrade, atfTempColor(hi))
       + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', loGrade, atfTempColor(lo))
       + cell(windVal, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h', windGrade)
@@ -1436,9 +1470,22 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
     // window, and next-hours hazard rows (informational, never gating).
     if (live) {
       var sunChips = _atfSunChipsHtml(wData);
-      if (sunChips) html += sunChips;
+      if (sunChips) detailHtml += sunChips;
       var hourStrip = _atfLiveHourlyHtml(draft, wData);
-      if (hourStrip) html += hourStrip;
+      if (hourStrip) detailHtml += hourStrip;
+    }
+    if (detailHtml) {
+      html += '<button type="button" class="atf-cond-more" id="atf-cond-more" aria-expanded="true" aria-controls="atf-cond-detail"'
+        + ' aria-label="' + _esc(_t('widget.activeTrip.conditions.detailAria', 'Collapse or expand the conditions detail')) + '"'
+        + ' title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">'
+        + '<span class="atf-cond-more-lbl">' + _esc(_t('widget.activeTrip.conditions.detail', 'Conditions detail')) + '</span>'
+        + '<span class="atf-cond-more-chev" aria-hidden="true">▾</span>'
+      + '</button>'
+      + '<div class="atf-cond-detail" id="atf-cond-detail">' + detailHtml + '</div>';
+    }
+    // Hazards stay OUTSIDE the detail region on purpose: a warning is not
+    // detail the user can put away.
+    if (live) {
       var liveHaz = _atfLiveHazardsHtml(draft, wData);
       if (liveHaz) html += liveHaz;
     }
@@ -1714,9 +1761,70 @@ function _wireAtfCardToggle(slotEl, cardSel, key) {
   } catch (_) { /* best-effort */ }
 }
 
+/**
+ * The Conditions card's INNER disclosure (user request: the metric grid, the
+ * sun chips and the hourly strip should collapse). Those three are the card's
+ * detail; the now reading and the day pills above them are its answer.
+ *
+ * It is the same ▾/▸ vocabulary and the same missing-key-means-expanded rule
+ * as the card control above, one level down — not a second collapse pattern.
+ *
+ * The state is a CLASS on the card and never an inline `display`, and that is
+ * load-bearing: `_wireAtfCardToggle` writes `style.display` on EVERY direct
+ * child of the card, so an inline hide here would be cleared the moment the
+ * card itself was re-expanded — the grid back on screen while this control
+ * still read "collapsed". One owner per hide.
+ */
+var ATF_COND_DETAIL_KEY = 'td_atf_cond_details_expanded';
+
+function _wireAtfCondDetail(slotEl) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var card = slotEl.querySelector('[data-atf-card="conditions"]');
+    if (!card || typeof card.querySelector !== 'function') return;
+    var btn = card.querySelector('.atf-cond-more');
+    if (!btn) return;
+    var expanded = true;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var stored = window.localStorage.getItem(ATF_COND_DETAIL_KEY);
+        if (stored !== null) expanded = stored !== '0';
+      }
+    } catch (_) {}
+    var apply = function (exp) {
+      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
+      var chev = (typeof btn.querySelector === 'function') ? btn.querySelector('.atf-cond-more-chev') : null;
+      if (chev) chev.textContent = exp ? '▾' : '▸';
+      if (card.classList && typeof card.classList.toggle === 'function') {
+        card.classList.toggle('atf-cond-detail-collapsed', !exp);
+      }
+    };
+    apply(expanded);
+    if (typeof btn.addEventListener === 'function') {
+      btn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        expanded = !expanded;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(ATF_COND_DETAIL_KEY, expanded ? '1' : '0');
+          }
+        } catch (_) { /* storage unavailable — state still applies in-memory */ }
+        apply(expanded);
+      });
+    }
+  } catch (_) { /* best-effort — a stub slot without a DOM never breaks the panel */ }
+}
+
 function _wireAtfCardToggles(slotEl) {
   _wireAtfCardToggle(slotEl, '[data-atf-card="status"]', 'td_atf_status_card_expanded');
   _wireAtfCardToggle(slotEl, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
+  // ...and the Conditions card's own inner detail disclosure, which the card
+  // control above leaves alone (a different level, its own key).
+  _wireAtfCondDetail(slotEl);
+  // The Quick Log card takes the same toggle (user request). Its own key, so a
+  // user who keeps the moments open and dismisses the summary cards gets back
+  // exactly what they set, per card.
+  _wireAtfCardToggle(slotEl, '[data-atf-card="quicklog"]', 'td_atf_quicklog_card_expanded');
 }
 
 /**
@@ -1773,7 +1881,7 @@ function _atfRouteMapPoints(route) {
     pts.push(Object.assign({}, w, {
       lat: w.lat,
       lon: w.lon,
-      name: w.name || w.label || ('Waypoint ' + (i + 1)),
+      name: w.name || w.label || ('Stop ' + (i + 1)),
       // Route ROLES, so the viewer's markers read ⛳/🏁/📍 instead of three
       // anonymous pins (the map's role rule is imported, not re-derived). A
       // POI is exempted by the PANEL, which owns the rule — a tagged place at
@@ -2009,7 +2117,7 @@ function mountActiveTripFull(slotEl, props) {
       var rwp = route.waypoints[rwi];
       if (!rwp) continue;
       routeWps.push({
-        name: rwp.name || rwp.label || ('Waypoint ' + (rwi + 1)),
+        name: rwp.name || rwp.label || ('Stop ' + (rwi + 1)),
         dist: (typeof rwp.distance === 'number') ? rwp.distance : (typeof rwp.mile === 'number' ? rwp.mile : null),
         elev: (typeof rwp.elevation === 'number') ? rwp.elevation : null,
         lat: (typeof rwp.lat === 'number') ? rwp.lat : null,
@@ -2031,6 +2139,43 @@ function mountActiveTripFull(slotEl, props) {
   if (routeDist == null && draft && draft.distance != null && draft.distance !== '') {
     var _draftKm = (typeof draft.distance === 'number') ? draft.distance : parseFloat(draft.distance);
     if (isFinite(_draftKm)) routeDist = _draftKm;
+  }
+  // No route from the library — but a trip with a start and a destination HAS
+  // stops: its own WHERE chain (start → stops → destination). This pane used to
+  // read ONLY the saved route, so a hand-built trip — or one whose route was
+  // calculated but never saved, which lives on the draft as `draft.route` —
+  // showed "0/0" and an empty itinerary while the designer listed its stops
+  // (user report: "if we have a start and destination but we don't have a
+  // calculated route, this section still should work as we do have the
+  // waypoints").
+  //
+  // The list comes from the SAME resolver every other Active-Trip surface reads
+  // (`RouteUiHelpers.resolveActiveRoute`), so this pane, the hero band, the
+  // check-in widget and the Trip Route card can never list different stops; its
+  // rule order is the resolver's, not ours — the inline record a trip persisted
+  // answers before the library association and before the chain. `synthesize`
+  // is the opt-in that lets its itinerary branch answer for a manual trip.
+  if (!routeWps.length) {
+    try {
+      var _RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (_RH && typeof _RH.resolveActiveRoute === 'function') {
+        var _resolved = _RH.resolveActiveRoute(draft, { synthesize: true });
+        var _resolvedWps = (_resolved && Array.isArray(_resolved.waypoints)) ? _resolved.waypoints : [];
+        for (var _rwi2 = 0; _rwi2 < _resolvedWps.length; _rwi2++) {
+          var _rw2 = _resolvedWps[_rwi2] || {};
+          routeWps.push({
+            name: _rw2.name || _rw2.label || ('Stop ' + (_rwi2 + 1)),
+            // No calculated geometry behind this list, so no per-stop distance:
+            // the draft's own distance is distributed across the legs below,
+            // exactly as it already is for a route saved without distances.
+            dist: (typeof _rw2.distance === 'number') ? _rw2.distance : null,
+            elev: (typeof _rw2.elevation === 'number') ? _rw2.elevation : null,
+            lat: (typeof _rw2.lat === 'number') ? _rw2.lat : null,
+            lon: (typeof _rw2.lon === 'number') ? _rw2.lon : null
+          });
+        }
+      }
+    } catch (_) { /* best-effort — a trip with no placed point is a valid state */ }
   }
   // Stop ELEVATIONS the route does not carry on its waypoints. A calculated
   // route stores coordinates — and the height on each geometry vertex — but no
@@ -2106,8 +2251,11 @@ function mountActiveTripFull(slotEl, props) {
   // the card reads the draft's distance while the badge read the applied
   // route's. The count stays: how many stops the itinerary lists is this
   // panel's own answer, and its rows carry their own leg distances.
+  // The panel's vocabulary is STOPS (user request), not the designer's
+  // "waypoints" — its own keys, so a rename here can never move the designer's
+  // copy with it.
   var routeStopsLabel = routeWps.length
-    ? _t(routeWps.length === 1 ? 'designer.route.waypointsOne' : 'designer.route.waypointsMany', '{n} waypoints')
+    ? _t(routeWps.length === 1 ? 'widget.activeTrip.route.stopsOne' : 'widget.activeTrip.route.stopsMany', '{n} stops')
       .replace('{n}', String(routeWps.length))
     : '';
 
@@ -2278,7 +2426,7 @@ function mountActiveTripFull(slotEl, props) {
     ? '<div class="atf-status-next" id="atf-status-next">' +
         '<div class="atf-status-next-hd">' +
           '<span class="atf-status-next-lbl">' +
-            _esc(_t('widget.activeTrip.status.nextWaypoint', 'Next Waypoint')) + '</span>' +
+            _esc(_t('widget.activeTrip.status.nextStop', 'Next Stop')) + '</span>' +
           // The door to the itinerary is a real control (it used to be a
           // click-handled <span>, unreachable by keyboard); offered only when
           // the Route tab actually exists.
@@ -2488,7 +2636,12 @@ function mountActiveTripFull(slotEl, props) {
   // Route pane → real waypoint rows (or a neutral empty state).
   var routeWpsHtml = '';
   if (routeWps.length === 0) {
-    routeWpsHtml = '<div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">No route waypoints yet — create the trip from a saved route to see the full itinerary.</div>';
+    // Reached only when the trip has NO placed point at all (no start, no
+    // destination, nothing between them) — a manual trip with a start and a
+    // destination now lists its own chain above, so this copy no longer tells
+    // the user to go load a saved route they may not want.
+    routeWpsHtml = '<div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">'
+      + _esc(_t('widget.activeTrip.route.empty', 'No stops yet — add a start and a destination in the trip designer.')) + '</div>';
   } else {
     for (var wpi = 0; wpi < routeWps.length; wpi++) {
       var rw = routeWps[wpi];
@@ -2601,7 +2754,7 @@ function mountActiveTripFull(slotEl, props) {
       '<div class="atf-tabs-bar">' +
         '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + (state === 'active' ? '📊 Status' : (state === 'complete' ? '📊 Summary' : '📋 Briefing')) + '</button>' +
         (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>' : '') +
-        (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button>' : '') +
+        (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 ' + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>' : '') +
       '</div>' +
 
       // Body Panes
@@ -2668,15 +2821,61 @@ function mountActiveTripFull(slotEl, props) {
           // data-atf-card names the card for its own harnesses/tests (the Trip
           // Status card does the same) — a `.atf-card` lookup alone can land on
           // a wrapper and read the wrong head.
-          (journalOn ? '<div class="atf-card" data-atf-card="quicklog" style="--atf-acc:#f59e0b; padding:12px 14px;">' +
+          // Accent: PURPLE (user request). Token-first with the hex as the
+          // fallback, because `--atf-acc` is consumed through `color-mix()` by
+          // the chip, the top bar, the hover ring and every accent-text — an
+          // unresolved `var()` inside `color-mix()` is invalid at computed-value
+          // time, so a bare token reference would silently drop all of them in a
+          // context that has no `:root`.
+          // Head: title + the canonical ▾/▸ collapse toggle — the SAME control,
+          // aria contract and persistence pattern as Trip Status / Conditions
+          // (`_wireAtfCardToggle`, per-card key `td_atf_quicklog_card_expanded`).
+          (journalOn ? '<div class="atf-card" data-atf-card="quicklog" style="--atf-acc:var(--accent-purple, #a855f7); padding:12px 14px;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">📓</span> Quick Log</span>' +
+              '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>' +
             '</div>' +
 
-            // GROUP 1 — the JOURNAL's own completion. The ring states the ONE
+            // GROUP 1 — the day's MOMENTS, its own labelled block. The label
+            // carries the count, so the group says what it is and how much.
+            //
+            // The moments LEAD (user request: "swap the journal section for the
+            // moments section (the order)"): logging one is the action taken over
+            // and over on the trail, while the journal ring below it is the day's
+            // SUMMARY — read, not written, and one tap away through its own CTA.
+            // Only the ORDER changed: each group keeps its own contents, so
+            // neither subject was re-worded to fit the swap.
+            '<div class="atf-ql-group">' +
+              '<div class="atf-ql-glabel">' + _esc(_t('widget.activeTrip.quickLog.momentsGroup', 'Moments')) + ' (' + _jMoments.length + ')</div>' +
+              '<div id="atf-ql-moments" class="atf-ql-moments">' +
+                (_jMoments.length === 0
+                  ? '<div class="atf-ql-empty">No moments yet. Add one below.</div>'
+                  : (function () {
+                      var h = '';
+                      var start = Math.max(0, _jMoments.length - 5);
+                      for (var qi = start; qi < _jMoments.length; qi++) {
+                        var qm = _jMoments[qi];
+                        h += '<div class="atf-ql-moment">' +
+                          '<span class="atf-ql-moment-ico">' + _esc(qm.icon || '📍') + '</span>' +
+                          '<span class="atf-ql-moment-text">' + _esc(qm.text || '') + '</span>' +
+                          '<span class="atf-ql-moment-time">' + _esc(qm.time || '') + '</span>' +
+                        '</div>';
+                      }
+                      return h;
+                    })()) +
+              '</div>' +
+              // Add moment input
+              '<div class="atf-ql-addrow">' +
+                '<input type="text" id="atf-ql-input" class="atf-ql-input" placeholder="Log a moment..." />' +
+                '<button type="button" id="atf-ql-add" class="atf-ql-add">+ Add</button>' +
+              '</div>' +
+            '</div>' +
+
+            // GROUP 2 — the JOURNAL's own completion. The ring states the ONE
             // fraction (nothing else repeats it), the subline states what is
-            // still missing, and the CTA that opens the journal sits with them
-            // instead of below the moments, where it read as theirs.
+            // still missing, and the CTA that opens the journal sits WITH the ring
+            // inside this group — the group boundary, not the position in the
+            // card, is what keeps the CTA from reading as the moments' own.
             '<div class="atf-ql-group">' +
               '<div class="atf-ql-glabel">' + _esc(_t('widget.activeTrip.quickLog.journalGroup', 'Journal')) + '</div>' +
               '<div class="atf-ql-jrow">' +
@@ -2710,33 +2909,6 @@ function mountActiveTripFull(slotEl, props) {
                 '📓 Open Full Journal →</button>' +
             '</div>' +
 
-            // GROUP 2 — the day's MOMENTS, its own labelled block. The label
-            // carries the count, so the group says what it is and how much.
-            '<div class="atf-ql-group">' +
-              '<div class="atf-ql-glabel">' + _esc(_t('widget.activeTrip.quickLog.momentsGroup', 'Moments')) + ' (' + _jMoments.length + ')</div>' +
-              '<div id="atf-ql-moments" class="atf-ql-moments">' +
-                (_jMoments.length === 0
-                  ? '<div class="atf-ql-empty">No moments yet. Add one below.</div>'
-                  : (function () {
-                      var h = '';
-                      var start = Math.max(0, _jMoments.length - 5);
-                      for (var qi = start; qi < _jMoments.length; qi++) {
-                        var qm = _jMoments[qi];
-                        h += '<div class="atf-ql-moment">' +
-                          '<span class="atf-ql-moment-ico">' + _esc(qm.icon || '📍') + '</span>' +
-                          '<span class="atf-ql-moment-text">' + _esc(qm.text || '') + '</span>' +
-                          '<span class="atf-ql-moment-time">' + _esc(qm.time || '') + '</span>' +
-                        '</div>';
-                      }
-                      return h;
-                    })()) +
-              '</div>' +
-              // Add moment input
-              '<div class="atf-ql-addrow">' +
-                '<input type="text" id="atf-ql-input" class="atf-ql-input" placeholder="Log a moment..." />' +
-                '<button type="button" id="atf-ql-add" class="atf-ql-add">+ Add</button>' +
-              '</div>' +
-            '</div>' +
           '</div>' : '') +
           // My Notes mirror (user request): the same canonical notes card
           // the Briefing side panel shows rides with the mission panel in
@@ -2778,12 +2950,18 @@ function mountActiveTripFull(slotEl, props) {
         // TAB 3: ROUTE ACTIVE LEG COMPANION (progress + next waypoint + check-in)
         '<div class="atf-tab-pane" id="atf-pane-route">' +
           (state === 'active' ? (
-            // ── Active state: progress + next waypoint + check-in ────
+            // A trip with NO placed point has nothing to progress through: it
+            // gets the SAME empty state the itinerary branch shows instead of a
+            // bare "0/0 stops" bar with no way forward (user report: "this
+            // section still should work as we do have the waypoints" — when
+            // there are none, it says so).
+            _totalWps === 0 ? routeWpsHtml : (
+            // ── Active state: progress + next stop + check-in ────
             // Route progress bar
             '<div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
               '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
                 '<span style="font-size:11px; font-weight:700; color:#fff;">Route Progress</span>' +
-                '<span style="font-size:10px; font-weight:800; color:' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + ';">' + _checkedCount + '/' + _totalWps + ' waypoints</span>' +
+                '<span id="atf-route-progress-lbl" style="font-size:10px; font-weight:800; color:' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + ';">' + _esc(_t('widget.activeTrip.route.stopsCount', '{done}/{total} stops').replace('{done}', String(_checkedCount)).replace('{total}', String(_totalWps))) + '</span>' +
               '</div>' +
               '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
                 '<div style="height:100%; width:' + _progressPct + '%; background:linear-gradient(90deg,#06b6d4,' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + '); border-radius:99px; transition:width 0.3s ease;"></div>' +
@@ -2830,7 +3008,8 @@ function mountActiveTripFull(slotEl, props) {
                 '✅ Check In: ' + _esc(routeWps[_currentWpIdx].name) +
               '</button>' : '') +
 
-            // Waypoint timeline
+            // Stop timeline (stops, not "waypoints" — the panel's own
+            // vocabulary; see routeStopsLabel above)
             '<div style="margin-top:10px; display:flex; flex-direction:column; gap:0;">' +
               (function () {
                 var _tml = '';
@@ -2868,6 +3047,7 @@ function mountActiveTripFull(slotEl, props) {
               })() +
             '</div>'
 
+            )
           ) : (
             // ── Pre-deploy / Complete: full route itinerary ──────────
             '<div style="display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px;">' +
@@ -3028,7 +3208,7 @@ function mountActiveTripFull(slotEl, props) {
         // Toast
         try {
           if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-            window.globalShowToast('✅ Checked in: ' + (wp ? wp.name : 'Waypoint ' + (wpIdx + 1)), 'success');
+            window.globalShowToast('✅ Checked in: ' + (wp ? wp.name : 'Stop ' + (wpIdx + 1)), 'success');
           }
         } catch (_) {}
         // In-place update: refresh progress bar + next waypoint without full re-mount
@@ -3061,11 +3241,22 @@ function mountActiveTripFull(slotEl, props) {
             _subEl.textContent = 'Next: ' + routeWps[_nextIdx].name;
           }
           // Check in button: update to next waypoint or hide if all checked
+          // The route pane's own counter is the SAME fact as the card's bar
+          // above — stops done of stops total — so an in-place check-in moves
+          // both. Leaving it stale would put two numbers for one fact on one
+          // screen.
+          var _routeLbl = slotEl.querySelector('#atf-route-progress-lbl');
+          if (_routeLbl) {
+            _routeLbl.textContent = _t('widget.activeTrip.route.stopsCount', '{done}/{total} stops')
+              .replace('{done}', String(_newCount)).replace('{total}', String(_totalWps));
+          }
           var _checkinBtn = slotEl.querySelector('#atf-route-checkin');
           if (_checkinBtn) {
             if (_nextIdx >= 0 && routeWps[_nextIdx]) {
               _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx);
-              _checkinBtn.textContent = '✅ Check in: ' + routeWps[_nextIdx].name;
+              // Same casing the render uses ('Check In:'): the patched label and
+              // the drawn one are the same control stating the same thing.
+              _checkinBtn.textContent = '✅ Check In: ' + routeWps[_nextIdx].name;
             } else {
               _checkinBtn.textContent = '✅ Route complete';
               _checkinBtn.disabled = true;
@@ -3128,11 +3319,21 @@ function mountActiveTripFull(slotEl, props) {
           momentDiv.className = 'atf-ql-moment';
           momentDiv.textContent = timeStr + ' ' + text;
           momentsEl.appendChild(momentDiv);
-          // Update the group label count
-          var gLabel = slotEl.querySelector('.atf-ql-glabel');
+          // Update MOMENTS' OWN label count. Resolved from the moments list's
+          // own group, never as "the card's first .atf-ql-glabel": the card now
+          // leads with the moments group, so a first-match lookup happens to
+          // land right today and would silently rewrite the JOURNAL's label the
+          // moment the order changes back — which is exactly what it did before
+          // the swap (adding a moment relabelled the journal group). The term
+          // comes from the same i18n key the label was rendered with, so
+          // logging a moment cannot leave an English label in a Spanish card.
+          var gLabel = (momentsEl.parentNode && momentsEl.parentNode.querySelector)
+            ? momentsEl.parentNode.querySelector('.atf-ql-glabel')
+            : null;
           if (gLabel) {
             var count = momentsEl.querySelectorAll('.atf-ql-moment').length;
-            gLabel.textContent = 'Moments (' + count + ')';
+            gLabel.textContent = _t('widget.activeTrip.quickLog.momentsGroup', 'Moments')
+              + ' (' + count + ')';
           }
         }
       } catch (_) {}
@@ -3721,6 +3922,10 @@ function mountActiveTripFull(slotEl, props) {
           // The re-rendered card needs its collapse toggle rewired (and the
           // persisted collapsed state re-applied) — innerHTML drops listeners.
           _wireAtfCardToggle(condSlot, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
+          // The detail disclosure is re-wired with it: the fresh markup carries
+          // no card class and a button with no listener, so a user who had
+          // collapsed the detail would watch the re-render hand it back open.
+          _wireAtfCondDetail(condSlot);
           // ...and its day pills: the row is drawn INSIDE that card, so the
           // same re-render left the All / D1 / D2 buttons deaf (user report).
           _wireAtfDayPills(slotEl, props);

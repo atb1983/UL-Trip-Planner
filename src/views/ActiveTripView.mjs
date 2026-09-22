@@ -8390,7 +8390,12 @@ function atWireWeatherFocusCard(canvas) {
   btn.setAttribute('data-wired-wx-detail', '');
   btn.addEventListener('click', function () {
     try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather');
+      // Trip context is a property of the surface (see ForecastWidget /
+      // ForecastFullWidget): the Active Trip opens the SAME Forecast Detail
+      // panel the dashboard opens, so it must say that this instance belongs
+      // to the trip canvas — otherwise its detail view would render the plain
+      // forecast while the card behind it is trip-aware.
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather', { activeTripSummary: true });
     } catch (_) {}
   });
 }

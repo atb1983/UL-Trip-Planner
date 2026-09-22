@@ -435,25 +435,31 @@ export const WeatherInteractor = {
         if (f < minFeel) { minFeel = f; coldBlock = b; }
       });
 
-      const actualHigh = blocks.length > 0 ? Math.max(...blocks.map(b => b.main ? b.main.temp : (b.temp || 0))) : null;
-      const actualLow = blocks.length > 0 ? Math.min(...blocks.map(b => b.main ? b.main.temp : (b.temp || 0))) : null;
+      const blockHigh = blocks.length > 0 ? Math.max(...blocks.map(b => b.main ? b.main.temp : (b.temp || 0))) : null;
+      const blockLow = blocks.length > 0 ? Math.min(...blocks.map(b => b.main ? b.main.temp : (b.temp || 0))) : null;
 
-      // Today's REAL daily low/high (idx 0): the /forecast list only carries
-      // blocks from the next 3h step after "now", so blocks-based
-      // actualLow/actualHigh MISS the day's earlier extremes (the 15:00 peak
-      // on a heatwave day vanishes once 15:00 is past). The /weather current
-      // response carries the day's observed min/max on main.temp_min/max —
-      // prefer those for the CURRENT day so today's cards, freshness bars
-      // and ranges never under-read or fabricate (user report: a 44°C max
-      // was invented on a day that really peaked at 40°C).
-      let realHigh = null;
-      let realLow = null;
-      if (idx === 0 && current.main && typeof current.main === 'object') {
-        if (typeof current.main.temp_max === 'number' && isFinite(current.main.temp_max)) realHigh = current.main.temp_max;
-        if (typeof current.main.temp_min === 'number' && isFinite(current.main.temp_min)) realLow = current.main.temp_min;
-      }
-      const dayHigh = (realHigh != null) ? realHigh : actualHigh;
-      const dayLow = (realLow != null) ? realLow : actualLow;
+      // ── A DAY's hi/lo is the range of the readings THIS PAYLOAD states for
+      // that local calendar day, and for today that includes the reading
+      // itself ("now" is part of today; it can only widen a range the blocks
+      // already state).
+      //
+      // It is NOT the current slot's momentary band. OWM's /weather
+      // main.temp_min/max are "temperature at the moment" in the provider's
+      // own words — the reading's instantaneous fluctuation, which on a
+      // current reading of 19° arrives as 19/19 — so preferring them here
+      // printed a 0°-wide range wearing a hi/lo label on a day whose own
+      // blocks run to 34° (user report: "it is not showing the correct high
+      // and low for the day"). The premise this replaced — that /weather
+      // carries the day's observed min/max, so a late-day read would recover
+      // the past peak — is what made today collapse instead of widen: the
+      // /forecast list starts at the next 3h step, so the blocks are the best
+      // statement of the day available in this payload. Nothing is invented:
+      // with no block for the day the range stays null and surfaces paint
+      // '--' rather than a single reading dressed as two.
+      const nowTemp = (idx === 0 && current.main && typeof current.main.temp === 'number' && isFinite(current.main.temp))
+        ? current.main.temp : null;
+      const dayHigh = (blockHigh == null) ? null : (nowTemp == null ? blockHigh : Math.max(blockHigh, nowTemp));
+      const dayLow = (blockLow == null) ? null : (nowTemp == null ? blockLow : Math.min(blockLow, nowTemp));
 
       // Anchor the startSlot to the earliest available block of the day.
       const peakWithDt = peakBlock ? { ...provider.formatSlot(peakBlock), dt: peakBlock.dt } : provider.formatSlot(current, true);

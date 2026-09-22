@@ -1529,8 +1529,18 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
-    // (a) The 🌙 chip records the SHAPE, and the stored length is the
-    //     sub-day distance to sunrise — i.e. < 1 by definition.
+    // (a) The 🌙 chip records the SHAPE, and the stored length is the app's
+    //     OWN overnight distance — a fraction of a day, not a preset.
+    //     The fixture pins an explicit late-evening clock time on purpose:
+    //     `tdOvernightEndDate` is the sunrise on the calendar day AFTER the
+    //     start, so the span is sub-day only while the start's time-of-day is
+    //     later than that sunrise (~05:30-07:30 for the default home lat). An
+    //     earlier start is the SAME rule on the other side of sunrise and
+    //     measures MORE than a day — see (a2) — which is why this assertion
+    //     cannot ride on "now + 90 days" at whatever time-of-day the suite
+    //     happens to run (it read 1.09 for a ~06:00 run).
+    const evening = FUTURE_START.slice(0, 10) + 'T22:00';
+    st.startDate = evening;
     const moon = sb.canvas.querySelector('[data-duration-days="overnight"]');
     t.assert(moon !== null, 'overnight duration chip present');
     click(moon);
@@ -1538,6 +1548,26 @@ async function runTests() {
       'overnight chip → state.durationSource = "overnight" (got ' + st.durationSource + ')');
     t.assert(st.durationDays > 0 && st.durationDays < 1,
       'overnight chip → fractional durationDays (got ' + st.durationDays + ')');
+    // The chip must store the seam's own number, never a second opinion:
+    // comparing against it is what keeps a change to the overnight span from
+    // silently decoupling the chip from the rule that owns it.
+    const seamDays = sb.sandbox.tdOvernightDays(st);
+    t.assert(st.durationDays === seamDays,
+      'the 🌙 chip stores tdOvernightDays(state) verbatim (got ' + st.durationDays +
+      ' vs ' + seamDays + ')');
+
+    // (a2) The other side of the sunrise: a start BEFORE it measures more than
+    //      one day (00:30 → next-day sunrise ≈ 29-31h). Pinned so "fractional"
+    //      is the RULE, not a ceiling the stored length may never cross.
+    const beforeDawn = FUTURE_START.slice(0, 10) + 'T00:30';
+    st.startDate = beforeDawn;
+    click(moon);
+    t.assert(st.durationDays > 1,
+      'a pre-dawn start measures past one day on the same rule (got ' + st.durationDays + ')');
+    // Back to the evening start so the handoff assertions below read the shape
+    // this group is about.
+    st.startDate = evening;
+    click(moon);
     sb.sandbox.tdSyncWhenChips(sb.canvas);
     const pressed = sb.canvas.querySelectorAll('.td-when-chip[data-duration-days]')
       .filter((n) => n.getAttribute('aria-pressed') === 'true')
@@ -1665,6 +1695,90 @@ async function runTests() {
       'the edit hydrate never publishes a restored route as the applied handle');
     t.assert(/canvasEl\._tdRoute = null;/.test(draftCode),
       'the edit hydrate explicitly clears the applied handle');
+  });
+
+  // User report: "I'm still seeing a loaded route in the trip designer when I
+  // just created a new trip. in the trip designer we do not want to load a
+  // previous 'draft'." #shell-canvas is ONE node for the whole session, so the
+  // applied route a previous trip loaded lives on the element the shell REUSES:
+  // clearing the container's children does not clear that handle, and every
+  // route surface (the map card + its waypoint pins, the WHERE peek, the
+  // offline card's bbox and the cached-action controller) reads it. Measured on
+  // the served app right after "Plan New Trip": `_tdRoute: 'OLD Ridge Loop'`,
+  // a map card reading `42.5 km · 0m · 1 stop` with the old route's three pins
+  // still on it, and a collapsed WHERE peek announcing "🗺️ OLD Ridge Loop"
+  // over a chain that no longer had it.
+  await tester.group('fresh mount: a new trip inherits NO route from the previous one', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    // The cache controller's reset is a bare global in the sandbox, so it can be
+    // spied on: the controller is a module SINGLETON bound to the DOM the route
+    // was loaded in, so a new trip must release it too.
+    let cacheResets = 0;
+    const origReset = sb.sandbox._tdResetRouteCacheAction;
+    sb.sandbox._tdResetRouteCacheAction = function () {
+      cacheResets++;
+      return origReset.apply(this, arguments);
+    };
+
+    // The previous trip's session: a route was applied (the picker's Use, or
+    // Calculate) — the canvas carries all three route handles.
+    sb.canvas._tdRoute = {
+      id: 'sr-old', name: 'OLD Ridge Loop',
+      waypoints: [{ lat: 40.4168, lon: -3.7038 }, { lat: 40.5, lon: -3.6 }],
+    };
+    sb.canvas._tdSelectedRouteId = 'sr-old';
+    sb.canvas._tdRouteFieldBackup = { before: { distance: 0 }, applied: { distance: 42.5 } };
+
+    // A NEW trip: the same canvas node, a fresh mount.
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    t.assert(sb.canvas._tdRoute === null,
+      'the new trip does not inherit the applied route handle (got '
+        + JSON.stringify(sb.canvas._tdRoute) + ')');
+    t.assert(sb.canvas._tdSelectedRouteId === null,
+      'nor the picker selection (got ' + JSON.stringify(sb.canvas._tdSelectedRouteId) + ')');
+    t.assert(sb.canvas._tdRouteFieldBackup === null,
+      'nor the loaded route\'s before/after field snapshot');
+    t.assert(cacheResets === 1,
+      'the cached-action controller is released for the new trip (resets: ' + cacheResets + ')');
+
+    // The release seam itself, called directly (the unmount uses it too).
+    sb.sandbox.tdResetCanvasRouteState(sb.canvas);
+    t.assert(sb.canvas._tdRoute === null && sb.canvas._tdSelectedRouteId === null
+      && sb.canvas._tdRouteFieldBackup === null,
+      'tdResetCanvasRouteState clears all three handles');
+    t.assert(cacheResets === 2, 'tdResetCanvasRouteState releases the cache controller');
+    sb.sandbox.tdResetCanvasRouteState(null);   // no canvas — must not throw
+    t.assert(true, 'tdResetCanvasRouteState tolerates a missing canvas');
+
+    // Unmount releases it as well: the canvas outlives the view.
+    sb.canvas._tdRoute = { id: 'sr-x', name: 'X' };
+    sb.canvas._tdSelectedRouteId = 'sr-x';
+    sb.sandbox.window.globalUnmountTripDesignerView(sb.canvas);
+    t.assert(sb.canvas._tdRoute === null && sb.canvas._tdSelectedRouteId === null,
+      'the unmount releases the canvas-scoped route state');
+
+    // Source pins — the mount's fresh-entry guarantee runs BEFORE every
+    // hydration/apply, so an explicit route (props.route, the edit/resume
+    // prefill) still lands after the clear.
+    t.assert(/tdResetCanvasRouteState\(canvasEl\)/.test(mountSrc),
+      'the mount calls the release seam');
+    const resetAt = mountSrc.indexOf('tdResetCanvasRouteState(canvasEl)');
+    const hydrateAt = mountSrc.indexOf('tdHydrateEditDraft(canvasEl)');
+    const propsRouteAt = mountSrc.indexOf('applyRoute(canvasEl, routePending)');
+    t.assert(resetAt !== -1 && resetAt < hydrateAt && resetAt < propsRouteAt,
+      'the release runs before the explicit applies (resetAt ' + resetAt
+        + ' < hydrate ' + hydrateAt + ' < props.route ' + propsRouteAt + ')');
+    const unmountAt = mountSrc.indexOf('globalUnmountTripDesignerView = function');
+    t.assert(unmountAt !== -1 && mountSrc.indexOf('tdResetCanvasRouteState(canvasEl)', unmountAt) !== -1,
+      'the unmount releases the canvas-scoped route state too');
+    t.assert(/globalThis\.tdResetCanvasRouteState = function/.test(tdRouteActionsSrc),
+      'the WHERE route-lifecycle module owns the release seam');
+    t.assert(!/tdResetCanvasRouteState/.test(tdMapSrc),
+      'map.mjs was not expanded for it (AGENTS §4.2)');
   });
 
   // User report: an overnight plan reopened for editing came back as a
@@ -3239,7 +3353,8 @@ async function runTests() {
   // user disabled (activity_<Label> === 'false') are dropped, a custom-
   // activity chip is offered when a custom activity is defined, and Surprise
   // Me never generates a trip in a disabled activity. With the plugin OFF
-  // every archetype stays (unchanged behavior).
+  // the row is HIKING-ONLY and the fallback activity is 'hike' (the app
+  // cannot express walk/run/cycle while customization is off).
   await tester.group('quick presets activity-aware: chips filtered + custom chip + Surprise remap', async (t) => {
     const i18n = minimalI18nDict();
 
@@ -3337,7 +3452,11 @@ async function runTests() {
 
     // (d2) Plugin OFF + stale custom definition → the custom-activity chip
     //     is NOT rendered (user request: customization unavailable = no
-    //     custom chip), while the archetype chips all stay.
+    //     custom chip) AND the row is HIKING-ONLY (user request: "if activity
+    //     customization plugin is disabled, we can only show presets related
+    //     to hiking activities") — the walk/run/cycle archetypes describe
+    //     activities the plugin-off app cannot express (its What section is
+    //     hidden and its own fallback activity is 'hike').
     const sbP = buildSandbox({ overrides: { i18nDict: i18n } });
     sbP.sandbox.window.localStorage.setItem('plugin_activities', 'false');
     sbP.sandbox.window.localStorage.setItem('td_custom_activity',
@@ -3351,8 +3470,22 @@ async function runTests() {
     }).filter(Boolean);
     t.assert(idsP.indexOf('custom-activity') < 0,
       'activity-aware chips: custom-activity chip hidden when activities plugin OFF (got: ' + idsP.join(',') + ')');
-    t.assert(idsP.indexOf('relax') >= 0 && idsP.indexOf('challenge') >= 0,
-      'activity-aware chips: archetype chips stay with plugin OFF');
+    t.assert(idsP.indexOf('challenge') >= 0 && idsP.indexOf('scenic') >= 0 && idsP.indexOf('expedition') >= 0,
+      'activity-aware chips: the hiking archetypes stay with the plugin OFF (got: ' + idsP.join(',') + ')');
+    t.assert(idsP.indexOf('relax') < 0 && idsP.indexOf('trailrun') < 0 && idsP.indexOf('biketour') < 0,
+      'activity-aware chips: walk/run/cycle archetypes dropped with the plugin OFF (got: ' + idsP.join(',') + ')');
+
+    // (d3) The rule itself, at its owner: with the plugin OFF only the base
+    //     activity is available, so a fallback lands on a hiking trip.
+    t.assert(sbP.sandbox.tdActivityAvailable('hike') === true,
+      'activity availability: hike is available with the plugin OFF');
+    t.assert(sbP.sandbox.tdActivityAvailable('walk') === false
+      && sbP.sandbox.tdActivityAvailable('run') === false
+      && sbP.sandbox.tdActivityAvailable('cycle') === false,
+      'activity availability: walk/run/cycle unavailable with the plugin OFF');
+    t.assert(sbP.sandbox.tdFirstAvailableActivity() === 'hike',
+      'activity availability: the plugin-off fallback activity is hike (got '
+      + sbP.sandbox.tdFirstAvailableActivity() + ')');
 
     // (e) Surprise remap: a mood whose archetype activity is disabled
     //     generates with the first available activity instead. Plugin on,
@@ -3628,6 +3761,29 @@ async function runTests() {
     const where = sb.canvas.querySelector('#td-sec-where');
     t.assert(where && !where.classList.contains('collapsed'),
       'inspiration prefill: roadmap expanded (Where not collapsed)');
+
+    // The SHORT label above is not the app's canonical one — hiking's display
+    // label is 'Hiking' ('RouteUiHelpers.ACTIVITY_LABELS', the route importer,
+    // the gear dialogs), which contains no 'hike' substring. The mapper's
+    // 'hike' stem silently dropped it, so every Hiking prefill (Inspiration
+    // "Create plan", the Trip Details "Plan similar trip" seed) restored
+    // WHERE/WHEN but left What empty.
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Madrid', destination: 'Sierra Loop', activity: 'Hiking',
+      estimatedDistance: 150, durationDays: 2,
+    }));
+    sb.sandbox.window.__tdInspirationDraft = true;
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const stH = sb.sandbox.window.__tripDesignerState;
+    t.assert(stH && stH.activity === 'hike',
+      'inspiration prefill: Hiking (the canonical display label) → hike (got: ' + (stH && stH.activity) + ')');
+    const mapper = (typeof sb.sandbox.tdMapInspirationActivity === 'function')
+      ? sb.sandbox.tdMapInspirationActivity : null;
+    t.assert(!!mapper
+      && mapper('Hiking') === 'hike' && mapper('Hike') === 'hike' && mapper('Trekking') === 'hike'
+      && mapper('Walking') === 'walk' && mapper('Cycling') === 'cycle'
+      && mapper('Kayaking') === '',
+      'inspiration prefill: the mapper reads the canonical labels (and a paddling label is not hiking)');
   });
 
   // Group 23b3 — static lock-ins for the Active Trip → Trip Designer
@@ -14084,22 +14240,192 @@ async function runTests() {
     t.assert(dialEl && dialEl.style && (dialEl.style['--sc-pct'] !== undefined || dialEl.style.getPropertyValue),
       'score dial style property --sc-pct is set');
 
-    // Test toggle behavior
+    // v2 (user request: five bands, "nested collapsibles in the body 2 → 0"):
+    // the score is a ROW inside the Assessment band, NOT a third collapsible.
+    // Pinned as an ABSENCE — the id is preserved (the preserved-contract list)
+    // while the interactive affordances are gone, so a resurrected toggle
+    // fails here instead of quietly nesting a card in a card again.
     const toggleHdr = sb.canvas.querySelector('#td-env-score-toggle');
-    t.assert(toggleHdr && !scoreCard.classList.contains('collapsed'),
-      'score card starts expanded');
-    if (toggleHdr && typeof toggleHdr.dispatchEvent === 'function') {
-      toggleHdr.dispatchEvent(new sb.sandbox.window.Event('click'));
-      t.assert(scoreCard.classList.contains('collapsed'),
-        'header click collapses the score card');
-      t.assert(toggleHdr.getAttribute('aria-expanded') === 'false',
-        'collapsed card syncs aria-expanded=false');
-      toggleHdr.dispatchEvent(new sb.sandbox.window.Event('click'));
-      t.assert(!scoreCard.classList.contains('collapsed'),
-        'second header click expands the score card');
-      t.assert(toggleHdr.getAttribute('aria-expanded') === 'true',
-        'expanded card syncs aria-expanded=true');
+    t.assert(toggleHdr !== null, 'score row keeps its id (#td-env-score-toggle)');
+    t.assert(toggleHdr && toggleHdr.getAttribute('role') !== 'button',
+      'score row is not a role=button toggle (got ' + (toggleHdr && toggleHdr.getAttribute('role')) + ')');
+    t.assert(toggleHdr && !toggleHdr.getAttribute('aria-expanded'),
+      'score row carries no aria-expanded');
+    t.assert(toggleHdr && !toggleHdr.getAttribute('aria-controls'),
+      'score row carries no aria-controls');
+    t.assert(scoreCard && !scoreCard.classList.contains('collapsed'),
+      'score card has no collapsed state');
+    const scoreRowHtml = (sb.canvas._innerHTML || '');
+    const rowStart = scoreRowHtml.indexOf('id="td-env-score-toggle"');
+    const rowEnd = scoreRowHtml.indexOf('td-risk-card-body', rowStart);
+    t.assert(rowStart !== -1 && rowEnd !== -1
+      && scoreRowHtml.slice(rowStart, rowEnd).indexOf('td-sec-chevron') === -1,
+      'score row has no collapse chevron');
+  });
+
+  // Group 15b3 — the five BANDS (user request 2026-09: "create a mockup v2 of
+  // this … better distributed and without duplicating info"). The card's body
+  // is five bands with one subject each, and three rules keep them honest:
+  // a band exists only while its declared content does, the Conditions
+  // caption attributes the numbers to a SCOPE, and the secondary lines (the
+  // exact trip times, the whole-route window) ride the band instead of being
+  // printed in the flow as a second statement of the same fact.
+  await tester.group('Conditions card v2: five bands, one subject each', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // ── (a) Five bands, declared in order, each naming what it needs ──────
+    const order = ['forecast', 'conditions', 'plan', 'assessment', 'route'];
+    const html = sb.canvas._innerHTML || '';
+    let at = -1;
+    order.forEach((id) => {
+      const i = html.indexOf('data-env-band="' + id + '"');
+      t.assert(i !== -1, 'band declared: ' + id);
+      t.assert(i > at, 'band order: ' + id + ' follows the previous band');
+      at = i;
+    });
+    t.assert(/data-env-band="conditions"[^>]*data-env-band-needs="td-env-weather-grid td-env-envelope"/.test(html),
+      'the Conditions band declares the ids it needs');
+    t.assert(/data-env-band="route"[^>]*data-env-band-needs="td-env-waypoints"/.test(html),
+      'the Route band declares the waypoint strip as its need');
+
+    // ── (b) Each secondary line sits INSIDE the band that owns the fact ───
+    // The exact trip times belong to the Forecast band, the whole-route
+    // window readings to Conditions. A regex on the rendered markup, because
+    // this is a containment fact and the mock canvas has no descendant
+    // selector.
+    const forecastAt = html.indexOf('data-env-band="forecast"');
+    const condAt = html.indexOf('data-env-band="conditions"');
+    const rangeAt = html.indexOf('id="td-env-range"');
+    t.assert(forecastAt !== -1 && rangeAt > forecastAt && rangeAt < condAt,
+      'the trip range line is the Forecast band\'s secondary line');
+    const envAt = html.indexOf('id="td-env-envelope"');
+    const planAt = html.indexOf('data-env-band="plan"');
+    t.assert(condAt !== -1 && envAt > condAt && envAt < planAt,
+      'the whole-route window footnote is the Conditions band\'s secondary line');
+
+    // ── (c) A band exists only while it has something to state ───────────
+    // Unit-tested against plain fakes, on purpose: the harness canvas resolves
+    // selectors from a fingerprint index rather than a live DOM, so asserting
+    // a band-hiding rule through it would be measuring the harness. The rule
+    // is asserted here and the REAL card is measured on the served app
+    // (`.freebuff/env-bands.cjs`).
+    const makeBand = (needsList, moreChildren) => {
+      const band = {
+        hidden: undefined,
+        _cls: {},
+        _more: { hidden: undefined, children: moreChildren || [] },
+        _cap: {
+          title: undefined,
+          setAttribute: function (n, v) { if (n === 'title') this.title = v; },
+          removeAttribute: function () { this.title = undefined; },
+        },
+        getAttribute: function (n) { return n === 'data-env-band-needs' ? needsList : null; },
+        classList: { toggle: function (c, on) { band._cls[c] = !!on; } },
+        querySelector: function (sel) {
+          if (sel === '.td-env-band-more') return band._more;
+          if (sel === '.td-env-band-cap') return band._cap;
+          return null;
+        },
+      };
+      return band;
+    };
+    const forecastBand = makeBand('td-env-loc-row td-env-day-row', [{ hidden: true }]);
+    const routeBand = makeBand('td-env-waypoints', []);
+    const needNodes = {
+      '#td-env-loc-row': { hidden: false },
+      '#td-env-waypoints': { hidden: true },
+    };
+    const scopeStub = { textContent: '' };
+    const fakeCard = {
+      querySelectorAll: function () { return [forecastBand, routeBand]; },
+      querySelector: function (sel) {
+        if (sel === '[data-bind="env-band-scope"]') return scopeStub;
+        return needNodes[sel] || null;
+      },
+    };
+    sb.sandbox.tdEnvSyncBands(fakeCard, st);
+    t.assert(routeBand.hidden === true,
+      'a band whose declared content is hidden is hidden (Route, no waypoints)');
+    t.assert(forecastBand.hidden === false,
+      'a band with visible content stays visible (Forecast)');
+    needNodes['#td-env-waypoints'].hidden = false;
+    sb.sandbox.tdEnvSyncBands(fakeCard, st);
+    t.assert(routeBand.hidden === false, 'and the band appears when its content does');
+
+    // The secondary line follows its own content: empty → hidden and the
+    // caption advertises nothing; holding something → visible, and the caption
+    // gets the hint a pointer user can act on.
+    t.assert(forecastBand._more.hidden === true
+      && forecastBand._cls['td-env-band--has-more'] === false
+      && forecastBand._cap.title === undefined,
+      'an empty secondary line is hidden and the caption promises nothing');
+    forecastBand._more.children[0].hidden = false;
+    sb.sandbox.tdEnvSyncBands(fakeCard, st);
+    t.assert(forecastBand._more.hidden === false
+      && forecastBand._cls['td-env-band--has-more'] === true
+      && forecastBand._cap.title === 'More detail',
+      'a filled secondary line shows, marks the band and titles the caption (got '
+        + forecastBand._cap.title + ')');
+
+    // ── (d) The caption attributes the numbers to a SCOPE ────────────────
+    // The rule that stops the day's own Hi/Lo and the trip-window aggregate
+    // from reading as two statements of one fact: the chips SELECT, the caption
+    // ATTRIBUTES. Multi-day with no day picked = the window; a picked day is
+    // named with its date; a single-day trip (no strip to pick from) states
+    // that one day.
+    st.startDate = '2026-08-07T12:00';
+    st.durationDays = 4;
+    const scopeCard = (stripHidden) => ({
+      querySelector: function (sel) { return sel === '#td-env-day-strip' ? { hidden: stripHidden } : null; },
+    });
+    const beforePreviewDay = sb.sandbox.window._tdEnvPreviewDay;
+    try {
+      t.assert(sb.sandbox.tdEnvBandScopeText(scopeCard(false), st) === 'All days',
+        'multi-day with no day selected → the caption names the window');
+      sb.sandbox.window._tdEnvPreviewDay = '2026-08-07';
+      sb.sandbox._tdEnvPreviewDay = '2026-08-07';
+      const day1 = sb.sandbox.tdEnvBandScopeText(scopeCard(false), st);
+      t.assert(/^Day 1 · [A-Z][a-z]{2} 7$/.test(day1 || ''),
+        'the selected day is named with its date (got ' + day1 + ')');
+      const single = sb.sandbox.tdEnvBandScopeText(scopeCard(true), st);
+      t.assert(/^Day 1 · /.test(single || ''),
+        'a single-day trip states its one day instead of the window (got ' + single + ')');
+    } finally {
+      sb.sandbox.window._tdEnvPreviewDay = beforePreviewDay;
+      sb.sandbox._tdEnvPreviewDay = beforePreviewDay;
     }
+
+    // ── (e) The refresh control is offered once ──────────────────────────
+    // ONE predicate owns the rule (tdEnvRefreshControls), so it is pinned
+    // here from its three plain inputs rather than through the render pass.
+    const ctl = sb.sandbox.tdEnvRefreshControls;
+    t.assert(typeof ctl === 'function', 'the refresh-control rule is a named predicate');
+    if (typeof ctl === 'function') {
+      t.assert(ctl(true, false, false).refresh === true,
+        'a live source with no stale chip → the ↻ is the control');
+      t.assert(ctl(true, true, false).refresh === false,
+        'while the Stale chip shows, the body ↻ stands down (one refresh path)');
+      t.assert(ctl(true, true, false).stale === true,
+        'the chip keeps its own action: a collapsed card has no other refresh path');
+      t.assert(ctl(true, true, true).refresh === true,
+        'a FAILED refresh keeps the ↻ its own copy points at');
+      t.assert(ctl(false, false, false).refresh === false && ctl(false, true, false).refresh === false,
+        'without a live source neither control offers a refresh');
+    }
+
+    // ── (f) The envelope no longer states the hazards a second time ───────
+    // tdEnvDeriveRisks already folds every trip-wide hazard into the ONE
+    // warning list; the footnote keeps readings only.
+    const envelopeSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'environment.mjs'), 'utf8');
+    t.assert(!/text \+= ' \\u00B7 ' \+ haz\.join/.test(envelopeSrc)
+      && /The envelope's HAZARDS are deliberately NOT printed here/.test(envelopeSrc),
+      'the trip-window footnote carries readings, not a second hazard statement');
+    t.assert(/window\.__tdTripEnvelope\.hazards[\s\S]{0,400}hazards folded into the|_envHazLabels/.test(envelopeSrc),
+      'the envelope hazards reach the risk list from the same seam');
   });
 
   await tester.group('Conditions Preview: tdEnvScoreDraft is the single score-draft source (live state first)', (t) => {

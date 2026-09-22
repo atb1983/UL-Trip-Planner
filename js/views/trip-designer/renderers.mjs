@@ -656,11 +656,47 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     // A STATUS outranks the place in every mode ("No forecast yet" is why the
     // strip is hidden), and it rides the place only when no chip states it.
     if (label) {
-      textEl.textContent = hasChoice ? label : (label + ' \u00b7 ' + (loc || '\u2014'));
+      textEl.textContent = hasChoice ? label : (label + ' \u00B7 ' + (loc || '\u2014'));
     } else {
       textEl.textContent = hasChoice ? '' : (loc || '\u2014');
     }
   }
+  // ONE refresh control on screen (v2 dedupe) — the predicate owns the rule,
+  // so the next surface that has to hide a duplicate control asks it instead
+  // of writing a second condition.
+  if (refreshBtn && typeof tdEnvRefreshControls === 'function') {
+    var _staleShowing = !!(badge && badge.hidden === false);
+    var _errorShowing = !!(emptyEl && emptyEl.hidden === false
+      && emptyEl.classList && emptyEl.classList.contains('td-env-empty--error'));
+    var _ctl = tdEnvRefreshControls(tdForecastRefreshAvailable(state), _staleShowing, _errorShowing);
+    refreshBtn.hidden = !_ctl.refresh;
+  }
+};
+
+/**
+ * Which refresh controls the Conditions card offers, from three plain facts.
+ *
+ * The card has two refresh entry points and they are the SAME action: the
+ * header's Stale chip (a real button) and the body's ↻. v1 showed both at
+ * once whenever the payload was stale — two controls, one action, no new
+ * capability. The rule:
+ *
+ *  - the chip NEVER stands down: a collapsed card hides the body, so the chip
+ *    is the only refresh path left in that state;
+ *  - the body's ↻ stands down while the chip is showing — EXCEPT in the one
+ *    state whose copy points AT it: the empty strip reporting a failed refresh
+ *    ends in "tap Refresh to try again", and hiding the named control would
+ *    send the user to something that is not there;
+ *  - neither is offered without a live source + resolvable place + working RPC
+ *    bridge (`available`), because a control that can only fail is not a
+ *    control.
+ */
+globalThis.tdEnvRefreshControls = function tdEnvRefreshControls(available, staleVisible, errorVisible) {
+  var can = !!available;
+  return {
+    stale: !!staleVisible,
+    refresh: can && !(staleVisible && !errorVisible),
+  };
 };
 
 globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun, canvasEl) {
@@ -1107,19 +1143,11 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   }
   scoreCard.hidden = false;
 
-  var toggleHdr = scoreCard.querySelector('#td-env-score-toggle');
-  if (toggleHdr && !toggleHdr._wired) {
-    toggleHdr._wired = true;
-    toggleHdr.addEventListener('click', function () {
-      if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
-    });
-    toggleHdr.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
-      }
-    });
-  }
+  // The score is a ROW inside the Assessment band, not a third collapsible:
+  // the Conditions card already nests one expander (the warning list), and a
+  // card inside a card inside a card was the v1 complaint. `#td-env-score-…
+  // toggle` survives as the row's own id (the preserved-contract list) but it
+  // is no longer interactive, so no collapse wiring is attached here.
   // Tap-to-full (user request): tapping the score summary (dial + copy)
   // opens the FULL Trip Score panel in the right inspector — the SAME
   // globalOpenWidgetFullPanel('Score') seam the Trip Score widget uses
@@ -1396,9 +1424,92 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       return (a.severity === 'high' ? 0 : 1) - (b.severity === 'high' ? 0 : 1);
     })[0];
     nowcastEl.hidden = false;
-    nowcastEl.className = 'td-nowcast td-nowcast--' + alert.type;
+    // `.td-nowcast--inline` is kept in the class list: this assignment used to
+    // replace the whole className, so the inline modifier the template carries
+    // survived only until the next nowcast refresh (a rule about a class that
+    // disappears is a rule that stops applying).
+    nowcastEl.className = 'td-nowcast td-nowcast--inline td-nowcast--' + alert.type;
     if (icoEl) icoEl.textContent = alert.icon;
     if (msgEl) msgEl.textContent = alert.msg;
     if (detailEl) detailEl.textContent = alert.detail;
   }
+};
+
+// ── Conditions card v2: the five bands ────────────────────────────────────
+// The card's body is five bands, each stating ONE subject (Forecast ·
+// Conditions · Plan · Assessment · Route — see ENVIRONMENT_PREVIEW_TEMPLATE).
+// Two facts about that layout are not any single renderer's business, so they
+// live in ONE pass that every surface mounting the template (the designer's
+// inspector and the Briefing's ConditionsPreview clone) gets for free:
+//
+//   1. A band exists only while it has something to state. Each band DECLARES
+//      the child ids a renderer may hide (`data-env-band-needs`), and the band
+//      disappears while all of them are hidden — so a caption can never sit
+//      over nothing (the score is insights-gated, the warning card needs rows,
+//      the weather grid needs a payload). Declared, not guessed: a rule that
+//      sniffed "is this block empty?" would have to know every renderer.
+//   2. The SECONDARY line (`.td-env-band-more`) — the trip's exact clock times
+//      and the whole-route window readings — rides the band instead of sitting
+//      in the flow as a parallel statement of a fact stated above it. The band
+//      advertises it (`.td-env-band--has-more`), and the CSS discloses it on
+//      hover/focus on pointer devices while leaving it always visible on
+//      touch, where there is no hover to discover it with.
+globalThis.tdEnvSyncBands = function tdEnvSyncBands(card, state) {
+  if (!card || typeof card.querySelectorAll !== 'function') return;
+  var bands = card.querySelectorAll('.td-env-band');
+  for (var i = 0; i < bands.length; i++) {
+    var band = bands[i];
+    var needs = String(band.getAttribute('data-env-band-needs') || '').split(/\s+/);
+    var filled = false;
+    for (var n = 0; n < needs.length; n++) {
+      if (!needs[n]) continue;
+      var el = card.querySelector('#' + needs[n]);
+      if (el && el.hidden !== true) { filled = true; break; }
+    }
+    var moreFilled = false;
+    var more = band.querySelector('.td-env-band-more');
+    if (more) {
+      var kids = more.children;
+      for (var k = 0; k < kids.length; k++) {
+        if (kids[k].hidden !== true) { moreFilled = true; break; }
+      }
+      more.hidden = !moreFilled;
+    }
+    if (band.classList) band.classList.toggle('td-env-band--has-more', moreFilled);
+    // The dotted caption underline is a HINT, and a hint a pointer user cannot
+    // decode is decoration: the tooltip says what the line is. Cleared with the
+    // class, so a band that loses its secondary line stops advertising one.
+    var cap = band.querySelector('.td-env-band-cap');
+    if (cap && typeof cap.setAttribute === 'function') {
+      if (moreFilled) cap.setAttribute('title', tdI18nText('designer.env.band.moreTitle', 'More detail'));
+      else if (typeof cap.removeAttribute === 'function') cap.removeAttribute('title');
+    }
+    band.hidden = !filled;
+  }
+  var scopeEl = card.querySelector('[data-bind="env-band-scope"]');
+  if (scopeEl) scopeEl.textContent = tdEnvBandScopeText(card, state);
+};
+
+// WHICH scope the numbers under the caption describe. This is the one thing
+// v1 left unsaid, and leaving it unsaid is why the day's own Hi/Lo and the
+// trip-window aggregate read as two statements of the same fact: the caption
+// is the ATTRIBUTION, the chips stay the SELECTOR (the precedent this card
+// already set for the place — the status line yields to the pressed chip). A
+// single-day trip has no chip strip to change, so the caption states its one
+// day itself. The multi-day test reads the STRIP's own decision (it hides for
+// a 1-day trip) rather than re-deriving the calendar-day count here.
+globalThis.tdEnvBandScopeText = function tdEnvBandScopeText(card, state) {
+  if (!state || !state.startDate) return '';
+  var idx = (typeof tdEnvPreviewDayIndex === 'function') ? tdEnvPreviewDayIndex(state) : -1;
+  var strip = (card && card.querySelector) ? card.querySelector('#td-env-day-strip') : null;
+  if (idx < 0 && strip && strip.hidden === false) {
+    return tdI18nText('designer.env.band.scopeAll', 'All days');
+  }
+  var d = (typeof tdEnvPreviewDate === 'function') ? tdEnvPreviewDate(state) : state.startDate;
+  var dt = d ? new Date(d) : null;
+  if (!dt || isNaN(dt.getTime())) return '';
+  var names = TD_ENV_DAY_NAMES;
+  var dayNo = (idx >= 0 ? idx : 0) + 1;
+  return tdI18nFmt('designer.env.band.scopeDay', 'Day {n}', { n: String(dayNo) })
+    + ' \u00B7 ' + names[dt.getDay()] + ' ' + dt.getDate();
 };

@@ -301,9 +301,12 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // Quick presets are activity-aware (user request): with the activities
   // customization plugin ON, chips whose activity the user has disabled
   // (activity_<Label> === 'false') are dropped, and a chip for the user's
-  // custom activity is offered when one is defined. With the plugin OFF
-  // every archetype stays (unchanged behavior — the per-activity flags only
-  // apply while the plugin that owns them is on).
+  // custom activity is offered when one is defined. With the plugin OFF the
+  // row is HIKING-ONLY (user request: "if activity customization plugin is
+  // disabled, we can only show presets related to hiking activities") — the
+  // walk/run/cycle archetypes are dropped because the app cannot express
+  // those activities in that state; the rule lives in tdActivityAvailable,
+  // which is why this filter needs no plugin branch of its own.
   //
   // There is deliberately NO "filter came up empty → restore the full set"
   // fallback: that is exactly how a disabled activity reappeared, because

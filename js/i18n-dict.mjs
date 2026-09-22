@@ -1161,6 +1161,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecast.liveFail.retryAria': 'Retry fetching live forecast',
     'widget.forecast.today': 'Today',
     'widget.forecast.updated': 'Updated',
+    // The location control names what it selects. On a trip surface there is a
+    // choice (Home / Destination / the trip's stops); on a plain mount there is
+    // one place, so the control states it instead of promising a choice.
+    'widget.forecast.loc.ariaTrip': 'Select location or waypoint',
+    'widget.forecast.loc.aria': 'Forecast location',
     'widget.forecast.mode.group': 'Forecast display mode',
     'widget.forecast.mode.today': "Today's hourly weather",
     'widget.forecast.mode.5day': '5-Day forecast',
@@ -1925,7 +1930,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elapsed': 'elapsed',
     'widget.activeTrip.status.openMap': 'Open full map',
     'widget.activeTrip.status.openMapFailed': 'Map unavailable right now — try again in a moment.',
-    'widget.activeTrip.status.nextWaypoint': 'Next Waypoint',
+    // The AT panel speaks in STOPS (user request) — its own keys, so this copy
+    // can be renamed without moving the designer's "waypoints" vocabulary.
+    'widget.activeTrip.status.nextStop': 'Next Stop',
+    'widget.activeTrip.tab.route': 'Route & Stops',
+    'widget.activeTrip.route.stopsOne': '{n} stop',
+    'widget.activeTrip.route.stopsMany': '{n} stops',
+    'widget.activeTrip.route.stopsCount': '{done}/{total} stops',
+    'widget.activeTrip.route.empty': 'No stops yet — add a start and a destination in the trip designer.',
     'widget.activeTrip.status.allStops': 'All Stops',
     'widget.activeTrip.status.toPoint': 'to point',
     'widget.activeTrip.status.nextTrailTarget': 'Next trail target',
@@ -1942,6 +1954,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // what it does — the visible fraction alone names nothing.
     'widget.activeTrip.quickLog.ringOpen': 'Open the journal',
     'widget.activeTrip.quickLog.momentsGroup': 'Moments',
+    // Trip Details summary footer: hands the trip being read to the Trip
+    // Designer, pre-seeded from it (replaces the duplicate Copy CTA).
+    'widget.journal.planSimilar': 'Plan similar trip',
     'widget.gearPack.strategyDeltaSave': 'You save {wt} — pack now weighs {total}.',
     'widget.gearPack.strategyDeltaAdd': 'You add {wt} — pack now weighs {total}.',
     'widget.gearPack.strategyDeltaSame': 'No weight change — pack now weighs {total}.',
@@ -1986,6 +2001,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.noForecast': 'The trip is beyond the {n}-day forecast — check again closer to departure.',
     'widget.activeTrip.conditions.partialForecast': 'The forecast only covers the first {covered} of {total} trip days — check again closer to departure.',
     'widget.activeTrip.conditions.overdueNote': 'Trip planned end passed {ago} — conditions are from the original trip window.',
+    // The Conditions card's detail region (metric grid + sun chips + hourly
+    // strip) and the row that collapses it. Same ▾/▸ control as the card
+    // toggle, but a different subject, so it carries its own label.
+    'widget.activeTrip.conditions.detail': 'Conditions detail',
+    'widget.activeTrip.conditions.detailAria': 'Collapse or expand the conditions detail',
     'widget.activeTrip.conditions.review': '⚠️ Review serious hazards',
     // Live Conditions enrichment (user request 2026-09): daylight + trip-
     // window hourly strip + completed-trip recap labels.
@@ -4555,6 +4575,22 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.details.name': 'Trip Name',
     'designer.details.notesPh': 'e.g. Resupply at White Pass, microspikes for the pass, start before 6am',
     'designer.details.title': 'Details',
+    // The Conditions card's v2 BANDS. A band caption NAMES its subject, and
+    // the scope beside it ATTRIBUTES the numbers under it ('All days' while the
+    // All chip is the pressed one, 'Day 2 · Wed 23' when a day is selected) —
+    // the pair is what stops the day's own Hi/Lo and the trip-window aggregate
+    // from reading as two statements of one fact.
+    'designer.env.band.forecast': 'Forecast',
+    'designer.env.band.conditions': 'Conditions',
+    'designer.env.band.plan': 'Plan',
+    'designer.env.band.assessment': 'Assessment',
+    'designer.env.band.route': 'Route',
+    'designer.env.band.scopeAll': 'All days',
+    'designer.env.band.scopeDay': 'Day {n}',
+    // The dotted caption underline is a hint that the band keeps a secondary
+    // line (exact clock times / whole-route readings) closed until you hover or
+    // focus inside it; the tooltip is what makes that hint decodable.
+    'designer.env.band.moreTitle': 'More detail',
     'designer.env.daylight': 'Daylight left',
     'designer.env.empty.desc': 'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\'s weather loads.',
     'designer.env.empty.title': 'Waiting for a start date',
@@ -6508,6 +6544,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecast.liveFail.retryAria': 'Reintentar la obtención del pronóstico en vivo',
     'widget.forecast.today': 'Hoy',
     'widget.forecast.updated': 'Actualizado',
+    'widget.forecast.loc.ariaTrip': 'Seleccionar ubicación o parada',
+    'widget.forecast.loc.aria': 'Ubicación del pronóstico',
     'widget.forecast.mode.group': 'Modo de visualización del pronóstico',
     'widget.forecast.mode.today': 'El tiempo por horas de hoy',
     'widget.forecast.mode.5day': 'Pronóstico de 5 días',
@@ -7268,7 +7306,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elapsed': 'transcurrido',
     'widget.activeTrip.status.openMap': 'Abrir mapa completo',
     'widget.activeTrip.status.openMapFailed': 'El mapa no está disponible ahora mismo — inténtalo de nuevo en un momento.',
-    'widget.activeTrip.status.nextWaypoint': 'Próximo punto',
+    // The AT panel speaks in STOPS (user request) — its own keys, so this copy
+    // can be renamed without moving the designer's "waypoints" vocabulary.
+    'widget.activeTrip.status.nextStop': 'Próxima parada',
+    'widget.activeTrip.tab.route': 'Ruta y paradas',
+    'widget.activeTrip.route.stopsOne': '{n} parada',
+    'widget.activeTrip.route.stopsMany': '{n} paradas',
+    'widget.activeTrip.route.stopsCount': '{done}/{total} paradas',
+    'widget.activeTrip.route.empty': 'Aún no hay paradas — añade un inicio y un destino en el diseñador de viajes.',
     'widget.activeTrip.status.allStops': 'Todas las paradas',
     'widget.activeTrip.status.toPoint': 'hasta el punto',
     'widget.activeTrip.status.nextTrailTarget': 'Próximo objetivo del sendero',
@@ -7282,6 +7327,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.quickLog.journalGroup': 'Diario',
     'widget.activeTrip.quickLog.ringOpen': 'Abrir el diario',
     'widget.activeTrip.quickLog.momentsGroup': 'Momentos',
+    'widget.journal.planSimilar': 'Planificar viaje similar',
     'widget.gearPack.strategyDeltaSave': 'Ahorras {wt} — el equipo ahora pesa {total}.',
     'widget.gearPack.strategyDeltaAdd': 'Añades {wt} — el equipo ahora pesa {total}.',
     'widget.gearPack.strategyDeltaSame': 'Sin cambios de peso — el equipo ahora pesa {total}.',
@@ -7326,6 +7372,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.noForecast': 'El viaje está fuera de la ventana de pronóstico de {n} días — revísalo más cerca de la salida.',
     'widget.activeTrip.conditions.partialForecast': 'El pronóstico solo cubre los primeros {covered} de {total} días del viaje — revísalo más cerca de la salida.',
     'widget.activeTrip.conditions.overdueNote': 'El fin planificado del viaje pasó hace {ago} — las condiciones son de la ventana original del viaje.',
+    // The Conditions card's detail region (metric grid + sun chips + hourly
+    // strip) and the row that collapses it. Same ▾/▸ control as the card
+    // toggle, but a different subject, so it carries its own label.
+    'widget.activeTrip.conditions.detail': 'Detalle de condiciones',
+    'widget.activeTrip.conditions.detailAria': 'Contraer o ampliar el detalle de condiciones',
     'widget.activeTrip.conditions.review': '⚠️ Revisar peligros graves',
     // Live Conditions enrichment (user request 2026-09): daylight + trip-
     // window hourly strip + completed-trip recap labels.
@@ -9729,6 +9780,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.details.name': 'Nombre del viaje',
     'designer.details.notesPh': 'p. ej. Reabastecer en White Pass, microgrampones para el puerto, salir antes de las 6am',
     'designer.details.title': 'Detalles',
+    'designer.env.band.forecast': 'Pronóstico',
+    'designer.env.band.conditions': 'Condiciones',
+    'designer.env.band.plan': 'Plan',
+    'designer.env.band.assessment': 'Valoración',
+    'designer.env.band.route': 'Ruta',
+    'designer.env.band.scopeAll': 'Todos los días',
+    'designer.env.band.scopeDay': 'Día {n}',
+    'designer.env.band.moreTitle': 'Más detalle',
     'designer.env.daylight': 'Luz diurna restante',
     'designer.env.empty.desc': 'Fija tu fecha de inicio para ver el amanecer, el atardecer y la luz diurna — la temperatura y el viento aparecen cuando se carga el clima de tu ubicación.',
     'designer.env.empty.title': 'Esperando una fecha de inicio',

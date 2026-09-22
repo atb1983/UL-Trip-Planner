@@ -178,8 +178,16 @@
   .route-line .who { color: var(--text-primary); font-weight: 700; }
 
   /* ── annotation column ───────────────────────────────────────────────── */
-  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  .notes > .panel--wide { grid-column: 1 / -1; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; table-layout: fixed; }
   th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid rgba(255,255,255,.07); vertical-align: top; }
+  /* Fixed columns so the long resolution text gets the room and the
+     duplicate sentence never collapses into a one-word-per-line sliver. */
+  table th:first-child, table td:first-child { width: 34px; }
+  table th:nth-child(2), table td:nth-child(2) { width: 32%; }
+  @media (max-width: 900px) {
+    table th:nth-child(2), table td:nth-child(2) { width: 38%; }
+  }
   th { color: var(--text-tertiary); font-size: 10px; text-transform: uppercase; letter-spacing: .07em; }
   td.dup { color: #fca5a5; font-weight: 600; }
   td.fix { color: var(--text-success); }
@@ -258,6 +266,7 @@
 
         <!-- 5 day chips -->
         <div class="loc-row">
+          <span class="day-chip">All</span>
           <span class="day-chip on"><span class="num">1</span>&nbsp;Day 1</span>
           <span class="day-chip">Day 2</span>
           <span class="tagline" style="margin:0">(dates only in the range strip above)</span>
@@ -336,6 +345,7 @@
             <button class="ic" title="Refresh forecast">↻</button>
           </div>
           <div class="scope-line" style="margin-top:7px">
+            <span class="day-chip">All</span>
             <span class="day-chip on">D1 · Fri 19</span>
             <span class="day-chip">D2 · Sat 20</span>
             <span class="window-line">2 days · Fri 19 18:45 → Sat 20 09:30</span>
@@ -402,14 +412,15 @@
 
       </div>
     </div>
-    <p class="tagline" style="margin-top:10px">Nothing in v1 was dropped: 3 location chips, the ↻, the forecast button, the Stale state, 2 day chips with dates, the day's hi/lo/wind/rain, the trip-window aggregate, both recommended times, the nowcast, both warnings with their detail, and the score.</p>
+    <p class="tagline" style="margin-top:10px">Nothing in v1 was dropped: 3 location chips, the ↻, the forecast button, the Stale state, the <strong>All</strong> chip + one per day (now carrying the date), the day's hi/lo/wind/rain, the trip-window aggregate, both recommended times, the nowcast, both warnings with their detail, and the score.</p>
+    <p class="tagline" style="margin-top:6px">Not pictured because they are STATES rather than blocks, and all of them survive: the empty-state strip inside the freshness bar (<code>#td-env-empty</code>, including its loading spinner), the demo badge (<code>#td-env-demo-badge</code>), the actions row (<code>#td-env-actions</code>), the day strip's collapsed/one-day forms, and the offline/stale arms of the ↻.</p>
   </div>
 
 </div><!-- /pair -->
 
 <div class="notes">
   <!-- ═══════════════════ annotations ═══════════════════ -->
-    <div class="panel">
+    <div class="panel panel--wide">
       <h3>What was duplicated, and what happens to it</h3>
       <table>
         <tr><th>#</th><th>Duplicate in v1</th><th>Resolution</th></tr>
@@ -421,7 +432,7 @@
         <tr>
           <td><span class="num">2</span></td>
           <td class="dup">Trip-window aggregate vs the day's Hi/Lo, with no scope on either</td>
-          <td class="fix">The band caption names the scope (<code>Day 1 · Fri 19</code>). The day's numbers are the hero; the window aggregate becomes a labelled footnote, so the same temperature is never printed twice as if it were one fact.</td>
+          <td class="fix">The band caption names the scope, and the <strong>All</strong> chip (which already ships, injected at <code>renderers.mjs:426</code>) IS the window mode — selecting it makes these same numbers the window's, so the card needs no second, parallel window figure. The day's numbers are the hero; the window-only reading (peak wind, the envelope's hazards) becomes a labelled footnote, so one temperature is never printed twice as if it were two facts.</td>
         </tr>
         <tr>
           <td><span class="num">3</span></td>
@@ -461,6 +472,7 @@
     <div class="panel">
       <h3>Preserved contract (so this is a layout change, not a rewrite)</h3>
       <ul>
+        <li class="keep"><em>Verified against the live template, not asserted:</em> the card is <code>ENVIRONMENT_PREVIEW_TEMPLATE</code> (<code>js/views/trip-designer/state.mjs</code>, lines 632–883, 35 ids) — the sun-path and moon cards are <strong>sibling templates</strong> in the column, so this card never owned them.</li>
         <li class="keep"><code>#td-canvas-env</code>, <code>#td-env-head-toggle</code>, <code>#td-env-content</code>, <code>#td-env-loc-row</code>, <code>#td-env-loc-chips</code>, <code>#td-env-refresh-btn</code>, <code>#td-env-forecast-btn</code>, <code>#td-env-stale-badge</code>, <code>#td-env-day-strip</code>, <code>#td-env-wx-banner</code>, <code>#td-env-pill-depart</code>, <code>#td-env-pill-arrive</code>, <code>#td-nowcast</code>, <code>#td-env-risks</code>, <code>#td-env-risks-list</code>, <code>#td-env-score-*</code> — all keep their ids, so the render (<code>tdRefreshEnvironmentPreview</code>) and wire (<code>tdWireEnvRefresh</code>) seams are untouched.</li>
         <li class="keep">Every <code>data-bind</code> keeps its name; the envelope/waypoint lists keep their containers.</li>
         <li class="keep">The Stale chip's <code>aria-label</code>/<code>title</code> move onto the ↻, which keeps the same i18n key.</li>

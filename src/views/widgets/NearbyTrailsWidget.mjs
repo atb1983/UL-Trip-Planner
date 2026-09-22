@@ -428,9 +428,15 @@ function _fmtKm(km) {
 }
 
 function _renderHeader(nextSrc) {
+  // ONE empty state per card (user report: "we repeat that we don't have
+  // waypoints many times"): with nothing tagged, the BODY states the fact and
+  // what to do about it, so the header carries no badge at all — the retired
+  // 'NO SOURCES TAGGED' chip was the first of four statements of the same
+  // thing (header + mini capsule + hero line + list line). A header badge is
+  // for a fact the body cannot state, which is exactly this one's opposite.
   var meta = nextSrc && nextSrc.km != null
     ? '<span class="w-meta accent">' + (_tripStarted() ? 'NEXT: ' : 'FIRST: ') + _fmtKm(nextSrc.km) + '</span>'
-    : '<span class="w-meta">NO SOURCES TAGGED</span>';
+    : '';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
     return window.BaseWidget.header('📍', 'Nearby Trails POIs', meta, {
@@ -469,21 +475,14 @@ function _renderCategoryTabs(activeId, populatedCats) {
     + '</div>';
 }
 
+// Renders the selected category's sources. The empty case is NOT handled here:
+// a card with nothing tagged states that once, in the body's own empty box
+// (`_renderBody`), so this list only ever renders rows. Its old per-category
+// "No water waypoints on this route yet." line was the fourth copy of the
+// same fact, one scroll below the hero's line saying it.
 function _renderPoiList(cat, sources) {
   var list = sources || [];
   var icon = POI_CATEGORIES.reduce(function (found, c) { return c.id === cat ? c.icon : found; }, '📍');
-  if (!list.length) {
-    var emptyCopy = {
-      water: 'No water waypoints on this route yet.',
-      shelter: 'No shelter waypoints on this route yet.',
-      food: 'No food waypoints on this route yet.',
-      landmark: 'No landmarks on this route yet.',
-      summit: 'No summits on this route yet.',
-      trailhead: 'No trailheads on this route yet.',
-      hazard: 'No hazards on this route yet.'
-    }[cat] || ('No ' + cat + ' points on this route yet.');
-    return '<div class="wr-empty-cat">' + emptyCopy + '</div>';
-  }
   return '<div class="wr-poi-list">'
     + list.map(function (src) {
       var relClass = _poiStatusClass(src.status);
@@ -523,13 +522,19 @@ function _renderBody(catId, props) {
   var started = _tripStarted();
 
   var heroNoun = catMeta.heroLabel.toLowerCase().replace(/^next\s+/, '');
+  // The card's ONE empty statement, and the exception to the rule above: when
+  // the selected category has no source there is no hero to state a next/first
+  // point, so this sentence takes the hero's place (and its "what to do"
+  // clause) instead of being printed a second time under it. It used to be the
+  // HERO's sub line while the list below said the same thing again.
+  var emptyCopy = started
+    ? 'No ' + _esc(cat) + ' points on this route yet. Tag waypoints on the map.'
+    : 'No ' + _esc(cat) + ' points tagged yet. Before you leave, mark sources on the route map.';
   var heroSub = next
     ? (started
         ? 'Next ' + heroNoun + ': ' + _esc(next.name) + (next.km != null ? ' (' + _fmtKm(next.km) + ' ahead)' : '')
         : 'Not started — first ' + heroNoun + ': ' + _esc(next.name) + (next.km != null ? ' (~' + _fmtKm(next.km) + ' from the trailhead)' : ''))
-    : (started
-        ? 'No ' + _esc(cat) + ' points on this route yet. Tag waypoints on the map.'
-        : 'No ' + _esc(cat) + ' points tagged yet. Before you leave, mark sources on the route map.');
+    : emptyCopy;
 
   var carryTxt = '';
   if ((cat === 'water' || cat === 'food') && next && typeof next.km === 'number' && next.km > 0) {
@@ -570,36 +575,43 @@ function _renderBody(catId, props) {
     intakeHtml = _renderIntakeLog(cat, props);
   }
 
-  var hero;
-  if (cat === 'water') {
-    hero = '<div class="wr-hero-carry">'
-      + '  <div class="wr-hero-main">'
-      + '    <div class="wr-hero-lbl">' + (started ? 'Next Reliable Fill' : 'First Reliable Fill') + '</div>'
-      + '    <div class="wr-hero-val">' + (next ? _esc(next.name) : '—') + '</div>'
-      + '    <div class="wr-hero-sub">' + heroSub + '</div>'
-      + carryTxt
-      + alertTxt
-      + '  </div>'
-      + '  <span class="card-badge ' + (started ? 'green" style="font-size:9px;">ROUTE DATA' : 'purple" style="font-size:9px;">PRE-TRIP') + '</span>'
-      + '</div>';
-  } else {
-    hero = '<div class="wr-hero-carry">'
-      + '  <div class="wr-hero-main">'
-      + '    <div class="wr-hero-lbl" style="text-transform:none;">' + catMeta.icon + ' ' + catMeta.heroLabel + '</div>'
-      + '    <div class="wr-hero-val" style="font-size:14px;">' + (next ? _esc(next.name) : '—') + '</div>'
-      + '    <div class="wr-hero-sub">' + heroSub + '</div>'
-      + carryTxt
-      + alertTxt
-      + '  </div>'
-      + '  <span class="card-badge green" style="font-size:9px;">' + _esc(catMeta.label.toUpperCase()) + '</span>'
-      + '</div>';
+  // The hero states a source — its label ("Next Reliable Fill"), its value and
+  // the badge (ROUTE DATA / PRE-TRIP) are all claims ABOUT that source. With
+  // none there is nothing to claim, so the hero block is not rendered at all:
+  // a "Next Reliable Fill —" heading over an empty list was three lines
+  // stating nothing, above a line stating the actual fact.
+  var hero = '';
+  if (next) {
+    if (cat === 'water') {
+      hero = '<div class="wr-hero-carry">'
+        + '  <div class="wr-hero-main">'
+        + '    <div class="wr-hero-lbl">' + (started ? 'Next Reliable Fill' : 'First Reliable Fill') + '</div>'
+        + '    <div class="wr-hero-val">' + _esc(next.name) + '</div>'
+        + '    <div class="wr-hero-sub">' + heroSub + '</div>'
+        + carryTxt
+        + alertTxt
+        + '  </div>'
+        + '  <span class="card-badge ' + (started ? 'green" style="font-size:9px;">ROUTE DATA' : 'purple" style="font-size:9px;">PRE-TRIP') + '</span>'
+        + '</div>';
+    } else {
+      hero = '<div class="wr-hero-carry">'
+        + '  <div class="wr-hero-main">'
+        + '    <div class="wr-hero-lbl" style="text-transform:none;">' + catMeta.icon + ' ' + catMeta.heroLabel + '</div>'
+        + '    <div class="wr-hero-val" style="font-size:14px;">' + _esc(next.name) + '</div>'
+        + '    <div class="wr-hero-sub">' + heroSub + '</div>'
+        + carryTxt
+        + alertTxt
+        + '  </div>'
+        + '  <span class="card-badge green" style="font-size:9px;">' + _esc(catMeta.label.toUpperCase()) + '</span>'
+        + '</div>';
+    }
   }
 
   return '<div class="wr-body">'
     + _renderCategoryTabs(cat, populated)
     + hero
     + intakeHtml
-    + _renderPoiList(cat, sources)
+    + (next ? _renderPoiList(cat, sources) : '<div class="wr-empty-cat" role="status">' + emptyCopy + '</div>')
     + '</div>';
 }
 

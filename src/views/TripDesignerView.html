@@ -145,6 +145,86 @@
   }
 
 
+  /* ── v2: the five bands ─────────────────────────────────────────────────
+     The card states one subject per band — Forecast (where & when),
+     Conditions (the numbers for the scope named beside the caption), Plan
+     (when to leave + what could bite), Assessment (the score) and Route (the
+     chain) — so a fact is never printed twice in one card. The CAPTION
+     carries the scope, and the band's SECONDARY line (.td-env-band-more)
+     carries the detail worth keeping but not worth the vertical space: the
+     trip's exact clock times and the whole-route window readings.
+     A band owns the vertical rhythm INSIDE itself, so the per-block margins
+     the old single stack used (weather grid 4px, risk card 10px, score 8px,
+     location bar 8px, range 8px) are neutralized here rather than deleted
+     from rules other surfaces still read. */
+  /* `[hidden]` needs no local guard: the one baseline rule in _preamble.css is
+     `!important`, so a band the sync pass turns off cannot be kept on screen by
+     this block's `display`. */
+  .td-env-band { display: block; }
+  .td-env-band + .td-env-band { margin-top: 12px; }
+  .td-env-band-cap {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid transparent;
+  }
+  /* Only a band that HAS a secondary line gets the dotted affordance. The
+     class is applied by tdEnvSyncBands from what is actually inside the
+     line, so a caption can never promise detail that is not there. */
+  .td-env-band--has-more .td-env-band-cap {
+    border-bottom-style: dotted;
+    border-bottom-color: rgba(255, 255, 255, 0.14);
+  }
+  .td-env-band-lbl {
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary, #64748b);
+    white-space: nowrap;
+  }
+  .td-env-band-scope {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: var(--td-accent, #06b6d4);
+    white-space: nowrap;
+  }
+  .td-env-band-body > * { margin-top: 0; margin-bottom: 0; }
+  .td-env-band-body > * + * { margin-top: 6px; }
+  .td-env-band-more {
+    margin-top: 6px;
+    font-size: 9px;
+    line-height: 1.35;
+    color: var(--td-text-tertiary, #64748b);
+  }
+  /* The disclosure. On a pointer device that can hover, the secondary line is
+     held back until the band is hovered or something INSIDE it takes focus —
+     the chips, the refresh and the pills are all focusable, so the keyboard
+     reaches it too. On touch it is simply always visible: a gesture the
+     device cannot make must never be the only way to read it. */
+  @media (hover: hover) and (pointer: fine) {
+    .td-env-band-more {
+      max-height: 0;
+      margin-top: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: max-height 0.18s ease, opacity 0.18s ease, margin-top 0.18s ease;
+    }
+    .td-env-band:hover .td-env-band-more,
+    .td-env-band:focus-within .td-env-band-more {
+      max-height: 5em;
+      margin-top: 6px;
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-env-band-more { transition: none; }
+  }
+
   .td-env-grid {
     display: flex;
     flex-direction: column;
@@ -944,11 +1024,12 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    padding: 6px 8px;
-    margin-bottom: 8px;
-    border-radius: 10px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
+    /* No box, no bottom margin (v2): the range line is the Forecast band's
+       SECONDARY line now — disclosed on hover/focus inside .td-env-band-more
+       — and a bordered box there would read as one more block in a band that
+       states one thing. */
+    padding: 0;
+    margin: 0;
     font-size: 9.5px;
     line-height: 1.2;
   }
@@ -1026,6 +1107,15 @@
   .td-nowcast-detail {
     font-size: 10px;
     color: var(--text-secondary, #64748b);
+  }
+  /* The nowcast's second line is detail ABOUT the sentence above it (it
+     restates the temperature and condition the Conditions band already shows),
+     so it follows the same disclosure rule as a band's secondary line. Opacity
+     rather than display: the row never changes height mid-read. */
+  @media (hover: hover) and (pointer: fine) {
+    .td-env-band--plan .td-nowcast-detail { opacity: 0; transition: opacity 0.18s ease; }
+    .td-env-band--plan .td-nowcast:hover .td-nowcast-detail,
+    .td-env-band--plan .td-nowcast:focus-within .td-nowcast-detail { opacity: 1; }
   }
   /* Nowcast severity variants */
   .td-nowcast.td-nowcast--rain {
@@ -1517,9 +1607,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    cursor: pointer;
-    user-select: none;
-    -webkit-user-select: none;
+    /* No cursor:pointer / user-select (v2): this row is not a collapsible
+       toggle any more. The score is stated once, in the Assessment band, and
+       tapping the summary still opens the full Score panel. */
   }
   .td-score-card-title {
     font-size: 9px;
@@ -9627,6 +9717,18 @@
 
     // ── Environment Preview card ────────────────────────────────
     'designer.env.title': { en: 'Trip conditions', es: 'Condiciones del viaje' },
+    /* v2 band captions: one subject per band. `scope*` is the ATTRIBUTION the
+       caption adds — which day (or the whole window) the numbers below it
+       describe — and it is the one thing that stops the day's own Hi/Lo and
+       the trip-window aggregate reading as two statements of one fact. */
+    'designer.env.band.forecast': { en: 'Forecast', es: 'Previsión' },
+    'designer.env.band.conditions': { en: 'Conditions', es: 'Condiciones' },
+    'designer.env.band.plan': { en: 'Plan', es: 'Plan' },
+    'designer.env.band.assessment': { en: 'Assessment', es: 'Evaluación' },
+    'designer.env.band.route': { en: 'Route', es: 'Ruta' },
+    'designer.env.band.scopeAll': { en: 'All days', es: 'Todos los días' },
+    'designer.env.band.scopeDay': { en: 'Day {n}', es: 'Día {n}' },
+    'designer.env.band.moreTitle': { en: 'More detail', es: 'Más detalle' },
     'designer.env.demo.badge': { en: 'Demo data', es: 'Datos de demostración' },
     'designer.env.demo.badgeAria': { en: 'Demo data — add API key', es: 'Datos de demostración — añadir clave de API' },
     'designer.env.empty.title': { en: 'Waiting for a start date', es: 'Esperando una fecha de inicio' },

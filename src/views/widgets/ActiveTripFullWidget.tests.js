@@ -580,7 +580,11 @@ async function runTests() {
       'weather pillar says Unavailable instead of fake conditions');
     t.assert(html.indexOf('No gear items yet') !== -1,
       'pack tab explains the empty pack');
-    t.assert(html.indexOf('No route waypoints yet') !== -1 || html.indexOf('No saved route applied') !== -1,
+    // The route pane's empty state speaks in STOPS (user request) and no longer
+    // sends the user to load a saved route: a trip with a start and a
+    // destination lists its own chain (see the chain group below), so this copy
+    // is reached only when the trip has no placed point at all.
+    t.assert(html.indexOf('No stops yet') !== -1,
       'route surfaces show the real empty state');
   });
 
@@ -812,10 +816,11 @@ async function runTests() {
     // active-trip panes carry one summary card, one statement of each fact).
     t.assert(fullHtml.indexOf('On trail') !== -1 && fullHtml.indexOf('Next: Waterfall') === -1,
       'active: the hero sub states the phase only — the merged row owns the next stop');
-    t.assert(fullHtml.indexOf('id="atf-status-next"') !== -1 && fullHtml.indexOf('Next Waypoint') !== -1,
-      'active: the Next Waypoint row is folded into the Trip Status card');
+    t.assert(fullHtml.indexOf('id="atf-status-next"') !== -1 && fullHtml.indexOf('Next Stop') !== -1
+      && fullHtml.indexOf('Next Waypoint') === -1,
+      'active: the Next Stop row is folded into the Trip Status card');
     t.assert(fullHtml.indexOf('📍 3 stops') !== -1 && fullHtml.indexOf('📍 24.0 km') === -1,
-      'active: the chip counts waypoints and never repeats the route distance');
+      'active: the chip counts stops and never repeats the route distance');
     t.assert(fullHtml.indexOf('💧 3.4L') !== -1 && fullHtml.indexOf('🍎 1,850 kcal') !== -1
       && fullHtml.indexOf('🧂 4 tabs') !== -1,
       'active: hydration chips carry water / kcal / electrolyte tabs');
@@ -937,8 +942,8 @@ async function runTests() {
     const html = up.html;
     // Exactly one statement of the stop, and it sits INSIDE the status card
     // (between the card's opening div and the pane's next sibling card).
-    t.assert((html.match(/Next Waypoint/g) || []).length === 1,
-      'the panel states "Next Waypoint" exactly once (no second card)');
+    t.assert((html.match(/Next Stop/g) || []).length === 1,
+      'the panel states "Next Stop" exactly once (no second card)');
     const cardStart = html.indexOf('data-atf-card="status"');
     const paneEnd = html.indexOf('data-atf-cond-slot');
     const nextIdx = html.indexOf('id="atf-status-next"');
@@ -1026,7 +1031,7 @@ async function runTests() {
     const preSlot = buildMockSlot();
     preSb.sandbox.window.mountActiveTripFull(preSlot, {});
     t.assert(preSlot._innerHTML.indexOf('atf-status-next') === -1
-      && preSlot._innerHTML.indexOf('Next Waypoint') === -1,
+      && preSlot._innerHTML.indexOf('Next Stop') === -1,
       'pre-deploy: no next-stop row (nothing to be next to yet)');
 
     const doneSb = buildSandbox({
@@ -1145,7 +1150,7 @@ async function runTests() {
       'the covered figure is the cumulative distance to the last checked waypoint');
     t.assert(partial.indexOf('24.0 km done') === -1 && partial.indexOf(' total') === -1,
       'progress never prints the route total');
-    t.assert(partial.indexOf('2/3 waypoints') !== -1, 'the check-in counter is unchanged');
+    t.assert(partial.indexOf('2/3 stops') !== -1, 'the check-in counter states stops (user request)');
 
     // Every waypoint checked in → the whole route, stated as covered.
     const done = progressHtml(['wp-0', 'wp-1', 'wp-2']);
@@ -1510,9 +1515,9 @@ async function runTests() {
     t.assert(html.indexOf('atf-map-wrap') === -1 && html.indexOf('atf-map-badge') === -1
       && html.indexOf('atf-route-line') === -1 && html.indexOf('atf-map-empty') === -1,
       'no map wrapper / distance badge / polyline / map empty state in the markup');
-    t.assert(html.indexOf('data-atf-tab="route"') !== -1,
-      'the panel keeps its own Route & Waypoints itinerary tab');
-    t.assert(html.indexOf('2 waypoints') !== -1,
+    t.assert(html.indexOf('data-atf-tab="route"') !== -1 && html.indexOf('Route &amp; Stops') !== -1,
+      'the panel keeps its own Route & Stops itinerary tab');
+    t.assert(html.indexOf('2 stops') !== -1,
       'the itinerary head states the stop COUNT (never a distance)');
     t.assert(html.indexOf('📍 12.0 km') === -1 && html.indexOf(' total') === -1,
       'no route total distance is restated anywhere in the panel');
@@ -1524,7 +1529,63 @@ async function runTests() {
     const slotOff = buildMockSlot();
     sbOff.sandbox.window.mountActiveTripFull(slotOff, {});
     t.assert(slotOff._innerHTML.indexOf('data-atf-tab="route"') === -1,
-      'map plugin OFF: Route & Waypoints tab hidden');
+      'map plugin OFF: Route & Stops tab hidden');
+  });
+
+  await tester.group('route tab: a start + destination with NO calculated route still lists the trip\'s own stops', (t) => {
+    // User report: "if we have a start and destination but we don't have a
+    // calculated route. this section still should work as we do have the
+    // waypoints. also rename waypoints to Stops".
+    //
+    // The pane used to read ONLY the library route (draft.routeId →
+    // SavedRoutesPanel), so a hand-built trip showed "0/0" and an empty
+    // itinerary while the designer listed its stops. It now falls back to the
+    // ONE resolver every other AT surface reads — and this sandbox has no
+    // SavedRoutesPanel at all, so the trip's own chain is the only source that
+    // can answer.
+    const chainDraft = {
+      name: 'Manual Ridge', activity: 'hike',
+      origin: 'Malagon', originLat: 39.16, originLon: -3.98,
+      destinations: ['Camp'],
+      'destination-1Lat': 39.8, 'destination-1Lon': -3.85, 'destination-1Name': 'Camp',
+      destination: 'Madrid', destinationLat: 40.41, destinationLon: -3.7,
+      durationDays: 1, distance: 60,
+    };
+    const mountWith = function (draft) {
+      const sb = buildSandbox({ storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { draft: draft, state: 'active' });
+      return { sb: sb, slot: slot, html: slot._innerHTML };
+    };
+    const html = mountWith(chainDraft).html;
+    const paneStart = html.indexOf('id="atf-pane-route"');
+    const pane = paneStart === -1 ? '' : html.slice(paneStart);
+    // Active trips draw the live progress + timeline branch (the itinerary
+    // rows belong to the pre-deploy/complete branch), so the chain is asserted
+    // where an active trip actually states it: the timeline's stop markers.
+    t.assert(pane.indexOf('🅰️') !== -1 && pane.indexOf('🏁') !== -1,
+      'the route pane renders the chain with real start / destination markers');
+    t.assert(pane.indexOf('Malagon') !== -1 && pane.indexOf('Camp') !== -1 && pane.indexOf('Madrid') !== -1,
+      'the chain is listed in order (start → stop → destination)');
+    t.assert(pane.indexOf('0/3 stops') !== -1,
+      'the progress line counts the chain\'s stops');
+    t.assert(pane.indexOf('id="atf-route-checkin"') !== -1 && pane.indexOf('Check In: Malagon') !== -1,
+      'the first stop can be checked in — the pane is usable, not just listed');
+    t.assert(pane.indexOf('No stops yet') === -1,
+      'the empty state does not appear for a trip that has stops');
+    t.assert(html.indexOf('📍 3 stops') !== -1,
+      'the status chip counts the same chain');
+    t.assert(pane.indexOf('waypoint') === -1 && html.indexOf('Route &amp; Stops') !== -1,
+      'the panel says Stops, never waypoints');
+    t.assert(pane.indexOf('60.0 km') === -1 && pane.indexOf(' total') === -1,
+      'the draft distance is not restated as a route total');
+
+    // A trip with nothing placed keeps the honest empty state.
+    t.assert(mountWith({ name: 'Blank', activity: 'hike' }).html.indexOf('No stops yet') !== -1,
+      'no placed point → the empty state, not fabricated stops');
   });
 
   await tester.group('Hydration & Nutrition status chips hidden when the hydration plugin is disabled', (t) => {
@@ -2006,23 +2067,35 @@ async function runTests() {
 
     // User request: "separate a bit the journal completion parts from the
     // moments so it is clear to the user that there are 2 things" — the card
-    // now states each subject in its OWN labelled group, and the way into the
+    // states each subject in its OWN labelled group, and the way into the
     // journal belongs to the journal group instead of trailing the moments.
+    // User request (later): "swap the journal section for the moments section
+    // (the order)" — the MOMENTS group leads now. Only the ORDER moved: each
+    // group keeps its own contents, so the ring + subline + CTA are still one
+    // block and the moments list still carries its own add-row.
     const quickLogAt = html.indexOf('Quick Log');
-    const journalGroupAt = html.indexOf('atf-ql-group', quickLogAt);
+    const momentsGroupAt = html.indexOf('atf-ql-group', quickLogAt);
     const momentsLabelAt = html.indexOf('atf-ql-glabel">Moments', quickLogAt);
+    const journalLabelAt = html.indexOf('atf-ql-glabel">Journal', quickLogAt);
+    // The journal group's own div is the NEAREST one before its label, so this
+    // cannot read the moments group twice whatever the order becomes.
+    const journalGroupAt = html.lastIndexOf('atf-ql-group', journalLabelAt);
+    const addRowAt = html.indexOf('atf-ql-input', quickLogAt);
     const openJournalAt = html.indexOf('atf-ql-open-journal', quickLogAt);
     t.assert((html.match(/atf-ql-glabel/g) || []).length === 2
-      && journalGroupAt !== -1 && momentsLabelAt > journalGroupAt,
-      'the card carries TWO labelled groups (journal progress, then moments)');
-    t.assert(openJournalAt > journalGroupAt && openJournalAt < momentsLabelAt,
-      'the journal CTA sits WITH the journal group — not down among the moments');
-    t.assert(journalGroupAt < html.indexOf('atf-ql-input', quickLogAt),
-      'the moments list + its add-row are inside the SECOND group');
+      && momentsLabelAt !== -1 && journalLabelAt !== -1
+      && momentsLabelAt > momentsGroupAt && momentsLabelAt < journalGroupAt,
+      'the card carries TWO labelled groups (moments, then journal progress)');
+    t.assert(addRowAt > momentsLabelAt && addRowAt < journalLabelAt,
+      'the moments list + its add-row are inside the FIRST group');
+    t.assert(openJournalAt > journalLabelAt
+      && openJournalAt < html.indexOf('atf-notes-host', quickLogAt),
+      'the journal CTA sits WITH the journal group — not between the moments and their add-row');
 
     // No duplicated completion copy: the head states no figure of its own and
-    // the fraction appears exactly once (inside the ring).
-    const headSlice = html.slice(quickLogAt, journalGroupAt);
+    // the fraction appears exactly once (inside the ring). The head ends where
+    // the FIRST group begins, whichever subject leads.
+    const headSlice = html.slice(quickLogAt, momentsGroupAt);
     t.assert(!/\d+\s*\/\s*\d+/.test(headSlice) && headSlice.indexOf('sections') === -1,
       'the card head states no completion figure of its own: ' + headSlice.slice(0, 120));
     // The fraction comes from the CANONICAL model now (window.JournalService
@@ -2031,6 +2104,68 @@ async function runTests() {
     t.assert((html.match(/>1\/10</g) || []).length === 1,
       'the completion fraction is stated exactly once (the ring), got '
         + (html.match(/>\d+\/\d+</g) || []).length + ' occurrence(s)');
+  });
+
+  await tester.group('quick log: adding a moment relabels the MOMENTS group, never the journal’s', (t) => {
+    // The in-place add path updates the moments group's own label. It used to
+    // resolve "the card's first .atf-ql-glabel", which only ever landed on the
+    // moments group by ACCIDENT of order — before the swap it rewrote the
+    // JOURNAL's label with "Moments (n)" the first time a moment was logged.
+    // Resolved from the moments list's own parent now, and through the same
+    // i18n key the label rendered with.
+    const journalState = JSON.stringify({
+      tripName: 'Sierra Loop',
+      activeDay: 'D0',
+      days: { D0: { moments: [] } },
+    });
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_journal': journalState,
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const gLabel = { textContent: 'Moments (0)' };
+    // The JOURNAL's label, reachable only as "the card's first .atf-ql-glabel" —
+    // which is exactly what the old lookup asked for. Registering it here means
+    // the pin fails for the RIGHT reason if the first-match assumption returns:
+    // the journal group is relabelled "Moments (n)" instead of this one.
+    const journalLabel = { textContent: 'Journal' };
+    const momentsEl = {
+      rows: [],
+      querySelector(sel) { return sel === '.atf-ql-empty' ? { remove() { this._removed = true; } } : null; },
+      querySelectorAll(sel) { return sel === '.atf-ql-moment' ? this.rows : []; },
+      appendChild(node) { this.rows.push(node); },
+      parentNode: { querySelector(sel) { return sel === '.atf-ql-glabel' ? gLabel : null; } },
+    };
+    let addFn = null;
+    let enterFn = null;
+    const slot = buildMockSlot();
+    slot._els['.atf-notes-host'] = { innerHTML: '' };
+    slot._els['.atf-ql-glabel'] = journalLabel;
+    slot._els['#atf-ql-moments'] = momentsEl;
+    slot._els['#atf-ql-add'] = { addEventListener(type, fn) { if (type === 'click') addFn = fn; } };
+    slot._els['#atf-ql-input'] = {
+      value: 'Sunset at the pass',
+      addEventListener(type, fn) { if (type === 'keydown') enterFn = fn; },
+    };
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+
+    t.assert(typeof addFn === 'function', 'the Add button is wired');
+    if (typeof addFn === 'function') {
+      addFn();
+      t.assert(momentsEl.rows.length === 1, 'the moment is appended in place (no re-mount)');
+      t.assert(gLabel.textContent === 'Moments (1)',
+        'the MOMENTS label carries the new count, got ' + gLabel.textContent);
+      t.assert(String(gLabel.textContent).indexOf('Journal') === -1,
+        'and the journal group\u2019s label is left alone');
+      t.assert(journalLabel.textContent === 'Journal',
+        'the journal label is untouched, got ' + journalLabel.textContent);
+      t.assert(slot._els['#atf-ql-input'].value === '',
+        'the input is cleared once the moment is logged');
+    }
+    t.assert(typeof enterFn === 'function', 'Enter in the input adds too (same handler)');
   });
 
   await tester.group('quick log: the completion ring is the way IN to the journal (jumps to the missing section)', (t) => {
@@ -2679,6 +2814,253 @@ async function runTests() {
     sb2.sandbox.window.mountActiveTripFull(slot2, {});
     t.assert(status2.toggle.textContent === '▸' && status2.children[1].style.display === 'none',
       'a persisted Trip Status collapse re-applies on the next mount');
+  });
+
+  await tester.group('Conditions card: the DETAIL region (grid + sun + hourly) collapses behind its own row', (t) => {
+    // User request: the metric grid, the sun row and the hourly strip need a
+    // collapse of their own. They are the card's DETAIL, so they collapse as
+    // ONE region under one row — the card's own ▾/▸ still governs the whole
+    // card (a different level, its own key), and the hazards stay outside the
+    // region because a warning is not something the user can put away.
+    function mkCondCard(opts) {
+      opts = opts || {};
+      const handlers = {};
+      const chev = { textContent: '' };
+      const more = {
+        _attrs: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(type, fn) { handlers['more:' + type] = fn; },
+        querySelector(sel) { return sel === '.atf-cond-more-chev' ? chev : null; },
+      };
+      const cardToggle = {
+        textContent: '', _attrs: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(type, fn) { handlers['card:' + type] = fn; },
+      };
+      const classes = {};
+      const children = [
+        { classList: { contains: (c) => c === 'atf-card-head' }, style: {} },
+        { classList: { contains: () => false }, style: {} },
+        { classList: { contains: () => false }, style: {} },
+      ];
+      return {
+        more: more, chev: chev, cardToggle: cardToggle, handlers: handlers,
+        children: children, classes: classes,
+        card: {
+          children: children,
+          classList: {
+            toggle(c, on) { classes[c] = !!on; },
+            contains(c) { return !!classes[c]; },
+          },
+          querySelector(sel) {
+            if (sel === '.br-card-toggle') return cardToggle;
+            if (sel === '.atf-cond-more') return opts.noDetailRow ? null : more;
+            return null;
+          },
+        },
+      };
+    }
+
+    const now = Date.now();
+    const liveDraft = {
+      name: 'Evening Loop',
+      origin: 'Casa',
+      startDate: new Date(now - 30 * 60000).toISOString(),
+      durationDays: 0.25,
+    };
+    // Same live payload shape the sun/hourly groups use: sunriseRaw/sunsetRaw
+    // give the sun row, days[0].hourly the strip, so all THREE detail blocks
+    // are present in one render.
+    const liveWeather = function () {
+      return {
+        current: { temp: 26, condition: 'Clear', rain: 10, wind: 8, feel: 26 },
+        sunriseRaw: Math.floor((now - 6 * 3600000) / 1000),
+        sunsetRaw: Math.floor((now + 4 * 3600000) / 1000),
+        days: [{
+          dt: Math.floor(now / 1000),
+          actualHigh: 30,
+          actualLow: 18,
+          hourly: [
+            { time: null, dt: Math.floor((now + 60 * 60000) / 1000), slot: { temp: 26, rain: 10, condition: 'Clear' } },
+            { time: null, dt: Math.floor((now + 150 * 60000) / 1000), slot: { temp: 27, rain: 5, condition: 'Clouds' } },
+          ],
+        }],
+      };
+    };
+    const mountLive = function (cond, storage) {
+      const sb = buildSandbox({ storage: Object.assign(
+        { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }) },
+        storage || {}) });
+      sb.sandbox.window.__tdWeatherService = { getWeatherData: liveWeather };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      slot._els['.atf-notes-host'] = { innerHTML: '' };
+      slot._els['[data-atf-card="conditions"]'] = cond.card;
+      sb.sandbox.window.mountActiveTripFull(slot, { draft: liveDraft, state: 'active' });
+      return { sb: sb, slot: slot, html: slot._innerHTML };
+    };
+
+    // ── (a) ONE row, ONE region, and the region holds exactly those three ──
+    const cond = mkCondCard();
+    const run = mountLive(cond);
+    const html = run.html;
+    t.assert((html.match(/class="atf-cond-more"/g) || []).length === 1
+      && html.indexOf('id="atf-cond-more"') !== -1,
+      'exactly one detail row is rendered (not one per block)');
+    t.assert(html.indexOf('aria-controls="atf-cond-detail"') !== -1
+      && html.indexOf('<div class="atf-cond-detail" id="atf-cond-detail">') !== -1,
+      'the row names the region it governs');
+    const rowAt = html.indexOf('class="atf-cond-more"');
+    const regionAt = html.indexOf('<div class="atf-cond-detail" id="atf-cond-detail">');
+    const gridAt = html.indexOf('atf-cond-grid');
+    const sunAt = html.indexOf('atf-sun-row');
+    const stripAt = html.indexOf('atf-hstrip');
+    const hourLblAt = html.indexOf('atf-hourly-lbl');
+    t.assert(rowAt !== -1 && regionAt > rowAt,
+      'the row precedes the region it collapses');
+    t.assert(gridAt > regionAt && sunAt > regionAt && stripAt > regionAt && hourLblAt > regionAt,
+      'the metric grid, the sun row and the hourly strip all live INSIDE the region');
+    t.assert(gridAt < sunAt && sunAt < hourLblAt && hourLblAt < stripAt,
+      'the region keeps the card\'s own order: grid → sun → hourly label → strip');
+    // Hazards are appended to `html`, never to `detailHtml`: a warning must not
+    // disappear because the user collapsed "detail".
+    t.assert(mjsSrc.indexOf('detailHtml += liveHaz') === -1
+      && mjsSrc.indexOf('if (liveHaz) html += liveHaz;') > regionAt - 1,
+      'hazard rows are appended outside the detail region');
+
+    // ── (b) The hide is a CLASS on the card, never an inline display ──────
+    // The card-level ▾/▸ writes `style.display` on the card's direct children,
+    // so an inline hide here would be cleared by every re-expand of the card —
+    // the grid back on screen while this control still read "collapsed".
+    const detailFn = (mjsSrc.match(/function _wireAtfCondDetail\(slotEl\) \{[\s\S]*?\n\}/) || [''])[0];
+    t.assert(detailFn.indexOf('style.display') === -1
+      && detailFn.indexOf("classList.toggle('atf-cond-detail-collapsed'") !== -1,
+      'the detail state is a card class, never an inline display');
+    t.assert(stripCssComments(mjsSrc)
+      .indexOf('.atf-card.atf-cond-detail-collapsed .atf-cond-detail { display:none; }') !== -1,
+      'one stylesheet rule hides the whole region');
+
+    // ── (c) The control itself: ▾/▸, aria-expanded, its OWN key ──────────
+    t.assert(cond.chev.textContent === '▾' && cond.more.getAttribute('aria-expanded') === 'true',
+      'the detail starts expanded (▾) — a missing key means expanded elsewhere too');
+    t.assert(!cond.classes['atf-cond-detail-collapsed'],
+      'nothing is collapsed on first paint');
+    t.assert(typeof cond.handlers['more:click'] === 'function', 'the detail row is wired');
+    cond.handlers['more:click']({ stopPropagation: function () {} });
+    t.assert(cond.chev.textContent === '▸' && cond.more.getAttribute('aria-expanded') === 'false'
+      && cond.classes['atf-cond-detail-collapsed'] === true,
+      'clicking collapses the region (▸ + the card class)');
+    t.assert(run.sb.storage['td_atf_cond_details_expanded'] === '0',
+      'the detail collapse persists under its own key');
+    t.assert(run.sb.storage['td_atf_cond_card_expanded'] === undefined,
+      'the card-level key is untouched by the detail control');
+    cond.handlers['more:click']({ stopPropagation: function () {} });
+    t.assert(cond.chev.textContent === '▾' && !cond.classes['atf-cond-detail-collapsed'],
+      'a second click restores the region');
+
+    // The card control is a different level and moves nothing here: collapsing
+    // the CARD hides its children by style, it must not rewrite the detail key.
+    cond.handlers['card:click']({ stopPropagation: function () {} });
+    t.assert(run.sb.storage['td_atf_cond_card_expanded'] === '0'
+      && run.sb.storage['td_atf_cond_details_expanded'] === '1',
+      'collapsing the card leaves the detail key alone (two independent levels)');
+
+    // ── (d) A persisted collapse re-applies on the next mount ────────────
+    const cond2 = mkCondCard();
+    mountLive(cond2, { td_atf_cond_details_expanded: '0' });
+    t.assert(cond2.chev.textContent === '▸' && cond2.classes['atf-cond-detail-collapsed'] === true,
+      'a persisted detail collapse re-applies on the next mount');
+
+    // ── (e) An older card with no detail row is never a crash ───────────
+    const cond3 = mkCondCard({ noDetailRow: true });
+    const run3 = mountLive(cond3);
+    t.assert(run3.html.indexOf('atf-cond-grid') !== -1
+      && !cond3.classes['atf-cond-detail-collapsed'],
+      'no row → nothing toggled and nothing thrown (the region stays open)');
+  });
+
+  await tester.group('Quick Log card: the purple accent + the SAME canonical ▾ collapse', (t) => {
+    // User request: "quick log's tint should be purple, and add a collapsable/
+    // expandable toggle". The toggle is the control the summary cards already
+    // use (.br-card-toggle + a per-card key), not a second collapse pattern —
+    // and the card's THREE direct children mean collapse has to hide both
+    // groups while keeping the head.
+    function mkQuickLogCard() {
+      const handlers = {};
+      const toggle = {
+        textContent: '', _attrs: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(type, fn) { handlers[type] = fn; },
+      };
+      const children = [
+        { classList: { contains: (c) => c === 'atf-card-head' }, style: {} },
+        { classList: { contains: () => false }, style: {} },
+        { classList: { contains: () => false }, style: {} },
+      ];
+      return {
+        toggle: toggle, children: children, handlers: handlers,
+        card: {
+          children: children,
+          querySelector(sel) { return sel === '.br-card-toggle' ? toggle : null; },
+        },
+      };
+    }
+    const qlStorage = () => ({
+      'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra' }),
+      'td_active_trip_journal': JSON.stringify({ tripName: 'Sierra Loop', activeDay: 'D0', days: { D0: { moments: [] } } }),
+    });
+
+    const sb = buildSandbox({ storage: qlStorage() });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const ql = mkQuickLogCard();
+    const slot = buildMockSlot();
+    slot._els['.atf-notes-host'] = { innerHTML: '' };
+    slot._els['[data-atf-card="quicklog"]'] = ql.card;
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+
+    const qlAt = html.indexOf('data-atf-card="quicklog"');
+    const headEnd = html.indexOf('atf-ql-group', qlAt);
+    const cardEnd = html.indexOf('atf-notes-host', qlAt);
+    t.assert(qlAt !== -1 && headEnd > qlAt, 'the Quick Log card renders with its head before the groups');
+    t.assert(/data-atf-card="quicklog"[^>]*--atf-acc:var\(--accent-purple, #a855f7\)/.test(html),
+      'the card takes the PURPLE accent (token-first, hex fallback)');
+    t.assert(!/data-atf-card="quicklog"[^>]*#f59e0b/.test(html),
+      'and no longer the amber one it shipped with');
+    t.assert(html.slice(qlAt, headEnd).indexOf('br-card-toggle') !== -1,
+      'the toggle lives in the card HEAD, beside the title');
+    t.assert((html.slice(qlAt, cardEnd).match(/br-card-toggle/g) || []).length === 1,
+      'exactly ONE toggle is added (the head keeps only title + toggle)');
+    t.assert(ql.toggle.textContent === '▾' && ql.toggle.getAttribute('aria-expanded') === 'true',
+      'the card starts expanded (▾)');
+    t.assert(typeof ql.handlers.click === 'function', 'the Quick Log toggle is wired');
+    if (typeof ql.handlers.click === 'function') {
+      ql.handlers.click({ stopPropagation() {} });
+      t.assert(ql.toggle.textContent === '▸' && ql.toggle.getAttribute('aria-expanded') === 'false',
+        'clicking it collapses the card (▸)');
+      t.assert(ql.children[1].style.display === 'none' && ql.children[2].style.display === 'none'
+        && ql.children[0].style.display !== 'none',
+        'collapse hides BOTH groups and keeps the head visible');
+      t.assert(sb.storage['td_atf_quicklog_card_expanded'] === '0',
+        'the state persists under its own key, got ' + sb.storage['td_atf_quicklog_card_expanded']);
+      t.assert(sb.storage['td_atf_status_card_expanded'] === undefined
+        && sb.storage['td_atf_cond_card_expanded'] === undefined,
+        'and it did not touch the summary cards\u2019 keys');
+    }
+
+    // A persisted collapse re-applies on the next mount.
+    const sb2 = buildSandbox({ storage: Object.assign(qlStorage(), { td_atf_quicklog_card_expanded: '0' }) });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const ql2 = mkQuickLogCard();
+    const slot2 = buildMockSlot();
+    slot2._els['.atf-notes-host'] = { innerHTML: '' };
+    slot2._els['[data-atf-card="quicklog"]'] = ql2.card;
+    sb2.sandbox.window.mountActiveTripFull(slot2, {});
+    t.assert(ql2.toggle.textContent === '▸' && ql2.children[1].style.display === 'none',
+      'a persisted Quick Log collapse re-applies on the next mount');
   });
 
   await tester.group('companion card is plugin-gated and never renders as a dead/empty card', (t) => {

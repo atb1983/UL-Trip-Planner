@@ -45,6 +45,18 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     globalThis.tdAutoNameDisabled = false;
     // Fresh mount: any preview-day selection belongs to a previous trip.
     globalThis._tdEnvPreviewDay = null;
+    // Fresh mount: the APPLIED ROUTE belongs to a previous trip too, and it lives
+    // on the canvas ELEMENT (`#shell-canvas` is one node for the whole session,
+    // so the shell's innerHTML wipe does not clear it). A route loaded in one
+    // trip otherwise decorates the next one — the map card, its waypoint pins,
+    // the WHERE peek and the offline card's bbox all read that one handle (user
+    // report: "I'm still seeing a loaded route in the trip designer when I just
+    // created a new trip"). The explicit applies (`props.route`, tdApplyRoute,
+    // the Calculate/Save pair) and the resume/inspiration/edit hydrations all run
+    // AFTER this, so a route the user actually asked for still lands.
+    if (typeof tdResetCanvasRouteState === 'function') {
+      try { tdResetCanvasRouteState(canvasEl); } catch (_) { /* best-effort */ }
+    }
     // Fresh mount: the named-point placement ledger (tdPlaceNamedTripPoints)
     // is per-mount — a label that could not be placed last time (offline, an
     // unknown name) gets its own attempt on the next mount instead of staying
@@ -73,10 +85,13 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     if (typeof window !== 'undefined') {
       resumePending = !!window.__tdResumePending;
       window.__tdResumePending = false;
-      // Inspiration "Create plan" prefill (user request): the Inspiration
-      // widget writes a draft + sets this flag before flipping to
-      // 'designing'. Consumed here so a later fresh mount never inherits it
-      // (same pattern as __tdResumePending).
+      // Pre-seeded draft (the "described trip → designer draft" seam): a host
+      // writes a designer draft + sets this flag before flipping to
+      // 'designing', and THIS mount hydrates it instead of mounting blank.
+      // Both current writers use it — the Inspiration widget's "Create plan"
+      // and the Trip Details summary's "Plan similar trip" — so the flag means
+      // "hydrate the draft I just wrote", not "Inspiration". Consumed here so a
+      // later fresh mount never inherits it (same pattern as __tdResumePending).
       inspirationPending = !!window.__tdInspirationDraft;
       window.__tdInspirationDraft = false;
       // Active Trip → "← Trip Designer" edit flow: the AT view sets this
@@ -579,6 +594,12 @@ globalThis.globalUnmountTripDesignerView = function globalUnmountTripDesignerVie
     try { _tdPickerApi.destroy(); } catch (_) {}
     globalThis._tdPickerApi = null;
   }
+  // Release the canvas-scoped applied route (+ its offline-map controller): this
+  // view is the menu of the node the shell REUSES, so a route left on it would
+  // decorate whatever mounts next (see tdResetCanvasRouteState).
+  if (typeof tdResetCanvasRouteState === 'function') {
+    try { tdResetCanvasRouteState(canvasEl); } catch (_) { /* best-effort */ }
+  }
   // Release the Offline & freshness card's window listeners (weather + network
   // events) so they can't fire against a torn-down view.
   if (typeof canvasEl._tdOfflineUnwire === 'function') {
@@ -711,7 +732,6 @@ if (typeof window !== 'undefined') {
   window.tdEnvRenderRisks = tdEnvRenderRisks;
   window.tdEnvRenderTripScore = tdEnvRenderTripScore;
   window.tdEnvScoreDraft = tdEnvScoreDraft;
-  window.tdToggleScoreCard = tdToggleScoreCard;
   window.tdWireEnvRefresh = tdWireEnvRefresh;
   window.tdEnvComputeBestTimes = tdEnvComputeBestTimes;
   window.tdEnvGradeValue = tdEnvGradeValue;

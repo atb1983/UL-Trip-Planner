@@ -202,6 +202,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-loc-pill{display:inline-flex;align-items:center;gap:4px;padding:3.5px 22px 3.5px 9px;border-radius:999px;background:rgba(6,182,212,0.09);border:1px solid rgba(6,182,212,0.28);color:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-weight:800;font-size:9.5px;letter-spacing:0.02em;cursor:pointer;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;transition:all 0.18s ease;width:100%;}'
     + '.fc-loc-pill:hover,.fc-loc-pill:focus-visible{background:rgba(6,182,212,0.16);border-color:var(--accent,#06b6d4);outline:none;box-shadow:0 0 12px rgba(6,182,212,0.28);}'
     + '.fc-loc-select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}'
+    // A one-place control has nothing to open, so it must not offer a pointer
+    // (the widget disables it — see the option-count rule in the render pass).
+    + '.fc-loc-select[disabled]{cursor:default;}'
     + '.fc-loc-arrow{position:absolute;right:8px;pointer-events:none;color:var(--accent,#06b6d4);font-size:8px;line-height:1;}'
     + '.fc-updated-note{font-size:9px;color:var(--text-tertiary,#64748b);white-space:nowrap;flex-shrink:0;}'
     // ── Card padding (Forecast first pilot) ──────────────────────────
@@ -552,6 +555,43 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
   })();
 
+  // ── Trip context is a PROPERTY OF THE SURFACE ────────────────
+  // The Forecast widget used to infer a trip context by reaching into the
+  // active-trip draft from ANY mount, so the DASHBOARD card decorated itself
+  // with the trip's day range, the trip's waypoints and the "original trip
+  // window" note (user report: "when mounted on the dashboard, it should only
+  // show the forecast without taking into account the active trip"). A mount
+  // that DECLARES the trip now gets the trip layer; every other mount is a
+  // plain forecast for a place — exactly what a user with no trip already
+  // sees, so the plain path is not new behavior.
+  //
+  // Two declarations are accepted, both already canonical in this repo:
+  //   • props.activeTripSummary === true — the widget-canvas flag the Active
+  //     Trip passes to every widget it mounts (MapWidget, JournalWidget and
+  //     the elevation surfaces branch on it);
+  //   • props.surface === 'active' | 'dashboard' — the full-panel surface prop
+  //     globalOpenWidgetFullPanel() attaches (TripDialerWidget branches on it),
+  //     which is why the Forecast Detail panel needs no extra plumbing.
+  //
+  // The answer sticks to the SLOT because the widget re-mounts itself
+  // (location change, ↻ Refresh, the location select) WITHOUT props: a remount
+  // must not silently change which surface it is. An explicit declaration
+  // always wins, so a caller can force the layer either way. Exported so the
+  // Forecast Detail panel reads the one rule instead of a second copy.
+  var FC_NO_TRIP = { hasTrip: false, startIsOutside: false, overlapping: false, inTrip: function () { return false; } };
+
+  function _resolveTripSurface(slotEl, props) {
+    if (!slotEl) return false;
+    var declared = null;
+    if (props && typeof props.activeTripSummary === 'boolean') {
+      declared = props.activeTripSummary === true;
+    } else if (props && (props.surface === 'active' || props.surface === 'dashboard')) {
+      declared = props.surface === 'active';
+    }
+    if (declared !== null) slotEl.__fcTripAware = declared;
+    return slotEl.__fcTripAware === true;
+  }
+
   // ── Fill in real data into the already-rendered template ─────
   // Trip day-range (user request): resolves the active trip's start date +
   // duration from the signed-in draft (td_shell_designer_draft), then maps
@@ -559,6 +599,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // Returns { startLabel, endLabel, inTrip(i), hasTrip, startIsOutside,
   // overlapping } so the cards can highlight the range with the green tint
   // + Trip chip (the explanatory note was removed per user request).
+  //
+  // It is only ever CONSULTED by a mount that declared `activeTripSummary`
+  // (see _slotTripAware) — the resolver itself stays trip-only so the Full
+  // panel keeps importing the one rule rather than a second copy.
   function _readTripWindow(days) {
     var out = { hasTrip: false, startIsOutside: false, overlapping: false, inTrip: function () { return false; } };
     var draft = null;
@@ -718,15 +762,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var days = weather.days.slice(0, 5);
 
     // Trip day-range (user request): resolve once so the day-card loop and
-    // the note share one truth.
-    var tripWin = _readTripWindow(days);
+    // the note share one truth. A mount that did not declare a trip context
+    // gets the neutral window, and every trip-derived decoration below reads
+    // from that one decision — the day cards' tint/chips, the hour chips'
+    // in-trip state and the trip-window hazard classification. The date
+    // resolver is never even called, so a dashboard card cannot pick the
+    // trip up by accident.
+    var tripAware = _resolveTripSurface(slotEl);
+    var tripWin = tripAware ? _readTripWindow(days) : FC_NO_TRIP;
 
     // Location + updated-at (user request): the forecast is for the trip's
-    // CANONICAL selection when one exists, else the home location — the same
-    // place the Conditions card and the other widgets forecast.
+    // CANONICAL selection on a trip surface, else the home location — the
+    // same place the Conditions card and the other widgets forecast.
     var locName = '--';
     try {
-      var _sel = _tripForecastLoc();
+      var _sel = tripAware ? _tripForecastLoc() : null;
       if (_sel && _sel.label) {
         locName = _sel.label;
       } else {
@@ -743,7 +793,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     } catch (_) {}
 
     try {
-      var isOverdue = typeof window !== 'undefined' && window.atActiveTripOverdue && window.atActiveTripOverdue();
+      var isOverdue = tripAware && typeof window !== 'undefined' && window.atActiveTripOverdue && window.atActiveTripOverdue();
       if (isOverdue) {
         var staleNote = slotEl.querySelector('[data-bind="fc-stale-note"]');
         var staleText = staleNote && slotEl.querySelector('[data-bind="fc-stale-text"]');
@@ -757,8 +807,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     try {
       var locSelect = slotEl.querySelector('#fc-loc-select');
       if (locSelect) {
+        // The option list is the trip's places, so a mount that did not
+        // declare a trip context reads NO draft and keeps the one plain
+        // option — the same shape a user with no trip has always seen.
         var draft = null;
-        if (typeof window !== 'undefined' && window.localStorage) {
+        if (tripAware && typeof window !== 'undefined' && window.localStorage) {
           var raw = window.localStorage.getItem('td_shell_designer_draft');
           if (raw) { try { draft = JSON.parse(raw); } catch (_) {} }
         }
@@ -797,6 +850,18 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           }
         }
         locSelect.innerHTML = optsHtml;
+        // Nothing to choose = not a chooser. A tripless card must not offer a
+        // ▾ that opens a one-item list, and the label has to say what the
+        // control is: a place on a plain mount, a place-or-stop on a trip one.
+        // The count comes from the markup that was just built, so it holds in
+        // a real DOM and in the test harness alike.
+        var optionCount = (optsHtml.match(/<option/g) || []).length;
+        var nothingToChoose = optionCount <= 1;
+        locSelect.setAttribute('aria-label', _t(tripAware ? 'widget.forecast.loc.ariaTrip' : 'widget.forecast.loc.aria',
+          tripAware ? 'Select location or waypoint' : 'Forecast location'));
+        locSelect.disabled = nothingToChoose;
+        var arrowEl = slotEl.querySelector('.fc-loc-arrow');
+        if (arrowEl && arrowEl.style) arrowEl.style.visibility = nothingToChoose ? 'hidden' : '';
       }
     } catch (_) {}
 
@@ -1755,13 +1820,17 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
       var locSelect = slotEl.querySelector('#fc-loc-select');
       if (locSelect) {
+        // Read once per wiring pass: a disabled (single-place) control never
+        // fires, so the trip-draft write below is only reachable on a surface
+        // that actually owns a trip selection.
+        var tripAware = _resolveTripSurface(slotEl);
         locSelect.addEventListener('change', function (ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
           var key = locSelect.value;
           // Canonical keys (origin / destination / destination-N) write
           // through to the trip draft and re-fetch; the legacy display-only
           // values (base / wp_N / dest) just relabel.
-          if (/^(origin|destination|destination-\d+)$/.test(key || '')) {
+          if (tripAware && /^(origin|destination|destination-\d+)$/.test(key || '')) {
             _writeSelection(key);
             try {
               if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
@@ -1781,7 +1850,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             mountForecastWidget(slotEl);
             return;
           }
-          var opt = locSelect.options[locSelect.selectedIndex];
+          // Only reachable on a trip surface now, where the list really is a
+          // list; the guard keeps a partial DOM (or a single-place control
+          // some host renders) from throwing on the relabel path.
+          var optList = locSelect.options;
+          var opt = optList ? optList[locSelect.selectedIndex] : null;
           if (opt && opt.text) {
             var nameEl = slotEl.querySelector('[data-bind="fc-meta-loc"]');
             if (nameEl) nameEl.textContent = opt.text.replace(/^[📍🚩🏕️🏁]\s*/, '');
@@ -1830,15 +1903,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     props = props || {};
     if (!slotEl) return;
 
+    // Which surface is this? `activeTripSummary` in props, remembered on the
+    // slot so the widget's own remounts (location change / ↻ / the location
+    // select) keep the answer. This is decided BEFORE any trip read below.
+    var tripAware = _resolveTripSurface(slotEl, props);
+
     _wireLocationChange(slotEl);
 
     var homeLocation = props.homeLocation || getHomeLocation();
-    // Canonical forecast location (unification): when a trip draft exists the
+    // Canonical forecast location (unification), ON A TRIP SURFACE ONLY: the
     // widget forecasts the SAME place the Conditions card / Trip Score /
     // Insights use — the trip's envForecastLoc selection — instead of always
     // the home base. An explicit props.homeLocation still wins (caller
-    // override); no trip → home base (unchanged no-trip behavior).
-    if (!props.homeLocation) {
+    // override); a mount with no trip context forecasts where the user is
+    // (user report: the dashboard card must not follow the active trip).
+    if (!props.homeLocation && tripAware) {
       var _selLoc = _locFromSelection(_tripForecastLoc());
       if (_selLoc && _hasValidLocation(_selLoc)) homeLocation = _selLoc;
     }
@@ -2048,6 +2127,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
       slotEl.__fcLiveKey = null;
       slotEl.__fcHomeKey = null;
+      // Drop the surface flag with the markup: a slot re-used by another
+      // surface must not inherit the last mount's trip context.
+      try { delete slotEl.__fcTripAware; } catch (_) { slotEl.__fcTripAware = false; }
       slotEl.innerHTML = '';
     }
   }
@@ -2100,4 +2182,4 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
+export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, _resolveTripSurface, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };

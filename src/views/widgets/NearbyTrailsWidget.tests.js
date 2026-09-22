@@ -246,8 +246,26 @@ const tester = new SimpleTester();
     // No dummy data (user request): without route waypoints the widget
     // renders an honest empty state — never the old sample sources.
     t.assert(!slot.innerHTML.includes('Emerald Creek Spring'), 'No fabricated water sources without route data');
-    t.assert(slot.innerHTML.includes('No water waypoints on this route yet'),
+    t.assert(slot.innerHTML.includes('No water points'),
       'Honest empty state when no water waypoints exist');
+
+    // ── ONE empty state per card (user report: "we repeat that we don't have
+    // waypoints many times"). The old card said it four times at once: the
+    // header chip, the hero sub, the list's own line, and (in mini) the
+    // capsule. The body states it once, with the action, in the place the
+    // data would have been.
+    const emptyHits = (slot.innerHTML.match(/No water points/gi) || []).length;
+    t.assert(emptyHits === 1,
+      'the empty state is stated exactly once in the body (got ' + emptyHits + ')');
+    t.assert(!/NO SOURCES TAGGED/i.test(slot.innerHTML),
+      'the header carries no empty badge (the body states it)');
+    // Class names appear in the widget's own <style> block too, so the absence
+    // checks look for the ELEMENT, not the selector text.
+    t.assert(slot.innerHTML.indexOf('class="wr-hero-carry"') === -1,
+      'no hero block with no source to state (its label/value/badge all claim a source)');
+    t.assert(slot.innerHTML.indexOf('class="wr-poi-list"') === -1,
+      'no empty list box under a hero line saying the same thing');
+    t.assert(slot.innerHTML.includes('role="status"'), 'the empty statement is announced (role=status)');
   });
 
   await tester.group('4. PR-TF.4 resource category tabs', (t) => {
@@ -350,7 +368,7 @@ const tester = new SimpleTester();
     const slot2 = createMockElement('div');
     sb2.mountNearbyTrailsWidget(slot2);
     t.assert(!slot2.innerHTML.includes('Emerald Creek Spring')
-      && slot2.innerHTML.includes('No water waypoints'),
+      && slot2.innerHTML.includes('No water points'),
       'No route/poi → honest empty state, no dummy sources');
   });
 
@@ -589,7 +607,7 @@ const tester = new SimpleTester();
     sandbox.mountNearbyTrailsWidget(slotB);
     t.assert(slotB.innerHTML.includes('0.0 L') && !slotB.innerHTML.includes('1.0 L'),
       'the intake log starts at 0.0 L for the new trip');
-    t.assert(slotB.innerHTML.includes('No water-supply waypoints on this route yet'),
+    t.assert(slotB.innerHTML.includes('No water points'),
       'the new trip gets its own (honest) empty state');
 
     // The ✕ on the new trip's empty log must not delete the OTHER trip's day.
