@@ -4162,57 +4162,77 @@ function atWeatherWarningTitles() {
   }
 }
 
-// Packed/unpacked counts for the gear stepper chip label (user request).
-// Prefers the CANONICAL package accounting (atGearPackedRatio: the trip list
-// ∪ owned closet ∪ ghost-packed rows, which is what the Gear Pack widget and
-// the Gear Weight card count), so "N packed · M left" can never disagree with
-// the surfaces the user is looking at — and a checklist left over from a
-// PREVIOUS trip (stale keys) can never inflate "packed" past the real total.
-// Falls back to the raw `td_gear_checklist` key counts (then the plan-time
-// `lastApiResult.packedItems` snapshot) when no list is resolvable, which is
-// the context-less/early-boot case.
-function atGearPackCounts() {
-  var packed = 0;
-  var unpacked = 0;
-  try {
-    var union = atGearPackedRatio();
-    if (union && union.total > 0) {
-      var unionPacked = Math.min(Number(union.packed) || 0, Number(union.total) || 0);
-      return { packed: unionPacked, unpacked: Number(union.total) - unionPacked };
-    }
-  } catch (_) {}
+// Checklist progress (packed / IN THE CHECKLIST) — the SAME rule the gear
+// widgets state, and the reason this is not the closet: a trip's checklist
+// holds its OWN items — every `td_gear_checklist` entry (presence = in the
+// checklist, `=== true` = packed; every tick and every "Add to gear
+// checklist"/"Added to Pack" writes one), the plan's list, and the
+// ghost-packed rows carried without a closet record. GearPackCore owns this
+// (`gearPackChecklistProgress`, which the Gear Weight card's `Confirm gear
+// packed (x/y)` button renders); this module is include-pipeline (no ESM
+// imports), so the rule is mirrored here for the hero hint and the stepper's
+// "N packed · M left" chips, which must agree with that card. Counting the
+// closet made an added-1-of-12 trip read "1/67" (user report: "it should
+// show … the total of items added to the gear checklist").
+function atGearChecklistProgress() {
+  var entries = {};
+  var total = 0, packed = 0;
+  var add = function (name, isPacked) {
+    var key = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!key) return;
+    var e = entries[key];
+    if (!e) { e = entries[key] = { packed: false }; total++; }
+    if (isPacked && !e.packed) { e.packed = true; packed++; }
+  };
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
     if (raw !== null && raw !== undefined) {
       var cl = JSON.parse(raw) || {};
       if (Array.isArray(cl)) {
-        packed = cl.filter(function (v) { return !!v; }).length;
-        unpacked = cl.length - packed;
+        for (var ai = 0; ai < cl.length; ai++) add(cl[ai], true);
       } else {
-        for (var k in cl) { if (cl[k]) packed++; else unpacked++; }
+        for (var k in cl) {
+          if (Object.prototype.hasOwnProperty.call(cl, k)) add(k, cl[k] === true);
+        }
       }
-      return { packed: packed, unpacked: unpacked };
     }
   } catch (_) {}
   try {
-    if (window.lastApiResult && window.lastApiResult.packedItems) {
-      var pi = window.lastApiResult.packedItems;
-      if (Array.isArray(pi)) {
-        packed = pi.filter(function (v) { return !!v; }).length;
-        unpacked = pi.length - packed;
-      } else if (pi && typeof pi === 'object') {
-        for (var k2 in pi) { if (pi[k2]) packed++; else unpacked++; }
-      }
-      return { packed: packed, unpacked: unpacked };
+    var plan = window.lastApiResult && Array.isArray(window.lastApiResult.totalList)
+      ? window.lastApiResult.totalList : [];
+    for (var pi = 0; pi < plan.length; pi++) {
+      var it = plan[pi] || {};
+      add(it.name || it.item || it._name, it.packed === true);
     }
   } catch (_) {}
-  return { packed: 0, unpacked: 0 };
+  try {
+    var gRaw = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
+    if (gRaw) {
+      var gMap = JSON.parse(gRaw) || {};
+      for (var gk in gMap) {
+        if (Object.prototype.hasOwnProperty.call(gMap, gk) && gMap[gk]) add(gk, true);
+      }
+    }
+  } catch (_) {}
+  return { packed: packed, total: total };
 }
 
-// Packed/total count for the confirm-gear CTA label — mirrors the Gear
-// Weight card's gw-confirm-btn dialed count exactly (totalList ∪ owned
-// closet ∪ ghost-packed, deduped by normalized name) so the footer CTA
-// says the same thing as the widget's confirm button (user request).
+// Packed/unpacked counts for the gear stepper chip label + the pre-deploy gear
+// caution copy (user request). Both read the checklist progress above, so
+// "N packed · M left" and "N of M packed — review and confirm the pack" state
+// the same pair as the Gear Weight card the user is looking at.
+function atGearPackCounts() {
+  var p = atGearChecklistProgress();
+  var packedN = Math.min(p.packed, p.total);
+  return { packed: packedN, unpacked: p.total - packedN };
+}
+
+// Does a real gear CONTEXT exist (a plan/closet list is resolvable)? This is
+// the pre-deploy gear caution's own question (atGearPackPending) — not a
+// progress count: it answers "is there a pack to confirm at all", which is why
+// it still measures the trip list ∪ owned closet rather than the checklist
+// progress above (an empty checklist on a trip with a full closet is exactly
+// the state the caution exists to nudge).
 function atGearPackedRatio() {
   try {
     var normName = function (n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
@@ -4313,9 +4333,10 @@ function atGearPackCautionText() {
   try {
     if (!atGearPackPending()) return null;
     var counts = atGearPackCounts();
-    var ratio = atGearPackedRatio();
     var packed = counts.packed;
-    var total = ratio.total || counts.packed || 0;
+    // The checklist's own size — the pair the Gear Weight card states, so the
+    // hero hint cannot read "1 of 67" beside a card reading "1 of 12".
+    var total = packed + counts.unpacked;
     var text = packed === 0
       ? 'No gear packed yet'
       : (packed < total ? packed + ' of ' + total + ' packed' : 'All ' + total + ' packed');
@@ -7990,7 +8011,9 @@ function atWireDeployBtn(canvas) {
       // User request: with 0 items packed, ask for explicit confirmation
       // before proceeding — the CTA is amber/warned, so a tap must confirm
       // the user really wants to confirm the gear step with an empty pack.
-      var gearRatio = atGearPackedRatio();
+      // "Nothing packed" is the CHECKLIST's question (the same pair the Gear
+      // Weight card's confirm button shows), not the closet's.
+      var gearPacked = atGearPackCounts().packed;
       var proceed = function () {
         if (typeof window.globalFinishPacking === 'function') {
           try { window.globalFinishPacking(); } catch (_) {}
@@ -8000,7 +8023,7 @@ function atWireDeployBtn(canvas) {
         if (btn && btn.style) btn.style.display = '';
         atHydrateDeployBtn(canvas);
       };
-      if (gearRatio.packed === 0 && atShowConfirmDialog({
+      if (gearPacked === 0 && atShowConfirmDialog({
         title: 'Proceed with 0 items?',
         message: 'No gear items are packed yet. Confirm the gear step with an empty pack?',
         confirmLabel: 'Proceed with 0 items',
@@ -9878,7 +9901,6 @@ function atJournalStatusText() {
 }
 
 function atGearToolStatus() {
-  var ratio = atGearPackedRatio();
   var counts = atGearPackCounts();
   var required = 0;
   var packedRequired = 0;
@@ -9903,11 +9925,12 @@ function atGearToolStatus() {
   // prompt the user to start packing, not to report an empty count. The
   // required-item detail stays in the aria-label (and the amber tool-warn
   // tint carries the missing state), so the compact chip keeps the nudge.
+  var checklistTotal = counts.packed + counts.unpacked;
   var text = counts.packed === 0
     ? 'Review gear first'
-    : counts.packed + '/' + (ratio.total || counts.packed) + ' packed';
+    : counts.packed + '/' + (checklistTotal || counts.packed) + ' packed';
   if (missing > 0 && counts.packed > 0) text += ' · ' + missing + ' required';
-  return { text: text, missing: missing, packed: counts.packed, total: ratio.total || counts.packed };
+  return { text: text, missing: missing, packed: counts.packed, total: checklistTotal || counts.packed };
 }
 
 function atHeroToolPanelOpen(id) {

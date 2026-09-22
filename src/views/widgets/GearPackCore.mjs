@@ -126,6 +126,63 @@
     } catch (_) {}
   }
 
+  // The plan's own gear list (MissionPlanner / the server's last-mission
+  // cache). NOT the closet: see gearPackChecklistProgress below.
+  function _planGearItems() {
+    try {
+      if (typeof window !== 'undefined' && window.lastApiResult &&
+          Array.isArray(window.lastApiResult.totalList)) {
+        return window.lastApiResult.totalList;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  // ── Checklist progress: packed / IN THE CHECKLIST ──────────────────────
+  //
+  // "How many items are in the gear checklist, and how many of those are
+  // packed" — the ONE answer the checklist-progress surfaces state (the Gear
+  // Weight card's progress row + its `Confirm gear packed (x/y)` button).
+  //
+  // It is deliberately NOT the closet. The checklist tracks the trip's own
+  // items:
+  //   • every `td_gear_checklist` entry — a row the user ticked writes TRUE
+  //     when packed and FALSE when unpicked, and every "Add to gear
+  //     checklist" / "Added to Pack" writes one, so PRESENCE is "in the
+  //     checklist" and `=== true` is "packed";
+  //   • the plan's list (`lastApiResult.totalList`), so a generated pack reads
+  //     its real size before the first tick;
+  //   • the ghost-packed recommendations carried without a closet record.
+  // Counting the whole closet instead made a 12-item trip read "1/67" — a
+  // number no action on the card can move (user report: "it should show … the
+  // total of items added to the gear checklist").
+  function gearPackChecklistProgress(opts) {
+    opts = opts || {};
+    var map = opts.checklist || _getPackedState() || {};
+    var plan = opts.planItems || _planGearItems();
+    var ghosts = opts.ghosts || _getGhostPacked() || {};
+    var entries = {};
+    var total = 0, packed = 0;
+    var add = function (name, isPacked) {
+      var key = _normGearName(name);
+      if (!key) return;
+      var e = entries[key];
+      if (!e) { e = entries[key] = { packed: false }; total++; }
+      if (isPacked && !e.packed) { e.packed = true; packed++; }
+    };
+    for (var k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k)) add(k, map[k] === true);
+    }
+    for (var i = 0; i < plan.length; i++) {
+      var it = plan[i] || {};
+      add(it.name || it.item || it._name, it.packed === true);
+    }
+    for (var g in ghosts) {
+      if (Object.prototype.hasOwnProperty.call(ghosts, g) && ghosts[g]) add(g, true);
+    }
+    return { packed: packed, total: total, pct: total > 0 ? Math.round((packed / total) * 100) : 0 };
+  }
+
   // "Is the plan's hydration & nutrition in the pack?" — ONE verdict for every
   // surface that asks. The planner's Gear Pack sync bar and the compact Active
   // Trip hydration card both state this, and both are making a claim about the
@@ -2269,4 +2326,4 @@ try {
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
