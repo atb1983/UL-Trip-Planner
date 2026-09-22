@@ -2969,7 +2969,7 @@ function mountActiveTripFull(slotEl, props) {
               (_tripDoneKm != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + _fmtKm(_tripDoneKm) + ' done</div>' : '') +
             '</div>' +
 
-            // Next waypoint card
+            // Next waypoint card + integrated check-in
             (_currentWpIdx >= 0 && _currentWpIdx < _totalWps ? (function () {
               var _nwp = routeWps[_currentWpIdx];
               var _nwpDist = _legDistances[_currentWpIdx] != null && _legDistances[_currentWpIdx - 1] != null
@@ -2988,25 +2988,17 @@ function mountActiveTripFull(slotEl, props) {
                     '<div style="font-size:12px; font-weight:800; color:#fff;">' + _esc(_nwp.name) + '</div>' +
                   '</div>' +
                 '</div>' +
-                '<div style="display:flex; gap:12px; flex-wrap:wrap;">' +
+                '<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">' +
                   (_nwpDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> to go</div>' : '') +
-                  // (The cumulative "24.2 km total" chip is GONE — user
-                  // request: a "total" beside the route's own total on the
-                  // Briefing card read as a second, conflicting distance. The
-                  // leg length above and the trip-status "km done" carry the
-                  // progress this card is for.)
                   (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> elev</div>' : '') +
                   (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtElev(_nwp.elev) + '</span> elev</div>' : '') +
                 '</div>' +
+                '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
+                  'style="width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
+                  '✅ Check In: ' + _esc(routeWps[_currentWpIdx].name) +
+                '</button>' +
               '</div>';
             })() : '') +
-
-            // Check-in button
-            (_currentWpIdx >= 0 && _currentWpIdx < _totalWps ?
-              '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
-                'style="width:100%; margin-top:8px; padding:10px; border-radius:8px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
-                '✅ Check In: ' + _esc(routeWps[_currentWpIdx].name) +
-              '</button>' : '') +
 
             // Stop timeline (stops, not "waypoints" — the panel's own
             // vocabulary; see routeStopsLabel above)
