@@ -45,7 +45,6 @@ const READ = () => {
       text: String(pill.querySelector('.td-pill-text').textContent).trim(),
       opacity: cs(pill).opacity,
       cursor: cs(pill).cursor,
-      chevronDisplay: disp(pill.querySelector('.td-pill-chevron')),
       pencilDisplay: disp(pill.querySelector('.td-pill-edit')),
       clearDisplay: disp(pill.querySelector('.td-pill-clear')),
       tabindex: pill.getAttribute('tabindex'),

@@ -11408,8 +11408,8 @@ async function runTests() {
       '...and after the .filled pencil rule');
     t.assert(/\.td-location-pill\.is-gated \{\s*opacity: 0\.45;\s*cursor: not-allowed;/.test(htmlSrc),
       'gated pill is dimmed and refuses the pointer cursor');
-    t.assert(/\.td-location-pill\.is-gated \.td-pill-chevron,\s*\.td-location-pill\.is-gated \.td-pill-edit,\s*\.td-location-pill\.is-gated \.td-pill-clear \{\s*display: none;/.test(htmlSrc),
-      'the picker chevron + pencil + clear are gone on a gated pill');
+    t.assert(/\.td-location-pill\.is-gated \.td-pill-edit,\s*\.td-location-pill\.is-gated \.td-pill-clear \{\s*display: none;/.test(htmlSrc),
+      'the pencil + clear are gone on a gated pill');
 
     // (c) i18n: the prerequisite sentence is a DICT value, not a literal.
     //     tdResolveBadgeText reads window.i18nDict (the view dict), so a key
@@ -12204,22 +12204,6 @@ async function runTests() {
       'stop-pill remove button neutralizes the legacy margin leak (vertically centered)');
     t.assert(/\'designer\.where\.origin\.edit\'\s*:\s*\{ en: 'Edit start point', es: 'Editar punto de inicio' \}/.test(htmlSrc),
       'i18n key for the pencil aria-label exists (EN/ES)');
-    // Chevron affordance on the origin + end pills (user request): tells
-    // the user the pill is clickable and opens the picker. Decorative span
-    // (aria-hidden, no i18n), sits flush after the pencil — the pencil
-    // owns the right-edge push, so the chevron must not auto-margin too.
-    t.assert(/id="td-pill-origin"[\s\S]*?id="td-pill-origin-edit"[^>]*>✏️<\/button>[\s\S]*?<span class="td-pill-chevron" aria-hidden="true">▸<\/span>/.test(mjsSrc),
-      'origin pill template ends with the chevron span (aria-hidden)');
-    t.assert(/id="td-pill-dest"[\s\S]*?id="td-pill-dest-edit"[^>]*>✏️<\/button>[\s\S]*?id="td-pill-dest-clear"[^>]*>✕<\/button>[\s\S]*?<span class="td-pill-chevron" aria-hidden="true">▸<\/span>/.test(mjsSrc),
-      'destination pill template ends with clear ✕ then the chevron span (aria-hidden)');
-    t.assert(/\.td-location-pill \.td-pill-chevron \{[^}]*?margin-left: 0;[^}]*?font-size: 12px/.test(htmlSrc),
-      'pill chevron overrides the auto-margin (pencil owns the right-edge push)');
-    t.assert(/\.td-location-pill:not\(\.filled\) \.td-pill-chevron \{\s*margin-left: auto;/.test(htmlSrc),
-      'unfilled pill chevron pins to the right edge (route-trigger convention)');
-    t.assert(/\.td-location-pill:hover \.td-pill-chevron \{\s*opacity: 1;/.test(htmlSrc),
-      'pill chevron brightens on hover');
-    t.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.td-location-pill \.td-pill-chevron \{\s*transition: none;/.test(htmlSrc),
-      'pill chevron transition killed under reduced motion');
 
     // Runtime: fresh (no origin) → pill unfilled + pencil not in filled
     // mode; set origin → pill filled; pencil click opens the origin picker

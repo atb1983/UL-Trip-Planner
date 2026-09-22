@@ -113,14 +113,6 @@ globalThis.tdRefreshRouteBarMode = function tdRefreshRouteBarMode(canvasEl, stat
   if (bar.classList && typeof bar.classList.toggle === 'function') {
     bar.classList.toggle('td-route-bar--manual', quiet);
   }
-  // Chevron direction belongs to the mode: a full call-to-action opens a
-  // drawer (▸), the quiet link points onward (→). Decorative + aria-hidden, so
-  // it is text for the eye only.
-  var chev = bar.querySelector('#td-route-open .td-pill-chevron');
-  if (chev) {
-    var want = quiet ? '→' : '▸';
-    if (chev.textContent !== want) chev.textContent = want;
-  }
 };
 
 // The WHERE section's Calculate button. Delegates the routing itself to the
