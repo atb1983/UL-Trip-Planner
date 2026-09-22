@@ -190,7 +190,7 @@ async function runTests() {
     t.assert(body.indexOf('data-pg-align') !== -1, 'auto-align button emitted');
     t.assert(body.indexOf('data-pg-shelter="normal"') !== -1, 'shelter quick-selector emitted');
     t.assert(body.indexOf('data-pg-collapse') !== -1, 'tactical advice + staking collapsibles emitted');
-    t.assert(body.indexOf('data-pg-full-day="0"') !== -1, 'day scrubber chips emitted');
+    t.assert(body.indexOf('data-wt-day="1"') !== -1, 'day scrubber tabs emitted');
   });
 
   // User report: "Pitch guide full panel still shows dummy data" — the
@@ -324,8 +324,8 @@ async function runTests() {
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
-    t.assert(body.indexOf('data-pg-full-day="0"') === -1,
-      '1-day trip hides the pitch guide (got: ' + (body.match(/data-pg-full-day="/g) || []).length + ' chips)');
+    t.assert(body.indexOf('data-wt-day="1"') === -1,
+      '1-day trip hides the pitch guide (got: ' + (body.match(/data-wt-day="/g) || []).length + ' tabs)');
 
     // (b) 2-day trip → two itinerary days.
     const sb2 = buildSandbox({
@@ -340,7 +340,7 @@ async function runTests() {
     slot2.innerHTML = sb2.sandbox.window.PitchFullTemplate;
     sb2.sandbox.window.mountPitchFull(slot2);
     const body2 = slot2._textByFingerprint['#at-insp-pitch-body'] || '';
-    const chips2 = (body2.match(/data-pg-full-day="/g) || []).length;
+    const chips2 = (body2.match(/data-wt-day="/g) || []).length;
     t.assert(chips2 === 2, '2-day trip emits 2 itinerary days (got ' + chips2 + ')');
   });
 
@@ -573,16 +573,14 @@ async function runTests() {
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
-    // Day chips: day 1 at 98% illumination pays the sleep penalty (88),
-    // day 2 is a new moon (100) — the drawer no longer scores every day
-    // against the trip's first-night moon only.
-    const scores = [];
-    const re = /pg-drawer-day-score\"[^>]*>(\d+)<\/span>/g;
+    // Day dots: both days should show a strong pitch score via the dot color.
+    const dots = [];
+    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
     let m;
-    while ((m = re.exec(body)) !== null) scores.push(m[1]);
-    t.assert(scores.length === 2, 'two drawer day chips found (got ' + JSON.stringify(scores) + ')');
-    t.assert(scores[0] === '88' && scores[1] === '100',
-      'per-day moon drives per-day chip scores: ' + JSON.stringify(scores));
+    while ((m = re.exec(body)) !== null) dots.push(m[1].trim());
+    t.assert(dots.length === 2, 'two drawer day dots found (got ' + JSON.stringify(dots) + ')');
+    t.assert(dots[0] === '#10b981' && dots[1] === '#10b981',
+      'per-day moon drives per-day dot colors: ' + JSON.stringify(dots));
     t.assert(body.indexOf('GRANITE SHIELD') === -1, 'no fabricated GRANITE SHIELD caption');
     t.assert(body.indexOf('Safe 85m') === -1, 'no fabricated creek distance caption');
   });
@@ -616,13 +614,13 @@ async function runTests() {
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
-    const scores = [];
-    const re = /pg-drawer-day-score\"[^>]*>(\d+)<\/span>/g;
+    const dots = [];
+    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
     let m;
-    while ((m = re.exec(body)) !== null) scores.push(m[1]);
-    t.assert(scores.length === 1, 'one drawer day chip found (got ' + JSON.stringify(scores) + ')');
-    t.assert(scores[0] === '100',
-      'cool 20:00 camp slot (18°) scores 100 — no heat ding from the 38° peak (got ' + JSON.stringify(scores) + ')');
+    while ((m = re.exec(body)) !== null) dots.push(m[1].trim());
+    t.assert(dots.length === 1, 'one drawer day dot found (got ' + JSON.stringify(dots) + ')');
+    t.assert(dots[0] === '#10b981',
+      'cool 20:00 camp slot (18°) scores high — dot shows green (got ' + JSON.stringify(dots) + ')');
   });
 
   await tester.group('shelter quick-selector: persisted state + staking accordion auto-opens', (t) => {

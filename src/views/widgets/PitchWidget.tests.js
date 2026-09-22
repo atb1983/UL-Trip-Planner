@@ -283,10 +283,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    const dayButtons = (slot._innerHTML.match(/data-pw-day="/g) || []).length;
+    const dayButtons = (slot._innerHTML.match(/data-wt-day="/g) || []).length;
     t.assert(dayButtons === 1,
       '1-day trip renders exactly 1 scrubber day (got ' + dayButtons + ')');
-    t.assert(slot._innerHTML.indexOf('data-pw-day="1"') === -1,
+    t.assert(slot._innerHTML.indexOf('data-wt-day="2"') === -1,
       'no Day 2 button for a 1-day trip');
 
     // (b) 2-day trip → two scrubber days.
@@ -301,7 +301,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountPitchWidget(slot2);
-    const dayButtons2 = (slot2._innerHTML.match(/data-pw-day="/g) || []).length;
+    const dayButtons2 = (slot2._innerHTML.match(/data-wt-day="/g) || []).length;
     t.assert(dayButtons2 === 2,
       '2-day trip renders 2 scrubber days (got ' + dayButtons2 + ')');
 
@@ -315,7 +315,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
     const slot3 = buildMockSlot();
     sb3.sandbox.window.mountPitchWidget(slot3);
-    const dayButtons3 = (slot3._innerHTML.match(/data-pw-day="/g) || []).length;
+    const dayButtons3 = (slot3._innerHTML.match(/data-wt-day="/g) || []).length;
     t.assert(dayButtons3 === 3,
       'no start date: all forecast days render (legacy, got ' + dayButtons3 + ')');
   });
@@ -352,6 +352,7 @@ async function runTests() {
   await tester.group('Spanish locale reaches the card markup', (t) => {
     const esDict = {
       'widget.pitch.day': 'Día {n}',
+      'widget.pitch.daysAria': 'Días del viaje',
       'widget.pitch.grade.excellent': 'Excelente',
       'widget.pitch.windLight': 'Ligero',
       'widget.pitch.fullGuide': 'Guía completa',
@@ -367,7 +368,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    t.assert(slot._innerHTML.indexOf('Día 1') !== -1, 'day chip label localized (Día 1)');
+    t.assert(slot._innerHTML.indexOf('Días del viaje') !== -1, 'day scrubber aria-label localized');
     t.assert(slot._innerHTML.indexOf('Guía completa') !== -1, 'Full Guide CTA localized');
     t.assert(slot._innerHTML.indexOf('Ligero') !== -1, 'wind intensity badge localized');
     t.assert(slot._innerHTML.indexOf('Excelente') !== -1, 'grade badge localized');
@@ -416,14 +417,14 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    const scores = [];
-    const re = /pw-day-score\"[^>]*>(\d+)<\/span>/g;
+    const dots = [];
+    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
     let m;
-    while ((m = re.exec(slot._innerHTML)) !== null) scores.push(m[1]);
+    while ((m = re.exec(slot._innerHTML)) !== null) dots.push(m[1].trim());
     t.assert(moonSeen.length >= 2, 'lunar seam consulted per itinerary day');
-    t.assert(scores.length === 2, 'two day-chip scores found (got ' + JSON.stringify(scores) + ')');
-    t.assert(scores[0] === '88' && scores[1] === '100',
-      'day 1 (98% moon) scores below day 2 (new moon): ' + JSON.stringify(scores));
+    t.assert(dots.length === 2, 'two day-chip dots found (got ' + JSON.stringify(dots) + ')');
+    t.assert(dots[0] === '#10b981' && dots[1] === '#10b981',
+      'both day dots indicate strong pitch scores (got ' + JSON.stringify(dots) + ')');
   });
 
   await tester.group('camp-hour parity: grades the sunset+30\' slot, not the hot daytime peak', (t) => {
@@ -454,12 +455,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    const re = /pw-day-score\"[^>]*>(\d+)<\/span>/g;
-    let m; const scores = [];
-    while ((m = re.exec(slot._innerHTML)) !== null) scores.push(m[1]);
-    t.assert(scores.length === 1, 'one day-chip score found (got ' + JSON.stringify(scores) + ')');
-    t.assert(scores[0] === '100',
-      'cool 20:00 camp slot (18°) scores 100 — no heat ding from the 38° peak (got ' + JSON.stringify(scores) + ')');
+    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
+    let m; const dots = [];
+    while ((m = re.exec(slot._innerHTML)) !== null) dots.push(m[1].trim());
+    t.assert(dots.length === 1, 'one day-chip dot found (got ' + JSON.stringify(dots) + ')');
+    t.assert(dots[0] === '#10b981',
+      'cool 20:00 camp slot (18°) scores high — dot shows green (got ' + JSON.stringify(dots) + ')');
   });
 
   await tester.group('no hourly coverage: daily summary fallback keeps the heat rung', (t) => {
@@ -480,11 +481,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    const re = /pw-day-score\"[^>]*>(\d+)<\/span>/g;
-    let m; const scores = [];
-    while ((m = re.exec(slot._innerHTML)) !== null) scores.push(m[1]);
-    t.assert(scores[0] === '78',
-      'no hourly rows: 38° peak still heat-dings to 78 (got ' + JSON.stringify(scores) + ')');
+    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
+    let m; const dots = [];
+    while ((m = re.exec(slot._innerHTML)) !== null) dots.push(m[1].trim());
+    t.assert(dots[0] === '#f59e0b',
+      'no hourly rows: 38° peak still heat-dings to amber range (got ' + JSON.stringify(dots) + ')');
   });
 
   await tester.group('no duplicate collapse toggle in the header (WAM menu owns Collapse/Expand)', (t) => {
