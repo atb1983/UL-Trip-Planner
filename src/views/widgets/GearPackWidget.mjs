@@ -27,7 +27,7 @@
  * core/render sources so the same names resolve (MapWidget pattern).
  */
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
@@ -2511,13 +2511,28 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // HydrationScenario service (same calc as the planner). The AMOUNTS are
     // plan-calculated and re-derived on td:hydration-changed, but their packed
     // state is the USER's choice like every other row — nothing auto-packs.
+    //
+    // The planner's pack-sync mode decides whether they are part of this list
+    // at all (user request: "if htfp-pack-sync is manual, do not add
+    // automatically the nutrition or hydration to the gear pack"):
+    //   AUTO   — the plan owns the rows; they render here as before.
+    //   MANUAL — the user owns the list, so a derived row renders only once it
+    //            is IN the checklist — which is exactly what the planner's
+    //            "Add to gear checklist" writes (the same `_recommendedNames`
+    //            keys the planner derives). Presence, not packed: the planner
+    //            writes added rows as unpacked, so `!== undefined` is the one
+    //            test that separates "added" from "not added yet".
     _derivedHydrationNames = {};
     try {
       // Rows are user-facing copy, so the SAME flat-key resolver every other
-      // pack string uses is passed in (they used to render English-only).
+      // pack string uses is passed in (they used to render English-only) — and
+      // the same one the planner writes its checklist keys with.
       var _hydRows = deriveHydrationRows(_gpHydResult(), _tGp);
+      var _hydManualPack = _readHydrationPackMode() === 'MANUAL';
+      var _hydChecklist = _getPackedState() || {};
       for (var hri = 0; hri < _hydRows.length; hri++) {
         var hr = _hydRows[hri];
+        if (_hydManualPack && _hydChecklist[hr.name] === undefined) continue;
         hr._name = hr.name;
         // Bucket ALL derived rows under the Cook group's 'Food' canonical sub
         // so they share ONE section (same indentation as Food Rations — user:
@@ -4540,6 +4555,33 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // .gp-action-btn / .gp-qa-btn).
       '.gp-wx-mode-btn { font-size:10.5px; font-weight:800; padding:2px 9px; border-radius:99px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.06); color:var(--text-primary,#f8fafc); cursor:pointer; font-family:inherit; width:auto; margin:0; flex:0 0 auto; white-space:nowrap; } ' +
       '.gp-wx-mode-btn:hover { background:rgba(255,255,255,0.12); border-color:rgba(6,182,212,0.45); } ' +
+      // Manual advisory's four trail-weather triggers. The wrapper's grid used
+      // to be an INLINE style in the generator and the chips had no rules at
+      // all (reported: "wx-rule-chip … missing css"), so the readings + badges
+      // rendered as bare stacked text.
+      //
+      // Everything is scoped under .gp-wx-manual-triggers: this stylesheet is
+      // injected into document.head ONCE and shared with every surface, and
+      // `.card-badge` is also rendered by the Weather Timeline widget (which
+      // injects its own base + cyan/green/purple variants). One owning
+      // ancestor keeps this surface's amber/freeze/critical states from
+      // restyling anyone else's badges, and keeps the chips working whether or
+      // not that widget ever mounted.
+      '.gp-wx-ctx--manual { display:flex; flex-direction:column; gap:8px; width:100%; align-items:stretch; } ' +
+      '.gp-wx-manual-triggers { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:6px; width:100%; } ' +
+      '.gp-wx-manual-triggers .wx-rule-chip { display:flex; flex-direction:column; gap:4px; min-width:0; padding:7px 9px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); } ' +
+      '.gp-wx-manual-triggers .wx-rule-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; font-size:10.5px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
+      // The reading is the only part that may give way (a place-specific value
+      // can be long); the state badge keeps its width.
+      '.gp-wx-manual-triggers .wx-rule-top > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gp-wx-manual-triggers .wx-rule-action { font-size:10px; line-height:1.4; color:var(--text-secondary,#94a3b8); overflow-wrap:anywhere; } ' +
+      // Chip badges — the base plus the four states this advisory uses: green
+      // NOMINAL/CALM/DRY, cyan MILD, amber FREEZE/HEAT/GUSTY, critical RAIN.
+      '.gp-wx-manual-triggers .card-badge { flex:0 0 auto; font-size:8px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; padding:2px 7px; border-radius:99px; white-space:nowrap; border:1px solid transparent; } ' +
+      '.gp-wx-manual-triggers .card-badge.green { color:var(--success,#10b981); background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.35); } ' +
+      '.gp-wx-manual-triggers .card-badge.cyan { color:var(--accent,#06b6d4); background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.3); } ' +
+      '.gp-wx-manual-triggers .card-badge.amber { color:var(--warning,#f59e0b); background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.35); } ' +
+      '.gp-wx-manual-triggers .card-badge.critical { color:var(--critical,#ef4444); background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.4); } ' +
       '.gp-summary-actions { display:flex; align-items:center; gap:8px; } ' +
       '.gp-summary-edit-btn { font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; border:none; font-family:inherit; width:auto; margin:0; white-space:nowrap; } ' +
       '.gp-summary-edit-btn:hover { background:rgba(255,255,255,0.15); } ' +

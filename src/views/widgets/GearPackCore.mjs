@@ -96,6 +96,36 @@
     return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   }
 
+  // ── Hydration planner ↔ Gear Pack sync mode ─────────────────────────
+  // The hydration planner's "Gear Pack sync" chip (.htfp-pack-sync) decides
+  // whether the plan's derived rows are part of the pack list:
+  //   AUTO   (default) — the plan owns them: Water Carry / Food Rations /
+  //                      Electrolyte Tabs are checklist entries kept in sync
+  //                      with the plan's amounts.
+  //   MANUAL           — the USER owns the list: the rows enter it only when
+  //                      they tap "Add to gear checklist", so nothing may
+  //                      inject them automatically.
+  // The KEY is owned here, beside the pack state it gates, because BOTH sides
+  // read it: the planner writes it from its chip, the Gear Pack asks it when
+  // deciding whether to render a derived row. A private copy of the literal in
+  // either widget is how the two surfaces would come to disagree about the
+  // same list.
+  var HYDRATION_PACK_MODE_KEY = 'htfp_pack_mode';
+
+  function _readHydrationPackMode() {
+    try {
+      var m = window.localStorage && window.localStorage.getItem(HYDRATION_PACK_MODE_KEY);
+      if (m === 'MANUAL' || m === 'AUTO') return m;
+    } catch (_) {}
+    return 'AUTO';
+  }
+
+  function _writeHydrationPackMode(mode) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(HYDRATION_PACK_MODE_KEY, mode === 'MANUAL' ? 'MANUAL' : 'AUTO');
+    } catch (_) {}
+  }
+
   // Best-effort persistence fallback when globalFinishPacking isn't wired
   // yet (isolated context / early boot) — mirrors ActiveTripView's
   // atSaveConfirmState. Manual merge (ES5-style module, no Object.assign).
@@ -2055,18 +2085,21 @@
     var wxIcon = '🌤️';
     var ruleDetail = '';
     var desc = '';
+    // The context's readings already carry their unit (nightTemp/dayTemp are
+    // '18°C'/'26°C', precip is '0%', wind is '7 km/h'), so the sentence prints
+    // the value as-is — appending the unit again printed '26°C°C'.
     if (tempLow != null && tempLow < 0) {
       wxIcon = '🌡️';
       ruleDetail = 'overnight warmth & rain protection';
-      desc = 'Min temp <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong>°C triggers sub-zero rules: ';
+      desc = 'Min temp <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong> triggers sub-zero rules: ';
     } else if (tempHigh != null && tempHigh > 25) {
       wxIcon = '☀️';
       ruleDetail = 'sun protection';
-      desc = 'Max temp <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong>°C triggers heat rules: ';
+      desc = 'Max temp <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong> triggers heat rules: ';
     } else if (ctx.rain != null && ctx.rain > 30) {
       wxIcon = '🌧️';
       ruleDetail = 'rain protection';
-      desc = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong>% triggers shell rules: ';
+      desc = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong> triggers shell rules: ';
     } else {
       wxIcon = '🌤️';
       desc = 'Conditions nominal · ';
@@ -2080,28 +2113,37 @@
       var windVal = ctx.wind != null ? ctx.wind : '0';
       var rainVal = ctx.precip != null ? ctx.precip : (ctx.rain != null ? ctx.rain : '0');
 
-      return '<div class="gp-wx-ctx gp-wx-ctx--manual" style="display:flex; flex-direction:column; gap:8px; width:100%;">' +
+      // The four triggers print each reading AS-IS: `nightVal`/`dayVal` are
+      // the ctx values ('18°C'), `windVal` is '7 km/h' and `rainVal` '0%' —
+      // the chips used to append a unit of their own, which is where the
+      // reported '34°C°C' / '7 km/h km/h' / '0%%' came from. A reading the
+      // payload does not state is '--' and stays bare.
+      //
+      // No inline styles: the grid, the chip box and the badge sizing are
+      // class rules in the widget's injected stylesheet
+      // (.gp-wx-manual-triggers …), so this markup is pure structure.
+      return '<div class="gp-wx-ctx gp-wx-ctx--manual">' +
         '<div class="gp-wx-txt"><strong>Packing Advisory</strong> &middot; Trail weather triggers:' +
           '<div class="gp-wx-manual-cta">Prefer see recommendations or focus on ultralight? ' +
             '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="recommended">&#10024; Recommended</button>' +
             '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="ultralight">&#129693; Ultralight</button>' +
           '</div>' +
         '</div>' +
-        '<div class="gp-wx-manual-triggers" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:6px; width:100%;">' +
+        '<div class="gp-wx-manual-triggers">' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span>❄️ Dawn Low (' + nightVal + '°C)</span><span class="card-badge ' + (Number(nightVal) <= 0 ? 'amber' : 'green') + '" style="font-size:8px;">' + (Number(nightVal) <= 0 ? 'FREEZE' : 'NOMINAL') + '</span></div>' +
+            '<div class="wx-rule-top"><span>❄️ Dawn Low (' + nightVal + ')</span><span class="card-badge ' + (Number(nightVal) <= 0 ? 'amber' : 'green') + '">' + (Number(nightVal) <= 0 ? 'FREEZE' : 'NOMINAL') + '</span></div>' +
             '<div class="wx-rule-action"><span>' + (Number(nightVal) <= 0 ? '⚠️ Sub-zero night dip · Insulation advised' : 'Mild overnight temperature') + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span>☀️ Day Peak (' + dayVal + '°C)</span><span class="card-badge ' + (Number(dayVal) >= 25 ? 'amber' : 'cyan') + '" style="font-size:8px;">' + (Number(dayVal) >= 25 ? 'HEAT' : 'MILD') + '</span></div>' +
+            '<div class="wx-rule-top"><span>☀️ Day Peak (' + dayVal + ')</span><span class="card-badge ' + (Number(dayVal) >= 25 ? 'amber' : 'cyan') + '">' + (Number(dayVal) >= 25 ? 'HEAT' : 'MILD') + '</span></div>' +
             '<div class="wx-rule-action"><span>' + (Number(dayVal) >= 22 ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature') + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span>💨 Gusts (' + windVal + ' km/h)</span><span class="card-badge ' + (Number(windVal) >= 35 ? 'amber' : 'green') + '" style="font-size:8px;">' + (Number(windVal) >= 35 ? 'GUSTY' : 'CALM') + '</span></div>' +
+            '<div class="wx-rule-top"><span>💨 Gusts (' + windVal + ')</span><span class="card-badge ' + (Number(windVal) >= 35 ? 'amber' : 'green') + '">' + (Number(windVal) >= 35 ? 'GUSTY' : 'CALM') + '</span></div>' +
             '<div class="wx-rule-action"><span>' + (Number(windVal) >= 35 ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span>🌧️ Precip (' + rainVal + '%)</span><span class="card-badge ' + (Number(rainVal) >= 30 ? 'critical' : 'green') + '" style="font-size:8px;">' + (Number(rainVal) >= 30 ? 'RAIN' : 'DRY') + '</span></div>' +
+            '<div class="wx-rule-top"><span>🌧️ Precip (' + rainVal + ')</span><span class="card-badge ' + (Number(rainVal) >= 30 ? 'critical' : 'green') + '">' + (Number(rainVal) >= 30 ? 'RAIN' : 'DRY') + '</span></div>' +
             '<div class="wx-rule-action"><span>' + (Number(rainVal) >= 30 ? 'Waterproof rain jacket mandatory' : '72h clear radar · Rain shell optional') + '</span></div>' +
           '</div>' +
         '</div>' +
@@ -2181,4 +2223,4 @@ try {
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
