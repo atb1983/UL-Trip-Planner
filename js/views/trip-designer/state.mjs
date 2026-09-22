@@ -202,26 +202,11 @@ globalThis.WHERE_TEMPLATE = `
            the details (start → end point · stops · km). -->
       <div class="td-route-bar" id="td-route-bar">
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">
-          <!-- svgRoute, not svgMap: this control opens the saved ROUTES, and a
-               map sheet beside a route name reads as "show me a map" (user
-               report: "we show an icon of a map but what it means?"). -->
-          <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
-          <!-- Two labels, one visible, and BOTH name the same action: the full
-               call-to-action while the chain is still empty, and a quiet link
-               once the user has committed a starting point
-               (tdRefreshRouteBarMode sets .td-route-bar--manual) so the library
-               entry point stops competing with the manual form the user is
-               filling in. The quiet label says "instead" rather than naming
-               the OTHER choice — "or build one manually" described what the
-               button does not do, so it read as a second, different action
-               (user report: "we say that or load route"). Both carry
-               data-i18n, so a language switch translates the hidden one too;
-               the aria-label states the action once and never flips with the
-               visual demotion. -->
           <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Load a saved route</span>
-          <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">Load a saved route instead</span>
           <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">Fills in the start, stops and end point</span>
         </button>
+        <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
+        <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">Load a saved route instead</span>
         <div class="td-route-applied" id="td-route-applied" hidden>
           <!-- Tapping the chip re-opens the saved-routes drawer so the user
                can SWAP routes; the ✕ sibling clears the route. The info row

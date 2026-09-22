@@ -6,6 +6,3 @@
         <span class="td-hero-start-count" id="td-hero-start-count">21h</span>
         <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display:none;" title="Set start to now">Fix</button>
       </div>
-
-- justify right <span class="td-off-verdict" id="td-off-verdict" data-bind="td-off-verdict" data-level="ready">Ready offline</span>
-- move this class="td-route-ico" and <span class="td-route-lbl td-route-lbl--quiet">Load a saved route instead</span> to the right of id="td-route-bar" (justify right)

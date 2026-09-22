@@ -14921,9 +14921,11 @@ async function runTests() {
     // inside the markup do not count against a fixed window).
     const triggerStart = mjsSrc.indexOf('id="td-route-open"');
     const triggerMarkup = mjsSrc.slice(triggerStart, mjsSrc.indexOf('</button>', triggerStart));
-    t.assert(/data-i18n-aria-label="designer\.where\.loadRouteAria"/.test(triggerMarkup.slice(0, 200))
-      && /class="td-route-ico" aria-hidden="true">\$\{\(window\.UL_ICONS \|\| \{\}\)\.svgRoute/.test(triggerMarkup),
-      'the trigger states its action once and wears the ROUTE glyph (never the map sheet)');
+    t.assert(/data-i18n-aria-label="designer\.where\.loadRouteAria"/.test(triggerMarkup.slice(0, 200)),
+      'the trigger states its action once');
+    t.assert(/class="td-route-ico" aria-hidden="true">\$\{\(window\.UL_ICONS \|\| \{\}\)\.svgRoute/.test(mjsSrc)
+      && mjsSrc.indexOf('class="td-route-ico"') > mjsSrc.indexOf('</button>', triggerStart),
+      'the route icon sits OUTSIDE the trigger, right-aligned in the bar');
     t.assert(/data-i18n="designer\.where\.loadRoute">Load a saved route</.test(mjsSrc)
       && /data-i18n="designer\.where\.loadRouteQuiet">Load a saved route instead</.test(mjsSrc)
       && !/data-i18n="designer\.where\.loadRouteQuiet">or build one manually</.test(mjsSrc),
