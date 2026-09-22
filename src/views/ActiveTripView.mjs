@@ -4175,6 +4175,19 @@ function atWeatherWarningTitles() {
 // closet made an added-1-of-12 trip read "1/67" (user report: "it should
 // show … the total of items added to the gear checklist").
 function atGearChecklistProgress() {
+  // Prefer the OWNER: GearPackCore.gearPackChecklistProgress, published as
+  // window.gearPackChecklistProgress by GearPackWidget.mjs (its module-scope
+  // bridge block). This module is include-pipeline — no ESM imports — so the
+  // bridge is how it reads the ONE rule instead of trusting the mirror below;
+  // the mirror stays as the pre-boot / test fallback and must keep matching it.
+  try {
+    if (typeof window !== 'undefined' && typeof window.gearPackChecklistProgress === 'function') {
+      var seam = window.gearPackChecklistProgress();
+      if (seam && typeof seam.total === 'number') {
+        return { packed: Math.max(0, Number(seam.packed) || 0), total: Math.max(0, Number(seam.total) || 0) };
+      }
+    }
+  } catch (_) { /* fall through to the mirror */ }
   var entries = {};
   var total = 0, packed = 0;
   var add = function (name, isPacked) {

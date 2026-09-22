@@ -15307,6 +15307,20 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
   const s4 = runDeployRow(w, { intensity: 'low', checklist: { Pack: true, 'Sleep bag': false, Shell: false } });
   tester.assert(s4.wxLabel === 'REVIEW GEAR & CONTINUE (1/3)',
     'partial pack → CTA shows the live ratio (1/3) (got "' + s4.wxLabel + '")');
+
+  // The OWNER wins when it is present: the include-pipeline mirror above is
+  // only the pre-boot fallback, so a bridged pair (GearPackWidget publishes
+  // GearPackCore.gearPackChecklistProgress as window.gearPackChecklistProgress)
+  // is what every count states. A pair the closet/checklist cannot produce
+  // proves the CTA read the bridge.
+  try {
+    w.gearPackChecklistProgress = function () { return { packed: 5, total: 9, pct: 56 }; };
+    const s5 = runDeployRow(w, { intensity: 'low', checklist: { Pack: false } });
+    tester.assert(s5.wxLabel === 'REVIEW GEAR & CONTINUE (5/9)',
+      'CTA reads the checklist-progress BRIDGE when the owner is loaded (got "' + s5.wxLabel + '")');
+  } finally {
+    try { delete w.gearPackChecklistProgress; } catch (_) { w.gearPackChecklistProgress = undefined; }
+  }
 });
 
 tester.group('Group 43-B — gear-pack soft caution: gear row in the review dialog + confirm-or-ignore start dialog', function () {

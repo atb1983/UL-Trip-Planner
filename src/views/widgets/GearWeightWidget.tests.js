@@ -342,9 +342,11 @@ async function runTests() {
       'card still renders');
 
     // Contrast: closet items present but NOTHING packed → still warns.
-    // Contrast: a closet whose items are NOT in the checklist is an empty
-    // checklist — the progress states 0 of 0 (a closet is not a checklist),
-    // and the amber warning still fires.
+    // Contrast: a closet whose items are NOT in the checklist is an EMPTY
+    // checklist — a closet is not a checklist — and the empty state never
+    // states a vacant "0 of 0 Packed (0%)" (user request: "make the empty
+    // state read properly instead of 0/0"): the row says what is missing, the
+    // confirm CTA drops its pair, and the amber warning still fires.
     const sbEmpty = buildSandbox({
       storage: {
         'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1200, weightType: 'carry' }]),
@@ -353,8 +355,15 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
     const slot2 = buildMockSlot();
     sbEmpty.sandbox.window.mountGearWeightWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('0 of 0 Packed (0%)') !== -1 && slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
-      'nothing in the checklist (even with a closet) → 0 of 0 + the amber tip (badge removed in dedup audit)');
+    t.assert(slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
+      'nothing in the checklist (even with a closet) keeps the amber tip');
+    t.assert(slot2._innerHTML.indexOf('0 of 0 Packed (0%)') === -1,
+      'the empty checklist never renders a vacant 0 of 0 Packed (0%) row');
+    t.assert(slot2._innerHTML.indexOf('No items in your checklist yet') !== -1,
+      'the empty checklist names what is missing in the progress row');
+    t.assert(slot2._innerHTML.indexOf('gw-confirm-lbl">Confirm gear packed<') !== -1
+      && slot2._innerHTML.indexOf('(0/0)') === -1,
+      'the confirm CTA states the action without a vacant pair');
 
     // The CHECKLIST decides the denominator (user report: a 3-item closet made
     // a 1-item checklist read "1/67"): one added item reads 1 of 1, and the

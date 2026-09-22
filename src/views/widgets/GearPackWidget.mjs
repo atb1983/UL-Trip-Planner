@@ -27,7 +27,7 @@
  * core/render sources so the same names resolve (MapWidget pattern).
  */
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
@@ -373,8 +373,19 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // currently displayed pack (the old quick-add seeded totalList with it);
   // passing it preserves the filtered trip view instead of falling back to
   // the WHOLE closet when totalList is missing.
-  function _addItemToPack(slotEl, props, name, cat, wt, seedItems, sub) {
+  //
+  // `opts.unpacked` = ADD TO THE CHECKLIST without packing (user request: the
+  // quick-add bar's ＋ Add was packing the item automatically — it no longer
+  // does). Adding a candidate to the list is not the act of putting
+  // it in the bag, so it joins as an UNPACKED row (presence in the checklist,
+  // no tick) the user then ticks. A row that is ALREADY in the checklist keeps
+  // its own state — re-adding something the user has ticked must not silently
+  // unpack it — and the explicit pack paths (the recommendation's Pack CTA)
+  // keep passing no opts, because there the act IS packing.
+  function _addItemToPack(slotEl, props, name, cat, wt, seedItems, sub, opts) {
     if (!name) return;
+    opts = opts || {};
+    var asUnpacked = opts.unpacked === true;
     // Close the drawer BEFORE re-mounting: mount wipes slotEl.innerHTML,
     // destroying the overlay + the focused trigger element, which would turn
     // the post-mount close/focus-restore into no-ops on detached nodes.
@@ -389,7 +400,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         var dix = window.lastApiResult.totalList[di];
         if (dix && (dix.name || dix.item || '') === name) {
           found = true;
-          if (dix.packed !== true) {
+          // An add is never a pack/unpack instruction: leave the existing
+          // row exactly as the user left it.
+          if (!asUnpacked && dix.packed !== true) {
             dix.packed = true;
             dix.weight = Number(wt) || dix.weight;
             if (sub) dix.subcategory = sub;
@@ -400,18 +413,27 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (!found) {
         _insertAtCategorySub(window.lastApiResult.totalList, {
           name: name, item: name, category: cat || 'Essentials', subcategory: sub || '',
-          weight: Number(wt) || 0, packed: true
+          weight: Number(wt) || 0, packed: !asUnpacked
         }, cat, sub);
       }
     } catch (_) {}
     try {
       var curPackState = _getPackedState();
-      curPackState[name] = true;
+      // Presence is what puts a row in the checklist; `false` is added-but-not-
+      // packed, which is exactly the 0-tick state the quick add now lands in.
+      if (asUnpacked) {
+        if (curPackState[name] === undefined) curPackState[name] = false;
+      } else {
+        curPackState[name] = true;
+      }
       _writeChecklist(curPackState);
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
-    if (window.globalShowToast) window.globalShowToast('\u2713 Added to Pack', name + ' (' + _fmtWt(Number(wt) || 0) + ')');
+    if (window.globalShowToast) {
+      window.globalShowToast(asUnpacked ? '\u2713 Added to checklist' : '\u2713 Added to Pack',
+        name + ' (' + _fmtWt(Number(wt) || 0) + (asUnpacked ? ') \u2014 tick it when it goes in the bag' : ')'));
+    }
   }
 
   // Speed path: pack a NOT-IN-CLOSET recommendation directly. The item is
@@ -1369,7 +1391,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     try {
       bar.innerHTML = '<span class="gp-mss-left">' +
         '<span class="gp-mss-bpw">&#127754; ' + bpw + ' BPW</span>' +
-        '<span class="gp-mss-packed">' + packedCount + '/' + totalItems + ' Packed</span>' +
+        '<span class="gp-mss-packed">' + (totalItems > 0
+          ? packedCount + '/' + totalItems + ' Packed'
+          : 'No items in your checklist yet') + '</span>' +
         '</span>' +
         '<button type="button" class="gp-mss-btn" data-gp-mss-top>Up &#8593;</button>';
       var btn = bar.querySelector('[data-gp-mss-top]');
@@ -1549,6 +1573,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     }
     totalG = baseG + wornG + consG;
 
+    // The completion PAIR is the checklist's, not the pack list's — the card's
+    // badge, its mini preview and its v2 status pill all read the ONE seam the
+    // Gear Weight card's `Confirm gear packed (x/y)` button reads, so no two
+    // surfaces can state a different "N of M" for the same pack. The list still
+    // owns the ROWS and their weights; it never defines the fraction.
+    var progress = gearPackChecklistProgress();
+
     var catChips = [];
     for (var cat in categorized) {
       if (!categorized.hasOwnProperty(cat)) continue;
@@ -1569,7 +1600,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     if (_gpSummaryV2(slotEl)) {
       var v2m = buildGearPackSummaryV2Model({
         allItems: allItems, packed: packed, wornState: wornState,
-        missingItems: missingItems || [], draft: draft,
+        missingItems: missingItems || [], draft: draft, progress: progress,
         isDayTrip: !_isOvernightTrip(draft), t: _tGp
       });
       metaTxt = v2m.badgeTxt;
@@ -1577,7 +1608,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       bodyHtml = '<div class="gp2">' + _buildGearPackSummaryV2Html(v2m) + '</div>';
       cardCls += ' gp-summary-card--v2';
     } else {
-      metaTxt = totalCount > 0 && packedCount >= totalCount ? '&#10003; Packed' : packedCount + '/' + totalCount + ' packed';
+      // An empty checklist states NOTHING rather than a vacant "0/0 packed" —
+      // the same rule the Weight card's empty progress row follows.
+      metaTxt = progress.total > 0
+        ? (progress.packed >= progress.total ? '&#10003; Packed' : progress.packed + '/' + progress.total + ' packed')
+        : _tGp('widget.gearpack.badgeEmpty', 'No items yet');
       metaCls = '';
       bodyHtml =
       '<div class="gp-summary-metrics">' +
@@ -1592,7 +1627,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '</div>';
     }
     var html = '<div class="' + cardCls + '">' +
-      _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, totalG) +
+      _gpSummaryFrame(metaTxt, metaCls, progress.total, progress.packed, totalG, _tGp) +
       bodyHtml +
     '</div>';
 
@@ -1810,9 +1845,27 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-em-close{margin:0;width:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
       '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
       '.gp-em-close:focus-visible,.gp-em-update:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-      '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:hidden;} ' +
-      '.gp-em-main{min-height:0;overflow:auto;border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
-      '.gp-em-side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;} ' +
+      // ONE scroll for the whole view (user request): the BODY owns it and the
+      // two columns are plain flow inside it. They used to scroll
+      // independently (main `overflow:auto` + side `overflow:auto`), so the
+      // checklist and the breakdown drifted apart under the pointer and the
+      // modal showed two scrollbars for one surface. The head and the footer
+      // stay put — they are the flex siblings of this scroller, not its
+      // content.
+      // `align-content:start` is load-bearing: without it the single grid ROW
+      // stretches to the viewport (the body has a definite height), so each
+      // column stayed one screen tall and its content painted past its own
+      // card — the border/background scrolled away while the rows kept going
+      // (measured in .freebuff/gp-em-single-scroll.cjs). Content-sizing the row
+      // lets both columns grow with the checklist, and the body scrolls them.
+      '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;align-content:start;} ' +
+      // No `min-height:0` on the columns any more: it was there to let them
+      // shrink inside the body so their OWN overflow could scroll, and with
+      // that gone it only pins the grid row to the viewport — the columns then
+      // resolve to "min-height auto" and the row grows with the checklist, so
+      // each card's border/background wraps ALL of its rows.
+      '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
+      '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
       '.gp-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
       '.gp-em-foot{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
 
@@ -1840,7 +1893,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} ' +
       '.gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} ' +
       '.gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
-      '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;overflow:auto;}.gp-em-side{overflow:visible;}.gp-em-head-note{display:none;}.gp-em-head{flex-wrap:wrap;}} ';
+      // Narrow: one column, still ONE scroller (the body's, from the base
+      // rule above) — the columns never gain their own.
+      '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;}.gp-em-head-note{display:none;}.gp-em-head{flex-wrap:wrap;}} ';
     try { document.head.appendChild(style); } catch (_) {}
   }
 
@@ -2617,6 +2672,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (packed[filtered[pi]._name] === true) packedCount++;
     }
     var pct = totalItems > 0 ? Math.round((packedCount / totalItems) * 100) : 0;
+    // The interactive card's own completion statements (mini preview, mobile
+    // bar, confirm CTA) state the CHECKLIST pair — the same seam the Gear
+    // Weight card and the v2 status card read, so every "N of M packed" in the
+    // app is one number. `totalItems`/`packedCount` above stay the pack LIST
+    // (the rows, the filter counts and the per-category badges).
+    var progress = gearPackChecklistProgress();
 
     // V3 parity: mobile sticky summary needs a carry-weight (packed, non-worn)
     // figure mirroring GearWeightWidget's BPW line.
@@ -2721,11 +2782,15 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
     if (showConfirm && preDeploy && !confirmState.packedComplete && totalItems > 0) {
-      var gearEmpty = packedCount === 0;
+      var gearEmpty = progress.packed === 0;
       body += '<div class="gp-confirm-wrap' + (gearEmpty ? ' warn-empty' : '') + '">' +
         '<button type="button" class="gp-confirm-btn" data-gp-confirm="1"' +
           (gearEmpty ? ' title="No gear items packed yet — mark items in the checklist, then confirm."' : ' title="Confirm gear packing"') + '>' +
-          (gearEmpty ? '&#9888;&#65039;' : '&#10003;') + ' Confirm Gear Packed (' + packedCount + '/' + totalItems + ')' +
+          // The pair is stated only when there IS a checklist to state it for
+          // — an empty one reads "Confirm Gear Packed" instead of a vacant
+          // "(0/0)".
+          (gearEmpty ? '&#9888;&#65039;' : '&#10003;') + ' Confirm Gear Packed' +
+          (progress.total > 0 ? ' (' + progress.packed + '/' + progress.total + ')' : '') +
         '</button>' +
         '<div class="gp-confirm-hint">' + (gearEmpty ? 'Nothing packed yet — mark items above, then confirm.' : 'Locks in your checklist and unlocks &#128640; Start Trip.') + '</div>' +
       '</div>';
@@ -2755,14 +2820,16 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
         '<div class="gp-mini-row">' +
           '<span class="mp-ico" aria-hidden="true">' + (wxCtx && wxCtx.icon ? wxCtx.icon : '&#127754;') + '</span>' +
-          '<span class="gp-mini-pct">' + (totalItems > 0 ? Math.round((packedCount / totalItems) * 100) : 0) + '%</span>' +
+          '<span class="gp-mini-pct">' + (progress.total > 0 ? progress.pct + '%' : '\u2014') + '</span>' +
           '<div class="gp-mini-info">' +
-            '<span class="gp-mini-label">' + packedCount + '/' + totalItems + ' packed</span>' +
+            '<span class="gp-mini-label">' + (progress.total > 0
+              ? progress.packed + '/' + progress.total + ' packed'
+              : _tGp('widget.gearpack.badgeEmpty', 'No items yet')) + '</span>' +
             '<span class="gp-mini-wt">' + _fmtWt(carryWt) + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="gp-mini-bar" aria-hidden="true">' +
-          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, Math.round((totalItems > 0 ? packedCount / totalItems : 0) * 100)) + '%"></div>' +
+          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, progress.pct) + '%"></div>' +
         '</div>' +
       '</div>' +
       body +
@@ -2823,7 +2890,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         slotEl.removeAttribute('data-gp-slot-span2');
       }
     } catch (_) {}
-    _updateMobileBar(packedCount, totalItems, carryWt, slotEl);
+    _updateMobileBar(progress.packed, progress.total, carryWt, slotEl);
 
     // PR-TF.10: end-of-day camp setup checklist — additive card appended
     // below the pack card. Self-contained (js/camp-checklist.mjs): owns its
@@ -3150,7 +3217,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         return;
       }
 
-      // Quick add item click (shared add-to-pack helper)
+      // Quick add item click (shared add-to-checklist helper). ＋ Add lands the
+      // candidate UNPACKED (user request) — the user ticks it when it is
+      // actually in the bag.
       var qaAddBtn = e.target.closest('[data-gp-qa-add]');
       if (qaAddBtn) {
         _addItemToPack(slotEl, props,
@@ -3158,7 +3227,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           qaAddBtn.getAttribute('data-gp-qa-cat') || 'Essentials',
           Number(qaAddBtn.getAttribute('data-gp-qa-wt') || 100),
           allItems,
-          qaAddBtn.getAttribute('data-gp-qa-sub') || '');
+          qaAddBtn.getAttribute('data-gp-qa-sub') || '',
+          { unpacked: true });
         return;
       }
 
@@ -4983,6 +5053,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // Closet-drift alert surface (Active Trip mount calls both).
     window.gearPackCheckClosetDrift = gearPackCheckClosetDrift;
     window.gearPackSurfaceDriftToasts = gearPackSurfaceDriftToasts;
+    // Checklist-progress seam for consumers that CANNOT import it: the left
+    // rail's pack status and ActiveTripView's hero/stepper counts are inlined
+    // into the shell module block (no ESM imports allowed there — see
+    // src/shell/README.md "Known Gotcha"), so the bridge is how they read the
+    // ONE rule instead of mirroring it. GearPackCore owns the function; this
+    // is the sanctioned exposure of it (AGENTS.md §8 window bridges).
+    window.gearPackChecklistProgress = gearPackChecklistProgress;
     // Locked-step surface (Active Trip): open the same full-screen Edit
     // Pack modal the summary card's ✏️ Edit Pack button opens. `slotEl`
     // defaults to the AT gearpack slot; `props` default to the AT mount

@@ -79,7 +79,13 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   678_000, // raised 677K → 678K (2026-09, twenty-third pass): the Active Trip
+      charcountMax:   679_000, // raised 678K → 679K (2026-09, twenty-fourth pass): the empty-checklist
+    // vocabulary shared by the Gear Pack card's badge/mini label and the Gear Weight card's progress
+    // row + confirm CTA (widget.gearpack.badgeEmpty, widget.gearpack.v2.badgeEmpty/itemsEmpty/
+    // itemsEmptyHint, widget.gearWeight.emptyChecklist/confirmBare) — EN+ES, measured 678,352 at the
+    // raise. Same reasoning as every prior raise: the bound exists to catch a runaway insertion or an
+    // accidental dict reset, not to cap localization.
+      // raised 677K → 678K (2026-09, twenty-third pass): the Active Trip
     // hydration card's Gear Pack sync line (widget.hydration.packLineAdded/Packed/Partial/Missing —
     // EN+ES), measured 677,189 at the raise. Same reasoning as every prior raise: the bound exists to
     // catch a runaway insertion or an accidental dict reset, not to cap localization.
