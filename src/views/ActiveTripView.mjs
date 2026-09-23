@@ -7001,8 +7001,8 @@ function atHydrateDeployBtn(canvas) {
     var gearHintActive = !!(gearPending && wxSatisfied && !redPending);
     var _hHigh = warnCounts.high || 0;
     var _hMed = warnCounts.med || 0;
-    var _hSevereT = _atT('at.hint.severe', _hHigh + ' severe advisories \u2014 review required before starting.');
-    var _hCautionT = _atT('at.hint.caution', _hMed + ' caution advisories \u2014 you can start now, or review them first.');
+    var _hSevereT = _atT('at.hint.severe', '{n} severe advisories \u2014 review required before starting.', { n: _hHigh });
+    var _hCautionT = _atT('at.hint.caution', '{n} caution advisories \u2014 you can start now, or review them first.', { n: _hMed });
     var hintText = state === 'complete' ? _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.')
       : (state === 'active' ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
       : (redPending ? _atT('at.hint.redPending', 'Serious hazards require review before you can continue.')

@@ -6398,6 +6398,22 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   tester.assert(h.ico === '👉', 'med advisory keeps the neutral icon (🚩 reserved for high hazards)');
   tester.assert(h.warnBtn._hidden === false, 'warnings → Review Warnings button visible');
 
+  // Same path with the REAL dict entry loaded (the shipped shell always has
+  // window.i18nDict): the value carries `{n}`, so the call must pass vars or
+  // the footer literally prints "{n} caution advisories…".
+  sandbox.window.i18nDict = {
+    'at.hint.caution': { en: '{n} caution advisories — you can start now, or review them first.',
+      es: '{n} avisos de precaución — puedes iniciar ahora o revisarlos primero.' },
+    'at.hint.severe': { en: '{n} severe advisories — review required before starting.',
+      es: '{n} avisos graves — revisión requerida antes de iniciar.' },
+  };
+  h = runHint('pre-deploy', { intensity: 'mod' });
+  tester.assert(h.hint === '1 caution advisories — you can start now, or review them first.',
+    'dict + vars → caution count interpolated, never a bare {n} (got "' + h.hint + '")');
+  tester.assert(h.hint.indexOf('{n}') === -1,
+    'dict caution string leaves no {n} placeholder (got "' + h.hint + '")');
+  sandbox.window.i18nDict = null;
+
   // Weather confirmed, gear not (no draft warnings): clean ready hint —
   // gear is a tool, not a numbered step.
   h = runHint('pre-deploy', { confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
