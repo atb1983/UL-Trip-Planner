@@ -1,7 +1,7 @@
 /* environment.mjs — TripDesigner helpers (split from misc.mjs).
  * Functions attach to globalThis; shared state lives in ./state.mjs.
  */
-import { fetchStamp } from '../../offline-readiness.mjs';
+import { fetchStamp, readForecast } from '../../offline-readiness.mjs';
 
 globalThis.tdEnvSelectedLocKey = function tdEnvSelectedLocKey(state) {
   return (state && state.envForecastLoc) || 'origin';
@@ -231,6 +231,109 @@ globalThis.tdEnvLocHasChoice = function tdEnvLocHasChoice(state) {
   }
   if (!exists) selected = opts[0].key;
   return opts.length > 1 || selected !== 'origin';
+};;
+
+/**
+ * AppCache probe params for ONE trip location key — never selection-dependent.
+ *
+ * `tdResolveForecastLocation` follows the SELECTED key, so asking it for
+ * `origin` while Destination is pressed returns the destination (same trap
+ * offline.mjs `_locParams` has). A per-chip badge must measure EACH place
+ * against its own coords, so the origin chain here is home → coords only.
+ *
+ * Returns `{ lat, lon, name }` (the shape the weather RPCs are keyed under —
+ * AppCache sorts keys, but the `name` field is part of the key), or null when
+ * the place has no coordinates to key on.
+ */
+globalThis.tdEnvLocCacheParams = function tdEnvLocCacheParams(state, key) {
+  if (!state) return null;
+  key = key || 'origin';
+  if (key === 'origin') {
+    var home = (typeof tdResolveHomeMatch === 'function') ? tdResolveHomeMatch(state) : null;
+    if (home && isFinite(home.lat) && isFinite(home.lon)) {
+      return { lat: home.lat, lon: home.lon,
+        name: home.name || state.originName || String(state.origin || 'Home') };
+    }
+    var coords = (typeof tdResolveOriginCoords === 'function') ? tdResolveOriginCoords(state) : null;
+    if (coords) {
+      return { lat: coords.lat, lon: coords.lon,
+        name: state.originName || String(state.origin || '') };
+    }
+    return null;
+  }
+  if (key === 'destination') {
+    if (typeof state.destinationLat === 'number' && typeof state.destinationLon === 'number') {
+      return { lat: state.destinationLat, lon: state.destinationLon,
+        name: state.destinationName || state.destination || 'Destination' };
+    }
+    var dp = (typeof tdEnvLocPayload === 'function') ? tdEnvLocPayload(state, 'destination') : null;
+    if (dp && typeof dp === 'object' && typeof dp.lat === 'number' && isFinite(dp.lat)) return dp;
+    return null;
+  }
+  var m = /^destination-(\d+)$/.exec(key);
+  if (m) {
+    var idx = parseInt(m[1], 10) - 1;
+    var latKey = 'destination-' + (idx + 1) + 'Lat';
+    var lonKey = 'destination-' + (idx + 1) + 'Lon';
+    if (typeof state[latKey] === 'number' && typeof state[lonKey] === 'number') {
+      return { lat: state[latKey], lon: state[lonKey],
+        name: state['destination-' + (idx + 1) + 'Name']
+          || (state.destinations && state.destinations[idx])
+          || ('Destination ' + (idx + 1)) };
+    }
+    var ep = (typeof tdEnvLocPayload === 'function') ? tdEnvLocPayload(state, key) : null;
+    if (ep && typeof ep === 'object' && typeof ep.lat === 'number' && isFinite(ep.lat)) return ep;
+    return null;
+  }
+  return null;
+};;
+
+/**
+ * Is THIS trip location missing a device-cached forecast?
+ *
+ * Badge gate for the Conditions bar (user request: no cache + not stale →
+ * warn on the place that has nothing, beside the ↻ that fetches it). One
+ * rule so a chip and the status-row badge can never disagree:
+ *
+ *  - live weather only (demo / keyless installs never badge — AppCache only
+ *    holds real RPC results, so every chip would otherwise warn);
+ *  - a covering live payload for the SELECTED place counts as present even
+ *    if the store key drifted (stale payloads still count — staleness is the
+ *    header Stale badge's subject, not this one);
+ *  - otherwise the AppCache entry is the measure: `readForecast` state
+ *    `'none'` means nothing on the device; `'saved'`/`'outdated'` mean the
+ *    forecast exists (outdated is stale, not missing);
+ *  - a place with no coords to key on is only judged for the SELECTED
+ *    location, through the same freshness state the bar already paints —
+ *    an unmeasurable non-selected chip never invents a warning.
+ *
+ * A successful Refresh writes the store entry (cachedRpc → AppCache.put) and
+ * repaints the card, so the badge clears on the next paint with no extra flag.
+ */
+globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key) {
+  if (!state || !state.origin || !state.startDate) return false;
+  if (typeof tdWeatherLive !== 'function' || !tdWeatherLive()) return false;
+  if (state.forecastSource && state.forecastSource !== 'live') return false;
+  key = key || tdEnvSelectedLocKey(state);
+  var selKey = tdEnvSelectedLocKey(state);
+  var w = (typeof window !== 'undefined') ? window : null;
+  var wx = w ? w.__tdLastWeatherData : null;
+  if (key === selKey && wx && typeof wx.temp === 'number'
+      && !wx.isDemo && !wx.demo
+      && typeof tdEnvPayloadCoversSelected === 'function'
+      && tdEnvPayloadCoversSelected(state, wx)) {
+    return false;
+  }
+  var params = tdEnvLocCacheParams(state, key);
+  var hasStore = !!(w && w.AppCache && typeof w.AppCache.peek === 'function');
+  if (params && hasStore) {
+    try {
+      var r = readForecast(params);
+      return !!(r && r.state === 'none');
+    } catch (_) { return false; }
+  }
+  if (key !== selKey) return false;
+  return typeof tdEnvFreshState === 'function' && tdEnvFreshState(state, wx) === 'none';
 };;
 
 // ── Canonical forecast location (cross-surface) ────────────────────────

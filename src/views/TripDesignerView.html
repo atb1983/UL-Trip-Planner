@@ -903,6 +903,43 @@
   }
   .td-env-stale-badge[hidden] { display: none; }
 
+  /* Missing-forecast warning (user request): live mode + no device copy for
+     a place → amber badge ON that place. Chips get a small "!" dot (plus an
+     sr-only reason); the single-location status line gets a compact pill
+     beside the place text. Same amber family as the header Stale badge —
+     a warning, not an error. Cleared by the next paint after Refresh. */
+  .td-env-loc-chip--missing {
+    border-color: rgba(245, 158, 11, 0.45);
+  }
+  .td-env-loc-miss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 12px;
+    height: 12px;
+    padding: 0 3px;
+    border-radius: 99px;
+    background: rgba(245, 158, 11, 0.2);
+    color: #fbbf24;
+    font-size: 8px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .td-env-miss-badge {
+    flex: 0 0 auto;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fbbf24;
+    font-size: 8.5px;
+    font-weight: 850;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+  .td-env-miss-badge[hidden] { display: none; }
+
   /* ── v2: Day selector strip ───────────────────────────────── */
   /* Day-row wrapper (user request): the day-selector chips. The whole
      row hides for single-day trips (toggled by tdEnvRenderDayStrip).
@@ -9745,6 +9782,9 @@
     'designer.env.loc.dest': { en: 'Destination', es: 'Destino' },
     'designer.env.loc.waypoint': { en: 'Waypoint', es: 'Punto de ruta' },
     'designer.env.loc.aria': { en: 'Forecast location', es: 'Ubicación del pronóstico' },
+    'designer.env.loc.missing': { en: 'No forecast cached', es: 'Sin pronóstico guardado' },
+    'designer.env.loc.missingBadge': { en: 'No forecast', es: 'Sin pronóstico' },
+    'designer.env.loc.missingTip': { en: 'No forecast cached — tap Refresh to fetch it', es: 'Sin pronóstico guardado — pulsa Actualizar para obtenerlo' },
     'designer.env.refresh.aria': { en: 'Refresh forecast', es: 'Actualizar pronóstico' },
     'designer.env.refresh.label': { en: 'Refresh', es: 'Actualizar' },
     'designer.env.date.aria': { en: 'Select preview day', es: 'Seleccionar día de vista previa' },

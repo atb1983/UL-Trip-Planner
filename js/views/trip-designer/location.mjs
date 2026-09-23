@@ -1170,6 +1170,27 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
         // string stored twice — and it would silently WIN over a label that was
         // ever changed. A button with visible text is named by that text.
         chip.textContent = opt.label;
+        // Missing-forecast warning on the PLACE itself (user request): live
+        // mode + no device copy for this key → amber "!" on the chip, cleared
+        // by the next paint after a successful Refresh (AppCache.put). The
+        // sr-only span carries the reason to assistive tech; the "!" is
+        // decorative (aria-hidden) so the button's name stays the label.
+        if (typeof tdEnvLocForecastMissing === 'function'
+            && tdEnvLocForecastMissing(state, opt.key)) {
+          chip.classList.add('td-env-loc-chip--missing');
+          chip.setAttribute('title',
+            tdI18nText('designer.env.loc.missingTip',
+              'No forecast cached — tap Refresh to fetch it'));
+          var missSr = document.createElement('span');
+          missSr.className = 'td-sr-only';
+          missSr.textContent = ' — ' + tdI18nText('designer.env.loc.missing', 'No forecast cached');
+          chip.appendChild(missSr);
+          var missDot = document.createElement('span');
+          missDot.className = 'td-env-loc-miss';
+          missDot.setAttribute('aria-hidden', 'true');
+          missDot.textContent = '!';
+          chip.appendChild(missDot);
+        }
         chip.addEventListener('click', function () {
           var st = tdGetState();
           st.envForecastLoc = opt.key;
