@@ -29,7 +29,10 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..', '..');
-const read = (relativePath) => fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
+// Normalized to LF: the extraction regexes below are written with `\n`, so a
+// CRLF working tree made this suite abort on its FIRST assertion while the
+// contracts it pins were fine (same normalization as panel-content.tests.js).
+const read = (relativePath) => fs.readFileSync(path.join(ROOT, relativePath), 'utf8').replace(/\r\n/g, '\n');
 
 function assert(cond, label) {
   if (!cond) throw new Error('ModalsController.tests.js: ' + label);
@@ -520,6 +523,47 @@ function clickEvent(target) {
     assert(/offline: true/.test(failChunk), 'hydrated identity is marked offline: true');
     assert(/!window\.__userIdentity/.test(failChunk),
       'hydration only applies when no live identity is set (never clobbers a real check)');
+  }
+
+  // ── The dashboard background OFFLINE (user report: "if no connection to the
+  // server we do not load our normal bg") ─────────────────────────────────
+  // The per-account visual theme (tint / backdrop / render mode / custom
+  // canvas) is DEVICE-LOCAL, so nothing has to be fetched to paint it — but it
+  // was applied only by the identity-resolved pass on the SUCCESS path. An
+  // offline boot (auth check rejects → snapshot hydrates `__userIdentity`) is
+  // not that path, so the dashboard came up on the neutral default until the
+  // user opened the Theme panel. The snapshot IS the identity the theme keys are
+  // scoped to, so the failure branch applies it too — through the SAME applier,
+  // and guarded on an identity actually being present.
+  const themeIx = src.indexOf('Per-account visual theme, OFFLINE');
+  assert(themeIx !== -1, 'the offline branch applies the cached per-account theme');
+  const offlineGuardIx = src.indexOf('if (window.__userIdentity && typeof window.globalApplyAccountTheme', themeIx);
+  assert(offlineGuardIx !== -1,
+    '...only with an identity (the theme keys are per-account; no leak into the default canvas)');
+  if (offlineGuardIx !== -1) {
+    const offlineCallIx = src.indexOf('window.globalApplyAccountTheme();', offlineGuardIx);
+    assert(offlineCallIx !== -1 && offlineCallIx - offlineGuardIx < 200,
+      '...through the one applier the online path uses, never a second copy');
+    assert(/^window\.globalApplyAccountTheme\(\);/.test(src.slice(offlineCallIx, offlineCallIx + 60)),
+      '...as a bare call (no inline key logic here — the applier owns the lookup)');
+    const catchIx = src.indexOf("if (!(err && err.offline)) console.error('Failed to fetch user info:', err);");
+    assert(catchIx !== -1 && catchIx < offlineGuardIx && offlineGuardIx < src.indexOf('globalUpdateUserInfo =', catchIx),
+      '...inside the auth-check failure branch (the path an offline boot actually takes)');
+  }
+  // The applier paints the backdrop LAYER through its single owner instead of
+  // duplicating the element bookkeeping — html[data-backdrop] alone left the
+  // saved pattern selected but invisible.
+  const applyIx = src.indexOf('function globalApplyAccountTheme()');
+  assert(applyIx !== -1, 'globalApplyAccountTheme is present');
+  if (applyIx !== -1) {
+    const applyEnd = src.indexOf('globalApplyAccountTheme =', applyIx);
+    const applyBody = src.slice(applyIx, applyEnd === -1 ? applyIx + 4200 : applyEnd);
+    assert(/window\.ColorTintPanel && typeof window\.ColorTintPanel\.syncBackdropLayer === 'function'/.test(applyBody),
+      'the applier delegates the backdrop layer to its owner (ColorTintPanel)');
+    assert(/ColorTintPanel\.syncBackdropLayer\(savedBackdrop\)/.test(applyBody),
+      '...with the SAVED mode');
+    assert(!/td-svg-backdrop-container/.test(src),
+      'the layer element is never built in a second place (one owner)');
   }
   console.log('ModalsController.tests.js: offline identity snapshot contract passed');
 }

@@ -13547,19 +13547,23 @@ async function runTests() {
 
     // The ✨ Triggers cache rows reuse the SAME measurement (user request: "in
     // triggers show if offline /cached for forecast and or maps"), and they
-    // claim nothing they cannot read synchronously: the forecast row reads the
-    // store entry through the fetch's own params, the map row trusts the
-    // applied route's download marker (a trip cached as an AREA has no
-    // synchronous answer, so no row is claimed for it at all).
+    // claim nothing they cannot read: the forecast row reads the store entry
+    // through the fetch's own params, and the map row reports the coverage the
+    // Cache API actually measured (an area nobody measured reports nothing
+    // rather than "not cached").
+    //
+    // The merge kept ONE of the two implementations of those rows: the summary
+    // seam the Offline & freshness card publishes, so the pop and the card can
+    // never state two different truths about one trip.
     const triggerSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'triggers.mjs'), 'utf8');
-    t.assert(/tdOfflineCacheTriggers = function/.test(offlineSrc)
-      && /readForecast\(tdResolveForecastLocation\(state\)\)/.test(offlineSrc)
-      && /route\.mapCachedAt/.test(offlineSrc)
+    t.assert(/tdOfflineCacheSummary = function/.test(offlineSrc)
+      && /readForecast\(/.test(offlineSrc)
+      && /readMapArea\(/.test(offlineSrc)
       && /isOfflineSupportAllowed/.test(offlineSrc),
-      'the trigger rows are measured here (forecast store entry + route download marker), gated on offline support');
-    t.assert(/typeof tdOfflineCacheTriggers === 'function'/.test(triggerSrc)
-      && !/AppCache/.test(triggerSrc),
-      'triggers.mjs splices those rows through the seam — it never reads a cache key itself');
+      'the trigger rows are measured here (forecast store entry + measured tile coverage), gated on offline support');
+    t.assert(/tdOfflineCacheSummary/.test(triggerSrc)
+      && !/AppCache\s*\./.test(triggerSrc),
+      'triggers.mjs reads the card’s own summary seam — it never reads a cache key itself');
 
     // ONE coverage read: map.mjs delegates to the card instead of probing too.
     t.assert(/precomputed === undefined && typeof tdRenderOfflineReadiness === 'function'/.test(tdMapSrc)
@@ -13762,7 +13766,10 @@ async function runTests() {
       'no places: the cache notice stays hidden — nothing to size, nothing to warn about');
     const mapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
     const paintFn = mapSrc.slice(mapSrc.indexOf('function _tdPaintCacheNotice'));
-    t.assert(/var bbox = tdTripCacheBbox\(canvasEl\);\n\s*if \(!bbox\) \{ banner\.hidden = true; return; \}/
+    // `\r?\n`, not `\n`: this is a multi-line source match, and a Windows
+    // checkout holds CRLF — a bare `\n` made the assertion fail on a source it
+    // was describing correctly (the gate's own hash had the same blind spot).
+    t.assert(/var bbox = tdTripCacheBbox\(canvasEl\);\r?\n\s*if \(!bbox\) \{ banner\.hidden = true; return; \}/
       .test(paintFn.slice(0, paintFn.indexOf('var state ='))),
       'the painter bails on a null area BEFORE it can quote the too-large copy');
     const labelFn = mapSrc.slice(mapSrc.indexOf('function _tdCacheEstimateLabel'), mapSrc.indexOf('// Wire the banner'));
@@ -13770,6 +13777,43 @@ async function runTests() {
       && labelFn.indexOf("if (est.tooLarge) return") !== -1
       && !/if \(!est \|\| est\.tooLarge\)/.test(labelFn),
       'an absent estimate no longer borrows the too-large copy (the two states stay apart)');
+
+    // ── The ONE measured cache summary (offline.mjs) ───────────────────────
+    // The ✨ Triggers pop reads the trip's cache state through this seam rather
+    // than probing a second time, so the seam itself is pinned here: it reports
+    // the SAME states the card painted, a reading it takes is recorded for every
+    // other consumer, and it claims nothing while the capability is off.
+    st.origin = 'Madrid';
+    st.originLat = 40.41; st.originLon = -3.70;
+    st.destination = 'Toledo';
+    st.destinationLat = 39.86; st.destinationLon = -4.02;
+    st.destinations = [];
+    coverage = 'cached';
+    entry = { ts: Date.now(), ttl: 21600, data: { temp: 18 } };
+    sandbox.tdRefreshCacheReadiness(sb.canvas);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    const sum = sandbox.tdOfflineCacheSummary(st, sb.canvas);
+    t.assert(sum.support === true && sum.bbox === true
+      && sum.map === mapChip.getAttribute('data-state'),
+      'the summary reports the SAME map state the card painted (got ' + JSON.stringify(sum)
+        + ' vs ' + mapChip.getAttribute('data-state') + ')');
+    t.assert(sum.forecast === fcChip.getAttribute('data-state'),
+      'and the same forecast state (got ' + sum.forecast + ' vs ' + fcChip.getAttribute('data-state') + ')');
+    t.assert(sum.forecast === 'saved' && sum.map === 'ready',
+      'both rows read the measured states (got ' + JSON.stringify(sum) + ')');
+    coverage = 'missing';
+    t.assert((await sandbox.tdProbeOfflineMapArea(sb.canvas)) === true,
+      'one probe takes a reading when the coverage seam answers');
+    t.assert(sandbox.tdOfflineCacheSummary(st, sb.canvas).map === 'missing',
+      'the probe records its reading on the seam every consumer reads');
+    t.assert((await sandbox.tdProbeOfflineMapArea(null)) === false,
+      'a probe with no area measures nothing — and says so (never "not cached")');
+    sandbox.window['isOfflineSupportAllowed'] = function () { return false; };
+    const off = sandbox.tdOfflineCacheSummary(st, sb.canvas);
+    t.assert(off.support === false && off.forecast === 'off' && off.map === 'off',
+      'offline support off → the summary claims nothing (got ' + JSON.stringify(off) + ')');
+    delete sandbox.window['isOfflineSupportAllowed'];
 
     // Map plugin off → the row says so instead of pretending to be ready.
     const sbOff = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -15533,54 +15577,108 @@ async function runTests() {
     t.assert(labels(build(null, [])).join('|').indexOf('Quick trip \u2014 no pitch guide') !== -1,
       'the same fraction without the shape marker is still a quick trip');
 
-    // Warnings come from the caller's derived risk list (the Quick Risks card
+    // ── Duration SHAPE beyond overnight (user request: "show if multiday and/or
+    // overnight"). The When ladder (tdDurationTypeInfo) is the ONE vocabulary, so
+    // a multi-day plan reports the shape the user picked — the overnight-only
+    // check used to call every one of them a quick trip.
+    st.durationDays = 1;
+    t.assert(labels(build(null, [])).join('|').indexOf('Day trip \u2014 no pitch guide') !== -1,
+      'a 1-day plan reports the day trip (got ' + labels(build(null, [])).join('|') + ')');
+    st.durationDays = 2;
+    const twoDay = labels(build(null, [])).join('|');
+    t.assert(twoDay.indexOf('2-Day Trip') !== -1 && twoDay.indexOf('Quick trip') === -1,
+      '2 days → the 2-Day Trip row, never a quick trip (got ' + twoDay + ')');
+    t.assert(twoDay.indexOf('Pitch Guide active') !== -1,
+      'a multi-day plan names the Pitch Guide it activates (pitch plugin on)');
+    st.durationDays = 3;
+    t.assert(labels(build(null, [])).join('|').indexOf('Multi-Day Trek \u00B7 3 days') !== -1,
+      'a 3-day plan states its type AND the length its label does not count (got '
+      + labels(build(null, [])).join('|') + ')');
+    st.durationDays = 6;
+    t.assert(labels(build(null, [])).join('|').indexOf('Extended Trek') !== -1,
+      'a 6-day plan reports the extended rung of the same ladder');
+    sb.localStorage.setItem('plugin_pitch', 'false');
+    t.assert(labels(build(null, [])).join('|').indexOf('Pitch Guide active') === -1,
+      'pitch plugin off → the multi-day row makes no Pitch Guide claim');
+    sb.localStorage.setItem('plugin_pitch', 'true');
+    st.durationDays = 0.5;
+
+    // Hazards come from the caller's derived risk list (the Quick Risks card
     // already has it) — counted, never re-derived per row.
     st.durationSource = 'overnight';
     const warned = labels(build(null, [{ severity: 'high' }, { severity: 'med' }, { severity: 'med' }, { severity: 'low' }]));
-    t.assert(warned.indexOf('\u{1F6A9} 1 high \u00B7 2 med warnings') !== -1,
-      'the warnings row counts high/med only (got ' + warned.join('|') + ')');
-    t.assert(labels(build(null, [])).join('|').indexOf('warnings') === -1,
-      'no risks → no warnings row');
+    t.assert(warned.indexOf('\u{1F6A9} 1 high \u00B7 2 med hazards') !== -1,
+      'the hazards row counts high/med only (got ' + warned.join('|') + ')');
+    t.assert(warned.join('|').indexOf('low') === -1,
+      'a low-severity advisory never inflates the hazard count');
+    t.assert(labels(build(null, [])).join('|').indexOf('hazards') === -1,
+      'no risks → no hazards row');
 
     st.routeId = 'sr-1789642833922';
     t.assert(labels(build(null, [])).indexOf('\u{1F30D} Route loaded') !== -1,
       'a trip carrying a route id reports the route as loaded');
     // How the route will be FOLLOWED (user request: "in triggers shows if the
-    // route has a calculated route (steps)"). A calculated route carries the
-    // router's step list; a library route that was only loaded states its own
-    // stops, so "calculated" is never claimed for a route nobody routed.
-    sb.sandbox.window.RouteUiHelpers = {
-      resolveActiveRoute: function () { return { routeFeature: { properties: { segments: [{ steps: [{}, {}, {}] }] } } }; },
-      routeSteps: function (r) { return r.routeFeature.properties.segments[0].steps; },
-      readActiveRouteWaypoints: function () { return [{}, {}, {}]; },
-    };
-    t.assert(labels(build(null, [])).indexOf('\u{1F30D} Calculated route \u00B7 3 steps') !== -1,
-      'a calculated route states its step count (got ' + labels(build(null, [])).join('|') + ')');
-    sb.sandbox.window.RouteUiHelpers.resolveActiveRoute = function () { return { id: 'sr-1', waypoints: [{}, {}, {}] }; };
-    sb.sandbox.window.RouteUiHelpers.routeSteps = function () { return []; };
-    t.assert(labels(build(null, [])).indexOf('\u{1F30D} Route loaded \u00B7 3 stops') !== -1,
-      'a loaded route without router steps states its stops instead (got ' + labels(build(null, [])).join('|') + ')');
-    delete sb.sandbox.window.RouteUiHelpers;
+    // route has a calculated route (steps)") is asserted by the block below,
+    // through the surviving seam: the canvas-local applied handle, flattened by
+    // the shared RouteUiHelpers.routeSteps. The merge dropped this harness's
+    // second implementation of the same row.
     st.routeId = '';
     st.route = null;
     t.assert(labels(build(null, [])).indexOf('\u{1F5FA}\uFE0F No route loaded') !== -1,
       'a trip with no route record says so');
 
-    // Cache rows (user request: "in triggers show if offline /cached for
-    // forecast and or maps"): offline.mjs MEASURES them and this file only
-    // splices what it returns — a missing module contributes no row, so the
-    // pop can never claim a cache that was not read.
-    sb.sandbox.tdOfflineCacheTriggers = function () { return [{ icon: '\u{1F4E1}', label: 'Forecast cached' }]; };
-    t.assert(labels(build(null, [])).indexOf('\u{1F4E1} Forecast cached') !== -1,
-      'the cache rows come from the offline module\u2019s own measurement (got ' + labels(build(null, [])).join('|') + ')');
-    const withCache = labels(build(null, []));
-    const cacheIdx = withCache.map(function (r) { return r.toLowerCase(); }).indexOf('\u{1F4E1} forecast cached');
-    const routeIdx = withCache.map(function (r) { return r.toLowerCase(); }).findIndex(function (r) { return r.indexOf('route') !== -1; });
-    t.assert(cacheIdx !== -1 && routeIdx !== -1 && cacheIdx < routeIdx,
-      'the cache rows sit above the route row (got ' + withCache.join('|') + ')');
-    delete sb.sandbox.tdOfflineCacheTriggers;
-    t.assert(labels(build(null, [])).join('|').indexOf('Forecast cached') === -1,
-      'no offline module → no cache row at all');
+    // ── Route STEPS (user request: "show if the route has a calculated route
+    // (steps)"). The count is flattened by the SHARED seam (RouteUiHelpers)
+    // over the canvas-local applied handle — the same "a route is loaded"
+    // observable the map card, the offline bbox and the WHERE peek read.
+    sb.sandbox.window.RouteUiHelpers = {
+      routeSteps: function (route) {
+        const segs = (route && route.routeFeature && route.routeFeature.properties
+          && route.routeFeature.properties.segments) || [];
+        let out = [];
+        segs.forEach(function (s) { out = out.concat((s && s.steps) || []); });
+        return out;
+      },
+    };
+    const calculated = labels(sb.sandbox.tdBuildTripTriggers(st, [], {
+      _tdRoute: { routeFeature: { properties: { segments: [{ steps: [{}, {}] }, { steps: [{}] }] } } },
+    }));
+    t.assert(calculated.indexOf('\u{1F30D} Route calculated \u00B7 3 steps') !== -1,
+      'a CALCULATED route reports its step count (got ' + calculated.join('|') + ')');
+    const manual = labels(sb.sandbox.tdBuildTripTriggers(st, [], { _tdRoute: { waypoints: [{ lat: 1, lon: 2 }] } }));
+    t.assert(manual.join('|').indexOf('Route loaded \u2014 no turn-by-turn steps') !== -1,
+      'a loaded-but-uncalculated route says so instead of claiming steps (got ' + manual.join('|') + ')');
+    t.assert(manual.join('|').indexOf('Route calculated') === -1,
+      'no step row is invented for a route nobody calculated');
+
+    // ── Offline / cache rows (user request: "show if offline/cached for forecast
+    // and or maps"). Every state comes from the ONE measured summary the Offline
+    // & freshness card publishes — the pop never infers availability, and a
+    // disabled capability or an unmeasured area yields NO row.
+    const cacheStub = { support: false, forecast: 'off', map: 'off', bbox: false };
+    sb.sandbox.tdOfflineCacheSummary = function () { return cacheStub; };
+    const cacheRow = function (patch) {
+      Object.keys(patch).forEach(function (k) { cacheStub[k] = patch[k]; });
+      return labels(build(null, [])).join('|');
+    };
+    t.assert(cacheRow({ support: false, forecast: 'off', map: 'off', bbox: false }).indexOf('cached') === -1,
+      'offline support / the plugins off → no cache rows at all');
+    t.assert(cacheRow({ support: true, forecast: 'saved', map: 'ready', bbox: true })
+      .indexOf('\u{1F4F6} Forecast cached \u2014 available offline') !== -1,
+      'a forecast on the device reports itself cached');
+    t.assert(cacheRow({ forecast: 'outdated' }).indexOf('Cached forecast is outdated') !== -1,
+      'a stale store entry reports OUTDATED rather than cached');
+    t.assert(cacheRow({ forecast: 'none' }).indexOf('\u{1F4F4} Forecast not cached \u2014 needs signal') !== -1,
+      'a forecast that was never stored says so');
+    t.assert(cacheRow({ forecast: 'saved', map: 'ready' }).indexOf('\u{1F4BE} Map area cached \u2014 available offline') !== -1,
+      'a fully covered area reports itself cached');
+    t.assert(cacheRow({ map: 'partial' }).indexOf('Map area partly cached') !== -1,
+      'a partly covered area reports the partial state (never "cached")');
+    t.assert(cacheRow({ map: 'missing' }).indexOf('Map area not cached yet') !== -1,
+      'an uncached area says so');
+    t.assert(cacheRow({ map: 'unknown', bbox: true }).indexOf('\u{1F4BE}') === -1,
+      'an area nobody has measured yet reports NOTHING about the map');
+    delete sb.sandbox.tdOfflineCacheSummary;
 
     // Weather rows are gated on the weather plugin AND a cached payload: a
     // trigger must never claim conditions nobody measured.

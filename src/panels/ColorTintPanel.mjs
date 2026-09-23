@@ -324,6 +324,45 @@ function _isLightHexColor(hex) {
   return lum > 0.3;
 }
 
+/** The backdrop LAYER — the one element that actually PAINTS a non-ToD
+ *  backdrop (robot wallpaper, topo/summit/compass/aurora/stars/cyber patterns,
+ *  the invaders arcade screen). `data-backdrop` on <html> only selects the
+ *  CSS; without this element a saved pattern backdrop is chosen but invisible.
+ *
+ *  ONE owner, two callers: the Theme panel (a user pick) and the theme
+ *  applier in ModalsController (`globalApplyAccountTheme`, which the shell
+ *  boot runs when identity resolves — including the OFFLINE path, where the
+ *  dashboard would otherwise come up with the neutral default background).
+ *  Both go through here, so whichever path applied the theme last is the one
+ *  on screen and the layer can never be left behind or duplicated. Exposed on
+ *  the panel bridge (window.ColorTintPanel) for the non-panel caller — no new
+ *  global.
+ *
+ *  A falsy mode is 'none' (nothing selected yet reads as the default canvas). */
+function _syncBackdropLayer(backdropMode) {
+  backdropMode = backdropMode || 'none';
+  var existingBg = document.getElementById('td-svg-backdrop-container');
+  if (backdropMode !== 'tod' && backdropMode !== 'none') {
+    if (!existingBg) {
+      existingBg = document.createElement('div');
+      existingBg.id = 'td-svg-backdrop-container';
+      existingBg.className = 'td-svg-backdrop-layer';
+      document.body.prepend(existingBg);
+    }
+    existingBg.setAttribute('data-svg-mode', backdropMode);
+    existingBg.style.display = 'block';
+
+    if (backdropMode === 'invaders') {
+      existingBg.innerHTML = _buildSpaceInvadersGameHtml();
+    } else {
+      existingBg.innerHTML = '';
+    }
+  } else if (existingBg) {
+    existingBg.style.display = 'none';
+    existingBg.innerHTML = '';
+  }
+}
+
 function _applyAllVisualSettings(tintId, backdropMode, renderMode, customBgColor) {
   customBgColor = customBgColor || _backdropGetCustomColor();
   try {
@@ -375,26 +414,7 @@ function _applyAllVisualSettings(tintId, backdropMode, renderMode, customBgColor
   doc.setAttribute('data-bg-tone', tone);
 
   // Handle SVG Backdrops (topo, stars, cyber, invaders)
-  var existingBg = document.getElementById('td-svg-backdrop-container');
-  if (backdropMode !== 'tod' && backdropMode !== 'none') {
-    if (!existingBg) {
-      existingBg = document.createElement('div');
-      existingBg.id = 'td-svg-backdrop-container';
-      existingBg.className = 'td-svg-backdrop-layer';
-      document.body.prepend(existingBg);
-    }
-    existingBg.setAttribute('data-svg-mode', backdropMode);
-    existingBg.style.display = 'block';
-
-    if (backdropMode === 'invaders') {
-      existingBg.innerHTML = _buildSpaceInvadersGameHtml();
-    } else {
-      existingBg.innerHTML = '';
-    }
-  } else if (existingBg) {
-    existingBg.style.display = 'none';
-    existingBg.innerHTML = '';
-  }
+  _syncBackdropLayer(backdropMode);
 
   // Easter egg hit-target sync (invaders backdrop active → cannon tappable).
   try { _syncInvadersLaunchHit(); } catch (_) { /* best-effort */ }
@@ -888,7 +908,12 @@ var ColorTintPanel = {
   mount: colorTintPanelMount,
   unmount: colorTintPanelUnmount,
   refresh: colorTintPanelRefresh,
-  getContent: function () { return _tintBuildHtml('tint'); }
+  getContent: function () { return _tintBuildHtml('tint'); },
+  // The backdrop layer seam (see _syncBackdropLayer): the theme applier in
+  // ModalsController applies a saved backdrop through this, so a pattern
+  // backdrop is PAINTED on boot (online and offline) instead of only after the
+  // Theme panel is opened.
+  syncBackdropLayer: _syncBackdropLayer
 };
 
 if (typeof window !== 'undefined') {

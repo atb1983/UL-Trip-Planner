@@ -1162,27 +1162,149 @@
       if (b.key === 'Uncategorized' || b.key === 'any') return -1;
       return b.items.length - a.items.length;
     });
+    // ACTIVITY is NESTED (user request: "group by activity, then by category,
+    // then by subcategory") — the top level is the activity and each level
+    // below carries the same { key, label, iconHtml, tint, items } shape, so
+    // every renderer, header counter and "+" affordance stays uniform.
+    if (groupBy === 'activity') {
+      for (var gn = 0; gn < groups.length; gn++) {
+        groups[gn].subgroups = _nestByCategory(groups[gn].items);
+      }
+    }
     return groups;
+  }
+
+  // Level 2 of the nested activity grouping: the items of one activity, split
+  // by canonical category (count-desc, canonical tint). Each category carries
+  // its own subcategory level.
+  function _nestByCategory(items) {
+    var byCat = {};
+    var order = [];
+    for (var i = 0; i < items.length; i++) {
+      var catKey = _catLabel(items[i].category || 'Other');
+      if (!byCat[catKey]) { byCat[catKey] = []; order.push(catKey); }
+      byCat[catKey].push(items[i]);
+    }
+    var out = [];
+    for (var k = 0; k < order.length; k++) {
+      var key = order[k];
+      out.push({
+        key: key,
+        label: key,
+        iconHtml: _catIcon(key),
+        tint: _catColor(key),
+        items: byCat[key],
+        // The level below needs to know which category it belongs to, so the
+        // "+" on a subcategory header can pre-fill BOTH fields.
+        cat: key,
+        subgroups: _nestBySubcategory(byCat[key], key)
+      });
+    }
+    out.sort(function (a, b) { return b.items.length - a.items.length; });
+    return out;
+  }
+
+  // Level 3: one category's items split by subcategory token. Multi-membership
+  // is kept (an item with two subcategories appears in both), exactly like the
+  // flat subcategory mode. The stored token is the full path
+  // ('Sleep 🛌>Quilts'); at this depth the parent is the header ABOVE, so the
+  // label and the add-prefill use the child token alone.
+  function _nestBySubcategory(items, catKey) {
+    var map = {};
+    var order = [];
+    function bucket(key) {
+      if (!map[key]) { map[key] = []; order.push(key); }
+      return map[key];
+    }
+    for (var i = 0; i < items.length; i++) {
+      var subs = _subTokens(items[i]);
+      if (!subs.length) { bucket('Uncategorized').push(items[i]); continue; }
+      for (var s = 0; s < subs.length; s++) bucket(subs[s]).push(items[i]);
+    }
+    var out = [];
+    for (var k = 0; k < order.length; k++) {
+      var key = order[k];
+      var sep = key.indexOf('>');
+      // 'Sleep 🛌>Quilts' → 'Quilts'; a bare token has no parent to name, so
+      // the + (if any) stays on the category level above.
+      var child = (key === 'Uncategorized' || sep === -1) ? '' : key.slice(sep + 1).trim();
+      out.push({
+        key: key,
+        label: child || key,
+        iconHtml: (map[key][0] ? (_subCatIcon(map[key][0]) || '🏷️') : '🏷️'),
+        tint: _catColor(key),
+        items: map[key],
+        cat: catKey,
+        sub: child
+      });
+    }
+    out.sort(function (a, b) {
+      if (a.key === 'Uncategorized') return 1;
+      if (b.key === 'Uncategorized') return -1;
+      return b.items.length - a.items.length;
+    });
+    return out;
+  }
+
+  /**
+   * Depth-first walk of the (possibly nested) group tree, shared by the grid,
+   * table and card renderers so a level added here reaches all three at once.
+   * `depth` is 1-based; items are only rendered on the LEAVES (a group with
+   * subgroups keeps its own `items` for its header count).
+   */
+  function _walkGroups(groups, depth, onHead, onItem) {
+    for (var i = 0; i < groups.length; i++) {
+      var g = groups[i];
+      if (onHead) onHead(g, depth);
+      if (g.subgroups && g.subgroups.length) _walkGroups(g.subgroups, depth + 1, onHead, onItem);
+      else for (var k = 0; k < g.items.length; k++) onItem(g, g.items[k], depth);
+    }
+  }
+
+  // The "+" pre-fill for a header: a nested level hands over its own
+  // category/subcategory, the flat modes derive them from the key (unchanged).
+  function _groupAddOpts(group, depth) {
+    return (depth > 1) ? { cat: group.cat || '', sub: group.sub || '' } : null;
+  }
+
+  // One grid/card-view group header. `data-gc-depth` is what the depth-aware
+  // header sync reads to hide empty groups and count the SHOWN items.
+  function _groupHdrHtml(group, depth) {
+    return '<div class="gc-group-hdr" data-group="' + _esc(group.key) + '" data-gc-depth="' + depth + '"'
+      + (group.tint ? ' style="--gc-group-tint:' + _esc(group.tint) + '"' : '') + '>'
+      + group.iconHtml + ' ' + _esc(group.label)
+      + '<span class="gc-group-count">' + group.items.length + '</span>'
+      + _groupAddHtml(group, _groupAddOpts(group, depth)) + '</div>';
   }
 
   // "+" on a grouped header (user request): opens the Add Item dialog
   // pre-filled with that group's category (and its subcategory when grouping
   // by subcategory), so a new item lands directly in its section. Returns the
-  // button markup or '' when there is nothing to inherit: activity groups (a
-  // + there can't pick a category) and the 'Uncategorized' bucket (no
-  // category to copy — that click falls back to the plain Add flow).
-  function _groupAddHtml(group) {
-    if (!group || _groupBy === 'activity') return '';
+  // button markup or '' when there is nothing to inherit: the flat activity
+  // groups (a + there can't pick a category) and the 'Uncategorized' bucket
+  // (no category to copy — that click falls back to the plain Add flow).
+  // `nested` (optional) is { cat, sub } for a level of the nested activity
+  // grouping: the subcategory level inherits both, the category level only the
+  // category, and the activity level none.
+  function _groupAddHtml(group, nested) {
+    if (!group) return '';
     var key = String(group.key || '');
     var label = String(group.label || key || '');
-    var cat = key;
+    var cat = '';
     var sub = '';
-    if (_groupBy === 'subcategory') {
-      if (key === 'Uncategorized' || !key) return ''; // nothing to inherit
-      var sep = key.indexOf('>');
-      if (sep === -1) return ''; // bare sub token without a parent
-      cat = key.slice(0, sep).trim();
-      sub = key.slice(sep + 1).trim();
+    if (nested) {
+      cat = String(nested.cat || '');
+      sub = String(nested.sub || '');
+    } else {
+      if (_groupBy === 'activity') return '';
+      cat = key;
+      if (_groupBy === 'subcategory') {
+        if (key === 'Uncategorized' || !key) return ''; // nothing to inherit
+        var sep = key.indexOf('>');
+        if (sep === -1) return ''; // bare sub token without a parent
+        cat = key.slice(0, sep).trim();
+        sub = key.slice(sep + 1).trim();
+      }
     }
     if (!cat) return '';
     return '<button type="button" class="gc-add-in-group" data-add-cat="' + _esc(cat) + '"'
@@ -1190,7 +1312,10 @@
       + ' title="' + _t('panel.gearCloset.addInGroup', 'Add item in') + ' ' + _esc(label) + '" aria-label="' + _t('panel.gearCloset.addInGroup', 'Add item in') + ' ' + _esc(label) + '">+</button>';
   }
 
-  var _groupBy = 'subcategory';  // default Group by — the ⋯ menu offers Category / Subcategory / Activity
+  // Default Group by (user request): Activity, which nests category and
+  // subcategory inside each activity. The ⋯ menu still offers the flat
+  // Category / Subcategory modes.
+  var _groupBy = 'activity';
 
   // Active table sort ({ field, dir }) — module-scoped so a header sort
   // survives the re-render/refresh cycle (mount re-applies it at bind time),
@@ -1629,13 +1754,9 @@
       // the active _groupBy mode (category / subcategory / activity).
       html += '<div id="gc-view-grid" class="gc-grid" style="display:none;">';
       var _gridGroups = _computeGroups(items, _groupBy);
-      for (var gz = 0; gz < _gridGroups.length; gz++) {
-        var _gg = _gridGroups[gz];
-        html += '<div class="gc-group-hdr" data-group="' + _esc(_gg.key) + '"' + (_gg.tint ? ' style="--gc-group-tint:' + _esc(_gg.tint) + '"' : '') + '>' + _gg.iconHtml + ' ' + _esc(_gg.label) + '<span class="gc-group-count">' + _gg.items.length + '</span>' + _groupAddHtml(_gg) + '</div>';
-        for (var g = 0; g < _gg.items.length; g++) {
-          html += _gcCardHtml(_gg.items[g], items.indexOf(_gg.items[g]));
-        }
-      }
+      _walkGroups(_gridGroups, 1,
+        function (grp, depth) { html += _groupHdrHtml(grp, depth); },
+        function (grp, item) { html += _gcCardHtml(item, items.indexOf(item)); });
       html += '</div>';
 
       // Table view (hidden by default). Overflow/display live in CSS so the
@@ -1652,13 +1773,18 @@
         + '<th></th>'
         + '</tr></thead><tbody>';
       var _tableGroups = _computeGroups(items, _groupBy);
-      for (var mz = 0; mz < _tableGroups.length; mz++) {
-        var _tg = _tableGroups[mz];
-        html += '<tr class="gc-group-row" data-group="' + _esc(_tg.key) + '"' + (_tg.tint ? ' style="--gc-group-tint:' + _esc(_tg.tint) + '"' : '') + '><td colspan="8" class="gc-group-hdr-cell">' + _tg.iconHtml + ' ' + _esc(_tg.label) + '<span class="gc-group-count">' + _tg.items.length + '</span>' + _groupAddHtml(_tg) + '</td></tr>';
-        for (var m = 0; m < _tg.items.length; m++) {
-          html += _gcTableRowHtml(_tg.items[m], items.indexOf(_tg.items[m]));
-        }
-      }
+      _walkGroups(_tableGroups, 1,
+        function (grp, depth) {
+          // The depth lives on the ROW (the header-sync walks rows) and on the
+          // CELL (the depth styling hangs off it).
+          html += '<tr class="gc-group-row" data-group="' + _esc(grp.key) + '" data-gc-depth="' + depth + '"'
+            + (grp.tint ? ' style="--gc-group-tint:' + _esc(grp.tint) + '"' : '') + '>'
+            + '<td colspan="8" class="gc-group-hdr-cell" data-gc-depth="' + depth + '">'
+            + grp.iconHtml + ' ' + _esc(grp.label)
+            + '<span class="gc-group-count">' + grp.items.length + '</span>'
+            + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</td></tr>';
+        },
+        function (grp, item) { html += _gcTableRowHtml(item, items.indexOf(item)); });
       html += '</tbody></table></div>';
 
       // Card view (formerly Visual view; photo-first browse — default view).
@@ -1671,13 +1797,9 @@
         + '<div id="gc-visual-grid-sect">'
         + '<div class="vis-grid">';
       var _visGroups = _computeGroups(items, _groupBy);
-      for (var vg = 0; vg < _visGroups.length; vg++) {
-        var _vgg = _visGroups[vg];
-        html += '<div class="gc-group-hdr" data-group="' + _esc(_vgg.key) + '"' + (_vgg.tint ? ' style="--gc-group-tint:' + _esc(_vgg.tint) + '"' : '') + '>' + _vgg.iconHtml + ' ' + _esc(_vgg.label) + '<span class="gc-group-count">' + _vgg.items.length + '</span>' + _groupAddHtml(_vgg) + '</div>';
-        for (var vg2 = 0; vg2 < _vgg.items.length; vg2++) {
-          html += _visCardHtml(_vgg.items[vg2], items.indexOf(_vgg.items[vg2]));
-        }
-      }
+      _walkGroups(_visGroups, 1,
+        function (grp, depth) { html += _groupHdrHtml(grp, depth); },
+        function (grp, item) { html += _visCardHtml(item, items.indexOf(item)); });
       html += '</div></div>'
         + '<div id="gc-visual-carousel-sect" hidden>';
       // One carousel track per group (ordered by item count desc), matching
@@ -1887,15 +2009,26 @@
     if (gridC) conts.push({ el: gridC, itemCls: 'gc-card', hdrCls: 'gc-group-hdr' });
     if (tableC) conts.push({ el: tableC, itemCls: 'gc-table-row', hdrCls: 'gc-group-row' });
     if (visGridC) conts.push({ el: visGridC, itemCls: 'vis-card', hdrCls: 'gc-group-hdr' });
+    // Depth-aware (the activity grouping nests activity → category →
+    // subcategory): a header owns the items up to the next header of the SAME
+    // OR HIGHER level, and a deeper sub-header counts as part of its parent.
+    var depthOf = function (el) {
+      var d = el.getAttribute ? Number(el.getAttribute('data-gc-depth')) : 1;
+      return (d && isFinite(d)) ? d : 1;
+    };
     for (var c = 0; c < conts.length; c++) {
       var cont = conts[c];
       var kids = Array.prototype.slice.call(cont.el.children);
       for (var i = 0; i < kids.length; i++) {
         if (!kids[i].classList.contains(cont.hdrCls)) continue;
+        var myDepth = depthOf(kids[i]);
         var visible = 0;
         var total = 0;
         for (var j = i + 1; j < kids.length; j++) {
-          if (kids[j].classList.contains(cont.hdrCls)) break;
+          if (kids[j].classList.contains(cont.hdrCls)) {
+            if (depthOf(kids[j]) <= myDepth) break;
+            continue; // a deeper sub-header belongs to this group
+          }
           if (kids[j].classList.contains(cont.itemCls)) {
             total++;
             if ((kids[j].style.display || '') !== 'none') visible++;
@@ -3963,6 +4096,10 @@
     _recoFindingsHtml: _recoFindingsHtml,
     _recoSummaryPill: _recoSummaryPill,
     _recoFindIdxSet: _recoFindIdxSet,
+    // Grouping seam: the nested activity tree (activity → category →
+    // subcategory) is the panel's default shape, so tests can resolve it
+    // without a rendered pane (same precedent as the _reco* seams above).
+    _computeGroups: _computeGroups,
     _recoFindFilter: _recoFindFilter,
     _recoFocusSection: _recoFocusSection,
     unmount: function (slotEl) {

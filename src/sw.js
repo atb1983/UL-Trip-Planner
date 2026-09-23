@@ -22,7 +22,7 @@
  * showNotification so they work even when the tab is backgrounded.
  */
 
-import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, isHtmlContentType, SHELL_MODULE_PATHS } from '/js/offline-cache.mjs';
+import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, isHtmlContentType, SHELL_MODULE_PATHS, SHELL_BACKDROP_ASSETS } from '/js/offline-cache.mjs';
 
 // Version + tile cache name come from the shared module so page-context
 // warm/check helpers can open the REAL tile cache by name (offline-map
@@ -130,6 +130,30 @@ async function precacheShellDocument() {
   } catch (_) { /* leave it to the next online navigation (shell is network-first) */ }
 }
 
+/** Store the app's image-based backdrop artwork (see SHELL_BACKDROP_ASSETS)
+ *  so the FIRST offline run still paints the user's chosen background.
+ *
+ *  Same rule and same reason as the module precache: static requests are
+ *  stale-while-revalidate, so an asset is only in the cache after a CONTROLLED
+ *  fetch — and the load that registered this worker was not controlled. A few
+ *  small same-origin images are cheap to hold; the artwork is verified as an
+ *  image before it is stored (a 404/HTML answer for an asset path must never
+ *  become the body an <img>/CSS background is served), and every step is
+ *  bounded and quiet so install can neither fail nor hang on it. */
+async function precacheBackdropArtwork() {
+  const cache = await openCache(STATIC_CACHE);
+  if (!cache) return;
+  for (const path of SHELL_BACKDROP_ASSETS) {
+    try {
+      const url = shellModuleUrl(path);
+      const res = await fetch(new Request(url, { cache: 'no-store', mode: 'same-origin' }));
+      if (res && res.ok && isImageContentType(res.headers.get('content-type'))) {
+        putQuietly(cache, url, res.clone());
+      }
+    } catch (_) { /* leave it to the next online load (static is SWR) */ }
+  }
+}
+
 /** Resolve (once) whether the shell modules may be cached here. Called from
  *  install (the normal path) and activate (the retry), so the decision and the
  *  precache it triggers live in one place. */
@@ -141,6 +165,9 @@ async function resolveShellModuleMode() {
   shellModuleModeKnown = true;
   if (shellModuleCaching) {
     await precacheShellModules();
+    // …the backdrop artwork (same-origin build output, and the one ambient
+    // asset a first offline run would otherwise miss)…
+    await precacheBackdropArtwork();
     // …and the document itself. Not a dev-server URL, but the SAME measured
     // question decides it: behind Vite the shell is a live transform, and
     // pinning that into the cache is the stale-dev-shell trap the module

@@ -43,6 +43,31 @@ assert.match(panelSrc, /doorAnnot\.style\.transform = ''/, 'stale inline door tr
 assert.match(panelSrc, /windAnnot\.setAttribute\('transform'/, 'windward annotation moves via SVG transform attribute');
 assert.match(panelSrc, /windAnnot\.style\.transform = ''/, 'stale inline windward transform cleared');
 
+// Wind grading / live day+time read-out (user requests): one shared palette
+// (WeatherGrades) and one resolver, so the canvas HUD and the compass agree.
+assert.match(panelSrc, /function _pgWindColor/, 'wind severity grading present');
+assert.match(panelSrc, /window\.WeatherGrades/, 'wind grading delegates to the canonical WeatherGrades bridge');
+assert.match(panelSrc, /function _pgWindAt/, 'wind-at-a-moment resolver present');
+assert.match(panelSrc, /function _pgUpdateWindHud/, 'live wind HUD updater present');
+assert.match(panelSrc, /data-grad="wind"/, 'wind value carries the data-grad contract');
+assert.match(panelSrc, /_pgUpdateWindHud\(slotEl\);/,
+  'the time-of-day engine repaints the wind HUD (wind follows the selected hour)');
+
+// Owned shelters + the canonical packed-state key + persisted selections.
+assert.match(panelSrc, /function _pgOwnedShelters/, 'owned shelters read from the gear closet');
+assert.match(panelSrc, /td_gear_checklist/, 'packed state read from the canonical checklist key');
+assert.match(panelSrc, /function _pgDefaultShelterKey/, 'packed-first shelter default resolver present');
+assert.match(panelSrc, /function _pgTripLocations/, 'trip locations enumerated for the picker');
+assert.match(panelSrc, /td_pitch_guide_prefs/, 'selection prefs key present');
+assert.match(panelSrc, /trip: _pgPrefsTripKey,\s*\n\s*surface: _activeSurface,\s*\n\s*shelter: _activeShelter,/,
+  'the trip scope, surface and shelter are persisted');
+assert.match(panelSrc, /layers: \{ wind: _showWindlines, sun: _showCelestial, hazards: _showHazards \},/,
+  'the wind / celestial / hazard layer toggles are persisted');
+assert.match(panelSrc, /shelterTouched: _pgShelterTouched,/,
+  'whether the shelter was CHOSEN is persisted (the default must not read as a choice)');
+assert.match(panelSrc, /sim: _showSimulator,\s*\n\s*shelterTouched: _pgShelterTouched,\s*\n\s*day: _activeDayIndex,\s*\n\s*time: _activeTimeOfDay,\s*\n\s*rotation: _activeRotation,\s*\n\s*location: _activeLocationId/,
+  'every selection (sim / shelter / day / time / rotation / location) is persisted');
+
 // 2. CSS checks
 assert.match(cssSrc, /\.pg-full-modal/, 'full-screen modal class defined in CSS');
 assert.match(cssSrc, /\.pg-panel-wrap/, 'wrapper class defined in CSS');
@@ -67,6 +92,27 @@ assert.match(cssSrc, /\.pg-time-overflow \.pg-tool-btn/, 'collapsed time menu tr
 assert.match(cssSrc, /\.pg-picker select:focus-visible/, 'picker select focus ring');
 assert.match(cssSrc, /\.pg-hud-label/, 'HUD label typography class');
 assert.match(cssSrc, /\.pg-aero-badge/, 'aero badge class (no inline styles)');
+assert.match(cssSrc, /\.pg-hud-value\[data-grad="wind"\] \{[\s\S]{0,80}color: var\(--gx/, 'wind value graded through --gx');
+assert.match(cssSrc, /\.pg-sim-collapsed \.pg-sim-body \{[\s\S]{0,60}display: none/, 'collapsed blueprint hides its body by class (one owner)');
+assert.match(cssSrc, /\.pg-slider-strip #pgBtnAutoAlign \{[\s\S]{0,80}margin-left: auto/, 'Auto-Align + Presets hug the right edge of the heading strip');
+assert.match(cssSrc, /\.pg-shelter-badge \{/, 'owned/packed shelter badge styled');
+assert.match(cssSrc, /\.pg-sim-toggle:focus-visible/, 'blueprint toggle has a visible focus ring');
+assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.pg-sim-toggle,/, 'reduced-motion kills the blueprint toggle transition');
+assert.ok(!/\.pg-day-title/.test(cssSrc) && !panelSrc.includes('pg-day-title'),
+  'the per-card location title is retired (the ribbon states the location once)');
+assert.ok(!/waterSub/.test(panelSrc), 'no water-recommendation data remains');
+
+// EN + ES copy for every new string (AGENTS.md §5.5) — one dict entry line each,
+// appearing exactly twice (English + Spanish).
+const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+['widget.pitch.location', 'widget.pitch.locationAria', 'widget.pitch.shelterOwned',
+  'widget.pitch.shelterPacked', 'widget.pitch.shelterBadgeTitle', 'widget.pitch.kitOwned',
+  'widget.pitch.sim.toggle', 'widget.pitch.sim.toggleShort'].forEach(function (key) {
+  const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length;
+  assert.equal(hits, 2, key + ' has EN + ES entries (got ' + hits + ')');
+});
+assert.ok(!/'widget\.pitch\.surf\.[a-z]+\.waterSub'/.test(dictSrc),
+  'water-recommendation copy removed from the dictionary (EN + ES)');
 
 // Reduced motion covers the new transitions too (AGENTS.md §5.2)
 assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.pg-day-card,/, 'reduced-motion kills day-card transition');
@@ -312,7 +358,6 @@ const esDict = {
   'widget.pitch.surf.rocky.label': 'Terreno rocoso',
   'widget.pitch.surf.rocky.ground': 'Granito / grava · estacas con buen agarre',
   'widget.pitch.surf.rocky.water': 'Arroyo estacional cerca',
-  'widget.pitch.surf.rocky.waterSub': 'Guía LNT: acampa a 60 m+ de las fuentes de agua',
   'widget.pitch.surf.rocky.tip1': 'Anclajes roca tipo deadman',
   'widget.pitch.canvasAria': 'Plano del campamento: escenario {surface}. {wind}Rumbo de la tienda: {deg} grados.',
   'widget.pitch.canvasAriaWind': 'Viento {dir} {speed}, ráfagas {gust}. ',
@@ -352,7 +397,9 @@ const esHtml = esSandbox.window.PitchGuidePanel.getContent();
 assert.ok(esHtml.includes('🪨 Terreno rocoso'), 'surface option label localized (Terreno rocoso)');
 assert.ok(esHtml.includes('Día 1'), 'itinerary day label localized (Día 1)');
 assert.ok(esHtml.includes('Arroyo estacional cerca'), 'env water value localized');
-assert.ok(esHtml.includes('Guía LNT: acampa a 60 m+'), 'env water sub is LNT guidance, not a measured claim');
+// Water recommendation RETIRED (user request): the card states proximity only.
+assert.ok(!/pgEnvWaterSub/.test(esHtml) && !panelSrc.includes('waterSub'),
+  'no water recommendation line remains (card states proximity only)');
 assert.ok(esHtml.includes('Granito / grava'), 'staking ground pill localized');
 assert.ok(esHtml.includes('Anclajes roca tipo deadman'), 'scenario tactical tip localized');
 assert.ok(esHtml.includes('CONSEJOS'), 'advice count localized');
@@ -500,207 +547,297 @@ const lowEnHtml = runLowSandbox(null);
 assert.ok(lowEnHtml.includes('Overnight low') && lowEnHtml.includes('2°C · 05:00'),
   'EN fallback for the overnight-low chip');
 
-// ── Regression: the simulator collapses, and the choice persists ──
-// User request: "class="pg-sim-container" needs a collapsable / expandable
-// toggle (other sections of the view also got the same toggle, so copy the
-// style of those) . persist it". The disclosure is the accordions' shape — a
-// native button head carrying aria-expanded/aria-controls, a `.collapsed` state
-// on the container, the shared caret — and only the sim BODY folds.
-assert.ok(/<button type="button" class="pg-sim-title-btn" id="pgSimToggle" aria-expanded="true" aria-controls="pgSimBody">/.test(html),
-  'the simulator head is a real disclosure button (aria-expanded + aria-controls)');
-assert.ok(/<div class="pg-sim-body" id="pgSimBody">[\s\S]*?pg-time-bar[\s\S]*?pg-canvas-wrap[\s\S]*?pg-slider-strip/.test(html),
-  'the sim body wraps the time bar, the canvas and the slider strip (those are what fold)');
-assert.ok(!/class="pg-sim-container collapsed"/.test(html),
-  'the simulator ships EXPANDED, so a first-time user still sees the blueprint');
-assert.ok(/\.pg-sim-container\.collapsed \.pg-sim-body\s*\{\s*display:\s*none/.test(cssSrc),
-  'collapsed hides the body from the panel stylesheet (never an inline display)');
-assert.ok(/\.pg-sim-container:not\(\.collapsed\) \.pg-sim-title-btn \.pg-caret[\s\S]{0,80}rotate\(180deg\)/.test(cssSrc),
-  'the caret follows the open state (same caret the accordions use)');
-assert.ok(/simOpen: _pgSimOpen/.test(panelSrc)
-  && /if \(typeof p\.simOpen === 'boolean'\) _pgSimOpen = p\.simOpen;/.test(panelSrc)
-  && /if \(simToggle && simBox\)/.test(panelSrc),
-  'the collapse choice is persisted with the other prefs and restored on open');
+// ── Regression: every selection is preserved, the shelter picker carries the
+// user's OWN closet shelters (badged, the packed one default), the location
+// picker appears for a multi-location trip, the blueprint collapses, and the
+// wind HUD reads the SELECTED day + hour through the canonical palette.
+//
+// These sandboxes give the panel a small DOM of stubs so the LIVE updates are
+// observable (mount + the time-of-day engine repaint those nodes).
+function elStub() {
+  var el = {
+    textContent: '',
+    value: '',
+    _style: {},
+    attrs: {},
+    classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+    addEventListener: function () {},
+    setAttribute: function (k, v) { this.attrs[k] = v; },
+    getAttribute: function (k) { return this.attrs[k]; },
+    style: null
+  };
+  el.style = { setProperty: function (k, v) { el._style[k] = v; }, transform: '' };
+  return el;
+}
+function slotWithDom() {
+  var els = {
+    '#pgHudWind': elStub(),
+    '#pgHudLoc': elStub(),
+    '#pgCompassArrow': elStub(),
+    '.pg-canvas-svg': elStub()
+  };
+  var slot = {
+    _html: '',
+    _els: els,
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = v; },
+    querySelector: function (sel) { return els[sel] || null; },
+    querySelectorAll: function () { return []; }
+  };
+  return slot;
+}
 
-// A stored closed state paints closed on the FIRST render (no flash of an open
-// blueprint, and no dependence on the wiring having run).
-function runPrefsSandbox(prefs) {
-  const sb = {
+function buildSelectionSandbox(prefs, draft) {
+  var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
+  var store = {
+    'td_pitch_guide_prefs': JSON.stringify(prefs),
+    'td_gear_closet': JSON.stringify([
+      { name: 'Zpacks Duplex', category: 'Shelter', weight: 560, weightType: 'carry' },
+      { name: 'Copper Spur 2', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Tent', weight: 1400 }
+    ]),
+    'td_gear_checklist': JSON.stringify({ 'Zpacks Duplex': true })
+  };
+  var svc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 },
+        days: [
+          {
+            current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 },
+            sunrise: '06:00', sunset: '20:00',
+            hourly: [
+              { dt: h(0, 20), temp: 12, wind: 20, gust: 25, windDeg: 250, rain: 0 },
+              { dt: h(0, 21), temp: 11, wind: 50, gust: 60, windDeg: 90, rain: 0 }
+            ]
+          },
+          { current: { wind: 36, windDeg: 340, gust: 48, temp: 1, rain: 10 }, sunrise: '06:00', sunset: '20:30' }
+        ]
+      };
+    }
+  };
+  var sb = {
     window: {
-      atReadTripDraft: function () { return { origin: 'Real Origin', startDate: '2026-08-22T12:00', durationDays: 1 }; },
-      atWxService: function () { return esService; },
-      globalT: function () { return null; },
-      globalRightInspector: { registerPanel: function () {} },
+      atReadTripDraft: function () { return draft; },
+      atWxService: function () { return svc; },
+      // The canonical trip-point enumeration (stubbed — its own contract is
+      // pinned by js/route-ui-helpers.tests.js).
+      RouteUiHelpers: {
+        orderedTripPoints: function () {
+          return [{ lat: 39.05, lon: -3.85, name: 'Malagon' }, { lat: 40.4, lon: -3.7, name: 'Madrid' }];
+        }
+      },
       localStorage: {
-        getItem: function (k) { return k === 'td_pitch_guide_prefs' ? JSON.stringify(prefs) : null; },
-        setItem: function () {}
-      }
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; }
+      },
+      globalRightInspector: { registerPanel: function () {} }
     },
     console: console,
     document: {},
-    Date: Date,
+    Date: Date
   };
   vm.createContext(sb);
   vm.runInContext(stripEsm(panelSrc), sb);
-  return sb.window.PitchGuidePanel.getContent();
+  return { sb: sb, store: store };
 }
-const collapsedHtml = runPrefsSandbox({ simOpen: false });
-assert.ok(/class="pg-sim-container collapsed"/.test(collapsedHtml)
-  && /id="pgSimToggle" aria-expanded="false"/.test(collapsedHtml),
-  'a stored collapsed choice opens collapsed with aria-expanded=false');
 
-// ── Regression: the water card states the site, never a water plan ──
-// User request: "remove the water recommendation". A dry-camp scene renders NO
-// sub line, while genuine site guidance (the LNT setback) still reads.
-assert.ok(!/id="pgEnvWaterSub"/.test(runPrefsSandbox({ surface: 'shale' })),
-  'a dry-camp scenario renders no water advice line');
-assert.ok(/id="pgEnvWaterSub"/.test(html),
-  'site guidance that is not a water plan (the LNT setback) still renders');
-assert.ok(/waterSub: '',/.test(panelSrc),
-  'the water-carry strings are gone from the scenario data (one owner: hydration)');
+const TRIP_A = { origin: 'Malagon', originName: 'Malagon', startDate: '2026-08-22T12:00', durationDays: 2 };
+const SAVED_PREFS = {
+  trip: '2026-08-22T12:00|Malagon|2',
+  surface: 'grass',
+  shelter: 'own:Zpacks Duplex',
+  layers: { wind: false, sun: true, hazards: true },
+  sim: false,
+  day: 0,
+  time: 21,
+  rotation: 100,
+  location: 'Madrid'
+};
 
-// ── Regression: the heading tools are justified right ────────────────
-assert.ok(/\.pg-sim-container \.pg-slider-strip #pgBtnAutoAlign\s*\{\s*margin-left:\s*auto/.test(cssSrc),
-  'Auto-Align (and the presets menu after it) are pushed to the strip\u2019s right edge');
+// A) Same trip → every persisted selection comes back.
+const sandboxA = buildSelectionSandbox(SAVED_PREFS, TRIP_A);
+const slotA = slotWithDom();
+sandboxA.sb.window.PitchGuidePanel.mount(slotA);
+const htmlA = slotA.innerHTML;
+assert.ok(htmlA.includes('value="own:Zpacks Duplex" selected'),
+  'the user\'s OWN shelter is the default selection (persisted)');
+assert.ok(htmlA.includes('value="own:Copper Spur 2"') && htmlA.includes('Copper Spur 2 · Owned'),
+  'every closet shelter is offered and marked Owned (legacy Sleep>Tent reclassified)');
+assert.ok(htmlA.includes('pg-shelter-badge--packed') && htmlA.includes('In pack'),
+  'the shelter this trip\'s pack holds carries the In pack badge');
+assert.ok(htmlA.includes('id="pgLocationSelect"') && htmlA.includes('value="Madrid" selected'),
+  'a multi-location trip gets a picker, restored to the saved location');
+assert.ok(htmlA.includes('value="grass" selected'), 'surface preference restored');
+assert.ok(htmlA.includes('id="pgSimContainer"') && htmlA.includes('pg-sim-collapsed') && htmlA.includes('aria-expanded="false"'),
+  'blueprint collapsed from the persisted preference');
+assert.ok(/id="pgTimeSlider"[^>]*value="21"/.test(htmlA), 'selected hour restored');
+assert.ok(htmlA.includes('value="100"') && htmlA.includes('100° (E)'), 'manual heading restored');
+assert.ok(htmlA.includes('class="pg-day-card active"'), 'the persisted day is the active one');
+assert.ok(htmlA.includes('style="--gx:#f87171;"'), 'initial HUD wind carries the graded color');
 
-// ── Regression: the HUD wind follows the selected time, and is graded ──
-// User request: "we need color gradign for the wind. also if available, we need
-// to show the wind related to the selected time and day". The colour is the
-// canonical WeatherGrades ladder, the value follows the SELECTED hour when the
-// payload carries hourly rows, and the day's camp-hour figure is the fallback.
-assert.ok(/hourly: Array\.isArray\(wd\.hourly\) \? wd\.hourly : null,/.test(panelSrc),
-  'the itinerary day keeps its provider hourly rows (the HUD has something to follow)');
-assert.ok(/_pgApplyHudWind\(slotEl, cur, minsOfDay\);/.test(panelSrc)
-  && /function _pgApplyHudWind\(slotEl, day, minsOfDay\)/.test(panelSrc),
-  'the time engine repaints the HUD wind for the selected day + hour');
-assert.ok(/WG\.windColor\(kph\)/.test(panelSrc) && /kph < 12/.test(panelSrc),
-  'the wind colour comes from the canonical grader (with its documented fallback)');
-assert.ok(/var row = _pgNearestHourly\(day\.hourly, minsOfDay\);/.test(panelSrc)
-  && /if \(speed == null\) return;/.test(panelSrc),
-  'the nearest hourly row answers, and no measurement leaves the line as rendered');
-assert.ok(/hud\.style\.color = color;/.test(panelSrc),
-  'the value itself is tinted by the grade (the reading, not a decoration)');
+// The HUD follows the SELECTED hour of the active day — day 0 at 21:00 is the
+// 50 km/h hourly row, not the day's 24 km/h camp-hour value.
+const windElA = slotA._els['#pgHudWind'].textContent;
+assert.ok(/50 km\/h/.test(windElA) && windElA.indexOf('E (90°)') !== -1,
+  'wind HUD reads the selected hour + day (got "' + windElA + '")');
+assert.ok(/Gusts 60 km\/h/.test(windElA), 'gusts come from the same hourly row (got "' + windElA + '")');
+assert.equal(slotA._els['#pgHudWind']._style['--gx'], '#f87171',
+  '50 km/h grades red through the canonical WeatherGrades palette');
+assert.equal(slotA._els['#pgCompassArrow'].attrs.transform, 'rotate(90)',
+  'the compass reads the same hour as the HUD text');
+const locElA = slotA._els['#pgHudLoc'].textContent;
+assert.ok(locElA.includes('Madrid') && locElA.includes('21:00'),
+  'the HUD names the location + the moment (got "' + locElA + '")');
+assert.ok((slotA._els['.pg-canvas-svg'].attrs['aria-label'] || '').indexOf('Wind E 50 km/h') !== -1,
+  'the blueprint aria summary states the same hour');
 
-// ── Regression: every SELECTION survives, and a seeded value does not ──
-// User request: "all the selectiosn in the pitch guide should be preserved".
-// Only a value the user moved is written; a value still seeded from the trip
-// stays unpinned so the next trip opens on its own sunset and heading.
-assert.ok(/if \(_pgTimeUserTouched\) prefs\.time = _activeTimeOfDay;/.test(panelSrc)
-  && /if \(_pgRotationUserTouched\) prefs\.rotation = _activeRotation;/.test(panelSrc)
-  && /if \(_pgDayUserTouched\) prefs\.dayIndex = _activeDayIndex;/.test(panelSrc),
-  'only USER-MADE day/time/rotation choices reach the prefs key');
-assert.ok(/if \(typeof p\.time === 'number'[\s\S]{0,220}_pgTimeUserTouched = true; _pgTimeInitialized = true;/.test(panelSrc)
-  && /_pgRotationUserTouched = true; _pgRotationInitialized = true;/.test(panelSrc),
-  'a restored choice comes back as user-chosen (the first-open seeding cannot overwrite it)');
-assert.ok(/if \(!_pgRotationUserTouched\) _activeRotation = days\[idx\]\.optimalHeading;/.test(panelSrc),
-  'a hand-set heading survives a day switch (same rule the time already followed)');
-assert.ok(/timeSlider\.addEventListener\('change'/.test(panelSrc)
-  && /angleSlider\.addEventListener\('change'/.test(panelSrc),
-  'the sliders commit their choice when the drag ends (not on every frame)');
-const restoredHtml = runPrefsSandbox({ time: 6.5, rotation: 90, dayIndex: 1 });
-assert.ok(/id="pgTimeSlider"[^>]*value="6\.5"/.test(restoredHtml),
-  'a stored time opens the slider on it (6.5)');
-assert.ok(/id="pgAngleSlider"[^>]*value="90"/.test(restoredHtml),
-  'a stored heading opens the slider on it (90°)');
+// B) A DIFFERENT trip → the trip-scoped four re-seed, preferences survive.
+const sandboxB = buildSelectionSandbox(SAVED_PREFS, {
+  origin: 'Malagon', originName: 'Malagon', startDate: '2026-09-10T12:00', durationDays: 2
+});
+const slotB = slotWithDom();
+sandboxB.sb.window.PitchGuidePanel.mount(slotB);
+const htmlB = slotB.innerHTML;
+assert.ok(htmlB.includes('pg-sim-collapsed') && htmlB.includes('value="grass" selected') &&
+  htmlB.includes('value="own:Zpacks Duplex" selected'),
+  'preferences (collapsed / surface / shelter) survive a different trip');
+// Day 0's camp hour is the 20:00 row (wind 250°) ⇒ its optimal heading is
+// 70° — the heading this NEW trip seeds from, never the saved 100°.
+assert.ok(htmlB.includes('70° (ENE)') && !htmlB.includes('100° (E)'),
+  'a different trip re-seeds the heading from its own day (no stale 100° carried over)');
+assert.ok(slotB._els['#pgHudLoc'].textContent.includes('Malagon'),
+  'a different trip describes its own start point (the saved location is dropped)');
 
-// ── Regression: the user's own shelters join the shelter picker ──────
-// User request: "if the user has shelters in the gear closet, add it to the list
-// of pg-picker. and add a badge. the user´s shelter is the one shown as default.
-// if multiple shelters try to see if the user has packed a shelter in his gear
-// pack. if that is the case show a badge indicating it and that would be the one
-// shown as default".
-function runClosetSandbox(opts) {
-  const closet = opts.closet || [];
-  const packed = opts.packed || {};
-  const sb = {
+// C) The persisted DAY is restored; a day with no hourly rows falls back to
+// its camp-hour values (honest — no fabricated hour).
+const sandboxC = buildSelectionSandbox(Object.assign({}, SAVED_PREFS, { day: 1 }), TRIP_A);
+const slotC = slotWithDom();
+sandboxC.sb.window.PitchGuidePanel.mount(slotC);
+assert.ok(slotC.innerHTML.includes('data-pg-day="1" aria-pressed="true"'), 'the persisted day index is restored');
+const windElC = slotC._els['#pgHudWind'].textContent;
+assert.ok(/36 km\/h/.test(windElC), 'no hourly rows → the day\'s camp-hour wind stands (got "' + windElC + '")');
+assert.equal(slotC._els['#pgHudWind']._style['--gx'], '#fb923c', '36 km/h grades orange');
+
+// ── Regression: the ribbon states the location ONCE and every trip day
+// carries the SAME fields. The trip window (2 days) is a SLICE of a 3-day
+// payload, so the last windowed day used to lose its overnight low + dawn
+// outlook — the payload lookahead is what keeps the cards comparable.
+function buildRibbonSandbox() {
+  var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
+  var day = function (idx, eveningTemp, lowTemp) {
+    return {
+      current: { wind: 10, windDeg: 200, gust: 14, temp: 12, rain: 0 },
+      sunrise: '06:00', sunset: '20:00',
+      hourly: [
+        { dt: h(idx, 20), temp: eveningTemp, wind: 9, gust: 12, windDeg: 200, rain: 0 },
+        { dt: h(idx, 23), temp: eveningTemp - 2, wind: 8, gust: 10, windDeg: 200, rain: 0 },
+        { dt: h(idx + 1, 5), temp: lowTemp, wind: 6, gust: 8, windDeg: 200, rain: 0 }
+      ]
+    };
+  };
+  var svc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 10, windDeg: 200, gust: 14, temp: 12, rain: 0 },
+        days: [day(0, 12, 6), day(1, 9, 3), day(2, 7, -1)]
+      };
+    }
+  };
+  var sb = {
     window: {
-      atReadTripDraft: function () { return { origin: 'Real Origin', startDate: '2026-08-22T12:00', durationDays: 1 }; },
-      atWxService: function () { return esService; },
-      globalT: function () { return null; },
-      globalRightInspector: { registerPanel: function () {} },
-      GearRepository: { getAll: function () { return closet; } },
-      GearTaxonomy: { resolveCategory: function (it) { return (it && it.category) || 'Other'; } },
-      localStorage: {
-        getItem: function (k) {
-          if (k === 'td_gear_checklist') return JSON.stringify(packed);
-          if (k === 'td_pitch_guide_prefs') return opts.prefs ? JSON.stringify(opts.prefs) : null;
-          return null;
-        },
-        setItem: function () {}
-      }
+      atReadTripDraft: function () {
+        return { origin: 'Trailhead', originName: 'Trailhead', startDate: '2026-08-22T12:00', durationDays: 2 };
+      },
+      atWxService: function () { return svc; },
+      // The TRIP WINDOW is a 2-day slice of a 3-day payload.
+      atTripWindowDays: function (days) { return days.slice(0, 2); },
+      localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+      globalRightInspector: { registerPanel: function () {} }
     },
     console: console,
     document: {},
-    Date: Date,
+    Date: Date
   };
   vm.createContext(sb);
   vm.runInContext(stripEsm(panelSrc), sb);
-  return sb.window.PitchGuidePanel.getContent();
+  return sb;
 }
-const CLOSET = [
-  { name: 'Lanshan 1 Pro', category: 'Shelter', weight: 740 },
-  { name: 'Sea to Summit Tarp', category: 'Shelter', weight: 280 },
-  { name: 'Sun Hoody', category: 'Clothing', weight: 180 }
-];
-const closetHtml = runClosetSandbox({ closet: CLOSET, packed: { 'Lanshan 1 Pro': true } });
-assert.ok(/value="closet:Lanshan 1 Pro"/.test(closetHtml), 'a closet shelter is an option in the shelter picker');
-assert.ok(/Lanshan 1 Pro · 740g · PACKED/.test(closetHtml),
-  'the PACKED closet shelter is badged in its own option');
-assert.ok(/id="pgShelterBadge"/.test(closetHtml), 'the picker carries the packed badge');
-assert.ok(closetHtml.indexOf('Sun Hoody') === -1, 'non-shelter closet items never enter the shelter picker');
-assert.ok(closetHtml.indexOf('closet:Sea to Summit Tarp') !== -1, 'every closet shelter is offered, not just the packed one');
-assert.ok(/value="closet:Lanshan 1 Pro" selected/.test(runClosetSandbox({
-  closet: CLOSET, packed: {}, prefs: { shelterModel: 'Lanshan 1 Pro', shelterTouched: true }
-})), 'a stored shelter model comes back selected (the user\u2019s shelter stays the default)');
-const noClosetHtml = runClosetSandbox({ closet: [], packed: {} });
-assert.ok(!/id="pgShelterBadge"/.test(noClosetHtml)
-  && /value="normal" selected/.test(noClosetHtml)
-  && noClosetHtml.indexOf('closet:') === -1,
-  'no closet shelters → the built-in kits only, with no badge');
-assert.ok(/if \(!_activeShelterModel && !_pgShelterUserTouched\) \{/.test(panelSrc)
-  && /_pgDefaultClosetShelter\(closetNow\)/.test(panelSrc)
-  && /if \(!stillThere\) _activeShelterModel = '';/.test(panelSrc),
-  'the packed (else first) closet shelter is the default — never over a hand-made pick, and a shelter that left the closet releases it');
+const ribbonHtml = buildRibbonSandbox().window.PitchGuidePanel.getContent();
+assert.ok(ribbonHtml.includes('pg-ribbon-loc') && ribbonHtml.includes('Trailhead'),
+  'the ribbon states the trip location once, above the cards');
+assert.equal((ribbonHtml.match(/pg-night-chip--low/g) || []).length, 2,
+  'BOTH trip days carry the overnight-low chip (payload lookahead), never just the first');
+assert.equal((ribbonHtml.match(/Overnight low/g) || []).length, 2, 'both cards label the overnight low');
+assert.equal((ribbonHtml.match(/Dawn /g) || []).length, 2, 'both cards carry the next-morning outlook');
+assert.ok(ribbonHtml.includes('3°C') && ribbonHtml.includes('-1°C'),
+  'each low is the coldest pre-dawn hour of ITS OWN night');
 
-// ── Regression: every day card carries the SAME fields ───────────────
-// User report: "if multiple days, we need to display the same fields. currently
-// we show more info in the day 1 than in day 2". The night block always renders
-// its four rows; a reading the payload does not cover is a placeholder chip, and
-// a day with no following morning says so.
-assert.ok((lowEnHtml.match(/class="pg-night-row"/g) || []).length === 8,
-  'both day cards carry the same four night rows (got ' +
-  (lowEnHtml.match(/class="pg-night-row"/g) || []).length + ')');
-assert.ok(lowEnHtml.indexOf('Trip ends — no later morning') !== -1,
-  'the last day\u2019s dawn row states that the trip has no later morning');
-assert.ok(lowEnHtml.indexOf('Next morning') !== -1 && lowEnHtml.indexOf('Overnight low') !== -1,
-  'the row labels are stated on every card (nothing is only implied by day 1)');
-
-// ── Regression: the day card names the place, never raw coordinates ──
-// User request: "if possible show the locaiton name instead of the coordinates".
-function runOriginSandbox(origin, formatter) {
-  const sb = {
-    window: {
-      atReadTripDraft: function () { return { origin: origin, startDate: '2026-08-22T12:00', durationDays: 1 }; },
-      atWxService: function () { return esService; },
-      globalT: function () { return null; },
-      globalRightInspector: { registerPanel: function () {} },
-      tdFormatLocation: formatter,
-      localStorage: { getItem: function () { return null; }, setItem: function () {} }
-    },
-    console: console,
-    document: {},
-    Date: Date,
-  };
-  vm.createContext(sb);
-  vm.runInContext(stripEsm(panelSrc), sb);
-  return sb.window.PitchGuidePanel.getContent();
+// ── Regression: the DEFAULT shelter is the user's OWN (user request — "the
+// user's shelter is the one shown as default … if the user has packed a
+// shelter … that would be the one shown as default"). The placeholder ships as
+// 'normal' and EVERY release before this one wrote that placeholder on mount,
+// so a stored 'normal' must NOT be read as a choice — otherwise the users this
+// default exists for would never get it.
+function mountWithPrefs(prefs) {
+  const sb = buildSelectionSandbox(prefs, TRIP_A);
+  const slot = slotWithDom();
+  sb.sb.window.PitchGuidePanel.mount(slot);
+  const selected = (slot.innerHTML.match(/value="(own:[^"]+|[a-z]+)" selected/) || [])[1] || null;
+  return { html: slot.innerHTML, selected: selected, store: sb.store };
 }
-const namedCard = runOriginSandbox('38.9840,-3.9298', function () { return 'My location'; });
-assert.ok(/class="pg-day-title">My location</.test(namedCard),
-  'the camp title resolves through the canonical place formatter (My location)');
-assert.ok(namedCard.indexOf('38.9840,-3.9298') === -1,
-  'the raw coordinate pair never reaches the card title');
-const rawCard = runOriginSandbox('Wild Camp', undefined);
-assert.ok(/class="pg-day-title">Wild Camp</.test(rawCard),
-  'without the formatter the place name still renders as given');
+
+// D1) No stored preference at all → the PACKED closet shelter.
+const d1 = mountWithPrefs({ trip: '2026-08-22T12:00|Malagon|2' });
+assert.equal(d1.selected, 'own:Zpacks Duplex',
+  'with no stored preference the user\'s own PACKED shelter is the default (got ' + d1.selected + ')');
+assert.ok(d1.html.includes('pg-shelter-badge--packed'),
+  'and it carries the In pack badge');
+assert.ok(JSON.parse(d1.store['td_pitch_guide_prefs']).shelterTouched === false,
+  'the adopted default is NOT recorded as a choice (the closet may change)');
+
+// D2) The pre-change placeholder ('normal', no flag) → still the own shelter.
+const d2 = mountWithPrefs({ trip: '2026-08-22T12:00|Malagon|2', shelter: 'normal' });
+assert.equal(d2.selected, 'own:Zpacks Duplex',
+  'a stored placeholder from an older build does not pin the generic model (got ' + d2.selected + ')');
+
+// D3) A recorded choice sticks — including the generic model, deliberately.
+const d3 = mountWithPrefs({
+  trip: '2026-08-22T12:00|Malagon|2', shelter: 'normal', shelterTouched: true
+});
+assert.equal(d3.selected, 'normal',
+  'a RECORDED choice survives, even when it is the generic model (got ' + d3.selected + ')');
+const d4 = mountWithPrefs({
+  trip: '2026-08-22T12:00|Malagon|2', shelter: 'own:Copper Spur 2', shelterTouched: true
+});
+assert.equal(d4.selected, 'own:Copper Spur 2',
+  'a recorded pick of another owned shelter survives the packed-shelter default (got ' + d4.selected + ')');
+
+// D5) A PRE-FLAG payload holding a non-placeholder shelter was necessarily a
+// pick (only 'normal' was ever auto-written) → it sticks too.
+const d5 = mountWithPrefs({ trip: '2026-08-22T12:00|Malagon|2', shelter: 'own:Copper Spur 2' });
+assert.equal(d5.selected, 'own:Copper Spur 2',
+  'a pre-flag payload holding another owned shelter is honoured as a choice (got ' + d5.selected + ')');
+
+// D6) Nothing to default to → the generic model, and no crash.
+const d6 = (function () {
+  const sb = buildSelectionSandbox({ trip: '2026-08-22T12:00|Malagon|2' }, TRIP_A);
+  sb.store['td_gear_closet'] = JSON.stringify([]);
+  sb.store['td_gear_checklist'] = JSON.stringify({});
+  const slot = slotWithDom();
+  sb.sb.window.PitchGuidePanel.mount(slot);
+  return slot.innerHTML;
+})();
+assert.ok(d6.includes('value="normal" selected'),
+  'a user who owns no shelter falls back to the generic model');
+
+// D7) A chosen shelter that LEFT the closet falls back, never a dangling key.
+const d7 = mountWithPrefs({
+  trip: '2026-08-22T12:00|Malagon|2', shelter: 'own:Gone From Closet', shelterTouched: true
+});
+assert.equal(d7.selected, 'own:Zpacks Duplex',
+  'a chosen shelter that is no longer owned falls back to the closet default (got ' + d7.selected + ')');
 
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

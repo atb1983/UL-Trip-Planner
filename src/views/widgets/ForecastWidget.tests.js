@@ -317,6 +317,14 @@ function buildSandbox(options) {
     globalOpenPreferencesModal(section) { calls.push({ type: 'preferences', section }); },
     DemoDataDialog: options.demoDataDialog || null,
     PluginEventBus: options.pluginEventBus || null,
+    // Network state. The widget asks ConnectionMonitor first (the canonical
+    // seam) and falls back to navigator.onLine; with neither, it fails OPEN —
+    // so every pre-existing group stays "online" unless it opts in.
+    ConnectionMonitor: options.connectionStatus
+      ? { getSnapshot() { return { status: options.connectionStatus }; } }
+      : undefined,
+    // The device copy the offline pre-empt asks about.
+    AppCache: options.appCache || undefined,
     addEventListener() {},
     // Canonical location-change signal. Default store reports no location
     // (widget falls back to the localStorage keys, exactly like a live
@@ -360,7 +368,7 @@ function buildSandbox(options) {
       createElement(tag) { return makeElement(tag); },
       querySelector() { return null; },
     },
-    navigator: { language: locale + '-XX' },
+    navigator: { language: locale + '-XX', onLine: options.onLine === undefined ? true : options.onLine },
     console,
     Date,
     Math,
@@ -859,8 +867,8 @@ async function runTests() {
     // the hazard time) using the unified red/yellow system, plus the same
     // trip day-range highlight as the compact widget.
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
-    t.assert(fullSrc.indexOf("import { _buildDemoWeather, _readTripWindow, _resolveTripSurface } from '/js/widgets/ForecastWidget.mjs'") !== -1,
-      'full widget imports the shared trip-window resolver (_readTripWindow) AND the one trip-surface rule (_resolveTripSurface)');
+    t.assert(fullSrc.indexOf("import { _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast } from '/js/widgets/ForecastWidget.mjs'") !== -1,
+      'full widget imports the shared trip-window resolver (_readTripWindow), the one trip-surface rule (_resolveTripSurface) AND the ONE offline/cache seam (_isOffline / _hasSavedForecast) rather than re-deriving them');
     t.assert(fullSrc.indexOf("import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs'") !== -1,
       'full widget imports the unified hazard helper (forecastDayHazard)');
     // User request: the fcf-haz-card is SHARED — markup, card CSS and the
@@ -1242,6 +1250,134 @@ async function runTests() {
           });
         });
       });
+    });
+  });
+
+  await tester.group('offline with nothing saved ⇒ "no forecast available", never a key message (user request)', (t) => {
+    // User request: "if offline I cannot show demo data!! The weather forecast
+    // should show the cached if available otherwise show that no forecast is
+    // available." With a key configured, demo is suppressed by design, so the
+    // offline + no-cache case needs its OWN honest state — the key-connection
+    // copy describes a server problem the offline user does not have.
+    const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/_isOffline/.test(source) && /ConnectionMonitor/.test(source) && /navigator\.onLine === false/.test(source),
+      'the offline question reads the CANONICAL seam (ConnectionMonitor, else navigator.onLine) — and fails open');
+    t.assert(/function _hasSavedForecast/.test(source) && /isUserScoped/.test(source),
+      'a "nothing is saved" verdict requires a scoped, definitive cache miss (never a guess)');
+    t.assert(/widget\.forecast\.offlineFail\.body/.test(source)
+      && /widget\.forecast\.offlineFail\.retryAria/.test(source),
+      'the offline state has its own copy keys (never the live-fail ones)');
+    t.assert(dict.indexOf("'widget.forecast.offlineFail.body': 'No forecast available") !== -1
+      && dict.indexOf("'widget.forecast.offlineFail.body': 'No hay pronóstico disponible") !== -1,
+      'the new copy ships in BOTH locales of the app-wide dictionary');
+
+    const loc = JSON.stringify({ lat: 40.4, lon: -3.7 });
+    const noCache = {
+      isUserScoped() { return true; },
+      get() { return null; },
+      peek() { return null; },
+    };
+
+    // (a) OFFLINE + key + no cache → the offline state, rendered IMMEDIATELY
+    // (no request is made, so the card cannot follow a "Live data" shell).
+    const ctxOff = buildSandbox({
+      keyAvailable: true, connectionStatus: 'offline', appCache: noCache,
+      storage: { user_location_coords: loc },
+    });
+    vm.runInContext(stripEsm(source), ctxOff.sandbox);
+    ctxOff.sandbox.window.cachedRpc = function () {
+      ctxOff.calls.push({ type: 'rpc' });
+      return Promise.reject(new Error('offline'));
+    };
+    const slotOff = buildMockSlot();
+    ctxOff.sandbox.window.mountForecastWidget(slotOff);
+    // The CARD's own class, not a substring of the stylesheet that precedes it
+    // (FC_ERROR_CSS ships a `.fc-live-error--offline` rule, so a bare class
+    // indexOf is satisfied by the CSS alone and passes on any variant).
+    t.assert(slotOff._innerHTML.indexOf('class="fc-live-error fc-live-error--offline"') !== -1,
+      'offline + no cache renders the OFFLINE state card');
+    t.assert(slotOff._innerHTML.indexOf('No forecast available') !== -1
+      && slotOff._innerHTML.indexOf('you are offline') !== -1,
+      'it says no forecast is available BECAUSE the device is offline');
+    t.assert(slotOff._innerHTML.indexOf('weather key') === -1,
+      'it never blames the weather key for a missing connection');
+    t.assert(slotOff._innerHTML.indexOf('data-fc-live-retry') !== -1,
+      'the offline state still offers a Retry');
+    t.assert(!ctxOff.calls.some((c) => c.type === 'rpc'),
+      'no doomed request is made — the state is stated, not waited for');
+
+    // (b) the SAME shape while ONLINE keeps the key-connection copy: the fix
+    // must not replace a true statement with a false one.
+    const ctxOn = buildSandbox({
+      keyAvailable: true, connectionStatus: 'online', appCache: noCache,
+      storage: { user_location_coords: loc },
+    });
+    vm.runInContext(stripEsm(source), ctxOn.sandbox);
+    ctxOn.sandbox.window.cachedRpc = function () {
+      ctxOn.calls.push({ type: 'rpc' });
+      return Promise.reject(new Error('server down'));
+    };
+    const slotOn = buildMockSlot();
+    ctxOn.sandbox.window.mountForecastWidget(slotOn);
+    // Flush a MACROTASK per settle, not a fixed number of microtask ticks: the
+    // rejection travels through the widget's own promise chain, so counting
+    // ticks is how this assertion gets flaky.
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    return flush().then(() => flush()).then(async () => {
+      t.assert(slotOn._innerHTML.indexOf('class="fc-live-error fc-live-error--live"') !== -1,
+        'online + failed fetch renders the live-fail card, not the offline one — calls '
+          + JSON.stringify(ctxOn.calls));
+      t.assert(slotOn._innerHTML.indexOf('weather key is connected') !== -1,
+        'online it still states the key connection (the true cause)');
+
+      // (c) OFFLINE + a SAVED forecast → the normal path runs, because the
+      // cachedRpc stale fallback is what serves it.
+      const savedCache = {
+        isUserScoped() { return true; },
+        get() { return { days: [{ actualHigh: 9, actualLow: 1, hourly: [] }] }; },
+        peek() { return { ts: Date.now(), ttl: 900 }; },
+      };
+      const ctxSaved = buildSandbox({
+        keyAvailable: true, connectionStatus: 'offline', appCache: savedCache,
+        storage: { user_location_coords: loc },
+      });
+      vm.runInContext(stripEsm(source), ctxSaved.sandbox);
+      ctxSaved.sandbox.window.cachedRpc = function () {
+        ctxSaved.calls.push({ type: 'rpc' });
+        return Promise.resolve({ current: {}, days: [], isDemo: false });
+      };
+      const slotSaved = buildMockSlot();
+      ctxSaved.sandbox.window.mountForecastWidget(slotSaved);
+      t.assert(ctxSaved.calls.some((c) => c.type === 'rpc'),
+        'offline WITH a saved forecast still goes through cachedRpc (the stale fallback serves it)');
+
+      // (d) an UNSCOPED cache cannot answer for this account → never pre-empt.
+      const unscoped = {
+        isUserScoped() { return false; },
+        get() { return null; },
+        peek() { return null; },
+      };
+      const ctxUnscoped = buildSandbox({
+        keyAvailable: true, connectionStatus: 'offline', appCache: unscoped,
+        storage: { user_location_coords: loc },
+      });
+      vm.runInContext(stripEsm(source), ctxUnscoped.sandbox);
+      ctxUnscoped.sandbox.window.cachedRpc = function () {
+        ctxUnscoped.calls.push({ type: 'rpc' });
+        return Promise.reject(new Error('offline'));
+      };
+      const slotUnscoped = buildMockSlot();
+      ctxUnscoped.sandbox.window.mountForecastWidget(slotUnscoped);
+      t.assert(ctxUnscoped.calls.some((c) => c.type === 'rpc'),
+        'an unscoped cache is not evidence of "nothing saved" — the fetch still runs');
+
+      // (e) the FULL panel routes failures through the SAME seam.
+      const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+      t.assert(/function _renderFetchFailure/.test(fullSrc)
+        && /_isOffline\(\)\) _renderOfflineUnavailable/.test(fullSrc),
+        'the full panel routes a failure to the offline state through the shared seam');
+      t.assert(/widget\.forecast\.offlineFail\.body/.test(fullSrc),
+        'the full panel states the same offline copy as the dashboard card');
     });
   });
 

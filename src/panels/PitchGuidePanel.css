@@ -95,6 +95,22 @@
 }
 
 /* ── Multiday Timeline Ribbon ── */
+
+/* The location the ribbon's cards describe — stated ONCE here instead of
+   repeated on every card (and never as a raw coordinate pair). */
+.pg-ribbon-loc {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pg-timeline-ribbon {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -151,16 +167,6 @@
   padding: 1px 6px;
   border-radius: 4px;
   white-space: nowrap;
-}
-
-.pg-day-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-primary, #f8fafc);
-  margin: 3px 0 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .pg-day-meta {
@@ -242,6 +248,62 @@
   border: 1px solid rgba(6, 182, 212, 0.35);
   border-radius: var(--radius-lg, 16px);
   padding: 16px;
+}
+
+/* ── Collapsible blueprint (user request) ──
+   Same affordance as the view's accordions (a caret control that flips, a
+   persisted state), but the sim HEAD cannot itself be the toggle button — it
+   holds the pickers — so the control rides at the end of the head row and
+   the hide has ONE owner: `.pg-sim-collapsed` on the container. An inline
+   `display` would be cleared by the next re-render and the two states would
+   then disagree. */
+.pg-sim-body {
+  min-width: 0;
+}
+
+.pg-sim-collapsed .pg-sim-body {
+  display: none;
+}
+
+.pg-sim-toggle {
+  /* margin:0 neutralizes the legacy `button { margin-top: 25px }` leak. */
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 32px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary, #94a3b8);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.pg-sim-toggle:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary, #f8fafc);
+}
+
+.pg-sim-toggle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+/* Expanded = the body is showing, so the caret points up like an open
+   accordion's (same rule shape as `.pg-accordion.open .pg-caret`). */
+.pg-sim-container:not(.pg-sim-collapsed) .pg-sim-toggle .pg-caret {
+  transform: rotate(180deg);
+}
+
+.pg-sim-toggle .pg-caret {
+  margin-left: 0;
 }
 
 .pg-sim-head {
@@ -404,7 +466,9 @@
   #pgTopoBackground .pg-topo-band-3,
   .pg-hud-br,
   .pg-slider-strip,
-  .pg-time-bar {
+  .pg-time-bar,
+  .pg-sim-toggle,
+  .pg-sim-toggle .pg-caret {
     transition: none !important;
   }
 }
@@ -455,6 +519,12 @@
   appearance: none;
 }
 
+/* Owned shelter names are longer than a generic model label ('Zpacks Duplex ·
+   In pack'); give that one select the room to show them. */
+.pg-picker--shelter select {
+  max-width: 260px;
+}
+
 .pg-picker select option {
   background: var(--card, #121c32);
   color: var(--text-primary, #f8fafc);
@@ -482,6 +552,30 @@
   outline: 2px solid var(--accent, #06b6d4);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* Status badge for the ACTIVE shelter when it is the user's own (a native
+   <select> can only carry text, so the badge rides beside it). */
+.pg-shelter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  color: #93c5fd;
+  background: rgba(96, 165, 250, 0.12);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+}
+
+.pg-shelter-badge--packed {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.32);
 }
 
 /* ── Range sliders (time-of-day + manual heading) ──
@@ -1092,6 +1186,13 @@
   line-height: 1.4;
 }
 
+/* The owned shelter the kit describes (name · weight · packed state). */
+.pg-staking-own {
+  margin: 0 0 4px;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+}
+
 /* Honesty notes — the derived metrics & scenario detail are estimates. */
 .pg-factors-note,
 .pg-sim-note {
@@ -1254,6 +1355,13 @@
 
 .pg-hud-value--wind {
   color: #f87171;
+}
+
+/* Wind value color-graded by SPEED through the canonical WeatherGrades
+   palette, painted as `--gx` (the same contract as the designer's env tiles).
+   Sits after `.pg-hud-value--wind`, whose flat red is the pre-JS fallback. */
+.pg-hud-value[data-grad="wind"] {
+  color: var(--gx, #f87171);
 }
 
 .pg-hud-value--accent {

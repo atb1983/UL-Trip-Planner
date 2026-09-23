@@ -105,7 +105,10 @@ function createMockElement(tagName) {
     },
     attributes: {},
     style: { _props: {}, setProperty(k, v) { this._props[k] = v; } },  // supports el.style.display + setProperty (Achievements confetti)
-    setAttribute(k, v) { this.attributes[k] = String(v); },
+    // `id` mirrors the attribute (real DOM): panels set it either way
+    // (`el.id = 'x'`, `el.setAttribute('id', 'x')`), and an id lookup that
+    // only understood one of the two silently missed the other.
+    setAttribute(k, v) { this.attributes[k] = String(v); if (k === 'id') this.id = String(v); },
     getAttribute(k) { return this.attributes[k] !== undefined ? this.attributes[k] : null; },
     hasAttribute(k) { return this.attributes[k] !== undefined; },
     removeAttribute(k) { delete this.attributes[k]; },
@@ -134,7 +137,7 @@ function createMockElement(tagName) {
         if (!node || !node.children) return;
         for (const child of node.children) {
           let match = false;
-          if (sel.startsWith('#') && child.getAttribute('id') === sel.slice(1)) match = true;
+          if (sel.startsWith('#') && (child.getAttribute('id') === sel.slice(1) || child.id === sel.slice(1))) match = true;
           else if (sel.startsWith('.')) {
             // Compound classes (.a.b) match when EVERY token is present,
             // mirroring real-DOM selector semantics (used e.g. by the
@@ -219,6 +222,14 @@ function createMockElement(tagName) {
     scrollIntoView: () => {},  // panel mount auto-scrolls the NOW card/row
     focus: () => {},  // search clear buttons re-focus the input after reset
   };
+
+  // className and classList are two views of ONE value (real DOM): panels
+  // assign the backdrop layer's class through `el.className`, and a test that
+  // then asks classList must see it (and vice versa).
+  Object.defineProperty(el, 'className', {
+    get() { return [...el.classList._classes].join(' '); },
+    set(v) { el.classList._classes = new Set(String(v).split(/\s+/).filter(Boolean)); },
+  });
 
   // isConnected — walks the parentElement chain up to the sandbox
   // document.body (real DOM semantics). Panel handlers gate re-renders on
@@ -354,7 +365,11 @@ function buildPanelSandbox(mockWindow) {
       };
       return el;
     })(),
-    getElementById: () => null,
+    // Real-DOM lookup for the body's own subtrees: ColorTintPanel's backdrop
+    // layer is created ONCE and then found again by every later apply (the
+    // theme panel, the boot applier), so an always-null lookup would let a
+    // duplicate or a stale layer pass unnoticed.
+    getElementById(id) { return this.body.querySelector('#' + id); },
     addEventListener: () => {},
     removeEventListener: () => {},  // remounts (e.g. Discovery ⋯ overflow wiring) clean up the doc listener
   };
@@ -3950,10 +3965,12 @@ async function runTests() {
       localStorage: lsSpy,
       cachedGearItems: [
         // Photo present → real image in the hero (no fallback glyph).
-        { id: '1', name: 'NeoAir Pad', weight: 410, category: 'Sleep', subcategory: ['Sleep 🛌>Pad'], imgUrl: 'https://img.example.com/pad.jpg' },
+        // Two activities across the three items so the grouping (default:
+        // nested activity) still produces TWO carousel tracks.
+        { id: '1', name: 'NeoAir Pad', weight: 410, category: 'Sleep', subcategory: ['Sleep 🛌>Pad'], imgUrl: 'https://img.example.com/pad.jpg', bestForActivity: 'hiking' },
         // No photo → category gradient + glyph fallback.
-        { id: '2', name: 'Aeon Li Tent', weight: 540, category: 'Shelter', subcategory: ['Shelter ⛺>Tent'], brand: 'Zpacks' },
-        { id: '3', name: 'Stove', weight: 25, category: 'Cook & Hydration', markedAsWeightType: 1, tags: ['cooking'] },
+        { id: '2', name: 'Aeon Li Tent', weight: 540, category: 'Shelter', subcategory: ['Shelter ⛺>Tent'], brand: 'Zpacks', bestForActivity: 'hiking' },
+        { id: '3', name: 'Stove', weight: 25, category: 'Cook & Hydration', markedAsWeightType: 1, tags: ['cooking'], bestForActivity: 'walk' },
       ],
       globalRightInspector: {
         openSubPanel: function (id, opts) { captured = { id: id, opts: opts }; }
@@ -4034,9 +4051,10 @@ async function runTests() {
     t.assert(captured !== null && captured.id === 'gear-detail',
       'visual card click opens the gear-detail subpanel');
 
-    // Carousel sub-mode: per-category sections + arrows + toggle back.
+    // Carousel sub-mode: one track per TOP-LEVEL group (the nested activity
+    // tree's level 1), each with its own arrow pair, + toggle back.
     t.assert(slotEl.querySelectorAll('.vis-carousel-section').length >= 2,
-      'one carousel track section per category');
+      'one carousel track section per top-level group');
     const arrows = slotEl.querySelectorAll('.carousel-arrow');
     t.assert(arrows.length >= 4 && (arrows[0].getAttribute('data-car-track') || '') !== '',
       'carousel arrows wired per track with data-car-track');
@@ -4167,36 +4185,67 @@ async function runTests() {
   });
 
   // ─── GearClosetPanel Group by default ──────────────────────────────────────
-  // Group by defaults to SUBCATEGORY (user request) — the grid + table
-  // render one header per subcategory token (multi-value tokens appear in
-  // each of their groups). Header order is count-desc and each header
-  // carries the per-group item count. Items without a subcategory sink
-  // into 'Uncategorized'.
-  await tester.group('GearClosetPanel: grid + table group by subcategory by default', (t) => {
+  // Group by defaults to ACTIVITY, and that mode NESTS: activity → category →
+  // subcategory (user request: "group by activity, then by category, then by
+  // subcategory ... and this is the default selected group by for new users").
+  // Each level is the same { key, label, iconHtml, tint, items } shape so the
+  // grid, table and card renderers walk one tree; only the levels below the
+  // activity carry a + (an activity can't name a category).
+  await tester.group('GearClosetPanel: activity grouping is the default and nests category + subcategory', (t) => {
     const lsStore = {};
     const lsSpy = {
       getItem: (k) => (k in lsStore ? lsStore[k] : null),
       setItem: (k, v) => { lsStore[k] = String(v); },
       removeItem: (k) => { delete lsStore[k]; },
     };
+    // Two activities with independent category trees: hiking holds the
+    // Shelter pair (one category, two subcategories) plus a Sleep item, walk
+    // holds a Cook item.
+    const ITEMS = [
+      { id: '1', name: 'Tent', weight: 1200, category: 'Shelter', subcategory: ['Shelter ⛺>Tent'], bestForActivity: 'hiking' },
+      { id: '2', name: 'Tarp', weight: 700, category: 'Shelter', subcategory: ['Shelter ⛺>Tarp'], bestForActivity: 'hiking' },
+      { id: '3', name: 'Sleeping Bag', weight: 800, category: 'Sleep', subcategory: ['Sleep 🛌>Sleeping Bag'], bestForActivity: 'hiking' },
+      { id: '4', name: 'Stove', weight: 200, category: 'Cook & Hydration', subcategory: ['Cook & Hydration 🍳>Stove'], bestForActivity: 'walk' },
+    ];
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       localStorage: lsSpy,
-      cachedGearItems: [
-        // Two items in the SAME category but DIFFERENT subcategories — under
-        // category grouping that is 1 header, under subcategory grouping 2.
-        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter', subcategory: ['Shelter ⛺>Tent'] },
-        { id: '2', name: 'Tarp', weight: 700, category: 'Shelter', subcategory: ['Shelter ⛺>Tarp'] },
-        // Two items sharing one subcategory — one 2-item subcategory group.
-        { id: '3', name: 'Sleeping Bag', weight: 800, category: 'Sleep', subcategory: ['Sleep 🛌>Sleeping Bag'] },
-        { id: '4', name: 'Quilt', weight: 500, category: 'Sleep', subcategory: ['Sleep 🛌>Sleeping Bag'] },
-        { id: '5', name: 'Stove', weight: 200, category: 'Cook & Hydration', subcategory: ['Cook & Hydration 🍳>Stove'] },
-      ],
+      cachedGearItems: ITEMS,
     });
     const gcObj = gcWin.GearClosetPanel;
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
 
+    // 1. The grouping seam resolves the whole tree without a render.
+    const tree = gcObj._computeGroups(ITEMS, 'activity');
+    t.assert(tree.map(g => g.key).sort().join(',') === 'hiking,walk',
+      'level 1 is the ACTIVITY (got ' + tree.map(g => g.key).join(',') + ')');
+    const hiking = tree.find(g => g.key === 'hiking');
+    t.assert(hiking.subgroups.map(g => g.key).sort().join(',') === 'Shelter,Sleep',
+      'level 2 is the CATEGORY (got ' + hiking.subgroups.map(g => g.key).join(',') + ')');
+    const shelter = hiking.subgroups.find(g => g.key === 'Shelter');
+    t.assert(shelter.subgroups.map(g => g.key).sort().join(',') === 'Shelter ⛺>Tarp,Shelter ⛺>Tent',
+      'level 3 is the SUBCATEGORY token (got ' + shelter.subgroups.map(g => g.key).join(',') + ')');
+    t.assert(shelter.items.length === 2 && shelter.subgroups[0].items.length === 1,
+      'every level keeps its own item list for the header count');
+    t.assert(shelter.subgroups[0].label === 'Tent' && shelter.subgroups[0].sub === 'Tent'
+      && shelter.subgroups[0].cat === 'Shelter',
+      'a leaf header labels the CHILD and carries both prefill fields (cat + sub)');
+    const walk = tree.find(g => g.key === 'walk');
+    t.assert(walk.subgroups.length === 1 && walk.subgroups[0].key === 'Cook & Hydration',
+      'the second activity nests its own independent category tree');
+
+    // 2. The two flat modes are still offered — and stay FLAT (no subgroups).
+    const flatSub = gcObj._computeGroups(ITEMS, 'subcategory');
+    t.assert(flatSub.length === 4 && !flatSub[0].subgroups
+      && flatSub[0].key === 'Shelter ⛺>Tent' && flatSub[0].label === 'Shelter ⛺>Tent',
+      'subcategory mode is still one flat level of full tokens');
+    const flatCat = gcObj._computeGroups(ITEMS, 'category');
+    t.assert(flatCat.length === 3 && !flatCat[0].subgroups,
+      'category mode is still one flat level of categories (got ' + flatCat.length + ')');
+
+    // 3. The rendered grid/table/card walk the same tree, and the depth is on
+    //    the markup (data-gc-depth) so the CSS steps each level in.
     const html = slotEl.innerHTML;
     // Scope by HTML source region (the mock DOM's tree nesting is quirky for
     // this deeply nested markup): count .gc-group-hdr inside the grid region
@@ -4212,37 +4261,58 @@ async function runTests() {
     // per-group carousels — so the carousel marker ends the card region.
     const cardHtml = region('id="gc-view-visual"', 'gc-visual-carousel-sect');
     const count = (h, re) => (h.match(re) || []).length;
-    const hdrRe = /class="gc-group-hdr"/g;
-    const rowRe = /class="gc-group-row"/g;
-    // 4 subcategory groups (Tent · Tarp · Sleeping Bag · Stove) — category
-    // grouping would give 3 (Shelter · Sleep · Cook), so this count is the
-    // proof that subcategory is the active default.
-    t.assert(count(gridHtml, hdrRe) === 4, 'grid renders 4 subcategory headers (got ' + count(gridHtml, hdrRe) + ', category mode would give 3)');
-    t.assert(count(cardHtml, hdrRe) === 4, 'card view scan grid renders the same 4 headers (got ' + count(cardHtml, hdrRe) + ')');
-    t.assert(count(html, rowRe) === 4, 'table renders 4 subcategory headers (got ' + count(html, rowRe) + ')');
-    // The shared Sleep 🛌>Sleeping Bag group (2 items) is first in
-    // count-desc order; the mock DOM only matches simple selectors, so
-    // grab the first count pill.
+    const atDepth = (h, d) => count(h, new RegExp('class="gc-group-hdr" data-group="[^"]*" data-gc-depth="' + d + '"', 'g'));
+    // 2 activity headers · 3 category headers (hiking's Shelter + Sleep, walk's
+    // Cook & Hydration) · 4 subcategory headers (Tent · Tarp · Sleeping Bag ·
+    // Stove) — subcategory grouping would give 4 and category 3, so the ladder
+    // is the proof that the nested activity mode is the active default.
+    t.assert(atDepth(gridHtml, 1) === 2, 'grid renders one depth-1 header per activity (got ' + atDepth(gridHtml, 1) + ')');
+    t.assert(atDepth(gridHtml, 2) === 3, 'grid nests one depth-2 header per category (got ' + atDepth(gridHtml, 2) + ')');
+    t.assert(atDepth(gridHtml, 3) === 4, 'grid nests one depth-3 header per subcategory (got ' + atDepth(gridHtml, 3) + ')');
+    t.assert(atDepth(cardHtml, 1) === 2 && atDepth(cardHtml, 3) === 4,
+      'the card view scan grid walks the same nested tree');
+    t.assert(count(html, /class="gc-group-row"/g) === 9,
+      'the table renders the same 9 headers as rows (got ' + count(html, /class="gc-group-row"/g) + ')');
+    // A leaf renders the CHILD label, not the stored 'Parent>Child' path.
+    t.assert(gridHtml.indexOf('data-group="Shelter ⛺&gt;Tent" data-gc-depth="3"') !== -1
+      && gridHtml.indexOf('Tent<span class="gc-group-count">1</span>') !== -1,
+      'a depth-3 header carries the full token + the child label');
+    // The + belongs to the levels BELOW the activity: the 3 category and 4
+    // subcategory headers render one (7), the 2 activity headers never do.
+    t.assert(count(gridHtml, /class="gc-add-in-group"/g) === 7,
+      'the + renders on the category + subcategory headers only (got ' + count(gridHtml, /class="gc-add-in-group"/g) + ')');
+    t.assert(gridHtml.indexOf('data-add-cat="Shelter" data-add-sub="Tent"') !== -1,
+      'the subcategory + pre-fills the category AND the child');
+
+    // Counts: the activity pill owns its whole subtree (hiking = 3), the
+    // category pill its own items (Shelter = 2), the leaf its own (Tent = 1).
     const groupCount = slotEl.querySelector('.gc-group-count');
-    t.assert(groupCount && groupCount.textContent.indexOf('2') !== -1,
-      'group headers carry the item count (Sleep subcategory has 2 items)');
+    t.assert(groupCount && groupCount.textContent === '3',
+      'the activity header counts its whole subtree (got ' + (groupCount && groupCount.textContent) + ')');
+    t.assert(gridHtml.indexOf('Shelter<span class="gc-group-count">2</span>') !== -1,
+      'a category header counts its own items');
 
     // Stale td_gc_groupby=0 from a previous install must not change the
     // default grouping — the key is no longer read.
-    t.assert((html.match(/class="gc-group-hdr"/g) || []).length === 8,
+    t.assert((html.match(/class="gc-group-hdr"/g) || []).length === 18,
       'stale td_gc_groupby=0 storage is ignored, headers still rendered (grid + card view)');
 
     // Canonical tint on the group headers (user request): each header carries
     // its group's GearTaxonomy color via the --gc-group-tint custom property,
-    // and the header CSS consumes it (label, count pill, gradient band).
-    const firstHdr = slotEl.querySelector('.gc-group-hdr');
-    const hdrStyle = firstHdr && firstHdr.getAttribute('style') || '';
+    // and the header CSS consumes it (label, count pill, gradient band). The
+    // tint lives on the nested levels — an ACTIVITY header stays neutral.
+    const catHdr = slotEl.querySelector('.gc-group-hdr[data-group="Shelter"]');
+    const hdrStyle = catHdr && catHdr.getAttribute('style') || '';
     t.assert(hdrStyle.indexOf('--gc-group-tint:') !== -1,
-      'group headers carry the --gc-group-tint custom property');
+      'category/subcategory headers carry the --gc-group-tint custom property');
     const cssSrc = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(cssSrc.indexOf('.gc-group-hdr {') !== -1 && cssSrc.indexOf('var(--gc-group-tint') !== -1
       && cssSrc.indexOf('.gc-group-hdr-cell') !== -1 && cssSrc.indexOf('var(--gc-group-tint') !== -1,
       'grid + table group-header CSS tints via --gc-group-tint');
+    t.assert(cssSrc.indexOf('.gc-group-hdr[data-gc-depth="2"]') !== -1
+      && cssSrc.indexOf('.gc-group-hdr[data-gc-depth="3"]') !== -1
+      && cssSrc.indexOf('.gc-group-hdr-cell[data-gc-depth="3"]') !== -1,
+      'the CSS steps each nested level in (grid + table)');
   });
 
   // ─── GearClosetPanel category chips follow canonical taxonomy order ──────
@@ -4790,16 +4860,16 @@ async function runTests() {
   // but a filter/search hides rows via display — so the counter must be
   // recomputed to the SHOWN count. Partial groups render "visible/total";
   // fully-filtered groups hide their header (user report: activity filter
-  // left the count at the full subcategory total).
+  // left the count at the full subcategory total). In the nested default the
+  // header owns exactly its own subtree, so each level recomputes on its own.
   await tester.group('GearClosetPanel: group counters reflect the filtered view', (t) => {
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [
-        { id: '1', name: 'Puffy Jacket', weight: 300, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'hiking;running' },
+        { id: '1', name: 'Puffy Jacket', weight: 300, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'hiking' },
         { id: '2', name: 'Softshell', weight: 420, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'hiking' },
         { id: '3', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'cycling' },
-        // A second group whose only item is 'any' — so an activity filter
-        // collapses THIS group entirely while the Active Layer group is only
-        // partially filtered.
+        // A second group whose only item is 'any' — so a filter collapses THIS
+        // group entirely while the hiking subtree is unaffected.
         { id: '4', name: 'Quilt', weight: 500, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Neutral', bestForActivity: 'any' },
       ],
     });
@@ -4820,27 +4890,39 @@ async function runTests() {
       return h ? h : null;
     };
     const hdr = countOf('Active Layer');
-    t.assert(!!hdr && hdr.querySelector('.gc-group-count').textContent === '3',
-      'group counter starts at the full item count');
+    t.assert(!!hdr && hdr.querySelector('.gc-group-count').textContent === '2',
+      'the leaf counter starts at its own subtree total (hiking\'s Active Layer = 2)');
     const sleepHdr = countOf('Neutral');
     t.assert(!!sleepHdr && sleepHdr.querySelector('.gc-group-count').textContent === '1',
       'second group counter starts at its own total');
 
-    // Filter to Hiking only → Puffy Jacket + Softshell show, Rain Shell hides
-    // → the Active Layer counter becomes "2/3"; the Sleep group (only 'any')
-    // has zero visible items, so its header collapses.
+    // A search that matches only ONE item of a leaf group → that group's
+    // counter reads "visible/total" and the groups with nothing left hide.
+    const searchInput = slotEl.querySelector('#gc-panel-search');
+    searchInput.value = 'puffy';
+    searchInput.dispatchEvent({ type: 'input' });
+    t.assert(countOf('Active Layer').querySelector('.gc-group-count').textContent === '1/2',
+      'a partially-filtered group shows the SHOWN/TOTAL count (got '
+      + countOf('Active Layer').querySelector('.gc-group-count').textContent + ')');
+    t.assert(countOf('Neutral').style.display === 'none',
+      'a group with zero visible items collapses its header');
+    searchInput.value = '';
+    searchInput.dispatchEvent({ type: 'input' });
+
+    // Filter to Hiking only → the hiking subtree is intact, every other
+    // top-level group (cycling · any) hides.
     const hikingChip = slotEl.querySelector('.gc-chip[data-activity="hiking"]');
     t.assert(!!hikingChip, 'activity chip is rendered');
     hikingChip.dispatchEvent('click');
-    t.assert(countOf('Active Layer').querySelector('.gc-group-count').textContent === '2/3',
-      'after filtering, the group counter shows the SHOWN count (2/3)');
+    t.assert(countOf('Active Layer').querySelector('.gc-group-count').textContent === '2',
+      'the hiking subtree keeps its own count once filtered');
     t.assert(countOf('Neutral').style.display === 'none',
       'a group with zero visible items collapses its header');
 
-    // Clearing to All Activities restores the full count + both headers.
+    // Clearing to All Activities restores the full counts + both headers.
     const allChip = slotEl.querySelector('.gc-chip[data-activity="all"]');
     allChip.dispatchEvent('click');
-    t.assert(countOf('Active Layer').querySelector('.gc-group-count').textContent === '3'
+    t.assert(countOf('Active Layer').querySelector('.gc-group-count').textContent === '2'
       && countOf('Neutral').style.display !== 'none'
       && countOf('Neutral').querySelector('.gc-group-count').textContent === '1',
       'clearing the filter restores full counts and both group headers');
@@ -5473,8 +5555,8 @@ async function runTests() {
     const captured = [];
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [
-        { id: '1', name: 'Quilt', weight: 400, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Quilts', markedAsWeightType: 0 },
-        { id: '2', name: 'Tent', weight: 1200, category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Freestanding', markedAsWeightType: 0 },
+        { id: '1', name: 'Quilt', weight: 400, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Quilts', markedAsWeightType: 0, bestForActivity: 'hiking' },
+        { id: '2', name: 'Tent', weight: 1200, category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Freestanding', markedAsWeightType: 0, bestForActivity: 'hiking' },
       ],
       globalShowAddGearModalWithPrefilledItem: (prefill) => { captured.push(prefill); },
     });
@@ -5482,20 +5564,21 @@ async function runTests() {
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
-    const headers = () => {
+    const headers = (depth) => {
       const grid = slotEl.querySelector('#gc-view-grid');
       return Array.prototype.slice.call(grid.children)
-        .filter(c => c.classList.contains('gc-group-hdr'));
+        .filter(c => c.classList.contains('gc-group-hdr'))
+        .filter(c => depth === undefined || c.getAttribute('data-gc-depth') === String(depth));
     };
 
-    // Default grouping is subcategory → each header's + carries parent+child.
-    // (The mock's getAttribute keeps HTML entities, so match on the button's
-    // own data-add-sub instead of the '>' in data-group.)
-    const hdr = headers().find(h => {
+    // Default grouping is the nested activity tree: the LEAF (depth 3) header's
+    // + carries parent+child. (The mock's getAttribute keeps HTML entities, so
+    // match on the button's own data-add-sub instead of the '>' in data-group.)
+    const hdr = headers(3).find(h => {
       const p = h.querySelector('.gc-add-in-group');
       return p && p.getAttribute('data-add-sub');
     });
-    t.assert(!!hdr, 'a subcategory-grouped header renders');
+    t.assert(!!hdr, 'a depth-3 (subcategory) header renders');
     const plus = hdr.querySelector('.gc-add-in-group');
     t.assert(!!plus, 'subcategory header shows the + button');
     t.assert((plus.getAttribute('data-add-cat') || '').indexOf('Sleep') !== -1
@@ -5506,19 +5589,31 @@ async function runTests() {
       && captured[0].subcategory === 'Quilts',
       'clicking + opens the add dialog pre-filled with the group (category + subcategory)');
 
-    // The category/activity branches are mode-dependent, so they're pinned
-    // against the SOURCE (the mock's selector matcher can't query the
-    // comma-separated group-by buttons, so a click can't flip _groupBy here):
-    //  - category mode: + carries the category alone, no data-add-sub
-    //  - activity mode: no + at all (nothing to inherit)
-    //  - 'Uncategorized' sub bucket: no + (falls back to the plain add)
+    // The ACTIVITY level can't name a category, so it renders no + at all.
+    t.assert(headers(1).length === 1
+      && headers(1).every(h => !h.querySelector('.gc-add-in-group')),
+      'the activity header renders no +');
+    // ...and the category level carries the category alone (no data-add-sub).
+    const catPlus = headers(2)[0].querySelector('.gc-add-in-group');
+    t.assert(!!catPlus && catPlus.getAttribute('data-add-sub') === null,
+      'a category-level + carries the category only');
+
+    // The mode-dependent branches are pinned against the SOURCE (the mock's
+    // selector matcher can't query the comma-separated group-by buttons, so a
+    // click can't flip _groupBy here):
+    //  - nested levels inherit { cat, sub } passed by the walker
+    //  - FLAT category mode: + carries the category alone, no data-add-sub
+    //  - FLAT activity mode: no + at all (nothing to inherit)
+    //  - FLAT 'Uncategorized' sub bucket: no + (falls back to the plain add)
     const srcG = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     const groupAddFn = srcG.slice(srcG.indexOf('function _groupAddHtml'), srcG.indexOf('var _groupBy = '));
-    t.assert(/if \(!group \|\| _groupBy === 'activity'\) return '';/.test(groupAddFn)
-      && /var sub = '';/.test(groupAddFn)
+    t.assert(/if \(nested\) \{/.test(groupAddFn)
+      && /cat = String\(nested\.cat \|\| ''\);/.test(groupAddFn)
+      && /sub = String\(nested\.sub \|\| ''\);/.test(groupAddFn)
+      && /if \(_groupBy === 'activity'\) return '';/.test(groupAddFn)
       && /if \(_groupBy === 'subcategory'\) \{/.test(groupAddFn)
       && /sub = key\.slice\(sep \+ 1\)\.trim\(\);/.test(groupAddFn),
-      'activity groups never render a +; the category branch carries no sub (only subcategory grouping resolves one)');
+      'a nested header inherits { cat, sub }; a FLAT activity group never renders a + and only flat subcategory grouping resolves a sub');
     t.assert(/key === 'Uncategorized' \|\| !key/.test(groupAddFn)
       && groupAddFn.indexOf('sep === -1') !== -1,
       'Uncategorized / bare-sub groups get no + (nothing to inherit)');
@@ -7008,6 +7103,77 @@ async function runTests() {
       '.tint-pill-btn has a positioning context so the badge anchors in-pill');
   });
 
+  // ─── ColorTintPanel: the backdrop layer has ONE owner ─────────────────
+  // User report: "dashboard if no connection to the server we do not load our
+  // normal bg". The theme is device-local (per-account localStorage keys), so
+  // nothing has to be fetched to paint it — but the layer ELEMENT is created by
+  // the Theme panel's apply path, and the boot applier only ever set
+  // html[data-backdrop]. Offline (the identity-resolved pass never ran) the
+  // dashboard therefore sat on the neutral default until the user opened the
+  // Theme panel. The seam that fixes it also has to stay the ONLY place that
+  // touches that element.
+  await tester.group('ColorTintPanel: the backdrop layer is one owned element', (t) => {
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const win = loadPanel('ColorTintPanel.mjs', {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    const doc = win.document;
+    const sync = win.ColorTintPanel.syncBackdropLayer;
+    t.assert(typeof sync === 'function',
+      'the layer seam is exposed on the panel bridge (the boot theme applier calls it)');
+    if (typeof sync !== 'function') return;
+
+    sync('robot');
+    const layer = doc.getElementById('td-svg-backdrop-container');
+    t.assert(layer !== null, 'a pattern backdrop creates the layer');
+    t.assert(!!layer && layer.getAttribute('data-svg-mode') === 'robot', '...with the chosen mode');
+    t.assert(!!layer && layer.style.display === 'block', '...and visible');
+    t.assert(!!layer && layer.parentElement === doc.body, '...prepended to body');
+    t.assert(!!layer && layer.classList.contains('td-svg-backdrop-layer'),
+      '...carrying the CSS class the backdrop rules hang off');
+
+    sync('robot');
+    const copies = doc.body.querySelectorAll('#td-svg-backdrop-container');
+    t.assert(copies.length === 1, 'applying again REUSES the element (never a second layer)');
+    t.assert(copies.length === 1 && copies[0] === layer, '...the same node, so the CSS applies once');
+
+    sync('tod');
+    t.assert(doc.getElementById('td-svg-backdrop-container') === layer,
+      'a ToD/custom-canvas mode keeps the node (the ToD sky paints behind it)');
+    t.assert(layer.style.display === 'none',
+      '...but HIDES it, so a pattern art never lingers over the day sky');
+    t.assert(layer.innerHTML === '', '...and drops its contents');
+
+    sync('');
+    t.assert(layer.style.display === 'none',
+      'a falsy mode reads as no backdrop (the default canvas), never as art');
+    // A falsy/default mode must not CREATE the layer either — no empty div
+    // prepended to body for the default canvas.
+    const freshWin = loadPanel('ColorTintPanel.mjs', {
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    });
+    freshWin.ColorTintPanel.syncBackdropLayer('');
+    t.assert(freshWin.document.getElementById('td-svg-backdrop-container') === null,
+      'the default canvas creates nothing (no empty layer element)');
+
+    sync('invaders');
+    t.assert(layer.style.display === 'block' && layer.innerHTML.length > 0,
+      'the arcade backdrop repaints its screen when it is selected');
+
+    // ONE owner: the Theme panel applies through the same function, and no
+    // other place in the panel may create or find that element itself.
+    t.assert((tintMjs.match(/td-svg-backdrop-container/g) || []).length === 2,
+      'the element id appears once in the lookup + once in the create path (no third copy)');
+    t.assert(/_syncBackdropLayer\(backdropMode\)/.test(tintMjs),
+      'the Theme panel applies the backdrop through the seam');
+    t.assert(/syncBackdropLayer: _syncBackdropLayer/.test(tintMjs),
+      '...and the bridge property is that same function');
+  });
+
   // User request: a light canvas (light custom color, or a TOD day sky) must
   // NOT wash out the surfaces placed over the bg — topbar/footer/rail/widget
   // cards/inspector sheets/menus get near-opaque dark glass via a scoped
@@ -8078,8 +8244,11 @@ async function runTests() {
       // not-in-closet / reuse.
       t.assert(html.indexOf('gop-badge-legend') !== -1 && (html.match(/gop-bl-item/g) || []).length === 5,
         'legend carries all 5 color meanings (got ' + (html.match(/gop-bl-item/g) || []).length + ')');
-      t.assert(/gop-foot-note[\s\S]*gop-badge-legend[\s\S]*gop-shortcuts/.test(html),
-        'legend is EMBEDDED in the footer note, above the keyboard shortcuts (single footer strip)');
+      // The keyboard-shortcut paragraph under the legend was removed (user
+      // request) — the footer note is the legend alone now.
+      t.assert(/gop-foot-note[\s\S]*gop-badge-legend/.test(html)
+        && html.indexOf('gop-shortcuts') === -1 && html.indexOf('gop-kbd') === -1,
+        'legend is the whole footer note — the keyboard-shortcut row is gone');
       t.assert(html.indexOf('gop-cat-rail') !== -1 && html.indexOf('gop-cat-rail') < html.indexOf('gop-badge-legend'),
         'legend is no longer in the header — it renders after the category rail');
       t.assert(html.indexOf('REQUIRED') !== -1 && html.indexOf('not in closet') !== -1
@@ -10908,6 +11077,116 @@ async function runTests() {
       '.wg-cat-chip carries margin:0 (neutralizes the legacy button { margin-top: 25px } leak that pushed the chips down)');
     t.assert(block && /width:\s*auto/.test(block[0]),
       '.wg-cat-chip carries width:auto (overrides the legacy button { width:100% } stretch)');
+  });
+
+  // ─── Gear Closet + Gear Optimizer polish pass ────────────────────────────
+  // The condensed rails, the 2-line item name (without growing the card), the
+  // removed table underline, the nested group-by default, the single-owner
+  // icons and the simulator's cold bound — user requests, pinned so a later
+  // restyle cannot quietly undo them.
+  await tester.group('Gear Closet / Optimizer: condensed rails, 2-line names, cold bound', (t) => {
+    const gcCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+
+    // 1. Two-line item names WITHOUT changing the card height: the name block
+    //    always reserves both lines and the footer gives that space back.
+    const nameBlock = gcCss.match(/\.gc-card-name \{[^}]*\}/);
+    t.assert(!!nameBlock && /-webkit-line-clamp:\s*2/.test(nameBlock[0]) && /min-height:\s*2\.5em/.test(nameBlock[0]),
+      'a card name clamps to 2 lines and always reserves both (min-height 2.5em)');
+    const footBlock = gcCss.match(/\.gc-card-footer \{[^}]*\}/);
+    t.assert(!!footBlock && /margin-top:\s*2px/.test(footBlock[0]) && /padding-top:\s*1px/.test(footBlock[0]),
+      'the card footer is condensed by exactly the reserved second line (card height unchanged)');
+
+    // 2. The table name cell draws no bottom line in any state (user request)
+    //    — including the touch fallback that used to re-add a dotted one.
+    const editBlock = gcCss.match(/\.gc-td-inline-edit \{[^}]*\}/);
+    t.assert(!!editBlock && editBlock[0].indexOf('border-bottom') === -1,
+      'the inline-edit cell draws no bottom line at rest');
+    t.assert(gcCss.indexOf('border-bottom: 1.5px dotted') === -1
+      && gcCss.indexOf('.gc-td-inline-edit { border-bottom') === -1,
+      'the dotted underline (and its touch fallback) is gone');
+
+    // 3. Activity filters are the optimizer's condensed ribbon, the active
+    //    chip is GREEN, and the category rail matches gop-cat-rail.
+    const chipBlock = gcCss.match(/\n\.gc-chip \{[^}]*\}/);
+    t.assert(!!chipBlock && /padding:\s*5px 13px/.test(chipBlock[0]) && /min-height:\s*0/.test(chipBlock[0])
+      && /font-size:\s*11\.5px/.test(chipBlock[0]),
+      'activity chips use the .gop-act-chip metrics (5px/13px, no 44px minimum)');
+    t.assert(/#gc-act-chips \.gc-chip\.active \{[\s\S]{0,240}--success/.test(gcCss),
+      'the active activity chip is green');
+    const railBlock = gcCss.match(/\.gc-chip--rail \{[^}]*\}/);
+    t.assert(!!railBlock && /border-radius:\s*12px/.test(railBlock[0])
+      && /padding:\s*9px 13px/.test(railBlock[0]) && /font-size:\s*12\.5px/.test(railBlock[0]),
+      'the category rail uses the .gop-cat-tab metrics (12px radius, 9px/13px, 12.5px label)');
+
+    // 4. The Auto-Fill robot + its label share one centre line (user request).
+    const editCss = readSrc(path.join(__dirname, '..', 'components', 'GearEditDialog.html'), 'utf8');
+    const wandTxt = editCss.match(/\.magic-wand-txt \{[^}]*\}/);
+    const wandImg = editCss.match(/\.magic-wand-img \{[^}]*\}/);
+    t.assert(!!wandTxt && /display:\s*inline-flex/.test(wandTxt[0]) && /align-items:\s*center/.test(wandTxt[0])
+      && /height:\s*18px/.test(wandTxt[0]),
+      'the Auto-Fill label is a centred 18px flex row');
+    t.assert(!!wandImg && /display:\s*block/.test(wandImg[0]) && /width:\s*18px/.test(wandImg[0]),
+      'the robot icon is a block 18px box on that line (no inline baseline gap)');
+
+    // 5. Group by defaults to ACTIVITY (the nested tree itself is covered by
+    //    the grouping group above); pinned at the source so reordering the ⋯
+    //    menu cannot silently change the default.
+    const gcSrc = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(/var _groupBy = 'activity';/.test(gcSrc), "the default Group by is 'activity'");
+
+    // 6. ONE icon per control: the dictionary owns the glyph, the markup must
+    //    not repeat it (user report: "🔍 🔍 Search gear…").
+    const optSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+    const dict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(optSrc.indexOf('placeholder="🔍') === -1 && optSrc.indexOf('sim-cockpit-title">🎯') === -1,
+      'the markup carries no inline copy of the search / cockpit glyph');
+    t.assert(dict.indexOf("'panel.gearOptimizer.searchPlaceholder': '🔍 Search gear…'") !== -1
+      && dict.indexOf("'panel.gearOptimizer.liveSimTitle': '🎯 Live Trip Simulator'") !== -1,
+      'the dictionary is the single owner of the search + cockpit glyphs (EN)');
+    t.assert(dict.indexOf("'panel.gearOptimizer.searchPlaceholder': '🔍 Buscar equipo…'") !== -1
+      && dict.indexOf("'panel.gearOptimizer.liveSimTitle': '🎯 Simulador de viaje en vivo'") !== -1,
+      'the same two glyphs are owned by the Spanish dictionary');
+
+    // 7. Rendered optimizer: the styles run by TIME ON TRAIL, the temperature
+    //    pill names its cold bound, and the shortcut hint row is gone.
+    const optWin = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      cachedGearItems: [],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const optHtml = optWin.GearOptimizerPanel.getContent({});
+    t.assert(optHtml.indexOf('🔍 🔍') === -1 && optHtml.indexOf('🎯 🎯') === -1,
+      'no rendered control repeats its leading glyph');
+    const stylePos = (k) => optHtml.indexOf('data-style-opt="' + k + '"');
+    t.assert(stylePos('day') !== -1 && stylePos('day') < stylePos('overnight')
+      && stylePos('overnight') < stylePos('multi'),
+      'the trip-style picker runs day → overnight → multi-day (time on trail)');
+    t.assert(/id="pill-temp">[\s\S]{0,220}Coldest:/.test(optHtml),
+      'the simulator temperature pill reads Coldest:, not a bare Temp:');
+    t.assert(optHtml.indexOf('Set the coldest forecast temperature') !== -1,
+      'the temperature picker says it is the coldest forecast temperature');
+    t.assert(dict.indexOf("'panel.gearOptimizer.coldest': 'Coldest:'") !== -1
+      && dict.indexOf("'panel.gearOptimizer.coldest': 'Mínima:'") !== -1,
+      'the Coldest label exists in both locales');
+    t.assert(optHtml.indexOf('gop-shortcuts') === -1 && optHtml.indexOf('gop-foot-divider') === -1,
+      'the footer note no longer renders the keyboard-shortcut row');
+    t.assert(optHtml.indexOf('gop-badge-legend') !== -1,
+      'the legend itself stays in the footer note');
+
+    // 8. The chip ✕ reads as a button at rest and offers focus + press
+    //    feedback, with the removed shortcut row leaving no dead CSS.
+    const optCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+    const xBlock = optCss.match(/\.gop-chip \.gop-x \{[^}]*\}/);
+    t.assert(!!xBlock && /width:\s*24px/.test(xBlock[0]) && /border:\s*1px solid/.test(xBlock[0])
+      && /background:\s*rgba\(255,255,255,0\.045\)/.test(xBlock[0]),
+      'the chip ✕ has a resting ghost body + hairline');
+    t.assert(/\.gop-chip \.gop-x:focus-visible \{[^}]*outline:/.test(optCss)
+      && /\.gop-chip \.gop-x:active \{[^}]*scale/.test(optCss),
+      'the chip ✕ has a focus ring and press feedback');
+    t.assert(optCss.indexOf('.gop-shortcuts') === -1 && optCss.indexOf('.gop-kbd') === -1
+      && optCss.indexOf('.gop-foot-divider') === -1,
+      'the removed shortcut row left no dead CSS behind');
   });
 
   const ok = tester.report();

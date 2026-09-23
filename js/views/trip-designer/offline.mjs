@@ -286,51 +286,6 @@ function _appliedRouteRecord(state) {
   return null;
 }
 
-/**
- * ✨ Triggers rows for the trip's cache state (user request: "in triggers show
- * if offline /cached for forecast and or maps (if those plugins are
- * available)").
- *
- * Every claim is MEASURED by this module's own seams:
- *   • forecast — `readForecast` on the SAME params the fetch wrote, so the row
- *     describes the trip's forecast location, never a neighbour's entry;
- *   • map — the applied route's own download marker (`mapCachedAt`), the same
- *     marker the Saved Routes badges trust. A trip cached as an AREA has no
- *     synchronous answer (coverage is measured through the Cache API), so no
- *     row is claimed for it rather than guessing.
- *
- * Offline support off ⇒ no rows at all (there is no cache story to tell), and
- * each surface only speaks when its plugin is on.
- */
-globalThis.tdOfflineCacheTriggers = function tdOfflineCacheTriggers(state) {
-  var out = [];
-  if (typeof window === 'undefined') return out;
-  if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) return out;
-  state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
-  if (!state) return out;
-  var weatherOn = (typeof tdIsPluginEnabled !== 'function') || !!tdIsPluginEnabled('weather');
-  if (weatherOn && typeof tdResolveForecastLocation === 'function') {
-    var fc = readForecast(tdResolveForecastLocation(state));
-    if (fc.state === 'saved') {
-      out.push({ icon: '📡', label: _t('designer.triggers.forecastCached', 'Forecast cached · {age}', { age: _ageLabel(fc.ageMs) }) });
-    } else if (fc.state === 'outdated') {
-      out.push({ icon: '📡', label: _t('designer.triggers.forecastStale', 'Forecast cache outdated · {age}', { age: _ageLabel(fc.ageMs) }) });
-    } else {
-      out.push({ icon: '📡', label: _t('designer.triggers.forecastNone', 'No forecast cached — needs signal') });
-    }
-  }
-  var mapOn = (typeof tdIsPluginEnabled !== 'function') || !!tdIsPluginEnabled('map');
-  if (mapOn) {
-    var route = _appliedRouteRecord(state);
-    if (route) {
-      out.push(route.mapCachedAt
-        ? { icon: '🗺️', label: _t('designer.triggers.mapCached', 'Route map cached for offline') }
-        : { icon: '🗺️', label: _t('designer.triggers.mapNone', 'Route map not cached') });
-    }
-  }
-  return out;
-};
-
 /** Set (or clear) the tooltip on a row, so the whole row is hoverable. */
 function _setRowTip(card, rowKey, tip) {
   if (!card || typeof card.querySelector !== 'function') return;
@@ -486,6 +441,76 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
       try { tdRefreshCacheReadiness(canvasEl, null); } catch (_) { /* best-effort */ }
     }
   }
+};
+
+/**
+ * The ONE measured cache summary any other surface reads (the ✨ Triggers pop
+ * today):
+ *   { support, forecast, map, bbox }
+ * `forecast` is the store state for the trip's OWN forecast location ('saved' |
+ * 'outdated' | 'none' | 'off' when the weather plugin is disabled) and `map` is
+ * the REMEMBERED coverage reading for the trip's area ('ready' | 'partial' |
+ * 'missing' | 'unknown' | 'empty' | 'off').
+ *
+ * Deliberately synchronous and probe-free: the card takes the area reading (on
+ * every state change), so this only reports the latest MEASURED answer — no
+ * second surface probes the same tiles at the same time, and nothing is
+ * inferred from a plugin flag. A caller that finds `map: 'unknown'` for an area
+ * that HAS bounds asks tdProbeOfflineMapArea for one reading instead of
+ * guessing.
+ */
+globalThis.tdOfflineCacheSummary = function tdOfflineCacheSummary(state, canvasEl) {
+  var out = { support: false, forecast: 'off', map: 'off', bbox: false };
+  var w = (typeof window !== 'undefined') ? window : null;
+  if (w && typeof w.isOfflineSupportAllowed === 'function' && !w.isOfflineSupportAllowed()) {
+    return out;
+  }
+  out.support = true;
+  var fcOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('weather') : true;
+  if (fcOn && state && typeof tdResolveForecastLocation === 'function') {
+    var params = null;
+    try { params = tdResolveForecastLocation(state); } catch (_) { params = null; }
+    // No coordinates → nothing can have been stored for this location, which is
+    // the same 'none' the card reports (never a fabricated 'saved').
+    out.forecast = _payloadHasCoords(params) ? (readForecast(params).state || 'none') : 'none';
+  }
+  var mapOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('map') : true;
+  if (!mapOn) return out;
+  var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+  if (!bbox) { out.map = 'empty'; return out; }
+  out.bbox = true;
+  var bboxKey = _bboxKey(bbox);
+  // The SAME reuse rule the card applies: a reading belongs to ONE area, and an
+  // unmeasurable outcome is never an answer.
+  out.map = (_lastMapState && _lastMapState !== 'unknown' && bboxKey && bboxKey === _lastBboxKey)
+    ? _lastMapState : 'unknown';
+  return out;
+};
+
+/**
+ * Take ONE coverage reading for the trip's area and record it on the snapshot
+ * the card reuses — so a surface asking for a reading also refreshes the card's
+ * next render instead of forking a second measurement.
+ *
+ * @returns {Promise<boolean>} true when a reading was TAKEN (a missing seam or
+ *   an unmeasurable result answers false, so a caller can neither mistake "no
+ *   answer" for "not cached" nor re-ask in a loop).
+ */
+globalThis.tdProbeOfflineMapArea = function tdProbeOfflineMapArea(canvasEl) {
+  var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+  if (!bbox) return Promise.resolve(false);
+  var w = (typeof window !== 'undefined') ? window : null;
+  if (!w || !w.mapLeaflet || typeof w.mapLeaflet.checkCacheCoverage !== 'function') {
+    return Promise.resolve(false);
+  }
+  var bboxKey = _bboxKey(bbox);
+  return readMapArea(bbox).then(function (area) {
+    var stateKey = (area && area.state) || 'unknown';
+    if (stateKey === 'unknown') return false;
+    _lastMapState = stateKey;
+    _lastBboxKey = bboxKey;
+    return true;
+  }).catch(function () { return false; });
 };
 
 /** Row-chip copy for a coverage state key — the ONE mapping (the probe, the
