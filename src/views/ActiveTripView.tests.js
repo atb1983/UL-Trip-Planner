@@ -566,6 +566,45 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   tester.assertContains(w['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
 });
 
+// ─── Group 4-G2: the Day chip only exists for a MULTI-day trip ─────────────
+// User request: "in this case we don't need to show this. as it is only 1
+// day's trip so the 1/1 is not useful" — a one-day trip's "Day 1/1" is a
+// fraction that cannot change, so the chip stands down entirely (a sub-day
+// loop never had one). Only a trip that spans MORE than one day earns it.
+tester.group('Group 4-G2 — the hero Day chip requires a multi-day trip', function () {
+  const oneDay = makeHydrationTrackerSandbox({
+    origin: 'Sierra', activity: 'hike', durationDays: 1, todayDay: 1,
+    startDate: '2026-08-14T06:00',
+  });
+  oneDay.sandbox.window.atHydrateHeaderFromDraft(oneDay.canvas);
+  tester.assertEq(oneDay.writesByBinding['stat:day'] || '', '',
+    'a 1-day trip shows no Day chip at all ("Day 1/1" says nothing)');
+
+  const subDay = makeHydrationTrackerSandbox({
+    origin: 'Sierra', activity: 'walk', durationDays: 0.5, todayDay: 1,
+    startDate: '2026-08-14T06:00',
+  });
+  subDay.sandbox.window.atHydrateHeaderFromDraft(subDay.canvas);
+  tester.assertEq(subDay.writesByBinding['stat:day'] || '', '',
+    'a sub-day loop still has no Day chip');
+
+  const twoDay = makeHydrationTrackerSandbox({
+    origin: 'Sierra', activity: 'hike', durationDays: 2, todayDay: 1,
+    startDate: '2026-08-14T06:00',
+  });
+  twoDay.sandbox.window.atHydrateHeaderFromDraft(twoDay.canvas);
+  tester.assertContains(twoDay.writesByBinding['stat:day'] || '', 'Day 1/2',
+    'a 2-day trip states which of its days is live');
+
+  const threeDay = makeHydrationTrackerSandbox({
+    origin: 'Sierra', activity: 'hike', durationDays: 3, todayDay: 2,
+    startDate: '2026-08-14T06:00',
+  });
+  threeDay.sandbox.window.atHydrateHeaderFromDraft(threeDay.canvas);
+  tester.assertContains(threeDay.writesByBinding['stat:day'] || '', 'Day 2/3',
+    'an in-progress multi-day trip states the day it is on');
+});
+
 // ─── Hydration tracker (shared by Groups 4, 4-D/E/F) ────────────────────────
 // Seeds a draft + the Group-4-style binding tracker, runs the orchestrator,
 // and returns what atHydrateHeaderFromDraft writes per data-bind selector.
@@ -16222,6 +16261,73 @@ tester.group('Group 48 — advisory/score verify weather payload covers the trip
   });
   tester.assert(advMatch.length > 0,
     'matched payload (Yosemite) → advisories derived (got ' + advMatch.length + ')');
+
+  // 8. A trip whose start point carries no PLACE (the home sentinel) is not a
+  //    mismatch. The home store names the place, so the payload for that place
+  //    is the trip's own (user report: the hero read `--° / --°` beside a
+  //    made-up `Now 15°C` while a real payload for the trip's own coordinates
+  //    was in hand).
+  const winHome = makeDefaultSandboxWindow();
+  winHome.localStorage.setItem('plugin_insights', 'false');
+  winHome.localStorage.setItem('user_location_coords', JSON.stringify({ lat: 41.4036, lon: 2.1744 }));
+  winHome.localStorage.setItem('user_location_name', 'Barcelona');
+  winHome.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        location: 'Barcelona',
+        current: { temp: 38, wind: 50, rain: 0, uvi: 9, condition: 'Hot' },
+        days: [{ dt: Date.now() / 1000, tempMax: 38, tempMin: 22 }]
+      };
+    }
+  };
+  const sbHome = runOrchestratorInSandbox(winHome);
+  const advHome = sbHome.window.atDeriveWeatherOnlyAdvisories({
+    origin: 'My Location', intensity: 'mod', durationDays: 2
+  });
+  tester.assert(advHome.length > 0,
+    'a "My Location" trip accepts the payload for its resolved place (got ' + advHome.length + ')');
+
+  // 8b. …which is deliberate, and ONLY the sentinel is exempt: a label that
+  //     names no place cannot prove a mismatch, so a payload is accepted for
+  //     it (the live fill was issued with the trip's own coordinates). The
+  //     demonstrable-mismatch case stays covered by test 6 above, and the
+  //     owner's real names are still checked when the trip has them.
+  const winSentinel = makeDefaultSandboxWindow();
+  winSentinel.localStorage.setItem('plugin_insights', 'false');
+  winSentinel.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        location: 'Madrid, Spain',
+        current: { temp: 38, wind: 50, rain: 0, uvi: 9, condition: 'Hot' },
+        days: [{ dt: Date.now() / 1000, tempMax: 38, tempMin: 22 }]
+      };
+    }
+  };
+  const sbSentinel = runOrchestratorInSandbox(winSentinel);
+  tester.assert(sbSentinel.window.atDeriveWeatherOnlyAdvisories({
+    origin: 'My Location', intensity: 'mod', durationDays: 2
+  }).length > 0, 'a sentinel origin is not a mismatch (nothing to compare against)');
+
+  // 9. A trip whose start point is stored as COORDINATES has no place name to
+  //    disagree with the provider's city name — accept it (the fetch was keyed
+  //    by exactly those coordinates).
+  const winCoords = makeDefaultSandboxWindow();
+  winCoords.localStorage.setItem('plugin_insights', 'false');
+  winCoords.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        location: 'Madrid, Spain',
+        current: { temp: 38, wind: 50, rain: 0, uvi: 9, condition: 'Hot' },
+        days: [{ dt: Date.now() / 1000, tempMax: 38, tempMin: 22 }]
+      };
+    }
+  };
+  const sbCoords = runOrchestratorInSandbox(winCoords);
+  const advCoords = sbCoords.window.atDeriveWeatherOnlyAdvisories({
+    origin: '40.4168, -3.7038', intensity: 'mod', durationDays: 2
+  });
+  tester.assert(advCoords.length > 0,
+    'a coordinate-keyed start point accepts the payload fetched for it (got ' + advCoords.length + ')');
 });
 
 // Deferred one microtask so Group 44-B's async fill assertions register

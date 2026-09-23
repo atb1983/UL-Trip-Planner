@@ -1392,6 +1392,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.noData.body': 'Connect live weather data to evaluate wind, rain, and temperature at camp.',
     'widget.pitch.openFullCta': 'Open full pitch guide',
     'widget.pitch.campChecklist': 'Camp Checklist',
+    // Day tab tooltip — the per-day pitch score, which the removed day dot
+    // used to imply with a colour only.
+    'widget.pitch.dayScoreTip': 'Pitch score {n}/100',
     'widget.pitch.resetDay': 'Reset day',
     'widget.pitch.days': 'Days',
     'widget.pitch.day': 'Day {n}',
@@ -4679,7 +4682,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.lunar.closeAria': 'Close lunar forecast',
     'designer.env.rain': 'Rain',
     'designer.env.recArriveLabel': 'Recommended return',
+    // The live-trip counterpart of the pair below/above: once the user has
+    // departed, the same two pills state what is still ahead.
+    'designer.env.recCampLabel': 'Recommended camp',
     'designer.env.recDepartLabel': 'Recommended start',
+    'designer.env.recWakeLabel': 'Recommended wake-up',
     'designer.env.risks.title': 'Quick Risks',
     // Fallback label for the risk chip's day tag: multi-day trips tag each
     // hazard with its calendar day ('Tue 17' via toLocaleDateString); this
@@ -6825,6 +6832,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.noData.body': 'Conecta los datos meteorológicos en directo para evaluar el viento, la lluvia y la temperatura del campamento.',
     'widget.pitch.openFullCta': 'Abrir guía completa de campamento',
     'widget.pitch.campChecklist': 'Lista de campamento',
+    'widget.pitch.dayScoreTip': 'Puntuación del campamento {n}/100',
     'widget.pitch.resetDay': 'Reiniciar día',
     'widget.pitch.days': 'Días',
     'widget.pitch.day': 'Día {n}',
@@ -9930,7 +9938,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.lunar.closeAria': 'Cerrar pronóstico lunar',
     'designer.env.rain': 'Lluvia',
     'designer.env.recArriveLabel': 'Regreso recomendado',
+    'designer.env.recCampLabel': 'Acampada recomendada',
     'designer.env.recDepartLabel': 'Salida recomendada',
+    'designer.env.recWakeLabel': 'Despertar recomendado',
     'designer.env.risks.title': 'Riesgos rápidos',
     'designer.env.risk.dayN': 'Día {n}',
     'designer.chip.crewSolo': 'En solitario',

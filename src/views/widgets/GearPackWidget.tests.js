@@ -611,6 +611,24 @@ async function runTests() {
       'the condensed mini row keeps its fixed content-sized pills');
   });
 
+  await tester.group('mini card fits the 28px preview row (no clipped content)', (t) => {
+    // User report: "gear pack widget -> active trip mini. shows some elements
+    // offscreen or cutoff". The mini box is owned by ONE rule
+    // (src/styles/styles/_widgets.css: 84px = 30px header + 28px preview row),
+    // and a widget styles its preview CONTENTS only — it may not restate a box
+    // property on the card, its header band or the row (AGENTS §4.3).
+    const headerMargin = /'\.widget:not\(\[data-widget-state="mini"\]\) \.w-h\.gp-main-header \{([^']*)'/.exec(mjsSrc);
+    t.assert(!!headerMargin && /margin-bottom:16px/.test(headerMargin[1]),
+      'the header lead-in is scoped to the EXPANDED card only (got "' + (headerMargin ? headerMargin[1].slice(0, 60) : 'no rule') + '")');
+    t.assert(!/'\.widget \.w-h\.gp-main-header \{[^']*margin-bottom/.test(mjsSrc),
+      'the unguarded header rule no longer carries a margin (it squeezed the mini row to 12px of its 28)');
+    const miniRule = /'\.gearpack-mini \{([^']*)'/.exec(mjsSrc);
+    t.assert(!!miniRule && /padding:0 !important/.test(miniRule[1]),
+      'the mini preview keeps its own padding at zero (the row owns the box)');
+    t.assert(/\[data-widget-state="mini"\] \.gp-mini-bar \{ display:none; \}/.test(mjsSrc),
+      'the progress bar stands down in mini so the reading fits the row');
+  });
+
   await tester.group('trigger strip shows the CONDITIONS that drove the gear recs (user request)', (t) => {
     // Varied draft: 21°C / 1°C / wind 38 / rain 65 → UV (21 ≥ 20), Windy
     // (38 > 25), Rainy (65 > 30). NOT a raw forecast — no Max/Min/Wind/

@@ -4555,7 +4555,17 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent =
-      '.widget .w-h.gp-main-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; gap:8px; flex-wrap:wrap; padding-bottom:0; border-bottom:none; position:relative; } ' +
+      '.widget .w-h.gp-main-header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-bottom:0; border-bottom:none; position:relative; } ' +
+      // The 16px lead-in belongs to the EXPANDED card only. In the collapsed
+      // (mini) state the header is a FIXED 30px band whose box the mini
+      // contract owns, and a widget may not restate a box property on the
+      // card, its header band or the preview row (AGENTS §4.3). Shipped
+      // unguarded this margin was THE reason the Gear Pack mini cut its own
+      // content off: header 30px + 16px margin ate 46px of the 58px interior,
+      // leaving the preview row 12px of its 28 (measured on the served app —
+      // user report: "gear pack widget -> active trip mini. shows some
+      // elements offscreen or cutoff").
+      '.widget:not([data-widget-state="mini"]) .w-h.gp-main-header { margin-bottom:16px; } ' +
       // V3 parity: the shell's .widget .w-h chrome (0,2,0) would beat the
       // plain .gp-main-header (0,1,0) and add a divider + bottom padding that
       // pushes the row's visual center off. Scoped under .widget .w-h so this
@@ -5203,15 +5213,21 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
       '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
-      // Gear Pack mini preview (collapsed state) — clean single-row layout
-      // with packed percentage, count, weight, and a thin progress bar.
-      '.gearpack-mini { display:flex; flex-direction:column; gap:6px; padding:6px 0 2px !important; } ' +
+      // Gear Pack mini preview (collapsed state) — packed percentage, count and
+      // carried weight. The box is the mini contract's: `padding: 0 !important`
+      // keeps the widget off the row's box (it owns its CONTENTS only), and the
+      // row's 28px budget is spent on the reading — the progress BAR is the
+      // expanded card's, exactly like HydrationTracker hides its sub + bar in
+      // mini, so the pair the card is judged on (how much is packed, how heavy)
+      // fits instead of being clipped.
+      '.gearpack-mini { display:flex; flex-direction:column; justify-content:center; gap:2px; padding:0 !important; } ' +
       '.gp-mini-row { display:flex; align-items:center; gap:8px; } ' +
-      '.gp-mini-pct { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:18px; letter-spacing:-0.5px; color:var(--success,#10b981); line-height:1; min-width:42px; } ' +
+      '.gp-mini-pct { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:15px; letter-spacing:-0.5px; color:var(--success,#10b981); line-height:1; min-width:34px; } ' +
       '.gp-mini-info { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; } ' +
-      '.gp-mini-label { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-mini-wt { font-family:var(--font-display,Sora,sans-serif); font-weight:800; font-size:12px; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; } ' +
+      '.gp-mini-label { font-size:9px; font-weight:700; color:var(--text-secondary,#94a3b8); line-height:1.2; } ' +
+      '.gp-mini-wt { font-family:var(--font-display,Sora,sans-serif); font-weight:800; font-size:11px; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; line-height:1.2; } ' +
       '.gp-mini-bar { height:4px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; } ' +
+      '[data-widget-state="mini"] .gp-mini-bar { display:none; } ' +
       '.gp-mini-bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#a3e635); transition:width 0.4s cubic-bezier(0.22,1,0.36,1); } ' +
       // Collapse rules — when the widget is collapsed (data-widget-state="mini"),
       // hide the interactive checklist / summary body and show only the mini-preview.

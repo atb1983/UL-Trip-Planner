@@ -1418,21 +1418,14 @@
   outline-offset: 1px;
 }
 
-.day-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex: none;
-  transition: background 0.15s ease;
-}
-
-.wt-mn-tab.active .day-dot {
-  background: var(--accent, #06b6d4);
-}
-
+/* The pitch day tabs carry no day dot (user request: "remove the dots") — the
+   label IS the day, and the score's colour already rides the ring and the
+   badge. The dot rules are gone from both the panel and PitchWidget's own
+   block so a future re-add has to be deliberate. The Weather Timeline mini
+   row's dots are the shared `.wt-mn-tab .day-dot` rule in _widgets.css and
+   are unchanged. */
 @media (prefers-reduced-motion: reduce) {
-  .wt-mn-tab,
-  .day-dot {
+  .wt-mn-tab {
     transition: none !important;
   }
 }
@@ -1695,7 +1688,13 @@
 }
 
 /* ── Camp checklist modal ──────────────────────────────────────── */
-.cc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+/* Widget-dialog band (--z-camp-modal, see the z-ladder in
+   src/styles/styles/_overrides.css): above every sheet/menu and the
+   full-screen loader (10000), under the shared-modal stack. The old 9999 sat
+   BELOW the loader and the shared modals, so an open #loader or any shared
+   modal painted over the dialog and swallowed its clicks — the reported
+   "Camp Checklist shows nothing". PitchWidget.mjs ships the same value. */
+.cc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:var(--z-camp-modal,100039);padding:16px}
 .cc-modal{background:rgba(15,23,42,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:16px;width:100%;max-width:420px;max-height:90vh;display:flex;flex-direction:column;backdrop-filter:blur(12px)}
 .cc-modal-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between}
 .cc-modal-title{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}

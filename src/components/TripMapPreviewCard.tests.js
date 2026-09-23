@@ -351,10 +351,42 @@ tester.group('refresh — origin pin mode', (t) => {
     'pin shown for origin');
   t.assert(bySel['[data-bind="canvas-map-hint"]'].textContent === 'Yosemite Valley',
     'hint carries the origin name');
-  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === 'Yosemite Valley',
-    'coords carry the origin name');
+  // User report: "instead of showing 'my location' or location name and then
+  // the coordinates, we show the coordinates twice". The overlay states the
+  // NAME once and only adds a position line when it has a DIFFERENT one — a
+  // bare place name has no coordinates to state, and a bare coordinate string
+  // IS its own name, so neither repeats itself.
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '',
+    'a named start point states no second line (nothing to repeat)');
   t.assert(bySel['#td-canvas-map-route'].hidden === true,
     'SVG layer stays hidden without a route');
+});
+
+tester.group('refresh — the overlay names the place AND states its position', (t) => {
+  const { win } = runModule();
+  // The home base: the app's own display rule reads its coordinates as "My
+  // location", so the pair is a NAME + a POSITION — the two facts the user
+  // asked for instead of one string printed twice.
+  win.localStorage = {
+    getItem: function (k) { return k === 'user_location_coords' ? JSON.stringify({ lat: 38.9839, lon: -3.9306 }) : null; },
+    setItem: function () {}, removeItem: function () {},
+  };
+  const { canvas, bySel } = buildCardTree();
+  win.TripMapPreviewCard.refresh(canvas, { origin: '38.9839, -3.9306' }, null);
+  t.assert(bySel['[data-bind="canvas-map-hint"]'].textContent !== bySel['[data-bind="canvas-map-coords"]'].textContent,
+    'the two overlay lines never print the same string');
+  t.assert(/^38\.98, -3\.93$/.test(bySel['[data-bind="canvas-map-coords"]'].textContent),
+    'the position line states the coordinates (got "' + bySel['[data-bind="canvas-map-coords"]'].textContent + '")');
+
+  // A named place with a stored position: name first, coordinates beside it.
+  const { canvas: c2, bySel: b2 } = buildCardTree();
+  win.TripMapPreviewCard.refresh(c2, {
+    origin: 'Yosemite Valley', originName: 'Yosemite Valley', originLat: 37.87, originLon: -119.54,
+  }, null);
+  t.assert(b2['[data-bind="canvas-map-hint"]'].textContent === 'Yosemite Valley',
+    'the hint names the place');
+  t.assert(b2['[data-bind="canvas-map-coords"]'].textContent === '37.87, -119.54',
+    'and the position line states where it is');
 });
 
 tester.group('refresh — loaded-route mode (SVG fallback, no Leaflet)', (t) => {
