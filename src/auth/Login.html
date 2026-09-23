@@ -17,11 +17,12 @@
     rel="stylesheet">
   <!--
     Cloudflare Turnstile script.
-    The site key below is a Cloudflare-published *demo* key (1x00000000000000000000AA)
-    so the widget always renders in development. Replace
-    TURNSTILE_SITE_KEY at the top of the inline <script> with the key from your
-    Cloudflare dashboard and set TURNSTILE_SECRET_KEY in the root .env so the
-    server actually accepts the token.
+    data-sitekey is the token __TURNSTILE_SITE_KEY__, replaced at serve time
+    from TURNSTILE_SITE_KEY (public site key from the Cloudflare dashboard).
+    Outside production a missing env falls back to Cloudflare's demo key
+    (1x00000000000000000000AA), which shows a "For testing only" banner —
+    never ship that key to production. Set TURNSTILE_SECRET_KEY in .env so
+    the server accepts the token.
   -->
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer>
   </script>
@@ -1157,7 +1158,7 @@
           </div>
           <!-- Real captcha: Cloudflare Turnstile -->
           <div class="turnstile-host">
-            <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-callback="onTurnstileSuccess"
+            <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-callback="onTurnstileSuccess"
               data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
           </div>
           <input type="hidden" id="login-turnstile-token" name="cf-turnstile-response">
@@ -1212,7 +1213,7 @@
           </div>
           <!-- Real captcha: Cloudflare Turnstile -->
           <div class="turnstile-host">
-            <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-callback="onTurnstileSuccess"
+            <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-callback="onTurnstileSuccess"
               data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
           </div>
           <input type="hidden" id="register-turnstile-token" name="cf-turnstile-response">
@@ -1445,17 +1446,12 @@
       }
     });
     // ── Configuration ────────────────────────────────────────────────────────
-    // Cloudflare Turnstile site key.
-    // 1. Sign up at https://www.cloudflare.com/products/turnstile/
-    // 2. Add a new site, copy the *site key* (not the secret key) and
-    //    replace the data-sitekey attribute on the two .cf-turnstile
-    //    divs below (search for "1x00000000000000000000AA").
-    // 3. Also set TURNSTILE_SECRET_KEY in the root .env so the server-side
-    //    verify endpoint accepts the token.
-    // The "1x00000000000000000000AA" key is Cloudflare's published demo
-    // key — it always passes verification, so you can use it to test the
-    // UX before getting real keys. Server verification will still need
-    // a real secret key in .env before it will accept requests.
+    // Cloudflare Turnstile site key is injected at serve time: the markup
+    // carries __TURNSTILE_SITE_KEY__, and /login.html replaces it from
+    // TURNSTILE_SITE_KEY (.env). Production fails closed without that env
+    // var (server/env-contract.js) so the Cloudflare demo key cannot ship
+    // again — the demo key renders "For testing only…" in production.
+    // Set TURNSTILE_SECRET_KEY too so the server accepts the token.
     // Track the most recent captcha token. We mirror it into BOTH hidden
     // inputs (login + register) on success so either form can submit
     // without a stale tab-switch bug leaving the other form's input empty.

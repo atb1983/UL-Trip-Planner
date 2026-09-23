@@ -23,6 +23,7 @@ const { toPublicUser } = require('./user-dto');
 // PR-R1.6 — unified external-provider transport (bounded timeouts,
 // response-size caps, jittered retries, redacted logging, stable errors).
 const { externalFetch } = require('./external-http');
+const { applyTurnstileSiteKey } = require('./turnstile-site-key');
 // PR-R1.8 — per-request user context via AsyncLocalStorage. Replaces the
 // mutable globalThis.currentUser mirror: every /api/rpc handler runs inside
 // runWithUser(...) so concurrent requests can never observe each other's
@@ -2605,7 +2606,9 @@ app.get('/login.html', async (req, res) => {
   try {
     let html = fs.readFileSync(path.join(__dirname, '..', 'src/auth', 'Login.html'), 'utf8');
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
-    res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+    // Serve-time Turnstile site key: Login.html ships __TURNSTILE_SITE_KEY__;
+    // substitute TURNSTILE_SITE_KEY so the Cloudflare demo key never ships.
+    res.status(200).set({ 'Content-Type': 'text/html' }).end(applyTurnstileSiteKey(html));
   } catch (err) {
     res.status(500).send("Failed to render login page: " + err.message);
   }
