@@ -518,8 +518,8 @@ async function runTests() {
     const html2 = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '--', rain: 0 }, null, true);
     t.assert(html2.indexOf('>Very Cold<') !== -1 && html2.indexOf('-12°C') !== -1,
       '-12°C low triggers the Very Cold pill with the temp sublabel');
-    t.assert(html2.indexOf('>Hot<') !== -1 && html2.indexOf('28°C') !== -1 && html2.indexOf('#fb923c') !== -1,
-      '28°C high triggers the Hot pill with the canonical gt18 color');
+    t.assert(html2.indexOf('>Hot<') !== -1 && html2.indexOf('28°C') !== -1 && html2.indexOf('#ffffff') !== -1,
+      '28°C high triggers the Hot pill with WeatherGrades.tempColor (mid-band white)');
 
     // Trip structure: overnight vs quick.
     const html3 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, { nights: 2 }, true);

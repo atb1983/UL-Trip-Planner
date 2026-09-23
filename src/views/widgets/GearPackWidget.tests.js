@@ -703,8 +703,8 @@ async function runTests() {
     t.assert(htmlC.indexOf('Very Cold') === -1,
       'plain cold does NOT render the Very Cold tier');
 
-    // Very cold + hot: -12°C low → 🧊 Very Cold (#a5b4fc); 28°C high → ☀️
-    // Hot with the canonical gt18 band color (#fb923c) + UV.
+    // Very cold + hot: -12°C low → 🧊 Very Cold; 28°C high → ☀️ Hot with
+    // WeatherGrades.tempColor (mid-band white) + UV.
     const sbH = buildSandbox({
       storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 28, tempLow: -12 }) },
     });
