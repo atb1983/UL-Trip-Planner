@@ -59,8 +59,14 @@ assert.match(panelSrc, /td_gear_checklist/, 'packed state read from the canonica
 assert.match(panelSrc, /function _pgDefaultShelterKey/, 'packed-first shelter default resolver present');
 assert.match(panelSrc, /function _pgTripLocations/, 'trip locations enumerated for the picker');
 assert.match(panelSrc, /td_pitch_guide_prefs/, 'selection prefs key present');
-assert.match(panelSrc, /sim: _showSimulator,\s*\n\s*day: _activeDayIndex,\s*\n\s*time: _activeTimeOfDay,\s*\n\s*rotation: _activeRotation,\s*\n\s*location: _activeLocationId/,
-  'every selection (sim / day / time / rotation / location) is persisted');
+assert.match(panelSrc, /trip: _pgPrefsTripKey,\s*\n\s*surface: _activeSurface,\s*\n\s*shelter: _activeShelter,/,
+  'the trip scope, surface and shelter are persisted');
+assert.match(panelSrc, /layers: \{ wind: _showWindlines, sun: _showCelestial, hazards: _showHazards \},/,
+  'the wind / celestial / hazard layer toggles are persisted');
+assert.match(panelSrc, /shelterTouched: _pgShelterTouched,/,
+  'whether the shelter was CHOSEN is persisted (the default must not read as a choice)');
+assert.match(panelSrc, /sim: _showSimulator,\s*\n\s*shelterTouched: _pgShelterTouched,\s*\n\s*day: _activeDayIndex,\s*\n\s*time: _activeTimeOfDay,\s*\n\s*rotation: _activeRotation,\s*\n\s*location: _activeLocationId/,
+  'every selection (sim / shelter / day / time / rotation / location) is persisted');
 
 // 2. CSS checks
 assert.match(cssSrc, /\.pg-full-modal/, 'full-screen modal class defined in CSS');
@@ -768,5 +774,70 @@ assert.equal((ribbonHtml.match(/Overnight low/g) || []).length, 2, 'both cards l
 assert.equal((ribbonHtml.match(/Dawn /g) || []).length, 2, 'both cards carry the next-morning outlook');
 assert.ok(ribbonHtml.includes('3°C') && ribbonHtml.includes('-1°C'),
   'each low is the coldest pre-dawn hour of ITS OWN night');
+
+// ── Regression: the DEFAULT shelter is the user's OWN (user request — "the
+// user's shelter is the one shown as default … if the user has packed a
+// shelter … that would be the one shown as default"). The placeholder ships as
+// 'normal' and EVERY release before this one wrote that placeholder on mount,
+// so a stored 'normal' must NOT be read as a choice — otherwise the users this
+// default exists for would never get it.
+function mountWithPrefs(prefs) {
+  const sb = buildSelectionSandbox(prefs, TRIP_A);
+  const slot = slotWithDom();
+  sb.sb.window.PitchGuidePanel.mount(slot);
+  const selected = (slot.innerHTML.match(/value="(own:[^"]+|[a-z]+)" selected/) || [])[1] || null;
+  return { html: slot.innerHTML, selected: selected, store: sb.store };
+}
+
+// D1) No stored preference at all → the PACKED closet shelter.
+const d1 = mountWithPrefs({ trip: '2026-08-22T12:00|Malagon|2' });
+assert.equal(d1.selected, 'own:Zpacks Duplex',
+  'with no stored preference the user\'s own PACKED shelter is the default (got ' + d1.selected + ')');
+assert.ok(d1.html.includes('pg-shelter-badge--packed'),
+  'and it carries the In pack badge');
+assert.ok(JSON.parse(d1.store['td_pitch_guide_prefs']).shelterTouched === false,
+  'the adopted default is NOT recorded as a choice (the closet may change)');
+
+// D2) The pre-change placeholder ('normal', no flag) → still the own shelter.
+const d2 = mountWithPrefs({ trip: '2026-08-22T12:00|Malagon|2', shelter: 'normal' });
+assert.equal(d2.selected, 'own:Zpacks Duplex',
+  'a stored placeholder from an older build does not pin the generic model (got ' + d2.selected + ')');
+
+// D3) A recorded choice sticks — including the generic model, deliberately.
+const d3 = mountWithPrefs({
+  trip: '2026-08-22T12:00|Malagon|2', shelter: 'normal', shelterTouched: true
+});
+assert.equal(d3.selected, 'normal',
+  'a RECORDED choice survives, even when it is the generic model (got ' + d3.selected + ')');
+const d4 = mountWithPrefs({
+  trip: '2026-08-22T12:00|Malagon|2', shelter: 'own:Copper Spur 2', shelterTouched: true
+});
+assert.equal(d4.selected, 'own:Copper Spur 2',
+  'a recorded pick of another owned shelter survives the packed-shelter default (got ' + d4.selected + ')');
+
+// D5) A PRE-FLAG payload holding a non-placeholder shelter was necessarily a
+// pick (only 'normal' was ever auto-written) → it sticks too.
+const d5 = mountWithPrefs({ trip: '2026-08-22T12:00|Malagon|2', shelter: 'own:Copper Spur 2' });
+assert.equal(d5.selected, 'own:Copper Spur 2',
+  'a pre-flag payload holding another owned shelter is honoured as a choice (got ' + d5.selected + ')');
+
+// D6) Nothing to default to → the generic model, and no crash.
+const d6 = (function () {
+  const sb = buildSelectionSandbox({ trip: '2026-08-22T12:00|Malagon|2' }, TRIP_A);
+  sb.store['td_gear_closet'] = JSON.stringify([]);
+  sb.store['td_gear_checklist'] = JSON.stringify({});
+  const slot = slotWithDom();
+  sb.sb.window.PitchGuidePanel.mount(slot);
+  return slot.innerHTML;
+})();
+assert.ok(d6.includes('value="normal" selected'),
+  'a user who owns no shelter falls back to the generic model');
+
+// D7) A chosen shelter that LEFT the closet falls back, never a dangling key.
+const d7 = mountWithPrefs({
+  trip: '2026-08-22T12:00|Malagon|2', shelter: 'own:Gone From Closet', shelterTouched: true
+});
+assert.equal(d7.selected, 'own:Zpacks Duplex',
+  'a chosen shelter that is no longer owned falls back to the closet default (got ' + d7.selected + ')');
 
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

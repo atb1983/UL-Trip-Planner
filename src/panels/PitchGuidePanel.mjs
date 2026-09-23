@@ -861,6 +861,17 @@ var __pgFullModalTrigger = null;
 var _activeDayIndex = 0; // active itinerary row (0 = first trip day)
 var _activeRotation = 160; // seeded from the active day's optimal heading (persisted)
 var _activeShelter = 'normal'; // a SHELTER_KITS model id, or 'own:<closet shelter name>'
+// 'normal' above is a PLACEHOLDER, not a choice: the user's own closet shelter
+// is the default (user request). Whether a shelter was actually CHOSEN is
+// tracked here — a pick made in this session, OR one a previous session
+// recorded via `shelterTouched`. It cannot be inferred from the stored value:
+// every release before this one wrote the placeholder `'normal'` on mount, so
+// a stored `'normal'` usually means "never chose" — and treating it as a
+// choice would leave exactly the users this default exists for stuck on the
+// generic model. The one exception is a PRE-FLAG payload (no `shelterTouched`
+// key at all) holding something other than `'normal'`: only `'normal'` was
+// ever auto-written, so anything else was necessarily picked.
+var _pgShelterTouched = false;
 var _activeSurface = 'rocky'; // 'rocky', 'grass', 'river', 'shale', 'dirt'
 var _activeTimeOfDay = 20.0; // 0-24
 var _pgTimeUserTouched = false; // user dragged the slider / chose a preset
@@ -914,6 +925,7 @@ function _pgWritePrefs() {
         shelter: _activeShelter,
         layers: { wind: _showWindlines, sun: _showCelestial, hazards: _showHazards },
         sim: _showSimulator,
+        shelterTouched: _pgShelterTouched,
         day: _activeDayIndex,
         time: _activeTimeOfDay,
         rotation: _activeRotation,
@@ -934,6 +946,13 @@ function _pgWritePrefs() {
     // shelter the user owns is never silently dropped for 'normal'.
     if (typeof p.shelter === 'string' && (SHELTER_KITS[p.shelter] || p.shelter.indexOf('own:') === 0)) {
       _activeShelter = p.shelter;
+      if (p.shelterTouched === true) {
+        _pgShelterTouched = true;
+      } else if (p.shelterTouched === undefined && p.shelter !== 'normal') {
+        // Pre-flag payload: only 'normal' was ever auto-written, so any other
+        // surviving key is a choice the user made — keep it.
+        _pgShelterTouched = true;
+      }
     }
     if (p.layers && typeof p.layers === 'object') {
       if (typeof p.layers.wind === 'boolean') _showWindlines = p.layers.wind;
@@ -2208,9 +2227,22 @@ function pitchGuidePanelMount(slotEl, props) {
     _pgRotationUserTouched = false;
   }
   _pgRestored = { day: null, time: null, rotation: null, location: '' };
-  // A persisted shelter can vanish with the closet (or arrive before it):
-  // fall back to the trip's own default rather than an unknown selection.
-  if (!_pgShelterKeyExists(_activeShelter)) _activeShelter = _pgDefaultShelterKey();
+  // Default shelter (user request: "the user's shelter is the one shown as
+  // default … if the user has packed a shelter in his gear pack … that would be
+  // the one shown as default"). Resolved against the closet HERE, where it is
+  // hydrated: 'normal' only wins when the user owns no shelter at all.
+  //  · a CHOSEN shelter wins (this session, or a previous one — see
+  //    `_pgShelterTouched`), falling back if it left the closet, so
+  //    re-rendering never re-seeds the select under the user;
+  //  · anything else (no prefs, or the pre-change placeholder) adopts the
+  //    closet default, which is how a returning user finally gets their own
+  //    shelter instead of the generic model.
+  var shelterDefault = _pgDefaultShelterKey();
+  if (_pgShelterTouched) {
+    if (!_pgShelterKeyExists(_activeShelter)) _activeShelter = shelterDefault;
+  } else {
+    _activeShelter = shelterDefault;
+  }
   if (_activeDayIndex >= days.length || _activeDayIndex < 0) _activeDayIndex = 0;
   slotEl.innerHTML = _pgBuildHtml(days);
   _pgWritePrefs();
@@ -2238,6 +2270,7 @@ function pitchGuidePanelMount(slotEl, props) {
   if (shelterSelect) {
     shelterSelect.addEventListener('change', function (e) {
       _activeShelter = e.target.value;
+      _pgShelterTouched = true;
       _pgWritePrefs();
       pitchGuidePanelMount(slotEl, props);
     });
