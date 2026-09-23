@@ -186,6 +186,7 @@ assert.deepEqual(deployMissing.variables, [
   'SESSION_SECRET',
   'APP_BASE_URL',
   'TURNSTILE_SECRET_KEY',
+  'TURNSTILE_SITE_KEY',
   'API_KEY_ENCRYPTION_KEY',
 ], 'a failed contract names each implicated variable once, in check order');
 assert.equal(
@@ -201,6 +202,7 @@ assert.deepEqual(
     SESSION_SECRET: 'a'.repeat(64),
     APP_BASE_URL: 'not a url',
     TURNSTILE_SECRET_KEY: 'turnstile-secret',
+    TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
     API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
   }).variables,
   ['APP_BASE_URL'],
@@ -217,6 +219,7 @@ assert.ok(contractError, 'a bad contract throws instead of booting');
 assert.deepEqual(contractError.variables, [
   'SESSION_SECRET',
   'TURNSTILE_SECRET_KEY',
+  'TURNSTILE_SITE_KEY',
   'API_KEY_ENCRYPTION_KEY',
 ], 'the thrown error carries the variable names for the boot log');
 assert.equal(

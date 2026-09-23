@@ -107,9 +107,9 @@ function validateEnvironment(env = process.env) {
   // form. Site keys are public, but the demo key must never ship.
   const turnstileSiteKey = hasValue(env.TURNSTILE_SITE_KEY) ? env.TURNSTILE_SITE_KEY.trim() : '';
   if (production && !turnstileSiteKey) {
-    errors.push('TURNSTILE_SITE_KEY is required in production (public Turnstile site key for the login form).');
+    fail(['TURNSTILE_SITE_KEY'], 'TURNSTILE_SITE_KEY is required in production (public Turnstile site key for the login form).');
   } else if (production && turnstileSiteKey === '1x00000000000000000000AA') {
-    errors.push('TURNSTILE_SITE_KEY must not be the Cloudflare demo key (1x00000000000000000000AA) in production.');
+    fail(['TURNSTILE_SITE_KEY'], 'TURNSTILE_SITE_KEY must not be the Cloudflare demo key (1x00000000000000000000AA) in production.');
   }
 
   // User-supplied provider keys are encrypted at rest (PR-R1.1) with an
@@ -176,6 +176,9 @@ function describeConfigFailure(variables = []) {
   }
   if (names.includes('TURNSTILE_SECRET_KEY')) {
     lines.push('TURNSTILE_SECRET_KEY is the Cloudflare Turnstile secret for this site.');
+  }
+  if (names.includes('TURNSTILE_SITE_KEY')) {
+    lines.push('TURNSTILE_SITE_KEY is the public Cloudflare Turnstile site key injected into /login.html (not the VITE_ prefix — this is a Node serve-time value).');
   }
   lines.push('Documented in .env.example and docs/runbooks/production-deploy.md.');
   return lines;
