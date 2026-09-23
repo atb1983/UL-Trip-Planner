@@ -574,11 +574,26 @@
    should be green"), matching .gop-act-chip.active exactly. Scoped to the
    activity row so the category rail below keeps its per-category tint
    (gop-cat-tab.active tints with --cat-c, not green). */
+#gc-act-chips .gc-chip {
+  position: relative; overflow: hidden; /* bottom accent bar clips to the pill radius */
+}
 #gc-act-chips .gc-chip.active {
   background: var(--gop-green-soft, rgba(16,185,129,0.14));
   border-color: rgba(16,185,129,0.45);
   color: var(--success, #10b981);
   box-shadow: none;
+}
+/* Bottom accent bar — .gop-act-chip / .gop-cat-tab .gop-fill parity (3px +
+   glow), full width. Active = green; inactive = a quieter accent, so the
+   activity ribbon matches the optimizer's chip edge treatment. */
+#gc-act-chips .gc-chip::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: var(--accent, #06b6d4); box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+  opacity: 0.45; pointer-events: none;
+}
+#gc-act-chips .gc-chip.active::after {
+  background: var(--success, #10b981); box-shadow: 0 0 8px color-mix(in srgb, var(--success, #10b981) 35%, transparent);
+  opacity: 1;
 }
 #gc-act-chips .gc-chip.active .gc-chip-cnt {
   background: rgba(16,185,129,0.18);

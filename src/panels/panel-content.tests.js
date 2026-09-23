@@ -11086,6 +11086,7 @@ async function runTests() {
   // restyle cannot quietly undo them.
   await tester.group('Gear Closet / Optimizer: condensed rails, 2-line names, cold bound', (t) => {
     const gcCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    const gopCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
 
     // 1. Two-line item names WITHOUT changing the card height: the name block
     //    always reserves both lines and the footer gives that space back.
@@ -11113,6 +11114,17 @@ async function runTests() {
       'activity chips use the .gop-act-chip metrics (5px/13px, no 44px minimum)');
     t.assert(/#gc-act-chips \.gc-chip\.active \{[\s\S]{0,240}--success/.test(gcCss),
       'the active activity chip is green');
+    // Bottom accent bar parity — .gop-cat-tab .gop-fill's 3px + glow, on both
+    // ribbons (user: "add a bottom tint as we do in the gop-act-chips").
+    t.assert(/\.gop-act-chip::after \{[\s\S]{0,200}height:\s*3px/.test(gopCss)
+      && /\.gop-act-chip\.active::after \{[\s\S]{0,200}--success/.test(gopCss),
+      'optimizer activity chips carry the 3px bottom accent bar (green when active)');
+    t.assert(/#gc-act-chips \.gc-chip::after \{[\s\S]{0,200}height:\s*3px/.test(gcCss)
+      && /#gc-act-chips \.gc-chip\.active::after \{[\s\S]{0,200}--success/.test(gcCss),
+      'closet activity chips carry the matching 3px bottom accent bar (green when active)');
+    t.assert(/#gc-act-chips \.gc-chip \{[\s\S]{0,80}overflow:\s*hidden/.test(gcCss)
+      && /\.gop-act-chip \{[\s\S]{0,400}overflow:\s*hidden/.test(gopCss),
+      'both activity chips clip the bottom bar to their pill radius (position/overflow)');
     const railBlock = gcCss.match(/\.gc-chip--rail \{[^}]*\}/);
     t.assert(!!railBlock && /border-radius:\s*12px/.test(railBlock[0])
       && /padding:\s*9px 13px/.test(railBlock[0]) && /font-size:\s*12\.5px/.test(railBlock[0]),
