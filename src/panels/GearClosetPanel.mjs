@@ -1737,7 +1737,7 @@
         // optimizer's gop-cat-tab (gop-nm on top, gop-cnt · gop-cat-wt meta
         // below). The All Items pill shows the closet total weight.
         html += '<div class="gc-chips" id="gc-cat-chips">'
-          + '<button type="button" class="gc-chip gc-chip--rail active" data-cat="all">'
+          + '<button type="button" class="gc-chip gc-chip--rail active" data-cat="all" style="--cat-c:#38bdf8">'
           + '<span class="gc-chip-top">' + _t('panel.gearCloset.allItems', 'All Items') + ' <span class="gc-chip-cnt">' + totalItems + '</span></span>'
           + '<span class="gc-chip-wt">' + _fmtWeight(totalWeight) + '</span>'
           + '</button>';

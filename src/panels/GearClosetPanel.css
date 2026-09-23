@@ -625,6 +625,36 @@
   background: var(--gop-bg-surface, rgba(255,255,255,0.04));
   font-size: 12.5px; font-weight: 750;
 }
+/* Category rail chips tint their BORDER from their OWN GearTaxonomy color
+   (--cat-c, set inline per chip; All Items = taxonomy cyan #38bdf8) — the
+   same per-item border treatment the activity ribbon gets from --act-c.
+   Scoped with the #gc-cat-chips ID so it beats .gc-chip--rail's neutral
+   border-color (source order would otherwise leave the rail grey) without
+   touching the toolbar activity chips. Bottom bar = .gop-cat-tab .gop-fill
+   parity (3px + glow), clipped to the rail's 12px radius. */
+#gc-cat-chips .gc-chip {
+  position: relative; overflow: hidden;
+  border-color: color-mix(in srgb, var(--cat-c, #94a3b8) 55%, transparent);
+}
+#gc-cat-chips .gc-chip:hover {
+  border-color: color-mix(in srgb, var(--cat-c, #38bdf8) 85%, transparent);
+}
+#gc-cat-chips .gc-chip::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: var(--cat-c, var(--accent, #06b6d4));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cat-c, var(--accent, #06b6d4)) 35%, transparent);
+  opacity: 0.55; pointer-events: none;
+}
+#gc-cat-chips .gc-chip.active::after {
+  background: var(--cat-c, var(--text-accent, #38bdf8));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cat-c, var(--text-accent, #38bdf8)) 35%, transparent);
+  opacity: 1;
+}
+#gc-cat-chips .gc-chip.active {
+  border-color: var(--cat-c, var(--text-accent, #38bdf8));
+  background: color-mix(in srgb, var(--cat-c, var(--accent, #06b6d4)) 14%, rgba(255,255,255,0.05));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--cat-c, var(--accent, #06b6d4)) 22%, transparent);
+}
 .gc-chip--rail.active { color: var(--text-primary, #f8fafc); }
 .gc-chip-top {
   display: inline-flex;
