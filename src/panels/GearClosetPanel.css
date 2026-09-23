@@ -1231,7 +1231,7 @@
 .gc-bulk-bar[hidden] { display: none !important; }
 .gc-bulk-bar {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 16px;
+  padding: 10px 16px 14px; /* small bottom padding (user request) */
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent) 0%, rgba(15,23,42,0.96) 100%);
   border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent); border-radius: 12px;
   margin: 0 20px 14px; font-size: 12px; color: var(--text-secondary, #cbd5e1);
