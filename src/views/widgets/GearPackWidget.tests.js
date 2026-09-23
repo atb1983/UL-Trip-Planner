@@ -6535,9 +6535,11 @@ async function runTests() {
   });
 
   await tester.group('Best-for recommendations mirror the Gear Optimizer (shared GearKit)', async (t) => {
-    // A 20°C hiking trip maps onto the optimizer's gt18 × hiking row. The
-    // T-Shirt rated gt18/hiking must get the RECOMMENDED badge (the SAME pick
-    // the optimizer shows), while the Puffy rated 0–2°C must not.
+    // The band is the trip's COLDEST temp (strategyPlan's own rule): gear is
+    // chosen for the worst night, not the afternoon peak. A trip whose low
+    // sits in gt18 maps onto the optimizer's gt18 × hiking row. The T-Shirt
+    // rated gt18/hiking must get the RECOMMENDED badge (the SAME pick the
+    // optimizer shows), while the Puffy rated 0–2°C must not.
     const sb = buildSandbox({
       gear: [
         { name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
@@ -6545,7 +6547,7 @@ async function runTests() {
         { name: 'Quilt', category: 'Sleep', subcategory: 'Sleep 🛌>Bag', weight: 540, bestForTemp: 'range0_2', bestForActivity: 'any' },
       ],
       storage: {
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 20, tempLow: 10 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -6553,11 +6555,32 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
     t.assert(html.indexOf('RECOMMENDED') !== -1 && html.indexOf('T-Shirt') !== -1,
-      'an item rated for the trip (20°C → gt18 band, hiking) gets the RECOMMENDED badge');
+      'an item rated for the trip low (20°C → gt18 band, hiking) gets the RECOMMENDED badge');
     t.assert(/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec">/.test(html),
       'the RECOMMENDED badge is on the best-for match (T-Shirt)');
     t.assert(!/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(html),
-      'the 0–2°C puffy does NOT get the RECOMMENDED badge on a 20°C trip');
+      'the 0–2°C puffy does NOT get the RECOMMENDED badge on a 20°C-low trip');
+
+    // The MIN drives the band, not the peak: a cold night with a warm day
+    // (low −1 °C → lt0, high 24 °C → gt18) must pick cold-rated gear, not
+    // the afternoon's t-shirt row. Same closet as above.
+    const sbColdNight = buildSandbox({
+      gear: [
+        { name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
+        { name: 'Puffy Jacket', category: 'Clothing', subcategory: 'Clothing 🧥>Camp Layer', weight: 450, bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      ],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: -1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbColdNight.sandbox);
+    const slotCold = buildMockSlot();
+    sbColdNight.sandbox.window.mountGearPackWidget(slotCold);
+    const htmlCold = slotCold._innerHTML;
+    t.assert(/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
+      'cold night (−1°C low) recommends the cold-rated puffy even when the day peaks at 24°C');
+    t.assert(!/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
+      'the warm-rated t-shirt is NOT recommended when the trip low is sub-zero');
 
     // Manual mode suppresses the yellow RECOMMENDED badge on owned rows
     // (optimizer parity: the matrix shows no rec badges on owned picks in
@@ -7205,14 +7228,6 @@ async function runTests() {
       'the mini trigger strip renders BEFORE the body; the full gp-fc-strip renders INSIDE #gp-wx-body');
     t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"') === slot._innerHTML.lastIndexOf('class="gp-fc-strip"'),
       'exactly ONE full gp-fc-strip in the card (the condensed mini row is the only duplicate-free strip)');
-
-    // Weight optimizer strip assertions
-    t.assert(slot._innerHTML.indexOf('id="weightOptimizerStrip"') !== -1,
-      'renders #weightOptimizerStrip when lighter closet alternative exists');
-    t.assert(slot._innerHTML.indexOf('Weight Optimizer Available') !== -1,
-      'strip shows Weight Optimizer Available title');
-    t.assert(slot._innerHTML.indexOf('Review Swaps') !== -1,
-      'strip has Review Swaps action button');
 
     // Filter tabs assertions
     t.assert(slot._innerHTML.indexOf('class="gp-filter-bar"') !== -1,

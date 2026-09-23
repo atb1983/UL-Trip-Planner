@@ -28,7 +28,7 @@
  */
 
 import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _packedKeyHas, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -518,8 +518,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var fitBand = null;
     var fitAct = null;
     if (gk && typeof gk.matchForBandActivity === 'function' && wxCtx && wxCtx.tripTempKnown) {
-      fitBand = wxCtx.tempHigh != null ? gk.bandForTemp(wxCtx.tempHigh)
-        : (wxCtx.tempLow != null ? gk.bandForTemp(wxCtx.tempLow) : null);
+      fitBand = wxCtx.tempLow != null ? gk.bandForTemp(wxCtx.tempLow)
+        : (wxCtx.tempHigh != null ? gk.bandForTemp(wxCtx.tempHigh) : null);
       if (fitBand) fitAct = _tripActivityKey();
     }
     // Packed items are excluded from the swap candidates ONLY while the
@@ -862,8 +862,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var fitBand = null;
     var fitAct = 'any';
     if (wxCtx && wxCtx.tripTempKnown && gk && typeof gk.bandForTemp === 'function') {
-      fitBand = wxCtx.tempHigh != null ? gk.bandForTemp(wxCtx.tempHigh)
-        : (wxCtx.tempLow != null ? gk.bandForTemp(wxCtx.tempLow) : null);
+      fitBand = wxCtx.tempLow != null ? gk.bandForTemp(wxCtx.tempLow)
+        : (wxCtx.tempHigh != null ? gk.bandForTemp(wxCtx.tempHigh) : null);
       fitAct = _tripActivityKey();
     }
 
@@ -3106,9 +3106,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // Quick Add Search
     body += _buildQuickAddBar();
 
-    // Weight Optimizer Callout (Top Positioned, Visible in RECOMMENDED & ULTRALIGHT modes)
-    body += _buildWeightOptimizerStrip(allItems, packed, currentStrategy);
-
     // Backpack-as-gear capacity advisory moved OFF the checklist body — it
     // now paints as an own gc-card sibling on the Edit Pack modal side
     // (see _refreshEditModalCompanion).
@@ -4669,8 +4666,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
             var relHasExplicit = !!(draft && (draft.tempHigh != null || draft.tempLow != null));
             var relBand = null;
             if ((relHasLive || relHasExplicit) && wxCtx) {
-              relBand = wxCtx.tempHigh != null ? relGk.bandForTemp(wxCtx.tempHigh)
-                : (wxCtx.tempLow != null ? relGk.bandForTemp(wxCtx.tempLow) : null);
+              relBand = wxCtx.tempLow != null ? relGk.bandForTemp(wxCtx.tempLow)
+                : (wxCtx.tempHigh != null ? relGk.bandForTemp(wxCtx.tempHigh) : null);
             }
             if (relBand && !relGk.matchForBandActivity(it, relBand, relAct)) return false;
             if (!relBand && relAct && relAct !== 'any') {
@@ -4931,10 +4928,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.activity-badge { font-size:10px; font-weight:800; font-family:Plus Jakarta Sans,sans-serif; padding:2px 8px; border-radius:20px; display:inline-flex; align-items:center; gap:4px; text-transform:uppercase; letter-spacing:0.4px; } ' +
       '.activity-badge.alpine { background:rgba(6,182,212,0.18); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.4); } ' +
       '.activity-badge.sub-activity { background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3); } ' +
-      '.weight-optimizer-strip { background:linear-gradient(135deg, rgba(168,85,247,0.12), rgba(6,182,212,0.08)); border:1px solid rgba(168,85,247,0.35); border-radius:12px; padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:14px; box-shadow:0 4px 15px rgba(0,0,0,0.3); margin-bottom:12px; } ' +
-      '.opt-content { display:flex; align-items:center; gap:10px; min-width:0; } ' +
-      '.opt-icon { font-size:20px; flex-shrink:0; } ' +
-      '.opt-title { font-size:12px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px; } ' +
       // Backpack advisory rides an OWN gc-card on the modal side — chrome
       // (border/pad/bg/radius) comes from .gc-card; this class only stacks
       // cap + chips and hides when the slot has nothing to measure.
@@ -4949,14 +4942,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-bp-chip--amber { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.35); color:#fcd34d; } ' +
       '.gp-bp-chip--red { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.35); color:#fca5a5; } ' +
       '.gp-bp-chip--info { background:rgba(59,130,246,0.07); border-color:rgba(59,130,246,0.3); color:#93c5fd; } ' +
-      '.opt-desc { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:1px; line-height:1.4; } ' +
       // width:auto + margin:0 + flex:0 0 auto neutralize the legacy unscoped
       // `button { width:100%; margin-top:25px }` / `input, select, button {
       // width:100%; margin-top:10px; padding:20px; font-size:20px }` from
-      // _forms.css — otherwise the optimizer CTA stretches full-width and gets
+      // forms.css — the filter CTA stretches full-width and gets
       // pushed down (same pattern as the .gp-action-btn reset above).
-      '.opt-action-btn { background:rgba(168,85,247,0.25); border:1px solid rgba(168,85,247,0.5); color:#e9d5ff; font-size:11px; font-weight:800; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; flex-shrink:0; font-family:inherit; width:auto; margin:0; flex:0 0 auto; } ' +
-      '.opt-action-btn:hover { background:var(--purple,#a855f7); color:#fff; box-shadow:0 0 12px rgba(168,85,247,0.4); } ' +
       '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; overflow-x:auto; } ' +
       '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:3px; overflow-x:auto; } ' +
       '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; width:auto; margin:0; flex:0 0 auto; } ' +

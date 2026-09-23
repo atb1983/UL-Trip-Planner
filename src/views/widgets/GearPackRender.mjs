@@ -217,68 +217,6 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     '</div>';
   }
 
-  function _buildWeightOptimizerStrip(allItems, packed, currentStrategy) {
-    if (currentStrategy === 'manual') return '';
-    var swapCount = 0;
-    var savingG = 0;
-    try {
-      var drift = typeof gearPackCheckClosetDrift === 'function' ? gearPackCheckClosetDrift() : null;
-      if (drift && drift.fit && drift.fit.length > 0) {
-        swapCount = drift.fit.length;
-        for (var fi = 0; fi < drift.fit.length; fi++) {
-          var diff = Number(drift.fit[fi].packedWt || 0) - Number(drift.fit[fi].altWt || 0);
-          if (diff > 0) savingG += diff;
-        }
-      }
-      if (swapCount === 0 || savingG === 0) {
-        var ownedItems = typeof _getOwnedClosetItems === 'function' ? _getOwnedClosetItems() : [];
-        var byCat = {};
-        for (var oi = 0; oi < ownedItems.length; oi++) {
-          var oit = ownedItems[oi];
-          if (!oit || !oit.category || !oit.weight) continue;
-          var ck = _catKey(oit.category);
-          if (!byCat[ck]) byCat[ck] = [];
-          byCat[ck].push(oit);
-        }
-        for (var ai = 0; ai < (allItems || []).length; ai++) {
-          var ait = allItems[ai];
-          if (!ait || !ait.name || !ait.weight) continue;
-          var ack = _catKey(ait.category || '');
-          var candidates = byCat[ack] || [];
-          var curWt = Number(ait.weight);
-          var bestLighter = null;
-          for (var ci = 0; ci < candidates.length; ci++) {
-            var cand = candidates[ci];
-            if (cand.name === ait.name) continue;
-            var cwt = Number(cand.weight);
-            if (cwt > 0 && cwt < curWt) {
-              if (!bestLighter || cwt < Number(bestLighter.weight)) {
-                bestLighter = cand;
-              }
-            }
-          }
-          if (bestLighter) {
-            swapCount++;
-            savingG += (curWt - Number(bestLighter.weight));
-          }
-        }
-      }
-    } catch (_) {}
-
-    if (swapCount <= 0 || savingG <= 0) return '';
-
-    return '<div class="weight-optimizer-strip" id="weightOptimizerStrip" data-gp-weight-optimizer="1">' +
-      '<div class="opt-content">' +
-        '<span class="opt-icon">&#10024;</span>' +
-        '<div>' +
-          '<div class="opt-title">Weight Optimizer Available</div>' +
-          '<div class="opt-desc">Swapping ' + swapCount + ' ' + (swapCount === 1 ? 'item' : 'items') + ' with closet alternatives will save <strong style="color: var(--emerald, #10b981); font-weight:800;">-' + savingG + 'g</strong> without compromising thermal safety.</div>' +
-        '</div>' +
-      '</div>' +
-      '<button type="button" class="opt-action-btn" data-gp-action="review-optimizer-swaps" data-gp-review-drift="1">Review Swaps (-' + savingG + 'g)</button>' +
-    '</div>';
-  }
-
   function _buildFilterBar(categorized, allItems, activeFilter) {
     activeFilter = activeFilter || 'all';
     var barOrder = _catOrder();
@@ -1137,4 +1075,4 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     return html;
   }
 
-export { _buildPackSummaryHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
+export { _buildPackSummaryHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
