@@ -28,7 +28,6 @@ for (let i = start; i < lines.length; i++) {
   if (i === start || /^\s*\+/.test(l) || /^\s*\/\//.test(l)) { decl.push(l.replace(/^\s*var SR_CSS\s*=\s*/, '')); continue; }
   break;
 }
-// eslint-disable-next-line no-eval
 const SR_CSS = eval(decl.join('\n'));
 if (!SR_CSS || SR_CSS.length < 200) { console.error('SR_CSS extraction failed'); process.exit(1); }
 

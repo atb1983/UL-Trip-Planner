@@ -410,7 +410,10 @@ function assertFallbackDiscipline(t, filename, src) {
       // Optional member access: config.routing || {} / lar.weather.coord || {}
       /\.\w+\s*\|\|\s*\{\s*\}/.test(line) ||
       // Optional call/config result: window.MAP_CONFIG) || {}
-      /\)\s*\|\|\s*\{\s*\}/.test(line);
+      /\)\s*\|\|\s*\{\s*\}/.test(line) ||
+      // Optional ARRAY element: tiles[i] || {} / (_tileOptions()[0] || {}).id
+      // (a sparse or empty configured list — the element itself may be absent)
+      /\[[^\]]*\]\s*\|\|\s*\{\s*\}/.test(line);
     t.assert(ok, `${filename}:${i + 1} || {} must follow a documented guard pattern: ${line.trim()}`);
   });
 }

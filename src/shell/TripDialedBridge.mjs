@@ -113,6 +113,22 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/globalMountShell.mjs',
     removal: 'R4.x — migrate the shell module block to real ESM imports',
   },
+  // Offline-blocked modal (src/shell/chrome/OfflineBlockedModal.mjs)
+  // Shown when the app has no connection at boot; classic-script consumers
+  // (footer / connection chrome) call it directly.
+  showOfflineBlockedModal: {
+    owner: 'src/shell/chrome/OfflineBlockedModal.mjs',
+    removal: 'R4.x — migrate the shell module block to real ESM imports',
+  },
+  hideOfflineBlockedModal: {
+    owner: 'src/shell/chrome/OfflineBlockedModal.mjs',
+    removal: 'R4.x — migrate the shell module block to real ESM imports',
+  },
+  __obmBoot: {
+    owner: 'src/shell/chrome/OfflineBlockedModal.mjs',
+    removal: 'R5 — boot from the module body instead of a window shim',
+    status: 'internal-state',
+  },
   // Chrome mounts (src/shell/chrome/ChromeMounts.mjs)
   // Dev-only offline simulator: overrides global fetch while the 📵
   // scenario is active (never in production flows; restored on Live).
