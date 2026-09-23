@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const {
+  describeConfigFailure,
   getRuntimeConfig,
   getSessionSecret,
   isPlaceholder,
@@ -142,6 +143,97 @@ assert.equal(validateEnvironment({
 }).ok, false, 'production requires the Turnstile secret used by authentication');
 assert.equal(getRuntimeConfig({ ...base, PORT: '4310' }).port, 4310, 'port is normalized from the environment');
 assert.equal(isPlaceholder('example-secret'), true);
+
+// ── Actionable boot failures ───────────────────────────────────────────────
+// A deployment that exits on the contract must be able to read WHAT to add from
+// the log. Every failure therefore names the variable(s) it is about, deduped
+// and in check order (APP_BASE_URL is required by two rules and was listed
+// twice), and the hint lines say how to produce a valid value — names only,
+// never a value.
+const deployMissing = validateEnvironment({
+  NODE_ENV: 'production',
+  MONGO_URI: base.MONGO_URI,
+  GOOGLE_AUTH_CLIENT_ID: 'client-id',
+  GOOGLE_AUTH_CLIENT_SECRET: 'client-secret',
+  RESEND_API_KEY: 'resend-key',
+});
+assert.equal(deployMissing.ok, false);
+assert.deepEqual(deployMissing.variables, [
+  'SESSION_SECRET',
+  'APP_BASE_URL',
+  'TURNSTILE_SECRET_KEY',
+  'API_KEY_ENCRYPTION_KEY',
+], 'a failed contract names each implicated variable once, in check order');
+assert.equal(
+  deployMissing.variables.filter((name) => name === 'APP_BASE_URL').length,
+  1,
+  'APP_BASE_URL is listed once even though two separate rules require it'
+);
+assert.deepEqual(validateEnvironment(base).variables, [], 'a passing contract names no variables');
+assert.deepEqual(
+  validateEnvironment({
+    NODE_ENV: 'production',
+    MONGO_URI: base.MONGO_URI,
+    SESSION_SECRET: 'a'.repeat(64),
+    APP_BASE_URL: 'not a url',
+    TURNSTILE_SECRET_KEY: 'turnstile-secret',
+    API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
+  }).variables,
+  ['APP_BASE_URL'],
+  'a malformed value is named too (not only a missing one)'
+);
+
+let contractError = null;
+try {
+  getRuntimeConfig({ NODE_ENV: 'production', MONGO_URI: base.MONGO_URI });
+} catch (error) {
+  contractError = error;
+}
+assert.ok(contractError, 'a bad contract throws instead of booting');
+assert.deepEqual(contractError.variables, [
+  'SESSION_SECRET',
+  'TURNSTILE_SECRET_KEY',
+  'API_KEY_ENCRYPTION_KEY',
+], 'the thrown error carries the variable names for the boot log');
+assert.equal(
+  (contractError.message.match(/Invalid environment configuration/g) || []).length,
+  1,
+  'the phrase appears once in the thrown message (the boot log used to prefix it a second time)'
+);
+
+const hints = describeConfigFailure(contractError.variables);
+assert.ok(
+  hints.some((line) => line.includes('Missing or invalid: SESSION_SECRET')),
+  'the hint lists the variables a deployment must add'
+);
+assert.ok(
+  hints.some((line) => line.includes('openssl rand -hex 32')),
+  'the hint says how to generate a secret value'
+);
+assert.ok(
+  hints.some((line) => line.includes('docs/runbooks/production-deploy.md')),
+  'the hint points at the deployment runbook'
+);
+assert.ok(
+  !hints.some((line) => line.includes('APP_BASE_URL is the absolute')),
+  'a variable that is not implicated gets no dedicated hint'
+);
+assert.deepEqual(describeConfigFailure([]), [], 'a passing contract prints no hints');
+
+const placeholderSecret = 'change-me-openssl-rand-hex-32';
+const placeholderFailure = validateEnvironment({
+  NODE_ENV: 'production',
+  MONGO_URI: base.MONGO_URI,
+  SESSION_SECRET: placeholderSecret,
+  TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
+});
+assert.ok(placeholderFailure.variables.includes('SESSION_SECRET'),
+  'a placeholder secret is reported as an invalid variable, not a valid one');
+assert.ok(
+  !describeConfigFailure(placeholderFailure.variables).some((line) => line.includes(placeholderSecret)),
+  'no hint line echoes a configured value (only names)'
+);
 assert.equal(isPlaceholder('a'.repeat(64)), false);
 
 // ── PR-S2 drift gate ──────────────────────────────────────────────────────

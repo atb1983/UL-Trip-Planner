@@ -4,7 +4,7 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 dotenv.config();
 
-const { getRuntimeConfig, isProduction } = require('../env-contract');
+const { describeConfigFailure, getRuntimeConfig, isProduction } = require('../env-contract');
 
 let runtimeConfig;
 try {
@@ -13,7 +13,12 @@ try {
     console.warn('[CONFIG] ' + warning);
   }
 } catch (error) {
-  console.error('[CONFIG] Invalid environment configuration: ' + error.message);
+  // The thrown message already opens with the phrase — state it once, then say
+  // what a deployment has to add (variable names and a generator, never values).
+  console.error('[CONFIG] ' + error.message);
+  for (const line of describeConfigFailure(error.variables || [])) {
+    console.error('[CONFIG] ' + line);
+  }
   process.exit(1);
 }
 
