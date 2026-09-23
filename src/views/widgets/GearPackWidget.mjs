@@ -4674,7 +4674,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (qaInput && qaResults) {
         try {
           var rect = qaInput.getBoundingClientRect();
-          if (window.innerHeight - rect.bottom < 240) {
+          if (window.innerHeight - rect.bottom < 360) {
             qaResults.style.top = 'auto';
             qaResults.style.bottom = 'calc(100% + 4px)';
           } else {
@@ -5081,12 +5081,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // margin:0 vs the unscoped `button { width:100%; margin-top:25px }`).
       '.gp-qa-panel { width:auto; margin:0; flex:0 0 auto; display:flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-tertiary,#64748b); cursor:pointer; font-size:14px; line-height:1; transition:all 0.12s; font-family:inherit; } ' +
       '.gp-qa-panel:hover { color:var(--text-primary,#f8fafc); border-color:rgba(6,182,212,0.4); background:rgba(6,182,212,0.12); } ' +
-      '.gp-qa-results { position:absolute; top:calc(100% + 4px); left:0; right:0; background:#0f172a; border:1px solid rgba(6,182,212,0.25); border-radius:var(--radius-sm,8px); padding:6px; display:flex; flex-direction:column; gap:4px; z-index:40; box-shadow:0 12px 28px rgba(0,0,0,0.5); max-height:220px; overflow-y:auto; } ' +
-      // A row's detail popover is position:absolute INSIDE this scroll box —
-      // overflow-y:auto would clip it (the popover anchors past the 220px
-      // box). Lift overflow + height while a QA row popover is open; the
-      // .popover-open class is the same one _openRowDetailPop manages.
-      '.gp-qa-results:has(.gp-qa-result.popover-open) { overflow:visible; max-height:none; } ' +
+      '.gp-qa-results { position:absolute; top:calc(100% + 4px); left:0; right:0; background:#0f172a; border:1px solid rgba(6,182,212,0.25); border-radius:var(--radius-sm,8px); padding:6px; display:flex; flex-direction:column; gap:4px; z-index:40; box-shadow:0 12px 28px rgba(0,0,0,0.5); min-height:140px; max-height:340px; overflow-y:auto; } ' +
+      // A row's detail popover is position:absolute INSIDE this box —
+      // overflow-y:auto would clip it. Lift overflow while a QA row popover
+      // is open, but KEEP the same min/max height: dropping max-height made
+      // the whole dropdown jump to full list height on every ⋯ open/close
+      // (user: "height of this component increases or decreases … annoying").
+      // The .popover-open class is the same one _openRowDetailPop manages.
+      '.gp-qa-results:has(.gp-qa-result.popover-open) { overflow:visible; } ' +
       // display:flex above would override the `hidden` attribute (author CSS
       // beats the UA [hidden] rule), leaving a permanently visible blank box
       // before the user types. Explicit guard keeps `hidden` authoritative.
@@ -5103,7 +5105,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-qa-cat { font-size:10px; font-weight:600; color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap; } ' +
       // Best-for chips sit INLINE after name + cat (row flex on .gp-qa-info) —
       // compact pills, same shape family as the Gear Picker's `.gp-temp` chip
-      // (rows stay one-line-ish and the 220px dropdown scrolls if they wrap).
+      // (rows stay one-line-ish and the 340px dropdown scrolls if they wrap).
       '.gp-qa-badges { display:flex; flex-wrap:wrap; gap:3px; margin-top:0; min-width:0; align-items:center; } ' +
       '.gp-qa-badge { display:inline-flex; align-items:center; font-size:9px; font-weight:700; letter-spacing:0.2px; padding:1px 6px; border-radius:99px; border:1px solid rgba(148,163,184,0.3); background:rgba(148,163,184,0.10); color:var(--text-secondary,#94a3b8); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; line-height:1.4; } ' +
       '.gp-qa-wt { font-family:ui-monospace,monospace; font-size:10px; font-weight:700; color:var(--text-tertiary,#64748b); margin-right:4px; flex-shrink:0; } ' +

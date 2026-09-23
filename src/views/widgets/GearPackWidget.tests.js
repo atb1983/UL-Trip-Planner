@@ -5683,9 +5683,17 @@ async function runTests() {
       'GearPackRender exports _buildQaDetailHtml');
     t.assert(/import \{[^}]*_buildQaDetailHtml[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
       'widget imports _buildQaDetailHtml from GearPackRender');
-    // Overflow lift so the absolute popover is not clipped by the 220px box.
+    // Overflow lift so the absolute popover is not clipped by the results box.
     t.assert(/\.gp-qa-results:has\(\.gp-qa-result\.popover-open\) \{ overflow:visible/.test(mjsSrc),
-      'QA results lift overflow while a row popover is open (unclipped at 220px)');
+      'QA results lift overflow while a row popover is open (unclipped)');
+    // Height stability (user request): the open rule must NOT drop max-height
+    // — that was what made the dropdown jump taller on every ⋯ open.
+    t.assert(/\.gp-qa-results:has\(\.gp-qa-result\.popover-open\) \{[^}]*max-height:none/.test(mjsSrc) === false,
+      'open rule keeps the same max-height (no height jump on details)');
+    t.assert(/\.gp-qa-results \{[^}]*max-height:340px/.test(mjsSrc),
+      'results box max-height increased to 340px');
+    t.assert(/\.gp-qa-results \{[^}]*min-height:140px/.test(mjsSrc),
+      'results box has a min-height floor');
     // Handler ordering: data-gp-detail is already wired on the card click path.
     t.assert(/e\.target\.closest\('\[data-gp-detail\]'\)/.test(mjsSrc),
       'card click path wires data-gp-detail (existing … handler)');
