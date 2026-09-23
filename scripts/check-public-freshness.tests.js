@@ -33,7 +33,9 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -323,6 +325,63 @@ try {
   fs.utimesSync(path.join(ROOT, MANIFEST_PATH), manifestMtime, manifestMtime);
 }
 ok(readManifest() !== null, 'the build record is back in place');
+
+group('3f. A checkout’s line endings never make an untouched source look edited');
+// What this pins: `hashFile` used to hash raw bytes, so whether the gate passed
+// depended on the CHECKOUT, not the code. Git's Windows default is
+// `core.autocrlf=true` and this repo has no `.gitattributes`, so every text file
+// in such a worktree sits at CRLF while the record was stamped from LF blobs —
+// every untouched input then read as `[edited]`, the gate failed on a tree
+// nobody had edited, and re-stamping wrote digests that were machine-specific.
+// Content is normalized on both sides instead, which is what "this source
+// changed since the build" actually means.
+const LE_INPUT = 'src/legacy/ApiKeyManager.mjs';
+const LE_ARTIFACT = 'public/ApiKeyManager.js';
+ok(pairs.some((p) => p.dest === LE_ARTIFACT && (p.inputs || []).includes(LE_INPUT)),
+  'the probe pair exists (' + LE_INPUT + ' → ' + LE_ARTIFACT + ')');
+const leBefore = snapshot(LE_INPUT);
+const leLf = Buffer.from(leBefore.bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+const leFlipped = leBefore.bytes.equals(leLf)
+  ? Buffer.from(leLf.toString('utf8').replace(/\n/g, '\r\n'), 'utf8')
+  : leLf;
+ok(!leFlipped.equals(leBefore.bytes), 'the probe really rewrites the line endings');
+withRestore([LE_INPUT], () => {
+  fs.writeFileSync(abs(LE_INPUT), leFlipped);
+  const r = runGate();
+  ok(!!r.json && !r.json.stale.some((s) => s.dest === LE_ARTIFACT),
+    'a line-ending-only rewrite is not an edit (stale: '
+    + JSON.stringify((r.json && r.json.stale) || []) + ')');
+  const foreign = foreignFindings(r, LE_ARTIFACT);
+  ok(r.code === 0 || foreign.length > 0,
+    'the gate still passes' + (foreign.length
+      ? ' — tolerant of ' + foreign.length + ' concurrent finding(s), e.g. ' + foreign[0].dest : ''));
+});
+ok(fs.readFileSync(abs(LE_INPUT)).equals(leBefore.bytes),
+  'the line-ending probe source is restored byte for byte');
+
+// The hash itself: text is CONTENT, everything else is BYTES.
+const eolDir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-freshness-'));
+try {
+  const fixture = (name, body) => { const p = path.join(eolDir, name); fs.writeFileSync(p, body); return p; };
+  const crlf = fixture('crlf.mjs', 'const a = 1;\r\nconst b = 2;\r\n');
+  const lf = fixture('lf.mjs', 'const a = 1;\nconst b = 2;\n');
+  ok(hashFile(crlf) === hashFile(lf), 'one text file in two line-ending forms has one hash');
+  const edited = fixture('edited.mjs', 'const a = 1;\nconst b = 3;\n');
+  ok(hashFile(crlf) !== hashFile(edited),
+    '...and a real content change is still a different hash (normalization cannot hide one)');
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const png = path.join(eolDir, 'probe.png');
+  fs.writeFileSync(png, pngBytes);
+  ok(hashFile(png) === createHash('sha256').update(pngBytes).digest('hex').slice(0, 16),
+    'a binary file keeps the 0D 0A pair it ships (hashed byte for byte)');
+  fs.writeFileSync(path.join(eolDir, 'no-ext'), 'a\r\nb\r\n');
+  ok(hashFile(path.join(eolDir, 'no-ext'))
+    === createHash('sha256').update(Buffer.from('a\r\nb\r\n', 'utf8')).digest('hex').slice(0, 16),
+    'an unknown extension is treated as binary rather than guessed at');
+} finally {
+  fs.rmSync(eolDir, { recursive: true, force: true });
+}
+ok(!fs.existsSync(eolDir), 'the fixture directory is cleaned up');
 
 // ── 4. The repo is currently fresh ──────────────────────────────────────
 group('4. The tree as committed passes the gate');

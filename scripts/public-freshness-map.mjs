@@ -400,11 +400,51 @@ export const MANIFEST_PATH = 'scripts/public-freshness-manifest.json';
  *  collide, short enough that the manifest stays readable in review. */
 const HASH_LEN = 16;
 
-/** sha256 of a file's bytes, or null when it is missing/unreadable. */
+/**
+ * Extensions whose bytes are TEXT. Line endings are normalized inside these
+ * before hashing (see `hashFile`); everything else — images, fonts, archives,
+ * wasm — is hashed byte for byte, because a 0D 0A pair is data there and
+ * rewriting it would corrupt it.
+ */
+const TEXT_EXTENSIONS = new Set([
+  '.css', '.csv', '.htm', '.html', '.js', '.json', '.json5', '.jsx', '.map',
+  '.md', '.mjs', '.cjs', '.svg', '.ts', '.tsx', '.txt', '.webmanifest', '.xml',
+  '.yaml', '.yml',
+]);
+
+/** CRLF → LF, byte-wise (no decode/encode, so nothing can be re-encoded). */
+function normalizeEol(bytes) {
+  if (bytes.indexOf(13) < 0) return bytes; // no CR anywhere: already normalized
+  const out = Buffer.allocUnsafe(bytes.length);
+  let n = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    const byte = bytes[i];
+    if (byte === 13 && bytes[i + 1] === 10) continue; // drop the CR of a CRLF pair
+    out[n++] = byte;
+  }
+  return out.subarray(0, n);
+}
+
+/**
+ * sha256 of a file's content, or null when it is missing/unreadable.
+ *
+ * CONTENT, not bytes: a text file's line endings are normalized first, because
+ * whether a worktree is CRLF or LF is decided by the checkout, not by the code.
+ * This repo has no `.gitattributes` and Git's Windows default is
+ * `core.autocrlf=true`, so every text file in a Windows worktree sits at CRLF
+ * while the record was stamped from LF blobs — hashing raw bytes made every
+ * untouched input read as `[edited]` and turned this gate, which is blocking in
+ * `check:all`, into a failure on a tree nobody had edited. Normalizing BOTH
+ * sides is what makes the comparison mean "this source changed since the build":
+ * a line-ending-only rewrite is a checkout artifact, and it can neither hide a
+ * real edit (every other byte still counts) nor fake one.
+ */
 export function hashFile(relOrAbs) {
   const abs = path.isAbsolute(relOrAbs) ? relOrAbs : path.join(ROOT, relOrAbs);
   try {
-    return createHash('sha256').update(fs.readFileSync(abs)).digest('hex').slice(0, HASH_LEN);
+    const bytes = fs.readFileSync(abs);
+    const content = TEXT_EXTENSIONS.has(path.extname(abs).toLowerCase()) ? normalizeEol(bytes) : bytes;
+    return createHash('sha256').update(content).digest('hex').slice(0, HASH_LEN);
   } catch (_) { return null; }
 }
 
