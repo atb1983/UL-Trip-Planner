@@ -9,9 +9,19 @@
  * a row appears the moment its section is filled instead of on the next save.
  *
  * One builder, one pop: `tdBuildTripTriggers` is pure over
- * `(state, risks)`, `tdFillTriggersPop` renders it, and `tdWireTriggers` is
- * the only click/keyboard/outside-click wiring — so the button can be
- * re-rendered by any refresh path without stacking listeners.
+ * `(state, risks, canvasEl)`, `tdFillTriggersPop` renders it, and
+ * `tdWireTriggers` is the only click/keyboard/outside-click wiring — so the
+ * button can be re-rendered by any refresh path without stacking listeners.
+ *
+ * Four rows read a MEASURED state rather than a value the user typed, and each
+ * one delegates to the seam that already owns that measurement:
+ *   • the trip SHAPE (overnight / day / multi-day) via tdDurationTypeInfo, so a
+ *     3-day plan never reads as a quick trip;
+ *   • whether the forecast AND the map area are on the device (offline.mjs's
+ *     tdOfflineCacheSummary → js/offline-readiness.mjs) — nothing is inferred
+ *     from a plugin flag or navigator.onLine;
+ *   • the hazard counts the caller's risk list (tdEnvDeriveRisks) reports;
+ *   • whether the applied route carries turn-by-turn steps (RouteUiHelpers).
  */
 
 // Activity → glyph. The designer's ids (state.mjs's #td-activity-grid):
@@ -44,6 +54,61 @@ function _tdTriggersDurationSet(state) {
   if (typeof days !== 'number' || !(days > 0)) return false;
   if (state.durationSource) return true;
   return days > 0.1; // the store's untouched default
+}
+
+/** The designer's canvas element. The pop rides the designer's own template, so
+ *  the canvas is found from the pop when there is one; a caller (or a test)
+ *  that has no pop element still resolves it from the shell, because the
+ *  route/cache rows read canvas-local state (`canvasEl._tdRoute`). */
+function _tdTriggersCanvasEl(pop) {
+  try {
+    if (pop && typeof pop.closest === 'function') {
+      var own = pop.closest('#shell-canvas');
+      if (own) return own;
+    }
+  } catch (_) { /* not a real element — fall through */ }
+  try {
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      // Two spellings on purpose: the workspace shell's canvas, and the legacy
+      // designer canvas id — the same pair the flash/summary seams resolve.
+      return document.getElementById('shell-canvas') || document.getElementById('td-canvas');
+    }
+  } catch (_) { /* no DOM */ }
+  return null;
+}
+
+/** The trip's route RECORD: the canvas-local applied handle first (the same
+ *  observable the map card, the conditions bbox and the WHERE peek read), else
+ *  the state's own route — never a second resolution rule. */
+function _tdTriggersRouteRecord(canvasEl, state) {
+  if (canvasEl && canvasEl._tdRoute) return canvasEl._tdRoute;
+  if (state && state.route && typeof state.route === 'object') return state.route;
+  return null;
+}
+
+/** Turn-by-turn step count through the SHARED flattening seam
+ *  (RouteUiHelpers.routeSteps). 0 is the honest answer for a route that was
+ *  never calculated — the same answer the detail surfaces hide for. */
+function _tdTriggersStepCount(route) {
+  if (!route) return 0;
+  try {
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    if (!RU || typeof RU.routeSteps !== 'function') return 0;
+    var steps = RU.routeSteps(route);
+    return Array.isArray(steps) ? steps.length : 0;
+  } catch (_) { return 0; }
+}
+
+/** The ONE measured offline/cache summary — offline.mjs owns the reading (the
+ *  AppCache entry for the trip's own forecast location + the remembered service
+ *  worker tile coverage), so a trigger row can never disagree with the Offline
+ *  & freshness card about the same trip. null when that module is not loaded
+ *  (partial bootstrap) → no cache rows rather than invented ones. */
+function _tdTriggersCache(state, canvasEl) {
+  var fn = (typeof globalThis !== 'undefined' && typeof globalThis.tdOfflineCacheSummary === 'function')
+    ? globalThis.tdOfflineCacheSummary : null;
+  if (!fn) return null;
+  try { return fn(state, canvasEl); } catch (_) { return null; }
 }
 
 /** Packed item count from the shared checklist key (same source the Gear
@@ -87,16 +152,19 @@ function _tdTriggersWeatherTags(state) {
 
 /**
  * The trip's trigger rows: [{ icon, label }], in the order the sections read
- * (What → When → Details → Live conditions → Warnings → Route).
+ * (What → When → Details → Live conditions → Offline cache → Hazards → Route).
  *
  * @param {object} state — designer state (tdGetState()), optional
  * @param {Array}  risks — pre-derived advisory rows (tdEnvDeriveRisks);
  *                         passed in so the caller pays for that derivation once
+ * @param {Element} canvasEl — the designer canvas (route handle + trip area),
+ *                         optional; resolved from the pop when omitted
  */
-globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks) {
+globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks, canvasEl) {
   var out = [];
   if (!state) state = (typeof tdGetState === 'function') ? tdGetState() : null;
   if (!state) return out;
+  if (!canvasEl) canvasEl = _tdTriggersCanvasEl(null);
 
   // A trip that does not exist yet reports NOTHING. The gear / journal / route
   // rows below are unconditional (they describe the trip's setup, not a value
@@ -128,20 +196,52 @@ globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks) {
   }
 
   // The trip's SHAPE, not its length: an overnight plan stores a fractional
-  // duration (the distance to tomorrow's sunrise), so the number alone can
-  // never answer which of these two rows applies.
+  // duration (the distance to tomorrow's sunrise) and a multi-day plan is a
+  // different shape again, so the number alone can never answer which row
+  // applies. The vocabulary comes from tdDurationTypeInfo — the SAME ladder the
+  // When pill, the summary row and the section peek read — never a private
+  // threshold: only the overnight marker used to be read here, so a 3-day plan
+  // reported itself as a quick trip and the two multi-day shapes the user
+  // actually picks never appeared at all.
   if (_tdTriggersDurationSet(state)) {
+    var pitchOn = (typeof tdIsPluginEnabled === 'function') && tdIsPluginEnabled('pitch');
+    var typeInfo = (typeof tdDurationTypeInfo === 'function')
+      ? tdDurationTypeInfo(state.durationDays, state.durationSource) : null;
+    var durDays = state.durationDays;
     if (state.durationSource === 'overnight') {
-      var pitchOn = (typeof tdIsPluginEnabled === 'function') && tdIsPluginEnabled('pitch');
       out.push({
         icon: '⛺',
         label: pitchOn
           ? tdI18nText('designer.triggers.overnightPitch', 'Overnight trip — Pitch Guide active')
           : tdI18nText('designer.triggers.overnight', 'Overnight trip'),
       });
+    } else if (durDays > 1) {
+      // The multi-day family (2-Day / Multi-Day / Extended): the type label
+      // states the shape, the tail the length when that label does not already
+      // count it, and the Pitch Guide is named exactly the way the overnight
+      // row names it (a camp is a camp).
+      var multiType = (typeInfo && typeInfo.label)
+        || tdI18nText('designer.triggers.multiDayType', 'Multi-day trip');
+      var multiTail = (typeInfo && typeInfo.statesLength)
+        ? ''
+        : ' \u00B7 ' + ((typeof tdFormatDuration === 'function')
+            ? tdFormatDuration(durDays) : (durDays + 'd'));
+      out.push({
+        icon: (typeInfo && typeInfo.icon) || '\u{1F3D4}\uFE0F',
+        label: pitchOn
+          ? tdI18nFmt('designer.triggers.multiDayPitch', '{type}{length} — Pitch Guide active',
+              { type: multiType, length: multiTail })
+          : tdI18nFmt('designer.triggers.multiDay', '{type}{length}',
+              { type: multiType, length: multiTail }),
+      });
+    } else if (durDays >= 1) {
+      out.push({
+        icon: (typeInfo && typeInfo.icon) || '\u{1F97E}',
+        label: tdI18nText('designer.triggers.dayTrip', 'Day trip — no pitch guide'),
+      });
     } else {
       out.push({
-        icon: '⚡',
+        icon: '\u26A1',
         label: tdI18nText('designer.triggers.quick', 'Quick trip — no pitch guide'),
       });
     }
@@ -171,7 +271,42 @@ globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks) {
     });
   }
 
-  // Warning severity from the designer's own risk seam (tdEnvDeriveRisks —
+  // ── Offline / cache rows (user request: "show if offline/cached for forecast
+  // and or maps") ────────────────────────────────────────────────────────────
+  // MEASURED, never inferred: the summary comes from the Offline & freshness
+  // card's own seam (js/offline-readiness.mjs — the AppCache entry for the
+  // trip's forecast location and the service worker's tile coverage), so the pop
+  // and the card can never state two different truths about one trip. A state
+  // that is 'off' (the relevant plugin is off, or offline support is) reports
+  // NO row at all — the user asked for these rows only while the capability
+  // exists — and an unmeasured map area reports nothing rather than claiming
+  // "not cached" (tdFillTriggersPop takes the reading and re-fills).
+  var cache = _tdTriggersCache(state, canvasEl);
+  if (cache && cache.support) {
+    if (cache.forecast === 'saved' || cache.forecast === 'outdated' || cache.forecast === 'none') {
+      var fcState = cache.forecast;
+      out.push({
+        icon: fcState === 'none' ? '\u{1F4F4}' : '\u{1F4F6}',
+        label: fcState === 'saved'
+          ? tdI18nText('designer.triggers.forecastCached', 'Forecast cached — available offline')
+          : (fcState === 'outdated'
+              ? tdI18nText('designer.triggers.forecastOutdated', 'Cached forecast is outdated')
+              : tdI18nText('designer.triggers.forecastMissing', 'Forecast not cached — needs signal')),
+      });
+    }
+    if (cache.map === 'ready' || cache.map === 'partial' || cache.map === 'missing') {
+      out.push({
+        icon: '\u{1F4BE}',
+        label: cache.map === 'ready'
+          ? tdI18nText('designer.triggers.mapCached', 'Map area cached — available offline')
+          : (cache.map === 'partial'
+              ? tdI18nText('designer.triggers.mapPartial', 'Map area partly cached')
+              : tdI18nText('designer.triggers.mapMissing', 'Map area not cached yet')),
+      });
+    }
+  }
+
+  // Hazard severity from the designer's own risk seam (tdEnvDeriveRisks —
   // the Quick Risks card's list), which the caller derives once and hands in.
   var highCnt = 0;
   var medCnt = 0;
@@ -183,59 +318,43 @@ globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks) {
   }
   if (highCnt || medCnt) {
     out.push({
-      icon: '🚩',
-      label: tdI18nFmt('designer.triggers.warnings', '{high} high · {med} med warnings', { high: highCnt, med: medCnt }),
+      icon: '\u{1F6A9}',
+      label: tdI18nFmt('designer.triggers.hazards', '{high} high · {med} med hazards', { high: highCnt, med: medCnt }),
     });
   }
 
-  // Cache rows (user request: "in triggers show if offline/cached for forecast
-  // and or maps"). They are MEASURED by the module that owns offline truth
-  // (offline.mjs imports js/offline-readiness.mjs), so this file never reads a
-  // cache key itself — a missing module simply contributes no row.
-  if (typeof tdOfflineCacheTriggers === 'function') {
-    try {
-      var cacheRows = tdOfflineCacheTriggers(state) || [];
-      for (var c = 0; c < cacheRows.length; c++) {
-        if (cacheRows[c] && cacheRows[c].label) out.push(cacheRows[c]);
-      }
-    } catch (_) { /* no measurement — no claim */ }
+  // ── Route: loaded AND whether it carries turn-by-turn steps ────────────────
+  // The applied handle is what "a route is loaded" means everywhere else in the
+  // designer (see flash.mjs), and the step count comes from the shared flattening
+  // seam, so the row answers the user's real question — "was this route
+  // CALCULATED?" — instead of only "is something attached?".
+  var routeRecord = _tdTriggersRouteRecord(canvasEl, state);
+  var stepCount = _tdTriggersStepCount(routeRecord);
+  var routeLoaded = !!(state.routeId || routeRecord || (state.route && state.route.waypoints));
+  if (!routeLoaded) {
+    out.push({
+      icon: '\u{1F5FA}\uFE0F',
+      label: tdI18nText('designer.triggers.routeOff', 'No route loaded'),
+    });
+  } else if (stepCount > 0) {
+    out.push({
+      icon: '\u{1F30D}',
+      label: tdI18nFmt('designer.triggers.routeSteps', 'Route calculated · {n} steps', { n: stepCount }),
+    });
+  } else if (routeRecord) {
+    // A route IS attached but nobody calculated it: the honest answer, and the
+    // one that keeps the plain "Route loaded" below for the association-only
+    // case (a library route id, whose own steps live on the library record).
+    out.push({
+      icon: '\u{1F30D}',
+      label: tdI18nText('designer.triggers.routeNoSteps', 'Route loaded — no turn-by-turn steps'),
+    });
+  } else {
+    out.push({
+      icon: '\u{1F30D}',
+      label: tdI18nText('designer.triggers.routeOn', 'Route loaded'),
+    });
   }
-
-  // Route: a loaded route says how it is going to be followed (user request:
-  // "in triggers shows if the route has a calculated route (steps)"). A
-  // CALCULATED route carries the router's step list; one that was only loaded
-  // from the library states its stops instead, so the row never reads as
-  // "calculated" when nothing was routed.
-  var routeLoaded = !!(state.routeId || (state.route && state.route.waypoints));
-  var routeLabel = routeLoaded
-    ? tdI18nText('designer.triggers.routeOn', 'Route loaded')
-    : tdI18nText('designer.triggers.routeOff', 'No route loaded');
-  if (routeLoaded) {
-    var steps = [];
-    var stops = 0;
-    try {
-      var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-      if (RU) {
-        var resolved = (typeof RU.resolveActiveRoute === 'function')
-          ? RU.resolveActiveRoute(state, { synthesize: false }) : null;
-        if (resolved && typeof RU.routeSteps === 'function') {
-          steps = RU.routeSteps(resolved) || [];
-        }
-        if (typeof RU.readActiveRouteWaypoints === 'function') {
-          stops = (RU.readActiveRouteWaypoints(state) || []).length;
-        }
-      }
-    } catch (_) { /* route seam unavailable — keep the plain row */ }
-    if (steps.length) {
-      routeLabel = tdI18nFmt('designer.triggers.routeCalc', 'Calculated route · {n} steps', { n: steps.length });
-    } else if (stops > 1) {
-      routeLabel = tdI18nFmt('designer.triggers.routeStops', 'Route loaded · {n} stops', { n: stops });
-    }
-  }
-  out.push({
-    icon: routeLoaded ? '🌍' : '🗺️',
-    label: routeLabel,
-  });
   return out;
 };
 
@@ -251,7 +370,8 @@ globalThis.tdFillTriggersPop = function tdFillTriggersPop(pop, state, risks) {
   if (!Array.isArray(risks) && typeof tdEnvDeriveRisks === 'function') {
     try { risks = tdEnvDeriveRisks(state, null); } catch (_) { risks = null; }
   }
-  var items = tdBuildTripTriggers(state, risks);
+  var canvasEl = _tdTriggersCanvasEl(pop);
+  var items = tdBuildTripTriggers(state, risks, canvasEl);
   if (!items.length) {
     pop.innerHTML = '<div class="td-triggers-item"><span class="td-triggers-ico" aria-hidden="true">ℹ️</span>'
       + '<span class="td-triggers-label">'
@@ -267,6 +387,29 @@ globalThis.tdFillTriggersPop = function tdFillTriggersPop(pop, state, risks) {
       + '</div>');
   }
   pop.innerHTML = html.join('');
+
+  // The map row's coverage reading is TAKEN by the offline card (async, once per
+  // area). Opening the pop therefore asks that same seam for ONE reading when the
+  // area has not been measured yet, then re-fills — so the row answers with the
+  // measured state instead of staying silent for an area the card has not looked
+  // at. Only a reading that actually LANDED re-fills (a missing seam keeps
+  // 'unknown' and must not loop), and a pop the user already closed is left
+  // alone.
+  var cache = _tdTriggersCache(state, canvasEl);
+  var probe = (typeof globalThis !== 'undefined' && typeof globalThis.tdProbeOfflineMapArea === 'function')
+    ? globalThis.tdProbeOfflineMapArea : null;
+  if (cache && cache.support && cache.bbox && cache.map === 'unknown' && probe
+      && !pop._tdTriggersProbed
+      && typeof pop.closest === 'function' && canvasEl) {
+    // One reading per pop element: the offline card measures the area again on
+    // every state change, so a second look at the pop never has to pay for a
+    // second probe — and a one-shot can never re-enter itself.
+    pop._tdTriggersProbed = true;
+    Promise.resolve(probe(canvasEl)).then(function (measured) {
+      if (!measured || pop.hidden) return;
+      try { tdFillTriggersPop(pop, state, risks); } catch (_) { /* best-effort */ }
+    });
+  }
 };
 
 /** Wire the Triggers control inside a designer canvas / inspector root.

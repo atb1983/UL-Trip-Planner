@@ -29,7 +29,7 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-import { _buildDemoWeather, _readTripWindow, _resolveTripSurface } from '/js/widgets/ForecastWidget.mjs';
+import { _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast } from '/js/widgets/ForecastWidget.mjs';
 import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 // Shared hazard ACTION CARD kit (user request): markup + styles + Remind /
 // Add-to-calendar wiring live in one module consumed by BOTH forecast
@@ -1088,18 +1088,22 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // pre-check passed (the account HAS a weather key), so a failed/empty
   // live fetch must not swap in sample data. Retry re-mounts with a forced
   // refresh.
-  function _renderLiveError(slotEl, homeLocation) {
+  // One state card, two copies — the SAME pair the compact widget renders, so
+  // the dashboard card and its detail panel can never describe one offline trip
+  // two different ways (the offline/cache seams are imported from it rather
+  // than re-derived here).
+  function _renderStateCard(slotEl, homeLocation, opts) {
     if (!slotEl) return;
-    // The error card replaces live content — a later retry rebuilds.
+    // The state card replaces live content — a later retry rebuilds.
     slotEl.__fcfRendered = false;
     var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
       metaHtml: _fcfHeaderMeta({ locName: (homeLocation && homeLocation.name) || '' }),
       i18nKey: 'widget.title.forecastFull'
     });
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
-      headerHtml + '<div class="fcf-empty" role="status" aria-live="polite">' +
-        '<p class="fcf-empty-text">⚠️ ' + _esc(_t('widget.forecast.liveFail.body', 'Your weather key is connected, but live conditions could not be reached right now. No sample data is shown — retry in a moment.')) + '</p>' +
-        '<button type="button" class="ul-cta ul-cta--primary" id="fcf-live-retry" aria-label="' + _esc(_t('widget.forecast.liveFail.retryAria', 'Retry fetching live forecast')) + '">' + _esc(_t('widget.forecast.liveFail.retry', 'Retry')) + '</button>' +
+      headerHtml + '<div class="fcf-empty fcf-empty--' + opts.variant + '" role="status" aria-live="polite">' +
+        '<p class="fcf-empty-text">' + opts.ico + ' ' + _esc(opts.text) + '</p>' +
+        '<button type="button" class="ul-cta ul-cta--primary" id="fcf-live-retry" aria-label="' + _esc(opts.retryAria) + '">' + _esc(opts.retry) + '</button>' +
       '</div>', 'forecast-full-widget'
     );
     var retry = slotEl.querySelector('#fcf-live-retry');
@@ -1108,6 +1112,33 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         mountForecastFull(slotEl, { forceRefresh: true });
       });
     }
+  }
+
+  function _renderLiveError(slotEl, homeLocation) {
+    _renderStateCard(slotEl, homeLocation, {
+      variant: 'live',
+      ico: '⚠️',
+      text: _t('widget.forecast.liveFail.body', 'Your weather key is connected, but live conditions could not be reached right now. No sample data is shown — retry in a moment.'),
+      retryAria: _t('widget.forecast.liveFail.retryAria', 'Retry fetching live forecast'),
+      retry: _t('widget.forecast.liveFail.retry', 'Retry'),
+    });
+  }
+
+  // Offline with nothing saved says exactly that — never the key-connection
+  // copy, which describes a server problem this user does not have.
+  function _renderOfflineUnavailable(slotEl, homeLocation) {
+    _renderStateCard(slotEl, homeLocation, {
+      variant: 'offline',
+      ico: '📴',
+      text: _t('widget.forecast.offlineFail.body', 'No forecast available — you are offline and none is saved for this place yet. Reconnect to load one.'),
+      retryAria: _t('widget.forecast.offlineFail.retryAria', 'Retry loading the forecast'),
+      retry: _t('widget.forecast.offlineFail.retry', 'Retry'),
+    });
+  }
+
+  function _renderFetchFailure(slotEl, homeLocation) {
+    if (_isOffline()) _renderOfflineUnavailable(slotEl, homeLocation);
+    else _renderLiveError(slotEl, homeLocation);
   }
 
   function _render(slotEl, wx, homeLocation, opts) {
@@ -1392,6 +1423,15 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       return;
     }
 
+    // OFFLINE with nothing saved (user request): say so instead of mounting a
+    // loading shell and waiting on a request that cannot leave the device. A
+    // saved forecast — fresh or expired — keeps the normal path (the cachedRpc
+    // stale fallback serves it and the stale hint states its age).
+    if (_isOffline() && !_hasSavedForecast(homeLocation)) {
+      _renderOfflineUnavailable(slotEl, homeLocation);
+      return;
+    }
+
     // Render a loading shell first — the header shows the location/demo
     // badge (aria-busy marks the re-fetch state). A forced refresh of a
     // panel that ALREADY shows live data keeps the current content on
@@ -1426,14 +1466,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             // A key is present here (the demo pre-check returned early
             // otherwise), so a failed/empty/silently-mock live fetch shows
             // an explicit failure state — never sample data (user rule).
-            _renderLiveError(slotEl, homeLocation);
+            _renderFetchFailure(slotEl, homeLocation);
           }
         }).catch(function () {
-          _renderLiveError(slotEl, homeLocation);
+          _renderFetchFailure(slotEl, homeLocation);
         });
       }
     } catch (_) {
-      try { _renderLiveError(slotEl, homeLocation); } catch (_) { /* best-effort */ }
+      try { _renderFetchFailure(slotEl, homeLocation); } catch (_) { /* best-effort */ }
     }
   }
 

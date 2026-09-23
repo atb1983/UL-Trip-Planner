@@ -30,6 +30,8 @@ globalThis.HEADER_TEMPLATE = `
     <div class="peak hero-icon hero-icon--lg" aria-hidden="true"><img class="td-peak-img" src="assets/svg/world robot.svg" alt="" draggable="false"></div>
     <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
+      <!-- The "Tell us where, when, and how" sub-line was REMOVED (user request) —
+           the hero chips + trip preview below already say what the trip needs. -->
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
       <div class="td-chips-hint" id="td-chips-hint" aria-hidden="true">
         <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
@@ -488,7 +490,7 @@ globalThis.DETAILS_TEMPLATE = `
             <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
             <span class="td-detail-pill-val" id="td-distance-pill-val">No distance set</span>
           </button>
-          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" hidden>
+          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Estimated distance" data-i18n-aria-label="designer.details.distance" hidden>
             <div id="td-inline-distance-host"></div>
           </div>
         </div>

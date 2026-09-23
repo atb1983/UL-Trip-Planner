@@ -1820,16 +1820,22 @@
       '<div class="sim-cockpit-top">' +
         '<div class="sim-cockpit-title-wrap">' +
           '<span class="sim-pulse-dot" aria-hidden="true"></span>' +
-          '<span class="sim-cockpit-title">🎯 ' + _t('panel.gearOptimizer.liveSimTitle', 'Live Trip Simulator') + '</span>' +
+          // The 🎯 lives in the dictionary value — the inline duplicate that
+          // used to sit here rendered "🎯 🎯 Live Trip Simulator" (user report).
+          '<span class="sim-cockpit-title">' + _t('panel.gearOptimizer.liveSimTitle', 'Live Trip Simulator') + '</span>' +
           '<span class="sim-live-badge">' + _simTemp + '°C · ' + (weatherLabels[_simWeather] || _t('panel.gearOptimizer.wxClear', 'Clear Sky')) + '</span>' +
         '</div>' +
         '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _t('panel.gearOptimizer.closeSim', 'Close Simulator') + '" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
       '</div>' +
       '<div class="sim-pills-row">' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-temp"><span class="pill-ico">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.temp', 'Temp:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
+          // The slider is the COLD bound the whole simulation is graded
+          // against, so the pill says so (user request: "we should say what
+          // the min temperature (coldest)"). `panel.gearOptimizer.temp` stays
+          // in the dictionary for the compact summary's own use.
+          '<button type="button" class="sim-param-pill" id="pill-temp"><span class="pill-ico">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.coldest', 'Coldest:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-temp">' +
-            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setForecastTemp', 'Set Forecast Temperature') + '</span><span class="sim-temp-display" id="picker-temp-display">' + _simTemp + '°C (' + tempDesc + ')</span></div>' +
+            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setForecastTemp', 'Set the coldest forecast temperature') + '</span><span class="sim-temp-display" id="picker-temp-display">' + _simTemp + '°C (' + tempDesc + ')</span></div>' +
             '<div class="sim-slider-wrap"><input type="range" class="sim-slider" id="sim-temp-slider" min="-10" max="30" value="' + _simTemp + '" step="1"/></div>' +
             '<div class="pop-quick-presets">' +
               (function () {
@@ -1862,8 +1868,12 @@
           '<div class="sim-popover-picker" id="picker-style">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectTripStyle', 'Select Trip Style') + '</span></div>' +
             '<div class="sim-picker-options">' +
-              _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', _t('panel.gearOptimizer.styleOvernight', 'Overnight'), _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep &amp; shelter included'), _simTripStyle === 'overnight') +
+              // Ordered by TIME ON TRAIL (user request): the shortest trip
+              // leads and the longest trails, so the list reads like the trips
+              // it describes. Presentation only — `_simTripStyle` keeps its
+              // own default and persisted value.
               _simOptHtml('data-style-opt="day" data-style-ico="🎒" data-style-label="Day Fastpack"', '🎒', _t('panel.gearOptimizer.styleDay', 'Day Fastpack'), _t('panel.gearOptimizer.styleDescDay', 'No sleep/shelter — lightest possible pack'), _simTripStyle === 'day') +
+              _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', _t('panel.gearOptimizer.styleOvernight', 'Overnight'), _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep &amp; shelter included'), _simTripStyle === 'overnight') +
               _simOptHtml('data-style-opt="multi" data-style-ico="🏔️" data-style-label="Multi-Day Trek"', '🏔️', _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek'), _t('panel.gearOptimizer.styleDescMulti', 'Extra food &amp; fuel for longer routes'), _simTripStyle === 'multi') +
             '</div>' +
           '</div>' +
@@ -2404,7 +2414,9 @@
     html += '<div class="gop-act-row">' +
       '<span class="gop-act-chips" id="gop-act-chips"' + (kit ? ' hidden' : '') + '>' + actsChips + '</span>' +
       '<div class="gop-search-wrap">' +
-        '<input type="search" class="gop-search" id="gop-search" placeholder="🔍 ' + _t('panel.gearOptimizer.searchPlaceholder', 'Search gear…') + '" aria-label="' + _t('panel.gearOptimizer.searchAria', 'Search gear') + '" value="' + _escAttr(_searchQ) + '" />' +
+        // The 🔍 lives in the dictionary value (the inline duplicate rendered
+        // "🔍 🔍 Search gear…" — user report).
+        '<input type="search" class="gop-search" id="gop-search" placeholder="' + _t('panel.gearOptimizer.searchPlaceholder', 'Search gear…') + '" aria-label="' + _t('panel.gearOptimizer.searchAria', 'Search gear') + '" value="' + _escAttr(_searchQ) + '" />' +
         '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="' + _t('panel.gearOptimizer.clearSearch', 'Clear search') + '" title="' + _t('panel.gearOptimizer.clearSearch', 'Clear search') + '"' + (_searchQ ? '' : ' hidden') + '>✕</button>' +
       '</div>' +
       '<div class="gop-filter-wrap" id="gop-filter-wrap">' +
@@ -2465,12 +2477,12 @@
     html += _renderAnatomyModal();
     html += _renderPackSummaryModal();
 
-    // Footer: the unified legend EMBEDDED with the keyboard shortcuts — one
-    // strip at the bottom (user request: "move this to the footer, embed it
-    // with the keyboard footer, we only need 1"). The badge palette chips
+    // Footer: the unified legend — one strip at the bottom (user request:
+    // "move this to the footer ... we only need 1"). The badge palette chips
     // (REQUIRED/rec/any/not-in-closet/reuse), the covered/partial/gap row
-    // states and the action glyphs sit above the shortcuts row, separated by
-    // a hairline divider.
+    // states and the action glyphs. The keyboard-shortcut paragraph that used
+    // to sit below a hairline here was removed (user request) — the controls
+    // carry their own titles/aria, so the hint row was pure noise.
     html += '<div class="gop-foot-note">' +
       '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="' + _t('panel.gearOptimizer.legend', 'Legend') + '">' +
         '<span class="gop-bl-item gop-bl-must">&#9888; ' + _t('panel.gearOptimizer.lgRequired', 'REQUIRED — essential') + '</span>' +
@@ -2484,12 +2496,6 @@
         '<span class="gop-lg">➕ ' + _t('panel.gearOptimizer.lgActions', 'assigns · ✕ removes · 🔄 swaps') + '</span>' +
         '<span class="gop-lg">🪶 ' + _t('panel.gearOptimizer.lgLightest', 'lightest pick') + '</span>' +
       '</div>' +
-      '<div class="gop-foot-divider"></div>' +
-      '<p class="gop-shortcuts">' +
-        '<span class="gop-kbd">Esc</span> ' + _t('panel.gearOptimizer.escHint', 'close popovers / dialogs') +
-        '<span class="gop-kbd-sep"></span>' +
-        '<span class="gop-kbd">Enter</span> / <span class="gop-kbd">Space</span> ' + _t('panel.gearOptimizer.enterHint', 'activate focused button') +
-      '</p>' +
     '</div>';
     return html;
   }
