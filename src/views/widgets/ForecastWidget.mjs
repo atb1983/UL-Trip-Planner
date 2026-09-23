@@ -2001,6 +2001,16 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       return;
     }
 
+    // OFFLINE with nothing saved: state it NOW instead of mounting a shell that
+    // claims "Live data" and then waiting on a request that cannot leave the
+    // device. Only a definitive miss pre-empts (see _hasSavedForecast), so a
+    // saved forecast — fresh or expired — still renders through the normal
+    // path and its stale hint.
+    if (_isOffline() && !_hasSavedForecast(homeLocation)) {
+      _renderOfflineUnavailable(slotEl);
+      return;
+    }
+
     // Fetch forecast data via the server-side RPC. When a key IS
     // configured, a failed/empty/silently-mock live fetch must NEVER fall
     // back to sample/demo data — the user rule: with a key you get real
@@ -2034,6 +2044,39 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     }
   }
 
+  // Is the BROWSER offline? The canonical seam — the same rule the Active Trip
+  // uses (ConnectionMonitor.getSnapshot().status when the singleton is loaded,
+  // else navigator.onLine), and it FAILS OPEN: an unknown network state is
+  // never reported as offline, so this can only ever add a more honest state,
+  // never hide a reachable one.
+  function _isOffline() {
+    try {
+      if (typeof window !== 'undefined' && window.ConnectionMonitor &&
+          typeof window.ConnectionMonitor.getSnapshot === 'function') {
+        var snap = window.ConnectionMonitor.getSnapshot();
+        if (snap && typeof snap.status === 'string') return snap.status === 'offline';
+      }
+    } catch (_) { /* fall through to navigator */ }
+    try { return (typeof navigator !== 'undefined') && navigator.onLine === false; }
+    catch (_) { return false; }
+  }
+
+  // Is ANY forecast saved for this place — fresh OR expired? A miss must be
+  // definitive before a surface says "nothing is available": the read is only
+  // meaningful while the cache is user-scoped (an unscoped cache cannot answer
+  // for this account, so an empty read is not evidence) and it deliberately
+  // mirrors the params cachedRpc itself keys on.
+  function _hasSavedForecast(homeLocation) {
+    try {
+      if (typeof window === 'undefined' || !window.AppCache) return true; // no seam → never pre-empt
+      if (typeof window.AppCache.isUserScoped === 'function' && !window.AppCache.isUserScoped()) return true;
+      var params = _weatherLocInfo(homeLocation);
+      if (typeof window.AppCache.get === 'function' && window.AppCache.get('getWeatherForecast', params) !== null) return true;
+      if (typeof window.AppCache.peek === 'function' && window.AppCache.peek('getWeatherForecast', params) !== null) return true;
+      return false;
+    } catch (_) { return true; }
+  }
+
   // Does the centralized key-status seam say the account has a working
   // weather key? Used to distinguish a REAL keyed live-fetch failure (error
   // state — never demo) from an indeterminate/no-seam environment (demo
@@ -2058,13 +2101,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // external stylesheet.
   var FC_ERROR_CSS = ''
     + '.fc-live-error{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 12px;margin:4px 0 10px;border-radius:var(--radius,12px);background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.22);text-align:center;}'
+    // Offline is a CALM state (nothing is broken — there is just no connection
+    // and nothing saved): neutral surface instead of the amber warning wash.
+    + '.fc-live-error--offline{background:rgba(148,163,184,0.07);border-color:rgba(148,163,184,0.22);}'
     + '.fc-live-error-ico{font-size:18px;line-height:1;}'
     + '.fc-live-error-text{font-size:10.5px;line-height:1.5;color:var(--text-secondary,#94a3b8);font-weight:600;max-width:230px;}'
     + '.fc-live-error .ul-cta{padding:5px 12px;font-size:10px;min-height:26px;}'
     + '@media (prefers-reduced-motion: reduce){.fc-live-error *{animation:none!important;transition:none!important}}';
-  function _renderLiveError(slotEl) {
+  // The two no-data states share ONE card (same container/CSS/retry wiring) and
+  // differ only in their copy, so neither can drift from the other's shape.
+  //  · 'live'    — a configured key, a reachable network, a failed fetch.
+  //  · 'offline' — no connection AND nothing saved for this place (the cached
+  //    forecast is served by the cachedRpc stale fallback BEFORE this point).
+  function _renderStateCard(slotEl, opts) {
     if (!slotEl) return;
-    // The error card replaces live content — a later retry rebuilds the shell.
+    // The state card replaces live content — a later retry rebuilds the shell.
     slotEl.__fcLiveKey = null;
     _clearDemoInteraction(slotEl);
     var h = window.BaseWidget.header('🌤️', _t('widget.title.forecast', 'Forecast'), null, {
@@ -2072,10 +2123,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       i18nKey: 'widget.title.forecast'
     });
     slotEl.innerHTML = '<style>' + FORECAST_CSS + FC_ERROR_CSS + '</style>' + window.BaseWidget.container(
-      h + '<div class="fc-live-error" role="status" aria-live="polite">' +
-        '<span class="fc-live-error-ico" aria-hidden="true">⚠️</span>' +
-        '<p class="fc-live-error-text" data-bind="fc-live-error-text">' + _esc(_t('widget.forecast.liveFail.body', 'Your weather key is connected, but live conditions could not be reached right now. No sample data is shown — retry in a moment.')) + '</p>' +
-        '<button type="button" class="ul-cta ul-cta--primary" data-fc-live-retry role="button" aria-label="' + _esc(_t('widget.forecast.liveFail.retryAria', 'Retry fetching live forecast')) + '">' + _esc(_t('widget.forecast.liveFail.retry', 'Retry')) + '</button>' +
+      h + '<div class="fc-live-error fc-live-error--' + opts.variant + '" role="status" aria-live="polite">' +
+        '<span class="fc-live-error-ico" aria-hidden="true">' + opts.ico + '</span>' +
+        '<p class="fc-live-error-text" data-bind="' + opts.bind + '">' + _esc(opts.text) + '</p>' +
+        '<button type="button" class="ul-cta ul-cta--primary" data-fc-live-retry role="button" aria-label="' + _esc(opts.retryAria) + '">' + _esc(opts.retry) + '</button>' +
       '</div>', null, { labelledBy: 'forecast-widget-title' }
     );
     var retry = slotEl.querySelector ? slotEl.querySelector('[data-fc-live-retry]') : null;
@@ -2087,6 +2138,33 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     }
   }
 
+  function _renderLiveError(slotEl) {
+    _renderStateCard(slotEl, {
+      variant: 'live',
+      ico: '⚠️',
+      bind: 'fc-live-error-text',
+      text: _t('widget.forecast.liveFail.body', 'Your weather key is connected, but live conditions could not be reached right now. No sample data is shown — retry in a moment.'),
+      retryAria: _t('widget.forecast.liveFail.retryAria', 'Retry fetching live forecast'),
+      retry: _t('widget.forecast.liveFail.retry', 'Retry'),
+    });
+  }
+
+  // No connection and nothing saved: say THAT (user request: "the weather
+  // forecast should show the cached if available otherwise show that no
+  // forecast is available"). The live-fail copy describes a server/key problem
+  // the offline user does not have, and a "Retry in a moment" instruction is
+  // wrong advice with no network.
+  function _renderOfflineUnavailable(slotEl) {
+    _renderStateCard(slotEl, {
+      variant: 'offline',
+      ico: '📴',
+      bind: 'fc-offline-text',
+      text: _t('widget.forecast.offlineFail.body', 'No forecast available — you are offline and none is saved for this place yet. Reconnect to load one.'),
+      retryAria: _t('widget.forecast.offlineFail.retryAria', 'Retry loading the forecast'),
+      retry: _t('widget.forecast.offlineFail.retry', 'Retry'),
+    });
+  }
+
   // Route a live-fetch failure. Only fall back to the demo/sample state
   // when no working key is configured (missing key, or an indeterminate
   // environment with no status seam — keeps the no-key UX + sandbox tests
@@ -2094,7 +2172,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // live-unavailable state — never sample data (user rule).
   function _renderFetchFailure(slotEl) {
     if (_hasLiveKeyConfigured()) {
-      _renderLiveError(slotEl);
+      // Offline with nothing saved is its own state, not a key failure.
+      if (_isOffline()) _renderOfflineUnavailable(slotEl);
+      else _renderLiveError(slotEl);
     } else {
       var reason = _getDemoReason() === 'api-key' ? 'api-key' : 'unavailable';
       _renderDemo(slotEl, reason);
@@ -2182,4 +2262,4 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, _resolveTripSurface, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
+export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
