@@ -1,8 +1,8 @@
 -- open / not done
 
--- offline  (SET ASIDE — user: "forget about the offline tasks")
-   - dashboard: if there is no connection to the server we do not load our normal bg. can we cache it?  (open QUESTION — the shell/tint backdrop is CSS-only, so nothing is fetched at boot today; needs a decision on what "the normal bg" is before it can be cached)
-   - offline forecast: a cached forecast renders with the "last synced {ago}" note and a keyed fetch failure states it explicitly (no sample data) — code paths in place, NOT yet read out of the served app
+-- offline  (CLOSED — landed in the parallel session's batch, merged in here)
+   - dashboard: if there is no connection to the server we do not load our normal bg. → SOLVED: `SHELL_BACKDROP_ASSETS` precaches the backdrop artwork at worker install; measured by .freebuff/offline-backdrop.cjs = 12/12 (8/12 with the precache call disabled) — contract recorded in AGENTS.md §1.2.
+   - offline forecast: a cached forecast renders with the "last synced {ago}" note and a keyed fetch failure states it explicitly → read out of the served app by .freebuff/offline-forecast.cjs (A–E offline RELOAD cases: live → cached → expired + stale hint → explicit "not available" → demo) + .freebuff/offline-backdrop.cjs for the dashboard side.
 
 -- pitch guide
    - .gp-fc-pill (Quick Trip / ≤ 6 h) "fit to content": its CSS is content-sized (flex: 0 1 auto) but it was never measured in the served app
