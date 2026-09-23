@@ -782,6 +782,12 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       '.gw-pp-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
       '.gw-pp-status { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; font-family:var(--font-display,Sora,sans-serif); } ' +
       '.gw-pp-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } ' +
+      // Disabled as a unit while the checklist is empty (see actionsDisabled):
+      // the buttons carry the real `disabled` attribute, so this only states
+      // the state — it must not pretend to be the mechanism.
+      '.gw-pp-actions.is-disabled { opacity:0.55; } ' +
+      '.gw-pp-actions.is-disabled .gw-pack-btn { cursor:not-allowed; } ' +
+      '.gw-pp-actions.is-disabled .gw-pack-btn:hover { background:rgba(255,255,255,0.05); color:var(--text-secondary,#94a3b8); border-color:rgba(255,255,255,0.1); transform:none; } ' +
       '.gw-pack-btn { width:100%; margin:0; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:750; padding:6px 4px; border-radius:8px; cursor:pointer; transition:all 0.15s ease; display:inline-flex; align-items:center; justify-content:center; gap:4px; text-align:center; } ' +
       '.gw-pack-btn:hover { background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.22); transform:translateY(-1px); } ' +
       '.gw-pack-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +

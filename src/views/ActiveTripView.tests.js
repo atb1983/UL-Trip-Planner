@@ -1406,6 +1406,38 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'insights flash respects prefers-reduced-motion');
 });
 
+// ─── Group 4-C2: the current-location pill is CONTENT-SIZED ───────────
+// Todo: `id="at-hero-current-loc" should be fixed to content`. The pill used
+// to be shrinkable inside the footer row, so a tight row crushed it below its
+// own content (measured 54.72px at a 700px hero, 20px at 520px — a sliver
+// reading "📍 C…") instead of moving anything. It now holds its content, the
+// hint row refuses to shrink below it, and the footer wraps.
+tester.group('Group 4-C2 — current-location pill holds its content width', function () {
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const pillRule = /\.ha-current-loc \{([\s\S]*?)\}/.exec(cssSrc);
+  const hintRule = /\.hf-hint \{([\s\S]*?)\}/.exec(cssSrc);
+  const footerRule = /\.hero-footer \{([\s\S]*?)\}/.exec(cssSrc);
+  const locHintRule = /\.hf-hint\.has-current-loc \{([\s\S]*?)\}/.exec(cssSrc);
+  tester.assert(!!pillRule && /flex: 0 0 auto;/.test(pillRule[1]),
+    'the pill never shrinks below its content (flex: 0 0 auto)');
+  tester.assert(!!pillRule && /max-width: 100%;/.test(pillRule[1]) && /overflow: hidden;/.test(pillRule[1]),
+    'a phone still caps it at the row (max-width + overflow clip inside the pill)');
+  tester.assert(!!locHintRule && /min-width: auto;/.test(locHintRule[1]),
+    'the hint row the pill owns cannot shrink under the pill (min-width: auto)');
+  tester.assert(!!hintRule && /flex-wrap: wrap;/.test(hintRule[1]),
+    'the hint row wraps rather than squeezing its items');
+  tester.assert(!!footerRule && /flex-wrap: wrap;/.test(footerRule[1]),
+    'the footer wraps so the CTA drops to its own line instead of crushing the pill');
+  // The exclusive mode classes stay: safety copy still hides the pill
+  // (CSS, not JS) and the pill still stands the guidance text down.
+  tester.assert(/\.hf-hint\.has-safety-copy \.ha-current-loc \{ display: none; \}/.test(cssSrc)
+    && /\.hf-hint\.has-current-loc \.hint-ico,\s*\n?\s*\.hf-hint\.has-current-loc \.hint-txt \{ display: none; \}/.test(cssSrc),
+    'the two slot modes stay mutually exclusive (pill XOR safety copy)');
+  tester.assert(!/flex: 0 1 auto;[\s\S]{0,80}\.ha-current-loc/.test(cssSrc)
+    && /\.ha-current-loc \{[\s\S]*?flex: 0 0 auto;/.test(cssSrc),
+    'the retired shrinkable form is gone');
+});
+
 // ─── Group 4-D: hero wx-main demo / API-key badge strategy ────────────
 // User request: when the weather plugin is enabled but its OpenWeather key
 // is missing, the telemetry capsule's wx-main must show the canonical

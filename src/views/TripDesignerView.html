@@ -692,14 +692,19 @@
     white-space: nowrap;
   }
 
-  /* Wind direction arrow — rotated via CSS ::after pseudo-element */
+  /* Wind direction arrow — rotated via CSS ::after pseudo-element.
+     The separation from the value lives in this box's MARGIN, not in the
+     `content` string (user report: "add a separation between the km/h and the
+     wind arrow"): a leading space is trimmed at the start of an inline-block,
+     and a trailing one would rotate WITH the glyph — the margin is outside the
+     transform, so it is the only gap that survives the rotation. */
   .td-env-wind-grad[data-wind-deg]::after {
-    content: ' \2191';
+    content: '\2191';
     display: inline-block;
     font-size: 1em;
     vertical-align: middle;
     transform: rotate(var(--wind-deg, 0deg));
-    margin-left: 2px;
+    margin-left: 6px;
   }
 
   /* Weather rows fade in when real data arrives */
