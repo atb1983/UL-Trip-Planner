@@ -29,10 +29,10 @@ function loadMapPanel(mockWindow) {
           return this._wpList;
         }
         return null;
-      },
-      querySelectorAll: function (sel) { return []; }
-    });
-    const win = {
+      },      querySelectorAll: function (sel) { return []; }
+    }),
+  };
+  const win = {
       document: mockDocument,
       console,
       setTimeout,

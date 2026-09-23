@@ -12,6 +12,12 @@ const absent = (source, marker, label) => {
 const present = (source, marker, label) => {
   if (!source.includes(marker)) throw new Error(label + ' is missing ' + marker);
 };
+// Line-ending agnostic variant: plugin-surfaces.json5 is LF in the repo
+// today (the marker used to pin the CRLF ending the test note below
+// describes, and failed for everyone once the fixture was saved as LF).
+const presentRe = (source, re, label) => {
+  if (!re.test(source)) throw new Error(label + ' does not match ' + re);
+};
 
 const fixture = read('fixtures/plugin-surfaces.json5');
 const generatedCatalog = read('src/components/PluginCatalog.generated.html');
@@ -94,7 +100,7 @@ const requiredGalleryWidgets = [
 // plugin-surfaces.json5 is CRLF, so a marker containing a bare "\n" can
 // never match on Windows (the original two-line form failed for everyone).
 present(fixture, "id: 'tripDialer',", 'plugin-surfaces.json5: tripDialer is its own plugin');
-present(fixture, "id: 'tripDialer',\r\n    tier: 'basic',", 'plugin-surfaces.json5: tripDialer is its own basic plugin');
+presentRe(fixture, /id: 'tripDialer',\r?\n\s*tier: 'basic',/, 'plugin-surfaces.json5: tripDialer is its own basic plugin');
 present(fixture, "{ slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer (Dashboard)', focus: ['first-time', 'active', 'returning'] }", 'plugin-surfaces.json5: dashboard slot owned by tripDialer');
 present(fixture, "{ slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer (Active Trip)', focus: ['active'] }", 'plugin-surfaces.json5: Active-Trip slot owned by tripDialer');
 // User request: Trip Dialer registered ONCE in the gallery — ONE card for
@@ -155,7 +161,7 @@ present(registryCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true"
 // its dashboard surface was removed, so the gallery catalogue, the
 // dashboard grid, and the plugin widget surfaces must NOT declare a
 // slot-journal dashboard slot (the AT mounts it in slot-journal-at).
-present(fixture, "id: 'journal',\r\n    tier: 'pro',", 'plugin-surfaces.json5: journal is Pro-tier');
+presentRe(fixture, /id: 'journal',\r?\n\s*tier: 'pro',/, 'plugin-surfaces.json5: journal is Pro-tier');
 present(generatedCatalog, 'tier: "pro"', 'generated catalog carries pro tier');
 for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {
   absent(source, "slot: 'slot-journal'", 'journal dashboard widget surface');
