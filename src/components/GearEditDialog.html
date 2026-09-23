@@ -349,12 +349,25 @@
     box-shadow: 0 0 10px rgba(167, 139, 250, 0.25);
   }
 
+  /* The label + robot icon sit on ONE centre line and are the SAME height
+     (user report: the icon and the text read as two different heights). The
+     label span is an inline-flex row made exactly as tall as the icon, so the
+     img's 18px box and the text's line box share a centre — `display: block`
+     on the img also drops the inline baseline gap under it. */
+  .edit-modal-card .magic-wand-btn .magic-wand-txt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 18px;
+    line-height: 18px;
+  }
+
   /* The 🪄 emoji was swapped for the brand robot.svg (user request): size the
-     inline SVG to the pill's line-height and keep it optically centered. */
+     inline SVG to the label's line box and keep it optically centered. */
   .edit-modal-card .magic-wand-btn .magic-wand-img {
     width: 18px;
     height: 18px;
-    display: inline-block;
+    display: block;
     flex-shrink: 0;
     object-fit: contain;
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));

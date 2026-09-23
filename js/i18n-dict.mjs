@@ -2943,7 +2943,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.closeSim': 'Close Simulator',
     'panel.gearOptimizer.close': 'Close',
     'panel.gearOptimizer.temp': 'Temp:',
-    'panel.gearOptimizer.setForecastTemp': 'Set Forecast Temperature',
+    // The simulator's slider is the COLD bound every band is graded against
+    // (user request: "we should say what the min temperature (coldest)").
+    'panel.gearOptimizer.coldest': 'Coldest:',
+    'panel.gearOptimizer.setForecastTemp': 'Set the coldest forecast temperature',
     'panel.gearOptimizer.useActiveTrip': 'Use Active Trip',
     'panel.gearOptimizer.deepFreeze': '-5°C Deep Freeze',
     'panel.gearOptimizer.freezing0': '0°C Freezing',
@@ -8374,7 +8377,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.closeSim': 'Cerrar simulador',
     'panel.gearOptimizer.close': 'Cerrar',
     'panel.gearOptimizer.temp': 'Temp:',
-    'panel.gearOptimizer.setForecastTemp': 'Establecer temperatura del pronóstico',
+    'panel.gearOptimizer.coldest': 'Mínima:',
+    'panel.gearOptimizer.setForecastTemp': 'Fija la temperatura mínima prevista',
     'panel.gearOptimizer.useActiveTrip': 'Usar viaje activo',
     'panel.gearOptimizer.deepFreeze': '-5°C Congelación profunda',
     'panel.gearOptimizer.freezing0': '0°C Helado',
