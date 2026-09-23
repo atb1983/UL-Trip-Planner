@@ -5154,7 +5154,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // (⚡ Quick Trip / 🌙 Overnight, no weather) stretched one pill across
       // the whole strip, and a long trigger set had to shrink every pill to
       // fit one line. The row wraps instead (the mini strip already did).
-      '.gp-fc-strip { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; } ' +
+      // Small top padding lifts the pill row off the banner head / advisory
+      // text above it (user request).
+      '.gp-fc-strip { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding-top:6px; } ' +
+      '.gp-fc-strip--mini { padding-top:0; } ' +
       '.gp-fc-pill { flex:0 1 auto; display:flex; flex-direction:row; justify-content:center; align-items:center; gap:5px; padding:4px 8px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); border-radius:8px; transition:all 0.2s ease; } ' +
       '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.35); background:rgba(6,182,212,0.06); transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.3); } ' +
       '.gp-fc-ico { font-size:13px; line-height:1; } ' +
