@@ -1237,13 +1237,6 @@ var AT_HERO_TEMPLATE = `
        <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack before starting">
          <span aria-hidden="true">🎒</span> <span class="gear-btn-label">Review gear pack</span>
       </button>
-      <!-- Gear progress bar (user request): shows packed count + weight
-           while the gearManager plugin is on and the pack is pending.
-           Hidden by default; atHydrateDeployBtn toggles visibility. -->
-      <div class="hf-gear-summary" id="at-footer-gear-summary" hidden>
-        <div class="hf-gear-bar"><div class="hf-gear-bar-fill" id="at-footer-gear-bar-fill" style="width:0%;"></div></div>
-        <span class="hf-gear-text" id="at-footer-gear-text"></span>
-      </div>
     </div>
     <!-- Cross-phase hero tools (Gear / Journal): compact shortcuts that sit
          at the right end of the footer, LEFT of the morphing CTA with a
@@ -7105,24 +7098,6 @@ function atHydrateDeployBtn(canvas) {
       }
     } else if (typeof gearBtn.setAttribute === 'function') {
       gearBtn.setAttribute('hidden', '');
-    }
-  }
-  // Gear progress bar — shows packed count + weight bar below the hint
-  // while the pack is pending (user request: scenario 3 mockup).
-  var gearSummary = canvas.querySelector('#at-footer-gear-summary');
-  var gearBarFill = canvas.querySelector('#at-footer-gear-bar-fill');
-  var gearText = canvas.querySelector('#at-footer-gear-text');
-  var showGearSummary = showGearBtn && gearCaution;
-  if (gearSummary) {
-    if (showGearSummary) {
-      gearSummary.removeAttribute('hidden');
-      gearSummary.style.display = '';
-      var pct = gearCaution.total > 0 ? Math.round((gearCaution.packed / gearCaution.total) * 100) : 0;
-      if (gearBarFill) gearBarFill.style.width = pct + '%';
-      if (gearText) gearText.innerHTML = '<strong>' + gearCaution.packed + '</strong> of ' + gearCaution.total + ' items';
-    } else {
-      gearSummary.setAttribute('hidden', '');
-      gearSummary.style.display = 'none';
     }
   }
 }
