@@ -629,6 +629,106 @@ async function runTests() {
       'no temperature context falls back to the generic required reason');
   });
 
+  await tester.group('_getWeather: trip min/max from the REAL WeatherService payload shape (Dawn Low)', (t) => {
+    // Live service returns `days[]` with actualLow/actualHigh + cold/peak
+    // slots and a `current` with temp but NO day low. The old reader looked
+    // for current.lo / daily[0].low and early-returned → Dawn Low '(--)'.
+    function withDays(days, extra) {
+      const a = buildCore();
+      a.api.window.__tdWeatherService = {
+        getWeatherData() {
+          return Object.assign({
+            current: { temp: 22, wind: 7, rain: 10, condition: 'Clear' },
+            days: days,
+          }, extra || {});
+        },
+      };
+      return a;
+    }
+
+    const realDays = [
+      { actualLow: 8, actualHigh: 24, cold: { temp: 8 }, peak: { temp: 24 } },
+      { actualLow: 3, actualHigh: 19, cold: { temp: 3 }, peak: { temp: 19 } },
+      { actualLow: -2, actualHigh: 15, cold: { temp: -2 }, peak: { temp: 15 } },
+      { actualLow: 5, actualHigh: 20, cold: { temp: 5 }, peak: { temp: 20 } },
+    ];
+
+    const threeDay = withDays(realDays).api._getWeather({ origin: 'Yosemite', durationDays: 3 });
+    t.assert(threeDay.tempLow === -2 && threeDay.nightTemp === '-2°C',
+      '3-day trip takes the trip-window MIN across days[] (not day 0, not --): ' + threeDay.nightTemp);
+    t.assert(threeDay.tempHigh === 24 && threeDay.dayTemp === '24°C',
+      'Day Peak is the trip-window MAX of actualHigh: ' + threeDay.dayTemp);
+    t.assert(threeDay.tripTempKnown === true && threeDay.hasLive === true,
+      'live days payload marks tripTempKnown (best-for / strategyPlan can run)');
+    t.assert(threeDay.wind === '7 km/h' && threeDay.precip === '10%',
+      'wind/precip still come from current');
+
+    const oneDay = withDays(realDays).api._getWeather({ origin: 'Yosemite', durationDays: 1 });
+    t.assert(oneDay.tempLow === 8 && oneDay.nightTemp === '8°C',
+      '1-day trip scopes the scan to day 0 only: ' + oneDay.nightTemp);
+
+    const overnight = withDays(realDays).api._getWeather({
+      origin: 'Yosemite', durationSource: 'overnight', durationDays: 0.48,
+    });
+    t.assert(overnight.tempLow === 3 && overnight.nightTemp === '3°C',
+      'overnight spans 2 calendar days (start + next morning): ' + overnight.nightTemp);
+
+    // cold/peak fallback when actualLow/actualHigh are absent.
+    const slotsOnly = withDays([
+      { cold: { temp: -7 }, peak: { temp: 18 } },
+      { cold: { temp: 2 }, peak: { temp: 21 } },
+    ]).api._getWeather({ durationDays: 2 });
+    t.assert(slotsOnly.tempLow === -7 && slotsOnly.tempHigh === 21,
+      'cold.slot / peak.slot answer when actualLow/actualHigh are missing');
+
+    // Live with NO day rows: draft fills the missing sides; intensity is
+    // never invented over a live payload (that would fake a forecast).
+    const a = buildCore();
+    a.api.window.__tdWeatherService = {
+      getWeatherData() { return { current: { temp: 20, wind: 5, rain: 0 } }; },
+    };
+    const liveNoDays = a.api._getWeather({ origin: 'X', tempLow: 11, tempHigh: 25 });
+    t.assert(liveNoDays.tempLow === 11 && liveNoDays.nightTemp === '11°C',
+      'live payload with no days still lets the draft fill the low');
+    t.assert(liveNoDays.tempHigh === 25 && liveNoDays.dayTemp === '25°C',
+      'designed draft high wins over current.now when no day rows answer');
+
+    const a2 = buildCore();
+    a2.api.window.__tdWeatherService = {
+      getWeatherData() { return { current: { temp: 20, wind: 5, rain: 0 } }; },
+    };
+    const liveNoDaysNoDraftTemps = a2.api._getWeather({ origin: 'X', intensity: 'high' });
+    t.assert(liveNoDaysNoDraftTemps.tempHigh === 20,
+      'with no day rows and no designed temps, high last-resorts to current.temp (got ' + liveNoDaysNoDraftTemps.tempHigh + ')');
+    t.assert(liveNoDaysNoDraftTemps.tempLow === null && liveNoDaysNoDraftTemps.nightTemp === '--',
+      'no low anywhere → stays null / -- (never invent intensity over live)');
+
+    // No live service → draft path (manual mode pins) unchanged.
+    const draftOnly = buildCore().api._getWeather({ tempLow: 18, tempHigh: 26 });
+    t.assert(draftOnly.nightTemp === '18°C' && draftOnly.dayTemp === '26°C',
+      'draft-only path still paints Dawn Low / Day Peak from designed temps');
+    t.assert(draftOnly.tripTempKnown === true && draftOnly.hasLive === false,
+      'draft-only is known temperature context without hasLive');
+
+    // Legacy daily[] shape still works (older / mock payloads).
+    const legacy = withDays([], {
+      daily: [{ low: 4, high: 28 }, { low: 9, high: 30 }],
+    }).api._getWeather({ durationDays: 2 });
+    t.assert(legacy.tempLow === 4 && legacy.tempHigh === 30,
+      'legacy daily[].low/high still aggregates across the trip window');
+
+    // Dawn Low chip copy through _weatherContext (manual mode).
+    const chipCtx = withDays(realDays).api._getWeather({ origin: 'Yosemite', durationDays: 3 });
+    const html = a.api._weatherContext(chipCtx, 0, 0, [], true, true, false, false);
+    t.assert(html.indexOf('Dawn Low (-2°C)') !== -1,
+      'manual Dawn Low chip prints the trip min with its unit (not (--)): ' +
+        (html.match(/Dawn Low \([^)]*\)/) || [''])[0]);
+    t.assert(html.indexOf('Day Peak (24°C)') !== -1,
+      'manual Day Peak chip prints the trip max');
+    t.assert(html.indexOf('Dawn Low (--)') === -1,
+      'no bare -- Dawn Low when the payload states a low');
+  });
+
   await tester.group('backpack is a FIRST-CLASS category that leads the pack (user request)', (t) => {
     const a = buildCore();
 
