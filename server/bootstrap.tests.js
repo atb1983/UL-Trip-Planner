@@ -225,6 +225,22 @@ setupViteDevMiddleware({}).then(async (vite) => {
     const presenter = await httpGet(prodServer, '/src/presenters/PluginsPresenter.js');
     assert.equal(presenter.status, 404,
       'the mirror mount does not serve the authenticated presenter path');
+
+    // robots.txt — the crawler policy AI Labyrinth and search engines read.
+    // Must answer with text/plain (not HTML 404) so crawlers can parse the
+    // Disallow rules; production must never serve it as HTML (nosniff would
+    // still parse it as text, but a 404 means no policy at all).
+    const robots = await httpGet(prodServer, '/robots.txt');
+    assert.equal(robots.status, 200, 'GET /robots.txt answers 200');
+    assert.match(robots.type, /^text\/plain/, '…as text/plain');
+    assert.match(robots.body, /User-agent: \*/, '…with a wildcard user-agent');
+    assert.match(robots.body, /Disallow: \/api\//, '…disallowing the API surface');
+    assert.match(robots.body, /User-agent: GPTBot[\s\S]*Disallow: \//,
+      '…disallowing AI training crawlers (GPTBot)');
+    assert.match(robots.body, /User-agent: ClaudeBot[\s\S]*Disallow: \//,
+      '…disallowing AI training crawlers (ClaudeBot)');
+    assert.match(robots.body, /User-agent: Googlebot[\s\S]*Allow: \//,
+      '…while allowing legitimate search crawlers (Googlebot)');
   } finally {
     prodServer.close();
     if (typeof prodServer.closeAllConnections === 'function') prodServer.closeAllConnections();

@@ -37,6 +37,7 @@ TURNSTILE_SECRET_KEY=<your-secret-key-from-cloudflare-dashboard>
 5. [ ] `npm test` passes locally before deploy
 6. [ ] `npm run check:gates` passes
 7. [ ] Database indexes created via `server/db-lifecycle.js`
+8. [ ] Cloudflare zone has **AI Labyrinth** enabled (Security → Settings → Bot traffic → AI Labyrinth). The root `robots.txt` (served at `GET /robots.txt`) issues `Disallow` rules for AI training crawlers; AI Labyrinth traps bots that ignore those rules. Compliant crawlers stay out without hitting the honeypot.
 
 ## Health & Readiness
 - **Liveness:** `GET /api/health` — returns `{ ok: true }` when process is alive
