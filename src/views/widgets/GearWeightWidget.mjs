@@ -24,7 +24,7 @@
 // confirmation contract; _writeChecklist persists the live checklist (and
 // invalidates confirmation) so the sidebar's Pack All / Unpack All buttons
 // mutate the SAME pack state the Gear Pack widget reads.
-import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, _isCarryItem, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -242,6 +242,55 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       '<span class="gw-ghost-txt" role="status"><strong>' + ghosts.length + ' packed item' + (ghosts.length > 1 ? 's' : '') + ' not in your gear closet yet.</strong></span>' +
       '<button type="button" class="gw-ghost-view" data-gw-ghost-view>View all</button>' +
     '</div>';
+  }
+
+  // Packed backpack on the BPW hero (user request): when the checklist holds
+  // a backpack, the hero shows that pack's avatar/image plus its capacity and
+  // the UL-specific weight calculated for the item (gear-detection's
+  // capacity-scaled grams). Detection shares GearPackCore._isCarryItem with
+  // the Edit Pack capacity advisory so the two surfaces name the same pack.
+  function _packedBackpack(items, packedKeys) {
+    for (var i = 0; i < (items || []).length; i++) {
+      var it = items[i];
+      if (!it) continue;
+      var nm = it.name || it.item || '';
+      if (!nm || !_packedKeyHas(packedKeys, nm)) continue;
+      if (_isCarryItem(it)) return it;
+    }
+    return null;
+  }
+
+  // Avatar: a real http(s) product image when the closet row has one,
+  // otherwise the shared emoji thumb (🎒 for pack names). Always decorative
+  // (aria-hidden) — the pack NAME rides in the meta line below.
+  function _bpAvatarHtml(bp) {
+    if (!bp) return '';
+    var src = _safeUrl(bp.imageUrl || bp.imgUrl || bp.photo || bp.image || '');
+    if (src) {
+      return '<span class="gw-bpw-pack-av has-img" aria-hidden="true">' +
+        '<img src="' + _esc(src) + '" alt="" loading="lazy" /></span>';
+    }
+    return '<span class="gw-bpw-pack-av" aria-hidden="true">' + _esc(_thumb(bp)) + '</span>';
+  }
+
+  // Meta line: name · capacity · UL weight. Capacity and weight segments
+  // only render when the item actually carries them — never invent a litre
+  // or a gram for a name-only pack.
+  function _bpMetaHtml(bp) {
+    if (!bp) return '';
+    var parts = [];
+    var nm = bp.name || bp.item || 'Backpack';
+    parts.push('<span class="gw-bpw-pack-name">' + _esc(nm) + '</span>');
+    var capL = (bp.capacityL != null && !isNaN(Number(bp.capacityL))) ? Number(bp.capacityL) : null;
+    if (capL != null) {
+      parts.push('<span class="gw-bpw-pack-cap">' + capL + ' L</span>');
+    }
+    var ulG = Number(bp.weight) || 0;
+    if (ulG > 0) {
+      parts.push('<span class="gw-bpw-pack-ul">UL ' + _fmtWt(ulG) + '</span>');
+    }
+    if (parts.length < 2) return '';
+    return '<div class="gw-bpw-pack-meta" data-gw-bpw-pack="1">' + parts.join(' <span class="gw-bpw-pack-sep" aria-hidden="true">·</span> ') + '</div>';
   }
 
   // View-all summary modal (user request): every ghost-packed NOT-IN-CLOSET
@@ -545,6 +594,16 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       ? '<div class="gw-bpw-info-pop" data-gw-bpw-info-pop>' + tipHtml + '</div>'
       : '';
 
+    // Packed backpack on the hero (user request): avatar + capacity + the
+    // pack's own UL-calculated weight, only while that pack is on the
+    // checklist. Unpacking drops both segments with the next re-render.
+    var packedBp = _packedBackpack(items, packedKeys);
+    var bpAvatarHtml = packedBp ? _bpAvatarHtml(packedBp) : '';
+    var bpMetaHtml = packedBp ? _bpMetaHtml(packedBp) : '';
+    var heroCls = 'gw-bpw-hero'
+      + (celebrate ? ' celebrate' : '')
+      + (packedBp ? ' has-pack' : '');
+
     var html = '<div class="gw-card">' +
       '<div class="gw-head">' +
         '<span class="gw-title"><span class="gw-emoji">&#9878;</span>Weight Breakdown</span>' +
@@ -555,12 +614,14 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       _ghostWarnHtml(items, packed) +
 
       // Base Pack Weight hero display (mockup bpw-hero-display).
-      '<div class="gw-bpw-hero' + (celebrate ? ' celebrate' : '') + '">' +
+      '<div class="' + heroCls + '">' +
+        bpAvatarHtml +
         ulBadgeHtml +
         '<div class="gw-bpw-num-group">' +
           '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
           '<div class="gw-bpw-value"><span class="gw-bpw-num">' + (carryWt / 1000).toFixed(2) + '</span><span class="gw-bpw-unit">kg</span></div>' +
           '<div class="gw-bpw-note">' + noteHtml + '</div>' +
+          bpMetaHtml +
         '</div>' +
         infoBtnHtml +
       '</div>' +
@@ -767,6 +828,17 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       '.gw-bpw-badge { align-self:flex-start; flex-shrink:0; display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:99px; font-size:9px; font-weight:850; text-transform:uppercase; letter-spacing:0.7px; cursor:help; } ' +
       '.gw-bpw-badge.over { background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; } ' +
       '.gw-bpw-badge:not(.over) { background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#34d399; } ' +
+      // Packed backpack strip on the hero (user request): avatar left of the
+      // number group; meta line under the target-delta note states name ·
+      // capacity · the pack\'s own UL-calculated weight.
+      '.gw-bpw-pack-av { flex-shrink:0; width:40px; height:40px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:22px; line-height:1; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.35); overflow:hidden; } ' +
+      '.gw-bpw-pack-av.has-img { padding:0; } ' +
+      '.gw-bpw-pack-av img { width:100%; height:100%; object-fit:cover; display:block; } ' +
+      '.gw-bpw-pack-meta { margin-top:5px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; font-size:10px; font-weight:650; color:var(--text-secondary,#94a3b8); min-width:0; } ' +
+      '.gw-bpw-pack-name { color:var(--text-primary,#f8fafc); font-weight:750; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; } ' +
+      '.gw-bpw-pack-cap, .gw-bpw-pack-ul { display:inline-flex; align-items:center; padding:1px 6px; border-radius:99px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.28); color:#67e8f9; font-family:ui-monospace,monospace; font-size:9.5px; font-weight:750; letter-spacing:0.2px; } ' +
+      '.gw-bpw-pack-ul { background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.28); color:#34d399; } ' +
+      '.gw-bpw-pack-sep { color:var(--text-tertiary,#64748b); } ' +
       // 3 segment weight breakdown bars (mockup weight-bars-stack).
       '.gw-wbars { display:flex; flex-direction:column; gap:11px; margin-top:12px; } ' +
       '.gw-wbar { display:flex; flex-direction:column; gap:4px; } ' +
