@@ -662,6 +662,38 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     return { label: label, icon: '🌡️', bg: 'rgba(16,185,129,0.12)', bd: 'rgba(16,185,129,0.35)', tx: '#6ee7b7' };
   }
 
+  // Best-for activity chip for a quick-add row — ONE GearKit.actBadgeLabel
+  // for the rated activity (semicolon multi-values collapse to the first +
+  // a +N count, full list in the title so nothing is hidden). Absent / 'any'
+  // still states itself via the kit's any-activity label. Color is the
+  // canonical actMeta tint (never a hand-rolled hue).
+  function _gpActBadgesHtml(it) {
+    var raw = it && it.bestForActivity != null ? it.bestForActivity : '';
+    var parts = [];
+    if (raw != null && raw !== '') {
+      parts = String(raw).split(/[;,]/).map(function (s) { return String(s).trim(); }).filter(Boolean);
+    }
+    if (!parts.length) parts = ['any'];
+    var isAny = parts.some(function (p) { return p.toLowerCase() === 'any'; });
+    if (isAny) parts = ['any'];
+    var gk = (typeof window !== 'undefined') ? window.GearKit : null;
+    var titles = parts.map(function (p) {
+      return (gk && typeof gk.actBadgeLabel === 'function') ? gk.actBadgeLabel(p) : p;
+    }).join(' · ');
+    var label = (gk && typeof gk.actBadgeLabel === 'function') ? gk.actBadgeLabel(parts[0]) : parts[0];
+    if (parts.length > 1) label += ' +' + (parts.length - 1);
+    var color = '';
+    if (gk && typeof gk.actMeta === 'function') {
+      var meta = gk.actMeta(parts[0]);
+      if (meta && meta.color) color = meta.color;
+    }
+    var style = color
+      ? ' style="background:' + color + '22;border-color:' + color + '55;color:' + color + ';"'
+      : '';
+    return '<span class="gp-qa-badge gp-qa-badge-act"' + style +
+      ' title="' + _esc(titles) + '">' + _esc(label) + '</span>';
+  }
+
   // Cold-warning: the trip's forecast low is colder than this item is rated
   // for (mirrors the mockup's gpTempWarn — rated-only items that stop above
   // the trip min get the ⚠ pill). Any-temp items are always acceptable.
@@ -4420,6 +4452,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         var sub = (_subCaption(it) || (it.subcategory ? String(it.subcategory) : '')).toLowerCase();
         return nm.indexOf(term) >= 0 || cat.indexOf(term) >= 0 || sub.indexOf(term) >= 0;
       });
+      // Lightest first (user request: sort results by weight) — same default
+      // as the Gear Picker's weight column (`_gpSort`/`_gpSortAsc`), name as
+      // the equal-weight tiebreak so the dropdown order is deterministic.
+      matches.sort(function (a, b) {
+        var d = (Number(a.weight) || 0) - (Number(b.weight) || 0);
+        if (d) return d;
+        return String(a.name || a.item || '').localeCompare(String(b.name || b.item || ''));
+      });
       if (qaClear) qaClear.hidden = !rawTerm;
       qaResults.hidden = false;
       if (qaInput && qaResults) {
@@ -4482,9 +4522,17 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           actionBtns = '<button type="button" class="gp-qa-btn" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + _esc(m.category || 'Essentials') + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + _esc(mSub) + '">\uFF0B Add</button>';
         }
 
+        // Best-for temp + activity chips on the row (user request): temp via
+        // the existing picker `_gpTempInfo` (GearKit bands), activity via
+        // `_gpActBadgesHtml` (GearKit.actBadgeLabel) — never a private label.
+        var tempI = _gpTempInfo(m);
         rHtml += '<div class="gp-item gp-qa-result">' +
           '<span class="gp-qa-ico">' + _thumb(m) + '</span>' +
-          '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span></div>' +
+          '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span>' +
+          '<span class="gp-qa-badges">' +
+            '<span class="gp-qa-badge gp-qa-badge-temp" style="background:' + tempI.bg + ';border-color:' + tempI.bd + ';color:' + tempI.tx + ';">' + _esc(tempI.icon + ' ' + tempI.label) + '</span>' +
+            _gpActBadgesHtml(m) +
+          '</span></div>' +
           '<span class="gp-qa-wt">' + _fmtWt(mWt) + '</span>' +
           actionBtns +
         '</div>';
@@ -4815,6 +4863,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-qa-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
       '.gp-qa-name { display:block; font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
       '.gp-qa-cat { font-size:10px; font-weight:600; color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.3px; } ' +
+      // Best-for chips under the cat line — compact pills, same shape family
+      // as the Gear Picker's `.gp-temp` column chip (rows stay one-line-ish
+      // and the 220px dropdown scrolls if they wrap).
+      '.gp-qa-badges { display:flex; flex-wrap:wrap; gap:3px; margin-top:1px; min-width:0; } ' +
+      '.gp-qa-badge { display:inline-flex; align-items:center; font-size:9px; font-weight:700; letter-spacing:0.2px; padding:1px 6px; border-radius:99px; border:1px solid rgba(148,163,184,0.3); background:rgba(148,163,184,0.10); color:var(--text-secondary,#94a3b8); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; line-height:1.4; } ' +
       '.gp-qa-wt { font-family:ui-monospace,monospace; font-size:10px; font-weight:700; color:var(--text-tertiary,#64748b); margin-right:4px; flex-shrink:0; } ' +
       '.gp-qa-btn { width:auto; margin:0; font-size:10px; font-weight:800; padding:5px 10px; border-radius:6px; border:1px solid rgba(6,182,212,0.3); background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); cursor:pointer; transition:all 0.12s; flex-shrink:0; white-space:nowrap; font-family:inherit; } ' +
       '.gp-qa-btn:hover { background:rgba(6,182,212,0.25); color:#fff; border-color:var(--accent,#06b6d4); } ' +
