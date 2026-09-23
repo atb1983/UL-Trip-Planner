@@ -1963,8 +1963,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     try { document.head.appendChild(style); } catch (_) {}
   }
 
-  // Re-mount the modal's companion cards (weight + category breakdown) so
-  // they reflect the latest checklist state after a toggle inside the modal.
+  // Re-mount the modal's companion cards (weight + category + backpack
+  // advisory) so they reflect the latest checklist state after a toggle.
   function _refreshEditModalCompanion(ov) {
     if (!ov) return;
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
@@ -1974,6 +1974,18 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var cEl = ov.querySelector ? ov.querySelector('[data-gp-em-category]') : null;
     if (cEl && typeof window.mountGearCategoryWidget === 'function') {
       try { cEl.innerHTML = ''; window.mountGearCategoryWidget(cEl); } catch (_) {}
+    }
+    // Backpack advisory: own gc-card sibling (user request). Empty slot
+    // stays :empty-hidden so no phantom gap between weight + category.
+    var bpEl = ov.querySelector ? ov.querySelector('[data-gp-em-advisory]') : null;
+    if (bpEl) {
+      try {
+        var packedBp = _getPackedState() || {};
+        var listBp = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+          ? window.lastApiResult.totalList
+          : _getGearItems();
+        bpEl.innerHTML = _buildBackpackAdvisory(listBp, packedBp) || '';
+      } catch (_) { bpEl.innerHTML = ''; }
     }
   }
 
@@ -2325,6 +2337,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         '<div class="gp-em-main" data-gp-em-main></div>' +
         '<aside class="gp-em-side" aria-label="Pack breakdown">' +
           '<div data-gp-em-weight></div>' +
+          '<div data-gp-em-advisory></div>' +
           '<div data-gp-em-category></div>' +
         '</aside>' +
       '</div>' +
@@ -3073,9 +3086,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // Weight Optimizer Callout (Top Positioned, Visible in RECOMMENDED & ULTRALIGHT modes)
     body += _buildWeightOptimizerStrip(allItems, packed, currentStrategy);
 
-    // Backpack-as-gear: capacity / comfort-load advisories for the packed
-    // backpack (only when a capacity-bearing backpack is packed).
-    body += _buildBackpackAdvisory(filtered, packed);
+    // Backpack-as-gear capacity advisory moved OFF the checklist body — it
+    // now paints as an own gc-card sibling on the Edit Pack modal side
+    // (see _refreshEditModalCompanion).
 
     // Filter Tabs — counted over the ROWS (`filtered`, narrowed by the list
     // rule above), so "All Categories" can never promise closet items the
@@ -4907,7 +4920,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.opt-content { display:flex; align-items:center; gap:10px; min-width:0; } ' +
       '.opt-icon { font-size:20px; flex-shrink:0; } ' +
       '.opt-title { font-size:12px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px; } ' +
-      '.gp-bp-advisory { margin-bottom:12px; border:1px solid rgba(6,182,212,0.25); border-radius:12px; padding:10px 14px; background:rgba(6,182,212,0.05); display:flex; flex-direction:column; gap:7px; } ' +
+      // Backpack advisory rides an OWN gc-card on the modal side — chrome
+      // (border/pad/bg/radius) comes from .gc-card; this class only stacks
+      // cap + chips and hides when the slot has nothing to measure.
+      '.gp-bp-advisory { display:flex; flex-direction:column; gap:7px; } ' +
+      '.gp-em-side [data-gp-em-advisory]:empty { display:none; } ' +
       '.gp-bp-cap { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; color:var(--text-secondary,#94a3b8); font-weight:600; } ' +
       '.gp-bp-cap b { color:var(--accent,#06b6d4); font-weight:800; } ' +
       '.gp-bp-chip { display:flex; align-items:center; gap:9px; font-size:11.5px; padding:8px 11px; border-radius:9px; border:1px solid; line-height:1.35; } ' +

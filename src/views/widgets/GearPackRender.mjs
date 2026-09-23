@@ -368,7 +368,11 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
           '<span><b>All in, comfy</b> — ' + _fmtWt(totalG) + ' carried is inside ' + _esc(capLabel) + '.</span></div>');
       }
     }
-    return '<div class="gp-bp-advisory" data-gp-bp-advisory="1">' +
+    // Side-panel card (user request): the advisory is an OWN gc-card
+    // sibling on the Edit Pack modal's right column — chrome comes from
+    // .gc-card; .gp-bp-advisory only contributes the stacked layout so the
+    // body checklist no longer hosts a second card chrome.
+    return '<div class="gc-card gp-bp-advisory" data-gp-bp-advisory="1">' +
       '<div class="gp-bp-cap"><span>' + _esc(capLabel) + '</span>' +
       '<span><b>' + Math.round(utilizationPct) + '%</b> used · ' + _fmtWt(totalG) + ' carried</span></div>' +
       chips.join('') +

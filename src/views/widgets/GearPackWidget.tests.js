@@ -185,6 +185,7 @@ function makeFakeEl(tag) {
       this._atCard = null;
       const html = this._innerHTML;
       ['[data-gp-em-main]', '[data-gp-em-weight]', '[data-gp-em-category]',
+        '[data-gp-em-advisory]',
         '[data-gp-em-close]', '[data-gw-summary]', '[data-gw-pack-all]',
         '[data-gw-unpack-all]', '[data-gw-confirm]'].forEach((sel) => {
         if (html.indexOf(sel.slice(1, -1)) !== -1) this._els[sel] = makeFakeEl('div');
@@ -535,8 +536,15 @@ async function runTests() {
     // exposes it, and the SUGGEST/LAYERS carry vocabulary is wired end-to-end.
     t.assert(/import \{[^}]*_buildBackpackAdvisory[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
       'widget imports _buildBackpackAdvisory from GearPackRender');
-    t.assert(/body \+= _buildBackpackAdvisory\(filtered, packed\)/.test(mjsSrc),
-      'widget renders the backpack advisory into the body');
+    t.assert(!/body \+= _buildBackpackAdvisory\(/.test(mjsSrc),
+      'checklist body no longer hosts the backpack advisory');
+    t.assert(/\[data-gp-em-advisory\]/.test(mjsSrc)
+      && /bpEl\.innerHTML = _buildBackpackAdvisory\(/.test(mjsSrc),
+      'Edit Pack modal side paints the advisory into [data-gp-em-advisory]');
+    t.assert(/'<div data-gp-em-advisory><\/div>'/.test(mjsSrc),
+      'modal side ships the bare advisory slot between weight + category');
+    t.assert(/class="gc-card gp-bp-advisory"/.test(renderSrc),
+      'advisory root is an own gc-card (side-panel chrome)');
     t.assert(/function _buildBackpackAdvisory/.test(renderSrc),
       'GearPackRender ships the backpack advisory builder');
     t.assert(/totalG > comfortG/.test(renderSrc)
@@ -1110,7 +1118,7 @@ async function runTests() {
       'confirm bar returns after the change (slot re-mounts interactive)');
   });
 
-  await tester.group('Edit Pack modal: weight + category companion mount in the right column', (t) => {
+  await tester.group('Edit Pack modal: weight + category + advisory companion mount in the right column', (t) => {
     // User request: the Edit Pack modal shows the Gear Pack companion (the
     // same weight + category breakdown cards as the AT side panel) mounted
     // to the right of the main checklist canvas.
