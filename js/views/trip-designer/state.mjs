@@ -664,15 +664,15 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          Both legacy IDs are preserved for the render + wire seams. -->
     <div class="td-env-loc-row" id="td-env-loc-row" hidden>
       <!-- ONE line (user request: "consolidate and remove duplicated text and
-           save some height"): the place or the chips, then the refresh. The
-           chips used to sit on a row of their own BELOW a status line whose
-           only content was the chips' own caption, so the bar spent two lines
-           saying one thing. The status text is the place statement for the
-           single-location case (where there is no chip to state it) and yields
-           to the pressed chip otherwise — one element, two modes, never two
-           statements of the same fact. tdEnvRenderFreshness owns the text and
-           the refresh control's visibility, tdEnvRenderLocationSelector fills
-           the chips. -->
+           save some height"): the place or the chips. The chips used to sit on
+           a row of their own BELOW a status line whose only content was the
+           chips' own caption, so the bar spent two lines saying one thing. The
+           status text is the place statement for the single-location case
+           (where there is no chip to state it) and yields to the pressed chip
+           otherwise — one element, two modes, never two statements of the same
+           fact. The body ↻ was removed (user request) — the header Stale chip
+           is the refresh path. tdEnvRenderFreshness owns the text,
+           tdEnvRenderLocationSelector fills the chips. -->
       <div class="td-env-status-row">
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
         <!-- Missing-forecast warning for the single-location bar (no chip to
@@ -688,7 +688,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <div class="td-env-loc-row-inner">
           <div class="td-env-loc-chips" id="td-env-loc-chips" role="group" aria-label="Forecast location" data-i18n-aria-label="designer.env.loc.aria"></div>
         </div>
-        <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
       </div>
       <!-- Empty-state guidance (moved INTO the freshness bar — user
            request): the bar carries the cache/live/offline status + the
