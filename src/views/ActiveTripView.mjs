@@ -1208,7 +1208,8 @@ var AT_HERO_TEMPLATE = `
            .has-safety-copy (the blocking hazard gate / acknowledged-advisories
            summary keeps the row and the pill stands down). Tappable into the
            check-in widget. Hidden when the trip has no route waypoints or
-           every waypoint is checked in. -->
+           every waypoint is checked in, and while a Review Warnings /
+           Review gear pack action is still owed (atFooterReviewPending). -->
       <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
            aria-label="Current location — open waypoint check-in">
         <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
@@ -6821,6 +6822,25 @@ function atDeployWarningReasons() {
 
 // Production CTA hydration for the three-phase flow. Gear readiness is
 // deliberately surfaced by the existing Gear widget, but never gates Start.
+// True while the hero footer still owes a Review Warnings / Review gear pack
+// action (the same predicates those two buttons use). The current-location
+// band stands down for either — user request: do not show where-am-I while
+// there is still a review to perform.
+function atFooterReviewPending(state, cs) {
+  state = state || atDeriveTripState();
+  cs = cs || tdTripConfirmState || atLoadConfirmState();
+  if (state !== 'pre-deploy') return false;
+  if (atGearPackPending(cs)) return true;
+  var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  var redPending = atHazardsNeedAcknowledgement(cs);
+  // Optional MED-only advisories → the Review Warnings button.
+  if (!wxConfirmed && !redPending) {
+    var counts = atWeatherWarningCounts();
+    if (counts.high === 0 && counts.med > 0) return true;
+  }
+  return false;
+}
+
 function atHydrateDeployBtn(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var btn = canvas.querySelector('#at-deploy-btn');
@@ -7043,13 +7063,23 @@ function atHydrateDeployBtn(canvas) {
     // They are exclusive because of width: at roughly 700px of hero — a laptop
     // viewport minus the rail and inspector — the guidance text is already
     // ellipsizing today, and a second shrinking item collapses it to nothing.
-    // The band's own availability is owned by atHydrateCurrentLoc, which runs
-    // earlier in the tick; this reads it rather than recomputing it.
+    // The band's own availability is owned by atHydrateCurrentLoc (which
+    // also stands it down while a review is pending); this reads it and
+    // force-hides if a Review Warnings / Review gear pack action is on screen
+    // — user request: while those still need attention, do not show where-am-I.
     var hintRow = canvas.querySelector('#at-footer-hint');
     if (hintRow && hintRow.classList && typeof hintRow.classList.toggle === 'function') {
       var locBandEl = canvas.querySelector('#at-hero-current-loc');
-      var bandLive = !!(locBandEl && locBandEl.hidden === false);
-      var slotIsGuidanceOnly = !redPending && !(wxConfirmed && ackSummary && !gearHintActive);
+      var showWarnNow = state === 'pre-deploy' && !wxConfirmed && !redPending
+        && warnCounts.high === 0 && warnCounts.med > 0;
+      var showGearNow = state === 'pre-deploy' && gearPending;
+      if ((showWarnNow || showGearNow) && locBandEl) {
+        locBandEl.hidden = true;
+        if (typeof atReleaseFooterHintSlot === 'function') atReleaseFooterHintSlot(canvas);
+      }
+      var bandLive = !!(locBandEl && locBandEl.hidden === false && !showWarnNow && !showGearNow);
+      var slotIsGuidanceOnly = !redPending && !showWarnNow && !showGearNow
+        && !(wxConfirmed && ackSummary && !gearHintActive);
       hintRow.classList.toggle('has-current-loc', bandLive && slotIsGuidanceOnly);
       hintRow.classList.toggle('has-safety-copy', bandLive && !slotIsGuidanceOnly);
     }
@@ -9766,6 +9796,13 @@ function atHydrateCurrentLoc(canvas, draft) {
   if (!canvas || !draft) return;
   var box = canvas.querySelector('#at-hero-current-loc');
   if (!box) return;
+  // User request: while the footer still owes a warnings or gear-pack review,
+  // the current-location band stays down — those actions own the hint slot.
+  if (typeof atFooterReviewPending === 'function' && atFooterReviewPending()) {
+    box.hidden = true;
+    atReleaseFooterHintSlot(canvas);
+    return;
+  }
   var info = atCurrentLocation(draft);
   if (!info || !info.current || info.complete) {
     box.hidden = true;
@@ -13889,6 +13926,7 @@ if (typeof window !== 'undefined') {
   window.atCurrentLocation = atCurrentLocation;
   window.atResolveRouteWaypoints = atResolveRouteWaypoints;
   window.atHydrateCurrentLoc = atHydrateCurrentLoc;
+  window.atFooterReviewPending = atFooterReviewPending;
   window.atSyncCurrentLocChip = atSyncCurrentLocChip;
   window.globalScrollToCheckIn = globalScrollToCheckIn;
   window.atSyncChipPairs = atSyncChipPairs;

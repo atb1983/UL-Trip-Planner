@@ -1857,6 +1857,12 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   };
   const sandbox = runOrchestratorInSandbox(sw);
   const w = sandbox.window;
+  // Seed a live-trip confirm state: an empty draft grades as `mod` (1 MED
+  // advisory) under the default pre-deploy confirm state, so atHydrateCurrentLoc
+  // would early-return on atFooterReviewPending and never write the band binds.
+  w.atClearActiveTripState();
+  w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(
+    { weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
 
   function makeBand() {
     const nodes = {};
@@ -1982,27 +1988,50 @@ tester.group('Group 4-C4 — the location pill shares the footer hint slot', fun
 
   function run(bandHidden, opts) {
     opts = opts || {};
+    // Mirror runDeployRow: `intensity: null` means "no draft" (the no-data
+    // heuristic emits the MED caution the Review Warnings button is for);
+    // `undefined` defaults to 'low' (zero warnings).
+    const intensity = opts.intensity === undefined ? 'low' : opts.intensity;
     sandbox.window.atClearActiveTripState();
     sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(
       opts.confirmState || { weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
-    sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-      origin: 'Sierra', activity: seedActivityFor(opts.intensity || 'low'),
-      startDate: '2026-08-14T06:00', intensity: opts.intensity || 'low',
-    }));
+    if (intensity === null) {
+      sandbox.window.localStorage.removeItem('td_shell_designer_draft');
+    } else {
+      sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+        origin: 'Sierra', activity: seedActivityFor(intensity),
+        startDate: '2026-08-14T06:00', intensity: intensity,
+      }));
+    }
+    if (opts.checklist) {
+      // gearManager path: atGearPackPending needs atGearPackedRatio().total > 0,
+      // which is the CLOSET's size — the checklist only marks packed among
+      // those items (same seeding as runDeployRow).
+      sandbox.window.localStorage.setItem('td_gear_closet', JSON.stringify([
+        { name: 'Pack' }, { name: 'Sleep bag' },
+      ]));
+      sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify(opts.checklist));
+    } else {
+      sandbox.window.localStorage.removeItem('td_gear_checklist');
+      sandbox.window.localStorage.removeItem('td_gear_closet');
+    }
     const toggles = {};
     const row = makeStub();
     row.classList.toggle = function (name, on) { toggles[name] = !!on; };
     // The deploy hydrator reaches into the row for the hint-text bind and, on a
     // live trip, for the inline "Add notes" button it just wrote via innerHTML.
     row.querySelector = function () { return makeStub(); };
+    const band = { hidden: bandHidden };
     const canvas = {
       querySelector: function (sel) {
         if (sel === '#at-footer-hint') return row;
-        if (sel === '#at-hero-current-loc') return { hidden: bandHidden };
+        if (sel === '#at-hero-current-loc') return band;
         return makeStub();
       },
     };
     sandbox.window.atHydrateDeployBtn(canvas);
+    toggles._bandHidden = band.hidden;
+    toggles._band = band;
     return toggles;
   }
 
@@ -2012,6 +2041,29 @@ tester.group('Group 4-C4 — the location pill shares the footer hint slot', fun
     'a live pointer hands the hint slot to the location pill');
   tester.assert(t['has-safety-copy'] === false,
     'plain guidance → no safety-copy mode');
+  tester.assert(t._bandHidden === false,
+    'no review pending → the band stays visible');
+
+  // User request: while a gear-pack review is owed, the band stands down —
+  // the Review gear pack action owns the hint slot.
+  t = run(false, {
+    confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' },
+    checklist: { Pack: false, Sleep: false },
+  });
+  tester.assert(t._bandHidden === true,
+    'gear pack still to review → the current-location band is hidden');
+  tester.assert(t['has-current-loc'] === false,
+    'gear pack review → the pill does not take the hint slot');
+
+  // User request: same while optional MED warnings still need Review Warnings.
+  t = run(false, {
+    intensity: null,
+    confirmState: { weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' },
+  });
+  tester.assert(t._bandHidden === true,
+    'warnings still to review → the current-location band is hidden');
+  tester.assert(t['has-current-loc'] === false,
+    'warnings review → the pill does not take the hint slot');
   // No pointer (no route geometry, or every waypoint checked in) → the
   // guidance icon + text keep the slot.
   t = run(true);
@@ -2052,6 +2104,25 @@ tester.group('Group 4-C4 — the location pill shares the footer hint slot', fun
   sandbox.window.atHydrateCurrentLoc(releaseFullCanvas, { routeId: 'r1', waypoints: [{ id: 'a', name: 'Start' }] });
   tester.assert(releasedRow._removed.indexOf('has-current-loc') !== -1,
     'hiding the band releases the pill mode of the shared footer hint slot');
+
+  // atHydrateCurrentLoc itself stands down while a review is pending (it may
+  // run AFTER atHydrateDeployBtn and would otherwise re-show the band).
+  if (typeof sandbox.window.atFooterReviewPending === 'function') {
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(
+      { weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' }));
+    tester.assert(sandbox.window.atFooterReviewPending() === true,
+      'atFooterReviewPending is true while warnings still need review');
+    // Null the module's cached tdTripConfirmState so the next read takes the
+    // live-trip state just written to localStorage (same reset as run()).
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(
+      { weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+    tester.assert(sandbox.window.atFooterReviewPending() === false,
+      'atFooterReviewPending is false once reviews are cleared / trip is live');
+  } else {
+    tester.assert(false, 'atFooterReviewPending is exported for the band gate');
+  }
   tester.assert(releasedRow._removed.indexOf('has-safety-copy') !== -1,
     'hiding the band also clears the safety-copy mode');
 
