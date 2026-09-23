@@ -968,22 +968,20 @@
     letter-spacing: 0.5px;
     text-transform: uppercase;
   }
+  /* Day index + weekday on ONE line (user request): "D1 WED". The chip used to
+     carry the weekday, the month AND the date, which made the row taller/wider
+     than the selector earns — the exact date is in the chip's accessible name
+     and in the conditions under it. */
+  .td-env-day-idx {
+    font-size: 11px;
+    font-weight: 800;
+  }
   .td-env-day-name {
     font-size: 8px;
     font-weight: 800;
     letter-spacing: 0.5px;
     text-transform: uppercase;
-  }
-  .td-env-day-month {
-    font-size: 8px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-    text-transform: uppercase;
     opacity: 0.75;
-  }
-  .td-env-day-num {
-    font-size: 11px;
-    font-weight: 800;
   }
 
   /* ── v2: Forecast-location chips (inside the merged freshness +
@@ -1334,10 +1332,17 @@
     justify-content: flex-end;
     gap: 2px 8px;
   }
-  /* The min/max pair. Hidden by opacity (NOT by display/visibility) so the
-     row keeps its width and revealing it shifts nothing, and so the node stays
-     in the accessibility tree instead of appearing only for pointer users. The
-     renderer owns the `hidden` attribute — no value, no element to reveal. */
+  /* Hover-revealed secondary readings: the min/max pair and the two inline
+     metrics (wind + rain). Hidden by OPACITY — never display/visibility — so
+     the row keeps its box and revealing them shifts nothing (the same rule the
+     hero chip slot and the band hover lines follow), and so the nodes stay in
+     the accessibility tree instead of existing only for pointer users. The
+     renderer owns the pair's `hidden` attribute: no value, no element.
+
+     The reveal target is the WHOLE GRID (user report: "it is not showing me the
+     min and max temperatures when I hover over #td-env-weather-grid" — the
+     trigger was the inner banner, so the grid's own padding/gap answered a
+     hover with nothing). */
   .td-env-wx-hilo {
     flex: 0 0 auto;
     font-size: 10px;
@@ -1349,17 +1354,37 @@
     transition: opacity 0.18s ease;
     pointer-events: none;
   }
-  .td-env-wx-banner:hover .td-env-wx-hilo,
-  .td-env-wx-banner:focus-within .td-env-wx-hilo {
+  /* The v2 inline metrics row (wind + rain) had NO rule of its own — its two
+     tiles are flex children of an inline span, so the pair sat on its own line
+     in the banner. This is that row's ONE rule, and it carries the hover state
+     with it: at rest the tiles are invisible (user request: "hide the wind and
+     rain sections unless we hover over"), and the box they occupy is kept so
+     the banner never resizes under the pointer. */
+  .td-env-wx-metrics {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    pointer-events: none;
+  }
+  .td-env-weather-grid:hover .td-env-wx-hilo,
+  .td-env-weather-grid:focus-within .td-env-wx-hilo,
+  .td-env-weather-grid:hover .td-env-wx-metrics,
+  .td-env-weather-grid:focus-within .td-env-wx-metrics {
     opacity: 1;
+    pointer-events: auto;
   }
   /* No pointer to hover with: state it rather than hiding it — a touch device
      must not lose a reading the desktop gets for free. */
   @media (hover: none) {
-    .td-env-wx-hilo { opacity: 1; }
+    .td-env-wx-hilo,
+    .td-env-wx-metrics { opacity: 1; pointer-events: auto; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .td-env-wx-hilo { transition: none; }
+    .td-env-wx-hilo,
+    .td-env-wx-metrics { transition: none; }
   }
   .td-env-wx-cond-txt {
     min-width: 0;
@@ -9756,6 +9781,11 @@
     'designer.env.arriveAria': { en: 'Apply recommended return time — {day}', es: 'Aplicar hora de regreso recomendada — {day}' },
     'designer.env.recDepartLabel': { en: 'Recommended start', es: 'Inicio recomendado' },
     'designer.env.recArriveLabel': { en: 'Recommended return', es: 'Regreso recomendado' },
+    // Launched-trip advice (the row states what is still AHEAD once the trip
+    // is underway): tonight's camp and tomorrow's wake-up. The pair is
+    // read-only — see tdEnvRenderBestTimes' trip-phase gate.
+    'designer.env.recWakeLabel': { en: 'Recommended wake-up', es: 'Despertar recomendado' },
+    'designer.env.recCampLabel': { en: 'Recommended camp', es: 'Acampada recomendada' },
     // Toast feedback when the recommended-start / recommended-return pill is
     // applied (mirrors the Fix button's feedback; {time} = clean HH:MM).
     'designer.env.appliedStart': { en: 'Start set to {time}', es: 'Inicio fijado a las {time}' },
@@ -9955,6 +9985,10 @@
     'designer.offline.forecast.outdated': { en: 'Last saved forecast — outdated', es: 'Último pronóstico guardado — desactualizado' },
     'designer.offline.forecast.none': { en: 'Not saved yet — needs a connection', es: 'Sin guardar — requiere conexión' },
     'designer.offline.forecast.count': { en: '{n} forecasts cached', es: '{n} pronósticos guardados' },
+    // Tooltip on the forecast row (user request): WHICH weather the cache holds
+    // — the place the fetch resolved, plus the trip window when there is one.
+    'designer.offline.forecast.tip': { en: 'Forecast stored for {place}', es: 'Pronóstico guardado para {place}' },
+    'designer.offline.forecast.tipWindow': { en: 'Forecast stored for {place} · {window}', es: 'Pronóstico guardado para {place} · {window}' },
     'designer.offline.age.now': { en: 'just now', es: 'ahora mismo' },
     'designer.offline.age.min': { en: '{n} min ago', es: 'hace {n} min' },
     'designer.offline.age.h': { en: '{n}h ago', es: 'hace {n}h' },

@@ -573,14 +573,17 @@ async function runTests() {
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
-    // Day dots: both days should show a strong pitch score via the dot color.
-    const dots = [];
-    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
+    // User request: no day dots. Both days still show their own strong pitch
+    // score — on the tab (data-wt-score + tooltip), the number the dot's colour
+    // used to come from.
+    const dayScores = [];
+    const re = /data-wt-score="(\d+)"/g;
     let m;
-    while ((m = re.exec(body)) !== null) dots.push(m[1].trim());
-    t.assert(dots.length === 2, 'two drawer day dots found (got ' + JSON.stringify(dots) + ')');
-    t.assert(dots[0] === '#10b981' && dots[1] === '#10b981',
-      'per-day moon drives per-day dot colors: ' + JSON.stringify(dots));
+    while ((m = re.exec(body)) !== null) dayScores.push(Number(m[1]));
+    t.assert(body.indexOf('day-dot') === -1, 'the drawer day tabs render NO day dot (user request)');
+    t.assert(dayScores.length === 2, 'one scored tab per day (got ' + JSON.stringify(dayScores) + ')');
+    t.assert(dayScores[0] >= 80 && dayScores[1] >= 80,
+      'per-day moon drives per-day scores: ' + JSON.stringify(dayScores));
     t.assert(body.indexOf('GRANITE SHIELD') === -1, 'no fabricated GRANITE SHIELD caption');
     t.assert(body.indexOf('Safe 85m') === -1, 'no fabricated creek distance caption');
   });
@@ -614,13 +617,13 @@ async function runTests() {
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
-    const dots = [];
-    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
+    const scores = [];
+    const re = /data-wt-score="(\d+)"/g;
     let m;
-    while ((m = re.exec(body)) !== null) dots.push(m[1].trim());
-    t.assert(dots.length === 1, 'one drawer day dot found (got ' + JSON.stringify(dots) + ')');
-    t.assert(dots[0] === '#10b981',
-      'cool 20:00 camp slot (18°) scores high — dot shows green (got ' + JSON.stringify(dots) + ')');
+    while ((m = re.exec(body)) !== null) scores.push(Number(m[1]));
+    t.assert(scores.length === 1, 'one scored drawer day tab found (got ' + JSON.stringify(scores) + ')');
+    t.assert(scores[0] >= 80,
+      'cool 20:00 camp slot (18°) scores in the strong band (got ' + JSON.stringify(scores) + ')');
   });
 
   await tester.group('shelter quick-selector: persisted state + staking accordion auto-opens', (t) => {

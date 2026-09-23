@@ -134,6 +134,46 @@
     return (Math.round(total * 10) / 10).toFixed(1);
   }
 
+  /**
+   * The trip's start point as a NAME — never a bare coordinate pair. The shared
+   * `tdFormatLocation` rule says "My location" for the home base and shortens a
+   * coordinate string to 2 dp; a named place stays its own name. Falls back to
+   * the raw value when the designer isn't loaded (pre-boot / tests).
+   */
+  function originName(state) {
+    var raw = String((state && state.origin) || '');
+    if (!raw) return '';
+    var fmt = (typeof globalThis !== 'undefined' && typeof globalThis.tdFormatLocation === 'function')
+      ? globalThis.tdFormatLocation : null;
+    if (fmt) {
+      try { var out = fmt(raw); if (out) return String(out); } catch (_) { /* fall through */ }
+    }
+    return raw;
+  }
+
+  /**
+   * The start point's POSITION as '38.98, -3.93', or '' when there is none to
+   * state. This is the overlay's SECOND line and the NAME is its first: both
+   * used to print `state.origin` verbatim, so a coordinate-shaped start point
+   * read as the very same string twice (user report).
+   *
+   * Order matters: a coordinate-shaped origin is its own position (a manually
+   * typed pair never writes originLat/Lon), otherwise the placed coordinates
+   * are the position the pin is drawn at.
+   */
+  function originCoords(state) {
+    var raw = String((state && state.origin) || '').trim();
+    var m = /^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(raw);
+    var lat = m ? parseFloat(m[1]) : NaN;
+    var lon = m ? parseFloat(m[2]) : NaN;
+    if (!isFinite(lat) || !isFinite(lon)) {
+      lat = (state && typeof state.originLat === 'number') ? state.originLat : NaN;
+      lon = (state && typeof state.originLon === 'number') ? state.originLon : NaN;
+    }
+    if (!isFinite(lat) || !isFinite(lon)) return '';
+    return lat.toFixed(2) + ', ' + lon.toFixed(2);
+  }
+
   /** Distance in the user's unit system (km/m or mi/ft), matching the panels. */
 
   function formatDistanceKm(km) {
@@ -560,10 +600,17 @@
     } else {
       if (routeSvg) routeSvg.hidden = true;
       if (state.origin) {
-        var shortOrigin = state.origin.length > 18 ? state.origin.substring(0, 18) : state.origin;
         if (pin) pin.style.display = 'flex';
-        if (coords) coords.textContent = state.origin;
-        if (hint) hint.textContent = state.origin;
+        // TWO lines, one fact each (user report: "instead of showing 'my
+        // location' or location name and then the coordinates, we show the
+        // coordinates twice"): the hint names the PLACE, the right-hand span
+        // states its POSITION. A point with no position — or one whose label
+        // already IS the position ('38.98, -3.93' for a bare coordinate start
+        // point) — states the name only, never the same string twice.
+        var oName = originName(state);
+        var oCoords = originCoords(state);
+        if (hint && oName) hint.textContent = oName;
+        if (coords) coords.textContent = (oCoords && oCoords !== oName) ? oCoords : '';
       } else {
         if (pin) pin.style.display = 'none';
         if (coords) coords.textContent = '—';

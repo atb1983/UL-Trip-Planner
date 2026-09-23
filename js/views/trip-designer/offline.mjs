@@ -216,6 +216,56 @@ function _mapSubTitle(est, bbox) {
     { km: Math.round(km), min: est.minZoom, max: est.maxZoom });
 }
 
+/**
+ * Tooltip for the forecast row — WHICH weather this cache holds (user request:
+ * "add a tooltip so I know what weather we are storing the cache for").
+ *
+ * Names the location the trip's Conditions card is reading (the SAME resolver
+ * the fetch used, so the tooltip describes the entry the row just measured) and
+ * the trip window when the trip states one (the shared `tdTripEndDate` rule,
+ * never a private start+duration copy). A place that cannot be named answers ''
+ * rather than claiming one.
+ */
+function _forecastSubTitle(state, params) {
+  var place = '';
+  if (typeof params === 'string') place = params.trim();
+  else if (params && typeof params === 'object') place = String(params.name || '').trim();
+  if (!place) return '';
+  var window = '';
+  if (state && state.startDate
+      && typeof state.durationDays === 'number' && state.durationDays > 0
+      && typeof tdTripEndDate === 'function' && typeof tdFormatDate === 'function') {
+    try {
+      var start = new Date(state.startDate);
+      var end = tdTripEndDate(state);
+      if (!isNaN(start.getTime()) && end && !isNaN(end.getTime())) {
+        var day = function (d) {
+          var s = String(tdFormatDate(d)); // 'Sep 4, 06:11'
+          var i = s.indexOf(', ');
+          return i === -1 ? s : s.slice(0, i);
+        };
+        var a = day(start);
+        var b = day(end);
+        if (a) window = (a === b) ? a : a + ' – ' + b;
+      }
+    } catch (_) { window = ''; }
+  }
+  if (!window) {
+    return _t('designer.offline.forecast.tip', 'Forecast stored for {place}', { place: place });
+  }
+  return _t('designer.offline.forecast.tipWindow', 'Forecast stored for {place} · {window}',
+    { place: place, window: window });
+}
+
+/** Set (or clear) the tooltip on a row, so the whole row is hoverable. */
+function _setRowTip(card, rowKey, tip) {
+  if (!card || typeof card.querySelector !== 'function') return;
+  var row = card.querySelector('[data-off-row="' + rowKey + '"]');
+  if (!row || typeof row.setAttribute !== 'function') return;
+  if (tip) row.setAttribute('title', tip);
+  else if (row.removeAttribute) row.removeAttribute('title');
+}
+
 /** Translated row name for the verdict sentence. */
 function _rowName(key) {
   if (key === 'forecast' || key === 'forecastStale') {
@@ -282,6 +332,9 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   }
   _setState(card.querySelector('[data-bind="td-off-forecast-state"]'), fcChip.state, fcChip.label);
   _setSub(card, 'td-off-forecast-sub', fcSub);
+  // The tooltip answers "which weather is this?" — the place the forecast was
+  // stored for, named the same way the fetch resolved it.
+  _setRowTip(card, 'forecast', _forecastSubTitle(state, params));
 
   // ── Map row ─────────────────────────────────────────────────────────
   // A reading already taken for THIS area is reused, so a re-render (a state

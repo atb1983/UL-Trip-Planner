@@ -417,14 +417,21 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    const dots = [];
-    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
+    // User request: the day tabs carry NO dot. The per-day score travels on the
+    // tab itself (data-wt-score + a labelled tooltip), which is the same number
+    // the dot's colour came from — so this reads the score, not a colour.
+    const dayScores = [];
+    const re = /data-wt-score="(\d+)"/g;
     let m;
-    while ((m = re.exec(slot._innerHTML)) !== null) dots.push(m[1].trim());
+    while ((m = re.exec(slot._innerHTML)) !== null) dayScores.push(Number(m[1]));
     t.assert(moonSeen.length >= 2, 'lunar seam consulted per itinerary day');
-    t.assert(dots.length === 2, 'two day-chip dots found (got ' + JSON.stringify(dots) + ')');
-    t.assert(dots[0] === '#10b981' && dots[1] === '#10b981',
-      'both day dots indicate strong pitch scores (got ' + JSON.stringify(dots) + ')');
+    t.assert(slot._innerHTML.indexOf('day-dot') === -1,
+      'the day tabs render NO day dot (user request)');
+    t.assert(dayScores.length === 2, 'one scored tab per itinerary day (got ' + JSON.stringify(dayScores) + ')');
+    t.assert(dayScores[0] >= 80 && dayScores[1] >= 80,
+      'both days score strong for this fixture (got ' + JSON.stringify(dayScores) + ')');
+    t.assert(/title="Pitch score \d+\/100"/.test(slot._innerHTML),
+      'and the score is stated on the tab tooltip (what the dot only implied)');
   });
 
   await tester.group('camp-hour parity: grades the sunset+30\' slot, not the hot daytime peak', (t) => {
@@ -455,12 +462,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
-    let m; const dots = [];
-    while ((m = re.exec(slot._innerHTML)) !== null) dots.push(m[1].trim());
-    t.assert(dots.length === 1, 'one day-chip dot found (got ' + JSON.stringify(dots) + ')');
-    t.assert(dots[0] === '#10b981',
-      'cool 20:00 camp slot (18°) scores high — dot shows green (got ' + JSON.stringify(dots) + ')');
+    const re = /data-wt-score="(\d+)"/g;
+    let m; const scores = [];
+    while ((m = re.exec(slot._innerHTML)) !== null) scores.push(Number(m[1]));
+    t.assert(scores.length === 1, 'one scored day tab found (got ' + JSON.stringify(scores) + ')');
+    t.assert(scores[0] >= 80,
+      'cool 20:00 camp slot (18°) scores in the strong band (got ' + JSON.stringify(scores) + ')');
   });
 
   await tester.group('no hourly coverage: daily summary fallback keeps the heat rung', (t) => {
@@ -481,11 +488,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    const re = /day-dot\"[^>]*background:([^;\"'>]+)/g;
-    let m; const dots = [];
-    while ((m = re.exec(slot._innerHTML)) !== null) dots.push(m[1].trim());
-    t.assert(dots[0] === '#f59e0b',
-      'no hourly rows: 38° peak still heat-dings to amber range (got ' + JSON.stringify(dots) + ')');
+    const re = /data-wt-score="(\d+)"/g;
+    let m; const scores = [];
+    while ((m = re.exec(slot._innerHTML)) !== null) scores.push(Number(m[1]));
+    t.assert(scores[0] >= 55 && scores[0] < 80,
+      'no hourly rows: 38° peak still heat-dings to the amber band (got ' + JSON.stringify(scores) + ')');
   });
 
   await tester.group('no duplicate collapse toggle in the header (WAM menu owns Collapse/Expand)', (t) => {
@@ -509,6 +516,29 @@ async function runTests() {
       'header title still renders');
     t.assert(slot._innerHTML.indexOf('widget-action-btn') === -1,
       'no widget-action-btn chrome remains in the pitch card');
+  });
+
+  await tester.group('camp checklist dialog lives in the widget-dialog z-band', (t) => {
+    // User report: the Camp Checklist button "shows nothing". The dialog is
+    // mounted on <body> and shipped at z-index 9999 — BELOW the full-screen
+    // loader (10000) and the whole shared-modal stack (100040+), so anything
+    // of those painted over it and swallowed its clicks. It rides the named
+    // --z-camp-modal band now (declared in the z-ladder in
+    // src/styles/styles/_overrides.css), and PitchGuidePanel.css — the
+    // panel-side copy of the same rule — must state the same value.
+    const widgetRule = /'\.cc-modal-backdrop\{([^']*)'/.exec(mjsSrc);
+    t.assert(!!widgetRule && /z-index:var\(--z-camp-modal,100039\)/.test(widgetRule[1]),
+      'the widget ships the named band (got "' + (widgetRule ? widgetRule[1] : 'no rule') + '")');
+    t.assert(!!widgetRule && !/z-index:9999/.test(widgetRule[1]),
+      'and no raw 9999 that sat under the loader');
+    const overridesSrc = fs.readFileSync(
+      require('path').join(__dirname, '..', '..', 'styles', 'styles', '_overrides.css'), 'utf8');
+    t.assert(/--z-camp-modal:\s*100039;/.test(overridesSrc),
+      'the band is declared once in the z-ladder (_overrides.css)');
+    const panelSrc = fs.readFileSync(
+      require('path').join(__dirname, '..', '..', 'panels', 'PitchGuidePanel.css'), 'utf8');
+    t.assert(/\.cc-modal-backdrop\{position:fixed;inset:0;[^}]*z-index:var\(--z-camp-modal,100039\)/.test(panelSrc),
+      'the panel-side copy of the rule states the same band');
   });
 
   await tester.group('unmount clears the slot', (t) => {

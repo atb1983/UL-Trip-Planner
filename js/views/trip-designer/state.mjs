@@ -717,7 +717,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            shared with WeatherTimeline) — the td-env-day-strip class only adds
            the horizontal-scroll behavior. -->
       <div class="td-env-day-strip wt-mn-tabs" id="td-env-day-strip" hidden>
-        <button type="button" class="td-env-day-chip wt-mn-tab" data-date="" aria-label="Select day"><span class="td-env-day-name">—</span><span class="td-env-day-month">—</span><span class="td-env-day-num">—</span></button>
+        <button type="button" class="td-env-day-chip wt-mn-tab" data-date="" aria-label="Select day"><span class="td-env-day-idx">—</span><span class="td-env-day-name">—</span></button>
       </div>
     </div>
       </div>

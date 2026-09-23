@@ -464,18 +464,19 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
     chip.className = 'td-env-day-chip wt-mn-tab' + (scopeIdx === i ? ' active' : '');
     chip.setAttribute('data-date', dateStr);
     chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + TD_ENV_MONTH_NAMES[d.getMonth()] + ' ' + d.getDate());
+    // ONE line, day index + weekday (user request: "for the days just show
+    // D1 WED or D2 THU etc in 1 line" — the month-name + date chips were wide
+    // enough that the row needed more height than the selector earns). The
+    // exact date the chip selects is still stated in its accessible name (and
+    // in the conditions below it), so nothing rides on the short label alone.
+    var idxSpan = document.createElement('span');
+    idxSpan.className = 'td-env-day-idx';
+    idxSpan.textContent = 'D' + (i + 1);
     var nameSpan = document.createElement('span');
     nameSpan.className = 'td-env-day-name';
     nameSpan.textContent = TD_ENV_DAY_NAMES[d.getDay()];
-    var monthSpan = document.createElement('span');
-    monthSpan.className = 'td-env-day-month';
-    monthSpan.textContent = TD_ENV_MONTH_NAMES[d.getMonth()];
-    var numSpan = document.createElement('span');
-    numSpan.className = 'td-env-day-num';
-    numSpan.textContent = d.getDate();
+    chip.appendChild(idxSpan);
     chip.appendChild(nameSpan);
-    chip.appendChild(monthSpan);
-    chip.appendChild(numSpan);
     (function (chipEl, dayStr) {
       chipEl.addEventListener('click', function () {
         // Preview-only: switch the conditions to that day without touching
@@ -731,7 +732,14 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   // loaded. 'active' alone NEVER locks — only 'complete' or
   // active+trail-launched do, so a launched mission whose timer is still
   // counting keeps the affordance until the user actually departs.
-  var _envTripLocked = function () {
+  // TRIP PHASE — the ONE gate behind this row's label, values and lock.
+  // Three phases:
+  //   'planned'  — not launched: the row is a PLAN and both pills apply it.
+  //   'live'     — launched, not finished: the plan's start has already
+  //                happened, so the row states IN-TRIP advice instead and is
+  //                read-only.
+  //   'complete' — finished: there is no plan left to advise.
+  var _envTripPhase = function () {
     var trailLaunched = false;
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -741,22 +749,32 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     try {
       if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
         var st = window.atDeriveTripState();
-        if (st === 'complete') return true;
-        if (st === 'active') return trailLaunched;
-        return false; // pre-deploy / unknown — never lock before departure
+        if (st === 'complete') return 'complete';
+        if (st === 'active') return trailLaunched ? 'live' : 'planned';
+        return 'planned'; // pre-deploy / unknown — never lock before departure
       }
     } catch (_) { /* fall through to the raw flags */ }
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var completedRaw = window.localStorage.getItem('mission_completed_at')
           || window.localStorage.getItem('is_mission_completed');
-        if (completedRaw) return true;
-        if (window.localStorage.getItem('mission_deployed_at')) return trailLaunched;
+        if (completedRaw) return 'complete';
+        if (window.localStorage.getItem('mission_deployed_at')) return trailLaunched ? 'live' : 'planned';
       }
     } catch (_) { /* blocked storage */ }
-    return false;
+    return 'planned';
   };
+  var tripPhase = _envTripPhase();
+  // The tap-time guard must RE-DERIVE the phase on every call: a listener wired
+  // by an earlier render (when the trip was still being planned) closes over
+  // that render's scope, so capturing this snapshot here would let it apply a
+  // plan edit after the trail was launched.
+  var _envTripLocked = function () { return _envTripPhase() !== 'planned'; };
   var tripLocked = _envTripLocked();
+  // A FINISHED trip has no plan left to advise, so the row stands down
+  // entirely: a locked pair that still reads "Recommended start 07:10" after
+  // the trip is over states advice nobody can act on.
+  if (tripPhase === 'complete') { actions.hidden = true; return; }
   var fmt = function (mins) {
     var h = Math.floor(mins / 60);
     var m = mins % 60;
@@ -832,6 +850,63 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
       if (overnightEnd && !isNaN(overnightEnd.getTime())) arriveIso = tdFormatDateToISO(overnightEnd);
     }
   } catch (_) { /* fall through to sun best times */ }
+  // ── LIVE (launched, not finished): the row states IN-TRIP advice ──────────
+  // Once the user is out, "Recommended start 07:10" is advice about a moment
+  // that has already passed. The row keeps its two slots but they describe
+  // what is still ahead (user request: "recommended start" is advice about a
+  // moment that has already passed):
+  //   • a night still to sleep  → tonight's CAMP (today's sunset) and
+  //     tomorrow's WAKE-UP (the next day's sunrise — the same canonical
+  //     overnight end `tdOvernightEndDate` already returns);
+  //   • the last day (or a day trip) → only the RETURN is left to advise
+  //     (today's sunset); there is no wake-up to recommend for a day the user
+  //     is already walking, so the depart pill stands down rather than naming
+  //     a sunrise that has passed.
+  // Values come from the card's OWN sun seam (tdComputeSunTimes →
+  // TripTimeAdvisor.sunTimesFor) and are 24h like every other pill value —
+  // TripTimeAdvisor.recommendedCamp returns a 12h string and would have the
+  // apply parser read '06:00' out of '06:00 PM'.
+  var departLabelKey = 'designer.env.recDepartLabel', departLabelFallback = 'Recommended start';
+  var departAriaKey = 'designer.env.departAria', departAriaFallback = 'Apply recommended start time — {day}';
+  var arriveLabelKey = 'designer.env.recArriveLabel', arriveLabelFallback = 'Recommended return';
+  var departRowHidden = false;
+  if (tripPhase === 'live') {
+    var liveNow = new Date();
+    var totalDays = (state && state.durationSource === 'overnight')
+      ? 2
+      : Math.max(1, Math.round((state && typeof state.durationDays === 'number') ? state.durationDays : 1));
+    var dayIdx = 1;
+    var startD = new Date(state.startDate);
+    if (!isNaN(startD.getTime())) {
+      var d0 = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate());
+      var n0 = new Date(liveNow.getFullYear(), liveNow.getMonth(), liveNow.getDate());
+      dayIdx = Math.floor((n0.getTime() - d0.getTime()) / 86400000) + 1;
+      if (!isFinite(dayIdx)) dayIdx = 1;
+      dayIdx = Math.max(1, Math.min(totalDays, dayIdx));
+    }
+    var liveLastDay = dayIdx >= totalDays;
+    var liveSun = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(liveNow) : null;
+    var liveSunset = (liveSun && typeof liveSun.sunset === 'number' && isFinite(liveSun.sunset))
+      ? liveSun.sunset : null;
+    if (liveSunset != null) {
+      arriveIso = tdFormatDateToISO(new Date(liveNow.getFullYear(), liveNow.getMonth(), liveNow.getDate(),
+        Math.floor(liveSunset / 60), liveSunset % 60, 0, 0));
+    }
+    if (liveLastDay) {
+      departRowHidden = true;
+      departIso = null;
+    } else {
+      departLabelKey = 'designer.env.recWakeLabel';
+      departLabelFallback = 'Recommended wake-up';
+      arriveLabelKey = 'designer.env.recCampLabel';
+      arriveLabelFallback = 'Recommended camp';
+      var wakeDate = null;
+      if (typeof tdOvernightEndDate === 'function') wakeDate = tdOvernightEndDate(liveNow);
+      departIso = (wakeDate && !isNaN(wakeDate.getTime())) ? tdFormatDateToISO(wakeDate) : null;
+    }
+    departAriaKey = '';
+    departAriaFallback = '';
+  }
   var best = tdEnvComputeBestTimes(sun, state);
   if (!best) { actions.hidden = true; return; }
   var departLabel = best.depart, arriveLabel = best.arrive;
@@ -1007,10 +1082,33 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     }
     el._applyIso = null;
   };
+  // The pill's LABEL is part of the advice, so the live phase rewrites it
+  // (camp / wake-up / return). The keyed attribute is rewritten WITH the text —
+  // a locale pass then re-resolves the phase's OWN key instead of handing the
+  // planned copy back to a trip that is already walking.
+  var setPillLabel = function (el, key, fallback) {
+    if (!el || !key) return;
+    var lbl = el.querySelector('.td-env-pill-label');
+    if (!lbl) return;
+    var txt = (typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText(key, fallback) : fallback;
+    if (lbl.textContent !== txt) lbl.textContent = txt;
+    if (lbl.setAttribute) lbl.setAttribute('data-i18n', key);
+  };
   if (departEl) {
     var departVal = departEl.querySelector('[data-bind="env-best-depart"]');
     if (departVal) departVal.textContent = departLabel;
-    if (departDay) departEl.setAttribute('aria-label', tdI18nFmt('designer.env.departAria', 'Apply recommended start time — {day}', { day: departDay }));
+    setPillLabel(departEl, departLabelKey, departLabelFallback);
+    // A day the user is already walking has no wake-up left to recommend.
+    departEl.hidden = departRowHidden;
+    if (tripPhase === 'live') {
+      // Read-only advice: the accessible name states the advice, never an
+      // "apply" the pill cannot perform.
+      var departLblNode = departEl.querySelector('.td-env-pill-label');
+      departEl.setAttribute('aria-label',
+        ((departLblNode && departLblNode.textContent) ? departLblNode.textContent + ' ' : '') + departLabel);
+    } else if (departDay) {
+      departEl.setAttribute('aria-label', tdI18nFmt('designer.env.departAria', 'Apply recommended start time — {day}', { day: departDay }));
+    }
     if (tripLocked) {
       lockEnvPill(departEl);
     } else {
@@ -1022,7 +1120,14 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   if (arriveEl) {
     var arriveVal = arriveEl.querySelector('[data-bind="env-best-arrive"]');
     if (arriveVal) arriveVal.textContent = arriveLabel;
-    if (arriveDay) arriveEl.setAttribute('aria-label', tdI18nFmt('designer.env.arriveAria', 'Apply recommended return time — {day}', { day: arriveDay }));
+    setPillLabel(arriveEl, arriveLabelKey, arriveLabelFallback);
+    if (tripPhase === 'live') {
+      var arriveLblNode = arriveEl.querySelector('.td-env-pill-label');
+      arriveEl.setAttribute('aria-label',
+        ((arriveLblNode && arriveLblNode.textContent) ? arriveLblNode.textContent + ' ' : '') + arriveLabel);
+    } else if (arriveDay) {
+      arriveEl.setAttribute('aria-label', tdI18nFmt('designer.env.arriveAria', 'Apply recommended return time — {day}', { day: arriveDay }));
+    }
     if (tripLocked) {
       lockEnvPill(arriveEl);
     } else {
