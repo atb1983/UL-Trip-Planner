@@ -185,11 +185,12 @@ function makeFakeEl(tag) {
       this._atCard = null;
       const html = this._innerHTML;
       ['[data-gp-em-main]', '[data-gp-em-weight]', '[data-gp-em-category]',
-        '[data-gp-em-close]', '[data-gp-em-update]'].forEach((sel) => {
+        '[data-gp-em-close]', '[data-gw-summary]', '[data-gw-pack-all]',
+        '[data-gw-unpack-all]', '[data-gw-confirm]'].forEach((sel) => {
         if (html.indexOf(sel.slice(1, -1)) !== -1) this._els[sel] = makeFakeEl('div');
       });
-      // Modal foot (class-only selector) — ONE "💾 Update Pack" action in every
-      // segment, rendered by _renderEditModalFoot.
+      // Modal foot (class-only selector) — the horizontal pack progress card,
+      // rendered by _renderEditModalFoot.
       if (html.indexOf('gp-em-foot') !== -1 && !this._els['.gp-em-foot']) {
         this._els['.gp-em-foot'] = makeFakeEl('footer');
       }
@@ -1095,15 +1096,16 @@ async function runTests() {
     t.assert(tripUICalls.length === 1,
       'invalidation re-syncs the AT chrome via globalUpdateTripUI');
 
-    // Update Pack → modal closes and the slot re-mounts: with the pack
+    // Close (✕) → modal closes and the slot re-mounts: with the pack
     // changed, the slot now resolves to the interactive checklist and the
-    // confirm bar is back.
+    // confirm bar is back. (Update Pack was retired — the foot is the
+    // horizontal progress card.)
     ov.fire('click', {
-      target: { closest: function (sel) { return sel === '[data-gp-em-update]' ? {} : null; } },
+      target: { closest: function (sel) { return sel === '[data-gp-em-close]' ? {} : null; } },
       stopPropagation: function () {},
     });
     t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
-      'Update Pack closes the modal');
+      '✕ close closes the modal');
     t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') !== -1 && slot._innerHTML.indexOf('gp-summary-card') === -1,
       'confirm bar returns after the change (slot re-mounts interactive)');
   });
@@ -1361,18 +1363,23 @@ async function runTests() {
       'a legacy LIVE trip (no phase key, deploy stamp only) keeps Dead Weight as its default');
   });
 
-  await tester.group('Edit Pack modal: Update Pack / close / Escape all re-mount the slot', (t) => {
-    // Static CSS + label contract (user request): the Update Pack CTA is the
-    // canonical GREEN confirm (emerald gradient, white text — same as
-    // .gp-confirm-btn) and carries the 💾 diskette icon, not the old cyan
-    // variant with a ✓.
-    t.assert(/\.gp-em-update\{[^}]*background:linear-gradient\(135deg,#10b981,#059669\)/.test(mjsSrc)
-      && /color:#fff/.test(mjsSrc.match(/\.gp-em-update\{[^}]*\}/)[0]),
-      'Update Pack uses the canonical emerald gradient + white text (green confirm)');
-    t.assert(/data-gp-em-update>\<span class="gp-em-update-ico"[^>]*>\💾/.test(mjsSrc),
-      'Update Pack ships the 💾 diskette icon before its label');
+  await tester.group('Edit Pack modal: close / Escape re-mount the slot (no Update Pack CTA)', (t) => {
+    // Static contract (user request): the Update Pack button is gone; the
+    // foot hosts the HORIZONTAL gw-progress-card (left column stacks
+    // top/track/actions, gw-confirm-wrap sits far right).
+    t.assert(mjsSrc.indexOf('gp-em-update') === -1
+      && mjsSrc.indexOf('data-gp-em-update') === -1,
+      'no Update Pack button/CSS remains');
+    t.assert(/\.gp-em-foot \.gw-progress-card\{[^}]*flex-direction:row/.test(mjsSrc),
+      'foot progress card is horizontal (flex-direction:row)');
+    t.assert(/\.gp-em-foot \.gw-pp-col\{[^}]*flex-direction:column/.test(mjsSrc),
+      'left cell stacks gw-pp-top / track / actions as a column');
+    t.assert(/\.gp-em-foot \.gw-confirm-wrap\{[^}]*flex:0 0 auto/.test(mjsSrc),
+      'Confirm CTA sits far right (flex:0 0 auto on gw-confirm-wrap)');
+    t.assert(/\.gp-main-left \{ display:none; \}/.test(mjsSrc),
+      'the Gear Pack title block (gp-main-left) is hidden');
 
-    // All three exit paths re-mount the source slot so it reflects the
+    // All exit paths re-mount the source slot so it reflects the
     // (live-persisted) pack state; Escape is captured at document level.
     const sb = buildSandbox({
       storage: {
@@ -7620,18 +7627,11 @@ async function runTests() {
       'the owning surface\'s unmount detaches its dialog');
   });
 
-  await tester.group('Edit Pack modal foot: ONE Update Pack action — no second confirm gate', (t) => {
-    // User request: the EDIT-mode foot used to swap in the Gear Weight card's
-    // gw-progress-card (Pack All / Unpack All / Summary / Confirm CTA), sourced
-    // through the window._gwBuildProgressCardHtml bridge. That was a SECOND
-    // copy of the confirm gate — the pack widget's own body carries the
-    // canonical one (gp-confirm-btn → globalFinishPacking) right behind the
-    // modal — and the only surface whose numbers had to be re-derived from the
-    // canonical list: with the plan cache nulled on the Active Trip
-    // (window.lastApiResult = null when a fresh draft supersedes a completed
-    // trip) it read "Confirm gear packed (0/0)" and Pack All wrote an EMPTY
-    // checklist, silently wiping the pack. Both the card and the bridge are
-    // gone, so neither bug can be reached from the modal.
+  await tester.group('Edit Pack modal foot: horizontal progress card — no Update Pack, no second confirm gate in the body', (t) => {
+    // User request: the foot carries the HORIZONTAL gw-progress-card (left
+    // cell: gw-pp-top / gw-pp-track / gw-pp-actions stacked; far right:
+    // gw-confirm-wrap). Update Pack is gone. Pack All uses the checklist
+    // universe (gearPackChecklistProgress seams), never a stale plan cache.
     const closet = [
       { name: 'Tent', category: 'Shelter', weight: 900 },
       { name: 'Quilt', category: 'Sleep', weight: 500 },
@@ -7654,7 +7654,7 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
     // The Active Trip route into the modal (rail tab / stepper chip /
-    // ✏️ Edit Pack button all land here): read-only summary props, and the
+    // Edit Pack button all land here): read-only summary props, and the
     // modal forces its own editable canvas.
     sb.sandbox.window.gearPackOpenEditModal(slot, {
       mode: 'summary', readOnly: true, activeTripSummary: true, showConfirm: false, compact: true,
@@ -7664,34 +7664,42 @@ async function runTests() {
     t.assert(!!ov, 'Edit Pack modal opens from the Active-Trip-style slot');
     const foot = ov.querySelector('.gp-em-foot');
     t.assert(!!foot, 'the modal renders a foot');
-    t.assert(foot.innerHTML.indexOf('data-gp-em-update') !== -1,
-      'the foot is the ONE Update Pack action');
-    t.assert(foot.innerHTML.indexOf('gw-progress-card') === -1
-      && foot.innerHTML.indexOf('data-gw-confirm') === -1
-      && foot.innerHTML.indexOf('data-gw-pack-all') === -1,
-      '...with no progress card, no second confirm gate and no Pack All (got ' + foot.innerHTML + ')');
+    t.assert(foot.innerHTML.indexOf('gw-progress-card') !== -1,
+      'the foot hosts the pack progress card');
+    t.assert(foot.innerHTML.indexOf('data-gw-pack-all') !== -1
+      && foot.innerHTML.indexOf('data-gw-unpack-all') !== -1
+      && foot.innerHTML.indexOf('data-gw-summary') !== -1
+      && foot.innerHTML.indexOf('data-gw-confirm') !== -1,
+      '...with Summary / Pack All / Unpack All / Confirm controls');
+    t.assert(foot.innerHTML.indexOf('data-gp-em-update') === -1
+      && foot.innerHTML.indexOf('gp-em-update') === -1,
+      '...and no Update Pack button');
+    t.assert(foot.innerHTML.indexOf('gw-pp-col') !== -1
+      && foot.innerHTML.indexOf('gw-confirm-wrap') !== -1,
+      'left cell (gw-pp-col) and far-right gw-confirm-wrap are both present');
+    const colIdx = foot.innerHTML.indexOf('gw-pp-col');
+    const confirmIdx = foot.innerHTML.indexOf('gw-confirm-wrap');
+    t.assert(colIdx !== -1 && confirmIdx !== -1 && colIdx < confirmIdx,
+      'left cell precedes the confirm wrap in the foot markup');
 
-    // Switching segments must not swap it back.
+    // Switching segments must not swap in an Update Pack button.
     const segBtns = ov.querySelector('[data-gp-em-mode]');
     t.assert(Array.isArray(segBtns) && segBtns.length === 3, 'the modal exposes its three segments');
     const editSeg = segBtns[0];
     editSeg.fire('click', { stopPropagation: function () {} });
-    t.assert(foot.innerHTML.indexOf('data-gp-em-update') !== -1
-      && foot.innerHTML.indexOf('gw-progress-card') === -1,
-      'the foot stays the one Update Pack action after a segment switch');
+    t.assert(foot.innerHTML.indexOf('gw-progress-card') !== -1
+      && foot.innerHTML.indexOf('data-gp-em-update') === -1,
+      'the foot stays the horizontal progress card after a segment switch');
 
-    // The pack's confirm gate lives in the widget BODY (gp-confirm-btn), so
-    // removing the modal's copy leaves the action reachable.
+    // The pack's confirm gate also lives in the widget BODY (gp-confirm-btn).
     t.assert(slot._innerHTML.indexOf('data-gp-confirm') !== -1,
-      'the pack widget body still carries the canonical confirm gate');
+      'the pack widget body still carries its confirm gate');
 
-    // ONE owner, and no orphaned bridge: the shared progress-card builder is
-    // gone from both widgets (its only consumer was this foot).
+    // No orphaned bridge: the foot builds its HTML locally from GearPackCore.
     t.assert(mjsSrc.indexOf('window._gwBuildProgressCardHtml') === -1,
-      'the modal no longer sources a progress card from GearWeightWidget');
-    t.assert(mjsSrc.indexOf('_computeFootProgressCardArgs') === -1
-      && mjsSrc.indexOf('_wireEditModalFootButtons') === -1,
-      '...and the foot\u2019s Pack All / Unpack All / Summary / Confirm wiring is gone with it');
+      'the modal does not source a progress card from GearWeightWidget');
+    t.assert(mjsSrc.indexOf('_buildEditModalFootHtml') !== -1,
+      'the foot builds its progress-card HTML through the local helper');
   });
 
   await tester.group('Gear Pack v2 status card (proposal/gear-pack-v2.html) — AT gear slot only (phase-independent)', (t) => {
