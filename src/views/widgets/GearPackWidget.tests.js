@@ -3441,8 +3441,10 @@ async function runTests() {
     // 3. Overnight categories render
     t.assert(slot._innerHTML.indexOf('Sleep') !== -1, 'renders Sleep group on overnight trips');
 
-    // 4. Recommended strategy (strategy menu — Gear Optimizer parity) packs
-    // items and sets worn state. No trip temps → every owned item fits.
+    // 4. Recommended is a LIST, never a pack action (user rule: "recommended
+    //    mode must not pack items automatically"): the click persists the
+    //    mode and writes NOTHING — no checklist row, no worn state. Packing
+    //    happens on the rows themselves.
     const card = slot._card;
     const balanceBtn = {
       closest: function (sel) {
@@ -3451,11 +3453,15 @@ async function runTests() {
           : null;
       },
     };
+    const beforeRecPack = sb.storage['td_gear_checklist'] || null;
+    const beforeRecWorn = sb.storage['td_gear_worn_state'] || null;
     card.fire('click', { target: balanceBtn });
-    const packedState = JSON.parse(sb.storage['td_gear_checklist']);
-    t.assert(packedState['Sun Hoody'] === true, 'recommended strategy packs Sun Hoody');
-    const wornState = JSON.parse(sb.storage['td_gear_worn_state']);
-    t.assert(wornState['Sun Hoody'] === true, 'recommended strategy marks Sun Hoody as worn');
+    t.assert((sb.storage['td_gear_checklist'] || null) === beforeRecPack,
+      'recommended strategy packs nothing (checklist untouched)');
+    t.assert((sb.storage['td_gear_worn_state'] || null) === beforeRecWorn,
+      'recommended strategy marks nothing worn');
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'recommended',
+      'the click still persists the mode');
 
     // 5. Clear all button resets checklist
     const clearBtn = { closest: function (sel) { return sel === '[data-gp-clear-all]' ? { getAttribute() { return '1'; } } : null; } };
@@ -3992,15 +3998,26 @@ async function runTests() {
       },
     };
     cardR.fire('click', { target: recTarget });
-    const recPack = JSON.parse(sbR.storage['td_gear_checklist']);
-    t.assert(recPack['Puffy Jacket'] === true && recPack['Down Vest'] === true && recPack['Rain Shell'] === true,
-      'recommended packs ALL fitting owned gear (no temps → everything fits)');
-    const recGhost = JSON.parse(sbR.storage['td_gear_packed_missing'] || '{}');
-    t.assert(recGhost['Thermal Gloves / Wind Mitts'] !== undefined && recGhost['Warm Beanie'] !== undefined,
-      'recommended adds suggestion ghosts for required layers with no owned pick');
-    const recWorn = JSON.parse(sbR.storage['td_gear_worn_state']);
-    t.assert(recWorn['Hiking Pants'] === true && recWorn['Trail Shoes'] === true && recWorn['Merino Socks'] === true,
-      'recommended marks on-body layers worn');
+    // User rule: "recommended mode must not pack items automatically" — the
+    // click is a LIST action: no checklist row, no ghost, no worn state. The
+    // rows' own checkboxes (and a missing row's Pack CTA) are the only
+    // writers, and the uncovered gloves/beanie layers still render as
+    // NOT-IN-CLOSET recommendation rows below.
+    t.assert(!sbR.storage['td_gear_checklist'],
+      'recommended packs nothing (no checklist write)');
+    t.assert(!sbR.storage['td_gear_packed_missing'],
+      'recommended adds no suggestion ghosts');
+    t.assert(!sbR.storage['td_gear_worn_state'],
+      'recommended marks nothing worn');
+    t.assert(sbR.storage['td_gear_pack_strategy'] === 'recommended',
+      'the click still persists the mode');
+    // The LIST rule: every closet row here is unrated, so it fits the trip\u2019s
+    // band and stays listed \u2014 and the recommendation row renders too.
+    t.assert(slotR._innerHTML.indexOf('data-gp-item="Puffy Jacket"') !== -1
+      && slotR._innerHTML.indexOf('data-gp-item="Rain Shell"') !== -1,
+      'recommended lists the trip\u2019s closet rows (unrated gear fits every band)');
+    t.assert(slotR._innerHTML.indexOf('data-gp-missing="Thermal Gloves / Wind Mitts"') !== -1,
+      'and the uncovered layer\u2019s recommendation still renders as a row');
 
     // ── Ultralight: ONE lightest pick per layer → Down Vest (300g) wins
     // over Puffy Jacket (450g); uncovered required layers get ghosts.
@@ -4130,9 +4147,9 @@ async function runTests() {
       && saveToast.body.indexOf('2.67 kg') !== -1,
       'delta toast reports the weight saved: "You save 450 g — pack now weighs 2.67 kg." (got ' + JSON.stringify(saveToast) + ')');
 
-    // ── ADD direction: ultralight → recommended rebuilds the full fitting
-    // pack (all 7 owned, 2130 g) + the same 990 g kit set on top of a 300 g
-    // seed → +2.82 kg, pack now weighs 3.12 kg.
+    // ── ADD direction: ultralight → recommended is a LIST action too — the
+    // pack the user's own ticks left behind stays exactly as it is (only
+    // Ultralight rebuilds), and the toast states what the mode did.
     const sbAdd = buildSandbox({
       gear: saveGear,
       storage: { 'td_gear_checklist': JSON.stringify({ 'Down Vest': true }) },
@@ -4151,14 +4168,83 @@ async function runTests() {
       },
     };
     cardAdd.fire('click', { target: recTarget2 });
-    const recPack2 = JSON.parse(sbAdd.storage['td_gear_checklist']);
-    t.assert(recPack2['Sun Hoody'] === true && recPack2['Puffy Jacket'] === true && recPack2['Rain Shell'] === true
-      && recPack2['Wool Socks'] === true && recPack2['Hiking Pants'] === true && recPack2['Trail Shoes'] === true,
-      'recommended replaces the pack with ALL fitting owned gear');
+    const recPack2 = JSON.parse(sbAdd.storage['td_gear_checklist'] || '{}');
+    t.assert(recPack2['Down Vest'] === true && !recPack2['Sun Hoody'] && !recPack2['Puffy Jacket']
+      && !recPack2['Rain Shell'] && !recPack2['Wool Socks'] && !recPack2['Hiking Pants'] && !recPack2['Trail Shoes'],
+      'recommended leaves the pack exactly as the user left it (no rebuild, no auto-pack)');
     const addToast = addToasts.find((t) => t.title === '\u2728 Recommended');
-    t.assert(!!addToast && addToast.body.indexOf('You add') !== -1 && addToast.body.indexOf('2.82 kg') !== -1
-      && addToast.body.indexOf('3.12 kg') !== -1,
-      'delta toast reports the weight added: "You add 2.82 kg — pack now weighs 3.12 kg." (got ' + JSON.stringify(addToast) + ')');
+    t.assert(!!addToast && addToast.body.indexOf('Recommended gear listed') !== -1,
+      'the toast says the mode LISTED gear rather than packing it (got ' + JSON.stringify(addToast) + ')');
+  });
+
+  await tester.group('Recommended/Ultralight LIST only the user\u2019s rows + the recommended ones (user request)', (t) => {
+    // User request: "recommended mode must list ONLY the user's manual (trip)
+    // items + the recommended ones (today it lists every Gear Closet item and
+    // badges the recommended ones); ultralight must do the same".
+    const GEAR = [
+      { name: 'Sun Hoody', category: 'Clothing', weight: 180 }, // unrated → fits every band
+      { name: 'Merino Beanie', category: 'Clothing', weight: 60, bestForTemp: 'range_lt0' },
+      { name: 'Balaclava', category: 'Clothing', weight: 70, bestForTemp: 'range_lt0;range0_2' },
+    ];
+    const warmDraft = JSON.stringify({ origin: 'Sierra', tempHigh: 30, tempLow: 18, durationDays: 2, nights: 1 });
+
+    // 1. Recommended (the default mode) at mount: the cold-rated rows are
+    //    not this trip's recommendation, so they are not listed at all.
+    const sbR = buildSandbox({ gear: GEAR, storage: { 'td_shell_designer_draft': warmDraft } });
+    vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
+    const slotR = buildMockSlot();
+    sbR.sandbox.window.mountGearPackWidget(slotR);
+    t.assert(!sbR.storage['td_gear_pack_strategy'],
+      'precondition: no stored strategy → the mount reads as Recommended (the default)');
+    t.assert(slotR._innerHTML.indexOf('data-gp-item="Sun Hoody"') !== -1,
+      'recommended lists the row that fits this trip');
+    t.assert(slotR._innerHTML.indexOf('data-gp-item="Merino Beanie"') === -1
+      && slotR._innerHTML.indexOf('data-gp-item="Balaclava"') === -1,
+      'and withholds the rows this trip does not recommend (no more whole-closet listing)');
+
+    // 2. The user's OWN row survives the rule even when the trip would not
+    //    pick it — presence is what manual mode narrows with too.
+    const sbOwn = buildSandbox({
+      gear: GEAR,
+      storage: {
+        'td_shell_designer_draft': warmDraft,
+        'td_gear_checklist': JSON.stringify({ 'Merino Beanie': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOwn.sandbox);
+    const slotOwn = buildMockSlot();
+    sbOwn.sandbox.window.mountGearPackWidget(slotOwn);
+    t.assert(slotOwn._innerHTML.indexOf('data-gp-item="Merino Beanie"') !== -1,
+      'a checklist row is always listed (it is the user\u2019s own gear, unpacked or not)');
+    t.assert(slotOwn._innerHTML.indexOf('data-gp-item="Sun Hoody"') !== -1
+      && slotOwn._innerHTML.indexOf('data-gp-item="Balaclava"') === -1,
+      'while a row that is neither the user\u2019s nor recommended stays withheld');
+
+    // 3. Ultralight reads the SAME rule (persisted mode at mount — no click,
+    //    so the assertion is about the LIST and not about what it packs).
+    const sbU = buildSandbox({
+      gear: GEAR,
+      storage: { 'td_shell_designer_draft': warmDraft, 'td_gear_pack_strategy': 'ultralight' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
+    const slotU = buildMockSlot();
+    sbU.sandbox.window.mountGearPackWidget(slotU);
+    t.assert(slotU._innerHTML.indexOf('data-gp-item="Sun Hoody"') !== -1
+      && slotU._innerHTML.indexOf('data-gp-item="Merino Beanie"') === -1
+      && slotU._innerHTML.indexOf('data-gp-item="Balaclava"') === -1,
+      'ultralight lists only the user\u2019s rows + the recommended ones');
+
+    // 4. No trip temperature context (no draft, no forecast) = no
+    //    recommendation to narrow against: the closet list stays whole rather
+    //    than rendering an empty card.
+    const sbN = buildSandbox({ gear: GEAR, storage: { 'td_gear_pack_strategy': 'recommended' } });
+    vm.runInContext(stripEsm(mjsSrc), sbN.sandbox);
+    const slotN = buildMockSlot();
+    sbN.sandbox.window.mountGearPackWidget(slotN);
+    t.assert(slotN._innerHTML.indexOf('data-gp-item="Sun Hoody"') !== -1
+      && slotN._innerHTML.indexOf('data-gp-item="Merino Beanie"') !== -1
+      && slotN._innerHTML.indexOf('data-gp-item="Balaclava"') !== -1,
+      'without trip temperature context the whole closet list renders (nothing to narrow against)');
   });
 
   await tester.group('V3 parity: swap opens drawer and replaces the item', (t) => {
@@ -4848,9 +4934,15 @@ async function runTests() {
       'unrated item shows the Any-temp label in the chip');
 
     // Rated item — the chip shows its actual bands (multi-band joined).
+    // The item is rated cold for a 15°C trip, so the LIST rule (manual rows +
+    // recommended rows) would not surface it on its own — it is seeded as a
+    // checklist row, which is exactly how a user's own gear stays listed.
     const sb3 = buildSandbox({
       gear: [{ name: 'Merino Baselayer', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', weight: 180, bestForTemp: 'range_lt0;range0_2' }],
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 15, tempLow: 10 }) },
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 15, tempLow: 10 }),
+        'td_gear_checklist': JSON.stringify({ 'Merino Baselayer': false }),
+      },
     });
     vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
     const slot3 = buildMockSlot();
@@ -5088,6 +5180,10 @@ async function runTests() {
       gear: [
         // Legacy category WITHOUT any weather badge must still render.
         { name: 'Trail Runners', category: 'Footwear', weight: 420 },
+        { name: 'Hip Belt Pouch', category: 'Carry', weight: 120 },
+        // A CARRY-name item: it renders, but under the Backpack main category
+        // now (the pack leads — see the backpack group below), so it is not a
+        // legacy-group example any more.
         { name: 'Daypack', category: 'Packs', weight: 850 },
         // Emoji-suffixed canonical key normalizes to the canonical header.
         { name: 'Microspikes', category: 'Clothing 🧥', weight: 220 },
@@ -5098,10 +5194,18 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
     t.assert(html.indexOf('>Footwear<') !== -1, 'Footwear group renders (no longer allowlist-dropped)');
-    t.assert(html.indexOf('>Packs<') !== -1, 'Packs group renders (no longer allowlist-dropped)');
+    t.assert(html.indexOf('>Carry<') !== -1, 'a non-pack non-canonical group renders its raw label');
     t.assert(html.indexOf('data-gp-item="Trail Runners"') !== -1 && html.indexOf('data-gp-item="Daypack"') !== -1,
       'gear in non-canonical categories renders as real rows without a weather badge');
     t.assert(html.indexOf('>Clothing<') !== -1, 'emoji-suffixed canonical key still normalizes to the canonical header');
+    // The pack LEADS (user request: "we are missing the backpack filter … the
+    // backpack filter should be shown first"): a carry name files under the
+    // Backpack group instead of the legacy 'Packs' key it was stored with, and
+    // that group sits ahead of every canonical one.
+    t.assert(html.indexOf('>Backpack<') !== -1,
+      'the Backpack group renders (a carry name files under it, not under Packs)');
+    t.assert(html.indexOf('>Backpack<') < html.indexOf('>Clothing<'),
+      'and the Backpack group is FIRST, before Clothing');
     // Non-canonical categories keep their raw label (no misleading merge).
     const sb2 = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra","precipChance":40}' },
@@ -5449,12 +5553,12 @@ async function runTests() {
       'an exact closet item is not offered as a "not in closet" ghost');
   });
 
-  await tester.group('switching OUT of manual rebuilds the pack from the CLOSET (user report)', (t) => {
+  await tester.group('switching OUT of manual LIST the closet recommendation (user report)', (t) => {
     // User report: "if I'm in manual mode with 1 unpacked element, I click on
-    // recommend mode I see those same elements now packed". Manual narrows
-    // allItems/filtered to the checklist's own rows, and the mode switch was
-    // handed those narrowed lists — so Recommended packed exactly the manual
-    // rows instead of the trip's recommended gear.
+    // recommend mode I see those same elements now packed". Two rules close
+    // it: Recommended never packs (it is a list action), and the list it
+    // shows comes from the FULL closet universe — manual's own row plus the
+    // rows this trip recommends — not from the manual rows alone.
     const sb = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Sierra","durationDays":2}',
@@ -5481,10 +5585,11 @@ async function runTests() {
       },
     });
     const packedState = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(packedState['Puffy Jacket'] === true, 'recommended packs the checklist row');
-    t.assert(packedState['Rain Shell'] === true,
-      'and the REST of the closet the strategy recommends (not just the manual rows)');
-    t.assert(packedState['Quilt'] === true,
+    t.assert(Object.keys(packedState).length === 1 && packedState['Puffy Jacket'] === false,
+      'recommended packs nothing — the manual row is left exactly as the user left it');
+    t.assert(slot._innerHTML.indexOf('data-gp-item="Rain Shell"') !== -1,
+      'and the LIST now offers the rest of the closet the strategy recommends (not just the manual rows)');
+    t.assert(slot._innerHTML.indexOf('data-gp-item="Quilt"') !== -1,
       'including the overnight category of a multi-day trip');
     t.assert((sb.storage['td_gear_pack_strategy'] || '') === 'recommended',
       'the chosen mode is persisted');
@@ -6692,6 +6797,19 @@ async function runTests() {
       'renders #countAll count badge');
     t.assert(slot._innerHTML.indexOf('data-gp-filter-cat="Clothing"') !== -1,
       'renders Clothing category tab');
+    // Backpack leads the tabs (user request: "we are missing the backpack
+    // filter … the backpack filter should be shown first") — the same local
+    // extension the Gear Optimizer's rail and the Gear Closet's chips make, so
+    // it shows whether or not the closet holds a pack (like every main
+    // category), and it sits FIRST after All Categories.
+    t.assert(slot._innerHTML.indexOf('data-gp-filter-cat="Backpack"') !== -1,
+      'renders the Backpack category tab (the missing filter)');
+    const bpTab = slot._innerHTML.indexOf('data-gp-filter-cat="Backpack"');
+    t.assert(bpTab > slot._innerHTML.indexOf('data-gp-filter-cat="all"') &&
+      bpTab < slot._innerHTML.indexOf('data-gp-filter-cat="Clothing"'),
+      'and the Backpack tab comes FIRST, right after All Categories');
+    t.assert(slot._innerHTML.indexOf('🎒 Backpack') !== -1,
+      'the tab carries the pack icon (the taxonomy has no Backpack entry)');
 
     // Category tab filtering click
     const shelterTab = {

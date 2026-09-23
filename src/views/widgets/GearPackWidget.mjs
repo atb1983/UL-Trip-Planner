@@ -809,11 +809,15 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // (shared GearKit vocabulary).
   //   · manual      — closet only, no auto-adjustments: the checklist stays
   //                   exactly as the user left it (optimizer manual).
-  //   · recommended — trip-rated closet items + suggestions (MUST/rec) as
-  //                   ghosts for required layers with no fitting pick
-  //                   (optimizer recommended: hits + reuse + suggestions).
+  //   · recommended — a LIST, never a pack action (user rule): it shows the
+  //                   trip's recommended gear beside the user's own rows and
+  //                   writes nothing — every tick stays the user's (the row
+  //                   checkbox / a missing row's Pack CTA are the only
+  //                   writers). The list itself is narrowed to that set, see
+  //                   the list rule where `filtered` is built.
   //   · ultralight  — ONE lightest pick per layer; suggestions fill required
-  //                   layers with nothing owned (optimizer ultralight).
+  //                   layers with nothing owned (optimizer ultralight). This
+  //                   mode still REBUILDS the pack, which is what it is.
   function _applyPackStrategy(slotEl, props, stratKey, allItems, filtered, missingItems, wxCtx) {
     var gk = _gk();
     var fitBand = null;
@@ -833,12 +837,26 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       return;
     }
 
-    // Auto modes REBUILD the pack from the closet (replace, not accumulate):
-    // the optimizer contract is "one lightest pick per layer" / "trip-rated
-    // gear", so switching recommended → ultralight must actually swap heavy
-    // picks out — otherwise the delta toast below would never report a
-    // saving and the modes would only ever add weight. Manual is untouched
-    // (closet only, no auto-adjustments).
+    // Recommended never packs (user rule: "recommended mode must not pack
+    // items automatically") — same shape as Manual: feedback + re-render, no
+    // checklist / ghost / worn write. Packing happens on the rows themselves.
+    if (stratKey === 'recommended') {
+      if (window.globalShowToast) {
+        window.globalShowToast('\u2728 Recommended',
+          _tGp('widget.gearPack.strategyRecListed',
+            'Recommended gear listed \u2014 tick the rows you want to pack.'));
+      }
+      _capturePackSnapshot();
+      mountGearPackWidget(slotEl, props);
+      _refreshSideWidgets();
+      return;
+    }
+
+    // Ultralight REBUILDS the pack from the closet (replace, not accumulate):
+    // the optimizer contract is "one lightest pick per layer", so switching
+    // into it must actually swap heavy picks out — otherwise the delta toast
+    // below would never report a saving and the mode would only ever add
+    // weight. Manual and Recommended are untouched (no writes at all).
     var state = {};
     var worn = _getWornState();
     var ghostMap = {};
@@ -2633,6 +2651,36 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       filtered.push(item);
     }
 
+    // ── The auto modes' LIST rule (user request: "recommended mode must list
+    // ONLY the user's manual (trip) items + the recommended ones (today it
+    // lists every Gear Closet item and badges the recommended ones);
+    // ultralight must do the same") ─────────────────────────────────────────
+    // Rows are kept when they are the USER's (checklist PRESENCE — the very
+    // test manual mode narrows with, so a ticked and an unticked own row both
+    // survive) or when the recommendation engine badges them MUST/RECOMMENDED
+    // for this trip (_badge — the same band × activity matcher that chose the
+    // gear Recommended used to pack). Missing/NOT-IN-CLOSET rows are built
+    // from `missingItems`, not from this list, so the recommendations
+    // themselves always render.
+    //
+    // No trip temperature context (or no shared matcher) = no recommendation
+    // to narrow against: the closet list stays whole rather than rendering an
+    // empty card — a mode switch may never decide what a user owns.
+    if (currentStrategy !== 'manual') {
+      var _recCtx = !!(wxCtx && wxCtx.tripTempKnown && _gk()
+        && typeof _gk().matchForBandActivity === 'function');
+      if (_recCtx) {
+        var _listPresent = _checklistPresentSet(packed);
+        var _listRows = [];
+        for (var lri = 0; lri < filtered.length; lri++) {
+          var lIt = filtered[lri];
+          if (!lIt) continue;
+          if (lIt._badge || _packedKeyHas(_listPresent, lIt._name)) _listRows.push(lIt);
+        }
+        filtered = _listRows;
+      }
+    }
+
     // Categorize — normalize ONLY canonical categories so emoji-suffixed item
     // keys ('Clothing 🧥') and bare missing-item keys ('Clothing') land in the
     // SAME group (one header, canonical label).
@@ -2655,7 +2703,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // rules to hide any of them for now"). Legacy category keys that carry
     // items (Footwear, Accessory, Carry, …) still render their own groups
     // because they land in `categorized` from the items themselves.
-    var MAIN_CATS = ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+    // 'Backpack' leads (user request: "we are missing the backpack filter … the
+    // backpack filter should be shown first") — the same local extension the
+    // Gear Optimizer's rail and the Gear Closet's chips make, because the pack
+    // is the one carry every trip has and _catOfItem routes it here before any
+    // canonical category. The order matches _catOrder()'s ranks exactly, so the
+    // tab, the group and the summary row can never disagree.
+    var MAIN_CATS = ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
     for (var mc = 0; mc < MAIN_CATS.length; mc++) {
       var mck = MAIN_CATS[mc];
       if (!_isCategoryAllowed(mck, draft)) continue;
@@ -2844,8 +2898,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // backpack (only when a capacity-bearing backpack is packed).
     body += _buildBackpackAdvisory(filtered, packed);
 
-    // Filter Tabs
-    body += _buildFilterBar(categorized, allItems, _slotFilter);
+    // Filter Tabs — counted over the ROWS (`filtered`, narrowed by the list
+    // rule above), so "All Categories" can never promise closet items the
+    // card is not showing.
+    body += _buildFilterBar(categorized, filtered, _slotFilter);
 
     // Gear items
     body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual', _slotFilter);

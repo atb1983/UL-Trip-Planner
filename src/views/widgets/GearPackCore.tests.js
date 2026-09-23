@@ -603,6 +603,47 @@ async function runTests() {
       'no temperature context falls back to the generic required reason');
   });
 
+  await tester.group('backpack is a FIRST-CLASS category that leads the pack (user request)', (t) => {
+    const a = buildCore();
+
+    t.assert(a.api._isBackpackItem({ name: 'Osprey 40L', category: 'Essentials', subcategory: 'Pack' }),
+      'the canonical Essentials>Pack item is a backpack');
+    // The canonical storage shape (GearEditDialog + the closet): category
+    // 'Essentials', subcategory token 'Essentials>Pack'.
+    t.assert(a.api._isBackpackItem({ name: 'Osprey 40L', category: 'Essentials', subcategory: 'Essentials>Pack' }),
+      "an 'Essentials>Pack' subcategory token is a backpack");
+    t.assert(a.api._isBackpackItem({ name: 'Osprey 40L', category: 'Backpack 🎒' }),
+      'a legacy standalone Backpack category is a backpack');
+    t.assert(a.api._isBackpackItem({ name: 'Trail Day Pack', category: 'Other' }),
+      'a carry NAME is a backpack even with no pack category');
+    t.assert(a.api._isBackpackItem({ name: 'Any', category: 'Other', isBackpack: true }),
+      'the explicit isBackpack flag wins');
+
+    t.assert(!a.api._isBackpackItem({ name: 'Dog Pack', category: 'Companion', subcategory: 'Dog Gear' }),
+      'a Dog Pack (Companion gear) is NOT the human backpack');
+    t.assert(!a.api._isBackpackItem({ name: 'Pack Liner', category: 'Essentials', subcategory: 'Essentials>Pack Liner' }),
+      'a Pack Liner subcategory is NOT the pack (the token must be its OWN sub)');
+    t.assert(!a.api._isBackpackItem({ name: 'Pack Liner', category: 'Essentials', subcategory: 'Pack Liner' }),
+      'nor is a pack-liner subcategory');
+    t.assert(!a.api._isBackpackItem({ name: 'Light Gloves', category: 'Clothing', subcategory: 'Clothing>Gloves' }),
+      'ordinary gear is untouched by the rule');
+
+    t.assert(a.api._catOfItem({ name: 'Osprey 40L', category: 'Essentials', subcategory: 'Pack' }) === 'Backpack',
+      "_catOfItem routes the pack to its OWN category, not Essentials");
+    t.assert(a.api._catOfItem({ name: 'Pack Liner', category: 'Essentials', subcategory: 'Essentials>Pack Liner' }) === 'Essentials',
+      'and a pack liner still belongs to Essentials');
+
+    const order = a.api._catOrder();
+    t.assert(order['Backpack'] === -1,
+      'the shared rank map puts Backpack FIRST (before every canonical category)');
+    t.assert(order['Clothing'] === 0 && order['Essentials'] === 5,
+      'every other key keeps the canonical GearTaxonomy ORDER');
+    t.assert(a.api._catIcon('Backpack') === '🎒',
+      'the local category carries the pack icon (the taxonomy has no entry)');
+    t.assert(a.api._catLabel('Backpack') === 'Backpack',
+      'and its label');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
