@@ -43,6 +43,25 @@ assert.match(panelSrc, /doorAnnot\.style\.transform = ''/, 'stale inline door tr
 assert.match(panelSrc, /windAnnot\.setAttribute\('transform'/, 'windward annotation moves via SVG transform attribute');
 assert.match(panelSrc, /windAnnot\.style\.transform = ''/, 'stale inline windward transform cleared');
 
+// Wind grading / live day+time read-out (user requests): one shared palette
+// (WeatherGrades) and one resolver, so the canvas HUD and the compass agree.
+assert.match(panelSrc, /function _pgWindColor/, 'wind severity grading present');
+assert.match(panelSrc, /window\.WeatherGrades/, 'wind grading delegates to the canonical WeatherGrades bridge');
+assert.match(panelSrc, /function _pgWindAt/, 'wind-at-a-moment resolver present');
+assert.match(panelSrc, /function _pgUpdateWindHud/, 'live wind HUD updater present');
+assert.match(panelSrc, /data-grad="wind"/, 'wind value carries the data-grad contract');
+assert.match(panelSrc, /_pgUpdateWindHud\(slotEl\);/,
+  'the time-of-day engine repaints the wind HUD (wind follows the selected hour)');
+
+// Owned shelters + the canonical packed-state key + persisted selections.
+assert.match(panelSrc, /function _pgOwnedShelters/, 'owned shelters read from the gear closet');
+assert.match(panelSrc, /td_gear_checklist/, 'packed state read from the canonical checklist key');
+assert.match(panelSrc, /function _pgDefaultShelterKey/, 'packed-first shelter default resolver present');
+assert.match(panelSrc, /function _pgTripLocations/, 'trip locations enumerated for the picker');
+assert.match(panelSrc, /td_pitch_guide_prefs/, 'selection prefs key present');
+assert.match(panelSrc, /sim: _showSimulator,\s*\n\s*day: _activeDayIndex,\s*\n\s*time: _activeTimeOfDay,\s*\n\s*rotation: _activeRotation,\s*\n\s*location: _activeLocationId/,
+  'every selection (sim / day / time / rotation / location) is persisted');
+
 // 2. CSS checks
 assert.match(cssSrc, /\.pg-full-modal/, 'full-screen modal class defined in CSS');
 assert.match(cssSrc, /\.pg-panel-wrap/, 'wrapper class defined in CSS');
@@ -67,6 +86,27 @@ assert.match(cssSrc, /\.pg-time-overflow \.pg-tool-btn/, 'collapsed time menu tr
 assert.match(cssSrc, /\.pg-picker select:focus-visible/, 'picker select focus ring');
 assert.match(cssSrc, /\.pg-hud-label/, 'HUD label typography class');
 assert.match(cssSrc, /\.pg-aero-badge/, 'aero badge class (no inline styles)');
+assert.match(cssSrc, /\.pg-hud-value\[data-grad="wind"\] \{[\s\S]{0,80}color: var\(--gx/, 'wind value graded through --gx');
+assert.match(cssSrc, /\.pg-sim-collapsed \.pg-sim-body \{[\s\S]{0,60}display: none/, 'collapsed blueprint hides its body by class (one owner)');
+assert.match(cssSrc, /\.pg-slider-strip #pgBtnAutoAlign \{[\s\S]{0,80}margin-left: auto/, 'Auto-Align + Presets hug the right edge of the heading strip');
+assert.match(cssSrc, /\.pg-shelter-badge \{/, 'owned/packed shelter badge styled');
+assert.match(cssSrc, /\.pg-sim-toggle:focus-visible/, 'blueprint toggle has a visible focus ring');
+assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.pg-sim-toggle,/, 'reduced-motion kills the blueprint toggle transition');
+assert.ok(!/\.pg-day-title/.test(cssSrc) && !panelSrc.includes('pg-day-title'),
+  'the per-card location title is retired (the ribbon states the location once)');
+assert.ok(!/waterSub/.test(panelSrc), 'no water-recommendation data remains');
+
+// EN + ES copy for every new string (AGENTS.md §5.5) — one dict entry line each,
+// appearing exactly twice (English + Spanish).
+const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+['widget.pitch.location', 'widget.pitch.locationAria', 'widget.pitch.shelterOwned',
+  'widget.pitch.shelterPacked', 'widget.pitch.shelterBadgeTitle', 'widget.pitch.kitOwned',
+  'widget.pitch.sim.toggle', 'widget.pitch.sim.toggleShort'].forEach(function (key) {
+  const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length;
+  assert.equal(hits, 2, key + ' has EN + ES entries (got ' + hits + ')');
+});
+assert.ok(!/'widget\.pitch\.surf\.[a-z]+\.waterSub'/.test(dictSrc),
+  'water-recommendation copy removed from the dictionary (EN + ES)');
 
 // Reduced motion covers the new transitions too (AGENTS.md §5.2)
 assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.pg-day-card,/, 'reduced-motion kills day-card transition');
@@ -312,7 +352,6 @@ const esDict = {
   'widget.pitch.surf.rocky.label': 'Terreno rocoso',
   'widget.pitch.surf.rocky.ground': 'Granito / grava · estacas con buen agarre',
   'widget.pitch.surf.rocky.water': 'Arroyo estacional cerca',
-  'widget.pitch.surf.rocky.waterSub': 'Guía LNT: acampa a 60 m+ de las fuentes de agua',
   'widget.pitch.surf.rocky.tip1': 'Anclajes roca tipo deadman',
   'widget.pitch.canvasAria': 'Plano del campamento: escenario {surface}. {wind}Rumbo de la tienda: {deg} grados.',
   'widget.pitch.canvasAriaWind': 'Viento {dir} {speed}, ráfagas {gust}. ',
@@ -352,7 +391,9 @@ const esHtml = esSandbox.window.PitchGuidePanel.getContent();
 assert.ok(esHtml.includes('🪨 Terreno rocoso'), 'surface option label localized (Terreno rocoso)');
 assert.ok(esHtml.includes('Día 1'), 'itinerary day label localized (Día 1)');
 assert.ok(esHtml.includes('Arroyo estacional cerca'), 'env water value localized');
-assert.ok(esHtml.includes('Guía LNT: acampa a 60 m+'), 'env water sub is LNT guidance, not a measured claim');
+// Water recommendation RETIRED (user request): the card states proximity only.
+assert.ok(!/pgEnvWaterSub/.test(esHtml) && !panelSrc.includes('waterSub'),
+  'no water recommendation line remains (card states proximity only)');
 assert.ok(esHtml.includes('Granito / grava'), 'staking ground pill localized');
 assert.ok(esHtml.includes('Anclajes roca tipo deadman'), 'scenario tactical tip localized');
 assert.ok(esHtml.includes('CONSEJOS'), 'advice count localized');
@@ -499,5 +540,233 @@ assert.ok(!lowEsHtml.includes('8°C · 23:00'), 'chip does not show the evening-
 const lowEnHtml = runLowSandbox(null);
 assert.ok(lowEnHtml.includes('Overnight low') && lowEnHtml.includes('2°C · 05:00'),
   'EN fallback for the overnight-low chip');
+
+// ── Regression: every selection is preserved, the shelter picker carries the
+// user's OWN closet shelters (badged, the packed one default), the location
+// picker appears for a multi-location trip, the blueprint collapses, and the
+// wind HUD reads the SELECTED day + hour through the canonical palette.
+//
+// These sandboxes give the panel a small DOM of stubs so the LIVE updates are
+// observable (mount + the time-of-day engine repaint those nodes).
+function elStub() {
+  var el = {
+    textContent: '',
+    value: '',
+    _style: {},
+    attrs: {},
+    classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+    addEventListener: function () {},
+    setAttribute: function (k, v) { this.attrs[k] = v; },
+    getAttribute: function (k) { return this.attrs[k]; },
+    style: null
+  };
+  el.style = { setProperty: function (k, v) { el._style[k] = v; }, transform: '' };
+  return el;
+}
+function slotWithDom() {
+  var els = {
+    '#pgHudWind': elStub(),
+    '#pgHudLoc': elStub(),
+    '#pgCompassArrow': elStub(),
+    '.pg-canvas-svg': elStub()
+  };
+  var slot = {
+    _html: '',
+    _els: els,
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = v; },
+    querySelector: function (sel) { return els[sel] || null; },
+    querySelectorAll: function () { return []; }
+  };
+  return slot;
+}
+
+function buildSelectionSandbox(prefs, draft) {
+  var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
+  var store = {
+    'td_pitch_guide_prefs': JSON.stringify(prefs),
+    'td_gear_closet': JSON.stringify([
+      { name: 'Zpacks Duplex', category: 'Shelter', weight: 560, weightType: 'carry' },
+      { name: 'Copper Spur 2', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Tent', weight: 1400 }
+    ]),
+    'td_gear_checklist': JSON.stringify({ 'Zpacks Duplex': true })
+  };
+  var svc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 },
+        days: [
+          {
+            current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 },
+            sunrise: '06:00', sunset: '20:00',
+            hourly: [
+              { dt: h(0, 20), temp: 12, wind: 20, gust: 25, windDeg: 250, rain: 0 },
+              { dt: h(0, 21), temp: 11, wind: 50, gust: 60, windDeg: 90, rain: 0 }
+            ]
+          },
+          { current: { wind: 36, windDeg: 340, gust: 48, temp: 1, rain: 10 }, sunrise: '06:00', sunset: '20:30' }
+        ]
+      };
+    }
+  };
+  var sb = {
+    window: {
+      atReadTripDraft: function () { return draft; },
+      atWxService: function () { return svc; },
+      // The canonical trip-point enumeration (stubbed — its own contract is
+      // pinned by js/route-ui-helpers.tests.js).
+      RouteUiHelpers: {
+        orderedTripPoints: function () {
+          return [{ lat: 39.05, lon: -3.85, name: 'Malagon' }, { lat: 40.4, lon: -3.7, name: 'Madrid' }];
+        }
+      },
+      localStorage: {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; }
+      },
+      globalRightInspector: { registerPanel: function () {} }
+    },
+    console: console,
+    document: {},
+    Date: Date
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return { sb: sb, store: store };
+}
+
+const TRIP_A = { origin: 'Malagon', originName: 'Malagon', startDate: '2026-08-22T12:00', durationDays: 2 };
+const SAVED_PREFS = {
+  trip: '2026-08-22T12:00|Malagon|2',
+  surface: 'grass',
+  shelter: 'own:Zpacks Duplex',
+  layers: { wind: false, sun: true, hazards: true },
+  sim: false,
+  day: 0,
+  time: 21,
+  rotation: 100,
+  location: 'Madrid'
+};
+
+// A) Same trip → every persisted selection comes back.
+const sandboxA = buildSelectionSandbox(SAVED_PREFS, TRIP_A);
+const slotA = slotWithDom();
+sandboxA.sb.window.PitchGuidePanel.mount(slotA);
+const htmlA = slotA.innerHTML;
+assert.ok(htmlA.includes('value="own:Zpacks Duplex" selected'),
+  'the user\'s OWN shelter is the default selection (persisted)');
+assert.ok(htmlA.includes('value="own:Copper Spur 2"') && htmlA.includes('Copper Spur 2 · Owned'),
+  'every closet shelter is offered and marked Owned (legacy Sleep>Tent reclassified)');
+assert.ok(htmlA.includes('pg-shelter-badge--packed') && htmlA.includes('In pack'),
+  'the shelter this trip\'s pack holds carries the In pack badge');
+assert.ok(htmlA.includes('id="pgLocationSelect"') && htmlA.includes('value="Madrid" selected'),
+  'a multi-location trip gets a picker, restored to the saved location');
+assert.ok(htmlA.includes('value="grass" selected'), 'surface preference restored');
+assert.ok(htmlA.includes('id="pgSimContainer"') && htmlA.includes('pg-sim-collapsed') && htmlA.includes('aria-expanded="false"'),
+  'blueprint collapsed from the persisted preference');
+assert.ok(/id="pgTimeSlider"[^>]*value="21"/.test(htmlA), 'selected hour restored');
+assert.ok(htmlA.includes('value="100"') && htmlA.includes('100° (E)'), 'manual heading restored');
+assert.ok(htmlA.includes('class="pg-day-card active"'), 'the persisted day is the active one');
+assert.ok(htmlA.includes('style="--gx:#f87171;"'), 'initial HUD wind carries the graded color');
+
+// The HUD follows the SELECTED hour of the active day — day 0 at 21:00 is the
+// 50 km/h hourly row, not the day's 24 km/h camp-hour value.
+const windElA = slotA._els['#pgHudWind'].textContent;
+assert.ok(/50 km\/h/.test(windElA) && windElA.indexOf('E (90°)') !== -1,
+  'wind HUD reads the selected hour + day (got "' + windElA + '")');
+assert.ok(/Gusts 60 km\/h/.test(windElA), 'gusts come from the same hourly row (got "' + windElA + '")');
+assert.equal(slotA._els['#pgHudWind']._style['--gx'], '#f87171',
+  '50 km/h grades red through the canonical WeatherGrades palette');
+assert.equal(slotA._els['#pgCompassArrow'].attrs.transform, 'rotate(90)',
+  'the compass reads the same hour as the HUD text');
+const locElA = slotA._els['#pgHudLoc'].textContent;
+assert.ok(locElA.includes('Madrid') && locElA.includes('21:00'),
+  'the HUD names the location + the moment (got "' + locElA + '")');
+assert.ok((slotA._els['.pg-canvas-svg'].attrs['aria-label'] || '').indexOf('Wind E 50 km/h') !== -1,
+  'the blueprint aria summary states the same hour');
+
+// B) A DIFFERENT trip → the trip-scoped four re-seed, preferences survive.
+const sandboxB = buildSelectionSandbox(SAVED_PREFS, {
+  origin: 'Malagon', originName: 'Malagon', startDate: '2026-09-10T12:00', durationDays: 2
+});
+const slotB = slotWithDom();
+sandboxB.sb.window.PitchGuidePanel.mount(slotB);
+const htmlB = slotB.innerHTML;
+assert.ok(htmlB.includes('pg-sim-collapsed') && htmlB.includes('value="grass" selected') &&
+  htmlB.includes('value="own:Zpacks Duplex" selected'),
+  'preferences (collapsed / surface / shelter) survive a different trip');
+// Day 0's camp hour is the 20:00 row (wind 250°) ⇒ its optimal heading is
+// 70° — the heading this NEW trip seeds from, never the saved 100°.
+assert.ok(htmlB.includes('70° (ENE)') && !htmlB.includes('100° (E)'),
+  'a different trip re-seeds the heading from its own day (no stale 100° carried over)');
+assert.ok(slotB._els['#pgHudLoc'].textContent.includes('Malagon'),
+  'a different trip describes its own start point (the saved location is dropped)');
+
+// C) The persisted DAY is restored; a day with no hourly rows falls back to
+// its camp-hour values (honest — no fabricated hour).
+const sandboxC = buildSelectionSandbox(Object.assign({}, SAVED_PREFS, { day: 1 }), TRIP_A);
+const slotC = slotWithDom();
+sandboxC.sb.window.PitchGuidePanel.mount(slotC);
+assert.ok(slotC.innerHTML.includes('data-pg-day="1" aria-pressed="true"'), 'the persisted day index is restored');
+const windElC = slotC._els['#pgHudWind'].textContent;
+assert.ok(/36 km\/h/.test(windElC), 'no hourly rows → the day\'s camp-hour wind stands (got "' + windElC + '")');
+assert.equal(slotC._els['#pgHudWind']._style['--gx'], '#fb923c', '36 km/h grades orange');
+
+// ── Regression: the ribbon states the location ONCE and every trip day
+// carries the SAME fields. The trip window (2 days) is a SLICE of a 3-day
+// payload, so the last windowed day used to lose its overnight low + dawn
+// outlook — the payload lookahead is what keeps the cards comparable.
+function buildRibbonSandbox() {
+  var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
+  var day = function (idx, eveningTemp, lowTemp) {
+    return {
+      current: { wind: 10, windDeg: 200, gust: 14, temp: 12, rain: 0 },
+      sunrise: '06:00', sunset: '20:00',
+      hourly: [
+        { dt: h(idx, 20), temp: eveningTemp, wind: 9, gust: 12, windDeg: 200, rain: 0 },
+        { dt: h(idx, 23), temp: eveningTemp - 2, wind: 8, gust: 10, windDeg: 200, rain: 0 },
+        { dt: h(idx + 1, 5), temp: lowTemp, wind: 6, gust: 8, windDeg: 200, rain: 0 }
+      ]
+    };
+  };
+  var svc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 10, windDeg: 200, gust: 14, temp: 12, rain: 0 },
+        days: [day(0, 12, 6), day(1, 9, 3), day(2, 7, -1)]
+      };
+    }
+  };
+  var sb = {
+    window: {
+      atReadTripDraft: function () {
+        return { origin: 'Trailhead', originName: 'Trailhead', startDate: '2026-08-22T12:00', durationDays: 2 };
+      },
+      atWxService: function () { return svc; },
+      // The TRIP WINDOW is a 2-day slice of a 3-day payload.
+      atTripWindowDays: function (days) { return days.slice(0, 2); },
+      localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+      globalRightInspector: { registerPanel: function () {} }
+    },
+    console: console,
+    document: {},
+    Date: Date
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb;
+}
+const ribbonHtml = buildRibbonSandbox().window.PitchGuidePanel.getContent();
+assert.ok(ribbonHtml.includes('pg-ribbon-loc') && ribbonHtml.includes('Trailhead'),
+  'the ribbon states the trip location once, above the cards');
+assert.equal((ribbonHtml.match(/pg-night-chip--low/g) || []).length, 2,
+  'BOTH trip days carry the overnight-low chip (payload lookahead), never just the first');
+assert.equal((ribbonHtml.match(/Overnight low/g) || []).length, 2, 'both cards label the overnight low');
+assert.equal((ribbonHtml.match(/Dawn /g) || []).length, 2, 'both cards carry the next-morning outlook');
+assert.ok(ribbonHtml.includes('3°C') && ribbonHtml.includes('-1°C'),
+  'each low is the coldest pre-dawn hour of ITS OWN night');
 
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

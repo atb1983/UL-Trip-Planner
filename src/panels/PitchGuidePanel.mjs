@@ -116,7 +116,6 @@ var SURFACE_SCENARIOS = {
       terrain: 'Alpine Ridge (Granite / Gravel)',
       terrainSub: 'Hard stake hold · Rocky gravel',
       water: 'Near seasonal creek',
-      waterSub: 'LNT guideline: keep 60m+ from water sources',
       bugs: 'Low (2°C + Wind)',
       bugsSub: 'No mosquito pressure overnight',
       bugsColor: '#10b981'
@@ -137,7 +136,6 @@ var SURFACE_SCENARIOS = {
       terrain: 'Lake Meadow (Soft Loam)',
       terrainSub: 'Easy stake hold · Drainable crown',
       water: 'Dry meadow crown',
-      waterSub: 'No water at the site — lake lies below the meadow',
       bugs: 'Moderate (Repellent at dusk)',
       bugsSub: 'Damp grass attracts mosquitoes',
       bugsColor: '#f59e0b'
@@ -158,7 +156,6 @@ var SURFACE_SCENARIOS = {
       terrain: 'Riverbank Gravel',
       terrainSub: 'Soft gravel · Wide-stake grip',
       water: 'Riverbank site — pitch high',
-      waterSub: 'LNT: keep 60m+ from water; gravel bars flood fast',
       bugs: 'High at dusk (Repellent mandatory)',
       bugsSub: 'Standing water pools breed mosquitoes',
       bugsColor: '#f87171'
@@ -179,7 +176,6 @@ var SURFACE_SCENARIOS = {
       terrain: 'Shale Slope (Fractured)',
       terrainSub: 'Slick flakes · 30-40° stake angle',
       water: 'No water at the site',
-      waterSub: 'Dry camp — carry 3L+ per person',
       bugs: 'None (Exposed, windy)',
       bugsSub: 'Wind keeps insects away',
       bugsColor: '#10b981'
@@ -200,7 +196,6 @@ var SURFACE_SCENARIOS = {
       terrain: 'Exposed Dirt Bench',
       terrainSub: 'Loose topsoil · Poor stake hold',
       water: 'No water at the site',
-      waterSub: 'Dry camp — plan the water carry (4L+ recommended)',
       bugs: 'Low',
       bugsSub: 'Dry ground, minimal breeding',
       bugsColor: '#10b981'
@@ -247,6 +242,307 @@ function _pgSurfT(surfaceId, field, fallback) {
 
 function _pgKitT(shelterId) {
   return _pgT('widget.pitch.kit.' + shelterId, SHELTER_KITS[shelterId] || SHELTER_KITS.normal);
+}
+
+// Staking specifications for the ACTIVE selection: an owned shelter states
+// itself (name + its carried weight + whether this trip's pack holds it)
+// above the kit its CAD model uses.
+function _pgStakingKitHtml() {
+  var kit = _pgKitT(_pgShelterModel());
+  var own = _pgOwnedShelterByKey(_activeShelter);
+  if (!own) return kit;
+  var line = _pgT('widget.pitch.kitOwned', 'Your shelter: {name}', { name: own.name });
+  if (own.grams != null) line += ' · ' + own.grams + ' g';
+  if (own.packed) line += ' · ' + _pgT('widget.pitch.shelterPacked', 'In pack');
+  return '<p class="pg-staking-own">' + _pgEsc(line) + '</p>' + kit;
+}
+
+// ── Trip draft ────────────────────────────────────────────────────
+// The draft the panel has always rendered from: the strict AT gate first,
+// then the raw designer draft (its auto-save is a no-op, so the two
+// diverge) — falling back to the raw draft keeps the panel on the REAL
+// trip origin instead of 'Current Location', which the weather bridge
+// cannot locate.
+function _pgReadDraft() {
+  var draft = null;
+  if (typeof window !== 'undefined' && window.atReadTripDraft) {
+    try { draft = window.atReadTripDraft(); } catch (_) {}
+  }
+  if (!draft && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var dRaw = window.localStorage.getItem('td_shell_designer_draft');
+      if (dRaw) draft = JSON.parse(dRaw);
+    } catch (_) {}
+  }
+  return draft;
+}
+
+// A "lat, lon" label is a coordinate, never a place name.
+function _pgLooksLikeCoords(v) {
+  return /^(-?\d+\.?\d*)\s*[,;]\s*(-?\d+\.?\d*)$/.test(String(v == null ? '' : v).trim());
+}
+
+// Human label for the trip's start point. Prefers the designer's own
+// canonical resolver (`tdOriginLabel`) so the panel names the place exactly
+// like the trip surfaces do — the raw draft origin can be a bare
+// "38.9840,-3.9298" (the HUD used to print that instead of the place).
+function _pgOriginLabel(draft) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdOriginLabel === 'function') {
+      var lbl = window.tdOriginLabel(draft || {});
+      if (lbl) return lbl;
+    }
+  } catch (_) { /* fall through to the raw draft fields */ }
+  if (!draft) return '';
+  var name = draft.originName || draft.origin || '';
+  if (name && !_pgLooksLikeCoords(name)) return String(name);
+  if (draft.origin && !_pgLooksLikeCoords(draft.origin)) return String(draft.origin);
+  return String(name || '');
+}
+
+// Every location the guide can describe: the trip's own start point (the
+// panel's historical sole source, and the value the weather bridge has
+// always been asked for) plus each PLACED stop the trip names — enumerated
+// through the canonical RouteUiHelpers.orderedTripPoints so a coordinate
+// label never becomes a "place name". Deduped case-insensitively.
+function _pgTripLocations(draft) {
+  var d = draft || _pgReadDraft();
+  var out = [];
+  var seen = {};
+  function push(label, query) {
+    var n = String(label == null ? '' : label).trim();
+    if (!n) return;
+    var key = n.toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    out.push({ label: n, query: String(query || n) });
+  }
+  push(_pgOriginLabel(d), (d && (d.origin || d.originName)) || '');
+  try {
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    var pts = (RU && typeof RU.orderedTripPoints === 'function') ? (RU.orderedTripPoints(d) || []) : [];
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i] && pts[i].name) push(pts[i].name, pts[i].name);
+    }
+  } catch (_) { /* the origin alone is still a valid answer */ }
+  return out;
+}
+
+// The location this panel describes. '' = the trip's own start point.
+var _activeLocationId = '';
+
+function _pgActiveLocation(draft, listHint) {
+  var list = listHint || _pgTripLocations(draft);
+  if (_activeLocationId) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].label === _activeLocationId) return list[i];
+    }
+  }
+  return list[0] || { label: '', query: 'Current Location' };
+}
+
+// ── Wind severity grading (canonical WeatherGrades palette) ────────
+// This module is include-pipeline (no ESM imports), so it reads the shared
+// window.WeatherGrades bridge with an inline mirror of its thresholds as the
+// pre-boot fallback — the same contract PitchWidget / PitchFullWidget / the
+// designer env card use.
+function _pgWindColor(speed) {
+  if (typeof speed !== 'number' || !isFinite(speed)) return null;
+  var WG = (typeof window !== 'undefined' && window.WeatherGrades) || null;
+  var fn = (WG && typeof WG.windColor === 'function') ? WG.windColor : null;
+  if (fn) return fn(speed);
+  if (speed < 12) return '#6ee7b7';   // green  — calm
+  if (speed < 25) return '#fcd34d';   // amber  — moderate
+  if (speed < 40) return '#fb923c';   // orange — strong
+  return '#f87171';                    // red    — extreme
+}
+
+// Wind the user is actually looking at: the ACTIVE day's own hourly row
+// nearest the selected time, so the HUD follows the day/time the simulator
+// is showing. Falls back to the day's camp-hour values when the provider
+// ships no hourly rows (honest: `min` stays null and the HUD says so).
+function _pgWindAt(day, minOfDay) {
+  var out = {
+    speed: (day && typeof day.windSpeed === 'number') ? day.windSpeed : null,
+    gust: (day && typeof day.gust === 'number') ? day.gust : null,
+    deg: (day && typeof day.windDeg === 'number') ? day.windDeg : null,
+    min: null
+  };
+  var row = _pgNearestHourly(day && day._hourly, minOfDay);
+  var slot = (row && row.slot) ? row.slot : row;
+  if (slot) {
+    if (typeof slot.wind === 'number') out.speed = Math.round(slot.wind);
+    out.gust = (typeof slot.gust === 'number') ? Math.round(slot.gust) : null;
+    var deg = (typeof slot.windDeg === 'number') ? slot.windDeg
+      : (typeof slot.windDirection === 'number' ? slot.windDirection : null);
+    if (deg != null) out.deg = deg;
+    if (typeof row.dt === 'number') out.min = _pgMinutesOfDay(new Date(row.dt * 1000));
+  }
+  out.dir = _pgWindDirName(out.deg);
+  return out;
+}
+
+// The payload day FOLLOWING `wd` (matched by identity, so a windowed horizon
+// that starts mid-forecast still finds its own successor) — null past the end.
+function _pgForecastAfter(days, wd) {
+  if (!Array.isArray(days) || !wd) return null;
+  for (var i = 0; i < days.length; i++) {
+    if (days[i] === wd) return days[i + 1] || null;
+  }
+  return null;
+}
+
+// ── Owned shelters (Gear Closet → the shelter picker) ─────────────
+// The picker lists the user's OWN shelters ahead of the four generic
+// models, badged Owned / In pack, and one of them is the default: the
+// shelter the trip's gear pack holds when there is one, else the first.
+var _PG_SHELTER_NAME_RE = /tent|tarp|bivy|bivvy|shelter|groundsheet|ground sheet|footprint|pyramid|tarptent|\bmid\b|stake/i;
+var _PG_SHELTER_SUB_TOKENS = ['tent', 'tarp', 'bivy', 'bivvy', 'groundsheet', 'ground sheet', 'footprint', 'stake', 'shelter'];
+
+function _pgNormName(n) {
+  return String(n == null ? '' : n).toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+// Owned closet items (GearRepository → td_gear_closet → td_all_gear), the
+// same cascade every gear surface reads.
+function _pgClosetItems() {
+  var closet = [];
+  try {
+    if (typeof window !== 'undefined' && window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+      var all = window.GearRepository.getAll();
+      if (Array.isArray(all) && all.length > 0) closet = all.slice();
+    }
+  } catch (_) {}
+  if (!closet.length) {
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear')) : null;
+      if (raw) closet = JSON.parse(raw) || [];
+    } catch (_) {}
+  }
+  return Array.isArray(closet) ? closet : [];
+}
+
+// Is this closet item a shelter? Prefers the canonical GearTaxonomy bridge
+// (its Sleep→Shelter reclassification is the one reviewed rule); the mirror
+// below is the pre-boot fallback and must keep matching it.
+function _pgIsShelterItem(item) {
+  if (!item) return false;
+  try {
+    var GT = (typeof window !== 'undefined' && window.GearTaxonomy) || null;
+    if (GT && typeof GT.resolveCategory === 'function') return GT.resolveCategory(item) === 'Shelter';
+  } catch (_) { /* fall through to the mirror */ }
+  var cat = String(item.category || '').replace(/^\s*\d+\.\s*/, '').trim().toLowerCase();
+  var name = String(item.name || item.item || '');
+  if (/^shelter/.test(cat) || /^tent/.test(cat)) return true;
+  var sub = String(item.subcategory || '').toLowerCase();
+  for (var i = 0; i < _PG_SHELTER_SUB_TOKENS.length; i++) {
+    if (sub.indexOf(_PG_SHELTER_SUB_TOKENS[i]) >= 0) return true;
+  }
+  if (/^sleep/.test(cat)) return _PG_SHELTER_NAME_RE.test(name);
+  return false;
+}
+
+// Packed state from the canonical checklist map (`td_gear_checklist`,
+// documented in docs/gear-checklist-pack-consistency-audit.md: a key's
+// PRESENCE means in the checklist, `=== true` means packed). The legacy
+// array shape is healed the way every pack surface heals it.
+function _pgPackedNameSet() {
+  var packed = {};
+  try {
+    var raw = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem('td_gear_checklist') : null;
+    if (raw) {
+      var cl = JSON.parse(raw) || {};
+      if (Array.isArray(cl)) {
+        for (var ai = 0; ai < cl.length; ai++) {
+          var ak = _pgNormName(cl[ai]);
+          if (ak) packed[ak] = true;
+        }
+      } else {
+        for (var key in cl) {
+          if (Object.prototype.hasOwnProperty.call(cl, key) && cl[key] === true) {
+            var k = _pgNormName(key);
+            if (k) packed[k] = true;
+          }
+        }
+      }
+    }
+  } catch (_) {}
+  return packed;
+}
+
+// The user's shelters: { key, name, grams, packed }, packed first.
+function _pgOwnedShelters() {
+  var items = _pgClosetItems();
+  var packed = _pgPackedNameSet();
+  var out = [];
+  var seen = {};
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    if (!_pgIsShelterItem(it)) continue;
+    var name = String((it && (it.name || it.item)) || '').trim();
+    var key = _pgNormName(name);
+    if (!name || !key || seen[key]) continue;
+    seen[key] = true;
+    var grams = Number(it.weight);
+    out.push({
+      key: 'own:' + name,
+      name: name,
+      grams: (isFinite(grams) && grams > 0) ? Math.round(grams) : null,
+      packed: packed[key] === true
+    });
+  }
+  out.sort(function (a, b) {
+    if (a.packed !== b.packed) return a.packed ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+  return out;
+}
+
+function _pgOwnedShelterByKey(key) {
+  if (String(key || '').indexOf('own:') !== 0) return null;
+  var want = _pgNormName(String(key).slice(4));
+  var list = _pgOwnedShelters();
+  for (var i = 0; i < list.length; i++) {
+    if (_pgNormName(list[i].name) === want) return list[i];
+  }
+  return null;
+}
+
+function _pgShelterKeyExists(key) {
+  if (SHELTER_KITS[key]) return true;
+  return !!_pgOwnedShelterByKey(key);
+}
+
+// Default shelter: the one this trip's gear pack holds (user request — "the
+// user's shelter is the one shown as default … if multiple shelters, see if
+// the user has packed a shelter"), else the first owned shelter, else the
+// generic 1P mid tent.
+function _pgDefaultShelterKey() {
+  var list = _pgOwnedShelters();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].packed) return list[i].key;
+  }
+  if (list.length) return list[0].key;
+  return 'normal';
+}
+
+// Which of the four CAD models draws an owned shelter (name-derived, so a
+// 'Zpacks Duplex' pitches as the 1P mid tent and a 'Tarptent' as a tarp).
+function _pgShelterModelForName(name) {
+  var n = String(name || '').toLowerCase();
+  if (/bivy|bivvy/.test(n)) return 'bivy';
+  if (/tarp|pyramid|\bmid\b|flat/.test(n)) return 'tarp';
+  if (/dome|4p|3p|family|base ?camp|tipi|teepee/.test(n)) return 'big';
+  return 'normal';
+}
+
+// The CAD model / staking-kit key behind the current selection.
+function _pgShelterModel() {
+  var own = _pgOwnedShelterByKey(_activeShelter);
+  if (own) return _pgShelterModelForName(own.name);
+  return SHELTER_KITS[_activeShelter] ? _activeShelter : 'normal';
 }
 
 // ── Shared helpers ────────────────────────────────────────────────
@@ -354,22 +650,11 @@ function _pgMoonLabel(moon) {
 // as the compact Pitch widget / drawer). No mockup skeleton: fields come
 // from the provider payload, or stay null and are handled honestly.
 function _pgGetItineraryDays() {
-  var draft = null;
-  if (typeof window !== 'undefined' && window.atReadTripDraft) {
-    try { draft = window.atReadTripDraft(); } catch (_) {}
-  }
-  // Same fallback as the compact Pitch widget: the strict AT draft gate
-  // (origin + activity + startDate) can fail while a real trip exists in
-  // the designer draft (its auto-save is a no-op, so the two diverge).
-  // Falling back to the raw draft keeps the panel on the REAL trip origin
-  // instead of 'Current Location' — which the weather bridge cannot
-  // locate, leaving the panel on the no-forecast / mock path.
-  if (!draft && typeof window !== 'undefined' && window.localStorage) {
-    try {
-      var dRaw = window.localStorage.getItem('td_shell_designer_draft');
-      if (dRaw) draft = JSON.parse(dRaw);
-    } catch (_) {}
-  }
+  var draft = _pgReadDraft();
+  // The location this guide describes: the trip's start point by default, or
+  // the stop the user picked when the trip names more than one place.
+  var locList = _pgTripLocations(draft);
+  var loc = _pgActiveLocation(draft, locList);
 
   var wx = null;
   if (typeof window !== 'undefined') {
@@ -385,8 +670,7 @@ function _pgGetItineraryDays() {
     if (!ws) ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
     if (ws && typeof ws.getWeatherData === 'function') {
       try {
-        var origin = (draft && draft.origin) || 'Current Location';
-        wx = ws.getWeatherData(origin, false, 'live');
+        wx = ws.getWeatherData(loc.query || 'Current Location', false, 'live');
       } catch (_) {}
     }
   }
@@ -428,7 +712,10 @@ function _pgGetItineraryDays() {
       dayNum: i + 1,
       label: _pgT('widget.pitch.day', 'Day {n}', { n: i + 1 }),
       dateLabel: wd.dateLabel || '—',
-      campName: (draft && draft.origin) || _pgT('widget.pitch.day', 'Day {n}', { n: i + 1 }),
+      // EVERY row describes the SAME place (the location this guide was
+      // computed for) — the ribbon states it once, above, instead of
+      // repeating a camp name on all N cards.
+      campName: loc.label || '',
       elev: null,
       windSpeed: Math.round(src.wind),
       windDeg: windDeg,
@@ -451,6 +738,10 @@ function _pgGetItineraryDays() {
       advice: null,
       factors: null
     };
+
+    // This day's own hourly rows — the time slider derives the HUD wind
+    // from them (no private re-read of the weather payload).
+    day._hourly = (Array.isArray(wd.hourly) && wd.hourly.length) ? wd.hourly : null;
 
     var sun = _pgSunWindow(wd);
     if (sun) {
@@ -506,8 +797,15 @@ function _pgGetItineraryDays() {
 
     // Next-morning outlook: the weather around the NEXT day's sunrise (the
     // campers wake to it). Uses that day's own hourly row nearest to its
-    // real sunrise; omitted when the horizon ends or data is missing.
-    var nextW = horizon[i + 1];
+    // real sunrise; omitted when data is missing.
+    //
+    // The trip window is a SLICE of the forecast, so its last day has no
+    // successor INSIDE it: looking the next day up in the full payload (by
+    // identity, so an offset window still finds its own successor) is what
+    // makes every day card state the SAME fields — day 1 used to carry the
+    // overnight low + dawn outlook while the last day carried neither (user
+    // report: "we need to display the same fields").
+    var nextW = horizon[i + 1] || _pgForecastAfter(wx.days, wd);
     if (nextW) {
       try {
         var nxSun = _pgSunWindow(nextW);
@@ -529,7 +827,7 @@ function _pgGetItineraryDays() {
     // Overnight low: the coldest forecast hour from this day's sunset
     // through the NEXT day's sunrise (the night you sleep in the tent).
     // Honest null when the payload has no hourly coverage for the window.
-    var low = _pgOvernightLow(horizon, i, day);
+    var low = _pgOvernightLow(wd, nextW, day);
     if (low) {
       day.lowTemp = low.temp;
       day.lowAtMin = low.atMin;
@@ -548,8 +846,11 @@ function _pgGetItineraryDays() {
     return days;
   }
   // Expose the trip start date to render helpers — the bug-card
-  // tick-season gate must use the TRIP's own month, not today's.
+  // tick-season gate must use the TRIP's own month, not today's — plus the
+  // location these rows describe (the ribbon states it ONCE).
   days._tripStartIso = startIso || null;
+  days._location = loc.label || '';
+  days._locations = locList;
   days.hasLive = true;
   return days;
 }
@@ -558,22 +859,41 @@ function _pgGetItineraryDays() {
 var __pgFullModalEl = null;
 var __pgFullModalTrigger = null;
 var _activeDayIndex = 0; // active itinerary row (0 = first trip day)
-var _activeRotation = 160; // replaced by the active day's optimal heading on first open
-var _pgRotationInitialized = false; // applied once from the day's optimal heading
-var _activeShelter = 'normal'; // 'bivy', 'tarp', 'normal', 'big'
+var _activeRotation = 160; // seeded from the active day's optimal heading (persisted)
+var _activeShelter = 'normal'; // a SHELTER_KITS model id, or 'own:<closet shelter name>'
 var _activeSurface = 'rocky'; // 'rocky', 'grass', 'river', 'shale', 'dirt'
-var _activeTimeOfDay = 20.0; // 0-24 (re-seeded to the day's camp hour on first open)
-var _pgTimeInitialized = false; // first-open default comes from the real sunset
+var _activeTimeOfDay = 20.0; // 0-24
 var _pgTimeUserTouched = false; // user dragged the slider / chose a preset
+var _pgRotationUserTouched = false; // user dragged the heading slider / chose a preset
 var _showWindlines = true;
 var _showCelestial = true;
 var _showHazards = true;
+var _showSimulator = true; // blueprint body expanded (persisted)
+
+// The itinerary rows the live updaters (time slider, HUD, compass) describe —
+// set by mount so a drag never re-queries the weather service per input event.
+// `_pgBuildHtml()` (and `getContent()` without a mount) still reads fresh.
+var _pgMountDays = null;
+function _pgLiveDays() {
+  return (_pgMountDays && _pgMountDays.length) ? _pgMountDays : _pgGetItineraryDays();
+}
 
 // ── Persisted user selections ──────────────────────────────────────
-// Shelter + surface scenario + layer toggles survive panel close/reload
-// (user request: "persist selected options (shelter, scenario, etc)").
-// Day/time/rotation intentionally re-seed from the trip on open.
+// Key: `td_pitch_guide_prefs` (one panel-owned JSON object).
+//   {
+//     trip: '<startDate>|<origin>|<durationDays>',   // trip the scoped four belong to
+//     surface, shelter, layers{wind,sun,hazards}, sim, // cross-trip preferences
+//     day, time, rotation, location                     // trip-scoped selections
+//   }
+// Every field is optional and additive — a missing/invalid value falls back
+// to the trip-derived default, so an older payload keeps working and no key
+// is ever renamed or removed. A payload whose `trip` no longer matches the
+// open trip re-seeds ONLY the trip-scoped four (a heading tuned for camp A
+// must not describe camp B); the preferences survive every trip.
 var _PG_PREFS_KEY = 'td_pitch_guide_prefs';
+var _pgPrefsTripKey = '';
+// Restored trip-scoped values, applied once the trip is known (mount).
+var _pgRestored = { day: null, time: null, rotation: null, location: '' };
 
 function _pgReadPrefs() {
   try {
@@ -589,9 +909,15 @@ function _pgWritePrefs() {
   try {
     if (typeof window !== 'undefined' && window.localStorage && typeof window.localStorage.setItem === 'function') {
       window.localStorage.setItem(_PG_PREFS_KEY, JSON.stringify({
+        trip: _pgPrefsTripKey,
         surface: _activeSurface,
         shelter: _activeShelter,
-        layers: { wind: _showWindlines, sun: _showCelestial, hazards: _showHazards }
+        layers: { wind: _showWindlines, sun: _showCelestial, hazards: _showHazards },
+        sim: _showSimulator,
+        day: _activeDayIndex,
+        time: _activeTimeOfDay,
+        rotation: _activeRotation,
+        location: _activeLocationId
       }));
     }
   } catch (_) { /* storage full/blocked — non-fatal */ }
@@ -603,14 +929,31 @@ function _pgWritePrefs() {
   try {
     var p = _pgReadPrefs();
     if (p.surface && SURFACE_SCENARIOS[p.surface]) _activeSurface = p.surface;
-    if (p.shelter && SHELTER_KITS[p.shelter]) _activeShelter = p.shelter;
+    // 'own:<name>' keys are validated against the closet at mount (the closet
+    // can change between sessions) — restore them structurally here so a
+    // shelter the user owns is never silently dropped for 'normal'.
+    if (typeof p.shelter === 'string' && (SHELTER_KITS[p.shelter] || p.shelter.indexOf('own:') === 0)) {
+      _activeShelter = p.shelter;
+    }
     if (p.layers && typeof p.layers === 'object') {
       if (typeof p.layers.wind === 'boolean') _showWindlines = p.layers.wind;
       if (typeof p.layers.sun === 'boolean') _showCelestial = p.layers.sun;
       if (typeof p.layers.hazards === 'boolean') _showHazards = p.layers.hazards;
     }
+    if (typeof p.sim === 'boolean') _showSimulator = p.sim;
+    if (typeof p.day === 'number' && p.day >= 0) _pgRestored.day = Math.floor(p.day);
+    if (typeof p.time === 'number' && isFinite(p.time)) _pgRestored.time = _pgClamp(p.time, 0, 24);
+    if (typeof p.rotation === 'number' && isFinite(p.rotation)) _pgRestored.rotation = p.rotation;
+    if (typeof p.location === 'string') _pgRestored.location = p.location;
+    _pgPrefsTripKey = typeof p.trip === 'string' ? p.trip : '';
   } catch (_) { /* keep defaults */ }
 })();
+
+// Identity of the trip the trip-scoped selections belong to.
+function _pgTripKey(draft) {
+  if (!draft) return '';
+  return String(draft.startDate || '') + '|' + String(draft.origin || '') + '|' + String(draft.durationDays || '');
+}
 
 function _pgTentAnchor() {
   var s = SURFACE_SCENARIOS[_activeSurface] || SURFACE_SCENARIOS.rocky;
@@ -720,6 +1063,21 @@ function _pgRenderShelterCad(type) {
 }
 
 // ── Canvas SVG (port of the mockup blueprint, pg- prefixed ids) ───
+// The blueprint's accessible summary states the same wind the HUD shows (the
+// day + time being simulated) and the current tent heading — one builder, so
+// the live updates below can keep it true.
+function _pgCanvasAria(wind, surfName) {
+  var ariaWind = (wind && typeof wind.speed === 'number' && wind.dir)
+    ? _pgT('widget.pitch.canvasAriaWind', 'Wind {dir} {speed}, gusts {gust}. ', {
+        dir: wind.dir || '—',
+        speed: wind.speed + ' km/h',
+        gust: (wind.gust != null ? wind.gust : '—') + (wind.gust != null ? ' km/h' : '')
+      })
+    : '';
+  return _pgT('widget.pitch.canvasAria', 'Campsite blueprint: {surface} scenario. {wind}Tent heading {deg} degrees.',
+    { surface: surfName, wind: ariaWind, deg: _activeRotation });
+}
+
 function _pgRenderSvg(cur, tentAnchor) {
   cur = cur || {};
   var waterVisible = _showHazards && _activeSurface === 'river';
@@ -730,14 +1088,7 @@ function _pgRenderSvg(cur, tentAnchor) {
   // scenario — never fabricated elevation values for the trip's site.
   var canvasLbl = PG_CANVAS_LABELS[_activeSurface] || PG_CANVAS_LABELS.rocky;
   var surfName = _pgSurfT(_activeSurface, 'label', (SURFACE_SCENARIOS[_activeSurface] || SURFACE_SCENARIOS.rocky).label);
-  var ariaWind = (typeof cur.windSpeed === 'number' && cur.windDir)
-    ? _pgT('widget.pitch.canvasAriaWind', 'Wind {dir} {speed}, gusts {gust}. ', {
-        dir: cur.windDir || '—',
-        speed: cur.windSpeed + ' km/h',
-        gust: (cur.gust != null ? cur.gust : '—') + (cur.gust != null ? ' km/h' : '')
-      })
-    : '';
-  var ariaSummary = _pgT('widget.pitch.canvasAria', 'Campsite blueprint: {surface} scenario. {wind}Tent heading {deg} degrees.', { surface: surfName, wind: ariaWind, deg: _activeRotation });
+  var ariaSummary = _pgCanvasAria(_pgWindAt(cur, Math.round(_activeTimeOfDay * 60)), surfName);
 
   return '' +
     '<svg class="pg-canvas-svg" role="img" aria-label="' + _pgEsc(ariaSummary) + '" viewBox="0 0 800 460">' +
@@ -839,7 +1190,7 @@ function _pgRenderSvg(cur, tentAnchor) {
 
       // 7. Rotating shelter geometry (anchor follows the surface scenario)
       '<g id="pgInteractiveTent" transform="translate(' + tentAnchor.x + ', ' + tentAnchor.y + ') rotate(' + _activeRotation + ')">' +
-        _pgRenderShelterCad(_activeShelter) +
+        _pgRenderShelterCad(_pgShelterModel()) +
       '</g>' +
 
       // Upright annotations (orbit the anchor as the tent rotates)
@@ -870,6 +1221,64 @@ function _pgRenderSvg(cur, tentAnchor) {
       // 9. Ambient lighting filter (tinted by time of day)
       '<rect id="pgAmbientOverlay" width="100%" height="100%" fill="url(#pgAmbientGrad)" pointer-events="none" opacity="0.35"/>' +
     '</svg>';
+}
+
+// ── Wind HUD content (active day × selected time) ─────────────────
+// ONE source for the canvas wind read-out, used by the initial markup AND
+// by every live update (time slider, day change), so the two can never state
+// different winds. `min` is the hour the values came from (null when the
+// provider ships no hourly rows and the day's camp-hour values stand in).
+function _pgWindHudContent(day) {
+  if (!day) return null;
+  var minOfDay = Math.round(_activeTimeOfDay * 60);
+  var wind = _pgWindAt(day, minOfDay);
+  var timeTag = (wind.min != null) ? _pgClock(wind.min)
+    : (day.campMin != null ? _pgClock(day.campMin) : _pgT('widget.pitch.night.daySum', 'Day summary'));
+  var locLabel = _pgActiveLocation().label || day.campName || '';
+  // Location → the moment these values describe → the day they belong to: the
+  // HUD follows the day + time the simulator is showing (user request).
+  var sub = [locLabel, timeTag, day.dateLabel].filter(Boolean).join(' · ');
+  var value = (wind.dir || '—') + ' (' + (wind.deg != null ? Math.round(wind.deg) : '—') + '°)' +
+    ' · ' + (wind.speed != null ? wind.speed + ' km/h' : '—') +
+    (wind.gust != null ? ' · ' + _pgT('widget.pitch.night.gusts', 'Gusts') + ' ' + wind.gust + ' km/h' : '');
+  return { wind: wind, value: value, sub: sub, color: _pgWindColor(wind.speed) };
+}
+
+// Keep the blueprint's accessible summary true after a live change (wind
+// slider or heading) — screen readers get the same reading the canvas shows.
+function _pgUpdateCanvasAria(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var svg = slotEl.querySelector('.pg-canvas-svg');
+  if (!svg || !svg.setAttribute) return;
+  var days = _pgLiveDays();
+  var cur = days[_activeDayIndex] || days[0];
+  if (!cur) return;
+  var surfName = _pgSurfT(_activeSurface, 'label', (SURFACE_SCENARIOS[_activeSurface] || SURFACE_SCENARIOS.rocky).label);
+  svg.setAttribute('aria-label', _pgCanvasAria(_pgWindAt(cur, Math.round(_activeTimeOfDay * 60)), surfName));
+}
+
+// Paint the live canvas HUDs from the day/time the user is simulating.
+function _pgUpdateWindHud(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var days = _pgLiveDays();
+  var cur = days[_activeDayIndex] || days[0];
+  var content = _pgWindHudContent(cur);
+  if (!content) return;
+  var windEl = slotEl.querySelector('#pgHudWind');
+  if (windEl) {
+    windEl.textContent = content.value;
+    if (windEl.setAttribute) windEl.setAttribute('data-grad', 'wind');
+    if (content.color && windEl.style && windEl.style.setProperty) windEl.style.setProperty('--gx', content.color);
+  }
+  var locEl = slotEl.querySelector('#pgHudLoc');
+  if (locEl) locEl.textContent = content.sub;
+  // The compass rose reads the same wind as the HUD text (the vane used to
+  // keep pointing at the day's camp-hour wind while the slider moved on).
+  var arrow = slotEl.querySelector('#pgCompassArrow');
+  if (arrow && content.wind.deg != null && arrow.setAttribute) {
+    arrow.setAttribute('transform', 'rotate(' + content.wind.deg + ')');
+  }
+  _pgUpdateCanvasAria(slotEl);
 }
 
 // ── Derived quality factors (live conditions × chosen scenario) ─────
@@ -1056,9 +1465,10 @@ function _pgClock(min) {
 // sunrise — mirroring how the dawn outlook is picked. Returns null when
 // the payload has no usable hourly coverage for the window (honest — no
 // fabricated low).
-function _pgOvernightLow(horizon, i, day) {
-  var wd = horizon[i];
-  var nextW = horizon[i + 1];
+//
+// Both days are passed in (the caller owns the window + lookahead rule), so
+// the low and the dawn outlook can never describe different nights.
+function _pgOvernightLow(wd, nextW, day) {
   if (!wd || !Array.isArray(wd.hourly) || !wd.hourly.length) return null;
   if (day == null || day.sunsetMin == null) return null;
   var nextSun = nextW ? _pgSunWindow(nextW) : null;
@@ -1148,8 +1558,11 @@ function _pgNightHtml(d) {
   return row + '</div>';
 }
 
-function _pgBuildHtml() {
-  var days = _pgGetItineraryDays();
+// `dayRows` is the caller's already-computed itinerary (mount passes its own
+// read so a mount never queries the weather service twice); a direct call
+// (`getContent()`) reads fresh.
+function _pgBuildHtml(dayRows) {
+  var days = dayRows || _pgGetItineraryDays();
   var hasLive = !!days.hasLive;
   if (!hasLive || !days.length) {
     return '<div class="pg-panel-wrap pg-no-data" role="status" aria-live="polite">' +
@@ -1171,7 +1584,10 @@ function _pgBuildHtml() {
   var tentAnchor = _pgTentAnchor();
   var surface = SURFACE_SCENARIOS[_activeSurface] || SURFACE_SCENARIOS.rocky;
 
-  // Timeline pills (date + elevation + gust per day)
+  // Timeline ribbon — the trip's location stated ONCE, then one card per trip
+  // day carrying the SAME field set (day + date, score, camp-hour wind /
+  // gusts / temp / rain, overnight low, moon, next-morning outlook). Repeating
+  // the location on every card said nothing the ribbon head does not.
   var timelineHtml = '';
   for (var di = 0; di < days.length; di++) {
     var d = days[di];
@@ -1182,10 +1598,12 @@ function _pgBuildHtml() {
           '<span>' + _pgEsc(d.label) + ' · ' + _pgEsc(d.dateLabel) + '</span>' +
           '<span class="pg-day-score" style="background:rgba(16,185,129,0.12);color:' + _pgScoreColor(d.score) + ';">' + d.score + '/100</span>' +
         '</div>' +
-        '<div class="pg-day-title">' + _pgEsc(d.campName) + '</div>' +
         _pgNightHtml(d) +
       '</button>';
   }
+  var ribbonHead = days._location
+    ? '<div class="pg-ribbon-loc"><span aria-hidden="true">📍</span> ' + _pgEsc(days._location) + '</div>'
+    : '';
 
   // Tactical advice (day advice + localized surface advice)
   var surfAdvice = (surface.advice || []).map(function (it, idx) {
@@ -1251,9 +1669,12 @@ function _pgBuildHtml() {
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.terrain', 'Terrain & Surface') + '</div>' +
       '<div id="pgEnvTerrain" class="pg-env-val"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgEsc(_pgSurfT(surfKey, 'terrain', surface.env.terrain)) + '</div>' +
       '<div id="pgEnvTerrainSub" class="pg-env-sub">' + _pgEsc(_pgSurfT(surfKey, 'terrainSub', surface.env.terrainSub)) + '</div></div>' +
+    // Water PROXIMITY only (user request: "remove the water recommendation").
+    // The card states where water is relative to the chosen scenario; the
+    // carry/LNT guidance it used to append is gone — the panel does not
+    // know this site's water, and a recommendation read as if it did.
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.water', 'Water Proximity') + '</div>' +
-      '<div id="pgEnvWater" class="pg-env-val"><span>💧</span> ' + _pgEsc(_pgSurfT(surfKey, 'water', surface.env.water)) + '</div>' +
-      '<div id="pgEnvWaterSub" class="pg-env-sub">' + _pgEsc(_pgSurfT(surfKey, 'waterSub', surface.env.waterSub)) + '</div></div>' +
+      '<div id="pgEnvWater" class="pg-env-val"><span>💧</span> ' + _pgEsc(_pgSurfT(surfKey, 'water', surface.env.water)) + '</div></div>' +
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.moon', 'Overnight Moon') + '</div>' +
       '<div id="pgEnvMoon" class="pg-env-val"><span>' + (cur.moonEmoji || '🌙') + '</span> ' + _pgEsc(cur.moon || '—') + '</div>' +
       '<div class="pg-env-sub">' + moonSub + '</div></div>' +
@@ -1273,17 +1694,70 @@ function _pgBuildHtml() {
       '</div>';
   }
 
+  // Location picker — only when the trip actually names more than one place
+  // (start point + placed stops). The chosen location is the one the forecast
+  // is fetched for, so the guide describes the place the user picked.
+  var locChoices = days._locations || _pgTripLocations();
+  var activeLoc = _pgActiveLocation(null, locChoices);
+  var locationPicker = '';
+  if (locChoices.length > 1) {
+    var locOpts = '';
+    for (var li = 0; li < locChoices.length; li++) {
+      locOpts += '<option value="' + _pgEsc(locChoices[li].label) + '"' +
+        (locChoices[li].label === activeLoc.label ? ' selected' : '') + '>' +
+        _pgEsc(locChoices[li].label) + '</option>';
+    }
+    locationPicker = '<div class="pg-picker">' +
+      '<span class="pg-picker-label"><span aria-hidden="true">📍</span> ' + _pgT('widget.pitch.location', 'Location') + '</span>' +
+      '<select id="pgLocationSelect" aria-label="' + _pgT('widget.pitch.locationAria', 'Trip location the guide describes') + '">' +
+        locOpts +
+      '</select>' +
+    '</div>';
+  }
+
+  // Shelter picker — the user's OWN closet shelters first (badged), then the
+  // four generic models. The selection is a SHELTER_KITS model id or
+  // 'own:<closet shelter name>'; the default is the shelter this trip's gear
+  // pack holds, else the first owned one, else the generic 1P mid tent.
+  // Mount owns the fallback for a shelter that left the closet; the render
+  // only reports the current selection (never mutates state).
+  var ownedShelters = _pgOwnedShelters();
+  var ownActive = _pgOwnedShelterByKey(_activeShelter);
+  function shelterStatusLabel(isPacked) {
+    return _pgT(isPacked ? 'widget.pitch.shelterPacked' : 'widget.pitch.shelterOwned',
+      isPacked ? 'In pack' : 'Owned');
+  }
+  var shelterOpts = '';
+  for (var oi = 0; oi < ownedShelters.length; oi++) {
+    var os = ownedShelters[oi];
+    shelterOpts += '<option value="' + _pgEsc(os.key) + '"' + (_activeShelter === os.key ? ' selected' : '') + '>' +
+      '⛺ ' + _pgEsc(os.name) + ' · ' + _pgEsc(shelterStatusLabel(os.packed)) + '</option>';
+  }
+  shelterOpts += '' +
+    '<option value="bivy"' + (_activeShelter === 'bivy' ? ' selected' : '') + '>🛌 ' + _pgT('widget.pitch.optShelter.bivy', 'Bivy · 420g') + '</option>' +
+    '<option value="tarp"' + (_activeShelter === 'tarp' ? ' selected' : '') + '>🌲 ' + _pgT('widget.pitch.optShelter.tarp', 'Tarp · 280g') + '</option>' +
+    '<option value="normal"' + (_activeShelter === 'normal' ? ' selected' : '') + '>⛺ ' + _pgT('widget.pitch.optShelter.normal', 'Normal Tent (Lanshan 1 Pro) · 740g') + '</option>' +
+    '<option value="big"' + (_activeShelter === 'big' ? ' selected' : '') + '>🏕️ ' + _pgT('widget.pitch.optShelter.big', 'Big Dome · 2,400g') + '</option>';
+  // A native <select> can only carry text, so the badge for the ACTIVE
+  // selection rides beside the control (the closet's own status, stated).
+  var shelterBadge = ownActive
+    ? '<span class="pg-shelter-badge' + (ownActive.packed ? ' pg-shelter-badge--packed' : '') + '" title="' +
+        _pgEsc(_pgT('widget.pitch.shelterBadgeTitle', 'From your gear closet')) + '">' +
+        '<span aria-hidden="true">' + (ownActive.packed ? '✓' : '🎒') + '</span> ' +
+        _pgEsc(shelterStatusLabel(ownActive.packed)) +
+      '</span>'
+    : '';
+
   var simControls = '' +
     '<div class="pg-sim-controls">' +
       syncBadge +
-      '<div class="pg-picker">' +
+      locationPicker +
+      '<div class="pg-picker pg-picker--shelter">' +
         '<span class="pg-picker-label">⛺ ' + _pgT('widget.pitch.shelter', 'Shelter') + '</span>' +
         '<select id="pgShelterSelect" aria-label="' + _pgT('widget.pitch.shelterAria', 'Shelter model') + '">' +
-          '<option value="bivy"' + (_activeShelter === 'bivy' ? ' selected' : '') + '>🛌 ' + _pgT('widget.pitch.optShelter.bivy', 'Bivy · 420g') + '</option>' +
-          '<option value="tarp"' + (_activeShelter === 'tarp' ? ' selected' : '') + '>🌲 ' + _pgT('widget.pitch.optShelter.tarp', 'Tarp · 280g') + '</option>' +
-          '<option value="normal"' + (_activeShelter === 'normal' ? ' selected' : '') + '>⛺ ' + _pgT('widget.pitch.optShelter.normal', 'Normal Tent (Lanshan 1 Pro) · 740g') + '</option>' +
-          '<option value="big"' + (_activeShelter === 'big' ? ' selected' : '') + '>🏕️ ' + _pgT('widget.pitch.optShelter.big', 'Big Dome · 2,400g') + '</option>' +
+          shelterOpts +
         '</select>' +
+        shelterBadge +
       '</div>' +
       '<div class="pg-picker">' +
         '<span class="pg-picker-label">🏔️ ' + _pgT('widget.pitch.surface', 'Surface') + '</span>' +
@@ -1335,12 +1809,16 @@ function _pgBuildHtml() {
     '<button type="button" class="pg-overflow-item" data-pg-preset="scenic"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgT('widget.pitch.preset.scenic', 'Scenic Valley View') + '</button>' +
     '<button type="button" class="pg-overflow-item" data-pg-preset="perpendicular"><span>⚠️</span> ' + _pgT('widget.pitch.preset.perp', 'Crosswind Warning Check') + '</button>';
 
+  // The wind read-out the canvas HUD starts with (live updates repaint it).
+  var windHud = _pgWindHudContent(cur) || { value: '', sub: '', color: null };
+
   return '' +
     '<div class="pg-panel-wrap">' +
       demoBanner +
+      ribbonHead +
       '<div class="pg-timeline-ribbon">' + timelineHtml + '</div>' +
 
-      '<div class="pg-sim-container">' +
+      '<div class="pg-sim-container' + (_showSimulator ? '' : ' pg-sim-collapsed') + '" id="pgSimContainer">' +
         '<div class="pg-sim-head">' +
           '<div class="pg-sim-title-group">' +
             '<span class="pg-sim-ico" aria-hidden="true">🧭</span>' +
@@ -1350,7 +1828,18 @@ function _pgBuildHtml() {
             '</div>' +
           '</div>' +
           simControls +
+          // Collapsible blueprint (user request) — the view's other sections
+          // toggle with a caret control; the sim head itself cannot BE that
+          // button (it holds the pickers), so the same affordance rides at
+          // the end of the row and drives `.pg-sim-collapsed` on the
+          // container (never an inline display, which a re-render clears).
+          '<button type="button" class="pg-sim-toggle" id="pgBtnSimToggle" aria-controls="pgSimBody" aria-expanded="' + (_showSimulator ? 'true' : 'false') + '" aria-label="' + _pgEsc(_pgT('widget.pitch.sim.toggle', 'Collapse or expand the blueprint simulator')) + '">' +
+            '<span aria-hidden="true">' + _pgEsc(_pgT('widget.pitch.sim.toggleShort', 'Blueprint')) + '</span>' +
+            '<span class="pg-caret" aria-hidden="true">▼</span>' +
+          '</button>' +
         '</div>' +
+
+        '<div class="pg-sim-body" id="pgSimBody">' +
 
         // Time of day bar
         '<div class="pg-time-bar">' +
@@ -1363,8 +1852,12 @@ function _pgBuildHtml() {
         '<div class="pg-canvas-wrap" id="pgCanvasWrap">' +
           '<div class="pg-hud-tl">' +
             '<div class="pg-hud-label">' + _pgT('widget.pitch.hud.wind', 'WIND SOURCE & GUSTS') + '</div>' +
-            '<div class="pg-hud-value pg-hud-value--wind" id="pgHudWind">' + _pgEsc(cur.windDir) + ' (' + cur.windDeg + '°) · ' + cur.windSpeed + ' km/h' + (cur.gust != null ? ' · gusts ' + cur.gust + ' km/h' : '') + '</div>' +
-            '<div class="pg-hud-sub" id="pgHudLoc">' + _pgEsc(cur.campName) + (cur.elev ? ' · ' + _pgEsc(cur.elev) : '') + '</div>' +
+            // Speed-graded wind (canonical WeatherGrades palette via --gx) for
+            // the SELECTED day + time — the sub-line names the location and the
+            // moment these values belong to (user request).
+            '<div class="pg-hud-value pg-hud-value--wind" id="pgHudWind" data-grad="wind"' +
+              (windHud.color ? ' style="--gx:' + windHud.color + ';"' : '') + '>' + _pgEsc(windHud.value) + '</div>' +
+            '<div class="pg-hud-sub" id="pgHudLoc">' + _pgEsc(windHud.sub) + '</div>' +
           '</div>' +
 
           '<div class="pg-hud-tr">' +
@@ -1407,6 +1900,7 @@ function _pgBuildHtml() {
             '<div class="pg-overflow-dropdown" id="pgPresetDropdown">' + presetsMenu + '</div>' +
           '</div>' +
         '</div>' +
+        '</div>' + // .pg-sim-body
       '</div>' +
 
       // Accordions
@@ -1433,7 +1927,7 @@ function _pgBuildHtml() {
           '<div class="pg-factors-note">' + _pgT('widget.pitch.factorNote', 'Estimated from the forecast plus your chosen surface — planning guidance, not a site survey.') + '</div>' +
           '<div class="pg-staking-summary">' +
             '<div class="pg-staking-sum-head"><span aria-hidden="true">📌</span> ' + _pgT('widget.pitch.stakingSpec', 'Staking Specifications') + '</div>' +
-            '<div id="pgStakingSummary" class="pg-staking-sum-body">' + _pgKitT(_activeShelter) + '</div>' +
+            '<div id="pgStakingSummary" class="pg-staking-sum-body">' + _pgStakingKitHtml() + '</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1462,7 +1956,7 @@ function _pgSetTimeOfDay(slotEl, hour) {
   }
 
   var minsOfDay = _activeTimeOfDay * 60;
-  var days = _pgGetItineraryDays();
+  var days = _pgLiveDays();
   var cur = days[_activeDayIndex] || days[0];
 
   // Real sun window for the active itinerary day when the forecast carries
@@ -1583,6 +2077,10 @@ function _pgSetTimeOfDay(slotEl, hour) {
   var hudMoon = slotEl.querySelector('#pgHudMoon');
   if (hudSun) hudSun.textContent = sunStatus;
   if (hudMoon) hudMoon.textContent = moonStatus;
+
+  // The wind read-out follows the same clock (user request: "show the wind
+  // related to the selected time and day").
+  _pgUpdateWindHud(slotEl);
 }
 
 // ── Rotation + aerodynamic scoring ────────────────────────────────
@@ -1636,7 +2134,7 @@ function _pgSetTentRotation(slotEl, deg) {
   var hdgTxt = slotEl.querySelector('#pgHeadingDisplay');
   if (hdgTxt) hdgTxt.textContent = _activeRotation + '° (' + _pgWindDirName(_activeRotation) + ')';
 
-  var days = _pgGetItineraryDays();
+  var days = _pgLiveDays();
   var cur = days[_activeDayIndex] || days[0];
   var aero = _pgAeroStatus(_activeRotation, cur.optimalHeading);
   var badge = slotEl.querySelector('#pgAeroBadge');
@@ -1645,6 +2143,8 @@ function _pgSetTentRotation(slotEl, deg) {
     badge.style.color = aero.color;
     badge.style.background = aero.bg;
   }
+  // The blueprint's summary names the heading that just moved.
+  _pgUpdateCanvasAria(slotEl);
 }
 
 // ── Mount / unmount ───────────────────────────────────────────────
@@ -1669,22 +2169,51 @@ function pitchGuidePanelMount(slotEl, props) {
 
   var days = _pgGetItineraryDays();
   if (!days.hasLive || !days.length) {
+    _pgMountDays = null;
     slotEl.innerHTML = '<div class="pg-panel-wrap pg-no-data" role="status" aria-live="polite">' +
       '<div class="pg-empty-title">' + _pgEsc(_pgT('widget.pitch.noData.title', 'Live pitch conditions unavailable')) + '</div>' +
       '<div class="pg-empty-body">' + _pgEsc(_pgT('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.')) + '</div>' +
     '</div>';
     return;
   }
-  if (_activeDayIndex >= days.length) _activeDayIndex = 0;
-  if (!_pgRotationInitialized) {
-    _activeRotation = days[_activeDayIndex].optimalHeading;
-    _pgRotationInitialized = true;
+  _pgMountDays = days;
+
+  // ── Selection restore (user request: "all the selections in the pitch guide
+  // should be preserved") ───────────────────────────────────────────────
+  // The trip-scoped four (day / time / heading / location) belong to ONE trip:
+  // a heading tuned for camp A must not describe camp B, so they are restored
+  // while the same trip is open and re-seeded from the trip when it changes.
+  // Surface / shelter / layers / collapsed state are preferences and survive
+  // every trip. Runs once per mount; `_pgRestored` is consumed either way.
+  var tripKey = _pgTripKey(_pgReadDraft());
+  var sameTrip = !!tripKey && tripKey === _pgPrefsTripKey;
+  _pgPrefsTripKey = tripKey;
+  if (sameTrip) {
+    if (typeof _pgRestored.day === 'number') _activeDayIndex = _pgRestored.day;
+    if (typeof _pgRestored.time === 'number') {
+      _activeTimeOfDay = _pgRestored.time;
+      _pgTimeUserTouched = true;
+    }
+    if (typeof _pgRestored.rotation === 'number') {
+      _activeRotation = _pgRestored.rotation;
+      _pgRotationUserTouched = true;
+    }
+    if (_pgRestored.location) _activeLocationId = _pgRestored.location;
+  } else {
+    _activeDayIndex = 0;
+    _activeRotation = days[0].optimalHeading;
+    _activeTimeOfDay = _pgCampHour(days[0]);
+    _activeLocationId = '';
+    _pgTimeUserTouched = false;
+    _pgRotationUserTouched = false;
   }
-  if (!_pgTimeInitialized) {
-    _activeTimeOfDay = _pgCampHour(days[_activeDayIndex]);
-    _pgTimeInitialized = true;
-  }
-  slotEl.innerHTML = _pgBuildHtml();
+  _pgRestored = { day: null, time: null, rotation: null, location: '' };
+  // A persisted shelter can vanish with the closet (or arrive before it):
+  // fall back to the trip's own default rather than an unknown selection.
+  if (!_pgShelterKeyExists(_activeShelter)) _activeShelter = _pgDefaultShelterKey();
+  if (_activeDayIndex >= days.length || _activeDayIndex < 0) _activeDayIndex = 0;
+  slotEl.innerHTML = _pgBuildHtml(days);
+  _pgWritePrefs();
 
   // Day tabs
   var dayTabs = slotEl.querySelectorAll('[data-pg-day]');
@@ -1692,8 +2221,11 @@ function pitchGuidePanelMount(slotEl, props) {
     (function (idx) {
       dayTabs[idx].addEventListener('click', function () {
         _activeDayIndex = idx;
-        _activeRotation = days[idx].optimalHeading;
+        // A heading / hour the user chose is theirs — only an untouched
+        // simulator re-seeds from the newly selected day.
+        if (!_pgRotationUserTouched) _activeRotation = days[idx].optimalHeading;
         if (!_pgTimeUserTouched) _activeTimeOfDay = _pgCampHour(days[idx]);
+        _pgWritePrefs();
         pitchGuidePanelMount(slotEl, props);
         var activeCard = slotEl.querySelector('[data-pg-day="' + idx + '"]');
         if (activeCard && typeof activeCard.scrollIntoView === 'function') {
@@ -1711,14 +2243,40 @@ function pitchGuidePanelMount(slotEl, props) {
     });
   }
 
+  // Location picker — the place the guide (and its forecast) describes.
+  var locationSelect = slotEl.querySelector('#pgLocationSelect');
+  if (locationSelect) {
+    locationSelect.addEventListener('change', function (e) {
+      var chosen = (days._locations || []).filter(function (l) { return l.label === e.target.value; })[0];
+      _activeLocationId = chosen ? chosen.label : '';
+      _pgWritePrefs();
+      pitchGuidePanelMount(slotEl, props);
+    });
+  }
+
   // Surface scenario picker
   var surfaceSelect = slotEl.querySelector('#pgSurfaceSelect');
   if (surfaceSelect) {
     surfaceSelect.addEventListener('change', function (e) {
       _activeSurface = e.target.value;
-      _activeRotation = days[_activeDayIndex].optimalHeading;
+      // Only an untouched heading re-seeds — the user's own heading is kept.
+      if (!_pgRotationUserTouched) _activeRotation = days[_activeDayIndex].optimalHeading;
       _pgWritePrefs();
       pitchGuidePanelMount(slotEl, props);
+    });
+  }
+
+  // Collapsible blueprint (persisted — user request). ONE owner for the hide:
+  // the `.pg-sim-collapsed` class on the container, so a later re-render (which
+  // clears inline styles) can never disagree with the control's state.
+  var simToggle = slotEl.querySelector('#pgBtnSimToggle');
+  if (simToggle) {
+    simToggle.addEventListener('click', function () {
+      _showSimulator = !_showSimulator;
+      _pgWritePrefs();
+      var box = slotEl.querySelector('#pgSimContainer');
+      if (box) box.classList.toggle('pg-sim-collapsed', !_showSimulator);
+      if (simToggle.setAttribute) simToggle.setAttribute('aria-expanded', _showSimulator ? 'true' : 'false');
     });
   }
 
@@ -1756,13 +2314,15 @@ function pitchGuidePanelMount(slotEl, props) {
   bindOverflow('pgBtnPresetOverflow', 'pgPresetDropdown');
   bindOverflow('pgBtnTimeOverflow', 'pgTimeDropdown');
 
-  // Time slider + collapsed preset menu
+  // Time slider + collapsed preset menu. The live update runs on every input
+  // event; the PREF is written once the drag settles (`change`).
   var timeSlider = slotEl.querySelector('#pgTimeSlider');
   if (timeSlider) {
     timeSlider.addEventListener('input', function (e) {
       _pgTimeUserTouched = true;
       _pgSetTimeOfDay(slotEl, parseFloat(e.target.value));
     });
+    timeSlider.addEventListener('change', function () { _pgWritePrefs(); });
   }
   var timeOverflowBtn = slotEl.querySelector('#pgBtnTimeOverflow');
   var timeDropdown = slotEl.querySelector('#pgTimeDropdown');
@@ -1772,6 +2332,7 @@ function pitchGuidePanelMount(slotEl, props) {
       item.addEventListener('click', function () {
         _pgTimeUserTouched = true;
         _pgSetTimeOfDay(slotEl, parseFloat(item.getAttribute('data-pg-time')));
+        _pgWritePrefs();
         // Choosing a preset closes the menu (the Layers/Presets menus rely
         // on a re-render to close; the time picker updates in place).
         if (timeDropdown) timeDropdown.classList.remove('show');
@@ -1784,8 +2345,10 @@ function pitchGuidePanelMount(slotEl, props) {
   var angleSlider = slotEl.querySelector('#pgAngleSlider');
   if (angleSlider) {
     angleSlider.addEventListener('input', function (e) {
+      _pgRotationUserTouched = true;
       _pgSetTentRotation(slotEl, parseInt(e.target.value, 10));
     });
+    angleSlider.addEventListener('change', function () { _pgWritePrefs(); });
   }
 
   // Auto-align
@@ -1793,6 +2356,8 @@ function pitchGuidePanelMount(slotEl, props) {
   if (btnAutoAlign) {
     btnAutoAlign.addEventListener('click', function () {
       _activeRotation = days[_activeDayIndex].optimalHeading;
+      _pgRotationUserTouched = true;
+      _pgWritePrefs();
       pitchGuidePanelMount(slotEl, props);
     });
   }
@@ -1811,6 +2376,8 @@ function pitchGuidePanelMount(slotEl, props) {
         else if (preset === 'vent') { _activeRotation = (data.optimalHeading + 45) % 360; }
         else if (preset === 'scenic') { _activeRotation = 90; }
         else if (preset === 'perpendicular') { _activeRotation = (data.windDeg + 90) % 360; }
+        _pgRotationUserTouched = true;
+        _pgWritePrefs();
         pitchGuidePanelMount(slotEl, props);
       });
     })(presetItems[pm]);
