@@ -14849,29 +14849,31 @@ async function runTests() {
     const refreshIdx = tdHtml.indexOf('id="td-env-refresh-btn"');
     const statusIdx = tdHtml.indexOf('td-env-status-row');
     // ONE line (user request: "consolidate … save some height"): the chips live
-    // ON the status row, with the place text before them and the ↻ after, and
-    // only the guidance strip sits below that row.
+    // ON the status row with the place text, only the guidance strip sits below.
+    // The body ↻ was removed (user request) — the header Stale chip refreshes.
+    t.assert(refreshIdx === -1,
+      'the body ↻ button is gone from the location row');
     t.assert(barIdx !== -1 && emptyIdx !== -1 && chipsIdx !== -1
-      && statusIdx !== -1 && refreshIdx !== -1
-      && barIdx < statusIdx && statusIdx < chipsIdx && chipsIdx < refreshIdx && refreshIdx < emptyIdx,
-      'merged bar: one status row holding the place, the chips and the refresh; strip below (bar '
-        + barIdx + ' < status ' + statusIdx + ' < chips ' + chipsIdx + ' < refresh ' + refreshIdx + ' < empty ' + emptyIdx + ')');
+      && statusIdx !== -1
+      && barIdx < statusIdx && statusIdx < chipsIdx && chipsIdx < emptyIdx,
+      'merged bar: one status row holding the place and the chips; strip below (bar '
+        + barIdx + ' < status ' + statusIdx + ' < chips ' + chipsIdx + ' < empty ' + emptyIdx + ')');
     t.assert(locRow && locRow.hidden === false && locRow.className === 'td-env-loc-row td-env-fresh',
       'merged bar: location bar visible, no cache tint in the no-forecast state (got "' + (locRow && locRow.className) + '")');
     const freshTxt = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
     // The merged bar must NOT repeat the empty strip's message: the strip
     // owns "No forecast for this location yet / Hit Refresh…", so the
-    // status line collapses to just the location (dot + ↻ stay) — never
+    // status line collapses to just the location — never
     // "No forecast yet · My Location" (user request: no duplicate copy).
     t.assert(freshTxt && freshTxt.textContent.indexOf('No forecast yet') === -1
       && freshTxt.textContent.indexOf('My Location') !== -1,
       'merged bar: status line carries just the location — no duplicate No forecast yet (got "' + (freshTxt && freshTxt.textContent) + '")');
     // The status DOT went with the cache copy it coloured (user request);
-    // the ↻ control stays — it is how the user acts on the guidance.
+    // the body ↻ was removed — the header Stale chip is the refresh path.
     const envDot = sb.canvas.querySelector('.td-env-fresh-dot');
     const envRefresh = sb.canvas.querySelector('#td-env-refresh-btn');
-    t.assert(!envDot && envRefresh,
-      'merged bar: no cache-state dot left, refresh button stays in the row');
+    t.assert(!envDot && !envRefresh,
+      'merged bar: no cache-state dot and no body ↻ (chip header owns refresh)');
     // (b) LIVE mode after a successful fetch keyed on the RESOLVED home
     //     coords: the strip clears and real temps render.
     sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, condition: 'Clear', _fetchedAt: Date.now() };
@@ -15451,11 +15453,9 @@ async function runTests() {
       };
     }
     const chip = fakeControl();
-    const refreshBtn = fakeControl();
     const card = {
       querySelector(sel) {
         if (sel === '#td-env-stale-badge') return chip;
-        if (sel === '#td-env-refresh-btn') return refreshBtn;
         return null;
       },
     };
@@ -15463,23 +15463,16 @@ async function runTests() {
     t.assert((chip._clickHandlers.click || []).length === 1,
       'the Stale chip carries exactly one click wiring');
     // The chip stays VISIBLE (it is status copy) but is only actionable while
-    // the refresh can actually run — the SAME precondition that OFFERS the ↻
-    // button (tdForecastRefreshAvailable), so the two entry points gate
-    // identically and neither can be the only way to reach a fetch that will
-    // return immediately.
+    // the refresh can actually run — gated on tdForecastRefreshAvailable,
+    // so a control that can only fail is never offered.
     t.assert(chip.disabled === !sb.sandbox.tdForecastRefreshAvailable(st),
       'the chip is actionable exactly while a refresh can run (got disabled='
       + chip.disabled + ' vs available=' + sb.sandbox.tdForecastRefreshAvailable(st) + ')');
-    // The ↻ control's VISIBILITY is not this pass's business any more (it is
-    // decided per paint by tdEnvRenderFreshness) — the wire only listens, and
-    // it must not decide the control's fate once, at mount.
-    t.assert(refreshBtn.hidden === false,
-      'the wire pass leaves the ↻ control\u2019s visibility alone (got hidden=' + refreshBtn.hidden + ')');
     const flashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
     const renderSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'renderers.mjs'), 'utf8');
-    t.assert(renderSrc.indexOf('refreshBtn.hidden = !(typeof tdForecastRefreshAvailable') !== -1
-      && renderSrc.indexOf('tdForecastRefreshAvailable(state)') !== -1,
-      'the render pass owns the ↻ control\u2019s visibility through the ONE predicate');
+    t.assert(mjsSrc.indexOf('id="td-env-refresh-btn"') === -1
+      && renderSrc.indexOf('#td-env-refresh-btn') === -1,
+      'the body ↻ button is fully removed from markup + render pass');
     t.assert(/btn\.hidden = !tdWeatherLive\(\);/.test(flashSrc) === false,
       'the retired mount-time visibility rule is gone (one owner, not two)');
     t.assert(/staleBtn\.disabled = !\(typeof tdForecastRefreshAvailable === 'function'/.test(flashSrc),
@@ -15493,15 +15486,6 @@ async function runTests() {
     t.assert(forced.length === 1 && forced[0] && forced[0].state === st,
       'the refresh reads the live designer state, never a stale copy');
 
-    // The ↻ control makes the identical call — the chip is a second DOOR to
-    // one path, not a second path.
-    forced.length = 0;
-    (refreshBtn._clickHandlers.click || []).forEach(function (fn) { fn(); });
-    t.assert(forced.length === 1 && forced[0] && forced[0].force === true && forced[0].canvasEl === null,
-      'the ↻ control makes the same forced call for the current state (one refresh path)'
-      + ' (got ' + JSON.stringify(forced) + ')');
-    t.assert(forced.length === 1 && forced[0] && forced[0].state === st,
-      'both refresh doors read the one live designer state');
   });
 
   await tester.group('Trip Summary ✨ Triggers: the designer owns the quick list', async (t) => {

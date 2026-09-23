@@ -1025,40 +1025,6 @@
      location bar above) — the retired .td-env-loc-select dropdown CSS is
      gone with the element (user request: the picker is now a horizontal
      scrollable row of chips; see .td-env-loc-chips/.td-env-loc-chip). */
-  .td-env-refresh {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    /* width/height/margin — neutralize the legacy unscoped `_forms.css`
-       `input, select, button { width: 100%; margin-top: 10px }` leak so the
-       icon button stays compact in the status row (AGENTS.md §5.4; same
-       convention as the retired .td-env-refresh-sm). */
-    margin: 0;
-    border-radius: 50%;
-    border: 1px solid rgba(255,255,255,0.12);
-    background: rgba(255,255,255,0.05);
-    color: inherit;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1;
-    cursor: pointer;
-    transition: all 0.15s;
-    flex-shrink: 0;
-  }
-  .td-env-refresh:hover {
-    background: rgba(255,255,255,0.12);
-    border-color: rgba(255,255,255,0.28);
-    color: var(--td-text-primary, #f8fafc);
-    transform: rotate(180deg);
-  }
-  .td-env-refresh:focus-visible {
-    outline: 2px solid var(--td-accent, #06b6d4);
-    outline-offset: 1px;
-  }
-
   /* ── Trip range line (user request) ──────────────────────── */
   /* The Conditions card's TOP row: the trip's actual dates — the
      designer-selected start (📅 day + exact time) → the planned end

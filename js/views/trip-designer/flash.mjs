@@ -689,39 +689,19 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
       } catch (_) { /* best-effort */ }
     });
   }
-  var btn = card.querySelector('#td-env-refresh-btn');
-  if (btn && !btn._wired) {
-    btn._wired = true;
-    // Whether the control is OFFERED is the render pass's decision
-    // (tdEnvRenderFreshness → tdForecastRefreshAvailable); this pass only
-    // LISTENS — one owner per question. It used to own `hidden` too, set once
-    // at mount from `tdWeatherLive()` alone, which is how a ↻ could sit on
-    // screen while every click returned early (user report: "I click on refresh
-    // and nothing happens").
-    btn.addEventListener('click', function () {
-      var state = tdGetState();
-      if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
-        // Manual refresh = FORCED: bypass the 5h throttle and the
-        // cachedRpc/AppCache TTL so the button always hits the API
-        // (user report: refresh answered from cache, looked like a no-op).
-        tdRefreshForecastForLocation(null, state, true);
-      }
-    });
-  }
-  // Header Stale chip → the SAME forced refresh (user request: "if stale we
-  // need to tint this yellow and if click it should refresh"). It delegates to
-  // the identical tdRefreshForecastForLocation(..., true) call the ↻ button
-  // makes, so the designer keeps exactly ONE refresh path. The chip must stay
-  // VISIBLE (it is status copy), so unlike the ↻ button it is DISABLED — never
-  // hidden — when there is no live forecast to refresh: demo payloads read as
-  // stale too, and a refresh there could only be a dead affordance.
+  // Header Stale chip → the forced refresh (user request: "if stale we
+  // need to tint this yellow and if click it should refresh"). The body ↻
+  // was removed from the location row — the chip is the Conditions card's
+  // refresh path. The chip must stay VISIBLE (it is status copy), so it is
+  // DISABLED — never hidden — when there is no live forecast to refresh:
+  // demo payloads read as stale too, and a refresh there could only be a
+  // dead affordance.
   var staleBtn = card.querySelector('#td-env-stale-badge');
   if (staleBtn && !staleBtn._wired) {
     staleBtn._wired = true;
-    // The SAME precondition the ↻ button is offered under
-    // (tdForecastRefreshAvailable): both controls run the identical forced
-    // refresh, so one of them must never be the only way to reach a fetch that
-    // cannot happen. The chip is status copy — disabled, never hidden.
+    // Gated on the same tdForecastRefreshAvailable predicate the body ↻
+    // used: a control that can only fail is not a control. The chip is
+    // status copy — disabled, never hidden.
     staleBtn.disabled = !(typeof tdForecastRefreshAvailable === 'function'
       && tdForecastRefreshAvailable(tdGetState()));
     staleBtn.addEventListener('click', function (e) {

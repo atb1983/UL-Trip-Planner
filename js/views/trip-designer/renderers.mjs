@@ -592,20 +592,7 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   if (!fresh) return;
   var textEl = card.querySelector('[data-bind="env-fresh-text"]');
   var badge = card.querySelector('#td-env-stale-badge');
-  // The ↻ control is OFFERED by this render pass, not by the wire pass that
-  // attaches its handler (user report: "I click on refresh and nothing
-  // happens"). Visibility and action now ask ONE predicate
-  // (`tdForecastRefreshAvailable`) — a live source with a resolvable place and a
-  // working RPC bridge — so a control that only listened cannot be on screen,
-  // and a change of source/key/place is reflected on the very next paint (Reset
-  // flips the source to '' and the button goes with it). While the wire pass
-  // owned `hidden` it was decided once, at mount, and never revisited.
-  var refreshBtn = card.querySelector('#td-env-refresh-btn');
   var missBadge = card.querySelector('#td-env-miss-badge');
-  if (refreshBtn) {
-    refreshBtn.hidden = !(typeof tdForecastRefreshAvailable === 'function'
-      && tdForecastRefreshAvailable(state));
-  }
   if (!state.origin || !state.startDate) {
     // Nothing to preview yet — the bar stays VISIBLE to carry the
     // "Waiting for a start date" guidance (which lives INSIDE this bar), with
@@ -679,35 +666,22 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
       textEl.textContent = hasChoice ? '' : (loc || '—');
     }
   }
-  // ONE refresh control on screen (v2 dedupe) — the predicate owns the rule,
-  // so the next surface that has to hide a duplicate control asks it instead
-  // of writing a second condition.
-  if (refreshBtn && typeof tdEnvRefreshControls === 'function') {
-    var _staleShowing = !!(badge && badge.hidden === false);
-    var _errorShowing = !!(emptyEl && emptyEl.hidden === false
-      && emptyEl.classList && emptyEl.classList.contains('td-env-empty--error'));
-    var _ctl = tdEnvRefreshControls(tdForecastRefreshAvailable(state), _staleShowing, _errorShowing);
-    refreshBtn.hidden = !_ctl.refresh;
-  }
 };
 
 /**
  * Which refresh controls the Conditions card offers, from three plain facts.
  *
- * The card has two refresh entry points and they are the SAME action: the
- * header's Stale chip (a real button) and the body's ↻. v1 showed both at
- * once whenever the payload was stale — two controls, one action, no new
- * capability. The rule:
+ * RETAINED as the shared predicate (tests pin it) even though the body ↻ was
+ * removed from the location row (user request): the header Stale chip is the
+ * card's refresh path. The rule:
  *
  *  - the chip NEVER stands down: a collapsed card hides the body, so the chip
  *    is the only refresh path left in that state;
- *  - the body's ↻ stands down while the chip is showing — EXCEPT in the one
- *    state whose copy points AT it: the empty strip reporting a failed refresh
- *    ends in "tap Refresh to try again", and hiding the named control would
- *    send the user to something that is not there;
  *  - neither is offered without a live source + resolvable place + working RPC
  *    bridge (`available`), because a control that can only fail is not a
- *    control.
+ *    control;
+ *  - `refresh` still reports whether a body ↻ WOULD be offered (available and
+ *    not standing down behind the chip) for callers that still ask.
  */
 globalThis.tdEnvRefreshControls = function tdEnvRefreshControls(available, staleVisible, errorVisible) {
   var can = !!available;
