@@ -179,6 +179,17 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     });
   });
 
+  // robots.txt — crawler policy for search engines and AI scrapers. Served
+  // from the project-root source (not public/) so the file is available even
+  // before a build; Cloudflare AI Labyrinth enforces the Disallow rules for
+  // bots that ignore them. text/plain + charset keeps the response nosniff-safe.
+  app.get('/robots.txt', (req, res) => {
+    res.type('text/plain').set('Cache-Control', 'public, max-age=3600');
+    res.sendFile(path.join(__dirname, '..', '..', 'robots.txt'), (err) => {
+      if (err) res.status(err.status || 404).type('text/plain').end();
+    });
+  });
+
   // Public CSV fixtures route (fixing res.sendFile ReferenceError)
   app.get('/fixtures/:filename', createPublicFixtureHandler({
     fixturesRoot: path.join(__dirname, '..', '..', 'fixtures'),
