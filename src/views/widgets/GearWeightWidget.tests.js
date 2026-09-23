@@ -862,14 +862,15 @@ async function runTests() {
     const slot = buildMockSlot({ wire: true });
     sb.sandbox.window.mountGearWeightWidget(slot);
 
-    // Pack All → checklist gains every item name.
+    // Pack All → checklist gains every CHECKLIST-universe name (plan rows +
+    // existing checklist entries), never the whole closet.
     const packAll = slot._handlers['[data-gw-pack-all]'];
     t.assert(packAll && typeof packAll._handlers.click === 'function',
       'Pack All button captured a click handler');
     packAll._handlers.click();
     const afterAll = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(afterAll['Tent'] === true && afterAll['Jacket'] === true,
-      'Pack All writes every item name to the checklist');
+      'Pack All writes every checklist-universe item name to the checklist');
 
     // Unpack All → checklist cleared.
     const unpackAll = slot._handlers['[data-gw-unpack-all]'];

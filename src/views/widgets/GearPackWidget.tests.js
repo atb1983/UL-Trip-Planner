@@ -595,6 +595,22 @@ async function runTests() {
       'a condensed mini trigger strip keeps pills visible while the banner is collapsed by default');
   });
 
+  await tester.group('forecast pills are CONTENT-SIZED (no equal-share stretch)', (t) => {
+    // User report: a trip with a single structure trigger (⚡ Quick Trip, no
+    // weather) rendered ONE pill stretched across the whole strip, because the
+    // base rule was `flex:1` inside a nowrap row. A pill states its own icon +
+    // label + value, so it hugs that content and the ROW wraps instead.
+    const stripRule = /'\.gp-fc-strip \{([^']*)'/.exec(mjsSrc);
+    const pillRule = /'\.gp-fc-pill \{([^']*)'/.exec(mjsSrc);
+    const miniPillRule = /'\.gp-fc-strip--mini \.gp-fc-pill \{([^']*)'/.exec(mjsSrc);
+    t.assert(!!stripRule && /flex-wrap:wrap/.test(stripRule[1]),
+      'the strip row wraps (a full row never squeezes the pills)');
+    t.assert(!!pillRule && /flex:0 1 auto/.test(pillRule[1]) && !/flex:1;/.test(pillRule[1]),
+      'a pill is content-sized, never an equal share of the row (got "' + (pillRule ? pillRule[1].slice(0, 60) : 'no rule') + '")');
+    t.assert(!!miniPillRule && /flex:0 0 auto/.test(miniPillRule[1]),
+      'the condensed mini row keeps its fixed content-sized pills');
+  });
+
   await tester.group('trigger strip shows the CONDITIONS that drove the gear recs (user request)', (t) => {
     // Varied draft: 21°C / 1°C / wind 38 / rain 65 → UV (21 ≥ 20), Windy
     // (38 > 25), Rainy (65 > 30). NOT a raw forecast — no Max/Min/Wind/
@@ -6142,6 +6158,68 @@ async function runTests() {
     t.assert(driftOv.hidden === false, 'clicking Pack vs. Closet opens the review panel');
     t.assert(driftBody._innerHTML.indexOf('in sync') !== -1,
       'empty drift renders the in-sync state');
+
+    // The review states the CHECKLIST pair from the same seam as the card's
+    // badge — the pack-vs-closet panel carries no count of its own. The mount
+    // computes `progress` once, so a second sandbox with a checklist is what
+    // makes the pair nonzero.
+    // gear: [] + noLastApiResult keeps the PLAN out of the pair, so the
+    // checklist is the whole universe (2 entries, 1 ticked).
+    const sbPair = buildSandbox({
+      gear: [],
+      noLastApiResult: true,
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Quilt': false }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbPair.sandbox);
+    const pairSlot = buildMockSlot();
+    const pairBody = { _innerHTML: '' };
+    Object.defineProperty(pairBody, 'innerHTML', {
+      get: function () { return this._innerHTML; },
+      set: function (v) { this._innerHTML = String(v); },
+    });
+    const pairOv = {
+      hidden: true,
+      removeAttribute: function (a) { if (a === 'hidden') this.hidden = false; },
+      setAttribute: function (a) { if (a === 'hidden') this.hidden = true; },
+      querySelector: function (sel) { return sel === '[data-gp-drift-body]' ? pairBody : null; },
+    };
+    pairSlot._els['.gp-drift-overlay'] = pairOv;
+    pairSlot._els['[data-gp-drift-body]'] = pairBody;
+    sbPair.sandbox.window.mountGearPackWidget(pairSlot);
+    const pairProgress = sbPair.sandbox.window.gearPackChecklistProgress();
+    t.assert(pairProgress && pairProgress.total === 2,
+      'precondition: the checklist holds two entries (got ' + JSON.stringify(pairProgress) + ')');
+    pairSlot._card.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gp-review-drift]' ? { getAttribute: function () { return null; } } : null; } },
+    });
+    t.assert(pairBody._innerHTML.indexOf('1/2 packed') !== -1,
+      'the review states the canonical checklist pair (1/2 packed)');
+    t.assert(pairBody._innerHTML.indexOf('in sync') !== -1,
+      'and renders the diff state underneath it');
+
+    // No seam value to state (an empty checklist) → no pair line at all: the
+    // review never invents a vacant 0/0.
+    const sbNoPair = buildSandbox({ gear: [], noLastApiResult: true });
+    vm.runInContext(stripEsm(mjsSrc), sbNoPair.sandbox);
+    const noPairSlot = buildMockSlot();
+    const noPairBody = { _innerHTML: '' };
+    Object.defineProperty(noPairBody, 'innerHTML', {
+      get: function () { return this._innerHTML; },
+      set: function (v) { this._innerHTML = String(v); },
+    });
+    noPairSlot._els['.gp-drift-overlay'] = {
+      hidden: true,
+      removeAttribute: function (a) { if (a === 'hidden') this.hidden = false; },
+      setAttribute: function () {},
+      querySelector: function (sel) { return sel === '[data-gp-drift-body]' ? noPairBody : null; },
+    };
+    noPairSlot._els['[data-gp-drift-body]'] = noPairBody;
+    sbNoPair.sandbox.window.mountGearPackWidget(noPairSlot);
+    noPairSlot._card.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gp-review-drift]' ? { getAttribute: function () { return null; } } : null; } },
+    });
+    t.assert(noPairBody._innerHTML.indexOf('packed') === -1,
+      'an empty checklist states no pair in the review (got ' + JSON.stringify(noPairBody._innerHTML.slice(0, 80)) + ')');
     // Close button hides it again.
     const closeTarget = {
       closest: function (sel) { return sel === '[data-gp-drift-close]' ? { getAttribute: function () { return null; } } : null; },

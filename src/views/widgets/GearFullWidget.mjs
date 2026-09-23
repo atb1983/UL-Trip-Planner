@@ -21,6 +21,26 @@
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
+  /** The CANONICAL checklist pair — `window.gearPackChecklistProgress`
+   *  (GearPackCore, published by GearPackWidget), the same read the rail badge,
+   *  the AT CTA and the Gear Pack / Gear Weight cards use. `null` when the
+   *  bridge is not loaded, so this panel can fall back to its own list rather
+   *  than stating a fraction nobody can move. Never a private tally: the
+   *  retired count walked `appDataStore.getGearList()` and read an
+   *  `item.packed` field the checklist never sets, so the badge could only ever
+   *  read "0/N" while the pack was in fact packed. */
+  function _checklistPair() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.gearPackChecklistProgress === 'function') {
+        var p = window.gearPackChecklistProgress();
+        if (p && p.total !== undefined && p.total !== null) {
+          return { packed: Math.max(0, Number(p.packed) || 0), total: Math.max(0, Number(p.total) || 0) };
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /** Re-render the gear checklist from the store without a full mount.
    *  Shared by mount() and the Phase 3 keyed-store subscription callback
    *  (reactive badge system). Only the list container + badge are
@@ -46,7 +66,13 @@
           html += '<div class="at-insp-gear-item"><span class="nm">' + gName + '</span><span class="wt">' + gWt + '</span></div>';
         }
         gearListEl.innerHTML = html;
-        setBind(slotEl, 'at-insp-gear-badge', packed + '/' + gearList.length);
+        // The badge states the checklist's completion from the one seam; the
+        // list keeps its own rows (name + weight) and only supplies the
+        // fallback pair when the bridge is absent (a pre-boot page).
+        var pair = _checklistPair();
+        var badgePacked = pair ? pair.packed : packed;
+        var badgeTotal = pair ? pair.total : gearList.length;
+        setBind(slotEl, 'at-insp-gear-badge', badgeTotal > 0 ? badgePacked + '/' + badgeTotal : '--/--');
       } else {
         gearListEl.innerHTML = '<div class="at-insp-gear-empty">No gear data loaded</div>';
         setBind(slotEl, 'at-insp-gear-badge', '--/--');

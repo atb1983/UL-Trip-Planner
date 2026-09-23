@@ -1093,6 +1093,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // Manual-mode checklist: the list is the user's own, so an empty pack
     // says so instead of listing the closet (GearPackWidget.getGearItems).
     'widget.gearpack.manualEmpty': 'Your pack is empty \u2014 add gear from your closet.',
+    // The empty message is the ACTION (tapping it scrolls to + flashes the
+    // gear search), so it carries its own CTA line + accessible name.
+    'widget.gearpack.manualEmptyAction': 'Search your closet',
     // An EMPTY checklist states nothing rather than a vacant "0/0 packed" —
     // the Gear Pack card's badge/mini label (widget.gearpack.badgeEmpty), its
     // v2 status pill (widget.gearpack.v2.itemsEmpty*) and the Gear Weight
@@ -6639,6 +6642,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.v2.actOptimize': '&#9878;&#65039; Optimizar',
     'widget.gearpack.v2.empty': 'Aún no hay nada preparado \u2014 abre Editar mochila para empezar.',
     'widget.gearpack.manualEmpty': 'Tu mochila está vacía \u2014 añade equipo desde tu armario.',
+    'widget.gearpack.manualEmptyAction': 'Buscar en tu armario',
     'widget.gearpack.badgeEmpty': 'Aún no hay nada',
     'widget.gearpack.v2.badgeEmpty': 'Aún no hay nada',
     'widget.gearpack.v2.itemsEmpty': 'Aún no hay nada en tu lista',

@@ -15,9 +15,38 @@
 // Canonical ghost-packed map reader (td_gear_packed_missing) lives in
 // GearPackCore.mjs — single source of truth shared with the Gear Pack widget
 // and the Weight Breakdown card (decomposition + side-widget audit).
-import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
+// _checklistPresentSet / _normGearName are the same membership keys
+// gearPackChecklistProgress uses so this card's universe is the CHECKLIST
+// (presence ∪ plan ∪ ghosts), never the whole closet.
+import { _getGhostPacked, _checklistPresentSet, _normGearName } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
+
+  // The gear CHECKLIST universe (normalized names): every td_gear_checklist
+  // entry (presence — true OR false), the plan's list (gearPackChecklistProgress
+  // counts plan rows before the first tick), and truthy ghost-packed records.
+  // The distribution filters to this set — a 67-item closet with a 12-item
+  // checklist reports 12, not 67.
+  function _checklistUniverseSet(packed) {
+    var universe = _checklistPresentSet(packed || {});
+    try {
+      var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+        ? window.lastApiResult.totalList : [];
+      for (var i = 0; i < plan.length; i++) {
+        var key = _normGearName(plan[i] && (plan[i].name || plan[i].item));
+        if (key) universe[key] = true;
+      }
+    } catch (_) {}
+    try {
+      var ghosts = _getGhostPacked() || {};
+      for (var g in ghosts) {
+        if (!Object.prototype.hasOwnProperty.call(ghosts, g) || !ghosts[g]) continue;
+        var gKey = _normGearName(g);
+        if (gKey) universe[gKey] = true;
+      }
+    } catch (_) {}
+    return universe;
+  }
 
   function _getItems() {
     var items = [];
@@ -139,6 +168,17 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
     var items = _getItems();
     var packed = _getPacked();
 
+    // Scope to the CHECKLIST universe (checklist presence ∪ plan ∪ ghosts) —
+    // the closet is inventory, not this trip's pack. The head total and every
+    // category share below measure only those rows.
+    var candidateCount = items.length;
+    var universe = _checklistUniverseSet(packed);
+    items = items.filter(function (it) {
+      if (!it) return false;
+      var key = _normGearName(it.name || it.item || '');
+      return !!(key && universe[key]);
+    });
+
     // Categorize and compute weights. The distribution is by TOTAL weight
     // (carry + worn + consumables) so the shares always sum to 100% — the
     // bar IS the percentage shown next to it (reskin: the old card showed
@@ -215,7 +255,11 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
     }
 
     if (catNames.length === 0) {
-      html += '<div class="gc-empty">No gear data</div>';
+      // A closet with nothing in the checklist is not "no gear" — it names
+      // what is missing (same copy as the Weight card's empty progress row).
+      html += '<div class="gc-empty">' + (candidateCount > 0
+        ? 'No items in your checklist yet'
+        : 'No gear data') + '</div>';
     }
 
     html += '</div></div>';

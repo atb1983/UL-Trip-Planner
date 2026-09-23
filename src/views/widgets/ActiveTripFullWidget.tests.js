@@ -3309,6 +3309,100 @@ async function runTests() {
       'the card never mounts the map panel itself — the shared seam is the one opener');
   });
 
+  await tester.group('gear pane: the stated pack pair is the canonical checklist pair', (t) => {
+    // REGRESSION (one seam): the Active pane stated THIS list's fraction —
+    // "x / y items packed for this trip" over plan → draft → closet. During an
+    // Active Trip the plan cache is nulled, so a 3-item closet read as the
+    // pack's total while the Gear Pack card beside it stated the checklist's.
+    // The pair now comes from the ONE seam (window.gearPackChecklistProgress),
+    // the same read the card, the rail badge and the Gear Weight card use.
+    const sb = buildSandbox({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+          { name: 'Stove + Pot', category: 'Cook', weight: 320 },
+        ]),
+        td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }),
+      },
+    });
+    let pair = { packed: 2, total: 9, pct: 22 };
+    // Sandbox stub via Object.assign: the repo's window-namespace gate counts
+    // literal `window.X =` writes, and a test sandbox stub is not a product
+    // global.
+    Object.assign(sb.sandbox.window, { gearPackChecklistProgress: function () { return pair; } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    function makeChk(checked) {
+      const cls = new Set(checked ? ['checked'] : []);
+      return {
+        classList: {
+          add(c) { cls.add(c); },
+          remove(c) { cls.delete(c); },
+          contains(c) { return cls.has(c); },
+          toggle(c) { if (cls.has(c)) cls.delete(c); else cls.add(c); },
+        },
+      };
+    }
+    function makeRow(name, wt, checked) {
+      const handlers = {};
+      return {
+        _handlers: handlers,
+        _attrs: { 'data-name': name, 'data-weight': String(wt), 'data-type': 'base' },
+        _chk: makeChk(checked),
+        firstChild: null,
+        addEventListener(ty, fn) { handlers[ty] = fn; },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        querySelector(sel) { return sel === '.atf-gear-chk' ? this._chk : null; },
+        // The active pane decorates each PACKED row with a dead-weight toggle.
+        insertBefore() {},
+        appendChild() {},
+      };
+    }
+    const rows = [makeRow('Tent', 1800, true), makeRow('Puffy Jacket', 450, false), makeRow('Stove + Pot', 320, false)];
+    const statusEl = { textContent: '' };
+    const slot = buildMockSlot();
+    slot._els['#atf-gear-pack-status'] = statusEl;
+    slot._els['#atf-gear-prog-fill'] = { style: {} };
+    slot._els['#atf-p-gear-val'] = { textContent: '' };
+    slot._all['.atf-gear-item'] = rows;
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+
+    t.assert(slot._innerHTML.indexOf('2 / 9 items') !== -1,
+      'the pane states the canonical pair, never the closet-sized list');
+    t.assert(slot._innerHTML.indexOf('0 / 3 items') === -1,
+      'and never the 3-item closet it drew its rows from');
+
+    // The compact card's Go/No-Go Gear pillar reads the same seam (the full
+    // panel's gear tab states the pair itself, above). The pillar renders only
+    // while the trip is not live, so this mount is the pre-trail shape.
+    const compactSlot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'pre-deploy' });
+    t.assert(compactSlot._innerHTML.indexOf('22% Pkd') !== -1,
+      'the compact Gear pillar states the same percentage');
+    t.assert(compactSlot._innerHTML.indexOf('0% Pkd') === -1,
+      'and never a tally of its own');
+
+    // A live tick re-reads the seam — the DOM walk above owns the WEIGHTS only.
+    pair = { packed: 3, total: 9, pct: 33 };
+    rows[1]._handlers.click();
+    t.assert(statusEl.textContent === '33% Packed (3/9)',
+      'after a tick the pane re-states the seam (got "' + statusEl.textContent + '")');
+
+    // No seam (a pre-boot page): fail soft to the pane's own list numbers.
+    const sbLocal = buildSandbox({
+      storage: {
+        td_gear_closet: JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 1800 }]),
+        td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbLocal.sandbox);
+    const slotLocal = buildMockSlot();
+    sbLocal.sandbox.window.mountActiveTripFull(slotLocal, { state: 'active' });
+    t.assert(slotLocal._innerHTML.indexOf('0 / 1 items') !== -1,
+      'without the seam the pane keeps its own list pair (0 / 1 items)');
+  });
+
   return tester.report();
 }
 
