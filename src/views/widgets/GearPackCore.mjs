@@ -1621,6 +1621,68 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
   }
 
+  // ── Uniform weather color grading (canonical WeatherGrades) ──────────
+  // Temperature / rain / wind colors on every Gear Pack surface come from
+  // window.WeatherGrades (the one palette the env card, AT conditions and
+  // Pitch widgets already use). Fail-soft mirrors of the same thresholds
+  // keep a sandbox without the bridge on the same palette.
+  function _wg() {
+    return (typeof window !== 'undefined' && window.WeatherGrades) || null;
+  }
+  function _gradeTempColor(t) {
+    var n = (typeof t === 'number') ? t : parseFloat(t);
+    if (isNaN(n)) return null;
+    var WG = _wg();
+    if (WG && typeof WG.tempColor === 'function') {
+      var c = WG.tempColor(n);
+      if (c) return c;
+    }
+    if (typeof window !== 'undefined' && window.GearKit && typeof window.GearKit.tempColorForDisplay === 'function') {
+      return window.GearKit.tempColorForDisplay(n);
+    }
+    if (n <= 0) return '#93c5fd';
+    if (n <= 8) return '#67e8f9';
+    if (n < 15) return '#6ee7b7';
+    if (n <= 30) return '#ffffff';
+    if (n <= 34) return '#facc15';
+    if (n <= 36) return '#fb923c';
+    if (n <= 38) return '#ef4444';
+    return '#dc2626';
+  }
+  function _gradeRainColor(r) {
+    var n = (typeof r === 'number') ? r : parseFloat(r);
+    if (isNaN(n)) return null;
+    var WG = _wg();
+    if (WG && typeof WG.rainColor === 'function') {
+      var c = WG.rainColor(n);
+      if (c) return c;
+    }
+    if (n <= 10) return '#93c5fd';
+    if (n < 30) return '#60a5fa';
+    if (n < 60) return '#38bdf8';
+    return '#2563eb';
+  }
+  function _gradeWindColor(w) {
+    var n = (typeof w === 'number') ? w : parseFloat(w);
+    if (isNaN(n)) return null;
+    var WG = _wg();
+    if (WG && typeof WG.windColor === 'function') {
+      var c = WG.windColor(n);
+      if (c) return c;
+    }
+    if (n < 12) return '#6ee7b7';
+    if (n < 25) return '#fcd34d';
+    if (n < 40) return '#fb923c';
+    return '#f87171';
+  }
+  /** Inline style for a graded reading value (temp | rain | wind). */
+  function _gradeStyle(metric, value) {
+    var color = metric === 'rain' ? _gradeRainColor(value)
+      : metric === 'wind' ? _gradeWindColor(value)
+      : _gradeTempColor(value);
+    return color ? ' style="color:' + color + ';"' : '';
+  }
+
   // Live temperature (°C) → GearKit band (icon + color), or null when the
   // kit is unavailable / the value isn't a number.
   function _fcTempBand(celsius) {
@@ -1718,6 +1780,7 @@
         '<span class="gp-fc-v"' + vStyle + '>' + value + '</span>' +
         '</div>');
     }
+    // WeatherGrades is the ONE palette for temp / rain / wind readings.
     var tHigh = ctx.tempHigh != null ? Number(ctx.tempHigh) : NaN;
     var tLow = ctx.tempLow != null ? Number(ctx.tempLow) : NaN;
     var wind = parseFloat(ctx.wind);
@@ -1727,11 +1790,10 @@
     // briefing always carries the min/max; the trigger pills below add the
     // WHY (cold / hot / windy …) on top of the raw range.
     if (!isNaN(tHigh) && !isNaN(tLow)) {
-      // Color-graded range pills (user request): Max reads warm (orange ☀️)
-      // and Min reads cool (sky-blue ❄️) — the same tint treatment as the
-      // Overnight pill — so the always-on range matches the trigger pills.
-      add('&#9728;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', '#fb923c'); // ☀️
-      add('&#10052;&#65039;', 'Min Temp', Math.round(tLow) + '°C', '#60a5fa'); // ❄️
+      // Uniform WeatherGrades tempColor on both ends of the range (the
+      // fixed orange/sky pair was a private palette beside the canonical one).
+      add('&#9728;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
+      add('&#10052;&#65039;', 'Min Temp', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#60a5fa'); // ❄️
     }
     // Count of always-on data pills (activity + temp range) — mini skips
     // these and prefers the condition triggers below.
@@ -1740,23 +1802,21 @@
     // Temperature triggers — the label is the condition, the temp is the sub.
     if (!isNaN(tLow)) {
       if (tLow <= -10) {
-        add('&#129482;', 'Very Cold', Math.round(tLow) + '°C', '#a5b4fc'); // 🧊
+        add('&#129482;', 'Very Cold', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#a5b4fc'); // 🧊
       } else if (tLow < 0) {
-        var cB = _fcTempBand(tLow);
-        add('&#129398;', 'Cold', Math.round(tLow) + '°C', (cB && cB.color) || '#fca5a5'); // 🥶
+        add('&#129398;', 'Cold', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#fca5a5'); // 🥶
       }
     }
     if (!isNaN(tHigh) && tHigh > 25) {
-      var hB = _fcTempBand(tHigh);
-      add('&#9728;&#65039;', 'Hot', Math.round(tHigh) + '°C', (hB && hB.color) || '#fb923c'); // ☀️
+      add('&#9728;&#65039;', 'Hot', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
     }
     // UV / sun protection — the sun-hat + sunglasses rules trigger from warm
     // days even before 'hot'.
     if (!isNaN(tHigh) && tHigh >= 20) add('&#128374;&#65039;', 'UV', 'Sun protection', '#fcd34d'); // 🕶️
     // Windy — strong+ only (calm/breezy are not gear triggers).
-    if (!isNaN(wind) && wind > 25) add('&#128168;', 'Windy', Math.round(wind) + ' km/h', '#fcd34d'); // 💨
+    if (!isNaN(wind) && wind > 25) add('&#128168;', 'Windy', Math.round(wind) + ' km/h', _gradeWindColor(wind) || '#fcd34d'); // 💨
     // Rainy — shell/rain gear triggers from >30%.
-    if (!isNaN(rain) && rain > 30) add('&#127783;&#65039;', 'Rainy', Math.round(rain) + '%', '#60a5fa'); // 🌧️
+    if (!isNaN(rain) && rain > 30) add('&#127783;&#65039;', 'Rainy', Math.round(rain) + '%', _gradeRainColor(rain) || '#60a5fa'); // 🌧️
     // Trip structure.
     if (_isOvernightTrip(draft)) add('&#127769;', 'Overnight', _nightsTxt(draft), '#c4b5fd'); // 🌙
     else if (_isQuickTrip(draft)) add('&#9889;', 'Quick Trip', '&le; 6 h', '#67e8f9'); // ⚡
@@ -2349,29 +2409,29 @@
       // No inline styles: the grid, the chip box and the badge sizing are
       // class rules in the widget's injected stylesheet
       // (.gp-wx-manual-triggers …), so this markup is pure structure.
+      // No second strategy UI: the pack-context row-1 segment is the only
+      // mode switcher (v2 consolidation). Readings are color-graded through
+      // the canonical WeatherGrades palette (temp / rain / wind).
       return '<div class="gp-wx-ctx gp-wx-ctx--manual">' +
-        '<div class="gp-wx-txt"><strong>Packing Advisory</strong> &middot; Trail weather triggers:' +
-          '<div class="gp-wx-manual-cta">Prefer see recommendations or focus on ultralight? ' +
-            '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="recommended">&#10024; Recommended</button>' +
-            '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="ultralight">&#129693; Ultralight</button>' +
-          '</div>' +
+        '<div class="gp-wx-txt"><strong>Packing Advisory</strong> &middot; Trail weather triggers' +
+          ' <span class="gp-txt-missing">Mode switches live in Strategy above.</span>' +
         '</div>' +
         '<div class="gp-wx-manual-triggers">' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span>❄️ Dawn Low (' + nightVal + ')</span><span class="card-badge ' + (Number(nightVal) <= 0 ? 'amber' : 'green') + '">' + (Number(nightVal) <= 0 ? 'FREEZE' : 'NOMINAL') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (Number(nightVal) <= 0 ? '⚠️ Sub-zero night dip · Insulation advised' : 'Mild overnight temperature') + '</span></div>' +
+            '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>\u2744\uFE0F Dawn Low (' + nightVal + ')</span><span class="card-badge ' + (Number(nightVal) <= 0 ? 'amber' : 'green') + '">' + (Number(nightVal) <= 0 ? 'FREEZE' : 'NOMINAL') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (Number(nightVal) <= 0 ? '\u26A0\uFE0F Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span>☀️ Day Peak (' + dayVal + ')</span><span class="card-badge ' + (Number(dayVal) >= 25 ? 'amber' : 'cyan') + '">' + (Number(dayVal) >= 25 ? 'HEAT' : 'MILD') + '</span></div>' +
+            '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>\u2600\uFE0F Day Peak (' + dayVal + ')</span><span class="card-badge ' + (Number(dayVal) >= 25 ? 'amber' : 'cyan') + '">' + (Number(dayVal) >= 25 ? 'HEAT' : 'MILD') + '</span></div>' +
             '<div class="wx-rule-action"><span>' + (Number(dayVal) >= 22 ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature') + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span>💨 Gusts (' + windVal + ')</span><span class="card-badge ' + (Number(windVal) >= 35 ? 'amber' : 'green') + '">' + (Number(windVal) >= 35 ? 'GUSTY' : 'CALM') + '</span></div>' +
+            '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>\uD83D\uDCA8 Gusts (' + windVal + ')</span><span class="card-badge ' + (Number(windVal) >= 35 ? 'amber' : 'green') + '">' + (Number(windVal) >= 35 ? 'GUSTY' : 'CALM') + '</span></div>' +
             '<div class="wx-rule-action"><span>' + (Number(windVal) >= 35 ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span>🌧️ Precip (' + rainVal + ')</span><span class="card-badge ' + (Number(rainVal) >= 30 ? 'critical' : 'green') + '">' + (Number(rainVal) >= 30 ? 'RAIN' : 'DRY') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (Number(rainVal) >= 30 ? 'Waterproof rain jacket mandatory' : '72h clear radar · Rain shell optional') + '</span></div>' +
+            '<div class="wx-rule-top"><span' + _gradeStyle('rain', rainVal) + '>\uD83C\uDF27\uFE0F Precip (' + rainVal + ')</span><span class="card-badge ' + (Number(rainVal) >= 30 ? 'critical' : 'green') + '">' + (Number(rainVal) >= 30 ? 'RAIN' : 'DRY') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (Number(rainVal) >= 30 ? 'Waterproof rain jacket mandatory' : '72h clear radar \u00b7 Rain shell optional') + '</span></div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -2450,4 +2510,4 @@ try {
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeTempColor, _gradeRainColor, _gradeWindColor, _gradeStyle };

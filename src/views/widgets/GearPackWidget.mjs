@@ -178,7 +178,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // Module-scope state for forecast fold
   // Weather banner fold — canonical collapsible head (label + rule + right
   // chevron, mirrors .ov-section-head). CONDENSED BY DEFAULT (user request):
-  // the collapsed banner keeps a very short trigger-pill row (.gp-wx-mini)
+  // the collapsed pack-context keeps a short pill row (.gp-pc-pills)
   // and the full body only shows once the user expands. The choice is
   // persisted (td_gear_wx_banner_fold) so an explicit expand survives
   // reloads; same namespace pattern as the other td_gear_* keys.
@@ -3040,53 +3040,67 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // Build HTML
     var body = '';
 
-    // ── Strategy Selector Segment (Top-Level) ───────────────────────────
-    body += '<div class="gp-strategy-bar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">' +
-      '<div style="display:flex; align-items:center; gap:8px;">' +
-        '<span style="font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8);">Strategy:</span>' +
+    // ── Pack Context panel — ONE chrome box for strategy + weather ──────
+    // (v2 mockup proposal/gear-pack-strategy-wx-v2.html: strategy segment,
+    // panel shortcuts and weather status/detail share one border. The
+    // shortcuts stay on the RIGHT of row 1 in every state, including the
+    // no-forecast / weather-off variant.)
+    var pcNoWx = !hasWeather || !weatherPluginEnabled || isApiKeyMissing;
+    var pcCollapsed = pcNoWx ? true : _gpWxBannerCollapsed;
+    var pcRules = (mustCount + autoCount) || 3;
+    var pcIcon = pcNoWx ? '\u26A0\uFE0F' : (currentStrategy === 'manual' ? '\uD83C\uDF24\uFE0F' : '\u26A1');
+    var pcChip = pcNoWx
+      ? '<span class="gp-pc-chip gp-pc-chip--warn">No forecast</span>'
+      : (currentStrategy === 'manual'
+        ? '<span class="gp-pc-chip gp-pc-chip--manual">Manual</span>'
+        : '<span class="gp-pc-chip gp-pc-chip--rules">' + pcRules + ' rules</span>');
+    var pcStatusTxt = pcNoWx
+      ? '<b>' + (!weatherPluginEnabled ? 'Weather off' : (isApiKeyMissing ? 'No weather key' : 'No forecast')) + '</b> \u00b7 add a key for live gear logic. Manual mode.'
+      : (currentStrategy === 'manual'
+        ? 'Your list \u00b7 weather is <b>advisory</b> only'
+        : '<b>Weather-driven pack logic</b> \u00b7 MUST / AUTO badges below follow these rules');
+    var pcDiscloseLbl = currentStrategy === 'manual' ? 'Advisory' : 'Weather rules';
+    // Expandable detail only when live weather context can say more than the
+    // status row (no forecast / plugin off / key missing = static status).
+    var pcCanExpand = !pcNoWx;
+
+    body += '<div class="gp-pack-context' + (pcNoWx ? ' gp-pc--static gp-pc--nw' : '') + (pcCollapsed ? ' gp-wx-collapsed' : '') + '">';
+    // Row 1 — strategy + panel shortcuts (always right) + disclosure.
+    body += '<div class="gp-pc-row1">' +
+      '<div class="gp-pc-strat">' +
+        '<span class="gp-pc-strat-lbl">Strategy</span>' +
         '<div class="strategy-segment gp-strategy-segment">' +
-          '<button type="button" class="strat-btn' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual" title="Manual mode: your own pack list — starts empty, add gear manually & see trail weather triggers">📋 Manual</button>' +
-          '<button type="button" class="strat-btn' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>✨ Recommended</button>' +
+          '<button type="button" class="strat-btn' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual" title="Manual mode: your own pack list \u2014 starts empty, add gear manually & see trail weather triggers">\uD83D\uDCCB Manual</button>' +
+          '<button type="button" class="strat-btn' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>\u2728 Recommended</button>' +
           '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>&#129693; Ultralight</button>' +
         '</div>' +
       '</div>' +
-      // Right side: the Auto-Pack CTA (recommended/ultralight + weather)
-      // plus the 🧰 Gear Closet / ⚙️ Gear Optimizer panel-shortcut icons
-      // (user request: the icons live on the strategy bar and open the
-      // FULL panel versions — same data-gp-action seams as before, handled
-      // by the card-level delegation).
-      '<div style="display:flex; align-items:center; gap:8px;">' +
+      '<div class="gp-pc-right">' +
         _getGearShortcutsHtml() +
+        (pcCanExpand
+          ? '<button type="button" class="gp-pc-disclose" data-gp-wx-toggle="1" aria-controls="gp-wx-body" aria-expanded="' + (pcCollapsed ? 'false' : 'true') + '">' +
+              pcDiscloseLbl + ' <span class="gp-pc-chev" aria-hidden="true">\u25BE</span>' +
+            '</button>'
+          : '') +
       '</div>' +
     '</div>';
-
-    // Weather banner: morphs between "Active Weather Rules & Dynamic Gear Logic" and "Trail Weather Triggers"
-    var wxTitle = currentStrategy === 'manual' ? 'Trail Weather Triggers' : 'Active Weather Rules & Dynamic Gear Logic';
-    var wxIcon = currentStrategy === 'manual' ? '🌤️' : (hasWeather ? '⚡' : '⚠️');
-    var wxBadge = currentStrategy === 'manual'
-      ? '<span class="card-badge cyan" style="font-size:8.5px; margin-left:8px; padding:1px 6px; border-radius:3px; background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.3); color:#38bdf8; font-weight:750;">MANUAL ADVISORY</span>'
-      : '<span class="card-badge green" style="font-size:8.5px; margin-left:8px; padding:1px 6px; border-radius:3px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#6ee7b7; font-weight:750;">' + ((mustCount + autoCount) || 3) + ' RULES APPLIED</span>';
-
-    body += '<div class="gp-wx-banner' + (hasWeather ? '' : ' gp-wx-banner--nw') + (_gpWxBannerCollapsed ? ' gp-wx-collapsed' : '') + '">';
-    body += '<div class="gp-wx-head" data-gp-wx-toggle="1" role="button" tabindex="0" aria-controls="gp-wx-body" aria-expanded="' + (_gpWxBannerCollapsed ? 'false' : 'true') + '">' +
-      '<span class="lbl"><span class="ic" aria-hidden="true">' + wxIcon + '</span>' + wxTitle + wxBadge + '</span>' +
-      '<span class="rule" aria-hidden="true"></span>' +
-      '<span class="gp-wx-chevron" aria-hidden="true">▾</span>' +
+    // Row 2 — always-visible status line (was the banner head + mini pills).
+    // Clicking it toggles detail when expandable; static amber status when not.
+    body += '<div class="gp-pc-row2"' +
+      (pcCanExpand
+        ? ' data-gp-wx-toggle="1" role="button" tabindex="0" aria-controls="gp-wx-body" aria-expanded="' + (pcCollapsed ? 'false' : 'true') + '"'
+        : '') + '>' +
+      '<span class="gp-pc-status-ic" aria-hidden="true">' + pcIcon + '</span>' +
+      '<span class="gp-pc-status-txt">' + pcChip + '<span>' + pcStatusTxt + '</span></span>' +
+      '<span class="gp-pc-pills">' + _triggerStrip(wxCtx, draft, hasWeather, true) + '</span>' +
       '</div>';
-    // Condensed trigger pills (user request): the banner is collapsed by
-    // default, so a VERY short pill row of the key trail-weather triggers
-    // stays visible under the head (.gp-wx-mini, visible only while
-    // .gp-wx-collapsed); the full advisory + strip live in the expandable
-    // body below.
-    body += '<div class="gp-wx-mini" id="gp-wx-mini">' + _triggerStrip(wxCtx, draft, hasWeather, true) + '</div>';
-    body += '<div class="gp-wx-body" id="gp-wx-body">';
-    body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing);
-    // Single Trail Weather Triggers strip (user request): the trigger pills
-    // (gp-fc-strip from GearPackCore) already carry the temp range, wind,
-    // rain and overnight conditions — the old profile-chip row
-    // (#profileChipsContainer) was a duplicate and is gone.
-    body += _triggerStrip(wxCtx, draft, hasWeather);
-    body += '</div>';
+    // Row 3 — expandable detail only (no second collapsible head).
+    if (pcCanExpand) {
+      body += '<div class="gp-pc-row3 gp-wx-body" id="gp-wx-body">';
+      body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing);
+      body += _triggerStrip(wxCtx, draft, hasWeather);
+      body += '</div>';
+    }
     body += '</div>';
 
     // Quick Add Search
@@ -3157,9 +3171,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         '<div class="gp-main-actions">' +
           // Canonical Demo data / DEMO badge — top-right of the widget when the
           // weather key is missing or weather is disabled (opens the shared
-          // demo dialog). The top strategy segment bar (gp-strategy-bar above)
-          // is the only strategy switcher; the legacy Strategy dropdown menu
-          // was removed (user request).
+          // demo dialog). The strategy segment inside gp-pack-context is the only
+          // switcher; the legacy dropdown and manual advisory mode buttons are gone.
           _weatherDemoBadge() +
         '</div>' +
       '</div>' +
@@ -3515,21 +3528,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         return;
       }
 
-      // Manual-mode advisory shortcut → jump straight to an auto mode
-      // (same persistence + selection path as the strategy segment, so the
-      // results are identical to choosing Recommended/Ultralight there).
-      var advStratBtn = e.target.closest('[data-gp-advisory-strategy]');
-      if (advStratBtn) {
-        if (!hasWeather) {
-          if (e.stopPropagation) e.stopPropagation();
-          return;
-        }
-        var advKey = advStratBtn.getAttribute('data-gp-advisory-strategy') || 'recommended';
-        try { window.localStorage.setItem('td_gear_pack_strategy', advKey); } catch (_) {}
-        _applyPackStrategy(slotEl, props, advKey, strategySource, strategySource, strategyMissing, wxCtx);
-        return;
-      }
-
       // Weather shortcut actions: Enable Weather Plugin / Add API Key / Weather Settings
       var enableWxBtn = e.target.closest('[data-gp-action="enable-weather-plugin"]');
       if (enableWxBtn) {
@@ -3610,13 +3608,21 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         return;
       }
 
-      // Weather banner fold — canonical head toggle (chevron on the right)
+      // Pack-context weather detail fold — disclosure button + status row
+      // share data-gp-wx-toggle; the panel class is the one open/closed owner.
       var wxToggle = e.target.closest('[data-gp-wx-toggle]');
       if (wxToggle) {
-        var wxBanner = wxToggle.closest('.gp-wx-banner');
-        if (wxBanner) {
-          var wxClosed = wxBanner.classList.toggle('gp-wx-collapsed');
+        var wxPanel = wxToggle.closest('.gp-pack-context');
+        if (wxPanel && !wxPanel.classList.contains('gp-pc--static')) {
+          var wxClosed = wxPanel.classList.toggle('gp-wx-collapsed');
           wxToggle.setAttribute('aria-expanded', wxClosed ? 'false' : 'true');
+          // Keep any sibling toggle (disclosure + status row) in sync.
+          try {
+            var wxSibs = wxPanel.querySelectorAll('[data-gp-wx-toggle][aria-expanded]');
+            for (var wxi = 0; wxi < wxSibs.length; wxi++) {
+              wxSibs[wxi].setAttribute('aria-expanded', wxClosed ? 'false' : 'true');
+            }
+          } catch (_) { /* mock slots without querySelectorAll */ }
           _gpWxBannerCollapsed = wxClosed;
           try { window.localStorage.setItem(GP_WX_BANNER_FOLD_KEY, wxClosed ? '1' : '0'); } catch (_) {}
         }
@@ -4823,8 +4829,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         if (ovK && !ovK.hidden) { _closeSwapDrawer(slotEl); return; }
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        // Weather banner head is a role=button — Enter/Space toggles the fold
-        // via the same delegated click path (the click bubbles to the card).
+        // Pack-context disclosure / status row are role=button — Enter/Space
+        // toggles the fold via the same delegated click path (bubbles to card).
         var wxHead = e.target.closest('[data-gp-wx-toggle]');
         if (wxHead) { e.preventDefault(); wxHead.click(); return; }
         var cb = e.target.closest('[data-gp-cb]');
@@ -5144,41 +5150,45 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // placements.
       '.gp-qa-add-new { display:block; width:100%; margin:0; padding:8px 12px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer; background:rgba(168,85,247,0.12); border:1px dashed rgba(168,85,247,0.4); color:#c4b5fd; font-family:inherit; transition:all 0.15s; } ' +
       '.gp-qa-add-new:hover { background:rgba(168,85,247,0.22); border-color:rgba(168,85,247,0.6); color:#ddd6fe; } ' +
-      '.gp-wx-banner { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); } ' +
-      '.gp-wx-banner--nw { background:linear-gradient(135deg,rgba(245,158,11,0.06),transparent 100%); border:1px solid rgba(245,158,11,0.12); } ' +
-      // Canonical collapsible head — mirrors the dashboard/AT .ov-section-head
-      // (label + flex rule + chevron pinned right; collapsed rotates the chevron
-      // and hides the body).
-      '.gp-wx-head { display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; border-radius:8px; padding:2px 4px; margin:-4px -4px 0; transition:background 0.15s ease; } ' +
-      '.gp-wx-head:hover { background:rgba(255,255,255,0.04); } ' +
-      '.gp-wx-head:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
-      '.gp-wx-head .lbl { font-family:\'Sora\'; font-weight:850; font-size:10px; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); display:flex; align-items:center; gap:6px; white-space:nowrap; } ' +
-      '.gp-wx-head .lbl .ic { font-size:13px; } ' +
-      '.gp-wx-head .rule { flex:1; height:1px; background:linear-gradient(90deg,rgba(6,182,212,0.25),rgba(255,255,255,0.04)); } ' +
-      '.gp-wx-head .gp-wx-chevron { font-size:10px; opacity:0.4; transition:transform 0.2s ease; } ' +
-      '.gp-wx-banner.gp-wx-collapsed .gp-wx-chevron { transform:rotate(-90deg); } ' +
-      '.gp-wx-banner.gp-wx-collapsed .gp-wx-body { display:none; } ' +
-      // Condensed trigger pills (user request): a very short strip under the
-      // head, visible ONLY while the banner is collapsed; empty strips (no
-      // weather/temps) hide the whole row.
-      '.gp-wx-mini { display:none; padding:6px 2px 0; } ' +
-      '.gp-wx-mini:empty { display:none; } ' +
-      '.gp-wx-banner.gp-wx-collapsed .gp-wx-mini { display:block; } ' +
-      '.gp-fc-strip--mini { margin:0; flex-wrap:wrap; } ' +
+      // ── Pack Context (one chrome box: strategy + weather status/detail) ──
+      '.gp-pack-context { display:flex; flex-direction:column; margin-bottom:14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); overflow:hidden; } ' +
+      '.gp-pack-context.gp-pc--nw { background:linear-gradient(135deg,rgba(245,158,11,0.07),rgba(15,23,42,0.55)); border-color:rgba(245,158,11,0.16); } ' +
+      '.gp-pc-row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.06); } ' +
+      '.gp-pc-strat { display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; } ' +
+      '.gp-pc-strat-lbl { font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8); } ' +
+      // Shortcuts stay pinned to the RIGHT of row 1 in every state (incl. no forecast).
+      '.gp-pc-right { display:flex; align-items:center; gap:6px; margin-left:auto; flex-shrink:0; } ' +
+      '.gp-pc-disclose { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:750; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:999px; padding:4px 10px; cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; min-height:28px; } ' +
+      '.gp-pc-disclose:hover { border-color:rgba(6,182,212,0.4); color:#fff; } ' +
+      '.gp-pc-disclose:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-pc-chev { font-size:9px; opacity:0.55; transition:transform 0.2s ease; display:inline-block; } ' +
+      '.gp-pack-context.gp-wx-collapsed .gp-pc-chev { transform:rotate(-90deg); } ' +
+      // Status row — always visible; clickable only when detail can expand.
+      '.gp-pc-row2 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 12px; background:rgba(0,0,0,0.18); border-bottom:1px solid rgba(255,255,255,0.05); user-select:none; } ' +
+      '.gp-pack-context:not(.gp-pc--static) .gp-pc-row2 { cursor:pointer; } ' +
+      '.gp-pack-context:not(.gp-pc--static) .gp-pc-row2:hover { background:rgba(0,0,0,0.28); } ' +
+      '.gp-pack-context:not(.gp-wx-collapsed) .gp-pc-row2 { border-bottom:none; } ' +
+      '.gp-pc-row2:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:-2px; } ' +
+      '.gp-pc-status-ic { font-size:12px; line-height:1; flex-shrink:0; } ' +
+      '.gp-pc-status-txt { font-size:11px; color:var(--text-secondary,#94a3b8); min-width:0; flex:1; display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; } ' +
+      '.gp-pc-status-txt b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
+      '.gp-pc-chip { font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; padding:1px 6px; border-radius:999px; white-space:nowrap; } ' +
+      '.gp-pc-chip--rules { background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#6ee7b7; } ' +
+      '.gp-pc-chip--manual { background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.3); color:#38bdf8; } ' +
+      '.gp-pc-chip--warn { background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); color:#fbbf24; } ' +
+      '.gp-pc-pills { display:flex; flex-wrap:wrap; gap:5px; min-width:0; } ' +
+      '.gp-pc-pills:empty { display:none; } ' +
+      // Expandable detail — hidden while collapsed (one fold owner).
+      '.gp-pc-row3 { display:flex; flex-direction:column; gap:10px; padding:10px 12px 12px; } ' +
+      '.gp-pack-context.gp-wx-collapsed .gp-wx-body, .gp-pack-context.gp-wx-collapsed .gp-pc-row3 { display:none; } ' +
+      '.gp-fc-strip--mini { margin:0; flex-wrap:wrap; padding-top:0; } ' +
       '.gp-fc-strip--mini .gp-fc-pill { flex:0 0 auto; padding:3px 8px; } ' +
       '.gp-fc-strip--mini .gp-fc-l { font-size:8px; } ' +
       '.gp-fc-strip--mini .gp-fc-v { font-size:9.5px; } ' +
-      // Inside the unified banner the advisory is a plain text row (the
-      // banner owns the box chrome); it only needs flex spacing here.
+      // Inside the pack-context detail the advisory is a plain text row.
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +
-      '.gp-wx-manual-cta { margin-top:5px; padding-bottom:6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
-      // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
-      // the legacy unscoped `button { width:100%; margin-top:25px }` from
-      // _forms.css — otherwise the two mode buttons stretch full-width and get
-      // pushed down below the text instead of sitting beside it (same reset as
-      // .gp-action-btn / .gp-qa-btn).
-      '.gp-wx-mode-btn { font-size:10.5px; font-weight:800; padding:2px 9px; border-radius:99px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.06); color:var(--text-primary,#f8fafc); cursor:pointer; font-family:inherit; width:auto; margin:0; flex:0 0 auto; white-space:nowrap; } ' +
-      '.gp-wx-mode-btn:hover { background:rgba(255,255,255,0.12); border-color:rgba(6,182,212,0.45); } ' +
+      // Strategy label inside row 1 — same visual weight as the old bar label.
+      '.gp-pc-row1 .strategy-segment { margin:0; } ' +
       // Manual advisory's four trail-weather triggers. The wrapper's grid used
       // to be an INLINE style in the generator and the chips had no rules at
       // all (reported: "wx-rule-chip … missing css"), so the readings + badges
