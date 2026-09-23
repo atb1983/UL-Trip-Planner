@@ -1106,6 +1106,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.v2.itemsEmpty': 'No items in your checklist yet',
     'widget.gearpack.v2.itemsEmptyHint': 'Add gear in Edit Pack to start packing',
     'widget.gearWeight.emptyChecklist': 'No items in your checklist yet',
+    // The card's Summary / Pack All / Unpack All row has no subject while the
+    // checklist is empty, so it is disabled with this reason as its tooltip.
+    'widget.gearWeight.actionsEmptyHint': 'Add gear in Edit Pack to pack a list first',
     'widget.gearWeight.confirmBare': 'Confirm gear packed',
     // Edit Pack modal's segmented control. The trip's phase decides which
     // segments are enabled and which one the modal opens on (checklist while
@@ -6647,6 +6650,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.v2.itemsEmpty': 'Aún no hay nada en tu lista',
     'widget.gearpack.v2.itemsEmptyHint': 'Añade equipo en Editar mochila para empezar',
     'widget.gearWeight.emptyChecklist': 'Aún no hay nada en tu lista',
+    'widget.gearWeight.actionsEmptyHint': 'Añade equipo en Editar mochila para crear una lista',
     'widget.gearWeight.confirmBare': 'Confirmar equipo preparado',
     'widget.gearpack.seg.aria': 'Vista de la mochila',
     'widget.gearpack.seg.edit': '✏️ Editar mochila',

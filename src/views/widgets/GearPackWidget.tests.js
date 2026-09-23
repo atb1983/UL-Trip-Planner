@@ -1540,7 +1540,7 @@ async function runTests() {
       'kit categories still recommend their gear (optimizer parity)');
   });
 
-  await tester.group('Manual mode hides NOT-IN-CLOSET / recommended rows (optimizer parity)', (t) => {
+  await tester.group('Manual mode hides NOT-IN-CLOSET / recommended rows (optimizer parity)', async (t) => {
     // Same sparse closet as the detection test above — but with the pack
     // strategy forced to MANUAL. The Gear Optimizer's manual mode shows only
     // closet gear (no suggestion chips), so the pack must not inject the
@@ -1566,6 +1566,48 @@ async function runTests() {
     t.assert(slotManualEmpty._innerHTML.indexOf('widget.gearpack.manualEmpty') === -1
       || slotManualEmpty._innerHTML.indexOf('gp-empty') !== -1,
       'manual mode with nothing added states that the pack is empty');
+
+    // The message IS the action (user request): tapping "Your pack is empty"
+    // sends the user to the gear search through the SAME seam the group ✚
+    // uses — scroll + focus + flash the quick-add bar — so the empty state is
+    // not a dead end. It is a real <button> (keyboard-operable) carrying its
+    // own CTA line + accessible name.
+    const emptyHtml = slotManualEmpty._innerHTML;
+    t.assert(/<button type="button" class="gp-empty gp-empty--action" data-gp-qa-empty="1"/.test(emptyHtml),
+      'the empty message is a button wired to the quick-add seam');
+    t.assert(emptyHtml.indexOf('Your pack is empty') !== -1
+      && emptyHtml.indexOf('Search your closet') !== -1,
+      'it keeps the sentence and names the action it performs');
+    t.assert(/aria-label="[^"]*Your pack is empty[^"]*Search your closet[^"]*"/.test(emptyHtml),
+      'and its accessible name states both (got "'
+        + (/aria-label="([^"]*)"/.exec(emptyHtml) || [])[1] + '")');
+
+    // A click lands on the search: the input takes focus and the bar flashes
+    // (the flash is what tells the user where the focus went), then clears.
+    const qaBar = {
+      _cls: new Set(),
+      offsetWidth: 100,
+      classList: {
+        add(c) { this._s.add(c); },
+        remove(c) { this._s.delete(c); },
+        contains(c) { return this._s.has(c); },
+        _s: null,
+      },
+    };
+    qaBar.classList._s = qaBar._cls;
+    const qaInp = { value: 'Tent', _focused: false, focus() { this._focused = true; }, scrollIntoView() { this._scrolled = true; } };
+    slotManualEmpty._els['.gp-quick-add-bar'] = qaBar;
+    slotManualEmpty._els['.gp-qa-input'] = qaInp;
+    slotManualEmpty._els['.gp-qa-pill'] = { hidden: false, innerHTML: 'x', title: '', setAttribute() {} };
+    slotManualEmpty._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-qa-empty]' ? { getAttribute: () => null } : null) },
+    });
+    t.assert(qaInp._focused === true, 'clicking the empty message focuses the quick-add input');
+    t.assert(qaInp._scrolled === true, 'and scrolls it into view');
+    t.assert(qaBar.classList.contains('gp-qa-flash'), 'and flashes the bar it pointed at');
+    t.assert(qaInp.value === '', 'a pristine search (no stale term)');
+    await new Promise((r) => setTimeout(r, 1700));
+    t.assert(!qaBar.classList.contains('gp-qa-flash'), 'the flash clears itself afterwards');
 
     const sbManual = buildSandbox({
       gear: gear,

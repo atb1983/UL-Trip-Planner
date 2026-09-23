@@ -939,6 +939,25 @@ async function runTests() {
       'overflow-anchor applies to both the forms column and the sections');
   });
 
+  await tester.group('TripDesignerView.html: wind tile separates the value from its direction arrow', (t) => {
+    // User report: "add a separation between the km/h and the wind arrow". The
+    // arrow is an ::after box ROTATED to the wind bearing, so the gap has to
+    // live OUTSIDE the transform — a margin on that box. A space inside
+    // `content` cannot hold it: it is trimmed at the start of an inline-block
+    // (and a trailing one would rotate with the glyph), which is what shipped
+    // and read as no gap at all.
+    const rule = /\.td-env-wind-grad\[data-wind-deg\]::after\s*\{([\s\S]*?)\}/.exec(htmlSrc);
+    t.assert(!!rule, 'the wind-arrow rule exists');
+    const body = rule ? rule[1] : '';
+    t.assert(/content:\s*'\\2191'/.test(body),
+      'the arrow glyph carries no leading space in its own box (got "'
+        + (/content:\s*'([^']*)'/.exec(body) || [])[1] + '")');
+    t.assert(/margin-left:\s*6px/.test(body),
+      'the separation is the pseudo-element margin (6px), outside the rotation');
+    t.assert(/transform:\s*rotate\(var\(--wind-deg, 0deg\)\)/.test(body),
+      'the arrow still rotates to the wind bearing');
+  });
+
   await tester.group('TripDesignerView.html: per-section tints follow the light spectrum (purple → blue → cyan → green → darker green)', (t) => {
     // Visible-light spectrum order for the Where/What/Who/When/Details steps:
     // Purple (~400nm) → Blue (~470nm) → Cyan (~490nm) → Green (~530nm) →
