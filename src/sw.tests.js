@@ -37,6 +37,7 @@ const ORIGIN = 'http://127.0.0.1:3000';
 const TILE_URL = 'https://a.tile.openstreetmap.org/13/4004/3133.png';
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const HTML_BYTES = new TextEncoder().encode('<html><body>429 Too Many Requests</body></html>');
+const SVG_BYTES = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
 
 /** Strip ESM syntax so the module source can run in a plain script context
  *  (same seam src/panels/MapPanel.tests.js uses). */
@@ -135,7 +136,8 @@ function opaqueResponse(body) {
  * Load the real sw.js. `fetchPlan` decides what the mocked fetch does per call:
  *   { cors: 'image' | 'html' | 'notok' | 'throw', plain: 'ok' | 'throw',
  *     shellModule: 'ok' | 'html' | '404' | 'throw',
- *     document: 'shell' | 'json' | 'notok' | 'throw' }
+ *     document: 'shell' | 'json' | 'notok' | 'throw',
+ *     artwork: 'ok' | 'html' | 'throw' }
  * Every fetch is recorded so the tests can assert what was requested.
  */
 function loadSw(overrides) {
@@ -200,6 +202,15 @@ function loadSw(overrides) {
         return corsTypedResponse(PNG_BYTES, 'image/png');
       }
       if (plan.plain === 'throw') throw new TypeError('Failed to fetch');
+      // The app's image-based backdrop artwork, precached at install. Reached
+      // only after the offline switch above, so `plain: 'throw'` takes it down
+      // with everything else (an offline install caches nothing).
+      if (url.indexOf('/assets/svg/') !== -1) {
+        const kind = plan.artwork || 'ok';
+        if (kind === 'throw') throw new TypeError('Failed to fetch');
+        if (kind === 'html') return new Response('<html>not an image</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+        return new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } });
+      }
       // The shell DOCUMENT (the worker's scope root) — fetched plain at install,
       // or as the navigation itself. Simulated AFTER the plain-throw switch, so a
       // test that takes the network down still takes it down here.
@@ -520,8 +531,12 @@ function bodyText(res) {
   await t('a non-JavaScript body is never pinned into the cache (a mid-deploy HTML page)', async () => {
     const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok', shellModule: 'html' } });
     await fireLifecycle(sw, 'install');
-    assert.strictEqual(sw.caches._entries(staticCacheName(sw)).size, 0,
-      'a 200 text/html answer at a module URL is not stored (the browser would refuse it, with nosniff)');
+    const keys = [...sw.caches._entries(staticCacheName(sw)).keys()];
+    shellPaths(sw).forEach((p) => assert.ok(keys.indexOf(ORIGIN + p) === -1,
+      'a 200 text/html answer at ' + p + ' is not stored (the browser would refuse it, with nosniff)'));
+    // The artwork list is the only other thing install puts in this cache.
+    assert.deepStrictEqual(keys.filter((k) => k.indexOf('/assets/svg/') === -1), [],
+      'nothing beyond the artwork list was stored');
   });
 
   await t('behind a dev server they are left alone AND never cached', async () => {
@@ -612,6 +627,67 @@ function bodyText(res) {
     assert.strictEqual(sw.caches._entries(shellCacheName(sw)).size, 0, '...so the shell cache stays empty');
   });
 
+  console.log('\n5c. Backdrop artwork: the chosen background survives a cold offline run');
+  // User report: "dashboard if no connection to the server we do not load our
+  // normal bg". Every backdrop mode except the robot wallpaper is pure CSS (a
+  // gradient or a data: URI), so the wallpaper is the ONE ambient image the
+  // dashboard pulls — and static is stale-while-revalidate, i.e. an asset is
+  // only in the cache after a fetch this worker CONTROLLED. The load that
+  // registered the worker was not controlled, so a first-ever offline run found
+  // an empty static cache and the backdrop URL 404'd in the CSS.
+  const artworkUrl = (p) => new URL(p, ORIGIN + '/sw.js').href;
+  const ART = artworkUrl('/assets/svg/wallpaper 2.svg');
+
+  await t('outside dev, install precaches the backdrop artwork', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    const paths = sw.sandbox.SHELL_BACKDROP_ASSETS;
+    assert.ok(Array.isArray(paths) && paths.length >= 1, 'the artwork list is not empty');
+    const store = sw.caches._entries(staticCacheName(sw));
+    paths.forEach((p) => assert.ok(store.has(artworkUrl(p)), 'precached ' + p));
+    const req = sw.calls.filter((c) => c.url.indexOf('/assets/svg/') !== -1);
+    assert.strictEqual(req.length, paths.length, 'each artwork path is fetched exactly once');
+    assert.strictEqual(req[0].cacheMode, 'no-store', '...without leaving a copy in the HTTP cache');
+    assert.strictEqual(req[0].mode, 'same-origin', '...as a same-origin request');
+    // The URL is the one the CSS asks for (the file name has a space in it), so
+    // the cache key has to be the normalized form the browser requests.
+    assert.ok(store.has(ORIGIN + '/assets/svg/wallpaper%202.svg'),
+      'the space in the file name is encoded the way the CSS url() is');
+  });
+
+  await t('…and the cached artwork answers its request offline', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    sw.plan.plain = 'throw';
+    // A CSS background / <img> request: no-cors, destination 'image'.
+    const out = dispatch(sw, { url: ART, method: 'GET', mode: 'no-cors', destination: 'image' });
+    assert.ok(out.responded, 'the artwork request is handled by the worker');
+    const body = await bodyText(await out.response);
+    assert.ok(/<svg/.test(body), 'the cached artwork is served, so the dashboard still paints its bg');
+    assert.notStrictEqual(body.length, 0, '...as a real body, not a bare 504');
+  });
+
+  await t('a non-image answer for the artwork is never pinned', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok', artwork: 'html' } });
+    await fireLifecycle(sw, 'install');
+    const store = sw.caches._entries(staticCacheName(sw));
+    sw.sandbox.SHELL_BACKDROP_ASSETS.forEach((p) =>
+      assert.ok(!store.has(artworkUrl(p)), 'HTML answered for ' + p + ' is not stored'));
+    // The shell modules are still precached — this refuses ONE file, not install.
+    assert.ok(store.has(ORIGIN + '/src/utils/Config.mjs'), 'the module precache is unaffected');
+    const unreachable = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok', artwork: 'throw' } });
+    await fireLifecycle(unreachable, 'install');
+    assert.ok(unreachable.caches._entries(staticCacheName(unreachable)).has(ORIGIN + '/src/utils/Config.mjs'),
+      'an unreachable artwork only costs the artwork (install still completes)');
+  });
+
+  await t('behind a dev server the artwork is not fetched at all', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'js', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    assert.strictEqual(sw.calls.filter((c) => c.url.indexOf('/assets/svg/') !== -1).length, 0,
+      'a live dev server owns the asset graph; nothing is precached from it');
+  });
+
   console.log('\n6. Source contracts: the decision stays measured, never guessed');
 
   await t('the dev-vs-production decision is measured, and the default stays off', () => {
@@ -641,6 +717,21 @@ function bodyText(res) {
       'the document is fetched no-store and verified as HTML before it is cached');
     assert.ok(SW_SRC.indexOf('precacheShellDocument') < SW_SRC.indexOf('async function resolveShellModuleMode('),
       'the document precache is defined before the decision point that calls it');
+    // The backdrop artwork rides the SAME decision (see 5c): one list in the
+    // shared classifier module, one image-verified precache in the worker, and
+    // no directory scan (the generated artwork set is 79 SVGs).
+    assert.ok(/var SHELL_BACKDROP_ASSETS = \[[\s\S]*?\];/.test(CACHE_SRC)
+      && /'\/assets\/svg\//.test(CACHE_SRC),
+      'the artwork is an explicit same-origin list in the classifier module');
+    assert.ok(!/SHELL_BACKDROP_ASSETS[\s\S]{0,200}(?:readdir|glob)/.test(CACHE_SRC + SW_SRC),
+      '...never a directory scan');
+    assert.ok(/import \{[^}]*SHELL_BACKDROP_ASSETS[^}]*\} from '\/js\/offline-cache\.mjs';/.test(SW_SRC),
+      'the worker imports that list instead of copying it');
+    assert.ok(/async function precacheBackdropArtwork\(\)/.test(SW_SRC)
+      && /isImageContentType\(res\.headers\.get\('content-type'\)\)/.test(SW_SRC),
+      'the artwork must BE an image before it is pinned');
+    assert.ok(/if \(shellModuleCaching\) \{[\s\S]{0,900}precacheBackdropArtwork\(\);/.test(SW_SRC),
+      'it is precached only once this origin is known not to be a dev server');
     assert.ok(SW_SRC.indexOf('console.log') === -1,
       'no bare console.log in the worker (audit:console is a blocking gate)');
   });

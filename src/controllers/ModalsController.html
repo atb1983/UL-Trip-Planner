@@ -3789,6 +3789,25 @@
             window.AppCache.scopeToUser(snap.email || '');
           }
         } catch (_) { /* best-effort */ }
+
+        // Per-account visual theme, OFFLINE (user report: "if no connection to
+        // the server we do not load our normal bg"). The theme — colour tint,
+        // backdrop, custom canvas colour, render mode — is DEVICE-LOCAL
+        // (per-account localStorage keys), so nothing has to be fetched to
+        // paint it; it is applied only by the identity-resolved pass above,
+        // and the boot deliberately clears the attributes until that pass so
+        // one account's backdrop can never leak into the next. Offline there
+        // WAS no such pass: the auth check rejected, the snapshot hydrated
+        // __userIdentity, and the dashboard then painted the neutral default
+        // background (and the ToD sky renderer, which reads the scoped key
+        // through the identity, never fired) until the user opened the Theme
+        // panel. The snapshot IS that identity, so its email scopes
+        // getThemePrefKey to exactly the keys the online session wrote — the
+        // cached theme is applied here with no server round-trip. With NO
+        // snapshot (no identity) the neutral default stands, unchanged.
+        if (window.__userIdentity && typeof window.globalApplyAccountTheme === 'function') {
+          try { window.globalApplyAccountTheme(); } catch (_) { /* best-effort */ }
+        }
       });
   }
   window.globalUpdateUserInfo = globalUpdateUserInfo;
@@ -3857,6 +3876,16 @@
         }
       }
       doc.setAttribute('data-bg-tone', tone);
+      // The backdrop LAYER (the single element that paints a non-ToD backdrop:
+      // the robot wallpaper, summit, compass, aurora, stars, cyber, invaders).
+      // ColorTintPanel owns that element (it is included in the shell), so this
+      // applier goes through it instead of duplicating the bookkeeping —
+      // otherwise html[data-backdrop] said 'robot' while nothing painted, which
+      // is why only opening the Theme panel ever brought a pattern backdrop
+      // back after a reload.
+      if (window.ColorTintPanel && typeof window.ColorTintPanel.syncBackdropLayer === 'function') {
+        try { window.ColorTintPanel.syncBackdropLayer(savedBackdrop); } catch (_) { /* non-fatal */ }
+      }
       // Keep the depth-of-day backdrop renderer in sync.
       if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
         try { window.globalRenderTimeOfDayBackdrop(new Date().getHours(), savedBackdrop === 'tod'); } catch (_) { /* non-fatal */ }
