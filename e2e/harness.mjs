@@ -92,7 +92,7 @@ app.get('/api/auth/csrf', (_req, res) => {
 
 // Logged-in demo identity so the shell chrome mounts without the legacy
 // login pipeline. Browser consumers read window.__userIdentity from here.
-  app.get('/api/auth/check', (_req, res) => {
+app.get('/api/auth/check', (_req, res) => {
   res.json({
     authenticated: true,
     user: DEMO_USER,
