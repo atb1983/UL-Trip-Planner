@@ -529,6 +529,32 @@ async function runTests() {
     t.assert(html4.indexOf('>Quick Trip<') !== -1 && html4.indexOf('&le; 6 h') !== -1,
       'quick draft triggers the Quick Trip pill');
 
+    // Trip activity (user request): the selected activity leads the strip
+    // with GearKit.actMeta icon/label/color — never a hand-rolled label.
+    const actHike = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { origin: 'Sierra', activity: 'hike' }, true);
+    t.assert(actHike.indexOf('>Activity<') !== -1 && actHike.indexOf('>Hiking<') !== -1,
+      'hike draft states Activity → Hiking (GearKit actMeta label)');
+    t.assert(actHike.indexOf('&#127939;') !== -1 || actHike.indexOf('🏔') !== -1,
+      'activity pill uses the GearKit hiking icon');
+    t.assert(actHike.indexOf('#10b981') !== -1,
+      'activity pill carries the GearKit hiking tint (#10b981)');
+    t.assert(actHike.indexOf('>Activity<') < actHike.indexOf('>Max Temp<'),
+      'activity leads the strip (before the always-on temp range)');
+    const actNone = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { origin: 'Sierra' }, true);
+    t.assert(actNone.indexOf('>Activity<') === -1,
+      'a draft with no activity adds no activity pill');
+    const actCustom = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { origin: 'Sierra', activity: 'custom', customActivityName: 'Kayaking' }, true);
+    t.assert(actCustom.indexOf('>Activity<') !== -1 && actCustom.indexOf('Kayaking') !== -1,
+      'custom activity uses the stored customActivityName as the value');
+    const actMini = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '38 km/h', rain: 65 },
+      { origin: 'Sierra', activity: 'cycle' }, true, true);
+    t.assert(actMini.indexOf('gp-fc-strip--mini') !== -1
+      && actMini.indexOf('>Activity<') !== -1 && actMini.indexOf('>Cycling<') !== -1,
+      'mini strip leads with the activity pill when the trip has one');
+
     // The night COUNT is never the stored length's fraction (user report: a
     // one-night trip reading "0.10000000000000009 nights"). An overnight plan
     // stores the fractional distance to the next sunrise (2 dp), so

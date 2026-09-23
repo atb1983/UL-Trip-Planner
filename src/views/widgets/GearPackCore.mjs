@@ -1660,24 +1660,55 @@
     return nights + (nights === 1 ? ' night' : ' nights');
   }
 
+  // Trip activity pill for the trigger strip (user request): state the
+  // active trip's selected activity alongside the weather/structure
+  // triggers. Icon + label + tint come from GearKit.actMeta (the one
+  // vocabulary every gear surface shares); a custom activity uses its
+  // stored name. '' when the draft has no activity (or 'any').
+  function _activityPill(draft) {
+    if (!draft) return '';
+    var raw = draft.activity;
+    if (!raw || raw === 'any') return '';
+    var custom = (raw === 'custom' && draft.customActivityName)
+      ? String(draft.customActivityName).trim() : '';
+    var gk = _gk();
+    var meta = (gk && typeof gk.actMeta === 'function') ? gk.actMeta(raw) : null;
+    var icon = custom ? '&#9999;&#65039;' : ((meta && meta.icon) || '&#128205;'); // ✏️ / actMeta / 📍
+    var label = custom || (meta && meta.label) || String(raw);
+    var color = (meta && meta.color) || '';
+    var tint = color ? ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"' : '';
+    var vStyle = color ? ' style="color:' + color + ';"' : '';
+    return '<div class="gp-fc-pill"' + tint + '>' +
+      '<span class="gp-fc-ico" aria-hidden="true">' + icon + '</span>' +
+      '<span class="gp-fc-l">Activity</span>' +
+      '<span class="gp-fc-v"' + vStyle + '>' + _esc(label) + '</span>' +
+      '</div>';
+  }
+
   // Trigger strip (user request): instead of a raw weather forecast (max /
   // min temp, wind, precip — "that is more like a weather forecast"), the
   // banner lists the CONDITIONS that drove the gear recommendations: cold /
   // very cold / hot, UV, windy, rainy, plus trip structure (overnight /
-  // quick trip). Each pill = icon + trigger label (the MAIN message) +
-  // value sublabel (e.g. 🥶 Cold / -3°C). Temperature colors come from the
-  // canonical GearKit bands (same source of truth as the optimizer matrix);
-  // wind/rain/UV use the local severity tiers. With weather but no active
-  // trigger, a neutral 'Conditions Nominal' pill is shown; with no weather
-  // and no trip triggers the strip is omitted (the amber unavailable banner
-  // already covers that case).
+  // quick trip) and the trip's ACTIVITY. Each pill = icon + trigger label
+  // (the MAIN message) + value sublabel (e.g. 🥶 Cold / -3°C). Temperature
+  // colors come from the canonical GearKit bands (same source of truth as
+  // the optimizer matrix); wind/rain/UV use the local severity tiers. With
+  // weather but no active trigger, a neutral 'Conditions Nominal' pill is
+  // shown; with no weather and no trip triggers the strip is omitted (the
+  // amber unavailable banner already covers that case).
   // mini=true (user request): the CONDENSED banner shows a VERY short pill
   // row — the condition triggers only (no always-on Max/Min range), capped
   // at 3, in a gp-fc-strip--mini strip; falls back to the range pills when
   // no condition trigger fired, and stays empty with no temps/structure.
+  // The activity pill is ALWAYS first when present (both strips) — the mini
+  // row prioritizes it so a collapsed banner still states what trip this pack
+  // is for.
   function _triggerStrip(ctx, draft, hasWeather, mini) {
     if (!ctx) return '';
     var pills = [];
+    // Trip activity leads the strip (always-on when the draft has one).
+    var actPill = _activityPill(draft);
+    if (actPill) pills.push(actPill);
     function add(icon, label, value, color) {
       var tint = color ? ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"' : '';
       var vStyle = color ? ' style="color:' + color + ';"' : '';
@@ -1702,6 +1733,8 @@
       add('&#9728;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', '#fb923c'); // ☀️
       add('&#10052;&#65039;', 'Min Temp', Math.round(tLow) + '°C', '#60a5fa'); // ❄️
     }
+    // Count of always-on data pills (activity + temp range) — mini skips
+    // these and prefers the condition triggers below.
     var trigCount = pills.length;
 
     // Temperature triggers — the label is the condition, the temp is the sub.
@@ -1728,19 +1761,23 @@
     if (_isOvernightTrip(draft)) add('&#127769;', 'Overnight', _nightsTxt(draft), '#c4b5fd'); // 🌙
     else if (_isQuickTrip(draft)) add('&#9889;', 'Quick Trip', '&le; 6 h', '#67e8f9'); // ⚡
 
-    // Nominal counts only the TRIGGER pills (the temp range above is always
-    // present, so it must not suppress the neutral badge).
+    // Nominal counts only the TRIGGER pills (the temp range and activity
+    // above are always present, so they must not suppress the neutral badge).
     if (hasWeather && pills.length === trigCount) add('&#127780;&#65039;', 'Conditions Nominal', 'No weather triggers', ''); // 🌤️
     if (!pills.length) return '';
     if (mini) {
       // Condensed-banner mini strip: the condition triggers only (skip the
-      // always-on Max/Min range — pills[0..trigCount)), capped at 3. With no
-      // condition trigger fired, fall back to the range pills (top 2) so the
-      // collapsed banner still carries the trip temps.
+      // always-on activity + Max/Min range — pills[actAndRange..)), capped
+      // at 3, but the trip ACTIVITY always leads when present so a collapsed
+      // banner still states what this pack is for. With no condition trigger
+      // fired, fall back to the activity + range pills (top 2 of the always-on
+      // set) so the collapsed banner still carries those facts.
       var miniPills = [];
+      if (actPill) miniPills.push(actPill);
       for (var mp = trigCount; mp < pills.length; mp++) miniPills.push(pills[mp]);
-      if (!miniPills.length) {
-        for (var mr = 0; mr < Math.min(2, pills.length); mr++) miniPills.push(pills[mr]);
+      if (miniPills.length <= (actPill ? 1 : 0)) {
+        var alwaysOn = actPill ? 1 : 0;
+        for (var mr = alwaysOn; mr < Math.min(alwaysOn + 2, pills.length); mr++) miniPills.push(pills[mr]);
       }
       if (!miniPills.length) return '';
       return '<div class="gp-fc-strip gp-fc-strip--mini">' + miniPills.slice(0, 3).join('') + '</div>';
@@ -2413,4 +2450,4 @@ try {
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };

@@ -605,10 +605,28 @@ async function runTests() {
     const miniPillRule = /'\.gp-fc-strip--mini \.gp-fc-pill \{([^']*)'/.exec(mjsSrc);
     t.assert(!!stripRule && /flex-wrap:wrap/.test(stripRule[1]),
       'the strip row wraps (a full row never squeezes the pills)');
+    t.assert(!!stripRule && /padding-top:6px/.test(stripRule[1]),
+      'the strip has a small top padding (user request)');
     t.assert(!!pillRule && /flex:0 1 auto/.test(pillRule[1]) && !/flex:1;/.test(pillRule[1]),
       'a pill is content-sized, never an equal share of the row (got "' + (pillRule ? pillRule[1].slice(0, 60) : 'no rule') + '")');
     t.assert(!!miniPillRule && /flex:0 0 auto/.test(miniPillRule[1]),
       'the condensed mini row keeps its fixed content-sized pills');
+    t.assert(/\.gp-fc-strip--mini \{[^}]*padding-top:0/.test(mjsSrc),
+      'the mini strip resets the padding (its .gp-wx-mini host already pads)');
+  });
+
+  await tester.group('forecast strip states the trip activity (GearKit actMeta)', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 15, tempLow: 5 }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('>Activity<') !== -1 && html.indexOf('>Hiking<') !== -1,
+      'mount with activity:hike renders the Activity → Hiking pill in gp-fc-strip');
+    t.assert(html.indexOf('gp-fc-strip') !== -1 && html.indexOf('#10b981') !== -1,
+      'activity pill carries the GearKit hiking tint');
   });
 
   await tester.group('mini card fits the 28px preview row (no clipped content)', (t) => {
