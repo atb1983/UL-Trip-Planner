@@ -742,6 +742,8 @@ if (typeof window !== 'undefined') {
   window.tdEnvLocPayload = tdEnvLocPayload;
   window.tdEnvLocOptions = tdEnvLocOptions;
   window.tdEnvHasForecastFor = tdEnvHasForecastFor;
+  window.tdEnvLocCacheParams = tdEnvLocCacheParams;
+  window.tdEnvLocForecastMissing = tdEnvLocForecastMissing;
   window.tdComputeSunTimes = tdComputeSunTimes;
   window.tdComputeMoonPhase = tdComputeMoonPhase;
   window.tdMoonPhaseGlyph = tdMoonPhaseGlyph;

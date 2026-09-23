@@ -601,6 +601,7 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   // flips the source to '' and the button goes with it). While the wire pass
   // owned `hidden` it was decided once, at mount, and never revisited.
   var refreshBtn = card.querySelector('#td-env-refresh-btn');
+  var missBadge = card.querySelector('#td-env-miss-badge');
   if (refreshBtn) {
     refreshBtn.hidden = !(typeof tdForecastRefreshAvailable === 'function'
       && tdForecastRefreshAvailable(state));
@@ -613,6 +614,7 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     fresh.className = 'td-env-loc-row td-env-fresh';
     if (textEl) textEl.textContent = '\u2014';
     if (badge) badge.hidden = true;
+    if (missBadge) missBadge.hidden = true;
     return;
   }
   fresh.hidden = false;
@@ -654,12 +656,27 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     // chip, so the line keeps the place: a bare "—" beside a temperature reads
     // as a loaded card with no location.
     var hasChoice = (typeof tdEnvLocHasChoice === 'function') ? tdEnvLocHasChoice(state) : false;
+    // Missing-forecast badge on the STATUS line for the single-location case
+    // (no chip to carry it). With a choice each chip badges its own place, so
+    // a second badge here would restate the pressed chip. Cleared by the next
+    // paint after a successful Refresh — same rule as the chip badges.
+    if (missBadge) {
+      var missingSel = !isDemoPayload && !hasChoice
+        && typeof tdEnvLocForecastMissing === 'function'
+        && tdEnvLocForecastMissing(state, tdEnvSelectedLocKey(state));
+      missBadge.hidden = !missingSel;
+      if (missingSel) {
+        missBadge.textContent = tdI18nText('designer.env.loc.missingBadge', 'No forecast');
+        missBadge.setAttribute('title',
+          tdI18nText('designer.env.loc.missingTip', 'No forecast cached — tap Refresh to fetch it'));
+      }
+    }
     // A STATUS outranks the place in every mode ("No forecast yet" is why the
     // strip is hidden), and it rides the place only when no chip states it.
     if (label) {
-      textEl.textContent = hasChoice ? label : (label + ' \u00B7 ' + (loc || '\u2014'));
+      textEl.textContent = hasChoice ? label : (label + ' · ' + (loc || '—'));
     } else {
-      textEl.textContent = hasChoice ? '' : (loc || '\u2014');
+      textEl.textContent = hasChoice ? '' : (loc || '—');
     }
   }
   // ONE refresh control on screen (v2 dedupe) — the predicate owns the rule,

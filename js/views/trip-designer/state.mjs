@@ -675,6 +675,12 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            the chips. -->
       <div class="td-env-status-row">
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
+        <!-- Missing-forecast warning for the single-location bar (no chip to
+             carry it). With a location choice each chip badges its own place
+             instead — one warning per place, never two for one fact. Painted
+             by tdEnvRenderFreshness from tdEnvLocForecastMissing; cleared on
+             the next paint after a successful Refresh. -->
+        <span class="td-env-miss-badge" id="td-env-miss-badge" hidden></span>
         <!-- The graded trip-window min/max that used to sit here is retired
              (user request): the row states the PLACE the forecast describes,
              and the numbers themselves belong to the forecast surfaces that
