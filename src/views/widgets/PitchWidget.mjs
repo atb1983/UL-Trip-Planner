@@ -224,6 +224,15 @@
         else if (draft.tripType === 'overnight') dayCount = 2;
       }
       var modalHtml = _renderCampChecklistModal(dayCount);
+      // One dialog at a time: a second open (widget button + drawer CTA, or a
+      // double-tap before the first settles) used to stack a second
+      // #cc-modal-container with duplicate #cc-modal-backdrop ids — the first
+      // Escape/backdrop handler then closed only one and left the other
+      // covering the page. Drop any prior container first.
+      var prevContainer = document.getElementById('cc-modal-container');
+      if (prevContainer && prevContainer.parentNode) {
+        prevContainer.parentNode.removeChild(prevContainer);
+      }
       var container = document.createElement('div');
       container.id = 'cc-modal-container';
       container.innerHTML = modalHtml;

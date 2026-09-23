@@ -20,9 +20,10 @@
  * - This is the first map surface in the spec, asserted explicitly (window.L
  *   is absent before the panel mounts), so the cold-start path really is
  *   exercised rather than a warm one left over from another test.
- * - The Saved Routes panel is owned by the pro-tier Map plugin, and the
- *   harness's tier sync does not write the `user_tier` key this build reads,
- *   so the spec seeds it (the same key PreferencesPanel/Onboarding persist).
+ * - The Saved Routes panel is owned by the pro-tier Map plugin. The harness
+ *   preferences now seed `user_tier=pro` (the key globalGetUserTier reads);
+ *   this init script keeps seeding it so a cold first paint does not race the
+ *   async preferences sync.
  */
 
 import { test, expect } from '@playwright/test';

@@ -655,6 +655,27 @@ async function runTests() {
       'door stale inline transform cleared');
   });
 
+  await tester.group('camp checklist: z-band + one body dialog only', (t) => {
+    // Same contracts as PitchWidget: the dialog rides --z-camp-modal (above
+    // the loader, under shared modals) and each open drops any prior
+    // #cc-modal-container so two surfaces can never stack duplicate ids.
+    // PitchFullWidget ships no .cc-* CSS of its own — the rule lives in
+    // PitchGuidePanel.css, which index-shell.html inlines globally.
+    const fullSrc = mjsSrc;
+    const panelCss = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'panels', 'PitchGuidePanel.css'), 'utf8');
+    t.assert(/\.cc-modal-backdrop\{[^}]*z-index:var\(--z-camp-modal,100039\)/.test(panelCss),
+      'PitchGuidePanel.css (the global .cc-* owner) states the named camp-modal band');
+    t.assert(!/z-index:\s*9999\b/.test((/\.cc-modal-backdrop\{([^}]*)\}/.exec(panelCss) || [])[1] || ''),
+      'and no raw 9999 that sat under the loader');
+    t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(fullSrc)
+      && /prevContainer\.parentNode\.removeChild\(prevContainer\)/.test(fullSrc),
+      '_openCampChecklist removes a prior #cc-modal-container before append');
+    t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(
+      fs.readFileSync(path.join(WIDGET_DIR, 'PitchWidget.mjs'), 'utf8')),
+      'PitchWidget applies the same one-dialog rule');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({
       weatherService: { getWeatherData: function() { return liveWeather(); } }
