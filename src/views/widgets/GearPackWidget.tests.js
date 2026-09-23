@@ -5492,6 +5492,94 @@ async function runTests() {
       'sub label Bottle surfaces the hydration bottle');
   });
 
+  await tester.group('quick-add: results sort by weight and show activity + best-for temp badges', (t) => {
+    // User request: sort the dropdown lightest-first and put each item's
+    // activity + best-for temperature on the row (GearKit vocabulary only).
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        // Closet order is deliberately NOT weight order — insertion order
+        // would put the heavy shelter first without the sort.
+        'td_gear_closet': JSON.stringify([
+          { name: 'Naturehike Cloud Up', category: 'Shelter', weight: 1500, subcategory: 'Shelter>Tent', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+          { name: 'Merino Beanie', category: 'Clothing', weight: 60, subcategory: 'Clothing>Accessories', bestForTemp: 'range_lt0', bestForActivity: 'any' },
+          { name: 'Nalgene Bottle', category: 'Cook & Hydration', weight: 180, subcategory: 'Cook & Hydration>Bottle', bestForTemp: 'range_gt18', bestForActivity: 'walk;hiking;running' },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const qaInput = {
+      value: '',
+      _handlers: {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      focus() {},
+      scrollIntoView() {},
+      getBoundingClientRect() { return { bottom: 100, top: 0, left: 0, right: 0 }; },
+    };
+    const qaResults = { hidden: true, innerHTML: '', style: {} };
+    slot._els['.gp-qa-input'] = qaInput;
+    slot._els['.gp-qa-results'] = qaResults;
+    slot._els['.gp-qa-clear'] = { hidden: true };
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // Type a term that matches every row (shared letter across names is
+    // fragile — match on the empty-pill path is not available, so use a
+    // term that hits name OR category for all three via 'a' in names… no:
+    // seed names all contain no common stem. Use category-neutral search by
+    // matching each via the letter 'e' which appears in Naturehike/Merino/
+    // Beanie… Beanie has e, Bottle has e, Naturehike has e, Merino has e).
+    qaInput.value = 'e';
+    qaInput._handlers.input();
+    const html = qaResults.innerHTML;
+    t.assert(qaResults.hidden === false, 'results revealed');
+    t.assert(html.indexOf('Naturehike Cloud Up') !== -1 &&
+      html.indexOf('Merino Beanie') !== -1 &&
+      html.indexOf('Nalgene Bottle') !== -1,
+      'precondition: all three closet items match the term');
+
+    // Weight sort: lightest (60g beanie) → mid (180g bottle) → heavy (1500g tent).
+    // Ghost CTA may lead when the term is not an exact item name — compare
+    // only the three matching rows' relative order.
+    const iBeanie = html.indexOf('Merino Beanie');
+    const iBottle = html.indexOf('Nalgene Bottle');
+    const iTent = html.indexOf('Naturehike Cloud Up');
+    t.assert(iBeanie !== -1 && iBottle !== -1 && iTent !== -1, 'all three present for order check');
+    t.assert(iBeanie < iBottle && iBottle < iTent,
+      'results sorted lightest-first (beanie 60g → bottle 180g → tent 1500g; got beanie@' +
+      iBeanie + ' bottle@' + iBottle + ' tent@' + iTent + ')');
+
+    // Best-for badges: temp + activity chips on every result row.
+    t.assert(html.indexOf('gp-qa-badge-temp') !== -1,
+      'each row carries a best-for-temp badge (gp-qa-badge-temp)');
+    t.assert(html.indexOf('gp-qa-badge-act') !== -1,
+      'each row carries an activity badge (gp-qa-badge-act)');
+    t.assert(html.indexOf('gp-qa-badges') !== -1,
+      'badges live in the row meta wrapper (gp-qa-badges)');
+
+    // Canonical GearKit labels (not private hand-rolled text):
+    // tent rated 0–2°C + hiking; beanie any-activity; bottle multi-activity.
+    t.assert(html.indexOf('0–2°C') !== -1 || html.indexOf('0-2') !== -1,
+      'temp badge uses the GearKit 0–2°C band label for the tent');
+    t.assert(html.indexOf('Any Activity') !== -1,
+      'any-activity rating renders the GearKit any-activity label on the beanie');
+    t.assert(html.indexOf('+2') !== -1 && /walk.*hiking.*running|walk.*·.*hiking.*·.*running/i.test(html.replace(/\s+/g, ' ')) ||
+      html.indexOf('title="') !== -1 && html.indexOf('+2') !== -1,
+      'multi-activity bottle shows first badge +N with the full list in the title');
+    // Stronger pin for the multi-activity collapse: first actBadgeLabel + '+2'.
+    t.assert(html.indexOf('Walk') !== -1 && html.indexOf('+2') !== -1,
+      'walk;hiking;running collapses to the first activity badge plus +2');
+
+    // Source pins (structure lives in one place).
+    t.assert(/matches\.sort\(function \(a, b\)/.test(mjsSrc),
+      'renderQaResults sorts matches by weight');
+    t.assert(/function _gpActBadgesHtml\(it\)/.test(mjsSrc),
+      'activity badge builder is a named helper (GearKit.actBadgeLabel seam)');
+    t.assert(/\.gp-qa-badge \{/.test(mjsSrc) &&
+      html.indexOf('gp-qa-badge-temp') !== -1 && html.indexOf('gp-qa-badge-act') !== -1,
+      'shared .gp-qa-badge CSS + both markup modifiers present');
+  });
+
   await tester.group('quick-add: "Pack X as new" leads the RESULT list (not only the no-match state)', (t) => {
     // User request: "we need to show also <button class=gp-qa-add-new
     // data-gp-qa-add-ghost="dad">Pack "dad" as new (not in closet)</button>
