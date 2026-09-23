@@ -259,6 +259,23 @@ async function runTests() {
     t.assert(html.indexOf('3 of 3 Packed (100%)') !== -1, 'progress status = 3 of 3 Packed (100%)');
     t.assert(html.indexOf('Pack All') !== -1 && html.indexOf('Unpack All') !== -1,
       'renders Pack All / Unpack All buttons');
+    // Order + badges (user request): Summary LAST; Pack/Unpack carry
+    // gw-pp-badge counters; Summary is a list viewer with no badge.
+    const actI = html.indexOf('gw-pp-actions');
+    const pAll = html.indexOf('data-gw-pack-all', actI);
+    const uAll = html.indexOf('data-gw-unpack-all', actI);
+    const sum = html.indexOf('data-gw-summary', actI);
+    t.assert(pAll !== -1 && uAll !== -1 && sum !== -1 && pAll < uAll && uAll < sum,
+      'action order is Pack All → Unpack All → Summary (Summary last)');
+    t.assert(/data-gw-pack-all[\s\S]*?gw-pp-badge/.test(html.slice(actI))
+      && /data-gw-unpack-all[\s\S]*?gw-pp-badge/.test(html.slice(actI)),
+      'Pack All + Unpack All carry count badges');
+    const sumBtnEnd = html.indexOf('</button>', sum);
+    t.assert(sum !== -1 && sumBtnEnd !== -1
+      && html.slice(sum, sumBtnEnd).indexOf('gw-pp-badge') === -1,
+      'Summary does not carry a count badge');
+    t.assert(html.indexOf('&#128203; Summary') !== -1 || html.indexOf('📋 Summary') !== -1,
+      'Summary uses the list (📋) icon, not the backpack');
     // Confirm CTA: fully packed → locked dialed state.
     t.assert(html.indexOf('Confirm gear packed (3/3)') !== -1, 'full pack → Confirm gear packed CTA');
     t.assert(html.indexOf('gw-confirm-btn dialed') !== -1, 'full pack → dialed (emerald) CTA state');
@@ -366,7 +383,7 @@ async function runTests() {
       'the confirm CTA states the action without a vacant pair');
     // ...and the three actions have no subject at all (user request:
     // "class=\"gw-pp-actions\" disable this if no items are in our gear
-    // checklist yet): Summary / Pack All / Unpack All are disabled as a unit,
+    // checklist yet): Pack All / Unpack All / Summary are disabled as a unit,
     // each with the real disabled attribute, and the group states WHY.
     const actionsHtml = /<div class="gw-pp-actions[^>]*>([\s\S]*?)<\/div>/.exec(slot2._innerHTML);
     const groupTag = /<div class="gw-pp-actions[^"]*"[^>]*>/.exec(slot2._innerHTML);

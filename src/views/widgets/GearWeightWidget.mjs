@@ -409,6 +409,14 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     var actionAttrs = actionsDisabled
       ? ' disabled aria-disabled="true" title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"'
       : '';
+    // Badge counters on Pack All / Unpack All only (user request): how many
+    // rows each action would touch — remaining to pack vs currently packed.
+    // Summary is a viewer, not a bulk write, so it carries no counter and
+    // sits LAST in the action row.
+    var toPackN = Math.max(0, totalCount - packedCount);
+    var toUnpackN = packedCount;
+    var packBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span>';
+    var unpackBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span>';
     // Empty-pack warning state — the SAME condition as the Gear Pack's
     // confirm CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the
     // card warns in the same amber when nothing is packed instead of showing
@@ -570,9 +578,11 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
         '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
         '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"'
           + (actionsDisabled ? ' title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>🎒 Summary</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + '>&#9989; Pack All</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + '>&#128260; Unpack All</button>' +
+          // Order (user request): Pack All → Unpack All → Summary (last).
+          // Pack/Unpack carry count badges; Summary is a list viewer — no badge.
+          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>&#9989; Pack All ' + packBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>&#128260; Unpack All ' + unpackBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>&#128203; Summary</button>' +
         '</div>' +
         '<div class="gw-confirm-wrap">' +
           '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
@@ -791,6 +801,9 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       '.gw-pack-btn { width:100%; margin:0; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:750; padding:6px 4px; border-radius:8px; cursor:pointer; transition:all 0.15s ease; display:inline-flex; align-items:center; justify-content:center; gap:4px; text-align:center; } ' +
       '.gw-pack-btn:hover { background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.22); transform:translateY(-1px); } ' +
       '.gw-pack-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      // Count badge on Pack All / Unpack All only (Summary is a viewer).
+      '.gw-pp-badge { font-size:8.5px; font-weight:800; font-family:ui-monospace,monospace; min-width:14px; padding:0 4px; border-radius:99px; background:rgba(6,182,212,0.18); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.35); line-height:1.5; text-align:center; flex-shrink:0; } ' +
+      '.gw-pp-actions.is-disabled .gw-pp-badge { background:rgba(255,255,255,0.08); color:var(--text-tertiary,#94a3b8); border-color:rgba(255,255,255,0.12); } ' +
       '.gw-pp-track { height:7px; background:rgba(255,255,255,0.06); border-radius:6px; overflow:hidden; } ' +
       '.gw-pp-fill { height:100%; border-radius:6px; background:linear-gradient(90deg,#06b6d4,#10b981); box-shadow:0 0 10px rgba(16,185,129,0.35); transition:width 0.4s ease; } ' +
       '.gw-pp-fill.warn { background:linear-gradient(90deg,#f59e0b,#d97706); box-shadow:0 0 10px rgba(245,158,11,0.35); } ' +

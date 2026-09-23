@@ -2140,6 +2140,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var actionAttrs = actionsDisabled
       ? ' disabled aria-disabled="true" title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"'
       : '';
+    // Badge counters on Pack All / Unpack All only; Summary sits LAST (user
+    // request) and is a viewer — no counter. Counts come from the same
+    // gearPackChecklistProgress pair the status row states.
+    var toPackN = Math.max(0, totalCount - packedCount);
+    var toUnpackN = packedCount;
+    var packBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span>';
+    var unpackBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span>';
     var emptyPack = packedCount === 0;
     var confirmState = _readConfirmState() || {};
     var packedComplete = !!confirmState.packedComplete;
@@ -2159,9 +2166,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
         '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"' +
           (actionsDisabled ? ' title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>&#127754; Summary</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + '>&#9989; Pack All</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + '>&#128260; Unpack All</button>' +
+          // Order + badges (user request): Pack All → Unpack All → Summary
+          // (last). Pack/Unpack carry count badges; Summary has none.
+          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>&#9989; Pack All ' + packBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>&#128260; Unpack All ' + unpackBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>&#128203; Summary</button>' +
         '</div>' +
       '</div>' +
       '<div class="gw-confirm-wrap">' +
