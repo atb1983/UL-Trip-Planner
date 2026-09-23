@@ -7686,7 +7686,23 @@ async function runTests() {
       && foot.innerHTML.indexOf('data-gw-unpack-all') !== -1
       && foot.innerHTML.indexOf('data-gw-summary') !== -1
       && foot.innerHTML.indexOf('data-gw-confirm') !== -1,
-      '...with Summary / Pack All / Unpack All / Confirm controls');
+      '...with Pack All / Unpack All / Summary / Confirm controls');
+    // Order + badge contract (user request): Summary LAST; Pack All and
+    // Unpack All carry gw-pp-badge counters; Summary does not.
+    const actIdx = foot.innerHTML.indexOf('gw-pp-actions');
+    const packAllAt = foot.innerHTML.indexOf('data-gw-pack-all', actIdx);
+    const unpackAt = foot.innerHTML.indexOf('data-gw-unpack-all', actIdx);
+    const summaryAt = foot.innerHTML.indexOf('data-gw-summary', actIdx);
+    t.assert(packAllAt !== -1 && unpackAt !== -1 && summaryAt !== -1
+      && packAllAt < unpackAt && unpackAt < summaryAt,
+      'action order is Pack All → Unpack All → Summary (Summary last)');
+    t.assert(/data-gw-pack-all[\s\S]*?gw-pp-badge/.test(foot.innerHTML.slice(actIdx))
+      && /data-gw-unpack-all[\s\S]*?gw-pp-badge/.test(foot.innerHTML.slice(actIdx)),
+      'Pack All + Unpack All carry count badges');
+    const sumBtnEnd = foot.innerHTML.indexOf('</button>', summaryAt);
+    t.assert(summaryAt !== -1 && sumBtnEnd !== -1
+      && foot.innerHTML.slice(summaryAt, sumBtnEnd).indexOf('gw-pp-badge') === -1,
+      'Summary does not carry a count badge');
     t.assert(foot.innerHTML.indexOf('data-gp-em-update') === -1
       && foot.innerHTML.indexOf('gp-em-update') === -1,
       '...and no Update Pack button');
