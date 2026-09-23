@@ -219,6 +219,16 @@
   border-color: rgba(147, 197, 253, 0.22);
 }
 
+/* Placeholder chip for a row the payload does not cover — the row stays so
+   every day card carries the same fields, but nothing reads as a measurement. */
+.pg-night-chip--none {
+  color: var(--text-tertiary, #64748b);
+  background: transparent;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.25);
+  font-style: italic;
+}
+
 /* Overnight low chip — cold/frost tint distinct from the camp-hour chips. */
 .pg-night-chip--low {
   color: #bae6fd;
@@ -243,10 +253,57 @@
   gap: 12px;
 }
 
+/* Title + subtitle stack INSIDE the disclosure button (the icon is the
+   button's own first child now, so this group is the text column only). */
 .pg-sim-title-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+}
+
+/* ── Collapsible simulator head ──
+   The same disclosure the accordions use: a native button head carrying
+   aria-expanded/aria-controls, a `.collapsed` state on the container, and the
+   shared caret rotating while open. No inline styles: the panel's own
+   stylesheet owns both states so a re-render cannot half-apply them. */
+.pg-sim-container .pg-sim-title-btn {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+  /* Native-button reset (AGENTS.md §5.2) */
+  width: auto;
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+}
+
+.pg-sim-container .pg-sim-title-btn:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.pg-sim-container .pg-sim-title-btn:hover .pg-sim-title {
+  color: var(--accent, #06b6d4);
+}
+
+.pg-sim-container:not(.collapsed) .pg-sim-title-btn .pg-caret {
+  transform: rotate(180deg);
+}
+
+.pg-sim-container.collapsed .pg-sim-body {
+  display: none;
 }
 
 .pg-sim-title {
@@ -401,6 +458,24 @@
 .pg-picker select option {
   background: var(--card, #121c32);
   color: var(--text-primary, #f8fafc);
+}
+
+/* Packed badge on the shelter picker: the user's OWN shelter (Gear Closet) is
+   the one this trip carries. Same chip vocabulary as the panel's other badges. */
+.pg-shelter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--success, #10b981);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
 }
 
 .pg-picker select:focus-visible {
@@ -809,6 +884,14 @@
 
 .pg-sim-container .pg-slider-strip .pg-tool-btn {
   white-space: nowrap;
+}
+
+/* The two tools are justified RIGHT (user request): the label + slider keep the
+   left, and the auto margin takes the free space so Auto-Align (and the
+   presets menu after it) land against the strip's right edge whatever the
+   slider's measured width is. */
+.pg-sim-container .pg-slider-strip #pgBtnAutoAlign {
+  margin-left: auto;
 }
 
 /* ── Accordions ── */

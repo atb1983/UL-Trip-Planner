@@ -188,12 +188,53 @@ globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks) {
     });
   }
 
+  // Cache rows (user request: "in triggers show if offline/cached for forecast
+  // and or maps"). They are MEASURED by the module that owns offline truth
+  // (offline.mjs imports js/offline-readiness.mjs), so this file never reads a
+  // cache key itself — a missing module simply contributes no row.
+  if (typeof tdOfflineCacheTriggers === 'function') {
+    try {
+      var cacheRows = tdOfflineCacheTriggers(state) || [];
+      for (var c = 0; c < cacheRows.length; c++) {
+        if (cacheRows[c] && cacheRows[c].label) out.push(cacheRows[c]);
+      }
+    } catch (_) { /* no measurement — no claim */ }
+  }
+
+  // Route: a loaded route says how it is going to be followed (user request:
+  // "in triggers shows if the route has a calculated route (steps)"). A
+  // CALCULATED route carries the router's step list; one that was only loaded
+  // from the library states its stops instead, so the row never reads as
+  // "calculated" when nothing was routed.
   var routeLoaded = !!(state.routeId || (state.route && state.route.waypoints));
+  var routeLabel = routeLoaded
+    ? tdI18nText('designer.triggers.routeOn', 'Route loaded')
+    : tdI18nText('designer.triggers.routeOff', 'No route loaded');
+  if (routeLoaded) {
+    var steps = [];
+    var stops = 0;
+    try {
+      var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (RU) {
+        var resolved = (typeof RU.resolveActiveRoute === 'function')
+          ? RU.resolveActiveRoute(state, { synthesize: false }) : null;
+        if (resolved && typeof RU.routeSteps === 'function') {
+          steps = RU.routeSteps(resolved) || [];
+        }
+        if (typeof RU.readActiveRouteWaypoints === 'function') {
+          stops = (RU.readActiveRouteWaypoints(state) || []).length;
+        }
+      }
+    } catch (_) { /* route seam unavailable — keep the plain row */ }
+    if (steps.length) {
+      routeLabel = tdI18nFmt('designer.triggers.routeCalc', 'Calculated route · {n} steps', { n: steps.length });
+    } else if (stops > 1) {
+      routeLabel = tdI18nFmt('designer.triggers.routeStops', 'Route loaded · {n} stops', { n: stops });
+    }
+  }
   out.push({
     icon: routeLoaded ? '🌍' : '🗺️',
-    label: routeLoaded
-      ? tdI18nText('designer.triggers.routeOn', 'Route loaded')
-      : tdI18nText('designer.triggers.routeOff', 'No route loaded'),
+    label: routeLabel,
   });
   return out;
 };

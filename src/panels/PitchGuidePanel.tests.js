@@ -500,4 +500,207 @@ const lowEnHtml = runLowSandbox(null);
 assert.ok(lowEnHtml.includes('Overnight low') && lowEnHtml.includes('2°C · 05:00'),
   'EN fallback for the overnight-low chip');
 
+// ── Regression: the simulator collapses, and the choice persists ──
+// User request: "class="pg-sim-container" needs a collapsable / expandable
+// toggle (other sections of the view also got the same toggle, so copy the
+// style of those) . persist it". The disclosure is the accordions' shape — a
+// native button head carrying aria-expanded/aria-controls, a `.collapsed` state
+// on the container, the shared caret — and only the sim BODY folds.
+assert.ok(/<button type="button" class="pg-sim-title-btn" id="pgSimToggle" aria-expanded="true" aria-controls="pgSimBody">/.test(html),
+  'the simulator head is a real disclosure button (aria-expanded + aria-controls)');
+assert.ok(/<div class="pg-sim-body" id="pgSimBody">[\s\S]*?pg-time-bar[\s\S]*?pg-canvas-wrap[\s\S]*?pg-slider-strip/.test(html),
+  'the sim body wraps the time bar, the canvas and the slider strip (those are what fold)');
+assert.ok(!/class="pg-sim-container collapsed"/.test(html),
+  'the simulator ships EXPANDED, so a first-time user still sees the blueprint');
+assert.ok(/\.pg-sim-container\.collapsed \.pg-sim-body\s*\{\s*display:\s*none/.test(cssSrc),
+  'collapsed hides the body from the panel stylesheet (never an inline display)');
+assert.ok(/\.pg-sim-container:not\(\.collapsed\) \.pg-sim-title-btn \.pg-caret[\s\S]{0,80}rotate\(180deg\)/.test(cssSrc),
+  'the caret follows the open state (same caret the accordions use)');
+assert.ok(/simOpen: _pgSimOpen/.test(panelSrc)
+  && /if \(typeof p\.simOpen === 'boolean'\) _pgSimOpen = p\.simOpen;/.test(panelSrc)
+  && /if \(simToggle && simBox\)/.test(panelSrc),
+  'the collapse choice is persisted with the other prefs and restored on open');
+
+// A stored closed state paints closed on the FIRST render (no flash of an open
+// blueprint, and no dependence on the wiring having run).
+function runPrefsSandbox(prefs) {
+  const sb = {
+    window: {
+      atReadTripDraft: function () { return { origin: 'Real Origin', startDate: '2026-08-22T12:00', durationDays: 1 }; },
+      atWxService: function () { return esService; },
+      globalT: function () { return null; },
+      globalRightInspector: { registerPanel: function () {} },
+      localStorage: {
+        getItem: function (k) { return k === 'td_pitch_guide_prefs' ? JSON.stringify(prefs) : null; },
+        setItem: function () {}
+      }
+    },
+    console: console,
+    document: {},
+    Date: Date,
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+}
+const collapsedHtml = runPrefsSandbox({ simOpen: false });
+assert.ok(/class="pg-sim-container collapsed"/.test(collapsedHtml)
+  && /id="pgSimToggle" aria-expanded="false"/.test(collapsedHtml),
+  'a stored collapsed choice opens collapsed with aria-expanded=false');
+
+// ── Regression: the water card states the site, never a water plan ──
+// User request: "remove the water recommendation". A dry-camp scene renders NO
+// sub line, while genuine site guidance (the LNT setback) still reads.
+assert.ok(!/id="pgEnvWaterSub"/.test(runPrefsSandbox({ surface: 'shale' })),
+  'a dry-camp scenario renders no water advice line');
+assert.ok(/id="pgEnvWaterSub"/.test(html),
+  'site guidance that is not a water plan (the LNT setback) still renders');
+assert.ok(/waterSub: '',/.test(panelSrc),
+  'the water-carry strings are gone from the scenario data (one owner: hydration)');
+
+// ── Regression: the heading tools are justified right ────────────────
+assert.ok(/\.pg-sim-container \.pg-slider-strip #pgBtnAutoAlign\s*\{\s*margin-left:\s*auto/.test(cssSrc),
+  'Auto-Align (and the presets menu after it) are pushed to the strip\u2019s right edge');
+
+// ── Regression: the HUD wind follows the selected time, and is graded ──
+// User request: "we need color gradign for the wind. also if available, we need
+// to show the wind related to the selected time and day". The colour is the
+// canonical WeatherGrades ladder, the value follows the SELECTED hour when the
+// payload carries hourly rows, and the day's camp-hour figure is the fallback.
+assert.ok(/hourly: Array\.isArray\(wd\.hourly\) \? wd\.hourly : null,/.test(panelSrc),
+  'the itinerary day keeps its provider hourly rows (the HUD has something to follow)');
+assert.ok(/_pgApplyHudWind\(slotEl, cur, minsOfDay\);/.test(panelSrc)
+  && /function _pgApplyHudWind\(slotEl, day, minsOfDay\)/.test(panelSrc),
+  'the time engine repaints the HUD wind for the selected day + hour');
+assert.ok(/WG\.windColor\(kph\)/.test(panelSrc) && /kph < 12/.test(panelSrc),
+  'the wind colour comes from the canonical grader (with its documented fallback)');
+assert.ok(/var row = _pgNearestHourly\(day\.hourly, minsOfDay\);/.test(panelSrc)
+  && /if \(speed == null\) return;/.test(panelSrc),
+  'the nearest hourly row answers, and no measurement leaves the line as rendered');
+assert.ok(/hud\.style\.color = color;/.test(panelSrc),
+  'the value itself is tinted by the grade (the reading, not a decoration)');
+
+// ── Regression: every SELECTION survives, and a seeded value does not ──
+// User request: "all the selectiosn in the pitch guide should be preserved".
+// Only a value the user moved is written; a value still seeded from the trip
+// stays unpinned so the next trip opens on its own sunset and heading.
+assert.ok(/if \(_pgTimeUserTouched\) prefs\.time = _activeTimeOfDay;/.test(panelSrc)
+  && /if \(_pgRotationUserTouched\) prefs\.rotation = _activeRotation;/.test(panelSrc)
+  && /if \(_pgDayUserTouched\) prefs\.dayIndex = _activeDayIndex;/.test(panelSrc),
+  'only USER-MADE day/time/rotation choices reach the prefs key');
+assert.ok(/if \(typeof p\.time === 'number'[\s\S]{0,220}_pgTimeUserTouched = true; _pgTimeInitialized = true;/.test(panelSrc)
+  && /_pgRotationUserTouched = true; _pgRotationInitialized = true;/.test(panelSrc),
+  'a restored choice comes back as user-chosen (the first-open seeding cannot overwrite it)');
+assert.ok(/if \(!_pgRotationUserTouched\) _activeRotation = days\[idx\]\.optimalHeading;/.test(panelSrc),
+  'a hand-set heading survives a day switch (same rule the time already followed)');
+assert.ok(/timeSlider\.addEventListener\('change'/.test(panelSrc)
+  && /angleSlider\.addEventListener\('change'/.test(panelSrc),
+  'the sliders commit their choice when the drag ends (not on every frame)');
+const restoredHtml = runPrefsSandbox({ time: 6.5, rotation: 90, dayIndex: 1 });
+assert.ok(/id="pgTimeSlider"[^>]*value="6\.5"/.test(restoredHtml),
+  'a stored time opens the slider on it (6.5)');
+assert.ok(/id="pgAngleSlider"[^>]*value="90"/.test(restoredHtml),
+  'a stored heading opens the slider on it (90°)');
+
+// ── Regression: the user's own shelters join the shelter picker ──────
+// User request: "if the user has shelters in the gear closet, add it to the list
+// of pg-picker. and add a badge. the user´s shelter is the one shown as default.
+// if multiple shelters try to see if the user has packed a shelter in his gear
+// pack. if that is the case show a badge indicating it and that would be the one
+// shown as default".
+function runClosetSandbox(opts) {
+  const closet = opts.closet || [];
+  const packed = opts.packed || {};
+  const sb = {
+    window: {
+      atReadTripDraft: function () { return { origin: 'Real Origin', startDate: '2026-08-22T12:00', durationDays: 1 }; },
+      atWxService: function () { return esService; },
+      globalT: function () { return null; },
+      globalRightInspector: { registerPanel: function () {} },
+      GearRepository: { getAll: function () { return closet; } },
+      GearTaxonomy: { resolveCategory: function (it) { return (it && it.category) || 'Other'; } },
+      localStorage: {
+        getItem: function (k) {
+          if (k === 'td_gear_checklist') return JSON.stringify(packed);
+          if (k === 'td_pitch_guide_prefs') return opts.prefs ? JSON.stringify(opts.prefs) : null;
+          return null;
+        },
+        setItem: function () {}
+      }
+    },
+    console: console,
+    document: {},
+    Date: Date,
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+}
+const CLOSET = [
+  { name: 'Lanshan 1 Pro', category: 'Shelter', weight: 740 },
+  { name: 'Sea to Summit Tarp', category: 'Shelter', weight: 280 },
+  { name: 'Sun Hoody', category: 'Clothing', weight: 180 }
+];
+const closetHtml = runClosetSandbox({ closet: CLOSET, packed: { 'Lanshan 1 Pro': true } });
+assert.ok(/value="closet:Lanshan 1 Pro"/.test(closetHtml), 'a closet shelter is an option in the shelter picker');
+assert.ok(/Lanshan 1 Pro · 740g · PACKED/.test(closetHtml),
+  'the PACKED closet shelter is badged in its own option');
+assert.ok(/id="pgShelterBadge"/.test(closetHtml), 'the picker carries the packed badge');
+assert.ok(closetHtml.indexOf('Sun Hoody') === -1, 'non-shelter closet items never enter the shelter picker');
+assert.ok(closetHtml.indexOf('closet:Sea to Summit Tarp') !== -1, 'every closet shelter is offered, not just the packed one');
+assert.ok(/value="closet:Lanshan 1 Pro" selected/.test(runClosetSandbox({
+  closet: CLOSET, packed: {}, prefs: { shelterModel: 'Lanshan 1 Pro', shelterTouched: true }
+})), 'a stored shelter model comes back selected (the user\u2019s shelter stays the default)');
+const noClosetHtml = runClosetSandbox({ closet: [], packed: {} });
+assert.ok(!/id="pgShelterBadge"/.test(noClosetHtml)
+  && /value="normal" selected/.test(noClosetHtml)
+  && noClosetHtml.indexOf('closet:') === -1,
+  'no closet shelters → the built-in kits only, with no badge');
+assert.ok(/if \(!_activeShelterModel && !_pgShelterUserTouched\) \{/.test(panelSrc)
+  && /_pgDefaultClosetShelter\(closetNow\)/.test(panelSrc)
+  && /if \(!stillThere\) _activeShelterModel = '';/.test(panelSrc),
+  'the packed (else first) closet shelter is the default — never over a hand-made pick, and a shelter that left the closet releases it');
+
+// ── Regression: every day card carries the SAME fields ───────────────
+// User report: "if multiple days, we need to display the same fields. currently
+// we show more info in the day 1 than in day 2". The night block always renders
+// its four rows; a reading the payload does not cover is a placeholder chip, and
+// a day with no following morning says so.
+assert.ok((lowEnHtml.match(/class="pg-night-row"/g) || []).length === 8,
+  'both day cards carry the same four night rows (got ' +
+  (lowEnHtml.match(/class="pg-night-row"/g) || []).length + ')');
+assert.ok(lowEnHtml.indexOf('Trip ends — no later morning') !== -1,
+  'the last day\u2019s dawn row states that the trip has no later morning');
+assert.ok(lowEnHtml.indexOf('Next morning') !== -1 && lowEnHtml.indexOf('Overnight low') !== -1,
+  'the row labels are stated on every card (nothing is only implied by day 1)');
+
+// ── Regression: the day card names the place, never raw coordinates ──
+// User request: "if possible show the locaiton name instead of the coordinates".
+function runOriginSandbox(origin, formatter) {
+  const sb = {
+    window: {
+      atReadTripDraft: function () { return { origin: origin, startDate: '2026-08-22T12:00', durationDays: 1 }; },
+      atWxService: function () { return esService; },
+      globalT: function () { return null; },
+      globalRightInspector: { registerPanel: function () {} },
+      tdFormatLocation: formatter,
+      localStorage: { getItem: function () { return null; }, setItem: function () {} }
+    },
+    console: console,
+    document: {},
+    Date: Date,
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+}
+const namedCard = runOriginSandbox('38.9840,-3.9298', function () { return 'My location'; });
+assert.ok(/class="pg-day-title">My location</.test(namedCard),
+  'the camp title resolves through the canonical place formatter (My location)');
+assert.ok(namedCard.indexOf('38.9840,-3.9298') === -1,
+  'the raw coordinate pair never reaches the card title');
+const rawCard = runOriginSandbox('Wild Camp', undefined);
+assert.ok(/class="pg-day-title">Wild Camp</.test(rawCard),
+  'without the formatter the place name still renders as given');
+
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

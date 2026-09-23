@@ -13545,6 +13545,22 @@ async function runTests() {
     t.assert(!/offlineCapability|offline-ready|isDeveloper/.test(offlineSrc),
       'the card never infers availability from a plugin capability or a flag');
 
+    // The ✨ Triggers cache rows reuse the SAME measurement (user request: "in
+    // triggers show if offline /cached for forecast and or maps"), and they
+    // claim nothing they cannot read synchronously: the forecast row reads the
+    // store entry through the fetch's own params, the map row trusts the
+    // applied route's download marker (a trip cached as an AREA has no
+    // synchronous answer, so no row is claimed for it at all).
+    const triggerSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'triggers.mjs'), 'utf8');
+    t.assert(/tdOfflineCacheTriggers = function/.test(offlineSrc)
+      && /readForecast\(tdResolveForecastLocation\(state\)\)/.test(offlineSrc)
+      && /route\.mapCachedAt/.test(offlineSrc)
+      && /isOfflineSupportAllowed/.test(offlineSrc),
+      'the trigger rows are measured here (forecast store entry + route download marker), gated on offline support');
+    t.assert(/typeof tdOfflineCacheTriggers === 'function'/.test(triggerSrc)
+      && !/AppCache/.test(triggerSrc),
+      'triggers.mjs splices those rows through the seam — it never reads a cache key itself');
+
     // ONE coverage read: map.mjs delegates to the card instead of probing too.
     t.assert(/precomputed === undefined && typeof tdRenderOfflineReadiness === 'function'/.test(tdMapSrc)
       && /tdRenderOfflineReadiness\(canvasEl, /.test(tdMapSrc),
@@ -15529,10 +15545,42 @@ async function runTests() {
     st.routeId = 'sr-1789642833922';
     t.assert(labels(build(null, [])).indexOf('\u{1F30D} Route loaded') !== -1,
       'a trip carrying a route id reports the route as loaded');
+    // How the route will be FOLLOWED (user request: "in triggers shows if the
+    // route has a calculated route (steps)"). A calculated route carries the
+    // router's step list; a library route that was only loaded states its own
+    // stops, so "calculated" is never claimed for a route nobody routed.
+    sb.sandbox.window.RouteUiHelpers = {
+      resolveActiveRoute: function () { return { routeFeature: { properties: { segments: [{ steps: [{}, {}, {}] }] } } }; },
+      routeSteps: function (r) { return r.routeFeature.properties.segments[0].steps; },
+      readActiveRouteWaypoints: function () { return [{}, {}, {}]; },
+    };
+    t.assert(labels(build(null, [])).indexOf('\u{1F30D} Calculated route \u00B7 3 steps') !== -1,
+      'a calculated route states its step count (got ' + labels(build(null, [])).join('|') + ')');
+    sb.sandbox.window.RouteUiHelpers.resolveActiveRoute = function () { return { id: 'sr-1', waypoints: [{}, {}, {}] }; };
+    sb.sandbox.window.RouteUiHelpers.routeSteps = function () { return []; };
+    t.assert(labels(build(null, [])).indexOf('\u{1F30D} Route loaded \u00B7 3 stops') !== -1,
+      'a loaded route without router steps states its stops instead (got ' + labels(build(null, [])).join('|') + ')');
+    delete sb.sandbox.window.RouteUiHelpers;
     st.routeId = '';
     st.route = null;
     t.assert(labels(build(null, [])).indexOf('\u{1F5FA}\uFE0F No route loaded') !== -1,
       'a trip with no route record says so');
+
+    // Cache rows (user request: "in triggers show if offline /cached for
+    // forecast and or maps"): offline.mjs MEASURES them and this file only
+    // splices what it returns — a missing module contributes no row, so the
+    // pop can never claim a cache that was not read.
+    sb.sandbox.tdOfflineCacheTriggers = function () { return [{ icon: '\u{1F4E1}', label: 'Forecast cached' }]; };
+    t.assert(labels(build(null, [])).indexOf('\u{1F4E1} Forecast cached') !== -1,
+      'the cache rows come from the offline module\u2019s own measurement (got ' + labels(build(null, [])).join('|') + ')');
+    const withCache = labels(build(null, []));
+    const cacheIdx = withCache.map(function (r) { return r.toLowerCase(); }).indexOf('\u{1F4E1} forecast cached');
+    const routeIdx = withCache.map(function (r) { return r.toLowerCase(); }).findIndex(function (r) { return r.indexOf('route') !== -1; });
+    t.assert(cacheIdx !== -1 && routeIdx !== -1 && cacheIdx < routeIdx,
+      'the cache rows sit above the route row (got ' + withCache.join('|') + ')');
+    delete sb.sandbox.tdOfflineCacheTriggers;
+    t.assert(labels(build(null, [])).join('|').indexOf('Forecast cached') === -1,
+      'no offline module → no cache row at all');
 
     // Weather rows are gated on the weather plugin AND a cached payload: a
     // trigger must never claim conditions nobody measured.

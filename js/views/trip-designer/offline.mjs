@@ -257,6 +257,80 @@ function _forecastSubTitle(state, params) {
     { place: place, window: window });
 }
 
+/** The applied route's own record from the saved-route library, or null.
+ *  Read through the versioned storage helper first (the flat key is its own
+ *  compatibility contract), the same two-step read the offline module uses for
+ *  local-first counts. */
+function _appliedRouteRecord(state) {
+  var id = state && state.routeId;
+  if (id === null || id === undefined || id === '') return null;
+  var list = null;
+  try {
+    var w = (typeof window !== 'undefined') ? window : null;
+    if (w && w.TripDialedStorage && typeof w.TripDialedStorage.get === 'function') {
+      var v = w.TripDialedStorage.get('td_saved_routes');
+      if (Array.isArray(v)) list = v;
+    }
+    if (!list && w && w.localStorage) {
+      var raw = w.localStorage.getItem('td_saved_routes');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    }
+  } catch (_) { list = null; }
+  if (!list) return null;
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && String(list[i].id) === String(id)) return list[i];
+  }
+  return null;
+}
+
+/**
+ * ✨ Triggers rows for the trip's cache state (user request: "in triggers show
+ * if offline /cached for forecast and or maps (if those plugins are
+ * available)").
+ *
+ * Every claim is MEASURED by this module's own seams:
+ *   • forecast — `readForecast` on the SAME params the fetch wrote, so the row
+ *     describes the trip's forecast location, never a neighbour's entry;
+ *   • map — the applied route's own download marker (`mapCachedAt`), the same
+ *     marker the Saved Routes badges trust. A trip cached as an AREA has no
+ *     synchronous answer (coverage is measured through the Cache API), so no
+ *     row is claimed for it rather than guessing.
+ *
+ * Offline support off ⇒ no rows at all (there is no cache story to tell), and
+ * each surface only speaks when its plugin is on.
+ */
+globalThis.tdOfflineCacheTriggers = function tdOfflineCacheTriggers(state) {
+  var out = [];
+  if (typeof window === 'undefined') return out;
+  if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) return out;
+  state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+  if (!state) return out;
+  var weatherOn = (typeof tdIsPluginEnabled !== 'function') || !!tdIsPluginEnabled('weather');
+  if (weatherOn && typeof tdResolveForecastLocation === 'function') {
+    var fc = readForecast(tdResolveForecastLocation(state));
+    if (fc.state === 'saved') {
+      out.push({ icon: '📡', label: _t('designer.triggers.forecastCached', 'Forecast cached · {age}', { age: _ageLabel(fc.ageMs) }) });
+    } else if (fc.state === 'outdated') {
+      out.push({ icon: '📡', label: _t('designer.triggers.forecastStale', 'Forecast cache outdated · {age}', { age: _ageLabel(fc.ageMs) }) });
+    } else {
+      out.push({ icon: '📡', label: _t('designer.triggers.forecastNone', 'No forecast cached — needs signal') });
+    }
+  }
+  var mapOn = (typeof tdIsPluginEnabled !== 'function') || !!tdIsPluginEnabled('map');
+  if (mapOn) {
+    var route = _appliedRouteRecord(state);
+    if (route) {
+      out.push(route.mapCachedAt
+        ? { icon: '🗺️', label: _t('designer.triggers.mapCached', 'Route map cached for offline') }
+        : { icon: '🗺️', label: _t('designer.triggers.mapNone', 'Route map not cached') });
+    }
+  }
+  return out;
+};
+
 /** Set (or clear) the tooltip on a row, so the whole row is hoverable. */
 function _setRowTip(card, rowKey, tip) {
   if (!card || typeof card.querySelector !== 'function') return;
