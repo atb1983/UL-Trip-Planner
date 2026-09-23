@@ -5666,6 +5666,131 @@ async function runTests() {
       'card click path wires data-gp-detail (existing … handler)');
   });
 
+  await tester.group('quick-add: permanent trip-fit toggle left of the pill (activity/temp filter, ON by default)', (t) => {
+    // User request: a toggle button LEFT of .gp-qa-pill — same pill chrome,
+    // never removable. ON (default) filters results to trip-relevant gear
+    // (activity + best-for temp via GearKit.matchForBandActivity); OFF shows
+    // the whole closet. Persisted across mounts.
+    t.assert(/class="gp-qa-rel"[^>]*data-gp-qa-rel/.test(renderSrc)
+      && /data-gp-qa-rel[^>]*aria-pressed="true"/.test(renderSrc),
+      'bar ships a permanent data-gp-qa-rel button, default aria-pressed=true');
+    const relIdx = renderSrc.indexOf('gp-qa-rel');
+    const pillIdx = renderSrc.indexOf('gp-qa-pill');
+    t.assert(relIdx !== -1 && pillIdx !== -1 && relIdx < pillIdx,
+      'toggle sits LEFT of the category pill in the bar markup');
+    t.assert(/\.gp-qa-rel \{/.test(mjsSrc)
+      && /\.gp-qa-rel\[aria-pressed="false"\]/.test(mjsSrc)
+      && !/\.gp-qa-rel\[hidden\]/.test(mjsSrc),
+      'toggle has ON/OFF chrome and is never hidden by [hidden]');
+    t.assert(/e\.target\.closest\('\[data-gp-qa-rel\]'\)/.test(mjsSrc),
+      'card click path wires data-gp-qa-rel');
+    t.assert(/GP_QA_RELEVANCE_KEY = 'td_gear_qa_relevance'/.test(mjsSrc),
+      'toggle persists under td_gear_qa_relevance');
+    t.assert(/matchForBandActivity\(it, relBand, relAct\)/.test(mjsSrc)
+      && /splitMulti\(it\.bestForActivity\)/.test(mjsSrc),
+      'filter uses the shared GearKit matcher (temp band + activity), never a private predicate');
+
+    // Hiking trip: cycling-only closet item is hidden while ON, shown when OFF.
+    const closet = [
+      { name: 'Alpha Shell', category: 'Clothing', weight: 120, bestForTemp: 'any', bestForActivity: 'hiking' },
+      { name: 'Beta Shorts', category: 'Clothing', weight: 180, bestForTemp: 'any', bestForActivity: 'cycling' },
+      { name: 'Gamma Socks', category: 'Clothing', weight: 60, bestForTemp: 'any', bestForActivity: 'any' },
+    ];
+    const sbOn = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra","activity":"hiking"}',
+        'td_gear_closet': JSON.stringify(closet),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
+    const slotOn = buildMockSlot();
+    const qaInputOn = {
+      value: '', _handlers: {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      focus() {}, scrollIntoView() {},
+      getBoundingClientRect() { return { bottom: 100, top: 0, left: 0, right: 0 }; },
+    };
+    const qaResultsOn = { hidden: true, innerHTML: '', style: {} };
+    const qaRelOn = {
+      innerHTML: '', title: '', _attrs: {},
+      setAttribute(k, v) { this._attrs[k] = v; },
+      getAttribute(k) { return this._attrs[k]; },
+    };
+    slotOn._els['.gp-qa-input'] = qaInputOn;
+    slotOn._els['.gp-qa-results'] = qaResultsOn;
+    slotOn._els['.gp-qa-clear'] = { hidden: true };
+    slotOn._els['.gp-qa-rel'] = qaRelOn;
+    slotOn._els['.gp-qa-pill'] = { hidden: true, innerHTML: '', title: '', setAttribute() {} };
+    sbOn.sandbox.window.mountGearPackWidget(slotOn);
+    t.assert(qaRelOn.innerHTML.indexOf('Trip fit') !== -1 && qaRelOn._attrs['aria-pressed'] === 'true',
+      'default paint: aria-pressed=true + "Trip fit" label');
+
+    qaInputOn.value = 'cloth';
+    qaInputOn._handlers.input();
+    const onHtml = qaResultsOn.innerHTML;
+    t.assert(onHtml.indexOf('Alpha Shell') !== -1 && onHtml.indexOf('Gamma Socks') !== -1,
+      'ON: hiking + any-activity items remain');
+    t.assert(onHtml.indexOf('Beta Shorts') === -1,
+      'ON: cycling-only item is filtered out of a hiking trip');
+
+    // Click the toggle → OFF, persist, re-filter the open search.
+    sbOn.sandbox.window.localStorage.setItem('before', '1');
+    const relWrites = [];
+    const origSet = sbOn.sandbox.window.localStorage.setItem;
+    sbOn.sandbox.window.localStorage.setItem = function (k, v) {
+      relWrites.push([k, v]);
+      return origSet.call(this, k, v);
+    };
+    slotOn._card.fire('click', {
+      stopPropagation() {},
+      target: {
+        closest: (sel) => (sel === '[data-gp-qa-rel]' ? { closest: () => null } : null),
+        stopPropagation() {},
+      },
+    });
+    t.assert(qaRelOn._attrs['aria-pressed'] === 'false' && qaRelOn.innerHTML.indexOf('All gear') !== -1,
+      'click flips to OFF ("All gear")');
+    t.assert(relWrites.some((w) => w[0] === 'td_gear_qa_relevance' && w[1] === '0'),
+      'OFF persists td_gear_qa_relevance=0');
+    t.assert(qaResultsOn.innerHTML.indexOf('Beta Shorts') !== -1,
+      'OFF: cycling-only item reappears (whole closet)');
+
+    // A fresh mount with the key set to 0 restores OFF (no default ON).
+    const sbOff = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra","activity":"hiking"}',
+        'td_gear_closet': JSON.stringify(closet),
+        'td_gear_qa_relevance': '0',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
+    const slotOff = buildMockSlot();
+    const qaInputOff = {
+      value: '', _handlers: {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      focus() {}, scrollIntoView() {},
+      getBoundingClientRect() { return { bottom: 100, top: 0, left: 0, right: 0 }; },
+    };
+    const qaResultsOff = { hidden: true, innerHTML: '', style: {} };
+    const qaRelOff = {
+      innerHTML: '', title: '', _attrs: {},
+      setAttribute(k, v) { this._attrs[k] = v; },
+      getAttribute(k) { return this._attrs[k]; },
+    };
+    slotOff._els['.gp-qa-input'] = qaInputOff;
+    slotOff._els['.gp-qa-results'] = qaResultsOff;
+    slotOff._els['.gp-qa-clear'] = { hidden: true };
+    slotOff._els['.gp-qa-rel'] = qaRelOff;
+    slotOff._els['.gp-qa-pill'] = { hidden: true, innerHTML: '', title: '', setAttribute() {} };
+    sbOff.sandbox.window.mountGearPackWidget(slotOff);
+    t.assert(qaRelOff._attrs['aria-pressed'] === 'false' && qaRelOff.innerHTML.indexOf('All gear') !== -1,
+      'persisted OFF restores across mounts');
+    qaInputOff.value = 'cloth';
+    qaInputOff._handlers.input();
+    t.assert(qaResultsOff.innerHTML.indexOf('Beta Shorts') !== -1,
+      'restored OFF shows the whole closet again');
+  });
+
   await tester.group('quick-add: "Pack X as new" leads the RESULT list (not only the no-match state)', (t) => {
     // User request: "we need to show also <button class=gp-qa-add-new
     // data-gp-qa-add-ghost="dad">Pack "dad" as new (not in closet)</button>
