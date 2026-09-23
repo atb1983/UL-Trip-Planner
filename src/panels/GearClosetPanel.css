@@ -570,35 +570,43 @@
   margin-left: 6px; font-size: 10px; font-weight: 700;
   color: var(--text-tertiary, #64748b); white-space: nowrap;
 }
-/* The ACTIVITY ribbon's active chip is GREEN (user request: "the all chip
-   should be green"), matching .gop-act-chip.active exactly. Scoped to the
-   activity row so the category rail below keeps its per-category tint
-   (gop-cat-tab.active tints with --cat-c, not green). */
+/* The ACTIVITY ribbon's active chip tints with ITS OWN activity hue
+   (--act-c, set inline from GearKit ACT_BASE_COLORS). "All Activities"
+   carries #10b981 so it stays green (the established active-all look);
+   each sport gets its own border + wash. Scoped to the activity row so the
+   category rail below keeps its per-category tint (--cat-c). */
 #gc-act-chips .gc-chip {
   position: relative; overflow: hidden; /* bottom accent bar clips to the pill radius */
+  /* Each activity carries its own hue — the border is that activity's color. */
+  border-color: color-mix(in srgb, var(--act-c, #94a3b8) 55%, transparent);
+}
+#gc-act-chips .gc-chip:hover {
+  border-color: color-mix(in srgb, var(--act-c, #22d3ee) 85%, transparent);
 }
 #gc-act-chips .gc-chip.active {
-  background: var(--gop-green-soft, rgba(16,185,129,0.14));
-  border-color: rgba(16,185,129,0.45);
-  color: var(--success, #10b981);
+  background: color-mix(in srgb, var(--act-c, #10b981) 14%, rgba(255,255,255,0.05));
+  border-color: color-mix(in srgb, var(--act-c, #10b981) 70%, transparent);
+  color: var(--act-c, var(--success, #10b981));
   box-shadow: none;
 }
 /* Bottom accent bar — .gop-act-chip / .gop-cat-tab .gop-fill parity (3px +
-   glow), full width. Active = green; inactive = a quieter accent, so the
-   activity ribbon matches the optimizer's chip edge treatment. */
+   glow), full width. Uses the SAME --act-c as the border so edge + outline
+   agree (All = green; Hiking emerald; Walk blue; Running rose; Cycling cyan). */
 #gc-act-chips .gc-chip::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
-  background: var(--accent, #06b6d4); box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
-  opacity: 0.45; pointer-events: none;
+  background: var(--act-c, var(--accent, #06b6d4));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--act-c, var(--accent, #06b6d4)) 35%, transparent);
+  opacity: 0.55; pointer-events: none;
 }
 #gc-act-chips .gc-chip.active::after {
-  background: var(--success, #10b981); box-shadow: 0 0 8px color-mix(in srgb, var(--success, #10b981) 35%, transparent);
+  background: var(--act-c, var(--success, #10b981));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--act-c, var(--success, #10b981)) 35%, transparent);
   opacity: 1;
 }
 #gc-act-chips .gc-chip.active .gc-chip-cnt {
-  background: rgba(16,185,129,0.18);
-  border-color: rgba(16,185,129,0.42);
-  color: var(--success, #10b981);
+  background: color-mix(in srgb, var(--act-c, #10b981) 18%, transparent);
+  border-color: color-mix(in srgb, var(--act-c, #10b981) 42%, transparent);
+  color: var(--act-c, var(--success, #10b981));
 }
 .gc-chip.active .gc-chip-wt { color: var(--text-secondary, #cbd5e1); }
 /* Two-line category-rail pills (user request): label + count pill on the

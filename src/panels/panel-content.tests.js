@@ -11113,15 +11113,27 @@ async function runTests() {
       && /font-size:\s*11\.5px/.test(chipBlock[0]),
       'activity chips use the .gop-act-chip metrics (5px/13px, no 44px minimum)');
     t.assert(/#gc-act-chips \.gc-chip\.active \{[\s\S]{0,240}--success/.test(gcCss),
-      'the active activity chip is green');
+      'the active activity chip still falls back to green (All Activities)');
+    // Each activity carries its OWN border hue (--act-c from GearKit's
+    // ACT_BASE_COLORS) — not one shared accent (user: "each activity should
+    // have its own border").
+    t.assert(/#gc-act-chips \.gc-chip \{[^}]*--act-c/.test(gcCss)
+      && /\.gop-act-chip \{[^}]*--act-c/.test(gopCss),
+      'both activity chips tint their border from --act-c (per-activity hue)');
+    t.assert(/data-activity="all" style="--act-c:#10b981"/.test(readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8'))
+      && /_actColorFor/.test(readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8')),
+      'closet chips stamp --act-c from GearKit.actMeta (All = green)');
+    t.assert(/data-gop-act="all" style="--act-c:#10b981"/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8'))
+      && /ACT_BASE_COLORS/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8')),
+      'optimizer chips stamp --act-c from GearKit.ACT_BASE_COLORS (All = green)');
     // Bottom accent bar parity — .gop-cat-tab .gop-fill's 3px + glow, on both
     // ribbons (user: "add a bottom tint as we do in the gop-act-chips").
     t.assert(/\.gop-act-chip::after \{[\s\S]{0,200}height:\s*3px/.test(gopCss)
       && /\.gop-act-chip\.active::after \{[\s\S]{0,200}--success/.test(gopCss),
-      'optimizer activity chips carry the 3px bottom accent bar (green when active)');
+      'optimizer activity chips carry the 3px bottom accent bar (green fallback when active)');
     t.assert(/#gc-act-chips \.gc-chip::after \{[\s\S]{0,200}height:\s*3px/.test(gcCss)
       && /#gc-act-chips \.gc-chip\.active::after \{[\s\S]{0,200}--success/.test(gcCss),
-      'closet activity chips carry the matching 3px bottom accent bar (green when active)');
+      'closet activity chips carry the matching 3px bottom accent bar (green fallback when active)');
     t.assert(/#gc-act-chips \.gc-chip \{[\s\S]{0,80}overflow:\s*hidden/.test(gcCss)
       && /\.gop-act-chip \{[\s\S]{0,400}overflow:\s*hidden/.test(gopCss),
       'both activity chips clip the bottom bar to their pill radius (position/overflow)');
