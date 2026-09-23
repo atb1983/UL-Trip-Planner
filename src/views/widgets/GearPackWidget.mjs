@@ -184,6 +184,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // reloads; same namespace pattern as the other td_gear_* keys.
   var _gpWxBannerCollapsed = true;
   var GP_WX_BANNER_FOLD_KEY = 'td_gear_wx_banner_fold';
+  // Trip-fit relevance filter for quick-add results (user request: a
+  // permanent toggle left of the category pill). ON (default) narrows the
+  // dropdown to items GearKit rates for this trip's activity × temperature
+  // band; OFF shows the whole closet. Module-level + persisted so the
+  // choice survives re-mounts (pack mutations re-render the card).
+  var GP_QA_RELEVANCE_KEY = 'td_gear_qa_relevance';
+  var _qaRelevanceOn = true;
   // One-time-per-item prompt guard for the "update the closet weight too?"
   // offer. Module-level ON PURPOSE: it suppresses a repeat prompt for an item
   // the user already answered in this page session (per-mount would re-ask on
@@ -2493,6 +2500,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (window.localStorage) {
         var _storedFold = window.localStorage.getItem(GP_WX_BANNER_FOLD_KEY);
         _gpWxBannerCollapsed = _storedFold === null ? true : _storedFold === '1';
+        var _storedRel = window.localStorage.getItem(GP_QA_RELEVANCE_KEY);
+        _qaRelevanceOn = _storedRel === null ? true : _storedRel === '1';
       }
     } catch (_) {}
     // A stale picker instance (open during a re-mount) would keep listeners
@@ -3465,6 +3474,20 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // — hidden alone can't hide the pop, because the row-open rule uses
       // display:block !important which overrides the hidden attribute.)
 
+      // Trip-fit toggle (data-gp-qa-rel) — flip relevance, persist, repaint
+      // the control + re-run the open search so the new filter applies now.
+      if (e.target.closest('[data-gp-qa-rel]')) {
+        if (e.stopPropagation) e.stopPropagation();
+        _qaRelevanceOn = !_qaRelevanceOn;
+        try {
+          if (window.localStorage) window.localStorage.setItem(GP_QA_RELEVANCE_KEY, _qaRelevanceOn ? '1' : '0');
+        } catch (_) {}
+        _renderQaRel();
+        var relInp = slotEl.querySelector('.gp-qa-input');
+        if (typeof renderQaResults === 'function') renderQaResults(relInp ? relInp.value : '');
+        return;
+      }
+
       // Context pill ✕ (data-gp-qa-pill-clear) → drop the category/sub pill
       // AND the prefilled term, restoring the pristine unfiltered search.
       if (e.target.closest('[data-gp-qa-pill-clear]')) {
@@ -4349,6 +4372,25 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var qaClear = slotEl.querySelector('.gp-qa-clear');
     var allCloset = _getAllClosetItems();
 
+    // Trip-fit toggle paint: aria-pressed mirrors the module flag, and the
+    // label states what the current state MEANS (never a bare icon). The
+    // control is permanent — it is never hidden, only restyled.
+    function _renderQaRel() {
+      var relEl = slotEl.querySelector ? slotEl.querySelector('.gp-qa-rel') : null;
+      if (!relEl) return;
+      relEl.setAttribute('aria-pressed', _qaRelevanceOn ? 'true' : 'false');
+      if (_qaRelevanceOn) {
+        relEl.innerHTML = '🎯 Trip fit';
+        relEl.title = 'Only gear that fits this trip’s activity and temperature — click to show all gear';
+        relEl.setAttribute('aria-label', 'Trip fit filter on — only gear that fits this trip’s activity and temperature. Click to show all gear');
+      } else {
+        relEl.innerHTML = '🎯 All gear';
+        relEl.title = 'Showing every closet item — click to fit this trip’s activity and temperature';
+        relEl.setAttribute('aria-label', 'Trip fit filter off — showing every closet item. Click to fit this trip’s activity and temperature');
+      }
+    }
+    _renderQaRel();
+
     // Renders the context pill into the quick-add bar (chip → cat+sub,
     // group ✚ → cat only; hidden when there is no context). The pill is a
     // button — clicking it (delegated data-gp-qa-pill-clear) clears it.
@@ -4443,6 +4485,35 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         // typed term narrows further, and closet items keep their OWN
         // category/subcategory when added (priority).
         if (_qaPill && _catOfItem(it) !== _qaPill.cat) return false;
+        // Trip-fit filter (user request): when the permanent toggle is ON
+        // (default), only items GearKit rates for this trip are offered —
+        // the SAME matcher as the optimizer / swap ranking, never a private
+        // predicate. Temperature is applied only from REAL context (live
+        // weather or explicit draft temps): _getWeather always fills
+        // intensity-derived defaults when a draft exists, and filtering on
+        // those would pin the dropdown to one band and starve the closet.
+        // Activity-only still filters whenever the trip names one.
+        // Fail-open when GearKit or trip context is missing so a blank
+        // search never starves.
+        if (_qaRelevanceOn) {
+          var relGk = _gk();
+          if (relGk && typeof relGk.matchForBandActivity === 'function') {
+            var relAct = _tripActivityKey();
+            var relHasLive = !!(wxCtx && wxCtx.tripTempKnown && wxCtx.hasLive);
+            var relHasExplicit = !!(draft && (draft.tempHigh != null || draft.tempLow != null));
+            var relBand = null;
+            if ((relHasLive || relHasExplicit) && wxCtx) {
+              relBand = wxCtx.tempHigh != null ? relGk.bandForTemp(wxCtx.tempHigh)
+                : (wxCtx.tempLow != null ? relGk.bandForTemp(wxCtx.tempLow) : null);
+            }
+            if (relBand && !relGk.matchForBandActivity(it, relBand, relAct)) return false;
+            if (!relBand && relAct && relAct !== 'any') {
+              var relActs = Array.isArray(it.act) ? it.act
+                : relGk.splitMulti(it.bestForActivity).map(relGk.normActivityId);
+              if (relActs.indexOf('any') === -1 && relActs.indexOf(relAct) === -1) return false;
+            }
+          }
+        }
         var nm = (it.name || it.item || '').toLowerCase();
         var cat = (it.category || '').toLowerCase();
         // Subcategory match (user request: the empty-sub chip prefills the
@@ -4843,7 +4914,16 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // makes it exactly the input's height (the input is the tallest item in
       // the bar) instead of a hard-coded pixel that drifts with font/padding.
       // box-sizing:border-box keeps the 1px border inside that height.
-      '.gp-qa-pill { width:auto; margin:0; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:4px 8px; border-radius:99px; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
+      // Trip-fit toggle — same pill chrome as .gp-qa-pill (permanent, left
+      // of it) but never removable: aria-pressed alone carries the state
+      // (no [hidden] guard — the control is always on screen). ON paints
+      // cyan like the context pill; OFF goes neutral so the active filter
+      // is the one that pops.
+      '.gp-qa-rel { width:auto; margin:0; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:4px 8px; border-radius:6px; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
+      '.gp-qa-rel[aria-pressed="false"] { color:var(--text-tertiary,#64748b); background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.14); } ' +
+      '.gp-qa-rel:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.6); color:#fff; } ' +
+      '.gp-qa-rel[aria-pressed="false"]:hover { background:rgba(255,255,255,0.12); border-color:rgba(255,255,255,0.28); color:var(--text-primary,#f8fafc); } ' +
+      '.gp-qa-pill { width:auto; margin:0; flex:0 0 auto; align-self:stretch; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:0.3px; color:#7dd3fc; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:4px 8px; border-radius:6px; cursor:pointer; font-family:inherit; line-height:1; white-space:nowrap; transition:all 0.15s; } ' +
       '.gp-qa-pill[hidden] { display:none !important; } /* display:inline-flex above would override the hidden attribute */ ' +
       '.gp-qa-pill:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.6); color:#fff; } ' +
       '.gp-qa-pill-x { opacity:0.65; font-size:9px; margin-left:2px; } ' +

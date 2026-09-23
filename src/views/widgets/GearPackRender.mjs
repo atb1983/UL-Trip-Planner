@@ -790,6 +790,13 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
         // with the search component instead of sitting between bar items.
         '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">\u2715</button>' +
       '</div>' +
+      // Trip-fit toggle (user request): a permanent switch LEFT of the
+      // context pill — same pill chrome, never removable. ON (default)
+      // filters results to the trip's activity × best-for temperature band
+      // via GearKit.matchForBandActivity; OFF shows the whole closet.
+      // State lives in the widget (td_gear_qa_relevance); this builder only
+      // ships the shell the mount paints.
+      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="Trip fit filter — only gear that fits this trip’s activity and temperature">🎯 Trip fit</button>' +
       // Context pill (user request): when the search opens from a sub-chip or
       // a group ✕, a clearable pill shows the destination category (+ sub)
       // and filters the results to that category; clicking it (or its ✕)
