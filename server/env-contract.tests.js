@@ -27,6 +27,7 @@ assert.equal(validateEnvironment({
   SESSION_SECRET: 'a'.repeat(64),
   APP_BASE_URL: 'https://tripdialed.app',
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
   API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
 }).ok, true, 'production accepts an explicit non-placeholder session secret');
 assert.equal(validateEnvironment({
@@ -36,6 +37,7 @@ assert.equal(validateEnvironment({
   GOOGLE_AUTH_CLIENT_ID: 'client-id',
   GOOGLE_AUTH_CLIENT_SECRET: 'client-secret',
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
   API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
 }).ok, false, 'production Google OAuth requires the public application base URL');
 assert.equal(validateEnvironment({
@@ -46,6 +48,7 @@ assert.equal(validateEnvironment({
   GOOGLE_AUTH_CLIENT_ID: 'client-id',
   GOOGLE_AUTH_CLIENT_SECRET: 'client-secret',
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
   API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
 }).ok, false, 'production Google OAuth rejects an insecure HTTP callback origin');
 assert.equal(validateEnvironment({
@@ -58,6 +61,7 @@ assert.equal(validateEnvironment({
   MONGO_URI: base.MONGO_URI,
   SESSION_SECRET: 'a'.repeat(64),
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
   RESEND_API_KEY: 'resend-key',
 }).ok, false, 'production email links require an explicit application base URL');
 assert.equal(validateEnvironment({
@@ -77,6 +81,7 @@ const prodWithoutEmail = validateEnvironment({
   MONGO_URI: base.MONGO_URI,
   SESSION_SECRET: 'a'.repeat(64),
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
   API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
 });
 assert.equal(prodWithoutEmail.ok, true, 'production without RESEND_API_KEY still boots');
@@ -89,12 +94,14 @@ assert.equal(validateEnvironment({
   MONGO_URI: base.MONGO_URI,
   SESSION_SECRET: 'a'.repeat(64),
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
 }).ok, false, 'production requires API_KEY_ENCRYPTION_KEY (PR-R1.1 at-rest encryption)');
 assert.equal(validateEnvironment({
   NODE_ENV: 'production',
   MONGO_URI: base.MONGO_URI,
   SESSION_SECRET: 'a'.repeat(64),
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
   API_KEY_ENCRYPTION_KEY: 'replace-with-a-random-local-secret',
 }).ok, false, 'production rejects a placeholder API_KEY_ENCRYPTION_KEY');
 assert.equal(validateEnvironment({
@@ -102,6 +109,7 @@ assert.equal(validateEnvironment({
   MONGO_URI: base.MONGO_URI,
   SESSION_SECRET: 'a'.repeat(64),
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
   API_KEY_ENCRYPTION_KEY: 'short',
 }).ok, false, 'production rejects an API_KEY_ENCRYPTION_KEY under 32 characters');
 assert.equal(validateEnvironment({
@@ -109,6 +117,7 @@ assert.equal(validateEnvironment({
   MONGO_URI: base.MONGO_URI,
   SESSION_SECRET: 'a'.repeat(64),
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
   API_KEY_ENCRYPTION_KEY: 'b'.repeat(48),
 }).ok, true, 'production accepts a strong API_KEY_ENCRYPTION_KEY');
 assert.equal(getRuntimeConfig({
@@ -140,6 +149,21 @@ assert.equal(validateEnvironment({
   SESSION_SECRET: 'a'.repeat(64),
   API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
 }).ok, false, 'production requires the Turnstile secret used by authentication');
+assert.equal(validateEnvironment({
+  NODE_ENV: 'production',
+  MONGO_URI: base.MONGO_URI,
+  SESSION_SECRET: 'a'.repeat(64),
+  TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
+}).ok, false, 'production requires the public Turnstile site key for the login form');
+assert.equal(validateEnvironment({
+  NODE_ENV: 'production',
+  MONGO_URI: base.MONGO_URI,
+  SESSION_SECRET: 'a'.repeat(64),
+  TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+  API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
+}).ok, false, 'production rejects the Cloudflare demo site key (renders "For testing only…")');
 assert.equal(getRuntimeConfig({ ...base, PORT: '4310' }).port, 4310, 'port is normalized from the environment');
 assert.equal(isPlaceholder('example-secret'), true);
 assert.equal(isPlaceholder('a'.repeat(64)), false);

@@ -22,11 +22,16 @@ MONGO_DB=trip-planner
 SESSION_SECRET=<openssl rand -hex 32>
 API_KEY_ENCRYPTION_KEY=<openssl rand -hex 32>
 APP_BASE_URL=https://your-domain.com
+# Cloudflare Turnstile (login/register). Site key is public; secret must
+# not be the demo key. Missing or demo values fail closed at boot.
+TURNSTILE_SITE_KEY=<your-site-key-from-cloudflare-dashboard>
+TURNSTILE_SECRET_KEY=<your-secret-key-from-cloudflare-dashboard>
 ```
 
 ## Deployment Checklist
-1. [ ] All required env vars set (server fails closed on missing `SESSION_SECRET`, `MONGO_URI`, `API_KEY_ENCRYPTION_KEY`)
-2. [ ] `APP_BASE_URL` is correct (validates http/https only)
+1. [ ] All required env vars set (server fails closed on missing `SESSION_SECRET`, `MONGO_URI`, `API_KEY_ENCRYPTION_KEY`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY`)
+2. [ ] `TURNSTILE_SITE_KEY` is a real site key (not Cloudflare's demo `1x00000000000000000000AA` — that paints "For testing only…" on login)
+3. [ ] `APP_BASE_URL` is correct (validates http/https only)
 3. [ ] TLS-terminating proxy configured (exactly 1 hop — `trust proxy` is set)
 4. [ ] `npm run build` completed
 5. [ ] `npm test` passes locally before deploy

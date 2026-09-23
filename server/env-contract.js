@@ -91,6 +91,17 @@ function validateEnvironment(env = process.env) {
     errors.push('TURNSTILE_SECRET_KEY is required in production because Turnstile protects authentication.');
   }
 
+  // The login page injects TURNSTILE_SITE_KEY into data-sitekey at serve
+  // time. Without it, production falls through to Cloudflare's demo key,
+  // which paints "For testing only. If seen, report to site owner" on the
+  // form. Site keys are public, but the demo key must never ship.
+  const turnstileSiteKey = hasValue(env.TURNSTILE_SITE_KEY) ? env.TURNSTILE_SITE_KEY.trim() : '';
+  if (production && !turnstileSiteKey) {
+    errors.push('TURNSTILE_SITE_KEY is required in production (public Turnstile site key for the login form).');
+  } else if (production && turnstileSiteKey === '1x00000000000000000000AA') {
+    errors.push('TURNSTILE_SITE_KEY must not be the Cloudflare demo key (1x00000000000000000000AA) in production.');
+  }
+
   // User-supplied provider keys are encrypted at rest (PR-R1.1) with an
   // application key managed outside MongoDB. Fail closed in production so
   // secrets can never be stored in plaintext by a misconfigured deployment.
