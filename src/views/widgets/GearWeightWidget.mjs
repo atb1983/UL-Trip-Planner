@@ -273,9 +273,10 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     return '<span class="gw-bpw-pack-av" aria-hidden="true">' + _esc(_thumb(bp)) + '</span>';
   }
 
-  // Meta line: name · capacity · UL weight. Capacity and weight segments
+  // Meta line: name · capacity · pack weight. Capacity and weight segments
   // only render when the item actually carries them — never invent a litre
-  // or a gram for a name-only pack.
+  // or a gram for a name-only pack. Separators are CSS gap, not spans; the
+  // weight chip no longer prefixes "UL" (that restated the hero badge/goal).
   function _bpMetaHtml(bp) {
     if (!bp) return '';
     var parts = [];
@@ -285,12 +286,12 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     if (capL != null) {
       parts.push('<span class="gw-bpw-pack-cap">' + capL + ' L</span>');
     }
-    var ulG = Number(bp.weight) || 0;
-    if (ulG > 0) {
-      parts.push('<span class="gw-bpw-pack-ul">UL ' + _fmtWt(ulG) + '</span>');
+    var wtG = Number(bp.weight) || 0;
+    if (wtG > 0) {
+      parts.push('<span class="gw-bpw-pack-wt">' + _fmtWt(wtG) + '</span>');
     }
     if (parts.length < 2) return '';
-    return '<div class="gw-bpw-pack-meta" data-gw-bpw-pack="1">' + parts.join(' <span class="gw-bpw-pack-sep" aria-hidden="true">·</span> ') + '</div>';
+    return '<div class="gw-bpw-pack-meta" data-gw-bpw-pack="1">' + parts.join('') + '</div>';
   }
 
   // View-all summary modal (user request): every ghost-packed NOT-IN-CLOSET
@@ -499,35 +500,29 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     // BPW hero display (mockup bpw-hero-display): big number + ONE
     // target-delta note. The legacy head status badge, the SUB-4-5-KG flag
     // and the dialed tip were removed as duplication — the note below is the
-    // single statement of the 4.5 kg UL state (user audit: the companion
-    // repeated the dialed/under-target message many times). The empty state
-    // is carried by the progress row + tip instead.
+    // single statement of the 4.5 kg UL state. The empty state is carried by
+    // the progress row + tip instead.
     //
-    // User request (companion): a compact UL badge lives in the hero, with a
-    // tooltip that explains how to REACH the target. It complements — not
-    // duplicates — the delta note: the note states the delta, the badge
-    // states the UL goal and how to get there.
+    // Status pill on the label row: STATUS copy only ("✓ UL" / "▲ Over");
+    // the exact delta lives in the note, the how-to in the tooltip. It no
+    // longer repeats "UL Target" beside the note, and the empty-pack note
+    // wrapper is dropped rather than shipping an empty div.
     // Display form of THIS card's target (base pack weight) — derived from the
     // canonical constant instead of a second hardcoded "4.5" (audit O2).
     var targetKg = (GearLogicCore.UL_BASE_TARGET_GRAMS / 1000).toFixed(1);
-    var noteHtml;
-    if (emptyPack) {
-      noteHtml = '';
-    } else if (over) {
-      noteHtml = '<span class="gw-note-over">&#9650; ' + Math.round(Math.abs(delta)) + 'g over ' + targetKg + 'kg UL Target</span>';
-    } else {
-      noteHtml = '<span class="gw-note-under">&#127919; ' + Math.round(Math.abs(delta)) + 'g under ' + targetKg + 'kg UL Target</span>';
+    var noteHtml = '';
+    if (!emptyPack) {
+      noteHtml = over
+        ? '<span class="gw-note-over">&#9650; ' + Math.round(Math.abs(delta)) + 'g over ' + targetKg + 'kg UL Target</span>'
+        : '<span class="gw-note-under">&#10003; ' + Math.round(Math.abs(delta)) + 'g under ' + targetKg + 'kg UL Target</span>';
     }
 
-    // UL goal badge (user request): shows the 4.5 kg ultralight status and
-    // carries a tooltip explaining how to reach it. Hidden on the empty pack
-    // (nothing to evaluate yet).
     var ulBadgeHtml = '';
     if (!emptyPack) {
       if (over) {
-        ulBadgeHtml = '<span class="gw-bpw-badge over" role="img" aria-label="Over the ' + targetKg + ' kg ultralight target" title="Reach the ' + targetKg + ' kg ultralight target: swap heavy carry items for lighter alternatives and trim consumables like food and water.">&#127919; UL Target</span>';
+        ulBadgeHtml = '<span class="gw-bpw-badge over" role="img" aria-label="Over the ' + targetKg + ' kg ultralight target" title="Reach the ' + targetKg + ' kg ultralight target: swap heavy carry items for lighter alternatives and trim consumables like food and water.">&#9650; Over</span>';
       } else {
-        ulBadgeHtml = '<span class="gw-bpw-badge" role="img" aria-label="At or under the ' + targetKg + ' kg ultralight target" title="You hit the ' + targetKg + ' kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.">&#129402; UL</span>';
+        ulBadgeHtml = '<span class="gw-bpw-badge" role="img" aria-label="At or under the ' + targetKg + ' kg ultralight target" title="You hit the ' + targetKg + ' kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.">&#10003; UL</span>';
       }
     }
 
@@ -616,11 +611,13 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       // Base Pack Weight hero display (mockup bpw-hero-display).
       '<div class="' + heroCls + '">' +
         bpAvatarHtml +
-        ulBadgeHtml +
         '<div class="gw-bpw-num-group">' +
-          '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
+          '<div class="gw-bpw-top">' +
+            '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
+            ulBadgeHtml +
+          '</div>' +
           '<div class="gw-bpw-value"><span class="gw-bpw-num">' + (carryWt / 1000).toFixed(2) + '</span><span class="gw-bpw-unit">kg</span></div>' +
-          '<div class="gw-bpw-note">' + noteHtml + '</div>' +
+          (noteHtml ? '<div class="gw-bpw-note">' + noteHtml + '</div>' : '') +
           bpMetaHtml +
         '</div>' +
         infoBtnHtml +
@@ -809,6 +806,7 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       '.gw-bpw-hero:hover { transform:translateY(-1px); border-color:rgba(6,182,212,0.5); box-shadow:0 0 22px rgba(6,182,212,0.22); } ' +
       '.gw-bpw-hero.celebrate { animation:scaleCelebrate 0.6s ease-out; } ' +
       '.gw-bpw-num-group { display:flex; flex-direction:column; min-width:0; flex:1; } ' +
+      '.gw-bpw-top { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; } ' +
       '.gw-bpw-label { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); } ' +
       '.gw-bpw-value { display:flex; align-items:baseline; gap:4px; margin-top:2px; } ' +
       '.gw-bpw-num { font-family:var(--font-display,Sora,monospace); font-size:30px; font-weight:850; color:#fff; line-height:1.05; letter-spacing:-0.5px; } ' +
@@ -823,22 +821,20 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       '.gw-bpw-info:hover, .gw-bpw-info[aria-expanded="true"] { color:#fff; border-color:rgba(6,182,212,0.45); background:rgba(6,182,212,0.12); } ' +
       '.gw-bpw-info-pop { display:none; margin-top:8px; } ' +
       '.gw-bpw-info-pop.open { display:block; } ' +
-      // UL goal badge (user request): a compact status pill at the start of
-      // the hero row with a tooltip explaining how to reach the 4.5 kg target.
-      '.gw-bpw-badge { align-self:flex-start; flex-shrink:0; display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:99px; font-size:9px; font-weight:850; text-transform:uppercase; letter-spacing:0.7px; cursor:help; } ' +
+      // Status pill rides the label row (gw-bpw-top), right-aligned — not
+      // floating between avatar and the number group.
+      '.gw-bpw-badge { flex-shrink:0; display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:99px; font-size:9px; font-weight:850; text-transform:uppercase; letter-spacing:0.7px; cursor:help; line-height:1.3; } ' +
       '.gw-bpw-badge.over { background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; } ' +
       '.gw-bpw-badge:not(.over) { background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#34d399; } ' +
-      // Packed backpack strip on the hero (user request): avatar left of the
-      // number group; meta line under the target-delta note states name ·
-      // capacity · the pack\'s own UL-calculated weight.
+      // Packed backpack on the hero: avatar left; meta line under the delta
+      // states name + capacity + pack weight (CSS gap, no separator spans).
       '.gw-bpw-pack-av { flex-shrink:0; width:40px; height:40px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:22px; line-height:1; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.35); overflow:hidden; } ' +
       '.gw-bpw-pack-av.has-img { padding:0; } ' +
       '.gw-bpw-pack-av img { width:100%; height:100%; object-fit:cover; display:block; } ' +
-      '.gw-bpw-pack-meta { margin-top:5px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; font-size:10px; font-weight:650; color:var(--text-secondary,#94a3b8); min-width:0; } ' +
+      '.gw-bpw-pack-meta { margin-top:5px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:10px; font-weight:650; color:var(--text-secondary,#94a3b8); min-width:0; } ' +
       '.gw-bpw-pack-name { color:var(--text-primary,#f8fafc); font-weight:750; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; } ' +
-      '.gw-bpw-pack-cap, .gw-bpw-pack-ul { display:inline-flex; align-items:center; padding:1px 6px; border-radius:99px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.28); color:#67e8f9; font-family:ui-monospace,monospace; font-size:9.5px; font-weight:750; letter-spacing:0.2px; } ' +
-      '.gw-bpw-pack-ul { background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.28); color:#34d399; } ' +
-      '.gw-bpw-pack-sep { color:var(--text-tertiary,#64748b); } ' +
+      '.gw-bpw-pack-cap, .gw-bpw-pack-wt { display:inline-flex; align-items:center; padding:1px 6px; border-radius:99px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.28); color:#67e8f9; font-family:ui-monospace,monospace; font-size:9.5px; font-weight:750; letter-spacing:0.2px; } ' +
+      '.gw-bpw-pack-wt { background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.28); color:#34d399; } ' +
       // 3 segment weight breakdown bars (mockup weight-bars-stack).
       '.gw-wbars { display:flex; flex-direction:column; gap:11px; margin-top:12px; } ' +
       '.gw-wbar { display:flex; flex-direction:column; gap:4px; } ' +

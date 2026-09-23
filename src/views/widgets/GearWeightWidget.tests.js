@@ -215,7 +215,8 @@ async function runTests() {
     t.assert(mjsSrc.indexOf("' gw-warn'") === -1 && mjsSrc.indexOf('" gw-warn"') === -1,
       'the empty-state value no longer emits class="gw-val gw-warn"');
     // Packed backpack on the hero (user request): avatar + capacity + the
-    // pack's own UL-calculated weight, via the shared carry-item rule.
+    // pack's own weight, via the shared carry-item rule. The weight chip is
+    // the number alone — the old "UL " prefix duplicated the hero badge.
     t.assert(/import \{[^}]*_isCarryItem[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
       'imports the canonical _isCarryItem (same pack detection as the Edit Pack advisory)');
     t.assert(/import \{[^}]*_thumb[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
@@ -224,8 +225,12 @@ async function runTests() {
       'imports _safeUrl for any pack product image (http/https only)');
     t.assert(/function _packedBackpack\(/.test(mjsSrc) && /gw-bpw-pack-meta/.test(mjsSrc),
       'detects a packed backpack and renders the hero pack meta strip');
-    t.assert(/\.gw-bpw-pack-av/.test(mjsSrc) && /\.gw-bpw-pack-cap/.test(mjsSrc) && /\.gw-bpw-pack-ul/.test(mjsSrc),
-      'hero pack avatar + capacity + UL weight styles exist');
+    t.assert(/\.gw-bpw-pack-av/.test(mjsSrc) && /\.gw-bpw-pack-cap/.test(mjsSrc) && /\.gw-bpw-pack-wt/.test(mjsSrc),
+      'hero pack avatar + capacity + weight styles exist');
+    t.assert(/\.gw-bpw-top \{/.test(mjsSrc) && /gw-bpw-badge/.test(mjsSrc),
+      'badge rides the label row (gw-bpw-top), not a floating sibling');
+    t.assert(!/gw-bpw-pack-sep/.test(mjsSrc) && !/gw-bpw-pack-ul/.test(mjsSrc),
+      'separator spans and the redundant UL chip class are gone (CSS gap + pack-wt)');
   });
 
   await tester.group('mount renders the mockup v2 anatomy (BPW hero + bars + progress + CTA)', (t) => {
@@ -252,11 +257,17 @@ async function runTests() {
     t.assert(html.indexOf('SUB-4.5KG') === -1 && html.indexOf('gw-bpw-flag') === -1,
       'no duplicated ⚡ SUB-4.5KG flag / legacy badge');
     t.assert(html.indexOf('gw-bpw-badge') !== -1 && html.indexOf('UL') !== -1,
-      'packed pack → the UL goal badge renders in the hero');
+      'packed pack → the UL status badge renders on the label row');
+    t.assert(html.indexOf('gw-bpw-top') !== -1 && /gw-bpw-top[\s\S]*?gw-bpw-badge/.test(html),
+      'badge sits inside the label row (label · badge), not between avatar and number');
     t.assert(/title="(Reach the 4\.5 kg ultralight target|You hit the 4\.5 kg ultralight target)/.test(html),
       'UL badge carries the how-to-reach tooltip');
     t.assert(html.indexOf('under 4.5kg UL Target') !== -1,
       'hero note is the single under-target statement (with the delta)');
+    const badgeM = html.match(/gw-bpw-badge(?: over)?"[^>]*>([^<]*)</);
+    t.assert(!!badgeM && /UL|Over/.test(badgeM[1] || '')
+      && (badgeM[1] || '').indexOf('UL Target') === -1,
+      'badge copy is status only (no second "UL Target" beside the note)');
     t.assert(html.indexOf('UL Dialed') === -1 && html.indexOf('High mobility secured') === -1,
       'the repeating dialed tip is gone (hero note already says it)');
     // 3 segment weight bars.
@@ -321,7 +332,9 @@ async function runTests() {
     t.assert(html.indexOf('DIALED UL') === -1 && html.indexOf('SUB-4.5KG') === -1,
       'empty pack → no misleading Dialed badge / flag');
     t.assert(html.indexOf('gw-bpw-badge') === -1,
-      'empty pack → the UL goal badge is hidden (nothing to evaluate yet)');
+      'empty pack → the UL status badge is hidden (nothing to evaluate yet)');
+    t.assert(html.indexOf('gw-bpw-note') === -1 || !/gw-bpw-note">\s*<\/div>/.test(html),
+      'empty pack → no empty note wrapper div');
 
     // Contrast: a packed item drops the warning (badge returns to under/over).
     const sb2 = buildSandbox({
@@ -338,9 +351,9 @@ async function runTests() {
       'packed item → progress 1 of 1');
   });
 
-  await tester.group('packed backpack on the BPW hero (avatar + capacity + UL weight)', (t) => {
+  await tester.group('packed backpack on the BPW hero (avatar + capacity + pack weight)', (t) => {
     // Packed backpack with capacity + photo: hero grows has-pack, shows the
-    // avatar, the litre chip and the pack's own UL-calculated weight.
+    // avatar, the litre chip and the pack's own weight.
     const packedSb = buildSandbox({
       lastApiResult: {
         totalList: [
@@ -374,11 +387,13 @@ async function runTests() {
       'meta line names the packed backpack');
     t.assert(packedHtml.indexOf('58 L') !== -1,
       'meta line states the pack capacity');
-    t.assert(/gw-bpw-pack-ul[^>]*>UL 1\.53 kg</.test(packedHtml)
-      || packedHtml.indexOf('UL 1.53 kg') !== -1,
-      'meta line states the pack UL-calculated weight (item.weight)');
-    t.assert(packedHtml.indexOf('gw-bpw-pack-cap') !== -1 && packedHtml.indexOf('gw-bpw-pack-ul') !== -1,
-      'capacity + UL chips use their dedicated classes');
+    t.assert(/gw-bpw-pack-wt[^>]*>1\.53 kg</.test(packedHtml)
+      || (packedHtml.indexOf('1.53 kg') !== -1 && packedHtml.indexOf('UL 1.53 kg') === -1),
+      'meta line states the pack weight (item.weight) without a redundant UL prefix');
+    t.assert(packedHtml.indexOf('gw-bpw-pack-cap') !== -1 && packedHtml.indexOf('gw-bpw-pack-wt') !== -1,
+      'capacity + weight chips use their dedicated classes');
+    t.assert(packedHtml.indexOf('gw-bpw-pack-sep') === -1,
+      'separators are CSS gap, not dotted spans');
 
     // Unpacked backpack: the strip disappears with the checklist toggle.
     const clearSb = buildSandbox({
@@ -422,8 +437,9 @@ async function runTests() {
     t.assert(nameHtml.indexOf('&#127890;') !== -1 || nameHtml.indexOf('🎒') !== -1
       || /gw-bpw-pack-av[^>]*>[^<]*pack/i.test(nameHtml) || nameHtml.indexOf('gw-bpw-pack-av') !== -1,
       'emoji avatar renders for a pack name (shared _thumb)');
-    t.assert(nameHtml.indexOf('UL 900 g') !== -1 || nameHtml.indexOf('UL 0.90 kg') !== -1,
-      'UL weight still states the item weight');
+    t.assert((nameHtml.indexOf('900 g') !== -1 || nameHtml.indexOf('0.90 kg') !== -1)
+      && nameHtml.indexOf('UL 900 g') === -1,
+      'weight chip still states the item weight (no UL prefix)');
     t.assert(!/gw-bpw-pack-cap/.test(nameHtml),
       'no capacity chip when the item carries no capacityL');
 
@@ -952,8 +968,9 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('gw-bpw-hero celebrate') === -1,
       'no celebration while still over target');
     t.assert(/gw-bpw-badge over/.test(slot._innerHTML)
-      && slot._innerHTML.indexOf('UL Target') !== -1,
-      'over-target pack shows the amber UL-goal badge');
+      && slot._innerHTML.indexOf('Reach the 4.5 kg ultralight target') !== -1
+      && slot._innerHTML.indexOf('&#9650; Over') !== -1,
+      'over-target pack shows the amber status pill (status copy + how-to tooltip)');
     t.assert(slot._innerHTML.indexOf('Reach the 4.5 kg ultralight target') !== -1,
       'over-target badge tooltip explains how to reach the UL target');
 
@@ -964,9 +981,10 @@ async function runTests() {
       'crossing under 4.5 kg adds the celebrate class to the hero');
     t.assert(slot._innerHTML.indexOf('under 4.5kg UL Target') !== -1,
       'under-target pack shows the under-delta note (single state statement)');
-    t.assert(/gw-bpw-badge[^>]*(?! over)[^>]*>/.test(slot._innerHTML)
+    t.assert(/gw-bpw-badge[^>]*>/.test(slot._innerHTML)
+      && slot._innerHTML.indexOf('&#10003; UL') !== -1
       && slot._innerHTML.indexOf('You hit the 4.5 kg ultralight target') !== -1,
-      'under-target badge flips to the emerald UL state with a keep-it tooltip');
+      'under-target badge flips to the emerald status pill with a keep-it tooltip');
     t.assert(toasts.length === 1 && toasts[0].title.indexOf('under 4.5 kg') !== -1,
       'crossing fires the Dialed toast exactly once');
 
