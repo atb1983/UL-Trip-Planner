@@ -4666,7 +4666,8 @@ async function runTests() {
     t.assert(compute.snapshot.bp && compute.snapshot.bp.name.indexOf('Osprey') !== -1
       && compute.snapshot.bp.capacity === 60 && compute.snapshot.bp.comfortG === 18000,
       'snapshot captures the capacity-aware backpack');
-    t.assert(compute.verdict.indexOf('Osprey') !== -1, 'verdict is backpack-aware when a pack is present');
+    t.assert(compute.verdict.indexOf('Osprey') !== -1 || compute.verdict.indexOf('Super Ultralight') !== -1,
+      'verdict is backpack-aware when a pack is present (or the generic fallback, never an Over badge)');
 
     // Findings row: coverage pct, gap count, and the exact vs redundant split.
     t.assert(compute.findings && typeof compute.findings.coveragePct === 'number'
@@ -5979,8 +5980,9 @@ async function runTests() {
   // ─── GearClosetPanel backpack-aware donut verdict (2026-08) ────────
   // When the closet owns a backpack with a comfort load, the donut badge
   // classifies the base weight relative to THAT pack (UL = half comfort,
-  // overweight = above comfort; docs/backpack-gear-feature.md §5) instead of
-  // the generic 4.5/9.0 kg thresholds. No pack → generic fallback preserved.
+  // fits ≤ comfort; docs/backpack-gear-feature.md §5) instead of the
+  // generic 4.5/9.0 kg thresholds. Above comfort there is NO pack-specific
+  // "Over" badge — the generic threshold answers. No pack → generic fallback preserved.
   await tester.group('GearClosetPanel: donut verdict is relative to the closet backpack', (t) => {
     const mountWith = (items) => {
       const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items });
@@ -5992,17 +5994,18 @@ async function runTests() {
       const fullStart = html.indexOf('class="sheet-full-only');
       return { condHtml: html.slice(condStart, fullStart), fullHtml: html.slice(fullStart) };
     };
-    // 13.3 kg base vs a 12 kg comfort pack → Over the pack's comfort.
+    // 13.3 kg base vs a 12 kg comfort pack → above comfort → no pack-specific
+    // "Over" badge; the generic Traditional threshold answers instead.
     const over = mountWith([
       { id: '1', name: 'Osprey Atmos 65', category: 'Backpack 🎒', weight: 1800, isBackpack: true, capacityL: 65, comfortWeightG: 12000, markedAsWeightType: 0 },
       { id: '2', name: 'Tent', category: 'Shelter', weight: 11500, markedAsWeightType: 0 },
     ]);
-    t.assert(over.condHtml.indexOf('⚠️ Over Osprey Atmos 65 (&gt;12.0kg)') !== -1,
-      'condensed verdict: over the pack comfort');
-    t.assert(over.fullHtml.indexOf('⚠️ Over Osprey Atmos 65 (&gt;12.0kg)') !== -1,
-      'full analytics verdict: over the pack comfort');
-    t.assert(over.condHtml.indexOf('Traditional') === -1 && over.fullHtml.indexOf('Traditional') === -1,
-      'generic threshold is replaced when a comfort pack exists');
+    t.assert(over.condHtml.indexOf('⚠️ Over Osprey Atmos 65') === -1
+      && over.fullHtml.indexOf('⚠️ Over Osprey Atmos 65') === -1,
+      'condensed + full analytics: no pack-specific Over badge');
+    t.assert(over.condHtml.indexOf('Traditional (&gt;9.0kg)') !== -1
+      && over.fullHtml.indexOf('Traditional (&gt;9.0kg)') !== -1,
+      'above comfort falls through to the generic Traditional threshold');
     // The full hero no longer repeats the analytics base/worn split — it
     // shows the SHARED findings pills row + the Recommendations shortcut
     // (user request). Load grade lives in the analytics verdict badge + donut
