@@ -193,7 +193,7 @@ Contains supporting widgets: Achievements, Lunar, Celestial, Mission Tips, Brief
 1. `atHazardsNeedAcknowledgement()` checks for HIGH severity advisories
 2. If hazards pending → deploy CTA shows "Review hazards" (red)
 3. Clicking opens `atReviewHazards()` — modal with all advisories + score verdict
-4. "Acknowledge & Continue" sets `hazardsAcknowledged = true` + `weatherConfirmed = true`
+4. "Acknowledge & Continue" sets `hazardsAcknowledged = true` + `weatherConfirmed = true` — or "Acknowledge & Review Gear" when the dialog also lists an unconfirmed gear pack
 5. Hazard fingerprint invalidates stale acknowledgements when conditions change
 
 ### Assessment

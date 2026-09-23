@@ -15507,6 +15507,8 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
   const gearRow = rev.dialogs[0] && rev.dialogs[0].items && rev.dialogs[0].items[0];
   tester.assert(gearRow && gearRow.emoji === '🎒' && gearRow.name.indexOf('Gear pack not confirmed') !== -1,
     'review dialog lists the unconfirmed gear pack as its first row (scenario 3)');
+  tester.assertEq(rev.dialogs[0].confirmLabel, 'Acknowledge & Review Gear',
+    'accept button names the gear review when the dialog carries the gear pack row');
 
   // globalDeployMission with a pending pack asks once (soft caution): the
   // dialog carries the gear row; accepting marks the pack confirmed + starts.
