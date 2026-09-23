@@ -541,6 +541,50 @@ async function runTests() {
       'the panel-side copy of the rule states the same band');
   });
 
+  await tester.group('camp checklist opens at most one body dialog', (t) => {
+    // Both PitchWidget and PitchFullWidget mount #cc-modal-container on
+    // <body>. A second open without clearing the first stacked a duplicate
+    // container (duplicate ids + a second Escape handler), so closing one
+    // left the other covering the page — which still read as "nothing
+    // happens" after the first dialog was dismissed. Each open must drop any
+    // prior container first.
+    t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(mjsSrc)
+      && /prevContainer\.parentNode\.removeChild\(prevContainer\)/.test(mjsSrc),
+      'PitchWidget._openCampChecklist removes a prior #cc-modal-container before append');
+    const fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PitchFullWidget.mjs'), 'utf8');
+    t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(fullSrc)
+      && /prevContainer\.parentNode\.removeChild\(prevContainer\)/.test(fullSrc),
+      'PitchFullWidget._openCampChecklist removes a prior #cc-modal-container before append');
+  });
+
+  await tester.group('pitch is pro-tier: the AT slot gate reads user_tier', (t) => {
+    // Diagnosis for the hidden Camp Checklist button: pitch is tier:"pro" in
+    // PluginCatalog.generated, globalIsPluginEnabled fails closed unless
+    // globalGetUserTier() === 'pro', and that getter reads localStorage
+    // user_tier — NOT the bare `tier` key a wrong preferences payload used
+    // to write. atSlotPluginHidden('slot-pitch-at') then sets the slot to
+    // display:none, so #pwBtnCampChecklist has a [0,0] box and a trusted
+    // click lands nowhere. The e2e harness must seed user_tier so a pro
+    // fixture unlocks the slot.
+    const catalogSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'components', 'PluginCatalog.generated.html'), 'utf8');
+    t.assert(/\{\s*id:\s*"pitch"[\s\S]{0,400}?tier:\s*"pro"/.test(catalogSrc),
+      'pitch remains a pro-tier plugin in the generated catalog');
+    const pmSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'components', 'PluginsManager.html'), 'utf8');
+    t.assert(/localStorage\.getItem\(['"]user_tier['"]\)/.test(pmSrc),
+      'globalGetUserTier reads localStorage user_tier');
+    const atSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'views', 'ActiveTripView.mjs'), 'utf8');
+    t.assert(/slotId === ['"]slot-pitch-at['"]/.test(atSrc)
+      && /!atIsPluginEnabled\(['"]pitch['"]\)/.test(atSrc),
+      'atSlotPluginHidden gates slot-pitch-at on the pitch plugin');
+    const harnessSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', '..', 'e2e', 'harness.mjs'), 'utf8');
+    t.assert(/user_tier:\s*['"]pro['"]/.test(harnessSrc),
+      'e2e harness preferences seed user_tier=pro (the key the gate reads)');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({
       weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }

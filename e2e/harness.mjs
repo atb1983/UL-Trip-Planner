@@ -92,13 +92,16 @@ app.get('/api/auth/csrf', (_req, res) => {
 
 // Logged-in demo identity so the shell chrome mounts without the legacy
 // login pipeline. Browser consumers read window.__userIdentity from here.
-app.get('/api/auth/check', (_req, res) => {
+  app.get('/api/auth/check', (_req, res) => {
   res.json({
     authenticated: true,
     user: DEMO_USER,
     // Mirrors the real /api/auth/check contract where shell boot syncs
     // server-side preferences into localStorage (globalSyncUserPreferences).
-    preferences: { tier: 'pro' },
+    // `user_tier` is the key that globalGetUserTier() / globalIsPluginEnabled
+    // read (PluginsManager.html); `tier` alone never flips the Pro gate, so
+    // pro-tier plugins (pitch, map, gearManager, …) stayed disabled.
+    preferences: { tier: 'pro', user_tier: 'pro' },
   });
 });
 
@@ -106,13 +109,15 @@ app.get('/api/auth/check', (_req, res) => {
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 // Server-side user preferences. The shell syncs these into localStorage at
-// boot (globalSyncUserPreferences → /api/auth/preferences). Seeding the
-// pro tier makes the rail visible by default (SidebarState.mjs tier-aware
-// default), which is what the mobile bottom-bar contract needs to assert.
+// boot (globalSyncUserPreferences → /api/auth/preferences). Seeding
+// `user_tier` (the key SidebarState + globalGetUserTier read) makes the rail
+// visible by default (SidebarState.mjs tier-aware default) and unlocks
+// pro-tier plugins — without it every Pro plugin fails closed.
 app.get('/api/auth/preferences', (_req, res) => {
   res.json({
     preferences: {
       tier: 'pro',
+      user_tier: 'pro',
     },
   });
 });

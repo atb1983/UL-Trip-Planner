@@ -267,6 +267,12 @@
         else if (draft.tripType === 'overnight') dayCount = 2;
       }
       var modalHtml = _renderCampChecklistModal(dayCount);
+      // Same one-dialog rule as PitchWidget._openCampChecklist: never stack a
+      // second #cc-modal-container (duplicate ids + a leftover Escape handler).
+      var prevContainer = document.getElementById('cc-modal-container');
+      if (prevContainer && prevContainer.parentNode) {
+        prevContainer.parentNode.removeChild(prevContainer);
+      }
       var container = document.createElement('div');
       container.id = 'cc-modal-container';
       container.innerHTML = modalHtml;
