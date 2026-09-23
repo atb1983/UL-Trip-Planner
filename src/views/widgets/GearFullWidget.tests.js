@@ -115,6 +115,50 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('No gear data loaded') !== -1, 'shows empty state');
   });
 
+  await tester.group('badge: the canonical checklist pair (one seam)', (t) => {
+    // The retired badge counted `appDataStore.getGearList()`'s own `packed`
+    // field — a field the checklist never sets — so it could only ever read
+    // "0/N" while the pack was in fact packed. The badge now states
+    // `window.gearPackChecklistProgress` (GearPackCore, published by
+    // GearPackWidget): the same read the rail badge, the AT CTA and the Gear
+    // Pack / Gear Weight cards use.
+    const store = { getGearList() { return [{ id: 't', name: 'Tent', packed: false, weight: 1200 }]; } };
+
+    const sbSeam = buildSandbox({ appDataStore: store });
+    // Sandbox stubs go through Object.assign: the repo's window-namespace gate
+    // counts literal `window.X =` writes, and a test sandbox stub is not a
+    // product global.
+    Object.assign(sbSeam.sandbox.window, {
+      gearPackChecklistProgress: function () { return { packed: 3, total: 8, pct: 38 }; },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbSeam.sandbox);
+    const slotSeam = buildMockSlot();
+    sbSeam.sandbox.window.mountGearFull(slotSeam);
+    t.assert(slotSeam._textByFingerprint['data-bind="at-insp-gear-badge"'] === '3/8',
+      'the badge states the checklist pair (got ' + slotSeam._textByFingerprint['data-bind="at-insp-gear-badge"'] + ')');
+    t.assert(slotSeam._textByFingerprint['#at-insp-gear-list'].indexOf('Tent') !== -1,
+      'while the list still renders its own rows');
+
+    // No bridge (a pre-boot page): fail soft to the panel's own list pair.
+    const sbLocal = buildSandbox({ appDataStore: { getGearList() { return [{ name: 'Tent', packed: true, weight: 1200 }]; } } });
+    vm.runInContext(stripEsm(mjsSrc), sbLocal.sandbox);
+    const slotLocal = buildMockSlot();
+    sbLocal.sandbox.window.mountGearFull(slotLocal);
+    t.assert(slotLocal._textByFingerprint['data-bind="at-insp-gear-badge"'] === '1/1',
+      'without the seam the badge falls back to the list pair (got ' + slotLocal._textByFingerprint['data-bind="at-insp-gear-badge"'] + ')');
+
+    // An EMPTY checklist has no fraction to state.
+    const sbEmpty = buildSandbox({ appDataStore: store });
+    Object.assign(sbEmpty.sandbox.window, {
+      gearPackChecklistProgress: function () { return { packed: 0, total: 0, pct: 0 }; },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
+    const slotEmpty = buildMockSlot();
+    sbEmpty.sandbox.window.mountGearFull(slotEmpty);
+    t.assert(slotEmpty._textByFingerprint['data-bind="at-insp-gear-badge"'] === '--/--',
+      'an empty checklist keeps the placeholder, never a vacant 0/0 (got ' + slotEmpty._textByFingerprint['data-bind="at-insp-gear-badge"'] + ')');
+  });
+
   await tester.group('Phase 3: subscribes to keyed gear notifications and re-renders the list', (t) => {
     const gearList = [{ id: 'tent', name: 'Tent', packed: true, weight: 1200 }];
     const store = {

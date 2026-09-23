@@ -396,6 +396,19 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     var progressStatus = hasChecklist
       ? '&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
       : '&#127890; ' + _tGw('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
+    // Nothing to act on (user request: "class=\"gw-pp-actions\" disable this if
+    // no items are in our gear checklist yet"): with an EMPTY checklist the
+    // three actions have no subject — Pack All / Unpack All have no row to
+    // write and the pack summary would open empty. Disabled as a UNIT through
+    // the real disabled state (not a dimmed class), so a click cannot reach a
+    // handler and the keyboard skips them; the group's own title states why,
+    // because a disabled control that does not say what would enable it is a
+    // dead end. `emptyPack` (nothing PACKED yet) deliberately does NOT disable
+    // them — that is exactly the state Pack All exists for.
+    var actionsDisabled = !hasChecklist;
+    var actionAttrs = actionsDisabled
+      ? ' disabled aria-disabled="true" title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"'
+      : '';
     // Empty-pack warning state — the SAME condition as the Gear Pack's
     // confirm CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the
     // card warns in the same amber when nothing is packed instead of showing
@@ -555,10 +568,11 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
           '<span class="gw-pp-status">' + progressStatus + '</span>' +
         '</div>' +
         '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
-        '<div class="gw-pp-actions">' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1" title="View pack summary">🎒 Summary</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-pack-all>&#9989; Pack All</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-unpack-all>&#128260; Unpack All</button>' +
+        '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"'
+          + (actionsDisabled ? ' title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>🎒 Summary</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + '>&#9989; Pack All</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + '>&#128260; Unpack All</button>' +
         '</div>' +
         '<div class="gw-confirm-wrap">' +
           '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
@@ -589,14 +603,36 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       var packAllBtn = slotEl.querySelector('[data-gw-pack-all]');
       if (packAllBtn && packAllBtn.addEventListener) {
         packAllBtn.addEventListener('click', function () {
+          // Pack the CHECKLIST universe (checklist presence ∪ plan ∪ ghosts),
+          // never the whole closet — the closet is inventory, not this trip's
+          // pack (same rule as gearPackChecklistProgress / the Category card).
           var all = {};
-          for (var ai = 0; ai < items.length; ai++) {
-            var an = items[ai] && (items[ai].name || items[ai].item || '');
-            if (an) all[an] = true;
+          var k;
+          for (k in packed) {
+            if (Object.prototype.hasOwnProperty.call(packed, k)) all[k] = true;
+          }
+          try {
+            var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+              ? window.lastApiResult.totalList : [];
+            for (var pi = 0; pi < plan.length; pi++) {
+              var pn = plan[pi] && (plan[pi].name || plan[pi].item);
+              if (pn) all[pn] = true;
+            }
+          } catch (_) {}
+          try {
+            var ghosts = _getGhostPacked() || {};
+            for (var gk in ghosts) {
+              if (Object.prototype.hasOwnProperty.call(ghosts, gk) && ghosts[gk]) all[gk] = true;
+            }
+          } catch (_) {}
+          var count = Object.keys(all).length;
+          if (!count) {
+            if (window.globalShowToast) window.globalShowToast('🎒 Pack All', 'No items in your checklist yet.');
+            return;
           }
           _writeChecklist(all);
           _refreshSideAndPack();
-          if (window.globalShowToast) window.globalShowToast('✅ Pack All', 'All ' + items.length + ' items packed.');
+          if (window.globalShowToast) window.globalShowToast('✅ Pack All', count + ' checklist item' + (count === 1 ? '' : 's') + ' packed.');
         });
       }
       var unpackAllBtn = slotEl.querySelector('[data-gw-unpack-all]');

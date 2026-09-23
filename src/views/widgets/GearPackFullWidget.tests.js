@@ -1,0 +1,212 @@
+/**
+ * GearPackFullWidget.tests.js — the inspector Gear Pack panel's badge.
+ * ====================================================================
+ *
+ * REGRESSION (one seam): the panel-head badge counted this panel's OWN item
+ * list — `window.lastApiResult.totalList`, with the owned closet as its
+ * fallback — so during an Active Trip (where the plan cache is nulled) a
+ * cleared 2-item checklist over a 7-item closet read "0/7" here while the Gear
+ * Pack card beside it read the checklist. The badge now states
+ * `GearPackCore.gearPackChecklistProgress()`: the same read the card's badge,
+ * its mini preview, the mobile bar and the Gear Weight card's
+ * `Confirm gear packed (x/y)` button use. An EMPTY checklist states no
+ * fraction at all (the template's `--/--`), never a vacant `0/0`.
+ *
+ * Run:    node src/views/widgets/GearPackFullWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackFullWidget.mjs'), 'utf8');
+// The panel imports GearPackCore's gearPackChecklistProgress as real ESM; the
+// sandbox strips the import and injects the REAL module source so the same
+// name resolves as a sandbox global (the GearWeightWidget harness pattern).
+const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
+
+/** Text-bearing node used for the panel's bind targets. */
+function makeNode() {
+  return {
+    _text: '',
+    set textContent(v) { this._text = String(v); },
+    get textContent() { return this._text; },
+  };
+}
+
+/** Slot mock: resolves the panel's own ids / data-bind hooks against the
+ *  rendered markup, so a bind only resolves once the markup carries it. */
+function buildMockSlot() {
+  const nodes = {};
+  const slot = {
+    _innerHTML: '',
+    _nodes: nodes,
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) {
+      this._innerHTML = String(v);
+      Object.keys(nodes).forEach((k) => { nodes[k]._text = ''; });
+      this._body = null;
+    },
+    querySelector(sel) {
+      let fp = null;
+      const bind = /^\[data-bind="([^"]+)"\]$/.exec(sel);
+      const id = /^#([\w-]+)$/.exec(sel);
+      const attr = /^\[([\w-]+)\]$/.exec(sel);
+      if (bind) fp = 'data-bind="' + bind[1] + '"';
+      else if (id) fp = 'id="' + id[1] + '"';
+      else if (attr) fp = attr[1];
+      else return null;
+      const needle = attr ? ' ' + attr[1] : fp;
+      if (this._innerHTML.indexOf(needle) === -1) return null;
+      if (!nodes[fp]) nodes[fp] = makeNode();
+      return nodes[fp];
+    },
+  };
+  return slot;
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const storage = opts.storage || {};
+  const win = {
+    localStorage: {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+      setItem(k, v) { storage[k] = String(v); },
+      removeItem(k) { delete storage[k]; },
+    },
+    console: console,
+  };
+  const sb = {
+    console: console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: {
+      createElement() { return { id: '', textContent: '', appendChild() {}, setAttribute() {} }; },
+      getElementById() { return null; },
+      querySelector() { return null; },
+      head: { appendChild() {} },
+    },
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort */ }
+  return { sandbox: sb, storage: storage };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('GearPackFullWidget.mjs: the badge reads the canonical seam', (t) => {
+    t.assert(/import \{[^}]*gearPackChecklistProgress[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports gearPackChecklistProgress from GearPackCore');
+    t.assert(/gearPackChecklistProgress\(\)/.test(mjsSrc),
+      'the panel calls the seam');
+    t.assert(/data-bind="at-insp-gear-pack-badge"/.test(mjsSrc),
+      'the panel-head badge hook is unchanged');
+  });
+
+  await tester.group('badge: the checklist pair, never the closet-sized list', (t) => {
+    // A 7-row closet with a 2-entry checklist — the reported shape. The
+    // retired count walked the item list (plan → closet) and could only ever
+    // report that list's size, which is the closet on the Active Trip.
+    const closet = [];
+    for (let i = 1; i <= 7; i++) closet.push({ name: 'Closet item ' + i, weight: 100 });
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify(closet),
+        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true, 'Puffy Jacket': false }),
+      },
+    });
+    // The Seam is stubbed to a distinct pair so the assertion can only pass if
+    // the badge reads IT, not the list (1/2 by coincidence here — use 5/12).
+    sb.sandbox.gearPackChecklistProgress = function () { return { packed: 5, total: 12, pct: 42 }; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const slot = buildMockSlot();
+    const mounted = [];
+    // Sandbox stubs go through Object.assign: the repo's window-namespace gate
+    // counts literal `window.X =` writes, and a test sandbox stub is not a
+    // product global.
+    Object.assign(sb.sandbox.window, { mountGearPackWidget: function (el) { mounted.push(el); } });
+    sb.sandbox.window.mountGearPackFull(slot);
+
+    t.assert(slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent === '5/12',
+      'the badge states the seam pair (got "' + slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent + '")');
+    t.assert(slot._innerHTML.indexOf('at-insp-gear-pack-body') !== -1,
+      'the panel carries its body host (the item list itself is the base widget\'s)');
+    t.assert(mounted.length === 1, 'the panel body delegates to the base Gear Pack widget');
+  });
+
+  await tester.group('badge: an EMPTY checklist states no fraction (never 0/0)', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1800 }, { name: 'Quilt', weight: 800 }]),
+        // No checklist at all, and no plan: the seam's total is 0.
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    Object.assign(sb.sandbox.window, { mountGearPackWidget: function () {} });
+    sb.sandbox.window.mountGearPackFull(slot);
+    t.assert(slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent === '--/--',
+      'an empty checklist keeps the placeholder (got "' + slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent + '")');
+  });
+
+  await tester.group('badge: the base card is what owns the pair, so card and panel agree', (t) => {
+    // The same storage driven through the REAL GearPackCore seam twice — once
+    // for the panel badge, once for what the base card would state — must be
+    // one number. This is the drift the panel's retired private count caused.
+    const storage = {
+      'td_gear_closet': JSON.stringify([
+        { name: 'Tent', weight: 1800 }, { name: 'Quilt', weight: 800 },
+        { name: 'Stove + Pot', weight: 320 },
+      ]),
+      'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Quilt': false, 'Stove + Pot': false }),
+    };
+    const sb = buildSandbox({ storage: storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const pair = sb.sandbox.gearPackChecklistProgress();
+    t.assert(pair.packed === 1 && pair.total === 3,
+      'precondition: the checklist pair is 1/3 (got ' + JSON.stringify(pair) + ')');
+
+    const slot = buildMockSlot();
+    Object.assign(sb.sandbox.window, { mountGearPackWidget: function () {} });
+    sb.sandbox.window.mountGearPackFull(slot);
+    t.assert(slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent === '1/3',
+      'the badge states exactly the seam pair (got "' + slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent + '")');
+  });
+
+  return tester.report();
+}
+
+runTests().then((ok) => { process.exit(ok ? 0 : 1); });

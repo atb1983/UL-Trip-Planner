@@ -2781,8 +2781,21 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // Manual mode starts empty (see the list filter above): with nothing added
     // yet there are no groups to render at all, and a body that is just the
     // search bar reads as a broken card — say where the rows would be.
+    // The message is the ACTION too (user request): with an empty pack the
+    // next step is the gear search, so tapping the sentence sends the user
+    // there — same seam the group ✚ uses (scroll + focus + flash the bar) and
+    // the same affordance, rather than a dead end that only states the problem.
+    // A real <button>, so it is reachable and operable from the keyboard.
     if (currentStrategy === 'manual' && filtered.length === 0) {
-      body += '<div class="gp-empty">' + _tGp('widget.gearpack.manualEmpty', 'Your pack is empty \u2014 add gear from your closet.') + '</div>';
+      var emptyTxt = _tGp('widget.gearpack.manualEmpty', 'Your pack is empty \u2014 add gear from your closet.');
+      var emptyCta = _tGp('widget.gearpack.manualEmptyAction', 'Search your closet');
+      body += '<button type="button" class="gp-empty gp-empty--action" data-gp-qa-empty="1"'
+        + ' aria-label="' + _esc(emptyTxt + ' ' + emptyCta) + '"'
+        + ' title="' + _esc(emptyCta) + '">'
+        + '<span class="gp-empty-ico" aria-hidden="true">&#10010;</span>'
+        + '<span class="gp-empty-txt">' + _esc(emptyTxt) + '</span>'
+        + '<span class="gp-empty-go" aria-hidden="true">' + _esc(emptyCta) + ' \u2192</span>'
+        + '</button>';
     }
 
     var confirmState = _readConfirmState();
@@ -3091,7 +3104,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         var driftOv = _findDriftOverlay(slotEl);
         if (driftOv) {
           var driftBody = slotEl.querySelector ? slotEl.querySelector('[data-gp-drift-body]') : null;
-          if (driftBody) driftBody.innerHTML = _buildDriftReviewHtml(gearPackCheckClosetDrift());
+          // The review states the checklist pair from the SAME seam the card
+          // behind it uses (computed once at mount as `progress`), so the
+          // pack-vs-closet panel has no count of its own.
+          if (driftBody) driftBody.innerHTML = _buildDriftReviewHtml(gearPackCheckClosetDrift(), progress);
           // True viewport modal: teleport to <body> so the .at-card containing
           // block can't clip it (same pattern as the swap/summary dialogs).
           _gpDriftOvHome = driftOv.parentNode || null;
@@ -4084,13 +4100,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // bottom of a long category) brings the search bar into view. The chips
       // inside the row matched [data-gp-add-sub] ABOVE and already opened the
       // create dialog, so this only fires for row-background taps.
+      // The empty-pack message rides the same seam (data-gp-qa-empty) — it
+      // points at the SAME search, and clears any category pill so an empty
+      // pack offers the whole closet.
+      var qaEmpty = e.target.closest ? e.target.closest('[data-gp-qa-empty]') : null;
+      if (qaEmpty) { _focusQuickAdd({ clearPill: true }); return; }
       var qaJump = e.target.closest ? e.target.closest('[data-gp-qa-jump]') : null;
       if (qaJump) {
-        var qaJumpInp = slotEl.querySelector('.gp-qa-input');
-        if (qaJumpInp) {
-          try { if (qaJumpInp.scrollIntoView) qaJumpInp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
-          if (qaJumpInp.focus) qaJumpInp.focus();
-        }
+        _focusQuickAdd();
         return;
       }
 
@@ -4106,13 +4123,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         // to search everything.
         _qaPill = { cat: _catKey(addCat) || 'Other', sub: null };
         _renderQaPill();
-        var qaInp = slotEl.querySelector('.gp-qa-input');
-        if (qaInp) {
-          qaInp.value = '';
-          if (qaInp.focus) qaInp.focus();
-          if (qaInp.scrollIntoView) { try { qaInp.scrollIntoView({ block: 'nearest' }); } catch (_) {} }
-          if (typeof renderQaResults === 'function') renderQaResults(qaInp.value);
-        }
+        // Same destination as every other "go add gear" affordance: the one
+        // seam scrolls, focuses and flashes the bar (the inline focus here
+        // used to leave the bar unhighlighted while the pill pointed at it).
+        _focusQuickAdd();
         return;
       }
     }
@@ -4191,6 +4205,46 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         pillEl.hidden = true;
         pillEl.innerHTML = '';
       }
+    }
+
+    // ONE seam for "send me to the gear search": scroll the quick-add BAR into
+    // view, focus its input and flash the bar. Shared by every affordance that
+    // points at the search — the empty pack message, the group ✚
+    // (data-gp-focus-qa) and the empty-sub chip row (data-gp-qa-jump) — so no
+    // call site can drift into focusing an off-screen bar, which reads as
+    // "nothing happened". `opts.clearPill` starts a PRISTINE search (the empty
+    // pack says "add gear from your closet", not "add to the category you
+    // filtered to three screens ago").
+    function _focusQuickAdd(opts) {
+      opts = opts || {};
+      try {
+        if (opts.clearPill) {
+          _qaPill = null;
+          _renderQaPill();
+        }
+        var inp = slotEl.querySelector ? slotEl.querySelector('.gp-qa-input') : null;
+        if (inp) {
+          if (opts.clearPill) inp.value = '';
+          try { if (inp.scrollIntoView) inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+          if (inp.focus) inp.focus();
+          if (typeof renderQaResults === 'function') renderQaResults(inp.value);
+        }
+        // Highlight the destination: a scrolled-to bar below a long list is
+        // easy to miss, and the flash is what tells the user where the focus
+        // went. Restart the animation when a second click arrives mid-flash.
+        var bar = slotEl.querySelector ? slotEl.querySelector('.gp-quick-add-bar') : null;
+        if (bar && bar.classList && typeof bar.classList.add === 'function') {
+          bar.classList.remove('gp-qa-flash');
+          // Force a style flush so the class re-add restarts the animation.
+          try { void bar.offsetWidth; } catch (_) {}
+          bar.classList.add('gp-qa-flash');
+          if (typeof setTimeout === 'function') {
+            setTimeout(function () {
+              try { bar.classList.remove('gp-qa-flash'); } catch (_) {}
+            }, 1500);
+          }
+        }
+      } catch (_) { /* chrome stub — the search simply stays put */ }
     }
 
     function renderQaResults(term) {
@@ -4513,6 +4567,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-drift-head h3 { font-family:Sora,sans-serif; font-size:14px; font-weight:850; text-transform:uppercase; letter-spacing:0.8px; margin:0; } ' +
       '.gp-drift-head .gp-sd-close { margin:0; padding:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#9aa7bd; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; font-family:inherit; line-height:1; } ' +
       '.gp-drift-head .gp-sd-close:hover { background:rgba(231,76,60,0.2); border-color:rgba(231,76,60,0.4); color:#ff7675; } ' +
+      // The review's checklist pair (rendered by GearPackRender when the
+      // caller hands it the canonical read): the same number as the card's
+      // badge, stated once at the top of the dialog.
+      '.gp-drift-pair { font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8); padding:6px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); margin-bottom:10px; } ' +
       '.gp-drift-sec { margin-bottom:14px; } ' +
       '.gp-drift-sec-h { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); margin-bottom:6px; } ' +
       '.gp-drift-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); margin-bottom:6px; } ' +
@@ -4776,8 +4834,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-hl-rain { color:#93c5fd; font-weight:700; } ' +
       // Forecast pills render directly (the collapsible 'Forecast Window'
       // header was removed — user request).
-      '.gp-fc-strip { display:flex; gap:6px; margin-bottom:8px; } ' +
-      '.gp-fc-pill { flex:1; display:flex; flex-direction:row; justify-content:center; align-items:center; gap:5px; padding:4px 6px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); border-radius:8px; transition:all 0.2s ease; } ' +
+      // The pills are CONTENT-SIZED (`flex:0 1 auto` + a wrapping row): each
+      // one states its own icon + label + value, so an equal-share row is
+      // wrong in both directions — a trip with a single structure trigger
+      // (⚡ Quick Trip / 🌙 Overnight, no weather) stretched one pill across
+      // the whole strip, and a long trigger set had to shrink every pill to
+      // fit one line. The row wraps instead (the mini strip already did).
+      '.gp-fc-strip { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; } ' +
+      '.gp-fc-pill { flex:0 1 auto; display:flex; flex-direction:row; justify-content:center; align-items:center; gap:5px; padding:4px 8px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); border-radius:8px; transition:all 0.2s ease; } ' +
       '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.35); background:rgba(6,182,212,0.06); transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.3); } ' +
       '.gp-fc-ico { font-size:13px; line-height:1; } ' +
       '.gp-fc-l { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); } ' +
@@ -4929,6 +4993,22 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-missing-act:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-txt-missing { color:#fbbf24; font-weight:700; } ' +
       '.gp-empty { text-align:center; padding:20px; font-size:12px; color:var(--text-tertiary); } ' +
+      // The manual-empty message is ALSO the action (user request): tapping it
+      // runs the shared _focusQuickAdd seam (data-gp-qa-empty) — scroll the
+      // gear search bar into view, focus it and flash it. It is a real
+      // <button>, so the reset has to leave it looking like the message it
+      // replaces, and it keeps the 44px touch floor.
+      '.gp-empty--action { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; width:100%; min-height:44px; margin:0; padding:14px 16px; box-sizing:border-box; font:inherit; font-size:12px; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.02); border:1px dashed rgba(6,182,212,0.35); border-radius:10px; cursor:pointer; transition:border-color .15s, background .15s, color .15s; } ' +
+      '.gp-empty--action:hover { border-color:rgba(6,182,212,0.6); background:rgba(6,182,212,0.08); color:var(--text-primary,#f8fafc); } ' +
+      '.gp-empty--action:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-empty-ico { flex:0 0 auto; font-size:15px; line-height:1; color:var(--accent,#06b6d4); } ' +
+      '.gp-empty-txt { min-width:0; } ' +
+      '.gp-empty-go { flex:0 0 auto; font-size:10px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:var(--accent,#06b6d4); } ' +
+      // The destination flash (_focusQuickAdd): a pulse AROUND the quick-add
+      // bar, so the bar the focus moved to cannot be missed after the scroll.
+      '.gp-quick-add-bar.gp-qa-flash { border-radius:12px; animation:gpQaFlash 1.4s ease-out; } ' +
+      '@keyframes gpQaFlash { 0% { box-shadow:0 0 0 0 rgba(6,182,212,0.55); background:rgba(6,182,212,0.12); } 100% { box-shadow:0 0 0 14px rgba(6,182,212,0); background:transparent; } } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-quick-add-bar.gp-qa-flash { animation:none; box-shadow:0 0 0 2px rgba(6,182,212,0.5); } } ' +
       '.gp-confirm-wrap { display:flex; flex-direction:column; gap:6px; margin-top:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(16,185,129,0.04)); border:1px solid rgba(16,185,129,0.3); border-radius:14px; } ' +
       '.gp-confirm-btn { width:100%; height:42px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:11px; border:1px solid rgba(16,185,129,0.55); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11.5px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 18px rgba(16,185,129,0.3); transition:all .18s ease; } ' +
       '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 24px rgba(16,185,129,0.5); } ' +

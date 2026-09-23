@@ -16,11 +16,18 @@
  *   3. Trip draft (td_shell_designer_draft) — temp/conditions for MUST/AUTO
  *   4. window.GearRepository.getAll() — fallback gear list
  *
+ * The panel-head badge states the CANONICAL checklist pair — the same
+ * `GearPackCore.gearPackChecklistProgress()` the pack card's badge, its mini
+ * preview and the Gear Weight card's `Confirm gear packed (x/y)` button read.
+ *
  * Mount: window.mountGearPackFull(slotEl, props)
  *   props: forwarded to the base widget (locale etc.)
- *
- * NO `import`/`export` — GAS include-pipeline gotcha.
  */
+
+// The ONE checklist pair (the checklist's own entries ∪ the plan ∪ ghost-packed
+// rows) — never this panel's item list, which is the plan's list and the closet
+// fallback. Counting that privately made the badge a second tally.
+import { gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -113,7 +120,25 @@
     return {};
   }
 
+  // The panel-head badge's pair. `gearPackChecklistProgress()` is the only
+  // answer to "how packed is this pack" — see the header comment. On the
+  // Active Trip, where `window.lastApiResult` is nulled, the retired local
+  // count read the CLOSET (`_getItems()`'s fallback) and reported a fraction
+  // no action on the panel could move. The local list walk stays as a
+  // fail-soft fallback for a harness that loads this file without GearPackCore
+  // (the import is stripped there), never as a second opinion beside the seam.
   function _countPacked() {
+    try {
+      if (typeof gearPackChecklistProgress === 'function') {
+        var pair = gearPackChecklistProgress();
+        if (pair && pair.total !== undefined && pair.total !== null) {
+          return {
+            done: Math.max(0, Number(pair.packed) || 0),
+            total: Math.max(0, Number(pair.total) || 0)
+          };
+        }
+      }
+    } catch (_) {}
     var items = _getItems();
     var packed = _getPacked();
     var total = 0, done = 0;
@@ -126,6 +151,13 @@
       if (packed[name] === true) done++;
     }
     return { done: done, total: total };
+  }
+
+  // An EMPTY checklist has no fraction to state: the badge falls back to the
+  // template's own placeholder instead of a vacant "0/0" (the same rule the
+  // pack card's badge, its mini preview and the Gear Weight card follow).
+  function _pairText(c) {
+    return c.total > 0 ? (c.done + '/' + c.total) : '--/--';
   }
 
   // ── Mount ────────────────────────────────────────────────────────────
@@ -148,9 +180,8 @@
     slotEl.innerHTML = applyI18n(html, props.locale || detectLocale());
     _bodyEl = slotEl.querySelector('#at-insp-gear-pack-body');
 
-    var c = _countPacked();
     var badge = slotEl.querySelector('[data-bind="at-insp-gear-pack-badge"]');
-    if (badge) badge.textContent = c.done + '/' + c.total;
+    if (badge) badge.textContent = _pairText(_countPacked());
     _wirePdfExport(slotEl);
 
     if (_bodyEl && typeof window.mountGearPackWidget === 'function') {
@@ -212,8 +243,7 @@
       // Drop any observer from a previous mount before wiring a new one.
       if (_badgeObserver) { _badgeObserver.disconnect(); _badgeObserver = null; }
       var obs = new MutationObserver(function () {
-        var c = _countPacked();
-        if (badge) badge.textContent = c.done + '/' + c.total;
+        if (badge) badge.textContent = _pairText(_countPacked());
       });
       obs.observe(_bodyEl, { childList: true, subtree: true, characterData: true });
       // Keep a ref so unmount can disconnect it (module-scoped, no window pollution).

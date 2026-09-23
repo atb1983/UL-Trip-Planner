@@ -7,13 +7,19 @@
  * breakdown list (packed items with name, type and weight, heaviest first)
  * so users can see exactly what is driving their pack weight.
  *
- * Data: window.lastApiResult.totalList + packed state
- *   (td_gear_checklist → getPackedItems → packedItems), same cascade as the
- *   base widget and PackWeightSummaryFullWidget.
+ * Data: the CANONICAL pack list (GearPackCore._getGearItems — planned ∪ owned
+ *   closet) + the canonical packed lookup and the one checklist pair, exactly
+ *   as the base card and PackWeightSummaryFullWidget resolve them.
  *
  * Mount: window.mountGearWeightFull(slotEl, props)
- * NO `import`/`export` — GAS include-pipeline gotcha.
  */
+
+// Canonical pack list + the canonical packed index + the ONE checklist pair.
+// The per-item list is this panel's rows, so which items are on it and which
+// of them are packed must be the same rules the card beside it uses (audit O4:
+// a packed name that differs from the checklist key by emoji/case read as
+// unpacked here while the checklist row showed ticked).
+import { _getGearItems, _packedKeySet, _packedKeyHas, gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -59,13 +65,45 @@
     return Math.round(g) + 'g';
   }
 
+  // The CANONICAL pack list — planned ∪ owned closet, deduped by normalized
+  // name (GearPackCore._getGearItems) — the resolution the Gear Pack card and
+  // the Gear Weight card use. The plan-only read this replaced returned []
+  // during an Active Trip (where `window.lastApiResult` is nulled), so a fully
+  // packed pack rendered the "No packed gear" empty state beside a card that
+  // listed its items. Falls back to the plan-only read when GearPackCore is not
+  // loaded (a stripped harness).
   function _getItems() {
+    try {
+      if (typeof _getGearItems === 'function') {
+        var canonical = _getGearItems();
+        if (Array.isArray(canonical)) return canonical;
+      }
+    } catch (_) {}
     try {
       if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
         return window.lastApiResult.totalList.slice();
       }
     } catch (_) {}
     return [];
+  }
+
+  // The stated completion pair: GearPackCore.gearPackChecklistProgress — the
+  // same read the Gear Pack card's badge, its mini preview and the Gear Weight
+  // card's `Confirm gear packed (x/y)` button use. `null` when the module is not
+  // loaded, so the panel can fall back to the rows it actually renders.
+  function _checklistPair() {
+    try {
+      if (typeof gearPackChecklistProgress === 'function') {
+        var pair = gearPackChecklistProgress();
+        if (pair && pair.total !== undefined && pair.total !== null) {
+          return {
+            packed: Math.max(0, Number(pair.packed) || 0),
+            total: Math.max(0, Number(pair.total) || 0)
+          };
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   function _getPacked() {
@@ -131,12 +169,15 @@
     var pct = _summary.pct;
 
     var detail = [];
+    // Packed state is asked through the canonical normalized index, never a
+    // raw key lookup (audit O4).
+    var packedKeys = _packedKeySet(packed);
     for (var di = 0; di < items.length; di++) {
       var dItem = items[di];
       if (!dItem) continue;
       var dName = dItem.name || dItem.item || '';
       if (!dName) continue;
-      if (packed[dName] !== true) continue;
+      if (!_packedKeyHas(packedKeys, dName)) continue;
       var dWt = dItem.weight != null ? Number(dItem.weight) : 0;
       var dWtType = (dItem.weightType || dItem.markedAsWeightType || '').toString().toLowerCase();
       if (dWtType === '1') dWtType = 'worn'; else if (dWtType === '2') dWtType = 'consumable';
@@ -206,7 +247,15 @@
 
         tipHtml +
 
-        '<div class="at-insp-wt-section-title"><span data-i18n="widget.gearWeightFull.perItem">Per-item breakdown</span> <span class="at-insp-wt-count">' + detail.length + ' <span data-i18n="widget.gearWeightFull.packed">packed</span></span></div>' +
+        // The count is the CHECKLIST pair's packed side (the one seam), not
+        // this list's length: with the canonical list the two agree, and when
+        // they cannot (a checklist entry with no list row) the seam is the
+        // number every other gear surface is stating.
+        (function () {
+          var pair = _checklistPair();
+          var packedCount = pair ? pair.packed : detail.length;
+          return '<div class="at-insp-wt-section-title"><span data-i18n="widget.gearWeightFull.perItem">Per-item breakdown</span> <span class="at-insp-wt-count">' + packedCount + ' <span data-i18n="widget.gearWeightFull.packed">packed</span></span></div>';
+        })() +
         '<div class="at-insp-wt-list">' + detailHtml + '</div>' +
       '</div>';
 

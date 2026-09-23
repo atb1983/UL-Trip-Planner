@@ -279,6 +279,90 @@ async function runTests() {
     t.assert(!threw, 'mount completes without throwing on empty data');
   });
 
+  await tester.group('distribution is the CHECKLIST, not the whole closet', (t) => {
+    // A 4-item closet with a 1-item checklist must report 1 item / only that
+    // item's category — the closet is inventory, the checklist is the pack
+    // (same rule as gearPackChecklistProgress: "the closet is not the checklist").
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+          { name: 'Stove + Pot', category: 'Cook & Hydration', weight: 320 },
+          { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+          { name: 'Map + Compass', category: 'Essentials', weight: 120 },
+        ]),
+        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('>1 items</span>') !== -1,
+      'head total = 1 (the checklist), never the 4-item closet');
+    t.assert(html.indexOf('Sun Hoody') === -1 || html.indexOf('Cook &amp; Hydration') === -1,
+      'closet-only categories are not listed');
+    t.assert(html.indexOf('Cook &amp; Hydration') === -1,
+      'Stove + Pot (closet-only) is absent from the distribution');
+    t.assert(html.indexOf('Shelter') === -1,
+      'Tent (closet-only) is absent from the distribution');
+    t.assert(html.indexOf('Clothing') !== -1,
+      'the checklist row\'s category is present');
+    t.assert(html.indexOf('gc-warn') === -1,
+      'the one packed checklist item does not leave the card in warn state');
+
+    // An EMPTY checklist over a full closet names what is missing instead of
+    // claiming "No gear data" (the gear exists — it just isn't in the pack).
+    const sbEmptyCl = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+          { name: 'Stove + Pot', category: 'Cook & Hydration', weight: 320 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbEmptyCl.sandbox);
+    const slotCl = buildMockSlot();
+    sbEmptyCl.sandbox.window.mountGearCategoryWidget(slotCl);
+    const htmlCl = slotCl._innerHTML;
+    t.assert(htmlCl.indexOf('No items in your checklist yet') !== -1,
+      'closet present + empty checklist → names the missing checklist');
+    t.assert(htmlCl.indexOf('No gear data') === -1,
+      'does not claim "No gear data" when a closet exists');
+    t.assert(htmlCl.indexOf('0 items</span>') !== -1 || htmlCl.indexOf('>0 items</span>') !== -1,
+      'head total is 0 (the empty checklist)');
+
+    // Added-but-unpacked checklist rows still COUNT (presence, not packed) —
+    // same rule as gearPackChecklistProgress / the manual pack list.
+    const sbAdded = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+          { name: 'Stove + Pot', category: 'Cook & Hydration', weight: 320 },
+        ]),
+        'td_gear_checklist': JSON.stringify({ 'Stove + Pot': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbAdded.sandbox);
+    const slotAdded = buildMockSlot();
+    sbAdded.sandbox.window.mountGearCategoryWidget(slotAdded);
+    const htmlAdded = slotAdded._innerHTML;
+    t.assert(htmlAdded.indexOf('>1 items</span>') !== -1,
+      'an unpacked-but-added checklist row is in the distribution (1 item)');
+    t.assert(htmlAdded.indexOf('Cook &amp; Hydration') !== -1,
+      'the added row\'s category is listed');
+    t.assert(htmlAdded.indexOf('gc-warn') !== -1,
+      'nothing packed yet → amber warn state');
+
+    // Static: the filter goes through the canonical membership helpers.
+    t.assert(/import \{[^}]*_checklistPresentSet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the canonical _checklistPresentSet from GearPackCore');
+    t.assert(/import \{[^}]*_normGearName[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the canonical _normGearName from GearPackCore');
+    t.assert(/_checklistUniverseSet/.test(mjsSrc),
+      'mount scopes the distribution through the checklist-universe helper');
+  });
+
   return tester.report();
 }
 

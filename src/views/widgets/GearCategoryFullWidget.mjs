@@ -9,13 +9,47 @@
  *
  * Data: window.lastApiResult.totalList + packed state
  *   (td_gear_checklist → getPackedItems → packedItems), same cascade as the
- *   base widget.
+ *   base widget — scoped to the CHECKLIST universe, so the panel reports the
+ *   trip's pack, never the whole closet.
  *
  * Mount: window.mountGearCategoryFull(slotEl, props)
- * NO `import`/`export` — GAS include-pipeline gotcha.
  */
 
+// Canonical pack list + checklist membership + the ONE completion pair.
+// _getGearItems is the pack list (planned ∪ owned closet);
+// _checklistPresentSet / _normGearName are the same membership keys
+// gearPackChecklistProgress counts; _packedKeySet / _packedKeyHas are the
+// canonical packed lookup (an item packed under its emoji/case twin must read
+// packed here too).
+import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
+
   'use strict';
+
+  // The gear CHECKLIST universe (normalized names): every td_gear_checklist
+  // entry (presence — true OR false), the plan's list, and truthy ghost-packed
+  // records. The panel lists only these rows, so a 67-item closet with a
+  // 12-item checklist reports 12 — the same universe the Gear Pack badge and
+  // the Weight card's confirm button count (GearCategoryWidget's own rule).
+  function _checklistUniverseSet(packed) {
+    var universe = _checklistPresentSet(packed || {});
+    try {
+      var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+        ? window.lastApiResult.totalList : [];
+      for (var i = 0; i < plan.length; i++) {
+        var key = _normGearName(plan[i] && (plan[i].name || plan[i].item));
+        if (key) universe[key] = true;
+      }
+    } catch (_) {}
+    try {
+      var ghosts = _getGhostPacked() || {};
+      for (var g in ghosts) {
+        if (!Object.prototype.hasOwnProperty.call(ghosts, g) || !ghosts[g]) continue;
+        var gKey = _normGearName(g);
+        if (gKey) universe[gKey] = true;
+      }
+    } catch (_) {}
+    return universe;
+  }
 
   // Canonical taxonomy (src/services/GearTaxonomy.mjs) via the window bridge.
   function _tax() {
@@ -57,7 +91,20 @@
 
   // ── Data helpers (mirrors sibling full widgets) ───────────────────────
 
+  // The CANONICAL pack list — planned ∪ owned closet, deduped by normalized
+  // name (GearPackCore._getGearItems) — the resolution the Gear Pack card and
+  // the Category card use. The plan-only read this replaced returned []
+  // whenever `window.lastApiResult` was null, which is exactly the Active Trip,
+  // so the panel rendered "No gear data" beside a side card that listed the
+  // closet (the G4 defect, one surface over). Falls back to the plan-only read
+  // when GearPackCore is not loaded (a stripped harness).
   function _getItems() {
+    try {
+      if (typeof _getGearItems === 'function') {
+        var canonical = _getGearItems();
+        if (Array.isArray(canonical)) return canonical;
+      }
+    } catch (_) {}
     try {
       if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
         return window.lastApiResult.totalList.slice();
@@ -126,6 +173,22 @@
     var items = _getItems();
     var packed = _getPacked();
 
+    // Scope to the CHECKLIST universe (checklist presence ∪ plan ∪ ghosts) —
+    // the closet is inventory, not this trip's pack. The rows, their weights
+    // and every per-category count below measure only those rows.
+    var candidateCount = items.length;
+    var universe = _checklistUniverseSet(packed);
+    items = items.filter(function (it) {
+      if (!it) return false;
+      var key = _normGearName(it.name || it.item || '');
+      return !!(key && universe[key]);
+    });
+
+    // Packed state is asked through the canonical index, never a raw name
+    // lookup (audit O4: an emoji/case twin read as unpacked here while the
+    // checklist row showed ticked).
+    var packedKeys = _packedKeySet(packed);
+
     // Categorize with item detail
     var cats = {};
     for (var i = 0; i < items.length; i++) {
@@ -133,14 +196,15 @@
       if (!item) continue;
       var name = item.name || item.item || '';
       if (!name) continue;
+      var isPacked = _packedKeyHas(packedKeys, name);
       var cat = _catOfItem(item);
       if (!cats[cat]) cats[cat] = { total: 0, packed: 0, list: [] };
       cats[cat].total++;
-      if (packed[name] === true) cats[cat].packed++;
+      if (isPacked) cats[cat].packed++;
       cats[cat].list.push({
         name: name,
         weight: item.weight,
-        packed: packed[name] === true,
+        packed: isPacked,
         wtType: (item.weightType || item.markedAsWeightType || ''),
         isWorn: item.isWorn === true,
         isConsumable: item.isConsumable === true
@@ -155,12 +219,27 @@
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
-    // Overall progress
+    // Overall progress = the CANONICAL checklist pair (GearPackCore.
+    // gearPackChecklistProgress), so the panel badge and the bar state the one
+    // "how packed is this pack" this app has — the same number as the Gear Pack
+    // card's badge, the mini preview and the Gear Weight card's confirm button.
+    // The per-category rows above still partition the checklist rows this panel
+    // holds; only the pair is the seam's. A harness without GearPackCore keeps
+    // the local list counts (the import is stripped there).
     var totalItems = 0, packedItems = 0;
     for (var ci = 0; ci < catNames.length; ci++) {
       totalItems += cats[catNames[ci]].total;
       packedItems += cats[catNames[ci]].packed;
     }
+    try {
+      if (typeof gearPackChecklistProgress === 'function') {
+        var pair = gearPackChecklistProgress();
+        if (pair && pair.total !== undefined && pair.total !== null) {
+          totalItems = Math.max(0, Number(pair.total) || 0);
+          packedItems = Math.min(Math.max(0, Number(pair.packed) || 0), totalItems);
+        }
+      }
+    } catch (_) {}
     var overallPct = totalItems > 0 ? Math.round((packedItems / totalItems) * 100) : 0;
 
     var rows = '';
@@ -213,7 +292,11 @@
     }
 
     if (catNames.length === 0) {
-      rows = '<div class="at-insp-gear-empty" data-i18n="widget.gearCategoryFull.empty">No gear data — add gear in the Gear Closet.</div>';
+      // A closet with nothing in the checklist is not "no gear" — it names
+      // what is missing (same copy rule as the Category card).
+      rows = candidateCount > 0
+        ? '<div class="at-insp-gear-empty" data-i18n="widget.gearCategoryFull.emptyChecklist">No items in your checklist yet</div>'
+        : '<div class="at-insp-gear-empty" data-i18n="widget.gearCategoryFull.empty">No gear data — add gear in the Gear Closet.</div>';
     }
 
     var html =
@@ -221,13 +304,16 @@
         '<div class="at-insp-panel-head">' +
           '<span class="at-insp-panel-icon" aria-hidden="true">📊</span>' +
           '<span class="at-insp-panel-title" id="at-insp-gear-category-title" data-i18n="widget.title.gearCategory">Per Category</span>' +
-          '<span class="at-insp-panel-badge" data-bind="at-insp-gear-category-badge">' + packedItems + '/' + totalItems + '</span>' +
+          '<span class="at-insp-panel-badge" data-bind="at-insp-gear-category-badge">' + (totalItems > 0 ? packedItems + '/' + totalItems : '--/--') + '</span>' +
         '</div>' +
 
         '<div class="at-insp-cat-overall">' +
           '<div class="at-insp-cat-overall-top">' +
             '<span class="at-insp-cat-overall-lbl" data-i18n="widget.gearCategoryFull.overall">Overall packed</span>' +
-            '<span class="at-insp-cat-overall-val">' + overallPct + '%</span>' +
+            // An EMPTY checklist has no fraction to state (the one rule the
+            // Gear Weight card's progress row and the Gear Pack badge follow):
+            // the overall reads a dash rather than a vacant "0%".
+            '<span class="at-insp-cat-overall-val">' + (totalItems > 0 ? overallPct + '%' : '\u2014') + '</span>' +
           '</div>' +
           '<div class="at-insp-cat-overall-bar"><div class="at-insp-cat-overall-fill" style="width:' + overallPct + '%;"></div></div>' +
         '</div>' +

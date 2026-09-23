@@ -171,6 +171,30 @@ function _getOwnedClosetItems() {
   return closet;
 }
 
+// The ONE completion pair this panel states: the canonical checklist progress
+// (`window.gearPackChecklistProgress` — GearPackCore, published by
+// GearPackWidget), the same read the Gear Pack card's badge, the mini preview
+// and the Gear Weight card's `Confirm gear packed (x/y)` button state.
+// `_getGearPackChecklist()` below still owns the ROWS and their WEIGHTS (which
+// items this trip packs, and how heavy they are); the FRACTION is the
+// checklist's. Stating this list's own fraction read the closet during an
+// Active Trip — the plan cache is nulled there — so the tab could report
+// "0 / 67 items packed for this trip" while the checklist held two ticks.
+// `null` when the bridge is absent (a pre-boot page): fail soft to the list.
+function _gearChecklistPair() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.gearPackChecklistProgress === 'function') {
+      var p = window.gearPackChecklistProgress();
+      if (p && p.total !== undefined && p.total !== null) {
+        var total = Math.max(0, Number(p.total) || 0);
+        var packed = Math.min(Math.max(0, Number(p.packed) || 0), total);
+        return { packed: packed, total: total, pct: total > 0 ? Math.round((packed / total) * 100) : 0 };
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
 // Checklist/companion gear pack: aggregates items from lastApiResult.totalList
 // → draft.totalList → owned closet, then merges with live checklist + worn
 // state using normalized-name matching so packed counts and weights are correct
@@ -225,6 +249,12 @@ function _getGearPackChecklist() {
       }
     }
     if (out.total > 0) out.pct = Math.round((out.packedCount / out.total) * 100);
+    // Replace the list-derived fraction with the canonical checklist pair.
+    // The list numbers above stay the fallback for a build with no seam, and
+    // the rows keep their own flags (they are this panel's content, not the
+    // fraction).
+    var _pair = _gearChecklistPair();
+    if (_pair) { out.packedCount = _pair.packed; out.total = _pair.total; out.pct = _pair.pct; }
     for (var g = 0; g < out.items.length; g++) {
       var it2 = out.items[g];
       var cat = it2.category || 'Essentials';
@@ -3569,9 +3599,15 @@ function mountActiveTripFull(slotEl, props) {
     });
 
     var totalG = baseG + wornG + consG;
-    var pct = total > 0 ? Math.round((packed / total) * 100) : 0;
+    // The stated completion is the canonical checklist pair; the DOM walk above
+    // still owns the WEIGHTS (it reads what the rows carry). A row toggle writes
+    // `td_gear_checklist`, so the seam answers with the new tick on this tick.
+    var _pair = _gearChecklistPair();
+    var pct = _pair ? _pair.pct : (total > 0 ? Math.round((packed / total) * 100) : 0);
+    var pairPacked = _pair ? _pair.packed : packed;
+    var pairTotal = _pair ? _pair.total : total;
 
-    if (packStatus) packStatus.textContent = pct + '% Packed (' + packed + '/' + total + ')';
+    if (packStatus) packStatus.textContent = pct + '% Packed (' + pairPacked + '/' + pairTotal + ')';
     if (progFill) progFill.style.width = pct + '%';
     if (pillarGearVal) pillarGearVal.textContent = pct + '% Pkd';
 

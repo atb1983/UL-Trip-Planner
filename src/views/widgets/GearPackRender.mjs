@@ -94,12 +94,28 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
   // closet / lighter alternatives) into ONE review panel — the same data
   // gearPackCheckClosetDrift returns and the passive toasts surface one at
   // a time. Empty state: pack and closet are in sync.
-  function _buildDriftReviewHtml(drift) {
+  //
+  // `progress` is the caller's `GearPackCore.gearPackChecklistProgress()` read
+  // — the ONE checklist pair. The review is a pack-vs-closet diff, so it names
+  // the pack's progress ONCE from that same seam rather than leaving the
+  // surface with no count at all (and never a private one): the number under
+  // the title is the badge behind the dialog, letter for letter. A caller with
+  // no seam loaded (a direct builder call) omits the line.
+  function _buildDriftReviewHtml(drift, progress) {
     var w = (drift && drift.weight) || [], f = (drift && drift.fit) || [], g = (drift && drift.ghosts) || [];
-    if (!w.length && !f.length && !g.length) {
-      return '<div class="gp-drift-empty">\u2705 Pack and closet are in sync \u2014 nothing changed.</div>';
+    var pair = '';
+    if (progress && Number(progress.total) > 0) {
+      // No leading glyph: this is a label's leading icon, and the app draws
+      // those as UL_ICONS inline SVG (there is no pack icon there yet) rather
+      // than a platform glyph. The number alone is the statement.
+      pair = '<div class="gp-drift-pair">' +
+        Number(progress.packed) + '/' + Number(progress.total) + ' packed' +
+      '</div>';
     }
-    var html = '';
+    if (!w.length && !f.length && !g.length) {
+      return pair + '<div class="gp-drift-empty">\u2705 Pack and closet are in sync \u2014 nothing changed.</div>';
+    }
+    var html = pair;
     if (w.length) {
       html += '<div class="gp-drift-sec"><div class="gp-drift-sec-h">&#9878;&#65039; Weight changes</div>';
       for (var i = 0; i < w.length; i++) {
