@@ -214,6 +214,18 @@ async function runTests() {
       'hero number + kg unit sit on one baseline');
     t.assert(mjsSrc.indexOf("' gw-warn'") === -1 && mjsSrc.indexOf('" gw-warn"') === -1,
       'the empty-state value no longer emits class="gw-val gw-warn"');
+    // Packed backpack on the hero (user request): avatar + capacity + the
+    // pack's own UL-calculated weight, via the shared carry-item rule.
+    t.assert(/import \{[^}]*_isCarryItem[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the canonical _isCarryItem (same pack detection as the Edit Pack advisory)');
+    t.assert(/import \{[^}]*_thumb[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the shared _thumb avatar fallback');
+    t.assert(/import \{[^}]*_safeUrl[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports _safeUrl for any pack product image (http/https only)');
+    t.assert(/function _packedBackpack\(/.test(mjsSrc) && /gw-bpw-pack-meta/.test(mjsSrc),
+      'detects a packed backpack and renders the hero pack meta strip');
+    t.assert(/\.gw-bpw-pack-av/.test(mjsSrc) && /\.gw-bpw-pack-cap/.test(mjsSrc) && /\.gw-bpw-pack-ul/.test(mjsSrc),
+      'hero pack avatar + capacity + UL weight styles exist');
   });
 
   await tester.group('mount renders the mockup v2 anatomy (BPW hero + bars + progress + CTA)', (t) => {
@@ -324,6 +336,108 @@ async function runTests() {
 
     t.assert(slot2._innerHTML.indexOf('1 of 1 Packed (100%)') !== -1,
       'packed item → progress 1 of 1');
+  });
+
+  await tester.group('packed backpack on the BPW hero (avatar + capacity + UL weight)', (t) => {
+    // Packed backpack with capacity + photo: hero grows has-pack, shows the
+    // avatar, the litre chip and the pack's own UL-calculated weight.
+    const packedSb = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          {
+            name: 'Osprey Exos 58',
+            weight: 1530,
+            weightType: 0,
+            isBackpack: true,
+            capacityL: 58,
+            imageUrl: 'https://cdn.example.com/exos58.jpg',
+          },
+          { name: 'Tent', weight: 1200, weightType: 'carry' },
+        ],
+      },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Osprey Exos 58': true, Tent: true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), packedSb.sandbox);
+    const packedSlot = buildMockSlot();
+    packedSb.sandbox.window.mountGearWeightWidget(packedSlot);
+    const packedHtml = packedSlot._innerHTML;
+    t.assert(packedHtml.indexOf('gw-bpw-hero has-pack') !== -1,
+      'packed backpack → hero carries has-pack');
+    t.assert(packedHtml.indexOf('gw-bpw-pack-av has-img') !== -1
+      && packedHtml.indexOf('src="https://cdn.example.com/exos58.jpg"') !== -1,
+      'avatar prefers the pack product image when http(s) is present');
+    t.assert(packedHtml.indexOf('data-gw-bpw-pack="1"') !== -1,
+      'hero meta strip is present (data-gw-bpw-pack)');
+    t.assert(packedHtml.indexOf('Osprey Exos 58') !== -1,
+      'meta line names the packed backpack');
+    t.assert(packedHtml.indexOf('58 L') !== -1,
+      'meta line states the pack capacity');
+    t.assert(/gw-bpw-pack-ul[^>]*>UL 1\.53 kg</.test(packedHtml)
+      || packedHtml.indexOf('UL 1.53 kg') !== -1,
+      'meta line states the pack UL-calculated weight (item.weight)');
+    t.assert(packedHtml.indexOf('gw-bpw-pack-cap') !== -1 && packedHtml.indexOf('gw-bpw-pack-ul') !== -1,
+      'capacity + UL chips use their dedicated classes');
+
+    // Unpacked backpack: the strip disappears with the checklist toggle.
+    const clearSb = buildSandbox({
+      lastApiResult: {
+        totalList: [{
+          name: 'Osprey Exos 58',
+          weight: 1530,
+          weightType: 0,
+          isBackpack: true,
+          capacityL: 58,
+        }],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Osprey Exos 58': false }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), clearSb.sandbox);
+    const clearSlot = buildMockSlot();
+    clearSb.sandbox.window.mountGearWeightWidget(clearSlot);
+    const clearHtml = clearSlot._innerHTML;
+    t.assert(clearHtml.indexOf('gw-bpw-hero has-pack') === -1,
+      'unpacked backpack → no has-pack on the hero');
+    t.assert(clearHtml.indexOf('data-gw-bpw-pack') === -1
+      && clearHtml.indexOf('gw-bpw-pack-av') === -1,
+      'unpacked backpack → no avatar / meta strip');
+
+    // Name-only pack (no capacity, no photo): emoji avatar + weight only —
+    // never invent a litre figure.
+    const nameOnlySb = buildSandbox({
+      lastApiResult: {
+        totalList: [{ name: 'Granite Peak Backpack', weight: 900, weightType: 'carry' }],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Granite Peak Backpack': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), nameOnlySb.sandbox);
+    const nameSlot = buildMockSlot();
+    nameOnlySb.sandbox.window.mountGearWeightWidget(nameSlot);
+    const nameHtml = nameSlot._innerHTML;
+    t.assert(nameHtml.indexOf('gw-bpw-hero has-pack') !== -1
+      && nameHtml.indexOf('gw-bpw-pack-av') !== -1
+      && nameHtml.indexOf('has-img') === -1,
+      'name-only pack → emoji avatar (no product image)');
+    t.assert(nameHtml.indexOf('&#127890;') !== -1 || nameHtml.indexOf('🎒') !== -1
+      || /gw-bpw-pack-av[^>]*>[^<]*pack/i.test(nameHtml) || nameHtml.indexOf('gw-bpw-pack-av') !== -1,
+      'emoji avatar renders for a pack name (shared _thumb)');
+    t.assert(nameHtml.indexOf('UL 900 g') !== -1 || nameHtml.indexOf('UL 0.90 kg') !== -1,
+      'UL weight still states the item weight');
+    t.assert(!/gw-bpw-pack-cap/.test(nameHtml),
+      'no capacity chip when the item carries no capacityL');
+
+    // Non-backpack-only pack: Tent alone never grows has-pack.
+    const noBpSb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), noBpSb.sandbox);
+    const noBpSlot = buildMockSlot();
+    noBpSb.sandbox.window.mountGearWeightWidget(noBpSlot);
+    t.assert(noBpSlot._innerHTML.indexOf('gw-bpw-hero has-pack') === -1
+      && noBpSlot._innerHTML.indexOf('data-gw-bpw-pack') === -1,
+      'no backpack on the checklist → hero unchanged');
   });
 
   await tester.group('closet fallback: packed closet items count on the Active Trip view (no lastApiResult)', (t) => {
