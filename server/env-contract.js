@@ -30,15 +30,25 @@ function validateEnvironment(env = process.env) {
   const production = isProduction(env);
   const errors = [];
   const warnings = [];
+  // Every failure names the environment variable(s) it is about, so the boot
+  // log can list what a deployment is missing instead of leaving an operator to
+  // decode a sentence. Names only — never a value (AGENTS.md §3.1).
+  const variables = [];
+  const fail = (names, message) => {
+    errors.push(message);
+    for (const name of names) {
+      if (!variables.includes(name)) variables.push(name);
+    }
+  };
 
   if (!hasValue(env.MONGO_URI)) {
-    errors.push('MONGO_URI is required.');
+    fail(['MONGO_URI'], 'MONGO_URI is required.');
   }
 
   if (production && (!hasValue(env.SESSION_SECRET) || isPlaceholder(env.SESSION_SECRET))) {
-    errors.push('SESSION_SECRET must be explicitly configured in production.');
+    fail(['SESSION_SECRET'], 'SESSION_SECRET must be explicitly configured in production.');
   } else if (production && env.SESSION_SECRET.trim().length < 32) {
-    errors.push('SESSION_SECRET must contain at least 32 characters in production.');
+    fail(['SESSION_SECRET'], 'SESSION_SECRET must contain at least 32 characters in production.');
   } else if (!hasValue(env.SESSION_SECRET)) {
     warnings.push(DEV_SESSION_SECRET_WARNING);
   }
@@ -46,16 +56,16 @@ function validateEnvironment(env = process.env) {
   const googleIdSet = hasValue(env.GOOGLE_AUTH_CLIENT_ID);
   const googleSecretSet = hasValue(env.GOOGLE_AUTH_CLIENT_SECRET);
   if (googleIdSet !== googleSecretSet) {
-    errors.push('GOOGLE_AUTH_CLIENT_ID and GOOGLE_AUTH_CLIENT_SECRET must be configured together.');
+    fail(['GOOGLE_AUTH_CLIENT_ID', 'GOOGLE_AUTH_CLIENT_SECRET'], 'GOOGLE_AUTH_CLIENT_ID and GOOGLE_AUTH_CLIENT_SECRET must be configured together.');
   }
 
   const googleConfigured = googleIdSet && googleSecretSet;
   if (production && googleConfigured && !hasValue(env.APP_BASE_URL)) {
-    errors.push('APP_BASE_URL is required in production when Google OAuth is configured.');
+    fail(['APP_BASE_URL'], 'APP_BASE_URL is required in production when Google OAuth is configured.');
   }
 
   if (hasValue(env.RESEND_API_KEY) && !hasValue(env.APP_BASE_URL) && production) {
-    errors.push('APP_BASE_URL is required in production when RESEND_API_KEY is configured.');
+    fail(['APP_BASE_URL'], 'APP_BASE_URL is required in production when RESEND_API_KEY is configured.');
   }
 
   if (production && !hasValue(env.RESEND_API_KEY)) {
@@ -68,19 +78,19 @@ function validateEnvironment(env = process.env) {
     try {
       const parsedBaseUrl = new URL(env.APP_BASE_URL.trim());
       if (parsedBaseUrl.protocol !== 'http:' && parsedBaseUrl.protocol !== 'https:') {
-        errors.push('APP_BASE_URL must use http or https.');
+        fail(['APP_BASE_URL'], 'APP_BASE_URL must use http or https.');
       } else if (production && googleConfigured && parsedBaseUrl.protocol !== 'https:') {
-        errors.push('APP_BASE_URL must use https in production when Google OAuth is configured.');
+        fail(['APP_BASE_URL'], 'APP_BASE_URL must use https in production when Google OAuth is configured.');
       }
     } catch (_) {
-      errors.push('APP_BASE_URL must be a valid absolute URL.');
+      fail(['APP_BASE_URL'], 'APP_BASE_URL must be a valid absolute URL.');
     }
   }
 
   if (hasValue(env.PORT)) {
     const port = Number(env.PORT);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      errors.push('PORT must be an integer between 1 and 65535.');
+      fail(['PORT'], 'PORT must be an integer between 1 and 65535.');
     }
   }
 
@@ -88,7 +98,7 @@ function validateEnvironment(env = process.env) {
   // the server rejects production authentication without its secret. Fail at
   // startup instead of waiting for the first user login to discover it.
   if (production && !hasValue(env.TURNSTILE_SECRET_KEY)) {
-    errors.push('TURNSTILE_SECRET_KEY is required in production because Turnstile protects authentication.');
+    fail(['TURNSTILE_SECRET_KEY'], 'TURNSTILE_SECRET_KEY is required in production because Turnstile protects authentication.');
   }
 
   // The login page injects TURNSTILE_SITE_KEY into data-sitekey at serve
@@ -106,12 +116,12 @@ function validateEnvironment(env = process.env) {
   // application key managed outside MongoDB. Fail closed in production so
   // secrets can never be stored in plaintext by a misconfigured deployment.
   if (production && (!hasValue(env.API_KEY_ENCRYPTION_KEY) || isPlaceholder(env.API_KEY_ENCRYPTION_KEY))) {
-    errors.push('API_KEY_ENCRYPTION_KEY must be explicitly configured in production (used to encrypt user API keys at rest).');
+    fail(['API_KEY_ENCRYPTION_KEY'], 'API_KEY_ENCRYPTION_KEY must be explicitly configured in production (used to encrypt user API keys at rest).');
   } else if (production && env.API_KEY_ENCRYPTION_KEY.trim().length < 32) {
-    errors.push('API_KEY_ENCRYPTION_KEY must contain at least 32 characters in production.');
+    fail(['API_KEY_ENCRYPTION_KEY'], 'API_KEY_ENCRYPTION_KEY must contain at least 32 characters in production.');
   }
 
-  return { ok: errors.length === 0, errors, warnings };
+  return { ok: errors.length === 0, errors, warnings, variables };
 }
 
 function getSessionSecret(env = process.env, randomBytes = crypto.randomBytes) {
@@ -143,10 +153,43 @@ function getMongoDatabaseName(uri, configuredName) {
   return 'trip-planner';
 }
 
+// Secrets an operator has to GENERATE (rather than paste from a provider), and
+// the only variables whose hint line carries a command.
+const SECRET_VARIABLES = new Set(['SESSION_SECRET', 'API_KEY_ENCRYPTION_KEY']);
+
+/**
+ * Turn the variables a failed validation names into the short actionable lines
+ * a boot log prints after the errors themselves, so a deployment that exits on
+ * a bad contract says which variables to add and how to make a valid value.
+ * Variable NAMES only — a hint line never carries a value.
+ */
+function describeConfigFailure(variables = []) {
+  const names = [...new Set(variables)];
+  if (names.length === 0) return [];
+  const lines = [`Missing or invalid: ${names.join(', ')}`];
+  const secrets = names.filter((name) => SECRET_VARIABLES.has(name));
+  if (secrets.length > 0) {
+    lines.push(`Generate ${secrets.join(' and ')} with: openssl rand -hex 32 (at least 32 characters, never a placeholder value)`);
+  }
+  if (names.includes('APP_BASE_URL')) {
+    lines.push('APP_BASE_URL is the absolute http(s) origin users reach the app on (https in production when Google OAuth is configured).');
+  }
+  if (names.includes('TURNSTILE_SECRET_KEY')) {
+    lines.push('TURNSTILE_SECRET_KEY is the Cloudflare Turnstile secret for this site.');
+  }
+  lines.push('Documented in .env.example and docs/runbooks/production-deploy.md.');
+  return lines;
+}
+
 function getRuntimeConfig(env = process.env) {
   const validation = validateEnvironment(env);
   if (!validation.ok) {
-    throw new Error(`Invalid environment configuration: ${validation.errors.join(' ')}`);
+    // The phrase lives here ONCE; callers log `[CONFIG] ` + message rather than
+    // re-stating it (the boot log used to print it twice).
+    const error = new Error(`Invalid environment configuration: ${validation.errors.join(' ')}`);
+    error.variables = validation.variables;
+    error.errors = validation.errors;
+    throw error;
   }
 
   return {
@@ -166,6 +209,7 @@ function getRuntimeConfig(env = process.env) {
 
 module.exports = {
   DEV_SESSION_SECRET_WARNING,
+  describeConfigFailure,
   getMongoDatabaseName,
   getRuntimeConfig,
   getSessionSecret,
