@@ -1145,30 +1145,90 @@ function _dismissSetupBanner(banner, flag) {
 }
 
 /**
+ * Server reachability for the bottom bar. ConnectionMonitor only tracks the
+ * BROWSER's link (`navigator.onLine`); a downed server with WiFi still up
+ * leaves that monitor green while every RPC fails. The footer's /api/health
+ * poll reports here so `_netSnapshot()` can fold "cannot reach the server"
+ * into the same Offline status the bottom bar already paints for a real
+ * network drop.
+ *
+ * Fail-open until the first probe settles (`_serverReachProbed === false`):
+ * a mid-boot paint must not flash Offline before health has answered.
+ */
+var _serverReach = true;
+var _serverReachProbed = false;
+// One health-poll interval per live footer mount (replaced, never stacked).
+var _footerHealthInterval = null;
+
+/**
+ * Record a server-reach probe result. Returns true when the flag flipped so
+ * the caller can repaint the footer status (the only consumer).
+ * @param {boolean} reachable the server answered a connection-level probe
+ *   (any HTTP response counts as reachable — an answer IS the proof)
+ */
+function _setServerReach(reachable) {
+  var next = !!reachable;
+  // Only a reach FLIP repaints — the first successful probe under the
+  // fail-open default is not a visual change (still Online).
+  var changed = _serverReach !== next;
+  _serverReach = next;
+  _serverReachProbed = true;
+  return changed;
+}
+
+/** True only after a probe has failed — unknown is not "down". */
+function _isServerUnreachable() {
+  return _serverReachProbed === true && _serverReach === false;
+}
+
+/**
  * Resolve the current network snapshot for the footer status dot + popover
  * from ConnectionMonitor (window.ConnectionMonitor — singleton attached by
- * src/services/ConnectionMonitor.mjs). Fails open to a healthy ONLINE shape
- * so the chrome never errors when the monitor hasn't booted (test sandbox,
+ * src/services/ConnectionMonitor.mjs) folded with server reachability (the
+ * /api/health poll above). Fails open to a healthy ONLINE shape so the
+ * chrome never errors when the monitor hasn't booted (test sandbox,
  * pre-DOM). Returns { status, label, effectiveType, lastError }.
  */
 function _netSnapshot() {
   var fallback = { status: 'online', label: 'Online', effectiveType: '', lastError: null };
   try {
     if (typeof window === 'undefined' || !window.ConnectionMonitor || typeof window.ConnectionMonitor.getSnapshot !== 'function') {
-      return fallback;
+      return _applyServerReach(fallback);
     }
     var snap = window.ConnectionMonitor.getSnapshot();
-    if (!snap || typeof snap !== 'object') return fallback;
+    if (!snap || typeof snap !== 'object') return _applyServerReach(fallback);
     var status = snap.status === 'offline' ? 'offline' : (snap.status === 'degraded' ? 'degraded' : 'online');
     var label = status === 'offline' ? 'Offline' : (status === 'degraded' ? 'Degraded' : 'Online');
-    return {
+    return _applyServerReach({
       status: status,
       label: label,
       effectiveType: typeof snap.effectiveType === 'string' && snap.effectiveType ? snap.effectiveType : '',
       lastError: (snap.lastError && typeof snap.lastError === 'object' && typeof snap.lastError.message === 'string' && snap.lastError.message) ? snap.lastError : null
-    };
+    });
   } catch (_) { /* best-effort */ }
-  return fallback;
+  return _applyServerReach(fallback);
+}
+
+/**
+ * Promote a monitor-Online snapshot to Offline when the server is known
+ * unreachable. The monitor's own Offline always wins (no demotion path).
+ */
+function _applyServerReach(snap) {
+  if (snap && snap.status !== 'offline' && _isServerUnreachable()) {
+    snap.status = 'offline';
+    snap.label = 'Offline';
+  }
+  return snap;
+}
+
+/**
+ * Should the footer network badge be on screen? The Network plugin owns the
+ * badge normally, but Offline is a system status the bottom bar must always
+ * state — a disabled plugin may hide the popover chrome's online/degraded
+ * LED, never the fact that the app cannot reach its server.
+ */
+function _footerNetVisible() {
+  return _isNetworkPluginEnabled() || _netSnapshot().status === 'offline';
 }
 
 /** Localized network-state label (Online/Offline/Degraded) — used by both
@@ -2028,11 +2088,21 @@ function globalMountFooter(container) {
     const hasHelper = !!(api && typeof api.apiGet === 'function');
     if (!hasHelper && typeof fetch !== 'function') { _netDbText = '—'; return; }
     const t0 = Date.now();
-    const paint = function (text) {
+    // Server reach is part of this probe's job: any HTTP answer (even a 5xx
+    // body that paints Unavailable) proves the server is up; only a
+    // connection-level failure — or the silent offline short-circuit — means
+    // the bottom bar must read Offline while the browser still claims online.
+    const paint = function (text, reachable) {
       _netDbText = text;
+      const reachChanged = _setServerReach(reachable !== false);
       const p = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
-      _paintNetDb(p);
-      if (p) _paintNetSpeed(p, _netSnapshot());
+      if (p) {
+        _paintNetDb(p);
+        _paintNetSpeed(p, _netSnapshot());
+      }
+      // Reach flipped (server died / recovered under a green monitor) →
+      // repaint the status dot + popover state chip in the same tick.
+      if (reachChanged) _updateNet();
     };
     // `/api/health` is declared `silent` in js/api-endpoint-policy.mjs: while
     // offline NO request is attempted at all. This poll runs every 15s, so an
@@ -2051,11 +2121,17 @@ function globalMountFooter(container) {
       read()
         .then(function (body) {
           _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
-          paint((body && body.db === true) ? 'Connected' : 'Unavailable');
+          // Resolved → the server answered. body:null is an HTTP miss from the
+          // bare-fetch fallback, still proof of reachability.
+          paint((body && body.db === true) ? 'Connected' : 'Unavailable', true);
         })
-        .catch(function () {
+        .catch(function (err) {
           _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
-          paint('Unavailable');
+          // TIMEOUT / HTTP status: the server is reachable, just slow or
+          // erroring — never paint Offline on those (same rule as
+          // isConnectionFailure in js/offline-aware-fetch.mjs).
+          const reachable = !!(err && (err.status || err.code === 'TIMEOUT'));
+          paint('Unavailable', reachable);
         });
     } catch (_) { /* best-effort */ }
   };
@@ -2086,6 +2162,11 @@ function globalMountFooter(container) {
       dot.setAttribute('data-status', snap.status);
       const labelEl = dot.querySelector('.topbar-status-dot-label');
       if (labelEl) labelEl.textContent = snapLabel;
+      // Offline is a system status the bottom bar must always state: force the
+      // badge on screen even when the Network plugin hides its online/degraded
+      // chrome, and re-hide under the plugin gate once the server answers again.
+      const netRoot = container.querySelector('#footer-net');
+      if (netRoot) _setFooterNetworkVisibility(netRoot, _footerNetVisible());
       // The popover may live in the footer (fresh render) OR in document.body
       // (moved there while open) — resolve via document lookup so live
       // updates reach whichever location is current.
@@ -2251,7 +2332,9 @@ function globalMountFooter(container) {
   };
   const _openNetPopover = function (dot) {
     try {
-      if (!_isNetworkPluginEnabled()) return;
+      // Plugin gate, with the Offline override: the badge is forced on while
+      // the server is unreachable, and a visible status must stay operable.
+      if (!_footerNetVisible()) return;
       if (typeof document === 'undefined' || !document.body || !dot) return;
       let pop = document.getElementById('footer-net-popover');
       if (!pop) {
@@ -2521,7 +2604,7 @@ function globalMountFooter(container) {
     try {
       _closeNetPopover(); // clean any popover orphaned in body by a prior open
       const netRoot = container.querySelector('#footer-net');
-      _setFooterNetworkVisibility(netRoot, _isNetworkPluginEnabled());
+      _setFooterNetworkVisibility(netRoot, _footerNetVisible());
       const netDot = container.querySelector('#footer-status-dot');
       if (netDot && netDot.getAttribute('data-td-net-wired') !== 'true') {
         netDot.addEventListener('click', function (ev) {
@@ -2560,19 +2643,29 @@ function globalMountFooter(container) {
   try {
     TripDialed.register('globalRefreshFooterNetworkState', function () {
       const netRoot = container.querySelector('#footer-net');
-      const enabled = _isNetworkPluginEnabled();
+      const enabled = _footerNetVisible();
       _setFooterNetworkVisibility(netRoot, enabled);
       if (!enabled) _closeNetPopover();
     });
   } catch (_) { /* best-effort */ }
 
-  // Live network state — refresh the dot LED + label + popover values from
-  // ConnectionMonitor on every snapshot change (subscribe once per mount;
-  // the callbacks re-query the current DOM nodes so re-renders stay in sync).
-  try {
-    if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.onChange === 'function') {
-      window.ConnectionMonitor.onChange(_updateNet);
-    }
+    // Live network state — refresh the dot LED + label + popover values from
+    // ConnectionMonitor on every snapshot change (subscribe once per mount;
+    // the callbacks re-query the current DOM nodes so re-renders stay in sync).
+    try {
+      if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.onChange === 'function') {
+        window.ConnectionMonitor.onChange(function (snap) {
+          _updateNet();
+          // Browser just came back (or left) — force a health probe so the
+          // bottom bar's server-reach flag is not stuck on the pre-drop answer
+          // for up to 15s. The throttle inside _checkNetDb still bounds a
+          // burst of monitor events to one request per window when force=true
+          // is not used on every event; only the status EDGE forces.
+          try {
+            if (snap && snap.status && snap.status !== 'offline') _checkNetDb(true);
+          } catch (_) { /* best-effort */ }
+        });
+      }
     if (typeof window !== 'undefined' && window.NetworkMonitor && typeof window.NetworkMonitor.onUpdate === 'function') {
       window.NetworkMonitor.onUpdate(_updateNet);
     }
@@ -2581,6 +2674,19 @@ function globalMountFooter(container) {
     }
     _updateNet();
     _checkNetDb(true);
+    // Periodic server-reach poll. ConnectionMonitor only fires on browser
+    // online/offline/effectiveType changes — a server that dies under a still-
+    // green monitor would never repaint the bottom bar without this tick.
+    // `_checkNetDb` self-throttles to 15s, so a tighter interval is harmless;
+    // one footer mount owns the interval (re-mounts replace it).
+    try {
+      if (_footerHealthInterval) { clearInterval(_footerHealthInterval); _footerHealthInterval = null; }
+      if (typeof setInterval === 'function') {
+        _footerHealthInterval = setInterval(function () {
+          try { _checkNetDb(false); _updateNet(); } catch (_) { /* best-effort */ }
+        }, 15000);
+      }
+    } catch (_) { /* best-effort */ }
     // Outside-click + Escape close (single mount-level listener).
     if (typeof document !== 'undefined') {
       document.addEventListener('click', function (ev) {

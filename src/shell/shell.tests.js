@@ -116,6 +116,10 @@ const combined =
   ';globalThis._setTopbarNotificationVisibility = _setTopbarNotificationVisibility;\n' +
   ';globalThis._isNetworkPluginEnabled = _isNetworkPluginEnabled;\n' +
   ';globalThis._setFooterNetworkVisibility = _setFooterNetworkVisibility;\n' +
+  ';globalThis._setServerReach = _setServerReach;\n' +
+  ';globalThis._isServerUnreachable = _isServerUnreachable;\n' +
+  ';globalThis._netSnapshot = _netSnapshot;\n' +
+  ';globalThis._footerNetVisible = _footerNetVisible;\n' +
   ';globalThis._isSetupPluginEnabled = _isSetupPluginEnabled;\n';
 
 // ─── Mock DOM + Window for sandbox ──────────────────────────────────────────
@@ -1876,6 +1880,83 @@ async function runTests() {
     const i18nSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.db', 'shell.network.mode', 'shell.network.modeAll', 'shell.network.modeWifi', 'shell.network.configure', 'shell.network.lastError']) {
       t.assert(i18nSrc.includes("'" + key + "'"), 'i18n dict defines ' + key);
+    }
+  });
+
+  // ─── Footer server-reach: bottom bar Offline when the SERVER is down ──
+  // ConnectionMonitor only tracks navigator.onLine — a dead server under a
+  // green monitor used to leave the footer reading Online while every RPC
+  // failed. The /api/health poll reports into _setServerReach and
+  // _netSnapshot folds that into the same Offline status.
+  await tester.group('footer bottom bar: server unreachable paints Offline even when the browser is online', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+
+    // Source contract: the reach seam exists and is folded into the snapshot.
+    t.assert(/function _setServerReach\s*\(/.test(chromeSrc),
+      'ChromeMounts defines _setServerReach()');
+    t.assert(/function _isServerUnreachable\s*\(/.test(chromeSrc),
+      'ChromeMounts defines _isServerUnreachable()');
+    t.assert(/function _applyServerReach\s*\(/.test(chromeSrc)
+      && /_applyServerReach\(/.test(chromeSrc.replace(/function _applyServerReach[\s\S]*?\n\}/, '')),
+      'netSnapshot routes through _applyServerReach');
+    t.assert(/_setServerReach\(reachable !== false\)/.test(chromeSrc),
+      'health paint reports reach into _setServerReach');
+    t.assert(/err\.status \|\| err\.code === 'TIMEOUT'/.test(chromeSrc),
+      'HTTP answer / TIMEOUT keep the server reachable (same rule as isConnectionFailure)');
+    t.assert(/_footerHealthInterval/.test(chromeSrc) && /setInterval\(/.test(chromeSrc),
+      'footer mounts a periodic health poll (a dead server under a green monitor must still land)');
+    t.assert(/function _footerNetVisible\s*\(/.test(chromeSrc)
+      && /_isNetworkPluginEnabled\(\) \|\| _netSnapshot\(\)\.status === 'offline'/.test(chromeSrc),
+      'Offline forces the badge visible even when the Network plugin is off');
+
+    // Behavioral pin: sandbox the helpers with a live ConnectionMonitor mock.
+    {
+      const sb = buildSandbox({
+        window: buildMockWindow({
+          localStorageState: { plugin_network: 'false' }, // plugin OFF
+        }),
+      });
+      sb.localStorage = sb.window.localStorage;
+      // Monitor says online (browser has WiFi); the server is what is down.
+      sb.window.ConnectionMonitor = {
+        getSnapshot() {
+          return { status: 'online', online: true, effectiveType: '4g', saveData: false, changedAt: 0, lastError: null };
+        },
+        getStatus() { return 'online'; },
+        onChange() { return function () {}; },
+      };
+      vm.runInContext(combined, sb);
+
+      // Fail-open before the first probe: unknown is not Offline.
+      t.assert(sb._isServerUnreachable() === false,
+        'before the first probe the server is not reported unreachable');
+      t.assert(sb._netSnapshot().status === 'online',
+        'boot snapshot stays online until health answers');
+
+      // First failed probe → bottom bar Offline while the monitor is green.
+      t.assert(sb._setServerReach(false) === true,
+        'reachable→unreachable is a flip (returns true so the painter repaints)');
+      t.assert(sb._isServerUnreachable() === true,
+        'a failed probe marks the server unreachable');
+      const down = sb._netSnapshot();
+      t.assert(down.status === 'offline' && down.label === 'Offline',
+        'netSnapshot promotes Online→Offline when the server is unreachable (got ' + down.status + ')');
+
+      // Offline is a system status: badge forced on despite plugin_network=false.
+      t.assert(sb._isNetworkPluginEnabled() === false,
+        'Network plugin preference still reads disabled');
+      t.assert(sb._footerNetVisible() === true,
+        'footer badge stays visible while Offline even with the Network plugin off');
+
+      // Recovery: a successful probe clears the flag and the promotion.
+      t.assert(sb._setServerReach(true) === true,
+        'unreachable→reachable is a flip');
+      t.assert(sb._isServerUnreachable() === false,
+        'a successful probe clears unreachable');
+      t.assert(sb._netSnapshot().status === 'online',
+        'netSnapshot returns to Online once the server answers');
+      t.assert(sb._footerNetVisible() === false,
+        'badge returns under the plugin gate once Online again');
     }
   });
 
