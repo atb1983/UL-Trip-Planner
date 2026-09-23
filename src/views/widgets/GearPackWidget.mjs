@@ -4623,7 +4623,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
     if (qaInput) {
       qaInput.addEventListener('input', function () { renderQaResults(qaInput.value); });
-      qaInput.addEventListener('focus', function () { if (qaInput.value) renderQaResults(qaInput.value); });
+      // Clicking the input is a SHOW, never a dismiss — the ✕ clear button
+      // (data-gp-qa-clear) is the one way to dismiss the dropdown. Focus used
+      // to re-render only when a term was already typed, so a click on the
+      // input while results were open (or after a partial clear) could leave
+      // the panel out of sync with what the bar was offering.
+      qaInput.addEventListener('focus', function () { renderQaResults(qaInput.value); });
+      qaInput.addEventListener('click', function () { renderQaResults(qaInput.value); });
     }
 
     // Gear Picker search — live filter while the swap drawer is open.

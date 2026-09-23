@@ -6036,6 +6036,71 @@ async function runTests() {
     t.assert(qaResults.hidden === true, 'empty search after clear hides the dropdown');
   });
 
+  await tester.group('quick-add: clicking the input always (re)shows results; clear is the dismiss', (t) => {
+    // User request: the ✕ clear button is the ONE way to dismiss the
+    // dropdown. Clicking/focusing the input while results are open (or
+    // reopening after a partial state) must re-render and keep .gp-qa-results
+    // visible whenever there is a term or pill to show — focus used to skip
+    // the re-render when the value was empty, so a click on the input could
+    // leave the panel out of sync with what the bar was offering.
+    t.assert(/qaInput\.addEventListener\('focus',\s*function \(\) \{ renderQaResults\(qaInput\.value\); \}\)/.test(mjsSrc),
+      'focus always re-renders results (no empty-value guard)');
+    t.assert(/qaInput\.addEventListener\('click',\s*function \(\) \{ renderQaResults\(qaInput\.value\); \}\)/.test(mjsSrc),
+      'click on the input re-renders results');
+
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', weight: 280 },
+          { name: 'Trekking poles', category: 'Essentials', weight: 420 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const qaInput = {
+      value: '',
+      _handlers: {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      focus() {},
+      scrollIntoView() {},
+      getBoundingClientRect() { return { bottom: 100, top: 0, left: 0, right: 0 }; },
+    };
+    const qaResults = { hidden: true, innerHTML: '', style: {} };
+    const qaClear = { hidden: true };
+    slot._els['.gp-qa-input'] = qaInput;
+    slot._els['.gp-qa-results'] = qaResults;
+    slot._els['.gp-qa-clear'] = qaClear;
+    slot._els['.gp-qa-pill'] = { hidden: true, innerHTML: '', title: '', setAttribute() {} };
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // Open via a typed term.
+    qaInput.value = 'Down';
+    qaInput._handlers.input();
+    t.assert(qaResults.hidden === false, 'typing opens results');
+
+    // Simulate an external hide (the state a focus/click must repair)…
+    qaResults.hidden = true;
+    // …then click/focus the input while a term is still present.
+    qaInput._handlers.focus();
+    t.assert(qaResults.hidden === false && qaResults.innerHTML.indexOf('Down jacket') !== -1,
+      'focus with a term re-shows results');
+    qaResults.hidden = true;
+    if (qaInput._handlers.click) qaInput._handlers.click();
+    t.assert(qaResults.hidden === false, 'click on the input re-shows results');
+
+    // Clear button remains the dismiss: empties the term and hides results.
+    slot._card.fire('click', {
+      target: { closest: function (sel) { return sel === '.gp-qa-clear' ? { closest: function () { return null; } } : null; } },
+    });
+    t.assert(qaInput.value === '' && qaResults.hidden === true && qaClear.hidden === true,
+      'clear dismisses results (the one dismiss path)');
+    // Focus after clear does not invent a dropdown from an empty bar.
+    qaInput._handlers.focus();
+    t.assert(qaResults.hidden === true, 'focus with no term/pill keeps results dismissed');
+  });
+
   await tester.group('closet-drift toasts: weight edit / better fit / ghost now in closet', (t) => {
     t.assert(/gp-item gp-qa-result/.test(mjsSrc),
       'quick-add result rows carry the gp-item base class');
