@@ -1413,9 +1413,53 @@
     'safety': 'Essentials',
     'base': 'Essentials',
   };
+  // Backpack-as-gear (docs/backpack-gear-feature.md §4.1): the pack is a
+  // first-class CARRY, so the pack surfaces it as its OWN category that leads
+  // the list. Same local extension the Gear Optimizer's rail already makes
+  // (GearOptimizerPanel.mjs TAXONOMY) and the Gear Closet's category chips make:
+  // the canonical taxonomy keeps packs under Essentials>Pack, and every trip has
+  // exactly one (user request: "we are missing the backpack filter … the
+  // backpack filter should be shown first"). The RULE is the optimizer's rule,
+  // mirrored rather than imported because that one is private to its panel.
+  function _isBackpackItem(item) {
+    if (item && item.isBackpack === true) return true;
+    var cat = String((item && item.category) || '').toLowerCase();
+    if (cat.indexOf('🎒') !== -1 || cat.indexOf('backpack') !== -1
+      || cat.indexOf('daypack') !== -1 || cat.indexOf('rucksack') !== -1) return true;
+    var nm = String((item && (item.name || item.item)) || '').toLowerCase();
+    if (/\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/.test(nm)
+      && !/(pack liner|packable|packing)/.test(nm)) return true;
+    var subs = Array.isArray(item && item.subcategory)
+      ? item.subcategory.join(' ')
+      : String((item && item.subcategory) || '');
+    // The pack token must be its OWN subcategory ('Pack' or 'Essentials>Pack'),
+    // not a leading word — so neither a 'Dog Pack' (Companion gear) nor a
+    // 'Pack Liner' (its own Essentials item) is stolen into the Backpack
+    // category. Anchored to the END of the token, which is what the shared
+    // comment above has always claimed; the name branch's pack-liner exclusion
+    // covers the same item when it is stored by name alone.
+    return /(^|>)\s*pack\s*$/i.test(subs);
+  }
+
+  // Category rank for every ordering pass over the pack (the item groups, the
+  // filter bar and the summary's category list all share this ONE rule, so a
+  // tab can never lead while its group sorts last). Backpack is seeded first;
+  // every other key keeps the canonical GearTaxonomy ORDER, and a legacy
+  // category key that carries items (Footwear, Carry, …) still sorts last.
+  function _catOrder() {
+    var m = { 'Backpack': -1 };
+    var tx = _tax();
+    var ord = (tx && tx.ORDER) ? tx.ORDER : [];
+    for (var oi = 0; oi < ord.length; oi++) m[ord[oi]] = oi;
+    return m;
+  }
+
   // Resolve an item's category (Sleep→Shelter reclassification included).
   function _catOfItem(item) {
     if (!item) return 'Other';
+    // The pack leads: it routes to its own main category BEFORE any canonical
+    // check, so an Essentials>Pack item is never filed under Essentials.
+    if (_isBackpackItem(item)) return 'Backpack';
     var raw = String((item && item.category) || '').trim();
     if (!raw) {
       var ctype = String((item && item.categoryType) || '').trim().toLowerCase();
@@ -1479,11 +1523,16 @@
     return String(cat || '');
   }
   function _catIcon(cat) {
+    // The taxonomy has no Backpack entry (the category is a local extension),
+    // so its icon/colour come from the same local extension — the 🎒/teal pair
+    // the optimizer's rail and the closet's chips use.
+    if (_catKey(cat) === 'Backpack') return '🎒';
     var tx = _tax();
     if (tx) return tx.icon(cat);
     return '📦';
   }
   function _catColor(cat) {
+    if (_catKey(cat) === 'Backpack') return '#2dd4bf';
     var tx = _tax();
     if (tx) return tx.color(cat);
     return '#94a3b8';
@@ -2364,4 +2413,4 @@ try {
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };

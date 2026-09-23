@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
+import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
 
   // Layer class → icon for the item-details subcategory badge (the LAYERS
   // entries in GearPackCore carry cls/label/color but no icon; this map
@@ -63,10 +63,8 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
     if (!count) {
       return html + '<div class="gp-sm-empty">Nothing packed yet — mark items above, then open the summary.</div>';
     }
-    var order = {};
-    var tx = _tax();
-    var ord = tx && tx.ORDER ? tx.ORDER : [];
-    for (var oi = 0; oi < ord.length; oi++) order[ord[oi]] = oi;
+    // ONE rank map for every ordering pass (Backpack leads, see _catOrder).
+    var order = _catOrder();
     var cats = Object.keys(byCat).sort(function (a, b) {
       return (order[a] != null ? order[a] : 99) - (order[b] != null ? order[b] : 99);
     });
@@ -223,11 +221,11 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
 
   function _buildFilterBar(categorized, allItems, activeFilter) {
     activeFilter = activeFilter || 'all';
+    var barOrder = _catOrder();
     var catNames = Object.keys(categorized || {}).sort(function (a, b) {
-      var order = (function () { var m = {}; var tx = _tax(); var ord = tx && tx.ORDER ? tx.ORDER : []; for (var oi = 0; oi < ord.length; oi++) m[ord[oi]] = oi; return m; })();
       var ak = _catKey(a);
       var bk = _catKey(b);
-      return (order[ak] != null ? order[ak] : 99) - (order[bk] != null ? order[bk] : 99);
+      return (barOrder[ak] != null ? barOrder[ak] : 99) - (barOrder[bk] != null ? barOrder[bk] : 99);
     });
     var totalCount = allItems ? allItems.length : 0;
     var tabsHtml = '<button type="button" class="cat-tab' + (activeFilter === 'all' ? ' active' : '') + '" data-gp-filter-cat="all">All Categories <span class="tab-count" id="countAll">' + totalCount + '</span></button>';
@@ -320,11 +318,11 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
   function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual, activeFilter) {
     var wornState = _getWornState();
     var html = '';
+    var listOrder = _catOrder();
     var catNames = Object.keys(categorized).sort(function (a, b) {
-      var order = (function () { var m = {}; var tx = _tax(); var ord = tx && tx.ORDER ? tx.ORDER : []; for (var oi = 0; oi < ord.length; oi++) m[ord[oi]] = oi; return m; })();
       var ak = _catKey(a);
       var bk = _catKey(b);
-      return (order[ak] != null ? order[ak] : 99) - (order[bk] != null ? order[bk] : 99);
+      return (listOrder[ak] != null ? listOrder[ak] : 99) - (listOrder[bk] != null ? listOrder[bk] : 99);
     });
 
     for (var ci = 0; ci < catNames.length; ci++) {

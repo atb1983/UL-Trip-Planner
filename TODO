@@ -1,17 +1,19 @@
 -- open / not done
 
--- offline
-   - dashboard: if there is no connection to the server we do not load our normal bg. can we cache it?  (still an open QUESTION — the shell/tint backdrop is CSS-only, so nothing is fetched at boot today; needs a decision on what "the normal bg" is before it can be cached)
+-- offline  (SET ASIDE — user: "forget about the offline tasks")
+   - dashboard: if there is no connection to the server we do not load our normal bg. can we cache it?  (open QUESTION — the shell/tint backdrop is CSS-only, so nothing is fetched at boot today; needs a decision on what "the normal bg" is before it can be cached)
    - offline forecast: a cached forecast renders with the "last synced {ago}" note and a keyed fetch failure states it explicitly (no sample data) — code paths in place, NOT yet read out of the served app
 
 -- pitch guide
    - .gp-fc-pill (Quick Trip / ≤ 6 h) "fit to content": its CSS is content-sized (flex: 0 1 auto) but it was never measured in the served app
    - served-app probe .freebuff/pitch-panel-prefs.cjs = 12/12 (sim collapse + persistence, wind colour grade + selected-hour wind, ribbon location name, one dialog)
 
--- gear checklist
-   - .gp-filter-bar is missing the BACKPACK category tab, and it must come FIRST in the tab order
-   - recommended mode must not pack items automatically
-   - recommended mode must list ONLY the user's manual (trip) items + the recommended ones (today it lists every Gear Closet item and badges the recommended ones); ultralight must do the same
+-- gear checklist  (batch CLOSED 2026-09-23)
+   - [x] .gp-filter-bar BACKPACK category tab, FIRST in the tab order → `_isBackpackItem` + `_catOrder` (GearPackCore) make the pack a first-class category that leads the tab, the group and the summary row (`MAIN_CATS` seeded 'Backpack'); GearPackCore.tests.js group "backpack is a FIRST-CLASS category that leads the pack" + GearPackWidget.tests.js tab-order assertions.
+   - [x] recommended mode must not pack items automatically → `_applyPackStrategy` returns for 'recommended' (no checklist / ghost / worn write — only the row checkboxes and a missing row's Pack CTA write). Ultralight keeps its rebuild; that IS that mode.
+   - [x] recommended mode must list ONLY the user's manual (trip) items + the recommended ones, ultralight the same → `filtered` narrowed to checklist presence ∪ `_badge` (kept whole when there is no trip temperature context / no matcher), and `_buildFilterBar` counts those same rows.
+     measured on the served app: .freebuff/gp-manual-recommend-ghost.cjs = 15/15 (manual's 1 row → Recommended lists the closet's recommended rows, packs nothing, checklist byte-identical, cold-rated rows withheld; ghost CTA checks unchanged).
 
 -- repo (pre-existing, not from this batch)
-   - npm run lint: 1 error in debug-test.js (34:7 parsing error) + 1 warning in .freebuff/sr-widget-mini.cjs
+   - npm run lint: 1 error in debug-test.js (34:7 parsing error) + 1 warning in .freebuff/sr-widget-mini.cjs  (re-verified 2026-09-23)
+   - npm test baseline (2026-09-23): 10 failing suites, all pre-existing — scripts/audit-window-namespace.tests.js (src/shell gate), PreferencesCondensed, MapPanel, WindowNetworkMonitorService, shell, DashboardView, ElevationProfileWidget, ElevationProfileFullWidget, NearbyTrailsWidget, retired-dashboard-widgets (plugin-surfaces.json5 marker). Every source those suites read is untouched by this batch; check-public-freshness.tests.js was the only failure this batch caused and it passes after `npm run build`.
