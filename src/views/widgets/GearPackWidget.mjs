@@ -1771,18 +1771,21 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // ── Full-screen "Edit Pack" modal (user request) ─────────────────────────
   // Clicking Edit Pack on the summary card opens a viewport modal mounted on
   // <body>: the pack checklist in the main canvas, the Gear Pack companion
-  // (weight + category breakdown) mounted to the right, and a sticky "Update
-  // Pack" footer. Toggles persist LIVE (the checklist writes straight to the
-  // shared pack state), so closing / Update Pack simply re-mounts the source
-  // slot with the original props — the card resolves back to the summary when
-  // the pack is still confirmed, or to the checklist when an edit invalidated
-  // the confirmation.
+  // (weight + category breakdown) mounted to the right, and a sticky footer
+  // carrying the horizontal pack progress card. Toggles persist LIVE (the
+  // checklist writes straight to the shared pack state), so closing simply
+  // re-mounts the source slot with the original props — the card resolves
+  // back to the summary when the pack is still confirmed, or to the
+  // checklist when an edit invalidated the confirmation.
   var _gpEditModalEscHandler = null;
   var _gpEditModalCssInjected = false;
   // Segmented control inside the Edit Pack modal: 'edit' (checklist) /
   // 'deadweight' (used/unused audit) / 'summary' (read-only card). The
   // modal re-mounts its main canvas per mode.
   var _gpEditModalMode = 'edit';
+  // Source slot + mount props for the open modal — the foot's Pack All /
+  // Unpack All / Confirm re-run the full modal pass with these.
+  var _gpEditModalProps = null;
 
   // ── Which segments a trip's phase offers (user request) ────────────────
   // The trip's lifecycle decides what the pack surface is FOR:
@@ -1901,7 +1904,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-em-seg-btn:disabled:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
       '.gp-em-close{margin:0;width:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
       '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
-      '.gp-em-close:focus-visible,.gp-em-update:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+      '.gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
       // ONE scroll for the whole view (user request): the BODY owns it and the
       // two columns are plain flow inside it. They used to scroll
       // independently (main `overflow:auto` + side `overflow:auto`), so the
@@ -1924,15 +1927,17 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
       '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
       '.gp-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
-      '.gp-em-foot{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
-
-      // Canonical GREEN confirm treatment (user request): matches the
-      // widget's .gp-confirm-btn (emerald gradient, white Sora text, glow
-      // shadow) — the update CTA reads as the same positive done action as
-      // Confirm Gear Packed, not a cyan variant. Inline-flex + gap so the
-      // 💾 diskette icon and label sit together.
-      '.gp-em-update{margin:0;width:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-family:Sora,sans-serif;font-weight:850;font-size:11.5px;letter-spacing:0.5px;border-radius:11px;padding:11px 20px;cursor:pointer;box-shadow:0 0 18px rgba(16,185,129,0.3);transition:all .18s ease;} ' +
-      '.gp-em-update:hover{transform:translateY(-1px);box-shadow:0 0 24px rgba(16,185,129,0.5);} ' +
+      // Foot hosts the HORIZONTAL pack progress card (user request) — no
+      // separate Update Pack CTA. Base gw-* chrome comes from GearWeightWidget;
+      // these rules only re-lay the card for the footer strip and keep the
+      // weight companion's vertical card out of the way (the foot owns it).
+      '.gp-em-foot{display:flex;align-items:stretch;justify-content:stretch;gap:14px;padding:12px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+      '.gp-em-side .gw-progress-card{display:none;} ' +
+      '.gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;flex-direction:row;align-items:center;gap:16px;padding:10px 14px;} ' +
+      '.gp-em-foot .gw-pp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;} ' +
+      '.gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:200px;} ' +
+      '.gp-em-foot .gw-confirm-subtext{display:none;} ' +
+      '.gp-em-foot .gw-confirm-btn{white-space:nowrap;padding:11px 18px;} ' +
       // Dead Weight mode: packed items with used/unused toggles + total.
       '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} ' +
       '.gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
@@ -2102,32 +2107,166 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   }
 
   // ── Edit Pack modal: foot ─────────────────────────────────────────────
-  // ONE action — "💾 Update Pack" — for every segment (Edit / Dead Weight /
-  // Summary). The pack is written live by each row toggle, so the foot has
-  // nothing to commit and needs no progress readout.
-  //
-  // EDIT mode used to swap this button for the Gear Weight card's
-  // gw-progress-card (Pack All / Unpack All / Summary / Confirm CTA), rendered
-  // by GearWeightWidget through a window bridge. That was a SECOND copy of the
-  // confirm gate — the pack widget's own body
-  // carries the canonical one (gp-confirm-btn → globalFinishPacking) right
-  // behind the modal — and the only surface whose numbers had to be
-  // re-derived from the canonical pack list (a stale plan cache made it read
-  // "Confirm gear packed (0/0)"). Removed (user request); the bridge went with
-  // it, since this foot was its only consumer.
+  // HORIZONTAL pack progress card (user request): left column stacks
+  // gw-pp-top / gw-pp-track / gw-pp-actions; the Confirm CTA sits far right
+  // in gw-confirm-wrap. No separate "Update Pack" button — the pack is
+  // written live by each row toggle, and the card's own actions are the
+  // foot's controls. Built here from GearPackCore seams (no window bridge):
+  // gearPackChecklistProgress + _readConfirmState + _writeChecklist.
+  function _buildEditModalFootHtml() {
+    var progress = gearPackChecklistProgress();
+    var packedCount = progress.packed;
+    var totalCount = progress.total;
+    var pctPacked = progress.pct;
+    var hasChecklist = totalCount > 0;
+    var progressStatus = hasChecklist
+      ? '&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
+      : '&#127890; ' + _tGp('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
+    var actionsDisabled = !hasChecklist;
+    var actionAttrs = actionsDisabled
+      ? ' disabled aria-disabled="true" title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"'
+      : '';
+    var emptyPack = packedCount === 0;
+    var confirmState = _readConfirmState() || {};
+    var packedComplete = !!confirmState.packedComplete;
+    var ctaIco, ctaLbl, ctaCls;
+    if (packedComplete && packedCount > 0) {
+      ctaIco = '&#128274;'; ctaLbl = 'Gear Confirmed &#10003;'; ctaCls = ' dialed';
+    } else if (!hasChecklist) {
+      ctaIco = '&#9888;&#65039;'; ctaLbl = _tGp('widget.gearWeight.confirmBare', 'Confirm gear packed'); ctaCls = ' warning';
+    } else if (packedCount === 0) {
+      ctaIco = '&#9888;&#65039;'; ctaLbl = 'Confirm gear packed (0/' + totalCount + ')'; ctaCls = ' warning';
+    } else {
+      ctaIco = '&#10003;'; ctaLbl = 'Confirm gear packed (' + packedCount + '/' + totalCount + ')'; ctaCls = ' dialed';
+    }
+    return '<div class="gw-progress-card">' +
+      '<div class="gw-pp-col">' +
+        '<div class="gw-pp-top"><span class="gw-pp-status">' + progressStatus + '</span></div>' +
+        '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
+        '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"' +
+          (actionsDisabled ? ' title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>&#127754; Summary</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + '>&#9989; Pack All</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + '>&#128260; Unpack All</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="gw-confirm-wrap">' +
+        '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
+          '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
+          '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
+        '</button>' +
+        '<div class="gw-confirm-subtext">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function _renderEditModalFoot(ov) {
     if (!ov || !ov.querySelector) return;
     var foot = ov.querySelector('.gp-em-foot');
     if (!foot) return;
-    foot.innerHTML =
-      '<button type="button" class="gp-em-update" data-gp-em-update>' +
-        '<span class="gp-em-update-ico" aria-hidden="true">💾</span> Update Pack' +
-      '</button>';
+    foot.innerHTML = _buildEditModalFootHtml();
+    _wireEditModalFoot(ov, foot);
+  }
+
+  // Pack All / Unpack All / Summary / Confirm for the foot card. Mutations
+  // re-run the whole modal pass (main canvas + companion + foot) so numbers
+  // never go stale between the three surfaces.
+  function _refreshEditModalAfterMutation(ov) {
+    if (!ov) return;
+    _refreshEditModalCompanion(ov);
+    try {
+      _setEditModalMode(ov, _gpEditModalMode, _gpEditModalOwner, _gpEditModalProps);
+    } catch (_) {
+      try { _renderEditModalFoot(ov); } catch (_) {}
+    }
+  }
+
+  function _wireEditModalFoot(ov, foot) {
+    if (!foot || !foot.querySelector) return;
+    var summaryBtn = foot.querySelector('[data-gw-summary]');
+    if (summaryBtn && summaryBtn.addEventListener) {
+      summaryBtn.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        try {
+          var items = _getGearItems();
+          var packed = _getPackedState();
+          if (typeof window._gwOpenPackSummary === 'function') {
+            window._gwOpenPackSummary(items, packed);
+          }
+        } catch (_) {}
+      });
+    }
+    var packAllBtn = foot.querySelector('[data-gw-pack-all]');
+    if (packAllBtn && packAllBtn.addEventListener) {
+      packAllBtn.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var packed = _getPackedState() || {};
+        var all = {};
+        var k;
+        for (k in packed) {
+          if (Object.prototype.hasOwnProperty.call(packed, k)) all[k] = true;
+        }
+        try {
+          var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+            ? window.lastApiResult.totalList : [];
+          for (var pi = 0; pi < plan.length; pi++) {
+            var pn = plan[pi] && (plan[pi].name || plan[pi].item);
+            if (pn) all[pn] = true;
+          }
+        } catch (_) {}
+        try {
+          var ghosts = _getGhostPacked() || {};
+          for (var gk in ghosts) {
+            if (Object.prototype.hasOwnProperty.call(ghosts, gk) && ghosts[gk]) all[gk] = true;
+          }
+        } catch (_) {}
+        var count = 0;
+        for (k in all) {
+          if (Object.prototype.hasOwnProperty.call(all, k)) count++;
+        }
+        if (!count) {
+          if (window.globalShowToast) window.globalShowToast('🎒 Pack All', 'No items in your checklist yet.');
+          return;
+        }
+        _writeChecklist(all);
+        if (window.globalShowToast) window.globalShowToast('✅ Pack All', count + ' checklist item' + (count === 1 ? '' : 's') + ' packed.');
+        _refreshEditModalAfterMutation(ov);
+      });
+    }
+    var unpackAllBtn = foot.querySelector('[data-gw-unpack-all]');
+    if (unpackAllBtn && unpackAllBtn.addEventListener) {
+      unpackAllBtn.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        _writeChecklist({});
+        if (window.globalShowToast) window.globalShowToast('🔄 Unpack All', 'Pack cleared.');
+        _refreshEditModalAfterMutation(ov);
+      });
+    }
+    var confirmBtn = foot.querySelector('[data-gw-confirm]');
+    if (confirmBtn && confirmBtn.addEventListener) {
+      confirmBtn.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var progress = gearPackChecklistProgress();
+        if (progress.packed === 0) {
+          if (window.globalShowToast) window.globalShowToast('⚠️ Pack at least one item', 'Select gear items before confirming.');
+          return;
+        }
+        if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) {}
+        } else {
+          _persistConfirm({ packedComplete: true });
+          if (window.globalShowToast) window.globalShowToast('🔒 Gear packed', 'All gear confirmed — ready to start!');
+        }
+        try { _capturePackSnapshot(); } catch (_) {}
+        _refreshEditModalAfterMutation(ov);
+      });
+    }
   }
 
   function _closeEditPackModal(slotEl, props, restoreFocus) {
     if (!_gpEditModalEl) return;
     _gpEditModalOwner = null;
+    _gpEditModalProps = null;
     // Clean up the modal checklist's body-level mobile bar before the modal
     // is removed (it belongs to the modal main canvas).
     if (_gpEditModalMainEl) {
@@ -2187,12 +2326,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           '<div class="gp-em-side-card" data-gp-em-category></div>' +
         '</aside>' +
       '</div>' +
-      '<footer class="gp-em-foot">' +
-        '<button type="button" class="gp-em-update" data-gp-em-update><span class="gp-em-update-ico" aria-hidden="true">💾</span> Update Pack</button>' +
-      '</footer>';
+      '<footer class="gp-em-foot"></footer>';
     try { document.body.appendChild(ov); } catch (_) { return; }
     _gpEditModalEl = ov;
     _gpEditModalOwner = slotEl || null;
+    _gpEditModalProps = props || null;
     _gpEditModalMode = segState.def;
 
     var mainEl = ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
@@ -2238,7 +2376,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (!e || !e.target) return;
       if (e.target.closest && e.target.closest('[data-gp-em-close]')) { e.stopPropagation(); _closeEditPackModal(slotEl, props, restoreFocus); return; }
       if (e.target.classList && e.target.classList.contains('gp-em')) { _closeEditPackModal(slotEl, props, restoreFocus); return; }
-      if (e.target.closest && e.target.closest('[data-gp-em-update]')) { e.stopPropagation(); _closeEditPackModal(slotEl, props, restoreFocus); return; }
     });
 
     _gpEditModalEscHandler = function(e) {
@@ -2247,9 +2384,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     };
     try { document.addEventListener('keydown', _gpEditModalEscHandler, true); } catch (_) {}
 
-    // The foot is rendered through the ONE helper (never left to the
-    // template), so every segment — and every re-open — shows the same
-    // "💾 Update Pack" action.
+    // The foot is the horizontal progress card (user request) — rendered by
+    // the ONE helper so every segment and re-open shows the same controls.
     try { _renderEditModalFoot(ov); } catch (_) {}
   }
 
@@ -4757,7 +4893,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // plain .gp-main-header (0,1,0) and add a divider + bottom padding that
       // pushes the row's visual center off. Scoped under .widget .w-h so this
       // rule WINS the cascade; the ⋯ trigger centers via margin-left:auto.
-      '.gp-main-left { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; } ' +
+      // Title block (🌊 Gear Pack + activity/night badges) is hidden (user
+      // request: not needed). Markup stays so the mockup-parity map and any
+      // string checks keep resolving; the header still hosts gp-main-actions.
+      '.gp-main-left { display:none; } ' +
       '.gp-main-title { font-family:Sora,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; } ' +
       '.activity-badge { font-size:10px; font-weight:800; font-family:Plus Jakarta Sans,sans-serif; padding:2px 8px; border-radius:20px; display:inline-flex; align-items:center; gap:4px; text-transform:uppercase; letter-spacing:0.4px; } ' +
       '.activity-badge.alpine { background:rgba(6,182,212,0.18); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.4); } ' +
