@@ -350,7 +350,12 @@ function _pgWindColor(speed) {
   if (typeof speed !== 'number' || !isFinite(speed)) return null;
   var WG = (typeof window !== 'undefined' && window.WeatherGrades) || null;
   var fn = (WG && typeof WG.windColor === 'function') ? WG.windColor : null;
-  if (fn) return fn(speed);
+  if (fn) {
+    try {
+      var graded = fn(speed);
+      if (graded) return graded;
+    } catch (_) { /* a throwing grader falls through to the mirror below */ }
+  }
   if (speed < 12) return '#6ee7b7';   // green  — calm
   if (speed < 25) return '#fcd34d';   // amber  — moderate
   if (speed < 40) return '#fb923c';   // orange — strong
@@ -578,6 +583,114 @@ function _pgSunWindow(wd) {
   } catch (_) { return null; }
 }
 
+/** Nearest CAD kit for a closet shelter NAME — the picker's four built-ins are
+ *  the models the blueprint can draw, so a real closet shelter is rendered with
+ *  the closest one while the picker still names the user's own item. */
+function _pgShelterKitForName(name) {
+  var n = String(name || '').toLowerCase();
+  if (/bivy|bivvy/.test(n)) return 'bivy';
+  if (/tarp|cuben|pyramid|\bmid\b|trailstar/.test(n)) return 'tarp';
+  if (/dome|4p|\b3p\b|basecamp|family/.test(n)) return 'big';
+  return 'normal';
+}
+
+/** A place as a NAME, never a bare coordinate pair — the designer's canonical
+ *  `tdFormatLocation` (home base → "My location", raw pairs shortened) with the
+ *  raw value as the fallback, so a camp card cannot print `38.9840, -3.9298`
+ *  where the user already named the place (user request: "if possible show the
+ *  locaiton name instead of the coordinates"). */
+function _pgLocationName(raw) {
+  var v = String(raw == null ? '' : raw).trim();
+  if (!v) return '';
+  if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
+    try {
+      var out = window.tdFormatLocation(v);
+      if (out) return String(out);
+    } catch (_) { /* keep the raw value */ }
+  }
+  return v;
+}
+
+/** Norm key for the packed checklist (the gear surfaces' own rule, kept local
+ *  because this panel cannot import their module). */
+function _pgGearKey(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/**
+ * The user's own shelters, read from the Gear Closet (user request: "if the
+ * user has shelters in the gear closet, add it to the list of pg-picker. and
+ * add a badge. the user´s shelter is the one shown as default. if multiple
+ * shelters try to see if the user has packed a shelter in his gear pack. if
+ * that is the case show a badge indicating it and that would be the one shown
+ * as default").
+ *
+ * Two-step closet read (GearRepository, else the persisted closet keys) — the
+ * same one the gear surfaces use — filtered through the canonical taxonomy
+ * (`window.GearTaxonomy.resolveCategory`) so only real Shelter items are added.
+ * `packed` comes from this trip's checklist key.
+ */
+function _pgClosetShelters() {
+  var out = [];
+  try {
+    if (typeof window === 'undefined') return out;
+    var closet = [];
+    if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+      var all = window.GearRepository.getAll();
+      if (Array.isArray(all) && all.length) closet = all;
+    }
+    if (!closet.length && window.localStorage) {
+      var raw = window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) closet = parsed;
+      }
+    }
+    if (!closet.length) return out;
+    var packed = {};
+    try {
+      var cRaw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      if (cRaw) {
+        var cObj = JSON.parse(cRaw);
+        for (var k in cObj) { if (cObj[k]) packed[_pgGearKey(k)] = true; }
+      }
+    } catch (_) { packed = {}; }
+    var tax = window.GearTaxonomy;
+    var round = [];
+    var roundNames = {};
+    for (var i = 0; i < closet.length; i++) {
+      var it = closet[i];
+      if (!it) continue;
+      var name = String(it.name || it.item || '').trim();
+      if (!name) continue;
+      var cat = (tax && typeof tax.resolveCategory === 'function')
+        ? tax.resolveCategory(it) : String(it.category || '');
+      if (String(cat) !== 'Shelter') continue;
+      var key = _pgGearKey(name);
+      if (roundNames[key]) continue;
+      roundNames[key] = true;
+      round.push({
+        name: name,
+        kit: _pgShelterKitForName(name),
+        weight: (typeof it.weight === 'number' && it.weight > 0) ? Math.round(it.weight) : null,
+        packed: !!packed[key]
+      });
+    }
+    return round;
+  } catch (_) { /* no closet read → no extra options */ }
+  return out;
+}
+
+/** The closet shelter the picker should open on: the PACKED one first, else the
+ *  user's first stored shelter (both user requests), or null when the closet
+ *  holds no shelter. */
+function _pgDefaultClosetShelter(list) {
+  var items = Array.isArray(list) ? list : _pgClosetShelters();
+  if (!items.length) return null;
+  for (var i = 0; i < items.length; i++) { if (items[i].packed) return items[i]; }
+  return items[0];
+}
+
 // Hourly row closest to a target minute-of-day (round-the-clock distance).
 function _pgNearestHourly(hourly, targetMin) {
   if (!Array.isArray(hourly) || !hourly.length) return null;
@@ -728,6 +841,11 @@ function _pgGetItineraryDays() {
       moonIllum: null,
       moonEmoji: '🌙',
       campMin: null,
+      // The provider's own hourly rows for this day, kept so the HUD's wind line
+      // can follow the SELECTED hour (user request: "if available, we need to
+      // show the wind related to the selected time and day"). Nothing is
+      // derived from them beyond picking the row nearest that hour.
+      hourly: Array.isArray(wd.hourly) ? wd.hourly : null,
       lowTemp: null,
       lowAtMin: null,
       amMin: null,
@@ -1550,29 +1668,39 @@ function _pgNightHtml(d) {
       '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + d.rain + '%</span>' +
     '</div>';
 
-  if (d.lowTemp != null && d.lowAtMin != null) {
-    row += '<div class="pg-night-row">' +
-      '<span class="pg-night-tag">❄️ ' + _pgEsc(_pgT('widget.pitch.night.lowTag', 'Overnight low')) + '</span>' +
-      '<span class="pg-night-chip pg-night-chip--low">' + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>' +
-    '</div>';
-  }
+  // ── The same FIELDS on every day card (user report: "if multiple days, we
+  // need to display the same fields. currently we show more info in the day 1
+  // than in day 2"). Each of the three rows always renders; a value the payload
+  // does not cover says so in place, rather than deleting the row and leaving
+  // two cards that cannot be compared. Nothing is ever invented: a missing
+  // reading is a placeholder, never a zero.
+  row += '<div class="pg-night-row">' +
+    '<span class="pg-night-tag">❄️ ' + _pgEsc(_pgT('widget.pitch.night.lowTag', 'Overnight low')) + '</span>' +
+    ((d.lowTemp != null && d.lowAtMin != null)
+      ? '<span class="pg-night-chip pg-night-chip--low">' + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>'
+      : '<span class="pg-night-chip pg-night-chip--none">' + _pgEsc(_pgT('widget.pitch.night.noData', 'No hourly forecast')) + '</span>') +
+  '</div>';
 
-  if (d.moon) {
-    row += '<div class="pg-night-row">' +
-      '<span class="pg-night-chip pg-night-chip--moon">' + (d.moonEmoji || '🌙') + ' ' +
-        _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon })) +
-      '</span>' +
-    '</div>';
-  }
+  row += '<div class="pg-night-row">' +
+    '<span class="pg-night-chip pg-night-chip--moon">' + (d.moon ? (d.moonEmoji || '🌙') + ' ' +
+      _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon })) : '🌙 ' +
+      _pgEsc(_pgT('widget.pitch.env.moonNone', 'No lunar data — phase is not shown'))) +
+    '</span>' +
+  '</div>';
 
-  if (d.amWind != null && d.amTemp != null) {
-    row += '<div class="pg-night-row">' +
-      '<span class="pg-night-tag">🌅 ' + _pgEsc(_pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })) + '</span>' +
-      '<span class="pg-night-chip">💨 ' + windW + ' ' + d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : '') + '</span>' +
-      '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.amTemp + '°C</span>' +
-      '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + (d.amRain != null ? d.amRain : 0) + '%</span>' +
-    '</div>';
-  }
+  row += '<div class="pg-night-row">' +
+    '<span class="pg-night-tag">🌅 ' + _pgEsc(d.amMin != null
+      ? _pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })
+      : _pgT('widget.pitch.night.morningNext', 'Next morning')) + '</span>' +
+    ((d.amWind != null && d.amTemp != null)
+      ? '<span class="pg-night-chip">💨 ' + windW + ' ' + d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : '') + '</span>' +
+        '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.amTemp + '°C</span>' +
+        '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + (d.amRain != null ? d.amRain : 0) + '%</span>'
+      : '<span class="pg-night-chip pg-night-chip--none">' +
+        _pgEsc(d.nextDayExists
+          ? _pgT('widget.pitch.night.noData', 'No hourly forecast')
+          : _pgT('widget.pitch.night.tripEnds', 'Trip ends — no later morning')) + '</span>') +
+  '</div>';
 
   return row + '</div>';
 }
@@ -1857,6 +1985,7 @@ function _pgBuildHtml(dayRows) {
             '<span class="pg-caret" aria-hidden="true">▼</span>' +
           '</button>' +
         '</div>' +
+        '<div class="pg-sim-body" id="pgSimBody">' +
 
         '<div class="pg-sim-body" id="pgSimBody">' +
 

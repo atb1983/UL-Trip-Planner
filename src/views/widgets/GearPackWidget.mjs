@@ -2221,13 +2221,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var guard = 0;
     while (node && guard < 12) {
       guard++;
-      if (node.classList && typeof node.classList.contains === 'function' && (
-          node.classList.contains('gp-card') ||
-          node.classList.contains('widget') ||
-          node.classList.contains('at-card') ||
-          node.classList.contains('gp-em-main') ||
-          node.classList.contains('gp-em-body') ||
-          node.classList.contains('at-insp-gear-pack-body'))) {
+      if (_gpIsPopShell(node) || (node.classList && typeof node.classList.contains === 'function'
+          && node.classList.contains('gp-em-body'))) {
         shells.push(node);
       }
       if (typeof document === 'undefined' || node === document.body ||
@@ -2255,6 +2250,44 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     }
   }
 
+  // Is this node one of the shells _gpPopShells lifts while a popover is open?
+  // Those get `overflow:visible`, so they do NOT clip the popover and must not
+  // be mistaken for its boundary — the card's own box is taller than the row
+  // and would let the flip open downward into the real clip.
+  function _gpIsPopShell(node) {
+    if (!node || !node.classList || typeof node.classList.contains !== 'function') return false;
+    return node.classList.contains('gp-card') ||
+      node.classList.contains('widget') ||
+      node.classList.contains('at-card') ||
+      node.classList.contains('gp-em-main') ||
+      node.classList.contains('at-insp-gear-pack-body');
+  }
+
+  // The box a detail popover must stay inside: the nearest ancestor that will
+  // STILL clip it once the popover is open — the scroll container (the Edit-Pack
+  // modal's .gp-em-body, the panel's scroller) — skipping the shells we un-clip.
+  // The VIEWPORT is the wrong ruler: a row in the middle of the modal has
+  // ~300px of screen below it but far less inside the body, so the popover used
+  // to run past the body's edge (measured on the served app in
+  // .freebuff/gp-em-pop-jump.cjs).
+  function _gpPopClipBox(rowEl) {
+    var node = rowEl ? rowEl.parentNode : null;
+    var guard = 0;
+    while (node && node.nodeType === 1 && guard < 20) {
+      guard++;
+      if (!_gpIsPopShell(node)) {
+        try {
+          var cs = window.getComputedStyle(node);
+          var ov = cs && (cs.overflowY || cs.overflow);
+          if (ov && ov !== 'visible') return node;
+        } catch (_) {}
+      }
+      if (node === document.body || node === document.documentElement) break;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
   function _openRowDetailPop(slotEl, rowEl, byHover, hoverX) {
     if (!slotEl || !rowEl) return false;
     var pop = rowEl.querySelector ? rowEl.querySelector('.gp-detail-pop') : null;
@@ -2275,16 +2308,33 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // (click-pinned) popover must not make it auto-close on mouseout.
     _gpPopByHover = !!(byHover && !wasOpen);
     if (!wasOpen && pop) {
+      // Reveal first so the popover can be MEASURED (its display:block comes
+      // from the row's .popover-open, and a display:none box reports 0 height);
+      // nothing paints before this task ends, so the measurement frame is not
+      // visible. `visibility` hides it for that one read.
+      pop.hidden = false;
+      if (rowEl.classList) rowEl.classList.add('popover-open');
       try {
         if (rowEl.getBoundingClientRect) {
           var rowRect = rowEl.getBoundingClientRect();
-          if (window.innerHeight - rowRect.bottom < 220) {
+          var clipEl = _gpPopClipBox(rowEl);
+          var clipRect = (clipEl && clipEl.getBoundingClientRect) ? clipEl.getBoundingClientRect() : null;
+          var roomBelow = ((clipRect ? clipRect.bottom : window.innerHeight) - 6) - rowRect.bottom;
+          var roomAbove = rowRect.top - ((clipRect ? clipRect.top : 0) + 6);
+          // Measure, then decide: the old flip compared a fixed 220px guess
+          // against the viewport, so a popover that did not fit its own
+          // container still opened downward into the clip.
+          pop.style.visibility = 'hidden';
+          pop.style.top = 'calc(100% + 4px)';
+          pop.style.bottom = 'auto';
+          var popH = pop.offsetHeight || 0;
+          if (!popH && pop.getBoundingClientRect) popH = pop.getBoundingClientRect().height || 0;
+          // Below when it fits (or when above is no better), above otherwise.
+          if (popH && roomBelow < popH && roomAbove > roomBelow) {
             pop.style.top = 'auto';
             pop.style.bottom = 'calc(100% + 4px)';
-          } else {
-            pop.style.top = 'calc(100% + 4px)';
-            pop.style.bottom = 'auto';
           }
+          pop.style.visibility = '';
           // Horizontal: the CSS default anchors the popover to the row's
           // RIGHT edge (right:4px — where the ⋯ button lives). Hover opens
           // shift it to the pointer X instead (clamped to the row box so it
@@ -2299,9 +2349,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
             pop.style.right = '4px';
           }
         }
-      } catch (_) {}
-      pop.hidden = false;
-      if (rowEl.classList) rowEl.classList.add('popover-open');
+      } catch (_) { try { pop.style.visibility = ''; } catch (_e) {} }
       _syncGpPopCardClass(slotEl);
     }
     return wasOpen;
@@ -2499,6 +2547,24 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // Applies however manual was reached: an explicit Manual pick and the
     // forced manual when weather (or the API key) is unavailable are the
     // same mode, and must not disagree.
+    // The CLOSET universe the strategy switch rebuilds from. Manual mode
+    // narrows `allItems`/`filtered` to the checklist's own rows, and the mode
+    // switch used to be handed those narrowed lists — so picking Recommended
+    // from Manual packed exactly the manual rows the user already had instead
+    // of the trip's recommended gear (user report: "if I'm in manual mode with
+    // 1 unpacked element, I click on recommend mode I see those same elements
+    // now packed"). Computed from the full closet, before the narrowing.
+    var strategySource = [];
+    for (var ssI = 0; ssI < allItems.length; ssI++) {
+      var ssIt = allItems[ssI];
+      if (!ssIt) continue;
+      var ssName = ssIt.name || ssIt.item || '';
+      if (!ssName) continue;
+      if (!_isCategoryAllowed(_catOfItem(ssIt), draft)) continue;
+      ssIt._name = ssName;
+      strategySource.push(ssIt);
+    }
+
     if (currentStrategy === 'manual') {
       var _manualPresent = _checklistPresentSet(packed);
       var _manualItems = [];
@@ -2517,6 +2583,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // not inject NOT-IN-CLOSET / MUST recommendation rows either (user
     // request: same behavior as the optimizer).
     var missingItems = currentStrategy === 'manual' ? [] : _detectMissingMandatory(allItems, wxCtx, draft);
+    // Same reasoning as strategySource: a switch OUT of manual needs the
+    // closet universe's missing recommendations (the manual list owns no
+    // suggestions), so the auto row that says "still need" exists to be
+    // packed as a ghost in the same click.
+    var strategyMissing = currentStrategy === 'manual'
+      ? _detectMissingMandatory(strategySource, wxCtx, draft) : missingItems;
 
     // Promote packed owned-match recommendations into the real item list so
     // they render as checked gp-item rows (data-gp-item) instead of staying as
@@ -3182,7 +3254,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           return;
         }
         try { window.localStorage.setItem('td_gear_pack_strategy', stratKey); } catch (_) {}
-        _applyPackStrategy(slotEl, props, stratKey, allItems, filtered, missingItems, wxCtx);
+        _applyPackStrategy(slotEl, props, stratKey, strategySource, strategySource, strategyMissing, wxCtx);
         return;
       }
 
@@ -3197,7 +3269,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         }
         var advKey = advStratBtn.getAttribute('data-gp-advisory-strategy') || 'recommended';
         try { window.localStorage.setItem('td_gear_pack_strategy', advKey); } catch (_) {}
-        _applyPackStrategy(slotEl, props, advKey, allItems, filtered, missingItems, wxCtx);
+        _applyPackStrategy(slotEl, props, advKey, strategySource, strategySource, strategyMissing, wxCtx);
         return;
       }
 
@@ -4247,6 +4319,24 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       } catch (_) { /* chrome stub — the search simply stays put */ }
     }
 
+    // "Pack \u2018X\u2019 as new (not in closet)" — ONE builder for both places
+    // the quick-add search offers the provisional ghost (user request: it must
+    // also sit at the TOP of the result list, not only in the no-match state;
+    // a term that matched something unrelated used to leave the user with no
+    // way to pack what they typed). The label claims "not in your closet", so
+    // it is withheld when the typed name IS an exact closet item — that row's
+    // own \u2795 Add is the honest action there.
+    function _qaGhostAddHtml(rawTerm) {
+      if (!rawTerm) return '';
+      var key = String(rawTerm).toLowerCase();
+      for (var gi = 0; gi < allCloset.length; gi++) {
+        var gItem = allCloset[gi] || {};
+        var gName = String(gItem.name || gItem.item || '').toLowerCase();
+        if (gName && gName === key) return '';
+      }
+      return '<button type="button" class="gp-qa-add-new" data-gp-qa-add-ghost="' + _esc(rawTerm) + '" title="Packs this item as a placeholder — it is not in your gear closet yet">Pack "' + _esc(rawTerm) + '" as new (not in closet)</button>';
+    }
+
     function renderQaResults(term) {
       if (!qaResults) return;
       var rawTerm = (term || '').trim();
@@ -4295,7 +4385,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         // the user knowingly acknowledges the not-in-closet state.
         qaResults.innerHTML = '<div class="gp-qa-empty">No matching items in your gear closet' +
           (rawTerm ? ' \u2014 you can still pack \u201C' + _esc(rawTerm) + '\u201D as new below, or add it to the closet first.' : (_qaPill ? ' in ' + _esc(_catLabel(_qaPill.cat)) + ' \u2014 nothing to add from the closet yet.' : ' \u2014 try a different search.')) + '</div>' +
-          (rawTerm ? '<button type="button" class="gp-qa-add-new" data-gp-qa-add-ghost="' + _esc(rawTerm) + '" title="Packs this item as a placeholder — it is not in your gear closet yet">Pack "' + _esc(rawTerm) + '" as new (not in closet)</button>' : '');
+          _qaGhostAddHtml(rawTerm);
         return;
       }
       var rHtml = '';
@@ -4343,7 +4433,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           actionBtns +
         '</div>';
       });
-      qaResults.innerHTML = rHtml;
+      // The ghost option leads the list (user request: "we need to show also
+      // <button class=gp-qa-add-new> when at the gp-qa-results. place it at the
+      // top") — a typed item that is not in the closet is one click away even
+      // while other matches are on screen.
+      qaResults.innerHTML = _qaGhostAddHtml(rawTerm) + rHtml;
     }
 
     if (qaInput) {
@@ -4461,7 +4555,17 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent =
-      '.widget .w-h.gp-main-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; gap:8px; flex-wrap:wrap; padding-bottom:0; border-bottom:none; position:relative; } ' +
+      '.widget .w-h.gp-main-header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-bottom:0; border-bottom:none; position:relative; } ' +
+      // The 16px lead-in belongs to the EXPANDED card only. In the collapsed
+      // (mini) state the header is a FIXED 30px band whose box the mini
+      // contract owns, and a widget may not restate a box property on the
+      // card, its header band or the preview row (AGENTS §4.3). Shipped
+      // unguarded this margin was THE reason the Gear Pack mini cut its own
+      // content off: header 30px + 16px margin ate 46px of the 58px interior,
+      // leaving the preview row 12px of its 28 (measured on the served app —
+      // user report: "gear pack widget -> active trip mini. shows some
+      // elements offscreen or cutoff").
+      '.widget:not([data-widget-state="mini"]) .w-h.gp-main-header { margin-bottom:16px; } ' +
       // V3 parity: the shell's .widget .w-h chrome (0,2,0) would beat the
       // plain .gp-main-header (0,1,0) and add a divider + bottom padding that
       // pushes the row's visual center off. Scoped under .widget .w-h so this
@@ -4659,7 +4763,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-qa-btn { width:auto; margin:0; font-size:10px; font-weight:800; padding:5px 10px; border-radius:6px; border:1px solid rgba(6,182,212,0.3); background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); cursor:pointer; transition:all 0.12s; flex-shrink:0; white-space:nowrap; font-family:inherit; } ' +
       '.gp-qa-btn:hover { background:rgba(6,182,212,0.25); color:#fff; border-color:var(--accent,#06b6d4); } ' +
       '.gp-qa-empty { font-size:11px; color:var(--text-tertiary,#64748b); text-align:center; padding:10px 12px; } ' +
-      '.gp-qa-add-new { display:block; width:100%; margin:4px 0 0; padding:8px 12px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer; background:rgba(168,85,247,0.12); border:1px dashed rgba(168,85,247,0.4); color:#c4b5fd; font-family:inherit; transition:all 0.15s; } ' +
+      // The ghost CTA sits at the top of the result list as often as below the
+      // empty message, so its spacing is the container's own flex gap (margin:0)
+      // — a one-sided margin would double the gap in exactly one of the two
+      // placements.
+      '.gp-qa-add-new { display:block; width:100%; margin:0; padding:8px 12px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer; background:rgba(168,85,247,0.12); border:1px dashed rgba(168,85,247,0.4); color:#c4b5fd; font-family:inherit; transition:all 0.15s; } ' +
       '.gp-qa-add-new:hover { background:rgba(168,85,247,0.22); border-color:rgba(168,85,247,0.6); color:#ddd6fe; } ' +
       '.gp-wx-banner { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); } ' +
       '.gp-wx-banner--nw { background:linear-gradient(135deg,rgba(245,158,11,0.06),transparent 100%); border:1px solid rgba(245,158,11,0.12); } ' +
@@ -5022,14 +5130,24 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-card { position:relative; } ' +
       // Item 29: the shell's .at-card clips descendants (overflow:hidden) and
       // its backdrop-filter creates a stacking context, so a row detail
-      // popover can end up hidden behind the widgets/cards below this one —
-      // and the Edit-Pack modal (.gp-em-body/.gp-em-main) + full-panel body
-      // clip it the same way. While a popover is open we lift EVERY shell
-      // that got .gp-pop-open from _gpPopShells (the card itself, the modal
-      // scroll containers, the full-panel body — overflow visible + z-index
-      // above the following cards) so the popover paints on top; the class
-      // is removed as soon as every popover closes.
-      '.gp-card.gp-pop-open, .widget.gp-pop-open, .at-card.gp-pop-open, .gp-em-main.gp-pop-open, .gp-em-body.gp-pop-open, .at-insp-gear-pack-body.gp-pop-open { overflow: visible !important; z-index: 60; } ' +
+      // popover can end up hidden behind the widgets/cards below this one.
+      // While a popover is open we lift EVERY shell that got .gp-pop-open
+      // from _gpPopShells (the card itself, the full-panel body — overflow
+      // visible + z-index above the following cards) so the popover paints on
+      // top; the class is removed as soon as every popover closes.
+      //
+      // A SCROLL container is lifted by z-index ALONE (user report: "this
+      // makes the show modal view ... jump, the scrollview gets a bit crazy"):
+      // `overflow:visible` takes the element's scrolling box away, which
+      // throws its scroll position to 0 and puts every row past the viewport
+      // out of reach for the whole time the popover is open (measured on the
+      // served app in .freebuff/gp-em-pop-jump.cjs: .gp-em-body scrollTop
+      // 160 → 0, and a later scrollTop = 300 silently did nothing). The
+      // popover is instead kept inside that box by the open-time flip in
+      // _openRowDetailPop, which measures the row against the box that
+      // actually clips it.
+      '.gp-card.gp-pop-open, .widget.gp-pop-open, .at-card.gp-pop-open, .gp-em-main.gp-pop-open, .at-insp-gear-pack-body.gp-pop-open { overflow: visible !important; z-index: 60; } ' +
+      '.gp-em-body.gp-pop-open { z-index: 60; } ' +
       // User request: isolation:isolate on popover-open items prevents the
       // parent's backdrop-filter from creating a compositing context that
       // makes the popover look transparent.
@@ -5095,15 +5213,21 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
       '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
-      // Gear Pack mini preview (collapsed state) — clean single-row layout
-      // with packed percentage, count, weight, and a thin progress bar.
-      '.gearpack-mini { display:flex; flex-direction:column; gap:6px; padding:6px 0 2px !important; } ' +
+      // Gear Pack mini preview (collapsed state) — packed percentage, count and
+      // carried weight. The box is the mini contract's: `padding: 0 !important`
+      // keeps the widget off the row's box (it owns its CONTENTS only), and the
+      // row's 28px budget is spent on the reading — the progress BAR is the
+      // expanded card's, exactly like HydrationTracker hides its sub + bar in
+      // mini, so the pair the card is judged on (how much is packed, how heavy)
+      // fits instead of being clipped.
+      '.gearpack-mini { display:flex; flex-direction:column; justify-content:center; gap:2px; padding:0 !important; } ' +
       '.gp-mini-row { display:flex; align-items:center; gap:8px; } ' +
-      '.gp-mini-pct { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:18px; letter-spacing:-0.5px; color:var(--success,#10b981); line-height:1; min-width:42px; } ' +
+      '.gp-mini-pct { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:15px; letter-spacing:-0.5px; color:var(--success,#10b981); line-height:1; min-width:34px; } ' +
       '.gp-mini-info { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; } ' +
-      '.gp-mini-label { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-mini-wt { font-family:var(--font-display,Sora,sans-serif); font-weight:800; font-size:12px; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; } ' +
+      '.gp-mini-label { font-size:9px; font-weight:700; color:var(--text-secondary,#94a3b8); line-height:1.2; } ' +
+      '.gp-mini-wt { font-family:var(--font-display,Sora,sans-serif); font-weight:800; font-size:11px; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; line-height:1.2; } ' +
       '.gp-mini-bar { height:4px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; } ' +
+      '[data-widget-state="mini"] .gp-mini-bar { display:none; } ' +
       '.gp-mini-bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#a3e635); transition:width 0.4s cubic-bezier(0.22,1,0.36,1); } ' +
       // Collapse rules — when the widget is collapsed (data-widget-state="mini"),
       // hide the interactive checklist / summary body and show only the mini-preview.

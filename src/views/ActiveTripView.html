@@ -4784,12 +4784,19 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    /* The footer row hands this slot whatever the tool cluster + CTA leave
-       over, so the pill must be able to shrink inside it. min-width:0 lets it
-       shrink below its content and overflow:hidden clips the rest INSIDE the
-       pill — without both, the pill keeps its min-content width and spills
-       over the Gear/Journal chips at a tight row (measured 65px pill in a
-       48px slot). */
+    /* CONTENT-SIZED (todo: "at-hero-current-loc should be fixed to content").
+       The pill states where the user is — 📍 name + progress + next leg — so
+       those three decide its width at every viewport. It used to be
+       shrinkable inside the footer row (min-width:0, flex 0 1 auto) so a tight
+       row CRUSHED it below its content instead of moving anything: measured
+       54.72px at a 700px hero and 20px at 520px, i.e. a sliver reading
+       "📍 C…", while the tool cluster and the CTA kept their boxes. Now it
+       never shrinks (flex 0 0 auto), the hint row refuses to shrink below it
+       (.hf-hint.has-current-loc) and the footer WRAPS — so a hero too narrow
+       for pill + CTA puts the CTA on its own line. max-width:100% still caps
+       it on a phone, where the nowrap name/next ellipsize INSIDE the pill and
+       overflow:hidden keeps that clipping in the pill's own box. */
+    flex: 0 0 auto;
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
@@ -6374,6 +6381,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    /* Escape hatch for the content-sized location pill: when the hint row's
+       floor + the CTA no longer fit one line, the CTA drops to its own line
+       (the ≤900px query already wraps here) instead of crushing the pill. */
+    flex-wrap: wrap;
     gap: 16px;
     margin-top: 12px;
     padding-top: 10px;
@@ -6385,6 +6396,10 @@
     gap: 6px;
     min-width: 0;
     font-size: 11.5px;
+    /* The row is a wrap container: with the current-location pill holding its
+       content width (see .ha-current-loc), a row that cannot fit pill + CTA /
+       warn button must break a line rather than squeeze either one. */
+    flex-wrap: wrap;
     font-weight: 600;
     color: var(--text-secondary, #94a3b8);
   }
@@ -6409,6 +6424,11 @@
      hazard copy or the acknowledged-advisories summary — there both stay. */
   .hf-hint.has-current-loc .hint-ico,
   .hf-hint.has-current-loc .hint-txt { display: none; }
+  /* While the pill owns the slot the row's floor is the PILL, never zero:
+     min-width:auto restores the flex automatic minimum, so the row cannot be
+     crushed under the pill's own width. The safety-copy mode keeps
+     min-width:0 (its text is the shrinking item — the measured ellipsis). */
+  .hf-hint.has-current-loc { min-width: auto; }
   /* ...and the reverse: while the slot carries safety copy the pill stands
      down rather than fighting the text for width. */
   .hf-hint.has-safety-copy .ha-current-loc { display: none; }

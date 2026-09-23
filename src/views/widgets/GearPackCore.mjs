@@ -353,7 +353,11 @@
     try {
       if (draft) {
         if (draft.isOvernight === true || draft.stayOvernight === true || draft.overnight === true) return true;
-        if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+        // `durationSource` is the designer's OWN shape field ('tripType' is the
+        // app-wide alias) — a plan whose stored length is the fractional
+        // distance to the next sunrise can be < 1 day and still be a night out.
+        if (draft.tripType === 'overnight' || draft.duration === 'overnight'
+            || draft.durationSource === 'overnight') return true;
         if (Number(draft.nights) > 0 || Number(draft.durationDays) > 1 || Number(draft.durationHours) >= 18) return true;
         if (typeof draft.duration === 'number' && draft.duration > 1) return true;
       }
@@ -368,7 +372,7 @@
           var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
           if (rawDraft) {
             var p = JSON.parse(rawDraft);
-            if (p && (p.tripType === 'overnight' || p.duration === 'overnight' || p.isOvernight || p.stayOvernight || Number(p.nights) > 0 || Number(p.durationDays) > 1 || Number(p.durationHours) >= 18 || (typeof p.duration === 'number' && p.duration > 1))) {
+            if (p && (p.tripType === 'overnight' || p.duration === 'overnight' || p.durationSource === 'overnight' || p.isOvernight || p.stayOvernight || Number(p.nights) > 0 || Number(p.durationDays) > 1 || Number(p.durationHours) >= 18 || (typeof p.duration === 'number' && p.duration > 1))) {
               return true;
             }
           }
@@ -1581,14 +1585,30 @@
     } catch (_) { return null; }
   }
 
-  // Overnight sublabel for the trip-structure trigger: nights when known,
-  // else a generic 'Sleep gear' hint.
+  // Overnight sublabel for the trip-structure trigger: how many NIGHTS the
+  // plan spans when that is known, else a generic 'Sleep gear' hint.
+  //
+  // The stored length is never printed raw (user report: a one-night trip
+  // reading "0.10000000000000009 nights"): an overnight plan's `durationDays`
+  // is the FRACTIONAL distance from its start to the next sunrise (2 dp), so
+  // `days - 1` returned that fraction — float cruft included. A plan whose
+  // SHAPE is overnight sleeps one night by definition (it ends at the next
+  // sunrise), and any other length counts the midnights it spans,
+  // `ceil(days) - 1` (1.1 d → 1, 2.4 d → 2), which is the same rule the Timer
+  // widget's night count uses.
   function _nightsTxt(d) {
-    var n = Number(d && d.nights);
-    if (!isNaN(n) && n > 0) return n + (n === 1 ? ' night' : ' nights');
-    var days = Number(d && d.durationDays);
-    if (!isNaN(days) && days > 1) return (days - 1) + (days === 2 ? ' night' : ' nights');
-    return 'Sleep gear';
+    if (!d) return 'Sleep gear';
+    var n = Math.round(Number(d.nights));
+    if (isFinite(n) && n > 0) return n + (n === 1 ? ' night' : ' nights');
+    var days = Number(d.durationDays);
+    if (!isFinite(days) || !(days > 0)) {
+      var hrs = Number(d.durationHours);
+      days = (isFinite(hrs) && hrs > 0) ? hrs / 24 : NaN;
+    }
+    if (!isFinite(days) || !(days > 0)) return 'Sleep gear';
+    var overnight = (d.durationSource === 'overnight' || d.tripType === 'overnight');
+    var nights = overnight ? 1 : Math.max(1, Math.ceil(days) - 1);
+    return nights + (nights === 1 ? ' night' : ' nights');
   }
 
   // Trigger strip (user request): instead of a raw weather forecast (max /

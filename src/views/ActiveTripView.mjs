@@ -2056,12 +2056,29 @@ function _atWeatherCoversOrigin(data, origin) {
   var checked = 0;
   for (var i = 0; i < names.length; i++) {
     var want = String(names[i] == null ? '' : names[i]).trim().toLowerCase();
-    if (!want) continue;
+    if (!want || !_atNameIdentifiesPlace(want)) continue;
     checked++;
     if (got.indexOf(want) !== -1 || want.indexOf(got) !== -1) return true;
   }
-  // Nothing to compare against: a coordinate-keyed lookup is its own identity.
+  // Nothing comparable to compare against: a coordinate-keyed lookup and the
+  // home sentinels are their own identity, and this gate only REJECTS a
+  // demonstrable mismatch. Counting them as comparable was the bug: a trip
+  // whose start point is stored as coordinates or as the literal "My Location"
+  // could never match the provider's city name, so its own live payload was
+  // thrown away and the hero fell back to the intensity placeholder — the
+  // reported `--° / --°` beside a made-up `Now 15°C` while a real forecast for
+  // that very position sat in hand.
   return checked === 0;
+}
+
+/** Does this origin label name a PLACE, as opposed to a position or a role?
+ *  Only a place can disagree with the provider's city name — a coordinate pair
+ *  and the home sentinels carry no place to compare. */
+function _atNameIdentifiesPlace(s) {
+  if (!s) return false;
+  if (/^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(s)) return false; // '38.98, -3.93'
+  if (s === 'my location' || s === 'current location' || s === 'mock city') return false;
+  return true;
 }
 
 // The bridge object: a synchronous getWeatherData() (the legacy consumers'
@@ -9414,10 +9431,16 @@ function atHydrateHeaderFromDraft(canvas) {
   var dayNum = draft && draft.todayDay != null ? draft.todayDay : 1;
   var dayLabel = 'Day ' + dayNum;
   if (draft && typeof draft.durationDays === 'number') {
-    if (draft.durationDays >= 1) {
-      dayLabel += '/' + Math.max(1, Math.round(draft.durationDays));
+    var totalDays = Math.max(1, Math.round(draft.durationDays));
+    if (draft.durationDays >= 1 && totalDays >= 2) {
+      dayLabel += '/' + totalDays;
     } else {
-      dayLabel = ''; // sub-day trip — no Day badge
+      // No day to be on: a sub-day loop has none, and a ONE-DAY trip's
+      // "Day 1/1" is a fraction that cannot change (user request: "in this
+      // case we don't need to show this. as it is only 1 day's trip so the
+      // 1/1 is not useful"). Only a trip that spans MORE than one day earns
+      // the chip.
+      dayLabel = '';
     }
   }
   atHydrateHeroStat(canvas, 'day', dayLabel);

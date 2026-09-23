@@ -79,11 +79,14 @@
     + '.wt-mn-tab:hover{background:rgba(255,255,255,0.05)}'
     + '.wt-mn-tab.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
     + '.wt-mn-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.day-dot{width:6px;height:6px;border-radius:50%;flex:none;transition:background 0.15s}'
-    + '.wt-mn-tab.active .day-dot{background:var(--accent,#06b6d4)}'
-    + '@media (prefers-reduced-motion:reduce){.wt-mn-tab,.day-dot{transition:none!important}}'
+    + '@media (prefers-reduced-motion:reduce){.wt-mn-tab{transition:none!important}}'
     // ── Camp checklist modal ────────────────────────────────────────
-    + '.cc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}'
+    // Widget-dialog band (--z-camp-modal, the ladder in
+    // src/styles/styles/_overrides.css): above every sheet/menu and the
+    // full-screen loader (10000), under the shared-modal stack (100040). At
+    // 9999 the dialog could be buried by an open #loader or any shared modal —
+    // and its clicks with it. PitchGuidePanel.css ships the same value.
+    + '.cc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:var(--z-camp-modal,100039);padding:16px}'
     + '.cc-modal{background:rgba(15,23,42,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:16px;width:100%;max-width:420px;max-height:90vh;display:flex;flex-direction:column;backdrop-filter:blur(12px)}'
     + '.cc-modal-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between}'
     + '.cc-modal-title{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
@@ -610,11 +613,18 @@
   function _renderDayScrubber(days, activeIdx, draft) {
     var html = '<div class="wt-mn-tabs" role="tablist" aria-label="' + _esc(_t('widget.pitch.daysAria', 'Trekking Day')) + '">';
     for (var i = 0; i < days.length; i++) {
-      var dd = days[i];
+      var dd = days[i] || {};
       var wd = _dayWeekdayLabel(draft, i);
-      html += '<button type="button" class="wt-mn-tab' + (i === activeIdx ? ' active' : '') + '" data-wt-day="' + (i + 1) + '" role="tab" aria-selected="' + (i === activeIdx ? 'true' : 'false') + '">' +
-        '<span class="day-dot" style="background:' + _scoreColor(dd.score) + ';" aria-hidden="true"></span>' +
-        ' D' + (i + 1) + (wd ? ' &middot; ' + _esc(wd) : '') +
+      // No day dot (user request: "remove the dots"): the tab is a day SELECTOR
+      // — its label is the day — and the score's own colour is already on screen
+      // twice (the ring and the badge), so a 6px dot was a third, unlabelled copy
+      // of it. The day's score still exists, LABELLED: the tab carries it as a
+      // tooltip (and as data-wt-score, the same number that colours the ring),
+      // which is information the dot only implied with a colour.
+      var dayScore = Math.round(Number(dd.score) || 0);
+      var dayTip = _t('widget.pitch.dayScoreTip', 'Pitch score {n}/100', { n: dayScore });
+      html += '<button type="button" class="wt-mn-tab' + (i === activeIdx ? ' active' : '') + '" data-wt-day="' + (i + 1) + '" data-wt-score="' + dayScore + '" title="' + _esc(dayTip) + '" role="tab" aria-selected="' + (i === activeIdx ? 'true' : 'false') + '">' +
+        'D' + (i + 1) + (wd ? ' &middot; ' + _esc(wd) : '') +
       '</button>';
     }
     return html + '</div>';
