@@ -11934,9 +11934,16 @@ function atReviewHazards() {
   } catch (_) { /* score unavailable — the hazards still list */ }
   var baseMsg = _atT('at.score.dialog.baseMsg', 'These conditions may affect your route. Review and acknowledge them before continuing.');
   items = [];
+  // The accept label names the NEXT step: with the pack still unconfirmed
+  // the dialog's own gear row makes "Review Gear" the action after
+  // acknowledge; without it the generic "Continue" stays.
+  var _hasGearRow = false;
   try {
     var _gRow = atGearPackCautionText();
-    if (_gRow) items.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, title: 'Gear pack not confirmed', sub: _gRow.text, emoji: '\uD83C\uDF92' });
+    if (_gRow) {
+      _hasGearRow = true;
+      items.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, title: 'Gear pack not confirmed', sub: _gRow.text, emoji: '\uD83C\uDF92' });
+    }
   } catch (_) {}
   // Each hazard rides as { title, sub, severity, time } — NOT a pre-merged
   // "title · sub" name with the sub appended a SECOND time (user report: the
@@ -12005,7 +12012,9 @@ function atReviewHazards() {
     message: baseMsg,
     messageHtml: baseMsg + scoreHtml,
     items: items,
-    confirmLabel: _atT('at.score.dialog.confirm', 'Acknowledge & Continue'),
+    confirmLabel: _hasGearRow
+      ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
+      : _atT('at.score.dialog.confirm', 'Acknowledge & Continue'),
     type: 'danger',
     onConfirm: finishReview
   });
