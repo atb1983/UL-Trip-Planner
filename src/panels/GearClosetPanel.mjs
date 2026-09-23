@@ -674,8 +674,19 @@
   // Human label for an activity token (emoji + label from the canonical
   // vocabulary, falling back to the raw token for custom activities).
   function _actLabelFor(token) {
-    if (ACT_LABELS && ACT_LABELS[token]) return ACT_LABELS[token];
-    return token;
+    return ACT_LABELS && ACT_LABELS[token] ? ACT_LABELS[token] : token;
+  }
+  // Canonical per-activity tint for the filter chip's border / bottom bar —
+  // GearKit.actMeta().color (same hues as .gop-ab-* badges). Unknown tokens
+  // answer '' so the chip keeps its neutral border.
+  function _actColorFor(token) {
+    if (token === 'all' || token === 'any') return '#10b981';
+    var kit = (typeof window !== 'undefined') ? window.GearKit : null;
+    if (kit && typeof kit.actMeta === 'function') {
+      return kit.actMeta(token).color || '';
+    }
+    var fb = { hiking: '#10b981', walk: '#60a5fa', running: '#f43f5e', cycling: '#22d3ee' };
+    return fb[token] || '';
   }
 
   // ═══ Trip Dialed Recommendations ════════════════════════════════════════
@@ -1681,11 +1692,16 @@
           return (actBuckets[b] || 0) - (actBuckets[a] || 0);
         });
         if (actKeys.length) {
+          // Each activity chip carries its OWN hue (--act-c from GearKit's
+          // ACT_BASE_COLORS) so the border + bottom bar are activity-colored,
+          // not one shared accent. "All Activities" stays green.
           actChipsHtml = '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
-            + '<button type="button" class="gc-chip active" data-activity="all">' + _t('panel.gearCloset.allActivities', 'All Activities') + ' <span class="gc-chip-cnt">' + totalItems + '</span></button>';
+            + '<button type="button" class="gc-chip active" data-activity="all" style="--act-c:#10b981">' + _t('panel.gearCloset.allActivities', 'All Activities') + ' <span class="gc-chip-cnt">' + totalItems + '</span></button>';
           for (var _ak = 0; _ak < actKeys.length; _ak++) {
             var _akTok = actKeys[_ak];
-            actChipsHtml += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '">' + _esc(_actLabelFor(_akTok)) + ' <span class="gc-chip-cnt">' + actBuckets[_akTok] + '</span></button>';
+            var _akCol = _actColorFor(_akTok);
+            var _akStyle = _akCol ? ' style="--act-c:' + _esc(_akCol) + '"' : '';
+            actChipsHtml += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '"' + _akStyle + '>' + _esc(_actLabelFor(_akTok)) + ' <span class="gc-chip-cnt">' + actBuckets[_akTok] + '</span></button>';
           }
           actChipsHtml += '</div>';
         }

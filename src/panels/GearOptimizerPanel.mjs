@@ -340,6 +340,7 @@
 
   var ACT_BASE_ICONS = GK ? GK.ACT_BASE_ICONS : {};
   var ACT_BASE_CLS = GK ? GK.ACT_BASE_CLS : {};
+  var ACT_BASE_COLORS = GK ? GK.ACT_BASE_COLORS : {};
   var ACT_ID_LABELS = GK ? GK.ACT_ID_LABELS : {};
   var TEMP_TOKEN_BY_KEY = GK ? GK.TEMP_TOKEN_BY_KEY : {};
   var ACT_TOKEN_BY_KEY = GK ? GK.ACT_TOKEN_BY_KEY : {};
@@ -422,7 +423,7 @@
     // Plugin disabled OR activity-independent category (Companion / Sleep)
     // → single 'any' pseudo-activity; items match on temp only.
     if (!_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat)) {
-      return [{ key: 'any', label: 'Any Activity', icon: '✨', cls: 'any' }];
+      return [{ key: 'any', label: 'Any Activity', icon: '✨', cls: 'any', color: '#10b981' }];
     }
     var seen = {};
     var out = [];
@@ -434,7 +435,8 @@
         key: nk,
         label: label || _actDisplay(nk),
         icon: ACT_BASE_ICONS[nk] || '📍',
-        cls: ACT_BASE_CLS[nk] || 'oth'
+        cls: ACT_BASE_CLS[nk] || 'oth',
+        color: ACT_BASE_COLORS[nk] || ''
       });
     }
     push('hiking', 'Hiking');
@@ -2319,10 +2321,14 @@
     var cov = _coverageParts();
 
     var actsChips = '<span class="gop-lbl">' + _t('panel.gearOptimizer.activity', 'Activity') + '</span>';
-    actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all">🌐 ' + _t('panel.gearOptimizer.all', 'All') + '</button>';
+    // Each activity chip carries its OWN hue (--act-c from GearKit's
+    // ACT_BASE_COLORS) so the border + bottom bar are activity-colored, not
+    // one shared accent. "All" stays green (the established active-all look).
+    actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all" style="--act-c:#10b981">🌐 ' + _t('panel.gearOptimizer.all', 'All') + '</button>';
     for (var a = 0; a < _ACTS.length; a++) {
       var ar = _ACTS[a];
-      actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '">' + ar.icon + ' ' + _esc(ar.label) + '</button>';
+      var arStyle = ar.color ? ' style="--act-c:' + _escAttr(ar.color) + '"' : '';
+      actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + '</button>';
     }
 
     var overflowHtml = '<div class="gop-overflow-wrap" id="gop-overflow-wrap">' +
