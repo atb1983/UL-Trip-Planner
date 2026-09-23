@@ -754,11 +754,15 @@
   function _renderDayScrubber(days, activeIdx, draft) {
     var html = '<div class="wt-mn-tabs" role="tablist" aria-label="' + _esc(_t('widget.pitch.daysAria', 'Trekking Day')) + '">';
     for (var i = 0; i < days.length; i++) {
-      var dd = days[i];
+      var dd = days[i] || {};
       var wd = _dayWeekdayLabel(draft, i);
-      html += '<button type="button" class="wt-mn-tab' + (i === activeIdx ? ' active' : '') + '" data-wt-day="' + (i + 1) + '" role="tab" aria-selected="' + (i === activeIdx ? 'true' : 'false') + '">' +
-        '<span class="day-dot" style="background:' + _scoreColor(dd.score) + ';" aria-hidden="true"></span>' +
-        ' D' + (i + 1) + (wd ? ' &middot; ' + _esc(wd) : '') +
+      // No day dot (user request: "remove the dots") — parity with the compact
+      // card's scrubber. The tab labels the DAY, and the day's score travels
+      // LABELLED instead: a tooltip + data-wt-score on the tab.
+      var dayScore = Math.round(Number(dd.score) || 0);
+      var dayTip = _t('widget.pitch.dayScoreTip', 'Pitch score {n}/100', { n: dayScore });
+      html += '<button type="button" class="wt-mn-tab' + (i === activeIdx ? ' active' : '') + '" data-wt-day="' + (i + 1) + '" data-wt-score="' + dayScore + '" title="' + _esc(dayTip) + '" role="tab" aria-selected="' + (i === activeIdx ? 'true' : 'false') + '">' +
+        'D' + (i + 1) + (wd ? ' &middot; ' + _esc(wd) : '') +
       '</button>';
     }
     return html + '</div>';
@@ -1161,9 +1165,15 @@
   // AT sidebar Pitch Guide tab opens). Native button, 44px target
   // (AGENTS.md §5.2), wired in both the live and no-data states.
   function _renderFullGuideCta() {
+    // Chrome icons are inline SVG, never a glyph: 🏕 (U+1F3D5) is text-default,
+    // so standing ALONE in an icon slot it asks the platform for a text glyph
+    // no ordinary text font carries (npm run audit:emoji-presentation). The
+    // design system's own tent outline carries the same meaning, and the
+    // full-guide CTA beside it keeps ⛺ (a fully-emoji pictograph) so the two
+    // buttons stay visually distinct.
     return '<div class="pg-open-full-cta-row">' +
       '<button type="button" class="pg-open-full-cta" data-pg-camp-checklist aria-label="' + _esc(_t('widget.pitch.campChecklist', 'Camp Setup Checklist')) + '">' +
-        '<span aria-hidden="true">🏕️</span> ' + _esc(_t('widget.pitch.campChecklist', 'Camp Checklist')) +
+        '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _esc(_t('widget.pitch.campChecklist', 'Camp Checklist')) +
       '</button>' +
       '<button type="button" class="pg-open-full-cta" data-pg-open-full>' +
         '<span aria-hidden="true">⛺</span> ' + _esc(_t('widget.pitch.openFullCta', 'Open full pitch guide')) +

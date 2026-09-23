@@ -321,9 +321,9 @@
   // Backpack-aware weight classification for the donut badge (user request):
   // when the closet owns a backpack with a comfort load, the base-weight
   // verdict is relative to THAT pack (docs/backpack-gear-feature.md §5) —
-  // ultralight = at most half the comfort weight, overweight = anything
-  // above it — instead of the generic 4.5/9.0 kg thresholds. Returns ''
-  // when no pack applies so the caller falls back to the generic verdict.
+  // ultralight = at most half the comfort weight — instead of the generic
+  // 4.5/9.0 kg thresholds. There is NO pack-specific "Over" badge: above
+  // comfort returns '' so the caller falls back to the generic verdict.
   function _packVerdictBadge(packWeightG, bp) {
     if (!bp) return '';
     var comfortG = Number(bp.comfortWeightG);
@@ -337,7 +337,7 @@
     if (packWeightG <= comfortG) {
       return '<span class="gc-badge gc-badge--light">✅ ' + _t('panel.gearCloset.fits', 'Fits') + ' ' + name + ' (≤' + comKg + 'kg)</span>';
     }
-    return '<span class="gc-badge gc-badge--heavy">⚠️ ' + _t('panel.gearCloset.over', 'Over') + ' ' + name + ' (&gt;' + comKg + 'kg)</span>';
+    return '';
   }
 
   // Detail-hero icon resolution: prefer the item's subcategory icon from the
@@ -1061,10 +1061,8 @@
         bpItem = it;
       }
     }
-    var verdict = '';
-    if (bpItem) {
-      verdict = _packVerdictBadge(baseWeight, bpItem);
-    } else {
+    var verdict = bpItem ? _packVerdictBadge(baseWeight, bpItem) : '';
+    if (!verdict) {
       verdict = baseWeight < 4500
         ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
         : (baseWeight < 9000
@@ -1466,8 +1464,8 @@
 
     if (totalItems > 0) {
       // Ultralight badge — relative to the closet's backpack comfort load
-      // when one exists (UL = half comfort, over = above comfort), else the
-      // generic 4.5/9.0 kg thresholds.
+      // when one exists (UL = half comfort, fits ≤ comfort); above comfort
+      // falls through to the generic 4.5/9.0 kg thresholds (no "Over" badge).
       var ulBadge = _packVerdictBadge(packWeight, bpItem)
         || (packWeight < 4500
           ? '<span class="gc-badge gc-badge--super">' + _t('panel.gearCloset.badgeUltralight', '🟢 Super Ultralight (&lt;4.5kg)') + '</span>'

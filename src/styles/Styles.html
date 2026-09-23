@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-09-21T16:28:35.215Z
+  Generated: 2026-09-23T06:30:54.037Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -2642,7 +2642,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   line-height: 1.4;
 }
 
-
 /* Achievements & Stats sheet (PR-P.1) */
 .ach-progress-row {
   display: flex;
@@ -4730,7 +4729,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 [data-widget-state-hidden] {
     display: none !important;
 }
-
 
 /* Temperature value inside mini-preview — large and prominent */
 .widget-mini-preview .cond-mp-temp {
@@ -7316,6 +7314,17 @@ input.location-input {
        #global-menu-overlay 10002) are LEGACY and are scheduled for
        followup migration in a separate PR. */
       --z-floating-tooltip: 100080; /* Phase 53c: bumped from 99999 so body-appended floating tooltips + the preset-info popover (Onboarding_Welcome.html) survive the shared-modal stack (100040+) + clothing layers (100060-100070) */
+      /* Widget-owned dialog band: the layer JUST under the shared-modal stack,
+         above every sheet/menu/legacy overlay (9999-10002) and the full-screen
+         loader (10000). The Pitch card's Camp Setup Checklist is mounted on
+         <body> and shipped at 9999, i.e. BELOW the loader and the whole
+         shared-modal stack — so `#loader` (10000) or any open shared modal
+         (100040+) painted over it and swallowed its clicks (measured: a real
+         click on the Camp Checklist button in the served app was intercepted
+         by #smc-server-error), which reads to the user as "shows nothing".
+         It stays under --z-shared-modal-base on purpose: a system dialog the
+         user opened afterwards is still allowed to win. */
+      --z-camp-modal: 100039;
       --z-shared-modal-base: 100040;
       --z-clothing-layout: 100060;
       --z-clothing-tooltip: 100070;

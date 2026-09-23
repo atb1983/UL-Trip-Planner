@@ -364,6 +364,35 @@ async function runTests() {
     t.assert(slot2._innerHTML.indexOf('gw-confirm-lbl">Confirm gear packed<') !== -1
       && slot2._innerHTML.indexOf('(0/0)') === -1,
       'the confirm CTA states the action without a vacant pair');
+    // ...and the three actions have no subject at all (user request:
+    // "class=\"gw-pp-actions\" disable this if no items are in our gear
+    // checklist yet): Summary / Pack All / Unpack All are disabled as a unit,
+    // each with the real disabled attribute, and the group states WHY.
+    const actionsHtml = /<div class="gw-pp-actions[^>]*>([\s\S]*?)<\/div>/.exec(slot2._innerHTML);
+    const groupTag = /<div class="gw-pp-actions[^"]*"[^>]*>/.exec(slot2._innerHTML);
+    t.assert(!!groupTag && groupTag[0].indexOf('is-disabled') !== -1,
+      'an empty checklist marks the action group disabled (got ' + (groupTag && groupTag[0]) + ')');
+    t.assert(!!groupTag && groupTag[0].indexOf('Add gear in Edit Pack to pack a list first') !== -1,
+      'and the group states why it is disabled');
+    t.assert(!!actionsHtml && (actionsHtml[1].match(/ disabled /g) || []).length === 3,
+      'all three buttons carry the real disabled attribute ('
+        + (actionsHtml ? (actionsHtml[1].match(/ disabled /g) || []).length : 'no-group') + '/3)');
+    t.assert(!!actionsHtml && (actionsHtml[1].match(/aria-disabled="true"/g) || []).length === 3,
+      'and announce it to assistive tech');
+
+    // The SAME card with a checklist entry keeps them enabled — `emptyPack`
+    // (nothing PACKED yet) is exactly the state Pack All exists for.
+    const sbUnpacked = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1200, weightType: 'carry' }]),
+        'td_gear_checklist': JSON.stringify({ Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbUnpacked.sandbox);
+    const slot3 = buildMockSlot();
+    sbUnpacked.sandbox.window.mountGearWeightWidget(slot3);
+    t.assert(slot3._innerHTML.indexOf('is-disabled') === -1 && slot3._innerHTML.indexOf(' disabled ') === -1,
+      'one checklist entry (nothing packed yet) leaves the actions clickable');
 
     // The CHECKLIST decides the denominator (user report: a 3-item closet made
     // a 1-item checklist read "1/67"): one added item reads 1 of 1, and the

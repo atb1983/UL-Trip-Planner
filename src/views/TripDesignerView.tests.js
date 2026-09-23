@@ -939,6 +939,25 @@ async function runTests() {
       'overflow-anchor applies to both the forms column and the sections');
   });
 
+  await tester.group('TripDesignerView.html: wind tile separates the value from its direction arrow', (t) => {
+    // User report: "add a separation between the km/h and the wind arrow". The
+    // arrow is an ::after box ROTATED to the wind bearing, so the gap has to
+    // live OUTSIDE the transform — a margin on that box. A space inside
+    // `content` cannot hold it: it is trimmed at the start of an inline-block
+    // (and a trailing one would rotate with the glyph), which is what shipped
+    // and read as no gap at all.
+    const rule = /\.td-env-wind-grad\[data-wind-deg\]::after\s*\{([\s\S]*?)\}/.exec(htmlSrc);
+    t.assert(!!rule, 'the wind-arrow rule exists');
+    const body = rule ? rule[1] : '';
+    t.assert(/content:\s*'\\2191'/.test(body),
+      'the arrow glyph carries no leading space in its own box (got "'
+        + (/content:\s*'([^']*)'/.exec(body) || [])[1] + '")');
+    t.assert(/margin-left:\s*6px/.test(body),
+      'the separation is the pseudo-element margin (6px), outside the rotation');
+    t.assert(/transform:\s*rotate\(var\(--wind-deg, 0deg\)\)/.test(body),
+      'the arrow still rotates to the wind bearing');
+  });
+
   await tester.group('TripDesignerView.html: per-section tints follow the light spectrum (purple → blue → cyan → green → darker green)', (t) => {
     // Visible-light spectrum order for the Where/What/Who/When/Details steps:
     // Purple (~400nm) → Blue (~470nm) → Cyan (~490nm) → Green (~530nm) →
@@ -5899,17 +5918,121 @@ async function runTests() {
     //     is immutable; only pre-deploy keeps the affordance.
     sb.sandbox.window.atDeriveTripState = function () { return 'complete'; };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const depDone = sb.canvas.querySelector('#td-env-pill-depart');
-    const arrDone = sb.canvas.querySelector('#td-env-pill-arrive');
-    t.assert(depDone && depDone.disabled && depDone.classList.contains('td-env-pill-locked'),
-      'completed: depart pill still locked without trail-launch / deploy flag');
-    t.assert(arrDone && arrDone.disabled && arrDone.classList.contains('td-env-pill-locked'),
-      'completed: arrive pill still locked without trail-launch / deploy flag');
+    // A finished trip has no plan left to advise, so the whole row stands
+    // down (the phase gate's third state: "hidden or fully locked" — hidden is
+    // the honest one, because a locked "Recommended start 07:10" after the
+    // trip is over states advice nobody can act on).
+    const actionsDone = sb.canvas.querySelector('#td-env-actions');
+    t.assert(actionsDone && actionsDone.hidden === true,
+      'completed: the Plan band actions row stands down entirely');
     sb.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const depPreD = sb.canvas.querySelector('#td-env-pill-depart');
     t.assert(depPreD && !depPreD.disabled && depPreD.getAttribute('aria-disabled') !== 'true',
       'pre-deploy: pills are unlocked again');
+    const actionsBack = sb.canvas.querySelector('#td-env-actions');
+    t.assert(actionsBack && actionsBack.hidden === false,
+      'and the row is back (a new plan re-shows it)');
+  });
+
+  // Group 15b2h — the LIVE phase states what is still AHEAD
+  // Once the trip is launched the plan's start has already happened, so the
+  // row stops advising
+  // it: a night still to sleep gets tonight's camp + tomorrow's wake-up, and
+  // the last day (or a day trip) gets the return alone. Labels, values and the
+  // lock all come from ONE phase gate.
+  await tester.group('Conditions Preview: a launched trip states camp + wake-up, not a start that already happened', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // The sandbox synthesizes ONE node per selector string, so the two pills'
+    // `.td-env-pill-label` nodes are the same object and the LABEL TEXT cannot
+    // be told apart here. The pill's own aria-label is per element (the render
+    // writes it from the phase label) — that is what these assertions read,
+    // and the source pins below prove the label keys themselves.
+    const pillOf = (id) => sb.canvas.querySelector('#' + id);
+    const ariaOf = (id) => {
+      const el = pillOf(id);
+      return el && el.getAttribute ? String(el.getAttribute('aria-label')) : '';
+    };
+    const valOf = (bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? String(el.textContent) : null;
+    };
+
+    // A 3-day trip that started yesterday: it is on its SECOND day, so a night
+    // is still to sleep.
+    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() - 86400000 + 8 * 3600000));
+    st.durationDays = 3;
+    st.durationSource = '';
+    sb.sandbox.window.localStorage.setItem('td_trail_launched', '1');
+    sb.sandbox.window.localStorage.setItem('mission_deployed_at', String(Date.now() - 86400000));
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(/^Recommended wake-up/.test(ariaOf('td-env-pill-depart')),
+      'a live trip\u2019s night still to sleep: the depart pill advises the WAKE-UP (got '
+        + JSON.stringify(ariaOf('td-env-pill-depart')) + ')');
+    t.assert(!/apply/i.test(ariaOf('td-env-pill-depart')),
+      'and its accessible name never offers an apply the pill cannot perform');
+    const wakeVal = valOf('env-best-depart');
+    t.assert(/\d{1,2}:\d{2}/.test(String(wakeVal)) && /tomorrow/i.test(String(wakeVal)),
+      'the wake-up is a clock time on the NEXT day (got ' + JSON.stringify(wakeVal) + ')');
+    t.assert(/^\d{1,2}:\d{2}$/.test(String(valOf('env-best-arrive'))),
+      'camp is today\u2019s sunset, a bare clock time (got ' + JSON.stringify(valOf('env-best-arrive')) + ')');
+    const depLive2 = sb.canvas.querySelector('#td-env-pill-depart');
+    t.assert(depLive2 && depLive2.disabled,
+      'both pills stay read-only in the live phase');
+
+    // The LAST day of that trip: there is no wake-up left to recommend, so the
+    // depart pill stands down and only the return is stated.
+    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() - 2 * 86400000 + 8 * 3600000));
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depLast = sb.canvas.querySelector('#td-env-pill-depart');
+    t.assert(depLast && depLast.hidden === true,
+      'last day: the depart pill stands down (no wake-up for a day already walked)');
+
+    // A launched DAY trip: same rule — return only.
+    st.durationDays = 1;
+    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() - 3600000));
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(sb.canvas.querySelector('#td-env-pill-depart').hidden === true,
+      'a launched day trip states the return alone');
+
+    // Back to planning: every live artifact is reverted (label, hidden, lock).
+    sb.sandbox.window.localStorage.removeItem('td_trail_launched');
+    sb.sandbox.window.localStorage.removeItem('mission_deployed_at');
+    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 30 * 86400000));
+    st.durationDays = 3;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const depPlan = sb.canvas.querySelector('#td-env-pill-depart');
+    t.assert(depPlan.hidden === false && !depPlan.disabled
+      && /^Apply recommended start time/.test(ariaOf('td-env-pill-depart')),
+      'back to planning: the visible pill and its apply affordance return (got '
+        + JSON.stringify(ariaOf('td-env-pill-depart')) + ')');
+    t.assert(/^Apply recommended return time/.test(ariaOf('td-env-pill-arrive')),
+      'and the arrive pill is the planned return again');
+
+    // The label KEYS themselves (the sandbox cannot separate the two label
+    // nodes): the phase label is written with its key, so a locale pass
+    // re-resolves the phase's own copy instead of handing the planned one back.
+    const renderersSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'renderers.mjs'), 'utf8');
+    t.assert(/setPillLabel\(departEl, departLabelKey, departLabelFallback\)/.test(renderersSrc)
+      && /setPillLabel\(arriveEl, arriveLabelKey, arriveLabelFallback\)/.test(renderersSrc),
+      'both pills write their phase label through setPillLabel');
+    t.assert(/lbl\.setAttribute\('data-i18n', key\)/.test(renderersSrc),
+      'and setPillLabel rewrites the keyed attribute with the text');
+    t.assert(/'designer\.env\.recWakeLabel'/.test(renderersSrc)
+      && /'designer\.env\.recCampLabel'/.test(renderersSrc),
+      'the live phase reads the wake-up + camp keys');
+    t.assert(/'designer\.env\.recWakeLabel': \{ en: 'Recommended wake-up', es: '[^']+' \}/.test(htmlSrc)
+      && /'designer\.env\.recCampLabel': \{ en: 'Recommended camp', es: '[^']+' \}/.test(htmlSrc),
+      'both keys ship in en + es');
+    // The unsound half of the proposal is NOT here: a launched day trip has no
+    // wake-up to recommend, and "Continue route" was never a time.
+    t.assert(!/Continue route/.test(renderersSrc) && !/Continue route/.test(htmlSrc),
+      'no "Continue route" pill (a label with no time to state)');
   });
 
   // Group 15b2g — Conditions card trip-range line (user request: the
@@ -9516,6 +9639,21 @@ async function runTests() {
     t.assert(strip && strip._children[0]
       && String(strip._children[0].getAttribute('aria-label')).length > 0,
       'the ALL chip carries an accessible name (the label alone names nothing)');
+    // ONE line per day chip: the day index + the weekday (user request: "for
+    // the days just show D1 WED or D2 THU etc in 1 line"). The month-name +
+    // date spans are gone — a three-span chip needed more height than this
+    // selector earns, and the exact date still rides the accessible name.
+    const dayChip = strip && strip._children[1];
+    t.assert(!!dayChip && dayChip._children.length === 2
+      && dayChip._children[0].className === 'td-env-day-idx'
+      && dayChip._children[0].textContent === 'D1'
+      && dayChip._children[1].className === 'td-env-day-name'
+      && String(dayChip._children[1].textContent).length > 0,
+      'a day chip is "D<n> + weekday" on ONE line (got '
+        + JSON.stringify(dayChip && dayChip._children ? dayChip._children.map(function (c) { return c.textContent; }) : null) + ')');
+    t.assert(!/\.td-env-day-month\s*\{|td-env-day-month/.test(htmlSrc)
+      && !/td-env-day-num/.test(htmlSrc),
+      'the month/date spans and their rules are gone from the card too');
     t.assert(strip && strip._children[0] && strip._children[0]._children[0]
       && strip._children[0]._children[0].getAttribute('data-i18n') === 'designer.env.day.all'
       && strip._children[0]._children[0].textContent === 'All',
@@ -9728,18 +9866,32 @@ async function runTests() {
     // ── Structural contract (the mock DOM has no CSS engine) ────────────────
     const sideIdx = mjsSrc.indexOf('class="td-env-wx-side"');
     const hiloIdx = mjsSrc.indexOf('class="td-env-wx-hilo"');
-    const condIdx = mjsSrc.indexOf('class="td-env-wx-cond-txt"');
-    t.assert(sideIdx !== -1 && hiloIdx > sideIdx && condIdx > hiloIdx,
-      'the pair sits INSIDE the banner right side and BEFORE the caption — that is what puts it to the left of it');
+    t.assert(sideIdx !== -1 && hiloIdx > sideIdx,
+      'the pair sits INSIDE the banner right side (the row the metrics share)');
+    // The caption is the BAND CAP's scope attribution now (All days / Day 2 ·
+    // Sat 19), not a banner child — so the pair is not "left of the caption"
+    // inside the banner any more; the banner holds the reading and the band
+    // caption scopes it.
+    t.assert(mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') !== -1
+      && mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') < sideIdx,
+      'the caption moved OUT of the banner into the band cap (the scope attribution)');
     t.assert(/\.td-env-wx-side\s*\{[^}]*flex-direction:\s*row/.test(htmlSrc),
       'the banner right side is a ROW, so the pair and the caption share one line');
     t.assert(/\.td-env-wx-hilo\s*\{[^}]*opacity:\s*0/.test(htmlSrc),
       'the pair is hidden by OPACITY — its width stays reserved, so revealing it shifts nothing');
-    t.assert(/\.td-env-wx-banner:hover\s+\.td-env-wx-hilo[\s\S]{0,140}?opacity:\s*1/.test(htmlSrc),
-      'hovering the BANNER (not just the pair) reveals it');
-    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,90}?\.td-env-wx-hilo\s*\{\s*opacity:\s*1/.test(htmlSrc),
+    // The reveal target is the GRID, not the inner banner (user report: "it is
+    // not showing me the min and max temperatures when I hover over
+    // #td-env-weather-grid" — the grid's own padding/gap answered a hover with
+    // nothing), and the wind/rain metrics ride the same reveal (user request:
+    // "hide the wind and rain sections unless we hover over").
+    t.assert(/\.td-env-weather-grid:hover\s+\.td-env-wx-hilo[\s\S]{0,260}?opacity:\s*1/.test(htmlSrc),
+      'hovering the WEATHER GRID reveals the pair');
+    t.assert(/\.td-env-weather-grid:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?opacity:\s*1/.test(htmlSrc)
+      && /\.td-env-wx-metrics\s*\{[^}]*opacity:\s*0/.test(htmlSrc),
+      'and the wind/rain metrics are hidden at rest, shown on the same hover');
+    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,120}?\.td-env-wx-hilo,\s*\n\s*\.td-env-wx-metrics\s*\{\s*opacity:\s*1/.test(htmlSrc),
       'a device with no pointer states the pair instead of hiding it behind a hover it cannot do');
-    t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,90}?\.td-env-wx-hilo\s*\{\s*transition:\s*none/.test(htmlSrc),
+    t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,120}?\.td-env-wx-hilo,\s*\n\s*\.td-env-wx-metrics\s*\{\s*transition:\s*none/.test(htmlSrc),
       'reduced motion drops the reveal transition');
     t.assert(/designer\.env\.hilo/.test(inspectorSrc),
       'the resolver lives in the card\u2019s own renderer (inspector.mjs)');
@@ -13393,6 +13545,26 @@ async function runTests() {
     t.assert(!/offlineCapability|offline-ready|isDeveloper/.test(offlineSrc),
       'the card never infers availability from a plugin capability or a flag');
 
+    // The ✨ Triggers cache rows reuse the SAME measurement (user request: "in
+    // triggers show if offline /cached for forecast and or maps"), and they
+    // claim nothing they cannot read: the forecast row reads the store entry
+    // through the fetch's own params, and the map row reports the coverage the
+    // Cache API actually measured (an area nobody measured reports nothing
+    // rather than "not cached").
+    //
+    // The merge kept ONE of the two implementations of those rows: the summary
+    // seam the Offline & freshness card publishes, so the pop and the card can
+    // never state two different truths about one trip.
+    const triggerSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'triggers.mjs'), 'utf8');
+    t.assert(/tdOfflineCacheSummary = function/.test(offlineSrc)
+      && /readForecast\(/.test(offlineSrc)
+      && /readMapArea\(/.test(offlineSrc)
+      && /isOfflineSupportAllowed/.test(offlineSrc),
+      'the trigger rows are measured here (forecast store entry + measured tile coverage), gated on offline support');
+    t.assert(/tdOfflineCacheSummary/.test(triggerSrc)
+      && !/AppCache\s*\./.test(triggerSrc),
+      'triggers.mjs reads the card’s own summary seam — it never reads a cache key itself');
+
     // ONE coverage read: map.mjs delegates to the card instead of probing too.
     t.assert(/precomputed === undefined && typeof tdRenderOfflineReadiness === 'function'/.test(tdMapSrc)
       && /tdRenderOfflineReadiness\(canvasEl, /.test(tdMapSrc),
@@ -13419,11 +13591,19 @@ async function runTests() {
       'unmount releases the card window listeners');
 
     // i18n: every designer.offline.* key this feature uses has EN + ES.
-    const offlineKeys = ['title', 'row.forecast', 'row.map', 'row.data', 'state.saved', 'state.outdated',
+    // The card's OWN key inventory. `row.data` / `data.sub` / `data.none` used
+    // to describe a "Local data" row that no longer exists (the card states the
+    // forecast and the map area); keeping them here made this guard red for
+    // everyone, which is how a real missing key would have gone unnoticed.
+    const offlineKeys = ['title', 'row.forecast', 'row.map', 'state.saved', 'state.outdated',
       'state.ready', 'state.partial', 'state.missing', 'state.none', 'state.checking', 'state.unknown',
       'state.off', 'verdict.ready', 'verdict.partial', 'verdict.none', 'lead.ready', 'lead.partial',
       'lead.none', 'forecast.live', 'forecast.saved', 'forecast.outdated', 'forecast.none', 'forecast.count',
-      'age.now', 'age.min', 'age.h', 'map.sub', 'map.none', 'map.off', 'data.sub', 'data.none', 'checked', 'recheck'];
+      'forecast.tip', 'forecast.tipWindow',
+      // (`map.spanTitle` is a two-line dict entry, so the one-line shape this
+      // loop matches cannot see it — the map row's own group pins it.)
+      'age.now', 'age.min', 'age.h', 'map.sub', 'map.subZoom',
+      'map.none', 'map.off', 'checked', 'recheck'];
     for (const k of offlineKeys) {
       const key = 'designer.offline.' + k;
       const re = new RegExp("'" + key.replace(/\./g, '\\.') + "': \\{ en: '[^']+', es: '[^']+' \\}");
@@ -13586,7 +13766,10 @@ async function runTests() {
       'no places: the cache notice stays hidden — nothing to size, nothing to warn about');
     const mapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
     const paintFn = mapSrc.slice(mapSrc.indexOf('function _tdPaintCacheNotice'));
-    t.assert(/var bbox = tdTripCacheBbox\(canvasEl\);\n\s*if \(!bbox\) \{ banner\.hidden = true; return; \}/
+    // `\r?\n`, not `\n`: this is a multi-line source match, and a Windows
+    // checkout holds CRLF — a bare `\n` made the assertion fail on a source it
+    // was describing correctly (the gate's own hash had the same blind spot).
+    t.assert(/var bbox = tdTripCacheBbox\(canvasEl\);\r?\n\s*if \(!bbox\) \{ banner\.hidden = true; return; \}/
       .test(paintFn.slice(0, paintFn.indexOf('var state ='))),
       'the painter bails on a null area BEFORE it can quote the too-large copy');
     const labelFn = mapSrc.slice(mapSrc.indexOf('function _tdCacheEstimateLabel'), mapSrc.indexOf('// Wire the banner'));
@@ -13913,6 +14096,52 @@ async function runTests() {
       'a refused download says why (got ' + JSON.stringify(toasts) + ')');
     t.assert(dl.disabled === false && /Download map|Retry/.test(dl.textContent),
       'and the control is usable again (got ' + JSON.stringify(dl.textContent) + ')' );
+  });
+
+  // User request: "add a tooltip so I know what weather we are storing the
+  // cache for". The forecast row names the PLACE the trip's Conditions card is
+  // reading (the same resolver the fetch used) and the trip window when the
+  // trip states one — a saved entry with no subject is a number a user cannot
+  // check against anything.
+  await tester.group('TripDesignerView: the Offline & freshness forecast row names the weather it holds', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window['AppCache'] = { peek() { return { ts: Date.now(), ttl: 21600, data: { temp: 18 } }; } };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const st = sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.originLat = 40.41; st.originLon = -3.70;
+    st.startDate = '2026-09-20T08:00';
+    st.durationDays = 2;
+    sandbox.tdRenderOfflineReadiness(sb.canvas, st);
+
+    const row = sb.canvas.querySelector('[data-off-row="forecast"]');
+    const sub = sb.canvas.querySelector('[data-bind="td-off-forecast-sub"]');
+    t.assert(!!row && !!sub, 'precondition: the forecast row rendered');
+    const title = row && row.getAttribute ? row.getAttribute('title') : null;
+    t.assert(!!title && title.indexOf('Madrid') !== -1,
+      'the forecast row names WHICH weather the cache holds (got ' + JSON.stringify(title) + ')');
+    // The window comes from the shared trip-end rule, so the tooltip and the
+    // When pill cannot state different ends.
+    t.assert(!!title && /Sep 20/.test(title),
+      'and the trip window the payload covers (got ' + JSON.stringify(title) + ')');
+    // Both keys ship in en + es in the designer's view dict.
+    const tipKey = htmlSrc.slice(htmlSrc.indexOf("'designer.offline.forecast.tip'"));
+    t.assert(/'designer\.offline\.forecast\.tip': \{ en: 'Forecast stored for \{place\}'/.test(tipKey)
+      && /'designer\.offline\.forecast\.tipWindow': \{ en: 'Forecast stored for \{place\} · \{window\}'/.test(tipKey)
+      && /es: 'Pronóstico guardado para \{place\}/.test(tipKey),
+      'the tooltip copy is in the view dict (en + es)');
+    // No start date → no window claim, and a place-less trip states no tooltip
+    // at all rather than claiming one.
+    st.startDate = '';
+    st.durationDays = 0;
+    sandbox.tdRenderOfflineReadiness(sb.canvas, st);
+    const rowNoWin = sb.canvas.querySelector('[data-off-row="forecast"]');
+    const titleNoWin = rowNoWin && rowNoWin.getAttribute ? rowNoWin.getAttribute('title') : null;
+    t.assert(!!titleNoWin && titleNoWin.indexOf('Madrid') !== -1 && titleNoWin.indexOf('·') === -1,
+      'without a trip window the tooltip states the place alone (got ' + JSON.stringify(titleNoWin) + ')');
   });
 
   // A finished download is a MEASUREMENT, and the notice's own control must
@@ -15388,6 +15617,11 @@ async function runTests() {
     st.routeId = 'sr-1789642833922';
     t.assert(labels(build(null, [])).indexOf('\u{1F30D} Route loaded') !== -1,
       'a trip carrying a route id reports the route as loaded');
+    // How the route will be FOLLOWED (user request: "in triggers shows if the
+    // route has a calculated route (steps)") is asserted by the block below,
+    // through the surviving seam: the canvas-local applied handle, flattened by
+    // the shared RouteUiHelpers.routeSteps. The merge dropped this harness's
+    // second implementation of the same row.
     st.routeId = '';
     st.route = null;
     t.assert(labels(build(null, [])).indexOf('\u{1F5FA}\uFE0F No route loaded') !== -1,

@@ -225,6 +225,16 @@
   border-color: rgba(147, 197, 253, 0.22);
 }
 
+/* Placeholder chip for a row the payload does not cover — the row stays so
+   every day card carries the same fields, but nothing reads as a measurement. */
+.pg-night-chip--none {
+  color: var(--text-tertiary, #64748b);
+  background: transparent;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.25);
+  font-style: italic;
+}
+
 /* Overnight low chip — cold/frost tint distinct from the camp-hour chips. */
 .pg-night-chip--low {
   color: #bae6fd;
@@ -305,10 +315,57 @@
   gap: 12px;
 }
 
+/* Title + subtitle stack INSIDE the disclosure button (the icon is the
+   button's own first child now, so this group is the text column only). */
 .pg-sim-title-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+}
+
+/* ── Collapsible simulator head ──
+   The same disclosure the accordions use: a native button head carrying
+   aria-expanded/aria-controls, a `.collapsed` state on the container, and the
+   shared caret rotating while open. No inline styles: the panel's own
+   stylesheet owns both states so a re-render cannot half-apply them. */
+.pg-sim-container .pg-sim-title-btn {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+  /* Native-button reset (AGENTS.md §5.2) */
+  width: auto;
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+}
+
+.pg-sim-container .pg-sim-title-btn:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.pg-sim-container .pg-sim-title-btn:hover .pg-sim-title {
+  color: var(--accent, #06b6d4);
+}
+
+.pg-sim-container:not(.collapsed) .pg-sim-title-btn .pg-caret {
+  transform: rotate(180deg);
+}
+
+.pg-sim-container.collapsed .pg-sim-body {
+  display: none;
 }
 
 .pg-sim-title {
@@ -471,6 +528,24 @@
 .pg-picker select option {
   background: var(--card, #121c32);
   color: var(--text-primary, #f8fafc);
+}
+
+/* Packed badge on the shelter picker: the user's OWN shelter (Gear Closet) is
+   the one this trip carries. Same chip vocabulary as the panel's other badges. */
+.pg-shelter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--success, #10b981);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
 }
 
 .pg-picker select:focus-visible {
@@ -905,10 +980,11 @@
   white-space: nowrap;
 }
 
-/* Auto-Align + Presets hug the right edge of the heading strip (user
-   request) — the auto margin absorbs the free space before them, so the
-   label + slider stay left and the actions stay right. */
-.pg-slider-strip #pgBtnAutoAlign {
+/* The two tools are justified RIGHT (user request): the label + slider keep the
+   left, and the auto margin takes the free space so Auto-Align (and the
+   presets menu after it) land against the strip's right edge whatever the
+   slider's measured width is. */
+.pg-sim-container .pg-slider-strip #pgBtnAutoAlign {
   margin-left: auto;
 }
 
@@ -1533,21 +1609,14 @@
   outline-offset: 1px;
 }
 
-.day-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex: none;
-  transition: background 0.15s ease;
-}
-
-.wt-mn-tab.active .day-dot {
-  background: var(--accent, #06b6d4);
-}
-
+/* The pitch day tabs carry no day dot (user request: "remove the dots") — the
+   label IS the day, and the score's colour already rides the ring and the
+   badge. The dot rules are gone from both the panel and PitchWidget's own
+   block so a future re-add has to be deliberate. The Weather Timeline mini
+   row's dots are the shared `.wt-mn-tab .day-dot` rule in _widgets.css and
+   are unchanged. */
 @media (prefers-reduced-motion: reduce) {
-  .wt-mn-tab,
-  .day-dot {
+  .wt-mn-tab {
     transition: none !important;
   }
 }
@@ -1810,7 +1879,13 @@
 }
 
 /* ── Camp checklist modal ──────────────────────────────────────── */
-.cc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+/* Widget-dialog band (--z-camp-modal, see the z-ladder in
+   src/styles/styles/_overrides.css): above every sheet/menu and the
+   full-screen loader (10000), under the shared-modal stack. The old 9999 sat
+   BELOW the loader and the shared modals, so an open #loader or any shared
+   modal painted over the dialog and swallowed its clicks — the reported
+   "Camp Checklist shows nothing". PitchWidget.mjs ships the same value. */
+.cc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:var(--z-camp-modal,100039);padding:16px}
 .cc-modal{background:rgba(15,23,42,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:16px;width:100%;max-width:420px;max-height:90vh;display:flex;flex-direction:column;backdrop-filter:blur(12px)}
 .cc-modal-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between}
 .cc-modal-title{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}
