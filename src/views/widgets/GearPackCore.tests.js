@@ -529,6 +529,32 @@ async function runTests() {
     t.assert(html4.indexOf('>Quick Trip<') !== -1 && html4.indexOf('&le; 6 h') !== -1,
       'quick draft triggers the Quick Trip pill');
 
+    // The night COUNT is never the stored length's fraction (user report: a
+    // one-night trip reading "0.10000000000000009 nights"). An overnight plan
+    // stores the fractional distance to the next sunrise (2 dp), so
+    // `days - 1` printed the float cruft; the shape says one night, and any
+    // other length counts the midnights it spans. Reads `durationSource` — the
+    // designer's own shape field, which is written alongside the app-wide
+    // `tripType` alias — so a night out shorter than a day still counts.
+    const night1 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { durationDays: 1.1000000000000001, durationSource: 'overnight' }, true);
+    t.assert(night1.indexOf('>Overnight<') !== -1 && night1.indexOf('1 night<') !== -1,
+      'a fractional overnight length (1.1 d = one sunrise away) states 1 night');
+    t.assert(night1.indexOf('0.10000000000000009') === -1 && night1.indexOf(' nights<') === -1,
+      'and never prints the raw fraction');
+    const night2 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { durationDays: 0.48, durationSource: 'overnight' }, true);
+    t.assert(night2.indexOf('>Overnight<') !== -1 && night2.indexOf('1 night<') !== -1,
+      'an evening overnight (0.48 d to sunrise) is still one night — not "Sleep gear"');
+    const night3 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { durationDays: 2.4 }, true);
+    t.assert(night3.indexOf('2 nights<') !== -1,
+      'a 2.4 d trip spans 2 midnights (ceil - 1), never 1.4');
+    const night4 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { durationHours: 20 }, true);
+    t.assert(night4.indexOf('1 night<') !== -1,
+      'a 20 h plan states 1 night (hours are a length like any other)');
+
     // Nominal fallback + empty.
     const html5 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, true);
     t.assert(html5.indexOf('Conditions Nominal') !== -1,

@@ -4487,14 +4487,107 @@ async function runTests() {
     t.assert(popMock.hidden === true, '✕ close hides the popover');
     t.assert(!card.classList.contains('gp-pop-open') && !shell.classList.contains('gp-pop-open'),
       '✕ close drops gp-pop-open from the card AND the shell');
-    // Static source: the elevation CSS covers the modal + full-panel shells
+    // Static source: the elevation CSS covers the non-scrolling shells
     // (overflow:visible !important + z-index lift for each).
     t.assert(/\.gp-em-main\.gp-pop-open[^{]*\{[^}]*overflow:\s*visible !important/.test(mjsSrc),
       'elevation CSS unclips the Edit-Pack modal main list');
-    t.assert(/\.gp-em-body\.gp-pop-open[^{]*\{[^}]*overflow:\s*visible !important/.test(mjsSrc),
-      'elevation CSS unclips the Edit-Pack modal body');
     t.assert(/\.at-insp-gear-pack-body\.gp-pop-open[^{]*\{[^}]*overflow:\s*visible !important/.test(mjsSrc),
       'elevation CSS unclips the full-panel body');
+    t.assert(/\.gp-card\.gp-pop-open[^{]*\{[^}]*overflow:\s*visible !important/.test(mjsSrc),
+      'elevation CSS unclips the card itself');
+  });
+
+  await tester.group('item 29c: the popover never takes a SCROLL container\'s scrolling box away', (t) => {
+    // User report: opening a row's detail popover in Edit Pack made "the show
+    // modal view ... jump, the scrollview gets a bit crazy". The lift used to
+    // set `overflow: visible` on .gp-em-body — the modal's ONE scroll container
+    // — and an element with overflow:visible has no scrolling box: its scroll
+    // position is thrown to 0 and every row past the viewport becomes
+    // unreachable while the popover is open (measured on the served app in
+    // .freebuff/gp-em-pop-jump.cjs: scrollTop 160 → 0, and a later
+    // scrollTop = 300 did nothing). The modal body is therefore lifted by
+    // z-index ALONE, and the popover is flipped into the box that still clips
+    // it.
+    t.assert(!/\.gp-em-body\.gp-pop-open[^{]*\{[^}]*overflow:\s*visible !important/.test(mjsSrc),
+      'the modal body (.gp-em-body) is NOT un-clipped — it keeps its scrolling box');
+    t.assert(/\.gp-em-body\.gp-pop-open\s*\{\s*z-index:\s*60;\s*\}/.test(mjsSrc),
+      'it is lifted by z-index alone instead');
+    t.assert(/_gpPopClipBox\(rowEl\)/.test(mjsSrc) && /_gpIsPopShell\(node\)/.test(mjsSrc),
+      'the flip measures against the box that still clips it, skipping the shells we un-clip');
+    t.assert(/pop\.offsetHeight/.test(mjsSrc) && /roomBelow < popH && roomAbove > roomBelow/.test(mjsSrc),
+      'and decides from the popover\'s REAL height, not a fixed guess against the viewport');
+
+    // Runtime: a row near the bottom of a clipping box flips ABOVE itself.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const makeRow = (rect) => {
+      const pop = { hidden: true, style: {}, offsetHeight: 368 };
+      const row = {
+        classList: { add() {}, remove() {}, contains() { return true; } },
+        querySelector(sel) { return sel === '.gp-detail-pop' ? pop : null; },
+        getBoundingClientRect() { return rect; },
+      };
+      return { pop, row };
+    };
+    const slot = buildMockSlot();
+    const card = slot._card;
+    const { pop, row } = makeRow({ top: 555, bottom: 605, left: 10, width: 500 });
+    // Row → un-clipped shell (.gp-em-main) → the modal's scroll container.
+    const shell = { nodeType: 1, classList: { contains(c) { return c === 'gp-em-main'; }, add() {}, remove() {} } };
+    const scroller = {
+      nodeType: 1,
+      classList: { contains() { return false; }, add() {}, remove() {} },
+      __ovY: 'auto',
+      getBoundingClientRect() { return { top: 72, bottom: 829 }; },
+    };
+    row.parentNode = shell;
+    shell.parentNode = scroller;
+    scroller.parentNode = { nodeType: 1, classList: { contains() { return false; }, add() {}, remove() {} },
+      __ovY: 'visible', getBoundingClientRect() { return { top: 0, bottom: 900 }; }, parentNode: null };
+    sb.sandbox.window.getComputedStyle = function (node) {
+      return { overflowY: (node && node.__ovY) ? node.__ovY : 'visible' };
+    };
+    card.parentNode = shell;
+    card.querySelectorAll = (sel) => (sel === '.gp-detail-pop' && !pop.hidden) ? [pop] : [];
+    const origQs = slot.querySelector.bind(slot);
+    slot.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card : origQs(sel);
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const detBtn = { closest(sel) { return sel === '[data-gp-item]' ? row : null; } };
+    card.fire('click', { target: { closest(sel) { return sel === '[data-gp-detail]' ? detBtn : null; } } });
+    t.assert(pop.hidden === false, 'the popover opens');
+    t.assert(pop.style.bottom === 'calc(100% + 4px)' && pop.style.top === 'auto',
+      '368px of popover with 218px of body left below the row → it opens ABOVE the row (got top '
+        + pop.style.top + ' / bottom ' + pop.style.bottom + ')');
+    t.assert(pop.style.visibility === '', 'and the measurement pass left it visible');
+
+    // A row with plenty of room below keeps the default downward anchor.
+    const sb2 = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    const card2 = slot2._card;
+    const second = makeRow({ top: 200, bottom: 250, left: 10, width: 500 });
+    const shell2 = { nodeType: 1, classList: { contains(c) { return c === 'gp-em-main'; }, add() {}, remove() {} } };
+    const scroller2 = {
+      nodeType: 1,
+      classList: { contains() { return false; }, add() {}, remove() {} },
+      __ovY: 'auto',
+      getBoundingClientRect() { return { top: 72, bottom: 829 }; },
+    };
+    second.row.parentNode = shell2;
+    shell2.parentNode = scroller2;
+    scroller2.parentNode = null;
+    sb2.sandbox.window.getComputedStyle = function (node) {
+      return { overflowY: (node && node.__ovY) ? node.__ovY : 'visible' };
+    };
+    card2.parentNode = shell2;
+    card2.querySelectorAll = (sel) => (sel === '.gp-detail-pop' && !second.pop.hidden) ? [second.pop] : [];
+    const origQs2 = slot2.querySelector.bind(slot2);
+    slot2.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card2 : origQs2(sel);
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    const detBtn2 = { closest(sel) { return sel === '[data-gp-item]' ? second.row : null; } };
+    card2.fire('click', { target: { closest(sel) { return sel === '[data-gp-detail]' ? detBtn2 : null; } } });
+    t.assert(second.pop.style.top === 'calc(100% + 4px)' && second.pop.style.bottom === 'auto',
+      'a row with room below keeps the downward anchor');
   });
 
   await tester.group('item detail is FULLY opaque (user request)', (t) => {
@@ -5275,6 +5368,108 @@ async function runTests() {
     qaInput._handlers.input();
     t.assert(qaResults.innerHTML.indexOf('Nalgene Bottle') !== -1,
       'sub label Bottle surfaces the hydration bottle');
+  });
+
+  await tester.group('quick-add: "Pack X as new" leads the RESULT list (not only the no-match state)', (t) => {
+    // User request: "we need to show also <button class=gp-qa-add-new
+    // data-gp-qa-add-ghost="dad">Pack "dad" as new (not in closet)</button>
+    // when at the gp-qa-results. place it at the top". It used to exist only
+    // in the no-match branch, so a term that matched something unrelated left
+    // no way to pack what the user typed.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra","durationDays":2}',
+        'td_gear_closet': JSON.stringify([
+          { name: 'Naturehike Cloud Up', category: 'Shelter', weight: 1500, subcategory: 'Shelter>Tent' },
+          { name: 'Merino Beanie', category: 'Clothing', weight: 60, subcategory: 'Clothing>Accessories' },
+          { name: 'Nalgene Bottle', category: 'Cook & Hydration', weight: 180, subcategory: 'Cook & Hydration>Bottle' },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const qaInput = { value: '', _handlers: {}, addEventListener(type, fn) { this._handlers[type] = fn; }, focus() {}, scrollIntoView() {} };
+    const qaResults = { hidden: true, innerHTML: '', style: {} };
+    slot._els['.gp-qa-input'] = qaInput;
+    slot._els['.gp-qa-results'] = qaResults;
+    slot._els['.gp-qa-clear'] = { hidden: true };
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // A term that matches a row but is not an item name → the ghost option is
+    // rendered FIRST, above the matches.
+    qaInput.value = 'Tent';
+    qaInput._handlers.input();
+    const html = qaResults.innerHTML;
+    t.assert(html.indexOf('Naturehike Cloud Up') !== -1, 'precondition: the term matches a row');
+    t.assert(html.indexOf('data-gp-qa-add-ghost="Tent"') !== -1,
+      'the result list offers Pack "Tent" as new');
+    t.assert(html.indexOf('gp-qa-add-new') < html.indexOf('gp-qa-result'),
+      'and the ghost option leads the list (before the matching rows)');
+    t.assert(html.indexOf('Pack "Tent" as new (not in closet)') !== -1,
+      'with the explicit not-in-closet label the user asked for');
+    t.assert(html.indexOf('title="Packs this item as a placeholder — it is not in your gear closet yet"') !== -1,
+      'and the placeholder tooltip that says what packing it means');
+
+    // No match: the same button (one builder) is still offered below the
+    // explanatory message.
+    qaInput.value = 'dad';
+    qaInput._handlers.input();
+    const noMatch = qaResults.innerHTML;
+    t.assert(noMatch.indexOf('No matching items in your gear closet') !== -1
+      && noMatch.indexOf('data-gp-qa-add-ghost="dad"') !== -1,
+      'a no-match term still offers the ghost pack action');
+    t.assert(noMatch.indexOf('Pack "dad" as new (not in closet)') !== -1,
+      'and names the typed term');
+
+    // The label claims "not in your closet" — so an EXACT closet item keeps
+    // its row's own ➕ Add and does NOT get the ghost CTA.
+    qaInput.value = 'Nalgene Bottle';
+    qaInput._handlers.input();
+    const exact = qaResults.innerHTML;
+    t.assert(exact.indexOf('Nalgene Bottle') !== -1, 'precondition: the exact item is listed');
+    t.assert(exact.indexOf('gp-qa-add-new') === -1,
+      'an exact closet item is not offered as a "not in closet" ghost');
+  });
+
+  await tester.group('switching OUT of manual rebuilds the pack from the CLOSET (user report)', (t) => {
+    // User report: "if I'm in manual mode with 1 unpacked element, I click on
+    // recommend mode I see those same elements now packed". Manual narrows
+    // allItems/filtered to the checklist's own rows, and the mode switch was
+    // handed those narrowed lists — so Recommended packed exactly the manual
+    // rows instead of the trip's recommended gear.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra","durationDays":2}',
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('Puffy Jacket') !== -1,
+      'precondition: manual mode lists the checklist row');
+    t.assert(slot._innerHTML.indexOf('Rain Shell') === -1,
+      'precondition: the other closet items are NOT in the manual pack');
+
+    const card = slot._card;
+    card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-strategy]'
+            ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } }
+            : null;
+        },
+      },
+    });
+    const packedState = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(packedState['Puffy Jacket'] === true, 'recommended packs the checklist row');
+    t.assert(packedState['Rain Shell'] === true,
+      'and the REST of the closet the strategy recommends (not just the manual rows)');
+    t.assert(packedState['Quilt'] === true,
+      'including the overnight category of a multi-day trip');
+    t.assert((sb.storage['td_gear_pack_strategy'] || '') === 'recommended',
+      'the chosen mode is persisted');
   });
 
   await tester.group('chip → quick-add ghost inherits the subcategory (lands under the right sub + survives reload)', (t) => {
