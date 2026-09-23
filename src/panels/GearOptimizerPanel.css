@@ -705,13 +705,22 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .gop-chip .gop-x {
   margin-left: auto; flex-shrink: 0;
-  /* 22px hit area — documented exception: full 44px would inflate every
-     matrix row; the chip itself is the primary target, ✕ is the dense
-     secondary. Bigger than the old 14px glyph. */
-  width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 5px; color: var(--text-tertiary, #64748b); font-size: 9px; cursor: pointer;
+  /* Dense secondary control (documented exception to the 44px baseline: the
+     chip itself is the primary target and a full-height button would inflate
+     every matrix row) — but it must still READ as a button (user request: the
+     bare ✕ glyph looked like stray text). 24px hit area, a resting ghost
+     background + hairline, a red hover, a focus ring and a tiny press
+     feedback. */
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255,255,255,0.10); border-radius: 6px;
+  background: rgba(255,255,255,0.045);
+  color: var(--text-tertiary, #a8b3c0); font-size: 12px; line-height: 1; font-weight: 700;
+  cursor: pointer; transition: background 0.12s, color 0.12s, border-color 0.12s, transform 0.06s;
+  box-sizing: border-box;
 }
-.gop-chip .gop-x:hover { background: var(--gop-red-soft); color: var(--gop-red); }
+.gop-chip .gop-x:hover { background: var(--gop-red-soft); border-color: rgba(248,113,113,0.5); color: var(--gop-red); }
+.gop-chip .gop-x:focus-visible { outline: 2px solid var(--gop-red, #f87171); outline-offset: 1px; }
+.gop-chip .gop-x:active { transform: scale(0.93); }
 /* mode badges: suggested gear (rec), essential (MUST), lightest pick (feather), risk */
 .gop-chip.gop-chip-sug { border-style: dashed; border-color: rgba(167,139,250,0.45); background: var(--gop-purple-soft); }
 .gop-chip .gop-c-badge {
@@ -904,21 +913,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 .gop-foot-note { margin: 22px 20px 0; font-size: 11px; color: var(--text-tertiary, #64748b); line-height: 1.7; border-top: 1px solid var(--gop-border); padding: 14px 0 20px; }
 .gop-foot-note code { color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); border-radius: 4px; padding: 1px 5px; font-size: 10px; }
-/* Hairline between the legend and the keyboard-shortcuts row inside the
-   footer note. */
-.gop-foot-divider { height: 1px; background: var(--gop-border); margin: 10px 0 12px; }
-
-/* Keyboard-shortcut footer (replaces the concept-notes paragraph) */
-.gop-shortcuts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.gop-kbd {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-width: 22px; padding: 2px 7px; border-radius: 5px;
-  font-family: var(--font-mono, monospace); font-size: 10px; font-weight: 700;
-  color: var(--text-primary, #e6edf3); background: rgba(255,255,255,0.06);
-  border: 1px solid var(--gop-border); border-bottom-width: 2px;
-  box-shadow: 0 1px 0 rgba(255,255,255,0.08) inset;
-}
-.gop-kbd-sep { width: 1px; height: 14px; background: var(--gop-border); }
+/* The footer note is the legend alone now — the keyboard-shortcut row and
+   the hairline that separated it (gop-foot-divider / gop-shortcuts / gop-kbd)
+   were removed (user request); the note keeps its own top border. */
 
 /* ═══════════════════════════════════════════════════════════════════
    Gear Optimizer v3 Enhancements
