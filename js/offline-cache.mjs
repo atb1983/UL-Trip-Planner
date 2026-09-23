@@ -111,6 +111,30 @@ var SHELL_MODULE_PATHS = [
   '/src/utils/WeatherGrades.mjs'
 ];
 
+/**
+ * The app's image-based AMBIENT ARTWORK — the backdrop that paints behind the
+ * whole shell when the user picks it.
+ *
+ * Every other backdrop mode is pure CSS (the ToD sky is its own always-present
+ * element; summit/compass/aurora/stars/cyber/topo are gradients + data: URIs),
+ * so the robot wallpaper is the one backdrop whose CSS pulls a FILE
+ * (`src/panels/ColorTintPanel.css`: `.td-svg-backdrop-layer[data-svg-mode="robot"]`
+ * → `assets/svg/wallpaper 2.svg`). Static requests are stale-while-revalidate,
+ * which caches an asset only once the browser has fetched it while this worker
+ * was CONTROLLING the page — and the first-ever load is served by a page the
+ * worker never saw. The artwork is therefore precached at install (verified as
+ * an image first, see src/sw.js) so the dashboard's chosen background is there
+ * on the very first offline run, exactly like the shell document and the
+ * root-level modules.
+ *
+ * The list stays EXPLICIT: it is small, image-only, same-origin art, and a new
+ * backdrop must add itself here on purpose rather than pulling the whole
+ * generated artwork set (79 SVGs) into every install.
+ */
+var SHELL_BACKDROP_ASSETS = [
+  '/assets/svg/wallpaper 2.svg'
+];
+
 var STATIC_EXT_RE = /\.(?:css|mjs|js|svg|png|woff2?|ttf|otf|json)$/i;
 
 /**
@@ -289,6 +313,7 @@ var OfflineCache = {
   CACHE_VERSION: CACHE_VERSION,
   TILE_CACHE: TILE_CACHE,
   SHELL_MODULE_PATHS: SHELL_MODULE_PATHS,
+  SHELL_BACKDROP_ASSETS: SHELL_BACKDROP_ASSETS,
   isTileUrl: isTileUrl,
   isApiUrl: isApiUrl,
   isStaticAssetUrl: isStaticAssetUrl,
@@ -309,6 +334,7 @@ export {
   CACHE_VERSION,
   TILE_CACHE,
   SHELL_MODULE_PATHS,
+  SHELL_BACKDROP_ASSETS,
   isTileUrl,
   isApiUrl,
   isStaticAssetUrl,

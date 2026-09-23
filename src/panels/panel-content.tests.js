@@ -105,7 +105,10 @@ function createMockElement(tagName) {
     },
     attributes: {},
     style: { _props: {}, setProperty(k, v) { this._props[k] = v; } },  // supports el.style.display + setProperty (Achievements confetti)
-    setAttribute(k, v) { this.attributes[k] = String(v); },
+    // `id` mirrors the attribute (real DOM): panels set it either way
+    // (`el.id = 'x'`, `el.setAttribute('id', 'x')`), and an id lookup that
+    // only understood one of the two silently missed the other.
+    setAttribute(k, v) { this.attributes[k] = String(v); if (k === 'id') this.id = String(v); },
     getAttribute(k) { return this.attributes[k] !== undefined ? this.attributes[k] : null; },
     hasAttribute(k) { return this.attributes[k] !== undefined; },
     removeAttribute(k) { delete this.attributes[k]; },
@@ -134,7 +137,7 @@ function createMockElement(tagName) {
         if (!node || !node.children) return;
         for (const child of node.children) {
           let match = false;
-          if (sel.startsWith('#') && child.getAttribute('id') === sel.slice(1)) match = true;
+          if (sel.startsWith('#') && (child.getAttribute('id') === sel.slice(1) || child.id === sel.slice(1))) match = true;
           else if (sel.startsWith('.')) {
             // Compound classes (.a.b) match when EVERY token is present,
             // mirroring real-DOM selector semantics (used e.g. by the
@@ -219,6 +222,14 @@ function createMockElement(tagName) {
     scrollIntoView: () => {},  // panel mount auto-scrolls the NOW card/row
     focus: () => {},  // search clear buttons re-focus the input after reset
   };
+
+  // className and classList are two views of ONE value (real DOM): panels
+  // assign the backdrop layer's class through `el.className`, and a test that
+  // then asks classList must see it (and vice versa).
+  Object.defineProperty(el, 'className', {
+    get() { return [...el.classList._classes].join(' '); },
+    set(v) { el.classList._classes = new Set(String(v).split(/\s+/).filter(Boolean)); },
+  });
 
   // isConnected — walks the parentElement chain up to the sandbox
   // document.body (real DOM semantics). Panel handlers gate re-renders on
@@ -354,7 +365,11 @@ function buildPanelSandbox(mockWindow) {
       };
       return el;
     })(),
-    getElementById: () => null,
+    // Real-DOM lookup for the body's own subtrees: ColorTintPanel's backdrop
+    // layer is created ONCE and then found again by every later apply (the
+    // theme panel, the boot applier), so an always-null lookup would let a
+    // duplicate or a stale layer pass unnoticed.
+    getElementById(id) { return this.body.querySelector('#' + id); },
     addEventListener: () => {},
     removeEventListener: () => {},  // remounts (e.g. Discovery ⋯ overflow wiring) clean up the doc listener
   };
@@ -7003,6 +7018,77 @@ async function runTests() {
       'backdrop + render pill builders render the DEFAULT badge from isDefault (localized)');
     t.assert(tintCss.indexOf('.tint-pill-btn { position: relative') !== -1,
       '.tint-pill-btn has a positioning context so the badge anchors in-pill');
+  });
+
+  // ─── ColorTintPanel: the backdrop layer has ONE owner ─────────────────
+  // User report: "dashboard if no connection to the server we do not load our
+  // normal bg". The theme is device-local (per-account localStorage keys), so
+  // nothing has to be fetched to paint it — but the layer ELEMENT is created by
+  // the Theme panel's apply path, and the boot applier only ever set
+  // html[data-backdrop]. Offline (the identity-resolved pass never ran) the
+  // dashboard therefore sat on the neutral default until the user opened the
+  // Theme panel. The seam that fixes it also has to stay the ONLY place that
+  // touches that element.
+  await tester.group('ColorTintPanel: the backdrop layer is one owned element', (t) => {
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const win = loadPanel('ColorTintPanel.mjs', {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    const doc = win.document;
+    const sync = win.ColorTintPanel.syncBackdropLayer;
+    t.assert(typeof sync === 'function',
+      'the layer seam is exposed on the panel bridge (the boot theme applier calls it)');
+    if (typeof sync !== 'function') return;
+
+    sync('robot');
+    const layer = doc.getElementById('td-svg-backdrop-container');
+    t.assert(layer !== null, 'a pattern backdrop creates the layer');
+    t.assert(!!layer && layer.getAttribute('data-svg-mode') === 'robot', '...with the chosen mode');
+    t.assert(!!layer && layer.style.display === 'block', '...and visible');
+    t.assert(!!layer && layer.parentElement === doc.body, '...prepended to body');
+    t.assert(!!layer && layer.classList.contains('td-svg-backdrop-layer'),
+      '...carrying the CSS class the backdrop rules hang off');
+
+    sync('robot');
+    const copies = doc.body.querySelectorAll('#td-svg-backdrop-container');
+    t.assert(copies.length === 1, 'applying again REUSES the element (never a second layer)');
+    t.assert(copies.length === 1 && copies[0] === layer, '...the same node, so the CSS applies once');
+
+    sync('tod');
+    t.assert(doc.getElementById('td-svg-backdrop-container') === layer,
+      'a ToD/custom-canvas mode keeps the node (the ToD sky paints behind it)');
+    t.assert(layer.style.display === 'none',
+      '...but HIDES it, so a pattern art never lingers over the day sky');
+    t.assert(layer.innerHTML === '', '...and drops its contents');
+
+    sync('');
+    t.assert(layer.style.display === 'none',
+      'a falsy mode reads as no backdrop (the default canvas), never as art');
+    // A falsy/default mode must not CREATE the layer either — no empty div
+    // prepended to body for the default canvas.
+    const freshWin = loadPanel('ColorTintPanel.mjs', {
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    });
+    freshWin.ColorTintPanel.syncBackdropLayer('');
+    t.assert(freshWin.document.getElementById('td-svg-backdrop-container') === null,
+      'the default canvas creates nothing (no empty layer element)');
+
+    sync('invaders');
+    t.assert(layer.style.display === 'block' && layer.innerHTML.length > 0,
+      'the arcade backdrop repaints its screen when it is selected');
+
+    // ONE owner: the Theme panel applies through the same function, and no
+    // other place in the panel may create or find that element itself.
+    t.assert((tintMjs.match(/td-svg-backdrop-container/g) || []).length === 2,
+      'the element id appears once in the lookup + once in the create path (no third copy)');
+    t.assert(/_syncBackdropLayer\(backdropMode\)/.test(tintMjs),
+      'the Theme panel applies the backdrop through the seam');
+    t.assert(/syncBackdropLayer: _syncBackdropLayer/.test(tintMjs),
+      '...and the bridge property is that same function');
   });
 
   // User request: a light canvas (light custom color, or a TOD day sky) must
