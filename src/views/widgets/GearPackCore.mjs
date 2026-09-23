@@ -833,10 +833,45 @@
 
   // ── Weather context ──────────────────────────────────────────────────
 
+  // Calendar days the trip forecast should cover (0 = unknown → use every
+  // day the payload returns). Overnight spans start day + next morning;
+  // otherwise ceil(durationDays) / nights+1 / durationHours.
+  function _tripForecastDayCount(draft) {
+    if (!draft) return 0;
+    if (draft.durationSource === 'overnight' || draft.tripType === 'overnight') return 2;
+    var nights = Math.round(Number(draft.nights) || 0);
+    if (nights > 0) return nights + 1;
+    var days = Number(draft.durationDays) || 0;
+    if (days > 0) return Math.max(1, Math.ceil(days));
+    var hrs = Number(draft.durationHours) || 0;
+    if (hrs > 0) return Math.max(1, Math.ceil(hrs / 24));
+    return 0;
+  }
+
+  // Day-row low. Real WeatherService shape: actualLow + cold.slot; legacy
+  // payloads: low/min/tempMin. Null when the row states no low (never invent).
+  function _dayLowC(day) {
+    if (!day || typeof day !== 'object') return null;
+    if (typeof day.actualLow === 'number' && isFinite(day.actualLow)) return day.actualLow;
+    if (day.cold && typeof day.cold.temp === 'number' && isFinite(day.cold.temp)) return day.cold.temp;
+    var n = (day.low != null) ? Number(day.low) : (day.min != null ? Number(day.min) : (day.tempMin != null ? Number(day.tempMin) : NaN));
+    return isFinite(n) ? n : null;
+  }
+
+  // Day-row high. Real shape: actualHigh + peak.slot; legacy: high/max/tempMax.
+  function _dayHighC(day) {
+    if (!day || typeof day !== 'object') return null;
+    if (typeof day.actualHigh === 'number' && isFinite(day.actualHigh)) return day.actualHigh;
+    if (day.peak && typeof day.peak.temp === 'number' && isFinite(day.peak.temp)) return day.peak.temp;
+    var n = (day.high != null) ? Number(day.high) : (day.max != null ? Number(day.max) : (day.tempMax != null ? Number(day.tempMax) : NaN));
+    return isFinite(n) ? n : null;
+  }
+
   function _getWeather(draft) {
     var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
                 tempHigh: null, tempLow: null, rain: null, hasLive: false,
                 tripTempKnown: false };
+    var liveSlot = null;
 
     try {
       var ws = (typeof window !== 'undefined' && (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null))) || null;
@@ -846,36 +881,76 @@
         var w = ws.getWeatherData(origin || 'Mock City', false, src);
         if (w && w.current) {
           ctx.hasLive = true;
+          liveSlot = w.current;
           var c = w.current;
-          if (typeof c.temp === 'number') { ctx.tempHigh = c.temp; ctx.dayTemp = Math.round(c.temp) + '°C'; }
-          if (typeof c.lo === 'number') { ctx.tempLow = c.lo; ctx.nightTemp = Math.round(c.lo) + '°C'; }
           if (typeof c.wind === 'number') ctx.wind = c.wind + ' km/h';
           if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
           if (w.icon) ctx.sky = w.icon;
           if (w.condition) ctx.sky = w.condition;
-          if (w.daily && w.daily.length > 0) {
-            var d0 = w.daily[0];
-            if (d0.low != null) { ctx.tempLow = d0.low; ctx.nightTemp = Math.round(d0.low) + '°C'; }
-            if (d0.high != null) { ctx.tempHigh = d0.high; ctx.dayTemp = Math.round(d0.high) + '°C'; }
+
+          // Trip min/max across the trip window. Real payloads carry `days`
+          // (actualLow/actualHigh + cold/peak), not `daily[0].low`; a live
+          // `current` has temp but no day low — reading only those left
+          // Dawn Low as '(--)' for every live forecast. day-0-only was also
+          // wrong: the pack wants the WHOLE trip's coldest / warmest day.
+          var dayArr = (Array.isArray(w.days) && w.days.length > 0) ? w.days
+            : (Array.isArray(w.daily) && w.daily.length > 0 ? w.daily : []);
+          var nDays = _tripForecastDayCount(draft);
+          var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
+          var lo = null, hi = null;
+          for (var di = 0; di < limit; di++) {
+            var dl = _dayLowC(dayArr[di]);
+            var dh = _dayHighC(dayArr[di]);
+            if (dl != null && (lo == null || dl < lo)) lo = dl;
+            if (dh != null && (hi == null || dh > hi)) hi = dh;
           }
-          ctx.tripTempKnown = true;
-          return ctx;
+          if (lo != null) { ctx.tempLow = lo; ctx.nightTemp = Math.round(lo) + '°C'; }
+          if (hi != null) { ctx.tempHigh = hi; ctx.dayTemp = Math.round(hi) + '°C'; }
+          // No early return: a live payload with no low still lets the draft
+          // fill the missing side (and wind/rain/sky the live slot omitted).
         }
       }
     } catch (_) {}
 
     if (draft) {
-      ctx.tripTempKnown = true;
       var intensity = draft.intensity || 'mod';
-      ctx.tempHigh = draft.tempHigh ? parseFloat(draft.tempHigh) : (intensity === 'low' ? 21 : intensity === 'high' ? 10 : 15);
-      ctx.tempLow = draft.tempLow ? parseFloat(draft.tempLow) : (intensity === 'low' ? 10 : intensity === 'high' ? 0 : 5);
-      ctx.dayTemp = ctx.tempHigh + '°C';
-      ctx.nightTemp = ctx.tempLow + '°C';
-      ctx.wind = draft.windMax ? draft.windMax + ' km/h' : '--';
-      ctx.rain = draft.precipChance ? parseFloat(draft.precipChance) : 0;
-      ctx.precip = ctx.rain + '%';
-      ctx.sky = draft.weatherCondition || '⛅';
+      if (ctx.tempHigh == null) {
+        var dHigh = draft.tempHigh != null && draft.tempHigh !== '' ? parseFloat(draft.tempHigh) : NaN;
+        if (!isFinite(dHigh)) dHigh = ctx.hasLive ? null : (intensity === 'low' ? 21 : intensity === 'high' ? 10 : 15);
+        ctx.tempHigh = dHigh;
+        if (dHigh != null) ctx.dayTemp = Math.round(dHigh) + '°C';
+      }
+      if (ctx.tempLow == null) {
+        var dLow = draft.tempLow != null && draft.tempLow !== '' ? parseFloat(draft.tempLow) : NaN;
+        if (!isFinite(dLow)) dLow = ctx.hasLive ? null : (intensity === 'low' ? 10 : intensity === 'high' ? 0 : 5);
+        ctx.tempLow = dLow;
+        if (dLow != null) ctx.nightTemp = Math.round(dLow) + '°C';
+      }
+      if (ctx.wind === '--' && draft.windMax) ctx.wind = draft.windMax + ' km/h';
+      if (ctx.rain == null) {
+        var dRain = draft.precipChance != null && draft.precipChance !== '' ? parseFloat(draft.precipChance) : 0;
+        ctx.rain = isFinite(dRain) ? dRain : 0;
+        ctx.precip = ctx.rain + '%';
+      }
+      if (draft.weatherCondition && ctx.sky === '⛅') ctx.sky = draft.weatherCondition;
     }
+
+    // Absolute last resort: the live current slot when neither day rows nor
+    // the draft stated a side. current.temp is NOW (not the trip peak) and
+    // tempMin/tempMax are OWM's instantaneous band — only reached when the
+    // stronger sources are silent, never preferred over a day's actualLow.
+    if (ctx.hasLive && liveSlot) {
+      if (ctx.tempLow == null) {
+        var lo2 = (typeof liveSlot.lo === 'number' && isFinite(liveSlot.lo)) ? liveSlot.lo
+          : (typeof liveSlot.tempMin === 'number' && isFinite(liveSlot.tempMin) ? liveSlot.tempMin : null);
+        if (lo2 != null) { ctx.tempLow = lo2; ctx.nightTemp = Math.round(lo2) + '°C'; }
+      }
+      if (ctx.tempHigh == null && typeof liveSlot.temp === 'number' && isFinite(liveSlot.temp)) {
+        ctx.tempHigh = liveSlot.temp;
+        ctx.dayTemp = Math.round(liveSlot.temp) + '°C';
+      }
+    }
+    if (ctx.tempLow != null || ctx.tempHigh != null) ctx.tripTempKnown = true;
     return ctx;
   }
 
@@ -940,12 +1015,14 @@
     // trip's temperature band × activity gets the RECOMMENDED badge. The SAME
     // item the optimizer shows at that band + activity row. Runs only when
     // the trip has real temperature context (live weather or a designed
-    // draft) — never the bare defaults.
+    // draft) — never the bare defaults. The band is the trip's COLDEST temp
+    // first (strategyPlan's own rule): gear is chosen for the worst night,
+    // not the afternoon peak.
     if (wxCtx && wxCtx.tripTempKnown) {
       var gk = _gk();
       if (gk && typeof gk.matchForBandActivity === 'function') {
-        var fitBand = tempHigh != null ? gk.bandForTemp(tempHigh)
-          : (tempLow != null ? gk.bandForTemp(tempLow) : null);
+        var fitBand = tempLow != null ? gk.bandForTemp(tempLow)
+          : (tempHigh != null ? gk.bandForTemp(tempHigh) : null);
         if (fitBand) {
           var fitAct = _tripActivityKey();
           if (gk.matchForBandActivity(item, fitBand, fitAct)) return 'auto';
@@ -2202,7 +2279,7 @@
     // pad/bag/tent literals are gone — the catalog names win.
     if (gk && typeof gk.suggestFor === 'function') {
       var kitAct = sugAct; // already normalized (hiking fallback)
-      var kitBand = plan && plan.bandKey ? plan.bandKey : (gk.bandForTemp ? gk.bandForTemp(tempHigh != null ? tempHigh : (tempLow != null ? tempLow : 18)) : 'range5_8');
+      var kitBand = plan && plan.bandKey ? plan.bandKey : (gk.bandForTemp ? gk.bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 18)) : 'range5_8');
       var kitPlan = [
         { cat: 'Companion', overnight: false },
         { cat: 'Sleep', overnight: true },
