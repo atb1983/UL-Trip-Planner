@@ -188,8 +188,14 @@ if (keyStatusStart < 0 || keyStatusEnd < 0) throw new Error('Could not isolate p
 const keyStatusMarkup = component.slice(keyStatusStart, keyStatusEnd);
 checkPresent(keyStatusMarkup, 'data-plugin-key-status=', 'plugin key-status container');
 const keyStatusCloseCount = (keyStatusMarkup.match(/<\/div>/g) || []).length;
-if (keyStatusCloseCount !== 2) {
-  throw new Error('Expected key-status branches to close two local containers, found ' + keyStatusCloseCount);
+// Every branch closes exactly its OWN container — never the card's. The
+// branch count is derived (verified / optional / warning) instead of pinned
+// so adding a fourth status cannot silently over- or under-close.
+const keyStatusOpenCount = (keyStatusMarkup.match(/<div\b/g) || []).length;
+const keyStatusBranches = (keyStatusMarkup.match(/keyBadgeHtml = /g) || []).length;
+if (keyStatusCloseCount !== keyStatusOpenCount || keyStatusCloseCount !== keyStatusBranches) {
+  throw new Error('Expected key-status branches to close their own containers '
+    + `(opens ${keyStatusOpenCount}, closes ${keyStatusCloseCount}, branches ${keyStatusBranches})`);
 }
 checks += 1;
 checkAbsent(keyStatusMarkup, '</div>\n        </div>\n        </div>\n      </div>', 'plugin key-status outer card closures');
