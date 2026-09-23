@@ -28,7 +28,7 @@
  */
 
 import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _packedKeyHas, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -4526,6 +4526,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         // the existing picker `_gpTempInfo` (GearKit bands), activity via
         // `_gpActBadgesHtml` (GearKit.actBadgeLabel) — never a private label.
         var tempI = _gpTempInfo(m);
+        // Badges sit INLINE to the right of name + cat (row layout on
+        // .gp-qa-info); the far-right ⋯ opens the SAME item-details
+        // popover the pack rows use (_buildQaDetailHtml → _detailPopover),
+        // wired by the existing data-gp-detail handler on the card.
         rHtml += '<div class="gp-item gp-qa-result">' +
           '<span class="gp-qa-ico">' + _thumb(m) + '</span>' +
           '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span>' +
@@ -4535,6 +4539,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           '</span></div>' +
           '<span class="gp-qa-wt">' + _fmtWt(mWt) + '</span>' +
           actionBtns +
+          '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(mName) + '" title="More options" aria-label="More options for ' + _esc(mName) + '">&#8943;</button>' +
+          _buildQaDetailHtml(m, { name: mName, cat: mCat, sub: mSub, wt: mWt, collision: collisionItem && collisionItem._name !== mName ? collisionItem : null }) +
         '</div>';
       });
       // The ghost option leads the list (user request: "we need to show also
@@ -4849,6 +4855,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-qa-panel { width:auto; margin:0; flex:0 0 auto; display:flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-tertiary,#64748b); cursor:pointer; font-size:14px; line-height:1; transition:all 0.12s; font-family:inherit; } ' +
       '.gp-qa-panel:hover { color:var(--text-primary,#f8fafc); border-color:rgba(6,182,212,0.4); background:rgba(6,182,212,0.12); } ' +
       '.gp-qa-results { position:absolute; top:calc(100% + 4px); left:0; right:0; background:#0f172a; border:1px solid rgba(6,182,212,0.25); border-radius:var(--radius-sm,8px); padding:6px; display:flex; flex-direction:column; gap:4px; z-index:40; box-shadow:0 12px 28px rgba(0,0,0,0.5); max-height:220px; overflow-y:auto; } ' +
+      // A row's detail popover is position:absolute INSIDE this scroll box —
+      // overflow-y:auto would clip it (the popover anchors past the 220px
+      // box). Lift overflow + height while a QA row popover is open; the
+      // .popover-open class is the same one _openRowDetailPop manages.
+      '.gp-qa-results:has(.gp-qa-result.popover-open) { overflow:visible; max-height:none; } ' +
       // display:flex above would override the `hidden` attribute (author CSS
       // beats the UA [hidden] rule), leaving a permanently visible blank box
       // before the user types. Explicit guard keeps `hidden` authoritative.
@@ -4860,13 +4871,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-qa-result > * { margin-top:0; margin-bottom:0; } ' +
       '.gp-qa-result:hover { background:rgba(6,182,212,0.08); } ' +
       '.gp-qa-ico { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; } ' +
-      '.gp-qa-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
-      '.gp-qa-name { display:block; font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
-      '.gp-qa-cat { font-size:10px; font-weight:600; color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.3px; } ' +
-      // Best-for chips under the cat line — compact pills, same shape family
-      // as the Gear Picker's `.gp-temp` column chip (rows stay one-line-ish
-      // and the 220px dropdown scrolls if they wrap).
-      '.gp-qa-badges { display:flex; flex-wrap:wrap; gap:3px; margin-top:1px; min-width:0; } ' +
+      '.gp-qa-info { flex:1; min-width:0; display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:2px 6px; } ' +
+      '.gp-qa-name { display:block; font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; } ' +
+      '.gp-qa-cat { font-size:10px; font-weight:600; color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap; } ' +
+      // Best-for chips sit INLINE after name + cat (row flex on .gp-qa-info) —
+      // compact pills, same shape family as the Gear Picker's `.gp-temp` chip
+      // (rows stay one-line-ish and the 220px dropdown scrolls if they wrap).
+      '.gp-qa-badges { display:flex; flex-wrap:wrap; gap:3px; margin-top:0; min-width:0; align-items:center; } ' +
       '.gp-qa-badge { display:inline-flex; align-items:center; font-size:9px; font-weight:700; letter-spacing:0.2px; padding:1px 6px; border-radius:99px; border:1px solid rgba(148,163,184,0.3); background:rgba(148,163,184,0.10); color:var(--text-secondary,#94a3b8); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; line-height:1.4; } ' +
       '.gp-qa-wt { font-family:ui-monospace,monospace; font-size:10px; font-weight:700; color:var(--text-tertiary,#64748b); margin-right:4px; flex-shrink:0; } ' +
       '.gp-qa-btn { width:auto; margin:0; font-size:10px; font-weight:800; padding:5px 10px; border-radius:6px; border:1px solid rgba(6,182,212,0.3); background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); cursor:pointer; transition:all 0.12s; flex-shrink:0; white-space:nowrap; font-family:inherit; } ' +

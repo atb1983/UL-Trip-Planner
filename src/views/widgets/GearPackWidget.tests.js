@@ -5580,6 +5580,92 @@ async function runTests() {
       'shared .gp-qa-badge CSS + both markup modifiers present');
   });
 
+  await tester.group('quick-add: badges sit inline right of name+cat; far-right … opens item details', (t) => {
+    // User request: (1) move temp/activity badges INLINE to the right of
+    // name + category (not stacked below); (2) add a far-right … after the
+    // ＋ Add button that opens the EXISTING item-details view (same
+    // _detailPopover body the pack rows use — never a second markup source).
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_closet': JSON.stringify([
+          { name: 'Merino Beanie', category: 'Clothing', weight: 60, subcategory: 'Clothing>Accessories', bestForTemp: 'range_lt0', bestForActivity: 'any' },
+          { name: 'Nalgene Bottle', category: 'Cook & Hydration', weight: 180, subcategory: 'Cook & Hydration>Bottle', bestForTemp: 'range_gt18', bestForActivity: 'walk;hiking;running' },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const qaInput = {
+      value: '',
+      _handlers: {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      focus() {},
+      scrollIntoView() {},
+      getBoundingClientRect() { return { bottom: 100, top: 0, left: 0, right: 0 }; },
+    };
+    const qaResults = { hidden: true, innerHTML: '', style: {} };
+    slot._els['.gp-qa-input'] = qaInput;
+    slot._els['.gp-qa-results'] = qaResults;
+    slot._els['.gp-qa-clear'] = { hidden: true };
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    qaInput.value = 'e';
+    qaInput._handlers.input();
+    const html = qaResults.innerHTML;
+    t.assert(html.indexOf('Merino Beanie') !== -1, 'precondition: results rendered');
+
+    // (1) Badges sit INLINE after name + cat inside .gp-qa-info (sibling order).
+    const infoStart = html.indexOf('<div class="gp-qa-info"');
+    const infoEnd = html.indexOf('</div>', infoStart);
+    const infoSlice = infoStart !== -1 && infoEnd > infoStart ? html.slice(infoStart, infoEnd + 6) : '';
+    const iName = infoSlice.indexOf('class="gp-qa-name"');
+    const iCat = infoSlice.indexOf('class="gp-qa-cat"');
+    const iBadges = infoSlice.indexOf('class="gp-qa-badges"');
+    t.assert(iName !== -1 && iCat !== -1 && iBadges !== -1 && iName < iCat && iCat < iBadges,
+      'inside .gp-qa-info the sibling order is name → cat → badges (got ' +
+      iName + '/' + iCat + '/' + iBadges + ')');
+    t.assert(/\.gp-qa-info \{[^}]*flex-direction:row/.test(mjsSrc),
+      'CSS pins .gp-qa-info to flex-direction:row (badges sit right of name+cat)');
+    t.assert(!/\.gp-qa-info \{[^}]*flex-direction:column/.test(mjsSrc),
+      'CSS no longer stacks .gp-qa-info as a column');
+
+    // (2) Far-right … AFTER the action buttons, with a hidden shared popover.
+    const iAdd = html.indexOf('data-gp-qa-add="');
+    const iMore = html.indexOf('data-gp-detail="Merino Beanie"');
+    const iPop = html.indexOf('class="gp-detail-pop', iMore);
+    t.assert(iAdd !== -1 && iMore !== -1 && iMore > iAdd,
+      '⋯ (data-gp-detail) sits AFTER the ＋ Add control (add@' + iAdd + ' more@' + iMore + ')');
+    t.assert(iPop !== -1 && iPop > iMore,
+      'hidden .gp-detail-pop follows the ⋯ (pop@' + iPop + ' more@' + iMore + ')');
+    t.assert(/class="row-more gp-row-more" data-gp-detail="Merino Beanie"/.test(html),
+      '⋯ uses the shared row-more/gp-row-more classes + item name');
+    t.assert(/aria-label="More options for Merino Beanie"/.test(html),
+      '⋯ has an accessible name');
+    t.assert(html.indexOf('data-gp-detail-close') !== -1,
+      'popover embeds the shared close control');
+    t.assert(html.indexOf('data-gp-detail-full="Merino Beanie"') !== -1,
+      'popover embeds Full Details (existing details path)');
+    t.assert(html.indexOf('data-gp-qa-add="Merino Beanie"') !== -1,
+      'popover Pack action reuses the shared data-gp-qa-add seam (unpacked parity)');
+    t.assert(html.indexOf('In your closet') !== -1,
+      'popover states closet ownership like the pack rows');
+
+    // Source pins: helper lives in GearPackRender (exported), imported by widget.
+    t.assert(/function _buildQaDetailHtml\(/.test(renderSrc),
+      'GearPackRender owns _buildQaDetailHtml');
+    t.assert(/export \{[^}]*_buildQaDetailHtml/.test(renderSrc),
+      'GearPackRender exports _buildQaDetailHtml');
+    t.assert(/import \{[^}]*_buildQaDetailHtml[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'widget imports _buildQaDetailHtml from GearPackRender');
+    // Overflow lift so the absolute popover is not clipped by the 220px box.
+    t.assert(/\.gp-qa-results:has\(\.gp-qa-result\.popover-open\) \{ overflow:visible/.test(mjsSrc),
+      'QA results lift overflow while a row popover is open (unclipped at 220px)');
+    // Handler ordering: data-gp-detail is already wired on the card click path.
+    t.assert(/e\.target\.closest\('\[data-gp-detail\]'\)/.test(mjsSrc),
+      'card click path wires data-gp-detail (existing … handler)');
+  });
+
   await tester.group('quick-add: "Pack X as new" leads the RESULT list (not only the no-match state)', (t) => {
     // User request: "we need to show also <button class=gp-qa-add-new
     // data-gp-qa-add-ghost="dad">Pack "dad" as new (not in closet)</button>

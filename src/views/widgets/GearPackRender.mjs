@@ -157,6 +157,66 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
       '<span class="dh-temp-lbl">&#127777;&#65039; ' + lbl + '</span>';
   }
 
+  /**
+   * Quick-add result row → hidden item-details popover (the far-right ⋯).
+   * Same _detailPopover body as the pack rows so the QA row opens the
+   * EXISTING details view — never a second markup source. Actions land the
+   * candidate through the shared data-gp-qa-add / data-gp-qa-swap handlers
+   * (unpacked parity with the row's ＋ Add / Swap controls); Full Details
+   * reuses data-gp-detail-full.
+   * @param {object} item closet candidate (name/category/weight/bestFor*)
+   * @param {{name:string, cat:string, sub:string, wt:number, collision?:object}} opts
+   * @returns {string} hidden `.gp-detail-pop` shell (revealed by data-gp-detail)
+   */
+  function _buildQaDetailHtml(item, opts) {
+    opts = opts || {};
+    var it = item || {};
+    var mName = opts.name || it.name || it.item || '';
+    var mCatKey = _catOfItem(it);
+    var mCatLbl = _catLabel(opts.cat || mCatKey);
+    var mCatIco = _catIcon(mCatKey);
+    var mCatClr = _catColor(mCatKey);
+    var mSub = opts.sub || (it.subcategory ? String(it.subcategory) : '');
+    var mWt = Number(opts.wt != null ? opts.wt : (it.weight || 0));
+    var wtStr = _fmtWt(mWt);
+    var mCatAttr = _esc(it.category || opts.cat || 'Essentials');
+    var mSubAttr = _esc(mSub);
+    var hasCollision = !!(opts.collision && opts.collision._name && opts.collision._name !== mName);
+    var colName = hasCollision ? String(opts.collision._name) : '';
+    var colDelta = hasCollision ? mWt - Number(opts.collision.weight || 0) : 0;
+    var deltaLabel = (colDelta > 0 ? '+' : '') + Math.round(colDelta) + 'g';
+    var gHasRealTags = (Array.isArray(it.tags) && it.tags.length > 0)
+      || (typeof it.tags === 'string' && String(it.tags).trim() !== '');
+    var lyr = _layer(it);
+    return '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
+      _detailPopover({
+        name: mName,
+        badgeHtml: '',
+        closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
+        photoHtml: _thumb(it),
+        url: it.url,
+        tagsHtml: gHasRealTags ? _tagChips(it, mSub) : '',
+        tempHtml: _tempChipHtml(it),
+        metaHtml:
+          '<div class="gid-tax">' +
+            '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
+            (mSub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + (LAYER_ICOS[lyr && lyr.cls] || '📦') + ' ' + _esc(mSub) + '</span>' : '') +
+          '</div>' +
+          '<div class="gid-meta-row">' +
+            (it.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(it.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
+            '<span class="gid-wt">' + wtStr + '</span>' +
+          '</div>' +
+          '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>',
+        fullHtml: '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">&#128203; Full Details</button>',
+        actionsHtml:
+          (hasCollision
+            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + deltaLabel + ')">&#128260; Swap</button>'
+            : '') +
+          '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + mSubAttr + '">&#xFF0B; Add to Pack</button>'
+      }) +
+    '</div>';
+  }
+
   function _buildWeightOptimizerStrip(allItems, packed, currentStrategy) {
     if (currentStrategy === 'manual') return '';
     var swapCount = 0;
@@ -1066,4 +1126,4 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     return html;
   }
 
-export { _buildPackSummaryHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
+export { _buildPackSummaryHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildWeightOptimizerStrip, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
