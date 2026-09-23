@@ -30,9 +30,6 @@ globalThis.HEADER_TEMPLATE = `
     <div class="peak hero-icon hero-icon--lg" aria-hidden="true"><img class="td-peak-img" src="assets/svg/world robot.svg" alt="" draggable="false"></div>
     <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
-      <div class="sub">
-        <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
-      </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
       <div class="td-chips-hint" id="td-chips-hint" aria-hidden="true">
         <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
@@ -483,7 +480,7 @@ globalThis.DETAILS_TEMPLATE = `
           </div>
         </div>
         <div class="td-details-group">
-          <label class="td-field-label" data-i18n="designer.details.distance">Distance</label>
+          <label class="td-field-label" data-i18n="designer.details.distance">Estimated distance</label>
           <!-- Compact pill → popover with the canonical TripDistancePicker
                (mockup pattern, same as the 📐 Start & End range pill). -->
           <button type="button" class="td-detail-pill" id="td-distance-pill"

@@ -179,7 +179,11 @@ var SURFACE_SCENARIOS = {
       terrain: 'Shale Slope (Fractured)',
       terrainSub: 'Slick flakes · 30-40° stake angle',
       water: 'No water at the site',
-      waterSub: 'Dry camp — carry 3L+ per person',
+      // Water-carry advice belongs to the trip's hydration surface, not to a
+      // campsite card that cannot see the plan (user request: "remove the
+      // water recommendation"). The card states what the site IS; an empty
+      // sub line renders no line at all.
+      waterSub: '',
       bugs: 'None (Exposed, windy)',
       bugsSub: 'Wind keeps insects away',
       bugsColor: '#10b981'
@@ -200,7 +204,7 @@ var SURFACE_SCENARIOS = {
       terrain: 'Exposed Dirt Bench',
       terrainSub: 'Loose topsoil · Poor stake hold',
       water: 'No water at the site',
-      waterSub: 'Dry camp — plan the water carry (4L+ recommended)',
+      waterSub: '',
       bugs: 'Low',
       bugsSub: 'Dry ground, minimal breeding',
       bugsColor: '#10b981'
@@ -280,6 +284,167 @@ function _pgSunWindow(wd) {
     if (rise == null || set == null) return null;
     return { riseMin: Math.round(rise / 5) * 5, setMin: Math.round(set / 5) * 5 };
   } catch (_) { return null; }
+}
+
+/** Nearest CAD kit for a closet shelter NAME — the picker's four built-ins are
+ *  the models the blueprint can draw, so a real closet shelter is rendered with
+ *  the closest one while the picker still names the user's own item. */
+function _pgShelterKitForName(name) {
+  var n = String(name || '').toLowerCase();
+  if (/bivy|bivvy/.test(n)) return 'bivy';
+  if (/tarp|cuben|pyramid|\bmid\b|trailstar/.test(n)) return 'tarp';
+  if (/dome|4p|\b3p\b|basecamp|family/.test(n)) return 'big';
+  return 'normal';
+}
+
+/** A place as a NAME, never a bare coordinate pair — the designer's canonical
+ *  `tdFormatLocation` (home base → "My location", raw pairs shortened) with the
+ *  raw value as the fallback, so a camp card cannot print `38.9840, -3.9298`
+ *  where the user already named the place (user request: "if possible show the
+ *  locaiton name instead of the coordinates"). */
+function _pgLocationName(raw) {
+  var v = String(raw == null ? '' : raw).trim();
+  if (!v) return '';
+  if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
+    try {
+      var out = window.tdFormatLocation(v);
+      if (out) return String(out);
+    } catch (_) { /* keep the raw value */ }
+  }
+  return v;
+}
+
+/** Norm key for the packed checklist (the gear surfaces' own rule, kept local
+ *  because this panel cannot import their module). */
+function _pgGearKey(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/**
+ * The user's own shelters, read from the Gear Closet (user request: "if the
+ * user has shelters in the gear closet, add it to the list of pg-picker. and
+ * add a badge. the user´s shelter is the one shown as default. if multiple
+ * shelters try to see if the user has packed a shelter in his gear pack. if
+ * that is the case show a badge indicating it and that would be the one shown
+ * as default").
+ *
+ * Two-step closet read (GearRepository, else the persisted closet keys) — the
+ * same one the gear surfaces use — filtered through the canonical taxonomy
+ * (`window.GearTaxonomy.resolveCategory`) so only real Shelter items are added.
+ * `packed` comes from this trip's checklist key.
+ */
+function _pgClosetShelters() {
+  var out = [];
+  try {
+    if (typeof window === 'undefined') return out;
+    var closet = [];
+    if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+      var all = window.GearRepository.getAll();
+      if (Array.isArray(all) && all.length) closet = all;
+    }
+    if (!closet.length && window.localStorage) {
+      var raw = window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) closet = parsed;
+      }
+    }
+    if (!closet.length) return out;
+    var packed = {};
+    try {
+      var cRaw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      if (cRaw) {
+        var cObj = JSON.parse(cRaw);
+        for (var k in cObj) { if (cObj[k]) packed[_pgGearKey(k)] = true; }
+      }
+    } catch (_) { packed = {}; }
+    var tax = window.GearTaxonomy;
+    var round = [];
+    var roundNames = {};
+    for (var i = 0; i < closet.length; i++) {
+      var it = closet[i];
+      if (!it) continue;
+      var name = String(it.name || it.item || '').trim();
+      if (!name) continue;
+      var cat = (tax && typeof tax.resolveCategory === 'function')
+        ? tax.resolveCategory(it) : String(it.category || '');
+      if (String(cat) !== 'Shelter') continue;
+      var key = _pgGearKey(name);
+      if (roundNames[key]) continue;
+      roundNames[key] = true;
+      round.push({
+        name: name,
+        kit: _pgShelterKitForName(name),
+        weight: (typeof it.weight === 'number' && it.weight > 0) ? Math.round(it.weight) : null,
+        packed: !!packed[key]
+      });
+    }
+    return round;
+  } catch (_) { /* no closet read → no extra options */ }
+  return out;
+}
+
+/** The closet shelter the picker should open on: the PACKED one first, else the
+ *  user's first stored shelter (both user requests), or null when the closet
+ *  holds no shelter. */
+function _pgDefaultClosetShelter(list) {
+  var items = Array.isArray(list) ? list : _pgClosetShelters();
+  if (!items.length) return null;
+  for (var i = 0; i < items.length; i++) { if (items[i].packed) return items[i]; }
+  return items[0];
+}
+
+/** Colour for a wind speed — the canonical grader (the same one the Conditions
+ *  card's wind tile and the AT panels read), with its documented fallback. */
+function _pgWindColor(kph) {
+  if (typeof kph !== 'number' || !isFinite(kph)) return null;
+  var WG = (typeof window !== 'undefined' && window.WeatherGrades) || null;
+  if (WG && typeof WG.windColor === 'function') {
+    try {
+      var c = WG.windColor(kph);
+      if (c) return c;
+    } catch (_) { /* keep the fallback ladder */ }
+  }
+  if (kph < 12) return '#6ee7b7';
+  if (kph < 25) return '#fcd34d';
+  if (kph < 40) return '#fb923c';
+  return '#f87171';
+}
+
+/**
+ * Paint the HUD's wind line for the SELECTED day and hour (user request: "we
+ * need color gradign for the wind. also if available, we need to show the wind
+ * related to the selected time and day").
+ *
+ * The day's own hourly rows answer; the day record's camp-hour figures stay the
+ * fallback, so a payload with no hourly coverage still states the wind it does
+ * carry. An hour with no measurement leaves the line as rendered rather than
+ * inventing one. The tent-heading advice (Auto-Align / the aero badge) stays
+ * keyed to the camp hour on purpose: it is the pitch you set up and sleep in.
+ */
+function _pgApplyHudWind(slotEl, day, minsOfDay) {
+  var hud = (slotEl && slotEl.querySelector) ? slotEl.querySelector('#pgHudWind') : null;
+  if (!hud || !day) return;
+  var speed = (typeof day.windSpeed === 'number') ? day.windSpeed : null;
+  var gust = (typeof day.gust === 'number') ? day.gust : null;
+  var deg = (typeof day.windDeg === 'number') ? day.windDeg : null;
+  var row = _pgNearestHourly(day.hourly, minsOfDay);
+  if (row) {
+    var slot = (row.slot && typeof row.slot === 'object') ? row.slot : row;
+    if (slot) {
+      if (typeof slot.wind === 'number') speed = Math.round(slot.wind);
+      if (typeof slot.gust === 'number') gust = Math.round(slot.gust);
+      var d = (typeof slot.windDeg === 'number') ? slot.windDeg
+        : ((typeof slot.windDirection === 'number') ? slot.windDirection : null);
+      if (d != null) deg = d;
+    }
+  }
+  if (speed == null) return;
+  var txt = (deg != null ? _pgWindDirName(deg) + ' (' + deg + '\u00B0) \u00B7 ' : '')
+    + speed + ' km/h' + (gust != null ? ' \u00B7 gusts ' + gust + ' km/h' : '');
+  if (hud.textContent !== txt) hud.textContent = txt;
+  var color = _pgWindColor(speed);
+  if (color && hud.style) hud.style.color = color;
 }
 
 // Hourly row closest to a target minute-of-day (round-the-clock distance).
@@ -428,7 +593,7 @@ function _pgGetItineraryDays() {
       dayNum: i + 1,
       label: _pgT('widget.pitch.day', 'Day {n}', { n: i + 1 }),
       dateLabel: wd.dateLabel || '—',
-      campName: (draft && draft.origin) || _pgT('widget.pitch.day', 'Day {n}', { n: i + 1 }),
+      campName: _pgLocationName(draft && draft.origin) || _pgT('widget.pitch.day', 'Day {n}', { n: i + 1 }),
       elev: null,
       windSpeed: Math.round(src.wind),
       windDeg: windDeg,
@@ -441,6 +606,11 @@ function _pgGetItineraryDays() {
       moonIllum: null,
       moonEmoji: '🌙',
       campMin: null,
+      // The provider's own hourly rows for this day, kept so the HUD's wind line
+      // can follow the SELECTED hour (user request: "if available, we need to
+      // show the wind related to the selected time and day"). Nothing is
+      // derived from them beyond picking the row nearest that hour.
+      hourly: Array.isArray(wd.hourly) ? wd.hourly : null,
       lowTemp: null,
       lowAtMin: null,
       amMin: null,
@@ -506,7 +676,10 @@ function _pgGetItineraryDays() {
 
     // Next-morning outlook: the weather around the NEXT day's sunrise (the
     // campers wake to it). Uses that day's own hourly row nearest to its
-    // real sunrise; omitted when the horizon ends or data is missing.
+    // real sunrise. A day with no following morning in the horizon states THAT
+    // (the card keeps the same rows as its neighbours), and a following morning
+    // the payload does not cover states the missing forecast.
+    day.nextDayExists = i + 1 < horizon.length;
     var nextW = horizon[i + 1];
     if (nextW) {
       try {
@@ -561,18 +734,30 @@ var _activeDayIndex = 0; // active itinerary row (0 = first trip day)
 var _activeRotation = 160; // replaced by the active day's optimal heading on first open
 var _pgRotationInitialized = false; // applied once from the day's optimal heading
 var _activeShelter = 'normal'; // 'bivy', 'tarp', 'normal', 'big'
+// The user's OWN shelter when one came from the Gear Closet (the picker's badge
+// names it; the CAD still draws the nearest kit). Empty = a built-in kit.
+var _activeShelterModel = '';
+var _pgShelterUserTouched = false; // user changed the shelter picker by hand
 var _activeSurface = 'rocky'; // 'rocky', 'grass', 'river', 'shale', 'dirt'
 var _activeTimeOfDay = 20.0; // 0-24 (re-seeded to the day's camp hour on first open)
 var _pgTimeInitialized = false; // first-open default comes from the real sunset
 var _pgTimeUserTouched = false; // user dragged the slider / chose a preset
+var _pgRotationUserTouched = false; // user dragged the heading slider
+var _pgDayUserTouched = false; // user picked an itinerary day
 var _showWindlines = true;
 var _showCelestial = true;
 var _showHazards = true;
+// The simulator ships EXPANDED; collapsing it is a user choice that persists
+// with the other selections (user request: "persist it").
+var _pgSimOpen = true;
 
 // ── Persisted user selections ──────────────────────────────────────
 // Shelter + surface scenario + layer toggles survive panel close/reload
-// (user request: "persist selected options (shelter, scenario, etc)").
-// Day/time/rotation intentionally re-seed from the trip on open.
+// (user request: "persist selected options (shelter, scenario, etc)"), and so
+// do the day / time / rotation once the USER has moved them (user request:
+// "all the selections in the pitch guide should be preserved"). The
+// distinction matters: a value still seeded from the trip is NOT written, so a
+// new trip still opens on its own sunset and optimal heading.
 var _PG_PREFS_KEY = 'td_pitch_guide_prefs';
 
 function _pgReadPrefs() {
@@ -588,11 +773,23 @@ function _pgReadPrefs() {
 function _pgWritePrefs() {
   try {
     if (typeof window !== 'undefined' && window.localStorage && typeof window.localStorage.setItem === 'function') {
-      window.localStorage.setItem(_PG_PREFS_KEY, JSON.stringify({
+      var prefs = {
         surface: _activeSurface,
         shelter: _activeShelter,
+        simOpen: _pgSimOpen,
         layers: { wind: _showWindlines, sun: _showCelestial, hazards: _showHazards }
-      }));
+      };
+      // Only a selection the user MADE is preserved: an untouched value still
+      // belongs to the trip, and pinning it would freeze today's sunset onto
+      // every future trip.
+      if (_pgTimeUserTouched) prefs.time = _activeTimeOfDay;
+      if (_pgRotationUserTouched) prefs.rotation = _activeRotation;
+      if (_pgDayUserTouched) prefs.dayIndex = _activeDayIndex;
+      if (_activeShelterModel) prefs.shelterModel = _activeShelterModel;
+      // Whether the SHELTER was chosen by hand decides if the closet default may
+      // take over on the next open.
+      if (_pgShelterUserTouched) prefs.shelterTouched = true;
+      window.localStorage.setItem(_PG_PREFS_KEY, JSON.stringify(prefs));
     }
   } catch (_) { /* storage full/blocked — non-fatal */ }
 }
@@ -604,6 +801,20 @@ function _pgWritePrefs() {
     var p = _pgReadPrefs();
     if (p.surface && SURFACE_SCENARIOS[p.surface]) _activeSurface = p.surface;
     if (p.shelter && SHELTER_KITS[p.shelter]) _activeShelter = p.shelter;
+    if (typeof p.shelterModel === 'string') _activeShelterModel = p.shelterModel;
+    if (p.shelterTouched === true) _pgShelterUserTouched = true;
+    if (typeof p.simOpen === 'boolean') _pgSimOpen = p.simOpen;
+    // A restored day/time/rotation counts as USER-CHOSEN: the flags keep the
+    // mount's first-open seeding from overwriting what the user left behind.
+    if (typeof p.time === 'number' && isFinite(p.time) && p.time >= 0 && p.time <= 24) {
+      _activeTimeOfDay = p.time; _pgTimeUserTouched = true; _pgTimeInitialized = true;
+    }
+    if (typeof p.rotation === 'number' && isFinite(p.rotation)) {
+      _activeRotation = ((p.rotation % 360) + 360) % 360; _pgRotationUserTouched = true; _pgRotationInitialized = true;
+    }
+    if (typeof p.dayIndex === 'number' && isFinite(p.dayIndex) && p.dayIndex >= 0) {
+      _activeDayIndex = Math.floor(p.dayIndex); _pgDayUserTouched = true;
+    }
     if (p.layers && typeof p.layers === 'object') {
       if (typeof p.layers.wind === 'boolean') _showWindlines = p.layers.wind;
       if (typeof p.layers.sun === 'boolean') _showCelestial = p.layers.sun;
@@ -1121,29 +1332,39 @@ function _pgNightHtml(d) {
       '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + d.rain + '%</span>' +
     '</div>';
 
-  if (d.lowTemp != null && d.lowAtMin != null) {
-    row += '<div class="pg-night-row">' +
-      '<span class="pg-night-tag">❄️ ' + _pgEsc(_pgT('widget.pitch.night.lowTag', 'Overnight low')) + '</span>' +
-      '<span class="pg-night-chip pg-night-chip--low">' + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>' +
-    '</div>';
-  }
+  // ── The same FIELDS on every day card (user report: "if multiple days, we
+  // need to display the same fields. currently we show more info in the day 1
+  // than in day 2"). Each of the three rows always renders; a value the payload
+  // does not cover says so in place, rather than deleting the row and leaving
+  // two cards that cannot be compared. Nothing is ever invented: a missing
+  // reading is a placeholder, never a zero.
+  row += '<div class="pg-night-row">' +
+    '<span class="pg-night-tag">❄️ ' + _pgEsc(_pgT('widget.pitch.night.lowTag', 'Overnight low')) + '</span>' +
+    ((d.lowTemp != null && d.lowAtMin != null)
+      ? '<span class="pg-night-chip pg-night-chip--low">' + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>'
+      : '<span class="pg-night-chip pg-night-chip--none">' + _pgEsc(_pgT('widget.pitch.night.noData', 'No hourly forecast')) + '</span>') +
+  '</div>';
 
-  if (d.moon) {
-    row += '<div class="pg-night-row">' +
-      '<span class="pg-night-chip pg-night-chip--moon">' + (d.moonEmoji || '🌙') + ' ' +
-        _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon })) +
-      '</span>' +
-    '</div>';
-  }
+  row += '<div class="pg-night-row">' +
+    '<span class="pg-night-chip pg-night-chip--moon">' + (d.moon ? (d.moonEmoji || '🌙') + ' ' +
+      _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon })) : '🌙 ' +
+      _pgEsc(_pgT('widget.pitch.env.moonNone', 'No lunar data — phase is not shown'))) +
+    '</span>' +
+  '</div>';
 
-  if (d.amWind != null && d.amTemp != null) {
-    row += '<div class="pg-night-row">' +
-      '<span class="pg-night-tag">🌅 ' + _pgEsc(_pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })) + '</span>' +
-      '<span class="pg-night-chip">💨 ' + windW + ' ' + d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : '') + '</span>' +
-      '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.amTemp + '°C</span>' +
-      '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + (d.amRain != null ? d.amRain : 0) + '%</span>' +
-    '</div>';
-  }
+  row += '<div class="pg-night-row">' +
+    '<span class="pg-night-tag">🌅 ' + _pgEsc(d.amMin != null
+      ? _pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })
+      : _pgT('widget.pitch.night.morningNext', 'Next morning')) + '</span>' +
+    ((d.amWind != null && d.amTemp != null)
+      ? '<span class="pg-night-chip">💨 ' + windW + ' ' + d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : '') + '</span>' +
+        '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.amTemp + '°C</span>' +
+        '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + (d.amRain != null ? d.amRain : 0) + '%</span>'
+      : '<span class="pg-night-chip pg-night-chip--none">' +
+        _pgEsc(d.nextDayExists
+          ? _pgT('widget.pitch.night.noData', 'No hourly forecast')
+          : _pgT('widget.pitch.night.tripEnds', 'Trip ends — no later morning')) + '</span>') +
+  '</div>';
 
   return row + '</div>';
 }
@@ -1247,13 +1468,27 @@ function _pgBuildHtml() {
         ? _pgT('widget.pitch.env.moonSub', 'Good camp light · Sleep mask ok')
         : _pgT('widget.pitch.env.moonDark', 'Dark night — headlamp handy')));
   var surfKey = _activeSurface;
+  // The SCENARIO decides whether the water card has a second line at all: a
+  // scene whose copy is a water-carry instruction carries no sub (falling back
+  // to the resolved key would print the key itself, see _pgT).
+  var waterSubText = surface.env.waterSub
+    ? _pgSurfT(surfKey, 'waterSub', surface.env.waterSub)
+    : '';
   var envHtml = '' +
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.terrain', 'Terrain & Surface') + '</div>' +
       '<div id="pgEnvTerrain" class="pg-env-val"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgEsc(_pgSurfT(surfKey, 'terrain', surface.env.terrain)) + '</div>' +
       '<div id="pgEnvTerrainSub" class="pg-env-sub">' + _pgEsc(_pgSurfT(surfKey, 'terrainSub', surface.env.terrainSub)) + '</div></div>' +
+    // Water proximity states the SOURCE only (user request: "remove the water
+    // recommendation"): a scene whose sub line is a water-carry instruction
+    // renders no sub line, while genuine site guidance (the LNT setback) still
+    // reads. The recommendation itself belongs to the trip's hydration surface,
+    // which is the surface that can see the plan.
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.water', 'Water Proximity') + '</div>' +
       '<div id="pgEnvWater" class="pg-env-val"><span>💧</span> ' + _pgEsc(_pgSurfT(surfKey, 'water', surface.env.water)) + '</div>' +
-      '<div id="pgEnvWaterSub" class="pg-env-sub">' + _pgEsc(_pgSurfT(surfKey, 'waterSub', surface.env.waterSub)) + '</div></div>' +
+      (waterSubText
+        ? '<div id="pgEnvWaterSub" class="pg-env-sub">' + _pgEsc(waterSubText) + '</div>'
+        : '') +
+      '</div>' +
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.moon', 'Overnight Moon') + '</div>' +
       '<div id="pgEnvMoon" class="pg-env-val"><span>' + (cur.moonEmoji || '🌙') + '</span> ' + _pgEsc(cur.moon || '—') + '</div>' +
       '<div class="pg-env-sub">' + moonSub + '</div></div>' +
@@ -1273,16 +1508,47 @@ function _pgBuildHtml() {
       '</div>';
   }
 
+  // ── The user's own shelters in the picker ────────────────────────────
+  // The closet list is read once per render (it is a localStorage/GearRepository
+  // read, not a network call) and its PACKED member is badged, so the picker
+  // states which shelter the trip is actually carrying (user request).
+  var closetShelters = _pgClosetShelters();
+  var activeClosetName = '';
+  for (var csi = 0; csi < closetShelters.length; csi++) {
+    if (_pgGearKey(closetShelters[csi].name) === _pgGearKey(_activeShelterModel)) activeClosetName = closetShelters[csi].name;
+  }
+  var closetShelterOptionsHtml = closetShelters.map(function (sh) {
+    var sel = (activeClosetName && _pgGearKey(sh.name) === _pgGearKey(activeClosetName)) ? ' selected' : '';
+    return '<option value="closet:' + _pgEsc(sh.name) + '"' + sel + '>'
+      + '🎒 ' + _pgEsc(sh.name) + (sh.weight ? ' · ' + sh.weight + 'g' : '')
+      + (sh.packed ? ' · ' + _pgT('widget.pitch.shelterPacked', 'PACKED') : '') + '</option>';
+  }).join('');
+  var packedClosetShelter = null;
+  for (var psi = 0; psi < closetShelters.length; psi++) {
+    if (closetShelters[psi].packed) { packedClosetShelter = closetShelters[psi]; break; }
+  }
+  var shelterBadgeHtml = packedClosetShelter
+    ? '<span class="pg-shelter-badge" id="pgShelterBadge" title="'
+      + _pgEsc(_pgT('widget.pitch.shelterBadgeTip', 'Packed in this trip\u2019s gear list: {name}', { name: packedClosetShelter.name }))
+      + '">✓ ' + _pgEsc(_pgT('widget.pitch.shelterPacked', 'PACKED')) + '</span>'
+    : '';
+
   var simControls = '' +
     '<div class="pg-sim-controls">' +
       syncBadge +
+      // Shelter picker: the four CAD kits PLUS the user's own Gear Closet
+      // shelters (user request — see _pgClosetShelters). A closet option is
+      // selected when it IS the active model, so the built-in kits and the real
+      // shelters can never both read as chosen; the packed one is badged.
       '<div class="pg-picker">' +
         '<span class="pg-picker-label">⛺ ' + _pgT('widget.pitch.shelter', 'Shelter') + '</span>' +
+        shelterBadgeHtml +
         '<select id="pgShelterSelect" aria-label="' + _pgT('widget.pitch.shelterAria', 'Shelter model') + '">' +
-          '<option value="bivy"' + (_activeShelter === 'bivy' ? ' selected' : '') + '>🛌 ' + _pgT('widget.pitch.optShelter.bivy', 'Bivy · 420g') + '</option>' +
-          '<option value="tarp"' + (_activeShelter === 'tarp' ? ' selected' : '') + '>🌲 ' + _pgT('widget.pitch.optShelter.tarp', 'Tarp · 280g') + '</option>' +
-          '<option value="normal"' + (_activeShelter === 'normal' ? ' selected' : '') + '>⛺ ' + _pgT('widget.pitch.optShelter.normal', 'Normal Tent (Lanshan 1 Pro) · 740g') + '</option>' +
-          '<option value="big"' + (_activeShelter === 'big' ? ' selected' : '') + '>🏕️ ' + _pgT('widget.pitch.optShelter.big', 'Big Dome · 2,400g') + '</option>' +
+          closetShelterOptionsHtml +
+          '<option value="bivy"' + (!_activeShelterModel && _activeShelter === 'bivy' ? ' selected' : '') + '>🛌 ' + _pgT('widget.pitch.optShelter.bivy', 'Bivy · 420g') + '</option>' +
+          '<option value="tarp"' + (!_activeShelterModel && _activeShelter === 'tarp' ? ' selected' : '') + '>🌲 ' + _pgT('widget.pitch.optShelter.tarp', 'Tarp · 280g') + '</option>' +
+          '<option value="normal"' + (!_activeShelterModel && _activeShelter === 'normal' ? ' selected' : '') + '>⛺ ' + _pgT('widget.pitch.optShelter.normal', 'Normal Tent (Lanshan 1 Pro) · 740g') + '</option>' +
+          '<option value="big"' + (!_activeShelterModel && _activeShelter === 'big' ? ' selected' : '') + '>🏕️ ' + _pgT('widget.pitch.optShelter.big', 'Big Dome · 2,400g') + '</option>' +
         '</select>' +
       '</div>' +
       '<div class="pg-picker">' +
@@ -1340,17 +1606,26 @@ function _pgBuildHtml() {
       demoBanner +
       '<div class="pg-timeline-ribbon">' + timelineHtml + '</div>' +
 
-      '<div class="pg-sim-container">' +
+      // Collapsible simulator (user request: "pg-sim-container needs a
+      // collapsable / expandable toggle (other sections of the view also got
+      // the same toggle, so copy the style of those) . persist it"). The head
+      // keeps the title + tools; only the sim BODY (time bar, canvas, slider
+      // strip) folds, and the state rides the prefs key with the other
+      // persisted selections. `.collapsed` ships on the container so the
+      // first paint is already folded for a user who left it closed.
+      '<div class="pg-sim-container' + (_pgSimOpen ? '' : ' collapsed') + '">' +
         '<div class="pg-sim-head">' +
-          '<div class="pg-sim-title-group">' +
+          '<button type="button" class="pg-sim-title-btn" id="pgSimToggle" aria-expanded="' + (_pgSimOpen ? 'true' : 'false') + '" aria-controls="pgSimBody">' +
             '<span class="pg-sim-ico" aria-hidden="true">🧭</span>' +
-            '<div>' +
-              '<div class="pg-sim-title">' + _pgT('widget.pitch.sim.title', 'Interactive Campsite Blueprint & Aerodynamic Field') + '</div>' +
-              '<div class="pg-sim-sub">' + _pgT('widget.pitch.sim.subtitle', 'Top-down campsite vector map · Upright clean labels · Sun & Moon lighting') + '</div>' +
-            '</div>' +
-          '</div>' +
+            '<span class="pg-sim-title-group">' +
+              '<span class="pg-sim-title">' + _pgT('widget.pitch.sim.title', 'Interactive Campsite Blueprint & Aerodynamic Field') + '</span>' +
+              '<span class="pg-sim-sub">' + _pgT('widget.pitch.sim.subtitle', 'Top-down campsite vector map · Upright clean labels · Sun & Moon lighting') + '</span>' +
+            '</span>' +
+            '<span class="pg-caret" aria-hidden="true">▼</span>' +
+          '</button>' +
           simControls +
         '</div>' +
+        '<div class="pg-sim-body" id="pgSimBody">' +
 
         // Time of day bar
         '<div class="pg-time-bar">' +
@@ -1406,6 +1681,7 @@ function _pgBuildHtml() {
             '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" id="pgBtnPresetOverflow" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⚙️</span> ' + _pgT('widget.pitch.presets', 'Presets') + ' ▾</button>' +
             '<div class="pg-overflow-dropdown" id="pgPresetDropdown">' + presetsMenu + '</div>' +
           '</div>' +
+        '</div>' +
         '</div>' +
       '</div>' +
 
@@ -1464,6 +1740,7 @@ function _pgSetTimeOfDay(slotEl, hour) {
   var minsOfDay = _activeTimeOfDay * 60;
   var days = _pgGetItineraryDays();
   var cur = days[_activeDayIndex] || days[0];
+  _pgApplyHudWind(slotEl, cur, minsOfDay);
 
   // Real sun window for the active itinerary day when the forecast carries
   // sunrise/sunset; otherwise generic temperate defaults (6:30 / 19:45).
@@ -1684,6 +1961,28 @@ function pitchGuidePanelMount(slotEl, props) {
     _activeTimeOfDay = _pgCampHour(days[_activeDayIndex]);
     _pgTimeInitialized = true;
   }
+
+  // Shelter default from the Gear Closet (user request: "the user´s shelter is
+  // the one shown as default … if the user has packed a shelter in his gear
+  // pack … that would be the one shown as default"). A shelter that has LEFT
+  // the closet releases the picker back to the built-in kits, and a model the
+  // user chose by hand is never replaced.
+  var closetNow = _pgClosetShelters();
+  if (_activeShelterModel) {
+    var stillThere = false;
+    for (var csm = 0; csm < closetNow.length; csm++) {
+      if (_pgGearKey(closetNow[csm].name) === _pgGearKey(_activeShelterModel)) { stillThere = true; break; }
+    }
+    if (!stillThere) _activeShelterModel = '';
+  }
+  if (!_activeShelterModel && !_pgShelterUserTouched) {
+    var closetDefault = _pgDefaultClosetShelter(closetNow);
+    if (closetDefault) {
+      _activeShelter = closetDefault.kit;
+      _activeShelterModel = closetDefault.name;
+    }
+  }
+
   slotEl.innerHTML = _pgBuildHtml();
 
   // Day tabs
@@ -1692,8 +1991,13 @@ function pitchGuidePanelMount(slotEl, props) {
     (function (idx) {
       dayTabs[idx].addEventListener('click', function () {
         _activeDayIndex = idx;
-        _activeRotation = days[idx].optimalHeading;
+        _pgDayUserTouched = true;
+        // A heading (or time) the user set by hand OUTLIVES a day switch, the
+        // same rule the time already followed: only an untouched value is
+        // re-seeded from the newly selected day.
+        if (!_pgRotationUserTouched) _activeRotation = days[idx].optimalHeading;
         if (!_pgTimeUserTouched) _activeTimeOfDay = _pgCampHour(days[idx]);
+        _pgWritePrefs();
         pitchGuidePanelMount(slotEl, props);
         var activeCard = slotEl.querySelector('[data-pg-day="' + idx + '"]');
         if (activeCard && typeof activeCard.scrollIntoView === 'function') {
@@ -1705,7 +2009,17 @@ function pitchGuidePanelMount(slotEl, props) {
   var shelterSelect = slotEl.querySelector('#pgShelterSelect');
   if (shelterSelect) {
     shelterSelect.addEventListener('change', function (e) {
-      _activeShelter = e.target.value;
+      var val = String(e.target.value || '');
+      _pgShelterUserTouched = true;
+      if (val.indexOf('closet:') === 0) {
+        // One of the user's OWN shelters: the CAD draws the nearest kit, and
+        // the picker (plus the badge) keeps naming the real item.
+        _activeShelterModel = val.slice('closet:'.length);
+        _activeShelter = _pgShelterKitForName(_activeShelterModel);
+      } else {
+        _activeShelterModel = '';
+        _activeShelter = val;
+      }
       _pgWritePrefs();
       pitchGuidePanelMount(slotEl, props);
     });
@@ -1763,6 +2077,9 @@ function pitchGuidePanelMount(slotEl, props) {
       _pgTimeUserTouched = true;
       _pgSetTimeOfDay(slotEl, parseFloat(e.target.value));
     });
+    // Commit (not every drag frame) so the persisted choice is what the user
+    // left the slider on.
+    timeSlider.addEventListener('change', function () { _pgWritePrefs(); });
   }
   var timeOverflowBtn = slotEl.querySelector('#pgBtnTimeOverflow');
   var timeDropdown = slotEl.querySelector('#pgTimeDropdown');
@@ -1772,6 +2089,7 @@ function pitchGuidePanelMount(slotEl, props) {
       item.addEventListener('click', function () {
         _pgTimeUserTouched = true;
         _pgSetTimeOfDay(slotEl, parseFloat(item.getAttribute('data-pg-time')));
+        _pgWritePrefs();
         // Choosing a preset closes the menu (the Layers/Presets menus rely
         // on a re-render to close; the time picker updates in place).
         if (timeDropdown) timeDropdown.classList.remove('show');
@@ -1784,8 +2102,10 @@ function pitchGuidePanelMount(slotEl, props) {
   var angleSlider = slotEl.querySelector('#pgAngleSlider');
   if (angleSlider) {
     angleSlider.addEventListener('input', function (e) {
+      _pgRotationUserTouched = true;
       _pgSetTentRotation(slotEl, parseInt(e.target.value, 10));
     });
+    angleSlider.addEventListener('change', function () { _pgWritePrefs(); });
   }
 
   // Auto-align
@@ -1840,6 +2160,20 @@ function pitchGuidePanelMount(slotEl, props) {
   }
   bindAcc('pgHeadTactical', 'pgAccTactical');
   bindAcc('pgHeadQuality', 'pgAccQuality');
+
+  // Simulator collapse — the same disclosure as the accordions above (native
+  // button head, `.collapsed` on the container, caret rotation in CSS), plus
+  // the persisted pref so the panel reopens the way the user left it.
+  var simToggle = slotEl.querySelector('#pgSimToggle');
+  var simBox = slotEl.querySelector('.pg-sim-container');
+  if (simToggle && simBox) {
+    simToggle.addEventListener('click', function () {
+      var collapsed = simBox.classList.toggle('collapsed');
+      _pgSimOpen = !collapsed;
+      if (simToggle.setAttribute) simToggle.setAttribute('aria-expanded', _pgSimOpen ? 'true' : 'false');
+      _pgWritePrefs();
+    });
+  }
 
   // Close overflow menus on outside click
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

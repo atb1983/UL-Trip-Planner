@@ -79,7 +79,14 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   680_000, // raised 679K → 680K (2026-09, twenty-fifth pass): the Gear Weight card's
+      charcountMax:   682_000, // raised 680K → 682K (2026-09, twenty-sixth pass): the Pitch Guide's
+    // shelter picker + night rows (widget.pitch.shelterPacked/shelterBadgeTip, widget.pitch.night.
+    // noData/morningNext/tripEnds), the designer's Estimated distance label (designer.details.distance)
+    // and its Triggers rows for a calculated route + offline forecast/map cache (designer.triggers.
+    // routeStops/routeCalc/forecastCached/forecastStale/forecastNone/mapCached/mapNone) — EN+ES,
+    // measured 681,398 at the raise. Same reasoning as every prior raise: the bound exists to catch a
+    // runaway insertion or an accidental dict reset, not to cap localization.
+    // raised 679K → 680K (2026-09, twenty-fifth pass): the Gear Weight card's
     // disabled-actions reason (widget.gearWeight.actionsEmptyHint — EN+ES), measured 679,226 at the raise.
     // Same reasoning as every prior raise: the bound exists to catch a runaway insertion or an accidental
     // dict reset, not to cap localization.
