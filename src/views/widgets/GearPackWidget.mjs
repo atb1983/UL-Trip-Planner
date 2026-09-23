@@ -1925,8 +1925,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // resolve to "min-height auto" and the row grows with the checklist, so
       // each card's border/background wraps ALL of its rows.
       '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
+      // Side slots are bare mount points: the companions bring their OWN
+      // card chrome (gw-card / gc-card), so a wrapper card here would be a
+      // card inside a card.
       '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
-      '.gp-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
       // Foot hosts the HORIZONTAL pack progress card (user request) — no
       // separate Update Pack CTA. Base gw-* chrome comes from GearWeightWidget;
       // these rules only re-lay the card for the footer strip and keep the
@@ -2322,8 +2324,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '<div class="gp-em-body">' +
         '<div class="gp-em-main" data-gp-em-main></div>' +
         '<aside class="gp-em-side" aria-label="Pack breakdown">' +
-          '<div class="gp-em-side-card" data-gp-em-weight></div>' +
-          '<div class="gp-em-side-card" data-gp-em-category></div>' +
+          '<div data-gp-em-weight></div>' +
+          '<div data-gp-em-category></div>' +
         '</aside>' +
       '</div>' +
       '<footer class="gp-em-foot"></footer>';
