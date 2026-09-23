@@ -720,7 +720,7 @@
 /* ── ENHANCED GRID VIEW — Cards ─────────────────────────────────── */
 .gc-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-  gap: 10px; padding: 0 20px 16px;
+  gap: 10px; padding: 2px 20px 16px; /* #gc-view-grid top 2px (user request) */
 }
 .gc-card {
   background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
