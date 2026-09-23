@@ -391,6 +391,23 @@ async function runTests() {
     t.assert(/include\('src\/styles\/JournalWidget\.css'\)/.test(shell),
       'index-shell inlines JournalWidget.css, so the chrome ships on every surface');
 
+    // Emergency SOS dialog body must ship in the GLOBAL cascade, not only in
+    // this widget's mount-time injector: the dashboard/AT hero chip's fallback
+    // path opens the same dialog with NO ActiveTripFullWidget mounted.
+    const sosPartial = fs.readFileSync(
+      path.join(WIDGET_DIR, '..', '..', 'styles', 'styles', '_active-trip-sos.css'), 'utf8');
+    const composedStyles = fs.readFileSync(
+      path.join(WIDGET_DIR, '..', '..', 'styles', 'Styles.html'), 'utf8');
+    for (const cls of ['.atf-sos-body', '.atf-sos-grid', '.atf-sos-box', '.atf-sos-protocol', '.atf-sos-mini']) {
+      t.assert(sosPartial.indexOf(cls + ' {') !== -1 || sosPartial.indexOf(cls + '{') !== -1
+        || new RegExp(cls.replace('.', '\\.') + '\\s*\\{').test(sosPartial),
+        cls + ' is defined in _active-trip-sos.css');
+      t.assert(new RegExp(cls.replace('.', '\\.') + '\\s*\\{').test(composedStyles),
+        cls + ' reaches the composed Styles.html (run: npm run sync:styles)');
+    }
+    t.assert(mjsSrc.indexOf('.atf-sos-body {') === -1,
+      'the SOS dialog body is no longer only in the widget style injector');
+
     // Every class the row emits is defined in this widget's own style block:
     // the row delta, its wrap rule, and the 44px minimum touch target.
     t.assert(/\.atf-day-pills\s*\{[^}]*flex-wrap:\s*wrap/.test(mjsSrc),

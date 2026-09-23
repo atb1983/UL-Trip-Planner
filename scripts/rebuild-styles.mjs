@@ -49,6 +49,9 @@ const IMPORT_ORDER = [
   '_mission-card.css',  // .active-mission-bg, .mission-card-* variants
   '_dashboard-widgets.css', // trip history, dashboard hero, widgets
   '_widgets.css',          // .widget card chrome, w-h, w-title, w-meta, accent bar, collapse preview
+  // Emergency SOS dialog body — global so the dashboard/AT hero chip's
+  // fallback (no ActiveTripFullWidget mount) is styled too.
+  '_active-trip-sos.css',
 
   '_gear-reskin.css',    // gear optimizer + gear closet glassmorphic reskin
   '_overrides.css',    // per-modal overrides, z-index, legacy fixes
