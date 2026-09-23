@@ -63,6 +63,11 @@ const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'),
 // injected alongside the taxonomy so `window.GearKit` resolves to the REAL
 // module (the production shell imports it in the module block).
 const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8');
+// Canonical WeatherGrades (temp/rain/wind display palette) — the pack's
+// readings color-grade through window.WeatherGrades; install the module so
+// the graded colors under test are the production ones (AGENTS §8 trap).
+const WG_DIR = path.join(__dirname, '..', '..', 'utils');
+const weatherGradesSrc = fs.readFileSync(path.join(WG_DIR, 'WeatherGrades.mjs'), 'utf8');
 // Shared gear-item detail popover (GearItemDetail.mjs) — the row-hover
 // dialog the widget renders (the SAME dialog the Gear Optimizer shows on
 // cell hover; the production shell includes it in the module block).
@@ -414,6 +419,7 @@ function buildSandbox(opts) {
   // production module-block imports).
   try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* taxonomy is best-effort in tests */ }
   try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (e) { /* gear-kit is best-effort in tests */ }
+  try { vm.runInContext(stripEsm(weatherGradesSrc), sb); } catch (e) { /* weather-grades is best-effort in tests */ }
   // Inject the SHARED gear-item detail popover (GearItemDetail.mjs) — the
   // row-hover dialog the widget renders (same dialog the Gear Optimizer
   // shows on cell hover; mirrors the production module-block include).
@@ -621,7 +627,7 @@ async function runTests() {
     t.assert(!!miniPillRule && /flex:0 0 auto/.test(miniPillRule[1]),
       'the condensed mini row keeps its fixed content-sized pills');
     t.assert(/\.gp-fc-strip--mini \{[^}]*padding-top:0/.test(mjsSrc),
-      'the mini strip resets the padding (its .gp-wx-mini host already pads)');
+      'the mini strip resets the padding (its .gp-pc-pills host already pads)');
   });
 
   await tester.group('forecast strip states the trip activity (GearKit actMeta)', (t) => {
@@ -669,10 +675,10 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(/&#128374;&#65039;/.test(html) && html.indexOf('>UV<') !== -1 && html.indexOf('Sun protection') !== -1,
       'warm 21°C triggers the 🕶️ UV pill (sun-protection rules)');
-    t.assert(/&#128168;/.test(html) && html.indexOf('>Windy<') !== -1 && html.indexOf('38 km/h') !== -1 && html.indexOf('#fcd34d') !== -1,
-      'wind 38 triggers the 💨 Windy pill (amber, value = wind speed)');
-    t.assert(/&#127783;&#65039;/.test(html) && html.indexOf('>Rainy<') !== -1 && html.indexOf('65%') !== -1 && html.indexOf('#60a5fa') !== -1,
-      'rain 65% triggers the 🌧 Rainy pill (strong blue, value = chance)');
+    t.assert(/&#128168;/.test(html) && html.indexOf('>Windy<') !== -1 && html.indexOf('38 km/h') !== -1 && html.indexOf('#fb923c') !== -1,
+      'wind 38 triggers the 💨 Windy pill with WeatherGrades.windColor (strong orange)');
+    t.assert(/&#127783;&#65039;/.test(html) && html.indexOf('>Rainy<') !== -1 && html.indexOf('65%') !== -1 && html.indexOf('#2563eb') !== -1,
+      'rain 65% triggers the 🌧 Rainy pill with WeatherGrades.rainColor (heavy blue)');
     // The briefing ALWAYS shows the trip min/max range (user request) — the
     // raw-forecast EXTRA pills (Wind / Precip as standalone forecast rows)
     // are what's gone; Max/Min Temp are back as always-on data pills.
@@ -692,8 +698,8 @@ async function runTests() {
     sbC.sandbox.window.mountGearPackWidget(slotC);
     const htmlC = slotC._innerHTML;
     t.assert(/&#129398;/.test(htmlC) && htmlC.indexOf('>Cold<') !== -1 && htmlC.indexOf('-3°C') !== -1
-      && htmlC.indexOf('background:rgba(252,165,165,0.1)') !== -1 && htmlC.indexOf('color:#fca5a5') !== -1,
-      '-3°C low triggers the 🥶 Cold pill with the canonical lt0 band color (#fca5a5)');
+      && htmlC.indexOf('#93c5fd') !== -1,
+      '-3°C low triggers the 🥶 Cold pill with WeatherGrades.tempColor (deep-cold blue)');
     t.assert(htmlC.indexOf('Very Cold') === -1,
       'plain cold does NOT render the Very Cold tier');
 
@@ -706,11 +712,11 @@ async function runTests() {
     const slotH = buildMockSlot();
     sbH.sandbox.window.mountGearPackWidget(slotH);
     const htmlH = slotH._innerHTML;
-    t.assert(/&#129482;/.test(htmlH) && htmlH.indexOf('>Very Cold<') !== -1 && htmlH.indexOf('-12°C') !== -1 && htmlH.indexOf('#a5b4fc') !== -1,
-      '-12°C low triggers the 🧊 Very Cold pill');
+    t.assert(/&#129482;/.test(htmlH) && htmlH.indexOf('>Very Cold<') !== -1 && htmlH.indexOf('-12°C') !== -1 && htmlH.indexOf('#93c5fd') !== -1,
+      '-12°C low triggers the 🧊 Very Cold pill with WeatherGrades.tempColor');
     t.assert(/&#9728;&#65039;/.test(htmlH) && htmlH.indexOf('>Hot<') !== -1 && htmlH.indexOf('28°C') !== -1
-      && htmlH.indexOf('color:#fb923c') !== -1,
-      '28°C high triggers the ☀️ Hot pill with the canonical gt18 band color (#fb923c)');
+      && htmlH.indexOf('color:#ffffff') !== -1,
+      '28°C high triggers the ☀️ Hot pill with WeatherGrades.tempColor (mid-band white)');
     t.assert(htmlH.indexOf('>UV<') !== -1,
       'hot trip also triggers the UV pill');
 
@@ -728,15 +734,13 @@ async function runTests() {
       'neutral conditions render the Conditions Nominal pill');
     t.assert(stripN.indexOf('>Max Temp<') !== -1 && stripN.indexOf('>Min Temp<') !== -1,
       'neutral briefing still shows the trip min/max temps');
-    // User request: the always-on Max/Min range pills are color-graded (Max
-    // orange ☀️, Min sky-blue ❄️) even without triggers — only the TRIGGER
-    // pills must stay clean on a neutral trip (yellow UV/Windy + cold fallback
-    // red are trigger-only colors).
-    t.assert(stripN.indexOf('&#9728;&#65039;') !== -1 && stripN.indexOf('#fb923c') !== -1
-      && stripN.indexOf('&#10052;&#65039;') !== -1 && stripN.indexOf('#60a5fa') !== -1,
-      'neutral trip grades the Max (orange ☀️) + Min (blue ❄️) range pills');
-    t.assert(stripN.indexOf('#fcd34d') === -1 && stripN.indexOf('#93c5fd') === -1
-      && stripN.indexOf('#fca5a5') === -1,
+    // Always-on Max/Min pills are graded through the canonical WeatherGrades
+    // palette (15°C → white mid-band, 5°C → cool cyan) — not a private
+    // orange/sky pair. Severity trigger colors stay off a neutral trip.
+    t.assert(stripN.indexOf('&#9728;&#65039;') !== -1 && stripN.indexOf('color:#ffffff') !== -1
+      && stripN.indexOf('&#10052;&#65039;') !== -1 && stripN.indexOf('color:#67e8f9') !== -1,
+      'neutral trip grades Max/Min through WeatherGrades.tempColor');
+    t.assert(stripN.indexOf('#fcd34d') === -1 && stripN.indexOf('#fca5a5') === -1,
       'neutral trip shows no severity-tinted trigger pills');
 
     // Trip structure: overnight (2 nights) → 🌙 Overnight pill; quick trip
@@ -762,58 +766,60 @@ async function runTests() {
       'quick trip triggers the ⚡ Quick Trip pill');
   });
 
-  await tester.group('weather banner has canonical collapsible toggle (right-position chevron)', (t) => {
-    // Canonical .ov-section-head pattern: styled head row, flex rule pushes
-    // the chevron to the RIGHT, collapsed hides the body + rotates chevron.
-    t.assert(/\.gp-wx-head \{[^}]*cursor:pointer/.test(mjsSrc),
-      'banner head is a real interactive row (cursor:pointer)');
-    t.assert(/\.gp-wx-head \.rule \{[^}]*flex:1/.test(mjsSrc),
-      'head rule flexes so the chevron pins to the right');
-    t.assert(/\.gp-wx-banner\.gp-wx-collapsed \.gp-wx-chevron \{[^}]*rotate\(-90deg\)/.test(mjsSrc),
-      'collapsed state rotates the chevron -90deg');
-    t.assert(/\.gp-wx-banner\.gp-wx-collapsed \.gp-wx-body \{[^}]*display:none/.test(mjsSrc),
-      'collapsed state hides the banner body');
+  await tester.group('pack-context has one collapsible detail (disclosure + status row)', (t) => {
+    // v2 consolidation: ONE gp-pack-context panel; detail folds via the
+    // disclosure button / status row (data-gp-wx-toggle), not a second head.
+    t.assert(/\.gp-pc-disclose \{[^}]*cursor:pointer/.test(mjsSrc),
+      'disclosure button is interactive (cursor:pointer)');
+    t.assert(/\.gp-pack-context\.gp-wx-collapsed \.gp-pc-chev \{[^}]*rotate\(-90deg\)/.test(mjsSrc),
+      'collapsed state rotates the disclosure chevron -90deg');
+    t.assert(/\.gp-pack-context\.gp-wx-collapsed \.gp-wx-body/.test(mjsSrc)
+      && /display:none/.test((/\.gp-pack-context\.gp-wx-collapsed \.gp-wx-body[^{]*\{[^}]*\}/.exec(mjsSrc) || [''])[0]),
+      'collapsed state hides the detail body');
+    t.assert(/\.gp-pc-right \{[^}]*margin-left:auto/.test(mjsSrc),
+      'shortcuts stay pinned to the RIGHT of row 1 (margin-left:auto)');
 
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
 
-    // Markup: toggle head present, controls the body, CONDENSED by default
-    // (user request: the banner is collapsed unless the user expands it);
-    // chevron sits AFTER the rule span (right position).
+    t.assert(slot._innerHTML.indexOf('gp-pack-context') !== -1,
+      'one pack-context panel renders');
+    t.assert(slot._innerHTML.indexOf('gp-strategy-bar') === -1,
+      'old separate strategy bar is gone');
     t.assert(slot._innerHTML.indexOf('data-gp-wx-toggle="1"') !== -1,
-      'banner head carries the toggle hook');
+      'disclosure/status carry the toggle hook');
     t.assert(slot._innerHTML.indexOf('aria-controls="gp-wx-body"') !== -1,
-      'head controls the banner body');
+      'toggle controls the detail body');
     t.assert(/aria-expanded="false"/.test(slot._innerHTML)
       && slot._innerHTML.indexOf('gp-wx-collapsed') !== -1,
-      'banner condensed by default (aria-expanded=false + gp-wx-collapsed)');
-    t.assert(slot._innerHTML.indexOf('id="gp-wx-mini"') !== -1
-      && slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1,
-      'collapsed banner ships the very-short trigger-pill row (.gp-wx-mini)');
-    t.assert(slot._innerHTML.indexOf('gp-wx-chevron') !== -1
-        && slot._innerHTML.indexOf('gp-wx-chevron') > slot._innerHTML.indexOf('class="rule"'),
-      'chevron renders after the flex rule (right position)');
+      'detail condensed by default (aria-expanded=false + gp-wx-collapsed)');
+    t.assert(slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1
+      && slot._innerHTML.indexOf('gp-pc-pills') !== -1,
+      'status row ships the mini trigger-pill row');
+    t.assert(slot._innerHTML.indexOf('gp-pc-disclose') !== -1,
+      'disclosure button present when weather detail can expand');
     t.assert(slot._innerHTML.indexOf('gp-wx-ctx') !== -1
         && slot._innerHTML.indexOf('gp-wx-ctx') > slot._innerHTML.indexOf('gp-wx-body'),
-      'advisory lives INSIDE the collapsible body');
+      'advisory lives INSIDE the collapsible detail body');
+    t.assert(slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1
+      && slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"') !== -1,
+      'shortcuts render inside the pack-context row-1 right cluster');
 
-    // Click the head → EXPANDS the condensed-by-default banner (persisted
-    // as '0'); second click re-collapses (persisted '1').
-    const wxBanner = {
-      // Mirrors the rendered default: the banner is condensed on mount, so
-      // the toggle mock starts WITH the collapsed class (first click expands).
-      _klass: 'gp-wx-collapsed',
+    // Click the disclosure → EXPANDS (persisted '0'); second click collapses.
+    const wxPanel = {
+      _klass: 'gp-pack-context gp-wx-collapsed',
       classList: {
-        contains(c) { return wxBanner._klass.split(/\s+/).indexOf(c) !== -1; },
+        contains(c) { return wxPanel._klass.split(/\s+/).indexOf(c) !== -1; },
         toggle(c, force) {
-          const has = wxBanner.classList.contains(c);
+          const has = wxPanel.classList.contains(c);
           const on = force === undefined ? !has : !!force;
-          wxBanner._klass = on ? (wxBanner._klass + ' ' + c).trim() : wxBanner._klass.split(/\s+/).filter((k) => k !== c).join(' ');
+          wxPanel._klass = on ? (wxPanel._klass + ' ' + c).trim() : wxPanel._klass.split(/\s+/).filter((k) => k !== c).join(' ');
           return on;
         },
       },
+      querySelectorAll() { return []; },
     };
     const wxHead = {
       _expanded: 'true',
@@ -823,39 +829,36 @@ async function runTests() {
           target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : null; } },
         });
       },
-      // Real DOM closest(): the toggle resolves itself first, then walks up
-      // to the banner wrapper — the widget calls head.closest('.gp-wx-banner').
-      closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-wx-banner' ? wxBanner : null; },
+      // Real DOM closest(): toggle resolves itself, then walks up to the panel
+      // — the widget calls toggle.closest('.gp-pack-context').
+      closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-pack-context' ? wxPanel : null; },
     };
-    slot._card.fire('click', {
-      target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-wx-banner' ? wxBanner : null; } },
+    const fireToggle = () => slot._card.fire('click', {
+      target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-pack-context' ? wxPanel : null; } },
     });
-    t.assert(!wxBanner.classList.contains('gp-wx-collapsed'),
-      'clicking the head EXPANDS the condensed-by-default banner');
+    fireToggle();
+    t.assert(!wxPanel.classList.contains('gp-wx-collapsed'),
+      'clicking the disclosure EXPANDS the condensed-by-default detail');
     t.assert(wxHead._expanded === 'true',
       'aria-expanded flips to true when expanded');
     t.assert(sb.storage['td_gear_wx_banner_fold'] === '0',
       'expand persisted as 0 under td_gear_wx_banner_fold');
-    slot._card.fire('click', {
-      target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-wx-banner' ? wxBanner : null; } },
-    });
-    t.assert(wxBanner.classList.contains('gp-wx-collapsed'),
-      'second click re-collapses the banner');
+    fireToggle();
+    t.assert(wxPanel.classList.contains('gp-wx-collapsed'),
+      'second click re-collapses the detail');
     t.assert(wxHead._expanded === 'false',
       'aria-expanded flips to false when collapsed');
     t.assert(sb.storage['td_gear_wx_banner_fold'] === '1',
       'collapse persisted as 1');
 
-    // Keyboard: Enter on the head toggles through the delegated click path.
+    // Keyboard: Enter on the disclosure toggles through the delegated click path.
     slot._card.fire('keydown', {
       key: 'Enter',
       preventDefault() {},
       target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : null; } },
     });
-    // (The Enter path calls wxHead.click(), which re-enters the delegated
-    // click handler with the head as target — covered by wxHead.click above.)
-    t.assert(!wxBanner.classList.contains('gp-wx-collapsed'),
-      'Enter on the head expands the collapsed banner');
+    t.assert(!wxPanel.classList.contains('gp-wx-collapsed'),
+      'Enter on the disclosure expands the collapsed detail');
 
     // Re-mount restores the persisted fold: seeded collapsed ('1') renders
     // closed, seeded expanded ('0') renders open.
@@ -994,7 +997,7 @@ async function runTests() {
       'dashboard slot id (slot-gearpack) forces the summary/edit version');
     t.assert(dashSlot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
       'dashboard summary keeps the Edit Pack escape');
-    t.assert(dashSlot._innerHTML.indexOf('gp-confirm-wrap') === -1 && dashSlot._innerHTML.indexOf('gp-strategy-bar') === -1,
+    t.assert(dashSlot._innerHTML.indexOf('gp-confirm-wrap') === -1 && dashSlot._innerHTML.indexOf('gp-pack-context') === -1,
       'dashboard summary has no confirm bar or interactive checklist');
   });
 
@@ -1765,15 +1768,20 @@ async function runTests() {
     const advAt = slot._innerHTML.indexOf('Packing Advisory');
     t.assert(advAt !== -1, 'advisory renders');
     const advSlice = slot._innerHTML.slice(advAt, advAt + 2400);
-    t.assert(advSlice.indexOf('gp-wx-manual-cta') !== -1
-        && advSlice.indexOf('data-gp-advisory-strategy="recommended"') !== -1
-        && advSlice.indexOf('data-gp-advisory-strategy="ultralight"') !== -1,
-      'manual advisory offers Recommended + Ultralight shortcuts');
+    // v2: the strategy segment in pack-context row 1 is the ONLY mode
+    // switcher — the manual body no longer repeats Recommended/Ultralight.
+    t.assert(advSlice.indexOf('gp-wx-manual-cta') === -1
+        && advSlice.indexOf('data-gp-advisory-strategy') === -1,
+      'manual advisory has no duplicate strategy buttons');
+    t.assert(slot._innerHTML.indexOf('data-gp-strategy="recommended"') !== -1
+        && slot._innerHTML.indexOf('data-gp-strategy="ultralight"') !== -1,
+      'strategy segment in pack-context is the only mode switcher');
     t.assert(advSlice.indexOf('auto-recommended') === -1
         && advSlice.indexOf('not in closet') === -1
         && advSlice.indexOf('items auto-flagged') === -1,
       'manual advisory has no recommendation counts');
-    t.assert(advSlice.indexOf('Prefer see recommendations') !== -1 || advSlice.indexOf('Prefer auto-packing') !== -1, 'shortcut label present');
+    t.assert(advSlice.indexOf('Mode switches live in Strategy above') !== -1,
+      'advisory points at the Strategy segment instead of local mode buttons');
 
     // The four trail-weather trigger chips. Each reading carries its OWN unit
     // (the context values are '18°C' / '26°C' / '7 km/h' / '0%'), so a chip
@@ -1801,8 +1809,8 @@ async function runTests() {
       && /\.gp-wx-manual-triggers \.card-badge\.critical \{/.test(mjsSrc),
       'the grid, the chip box and the four badge states have scoped rules');
 
-    // Clicking the Recommended shortcut persists the mode and re-mounts in
-    // recommended (missing rows + NOT IN CLOSET badges appear, shortcut gone).
+    // Switching via the STRATEGY SEGMENT (the only switcher) persists the
+    // mode and re-mounts in recommended (missing rows + NOT IN CLOSET badges).
     const sb2 = buildSandbox({
       gear: gear,
       storage: { 'td_gear_pack_strategy': 'manual', 'td_shell_designer_draft': draft },
@@ -1813,14 +1821,14 @@ async function runTests() {
     const card = slot2._card;
     const advTarget = {
       closest: function (sel) {
-        return sel === '[data-gp-advisory-strategy]'
-          ? { getAttribute: function (a) { return a === 'data-gp-advisory-strategy' ? 'recommended' : null; } }
+        return sel === '[data-gp-strategy]'
+          ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } }
           : null;
       },
     };
     card.fire('click', { target: advTarget });
     t.assert((sb2.storage['td_gear_pack_strategy'] || '') === 'recommended',
-      'shortcut persists recommended strategy');
+      'strategy segment persists recommended strategy');
     t.assert(slot2._innerHTML.indexOf('NOT IN CLOSET') !== -1,
       'shortcut re-mounts in recommended mode → NOT IN CLOSET rows appear');
     t.assert(slot2._innerHTML.indexOf('data-gp-advisory-strategy=') === -1,
@@ -3447,21 +3455,29 @@ async function runTests() {
     const qaPillIdx = slot._innerHTML.indexOf('gp-qa-pill');
     t.assert(qaWrapIdx !== -1 && qaWrapIdx < qaInputIdx && qaInputIdx < qaClearIdx && qaClearIdx < qaPillIdx,
       'clear ✕ embedded inside the search wrap (icon < input < clear < pill)');
-    // Panel shortcut icons moved UP to the strategy bar (user request): the
-    // 🧰 Gear Closet + ⚙️ Gear Optimizer icons render on the right of the
-    // gp-strategy-bar (not inside the quick-add search bar) and open the
-    // full panel versions via the open-gear-* delegation.
+    // Panel shortcut icons live on the RIGHT of pack-context row 1 (not
+    // inside the quick-add search bar) and stay right in the no-forecast
+    // variant too — same open-gear-* delegation.
     t.assert(slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1
       && slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"') !== -1,
       'card ships the Gear Closet + Gear Optimizer panel shortcut icons');
-    const stratBarIdx = slot._innerHTML.indexOf('gp-strategy-bar');
+    const stratBarIdx = slot._innerHTML.indexOf('gp-pack-context');
     const qaBarIdx = slot._innerHTML.indexOf('gp-quick-add-bar');
     t.assert(stratBarIdx !== -1 && qaBarIdx !== -1
       && stratBarIdx < slot._innerHTML.indexOf('data-gp-action="open-gear-closet"')
       && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') < qaBarIdx
       && stratBarIdx < slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"')
       && slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"') < qaBarIdx,
-      'the panel shortcut icons live INSIDE the strategy bar (after the strategy segment, before the quick-add bar)');
+      'the panel shortcut icons live INSIDE pack-context (after strategy, before quick-add)');
+    // Shortcuts must sit in row 1's right cluster (after the segment, before
+    // the status row), always to the right of Strategy.
+    const rightIdx = slot._innerHTML.indexOf('gp-pc-right');
+    const stratSegIdx = slot._innerHTML.indexOf('gp-strategy-segment');
+    const row2Idx = slot._innerHTML.indexOf('gp-pc-row2');
+    t.assert(stratSegIdx !== -1 && rightIdx > stratSegIdx
+      && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') > rightIdx
+      && row2Idx > rightIdx,
+      'shortcuts sit in .gp-pc-right after the strategy segment and before the status row');
     // Two-path placeholder (user: "it is a search and you can also add
     // elements to your gear pack directly without gear closet") — the bar
     // must say it searches the closet AND can pack new items directly.
@@ -3611,13 +3627,20 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('gp-detail-pop') !== -1, 'renders detail popover per item');
     t.assert(slot._innerHTML.indexOf('gp-swap-overlay') !== -1, 'renders swap drawer overlay');
     t.assert(slot._innerHTML.indexOf('data-gp-focus-qa') !== -1, 'renders group add-icon');
-    t.assert(slot._innerHTML.indexOf('gp-wx-ctx--nw') === -1, 'with draft weather, no unavailable banner');
-    // No-weather scenario B: banner + no forecast pills
+    t.assert(slot._innerHTML.indexOf('gp-pc--nw') === -1 && slot._innerHTML.indexOf('gp-pc-chip--warn') === -1,
+      'with draft weather, no static no-forecast status');
+    // No-weather scenario B: static amber pack-context status + no forecast pills
     const sb2 = buildSandbox({ storage: { 'plugin_weather': 'false' } });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('gp-wx-ctx--nw') !== -1, 'no weather → amber unavailable banner');
+    t.assert(slot2._innerHTML.indexOf('gp-pc--nw') !== -1
+      && slot2._innerHTML.indexOf('gp-pc-chip--warn') !== -1
+      && slot2._innerHTML.indexOf('gp-pc-disclose') === -1,
+      'no weather → static amber status, no disclosure');
+    t.assert(slot2._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1
+      && slot2._innerHTML.indexOf('gp-pc-right') !== -1,
+      'no weather keeps shortcuts on the RIGHT of row 1');
     t.assert(slot2._innerHTML.indexOf('gp-fc-strip') === -1, 'no weather → forecast pills hidden');
     t.assert(slot2._innerHTML.indexOf('gp-pin-row') === -1, 'no weather → no pin row rendered');
   });
@@ -6267,9 +6290,9 @@ async function runTests() {
     // weather banner body.
     const badgeIdxA = slotA._innerHTML.indexOf('plugin-demo-badge');
     const actionsIdxA = slotA._innerHTML.indexOf('gp-main-actions');
-    const bannerIdxA = slotA._innerHTML.indexOf('gp-wx-banner');
+    const bannerIdxA = slotA._innerHTML.indexOf('gp-pack-context');
     t.assert(actionsIdxA !== -1 && badgeIdxA > actionsIdxA && badgeIdxA < bannerIdxA,
-      'badge renders in the header actions, above the weather banner');
+      'badge renders in the header actions, above the pack-context panel');
 
     // Scenario B: key configured (demo:false) → NO demo badge.
     const sbB = buildSandbox({

@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gear Pack — Strategy + Weather bar consolidation v2</title>
+<style>
+  :root {
+    --bg: #0b0f19; --card: #111a2e; --surface-2: #0f1624;
+    --accent: #06b6d4; --accent-green: #10b981; --accent-purple: #a855f7;
+    --warning: #f59e0b; --critical: #ef4444;
+    --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+    --border-strong: rgba(255,255,255,0.12); --surface: rgba(255,255,255,0.05);
+    --radius-sm: 8px; --radius: 12px; --radius-lg: 16px;
+    --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 24px 64px;
+    background: radial-gradient(1200px 600px at 20% -10%, #14203a 0%, var(--bg) 60%);
+    color: var(--text-primary);
+    font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  h1 + p { margin: 0 0 18px; color: var(--text-secondary); font-size: 13px; max-width: 960px; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-tertiary);
+       margin: 0 0 10px; font-weight: 700; }
+  h3 { font-size: 14px; margin: 0 0 6px; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 26px; align-items: start; }
+  .col { min-width: 0; max-width: 520px; }
+  .tagline { font-size: 11.5px; color: var(--text-tertiary); margin: 0 0 8px; }
+  .why {
+    margin-top: 28px; max-width: 960px; font-size: 12.5px; color: var(--text-secondary);
+    line-height: 1.6; display: flex; flex-direction: column; gap: 10px;
+  }
+  .why b { color: var(--text-primary); }
+  .callout {
+    max-width: 960px; margin: 0 0 22px; padding: 10px 12px; border-radius: var(--radius-sm);
+    background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.22);
+    font-size: 12.5px; color: var(--text-secondary); line-height: 1.5;
+  }
+  .callout b { color: #67e8f9; }
+
+  /* ── Card shell (shared) ───────────────────────────────────────────── */
+  .card {
+    position: relative; background: linear-gradient(180deg, rgba(17,26,46,.96), rgba(15,22,36,.96));
+    border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card); overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--accent) 50%, transparent) 50%, transparent 96%);
+    opacity: .7;
+  }
+  .head {
+    display: flex; align-items: center; gap: 8px; padding: 12px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .head .emoji { font-size: 15px; }
+  .head .title { font-weight: 700; font-size: 14px; flex: 1; }
+  .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* ── CURRENT: two stacked chrome boxes ─────────────────────────────── */
+  .gp-strategy-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; flex-wrap: wrap; gap: 8px;
+  }
+  .strategy-segment {
+    display: inline-flex; align-items: center; background: rgba(0,0,0,0.35);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  .strat-btn {
+    background: transparent; border: none; color: var(--text-secondary);
+    font-size: 10.5px; font-weight: 700; font-family: inherit; padding: 4px 9px;
+    border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .strat-btn.active {
+    background: rgba(6,182,212,0.18); color: #38bdf8;
+    border: 1px solid rgba(6,182,212,0.35); box-shadow: 0 0 10px rgba(6,182,212,0.15);
+  }
+  .strat-btn.disabled { opacity: 0.4; cursor: not-allowed; }
+  .icon-btns { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    width: 28px; height: 28px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.05); color: var(--text-secondary); font-size: 13px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { border-color: rgba(6,182,212,0.4); color: #fff; }
+
+  .gp-wx-banner {
+    display: flex; flex-direction: column; gap: 10px; margin-bottom: 0;
+    padding: 12px 14px;
+    background: linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6));
+    border: 1px solid rgba(6,182,212,0.14); border-radius: var(--radius);
+  }
+  .gp-wx-head {
+    display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+    padding: 2px 4px; margin: -4px -4px 0; border-radius: 8px;
+  }
+  .gp-wx-head .lbl {
+    font-family: Sora, sans-serif; font-weight: 850; font-size: 10px; letter-spacing: 0.8px;
+    text-transform: uppercase; color: var(--text-secondary);
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .gp-wx-head .rule {
+    flex: 1; height: 1px;
+    background: linear-gradient(90deg, rgba(6,182,212,0.25), rgba(255,255,255,0.04));
+  }
+  .gp-wx-chevron { font-size: 10px; opacity: 0.4; transition: transform 0.2s ease; }
+  .badge {
+    font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .4px;
+  }
+  .badge-ok { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); }
+  .badge-warn { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+  .badge-cyan {
+    font-size: 8.5px; padding: 1px 6px; border-radius: 3px; font-weight: 750;
+    background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: #38bdf8;
+  }
+  .badge-green {
+    font-size: 8.5px; padding: 1px 6px; border-radius: 3px; font-weight: 750;
+    background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); color: #6ee7b7;
+  }
+  .fc-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fc-pill {
+    display: flex; align-items: center; gap: 5px; padding: 4px 8px;
+    background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 8px; font-size: 10px;
+  }
+  .fc-l { font-size: 9px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-secondary); }
+  .fc-v { font-family: ui-monospace, monospace; font-weight: 800; font-size: 10px; color: var(--text-primary); }
+  .wx-ctx { font-size: 11.5px; color: var(--text-secondary); line-height: 1.45; }
+  .wx-ctx strong { color: var(--text-primary); }
+  .wx-cta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 11px; }
+  .mode-btn {
+    font-size: 10.5px; font-weight: 800; padding: 2px 9px; border-radius: 99px;
+    border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06);
+    color: var(--text-primary); cursor: pointer; font-family: inherit;
+  }
+  .muted { color: var(--text-tertiary); font-size: 11px; }
+  .dup-note {
+    margin-top: 8px; font-size: 11px; color: #fbbf24;
+    background: rgba(245,158,11,0.08); border: 1px dashed rgba(245,158,11,0.35);
+    border-radius: 8px; padding: 6px 8px;
+  }
+
+  /* ── V2: ONE pack-context panel ────────────────────────────────────── */
+  .pc {
+    border: 1px solid rgba(6,182,212,0.18);
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(15,23,42,0.55));
+    overflow: hidden;
+  }
+  .pc.pc--manual {
+    border-color: rgba(6,182,212,0.14);
+    background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(15,23,42,0.6));
+  }
+  .pc.pc--nw {
+    border-color: rgba(245,158,11,0.16);
+    background: linear-gradient(135deg, rgba(245,158,11,0.07), rgba(15,23,42,0.55));
+  }
+
+  /* Row 1 — always visible: strategy + shortcuts + disclosure */
+  .pc-row1 {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; padding: 10px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .pc-strat { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pc-strat-lbl {
+    font-size: 11px; font-weight: 750; color: var(--text-secondary);
+  }
+  .pc-right { display: flex; align-items: center; gap: 6px; }
+  .pc-disclose {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10px; font-weight: 750; letter-spacing: 0.5px; text-transform: uppercase;
+    color: var(--text-secondary); background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 999px;
+    padding: 4px 10px; cursor: pointer; font-family: inherit;
+  }
+  .pc-disclose:hover { border-color: rgba(6,182,212,0.4); color: #fff; }
+  .pc-disclose .chev { font-size: 9px; opacity: 0.55; transition: transform 0.2s ease; }
+  .pc.is-open .pc-disclose .chev { transform: rotate(180deg); }
+
+  /* Row 2 — always visible: one-line condition status (was the banner MINI) */
+  .pc-row2 {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 12px; cursor: pointer; user-select: none;
+    background: rgba(0,0,0,0.18);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .pc.is-open .pc-row2 { border-bottom: none; }
+  .pc-row2:hover { background: rgba(0,0,0,0.28); }
+  .pc-status-ic { font-size: 12px; line-height: 1; flex-shrink: 0; }
+  .pc-status-txt {
+    font-size: 11px; color: var(--text-secondary); min-width: 0; flex: 1;
+    display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center;
+  }
+  .pc-status-txt b { color: var(--text-primary); font-weight: 700; }
+  .pc-chip {
+    font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
+    padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  }
+  .pc-chip--rules { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); color: #6ee7b7; }
+  .pc-chip--manual { background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: #38bdf8; }
+  .pc-chip--warn { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); color: #fbbf24; }
+  .pc-mini-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pc-mini-pills .fc-pill { padding: 3px 8px; }
+  .pc-mini-pills .fc-l { font-size: 8px; }
+  .pc-mini-pills .fc-v { font-size: 9.5px; }
+
+  /* Row 3 — expandable detail (was the banner BODY). Hidden when closed. */
+  .pc-row3 { display: none; padding: 10px 12px 12px; }
+  .pc.is-open .pc-row3 { display: flex; flex-direction: column; gap: 10px; }
+  .pc-detail {
+    font-size: 11.5px; color: var(--text-secondary); line-height: 1.45;
+  }
+  .pc-detail strong { color: var(--text-primary); }
+  .pc-actions {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    font-size: 11px; color: var(--text-secondary);
+  }
+  .pc-actions .mode-btn { /* keep — only for recommending a mode switch FROM manual advisory body if desired */ }
+  .pc-triggers {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px;
+  }
+  .wx-rule-chip {
+    display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 7px 9px;
+    border-radius: 8px; background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .wx-rule-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    min-width: 0; font-size: 10.5px; font-weight: 800; color: var(--text-primary);
+  }
+  .wx-rule-action { font-size: 10px; color: var(--text-secondary); line-height: 1.4; }
+  .card-badge {
+    flex: 0 0 auto; font-size: 8px; font-weight: 800; letter-spacing: 0.05em;
+    text-transform: uppercase; padding: 2px 7px; border-radius: 99px; white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .card-badge.green { color: #10b981; background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.35); }
+  .card-badge.amber { color: #f59e0b; background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.35); }
+
+  /* Placeholder checklist rows under the panel (context only) */
+  .qa-placeholder {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; font-size: 12px; color: var(--text-tertiary);
+  }
+
+  .state-label {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 700; color: var(--text-tertiary);
+    margin-bottom: 6px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 99px; }
+  .dot-cyan { background: var(--accent); }
+  .dot-amber { background: var(--warning); }
+</style>
+</head>
+<body>
+
+<h1>🎒 Gear Pack — consolidate <code>gp-strategy-bar</code> + <code>gp-wx-banner</code></h1>
+<p>
+  Both bars sit at the top of the interactive Gear Pack body and answer the same question in two chrome boxes:
+  <b>“how is this pack being assembled, and what trail weather is driving it?”</b>
+  Strategy already gates weather (Recommended / Ultralight disable without a forecast), and the banner’s title + badge
+  already restate the active strategy — so the second box is mostly a re-label of the first.
+</p>
+
+<div class="callout">
+  <b>Suggestion:</b> one <code>gp-pack-context</code> panel with three rows —
+  <b>(1)</b> strategy segment + shortcuts + disclosure ·
+  <b>(2)</b> one-line condition status (was the collapsed banner head + mini pills) ·
+  <b>(3)</b> expandable advisory + full trigger strip (was the banner body).
+  Drop the redundant banner title (“Active Weather Rules…”) and the manual body’s duplicate Recommended/Ultralight CTAs —
+  the strategy segment is already on row 1.
+</div>
+
+<div class="grid">
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       BEFORE — current two bars
+       ═══════════════════════════════════════════════════════════════ -->
+  <div class="col">
+    <h2>Before — two stacked chrome boxes</h2>
+    <p class="tagline">Shipped shape: strategy bar, then a full weather banner with its own head/title/badge.</p>
+
+    <div class="card">
+      <div class="head">
+        <span class="emoji" aria-hidden="true">🌊</span>
+        <span class="title">Gear Pack</span>
+      </div>
+      <div class="body" style="gap:0;">
+
+        <!-- gp-strategy-bar -->
+        <div class="gp-strategy-bar">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="pc-strat-lbl">Strategy:</span>
+            <div class="strategy-segment">
+              <button type="button" class="strat-btn">📋 Manual</button>
+              <button type="button" class="strat-btn active">✨ Recommended</button>
+              <button type="button" class="strat-btn">🦩 Ultralight</button>
+            </div>
+          </div>
+          <div class="icon-btns">
+            <button type="button" class="icon-btn" title="Open Gear Closet">🧰</button>
+            <button type="button" class="icon-btn" title="Open Gear Optimizer">⚙️</button>
+          </div>
+        </div>
+
+        <!-- gp-wx-banner (collapsed default) -->
+        <div class="gp-wx-banner">
+          <div class="gp-wx-head" role="button" tabindex="0">
+            <span class="lbl">
+              <span class="ic" aria-hidden="true">⚡</span>
+              Active Weather Rules &amp; Dynamic Gear Logic
+              <span class="badge badge-green">3 Rules Applied</span>
+            </span>
+            <span class="rule" aria-hidden="true"></span>
+            <span class="gp-wx-chevron" aria-hidden="true">▾</span>
+          </div>
+          <div class="fc-strip">
+            <div class="fc-pill"><span class="fc-l">Max</span><span class="fc-v">28°C</span></div>
+            <div class="fc-pill"><span class="fc-l">Min</span><span class="fc-v">12°C</span></div>
+            <div class="fc-pill"><span class="fc-l">Hot</span><span class="fc-v">28°C</span></div>
+            <div class="fc-pill"><span class="fc-l">Rainy</span><span class="fc-v">40%</span></div>
+          </div>
+        </div>
+
+        <div class="dup-note">
+          ⚠️ Duplication: strategy is chosen once, but the banner re-announces it via title + badge;
+          Manual body also repeats Recommended / Ultralight buttons under the segment.
+        </div>
+
+        <div class="qa-placeholder" style="margin-top:12px;">🔍 Quick add search…</div>
+        <div class="muted" style="margin-top:8px;">… checklist groups below</div>
+      </div>
+    </div>
+
+    <!-- Manual expanded illustration of the CURRENT banner body CTA duplication -->
+    <div style="margin-top:14px;">
+      <div class="state-label"><span class="dot dot-amber"></span> Before — Manual expanded (body CTAs = second strategy UI)</div>
+      <div class="card">
+        <div class="body" style="gap:8px;">
+          <div class="gp-strategy-bar" style="margin-bottom:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="pc-strat-lbl">Strategy:</span>
+              <div class="strategy-segment">
+                <button type="button" class="strat-btn active">📋 Manual</button>
+                <button type="button" class="strat-btn">✨ Recommended</button>
+                <button type="button" class="strat-btn">🦩 Ultralight</button>
+              </div>
+            </div>
+          </div>
+          <div class="gp-wx-banner">
+            <div class="gp-wx-head" role="button" tabindex="0">
+              <span class="lbl">
+                <span class="ic" aria-hidden="true">🌤️</span>
+                Trail Weather Triggers
+                <span class="badge badge-cyan">Manual Advisory</span>
+              </span>
+              <span class="rule" aria-hidden="true"></span>
+              <span class="gp-wx-chevron" aria-hidden="true" style="transform:rotate(180deg);">▾</span>
+            </div>
+            <div class="wx-ctx">
+              <strong>Packing Advisory</strong> · Trail weather triggers:
+              <div class="wx-cta">
+                Prefer see recommendations or focus on ultralight?
+                <button type="button" class="mode-btn">✨ Recommended</button>
+                <button type="button" class="mode-btn">🦩 Ultralight</button>
+              </div>
+            </div>
+            <div class="pc-triggers">
+              <div class="wx-rule-chip">
+                <div class="wx-rule-top"><span>❄️ Dawn Low (12°C)</span><span class="card-badge green">Nominal</span></div>
+                <div class="wx-rule-action">Mild overnight temperature</div>
+              </div>
+              <div class="wx-rule-chip">
+                <div class="wx-rule-top"><span>☀️ Day High (28°C)</span><span class="card-badge amber">Heat</span></div>
+                <div class="wx-rule-action">Sun protection · breathable layers</div>
+              </div>
+            </div>
+          </div>
+          <div class="dup-note">⚠️ Same mode buttons as the strategy segment, 40px lower.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       AFTER — ONE pack-context panel (Recommended, collapsed)
+       ═══════════════════════════════════════════════════════════════ -->
+  <div class="col">
+    <h2>After — one <code>gp-pack-context</code> panel</h2>
+    <p class="tagline">Recommended strategy · collapsed detail. One border, one story, no second title.</p>
+
+    <div class="card">
+      <div class="head">
+        <span class="emoji" aria-hidden="true">🌊</span>
+        <span class="title">Gear Pack</span>
+      </div>
+      <div class="body" style="gap:10px;">
+
+        <!-- CONSOLIDATED PANEL -->
+        <div class="pc" data-state="collapsed">
+          <!-- Row 1: strategy + shortcuts + disclosure -->
+          <div class="pc-row1">
+            <div class="pc-strat">
+              <span class="pc-strat-lbl">Strategy</span>
+              <div class="strategy-segment">
+                <button type="button" class="strat-btn">📋 Manual</button>
+                <button type="button" class="strat-btn active">✨ Recommended</button>
+                <button type="button" class="strat-btn">🦩 Ultralight</button>
+              </div>
+            </div>
+            <div class="pc-right">
+              <button type="button" class="icon-btn" title="Open Gear Closet">🧰</button>
+              <button type="button" class="icon-btn" title="Open Gear Optimizer">⚙️</button>
+              <button type="button" class="pc-disclose" aria-expanded="false" aria-controls="pc-body-rec">
+                Weather rules
+                <span class="chev" aria-hidden="true">▾</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Row 2: one-line status (was banner head + mini pills) -->
+          <div class="pc-row2" role="button" tabindex="0" aria-expanded="false" aria-controls="pc-body-rec">
+            <span class="pc-status-ic" aria-hidden="true">⚡</span>
+            <span class="pc-status-txt">
+              <span class="pc-chip pc-chip--rules">3 rules</span>
+              <span><b>Heat + rain</b> driving pack logic</span>
+            </span>
+            <span class="pc-mini-pills" aria-hidden="true">
+              <span class="fc-pill"><span class="fc-l">Max</span><span class="fc-v">28°C</span></span>
+              <span class="fc-pill"><span class="fc-l">Min</span><span class="fc-v">12°C</span></span>
+              <span class="fc-pill"><span class="fc-l">Rain</span><span class="fc-v">40%</span></span>
+            </span>
+          </div>
+
+          <!-- Row 3: expandable detail (was banner body only — no second head) -->
+          <div class="pc-row3" id="pc-body-rec">
+            <div class="pc-detail">
+              <strong>Dynamic gear logic</strong> · Max temp <b>28°C</b> triggers sun protection;
+              rain chance <b>40%</b> triggers shell rules. MUST / AUTO badges on rows below follow these rules.
+            </div>
+            <div class="pc-triggers">
+              <div class="wx-rule-chip">
+                <div class="wx-rule-top"><span>☀️ Heat</span><span class="card-badge amber">Active</span></div>
+                <div class="wx-rule-action">Sun hat · sunglasses · breathable active layer</div>
+              </div>
+              <div class="wx-rule-chip">
+                <div class="wx-rule-top"><span>🌧️ Rain</span><span class="card-badge amber">Active</span></div>
+                <div class="wx-rule-action">Shell + pack liner · 40% precip</div>
+              </div>
+              <div class="wx-rule-chip">
+                <div class="wx-rule-top"><span>🥾 Activity</span><span class="card-badge green">Hiking</span></div>
+                <div class="wx-rule-action">Trip activity leads the rule set</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="qa-placeholder">🔍 Quick add search…</div>
+        <div class="muted">… checklist groups below</div>
+      </div>
+    </div>
+
+    <!-- AFTER — Recommended EXPANDED -->
+    <div style="margin-top:14px;">
+      <div class="state-label"><span class="dot dot-cyan"></span> After — Recommended · expanded detail</div>
+      <div class="card">
+        <div class="body">
+          <div class="pc is-open" data-state="open">
+            <div class="pc-row1">
+              <div class="pc-strat">
+                <span class="pc-strat-lbl">Strategy</span>
+                <div class="strategy-segment">
+                  <button type="button" class="strat-btn">📋 Manual</button>
+                  <button type="button" class="strat-btn active">✨ Recommended</button>
+                  <button type="button" class="strat-btn">🦩 Ultralight</button>
+                </div>
+              </div>
+              <div class="pc-right">
+                <button type="button" class="icon-btn">🧰</button>
+                <button type="button" class="icon-btn">⚙️</button>
+                <button type="button" class="pc-disclose" aria-expanded="true">
+                  Hide rules <span class="chev" aria-hidden="true">▾</span>
+                </button>
+              </div>
+            </div>
+            <div class="pc-row2" role="button" tabindex="0" aria-expanded="true">
+              <span class="pc-status-ic" aria-hidden="true">⚡</span>
+              <span class="pc-status-txt">
+                <span class="pc-chip pc-chip--rules">3 rules</span>
+                <span><b>Heat + rain</b> driving pack logic</span>
+              </span>
+              <span class="pc-mini-pills">
+                <span class="fc-pill"><span class="fc-l">Max</span><span class="fc-v">28°C</span></span>
+                <span class="fc-pill"><span class="fc-l">Min</span><span class="fc-v">12°C</span></span>
+                <span class="fc-pill"><span class="fc-l">Rain</span><span class="fc-v">40%</span></span>
+              </span>
+            </div>
+            <div class="pc-row3">
+              <div class="pc-detail">
+                <strong>Dynamic gear logic</strong> · Max temp <b>28°C</b> triggers sun protection;
+                rain chance <b>40%</b> triggers shell rules. MUST / AUTO badges on rows below follow these rules.
+              </div>
+              <div class="pc-triggers">
+                <div class="wx-rule-chip">
+                  <div class="wx-rule-top"><span>☀️ Heat</span><span class="card-badge amber">Active</span></div>
+                  <div class="wx-rule-action">Sun hat · sunglasses · breathable active layer</div>
+                </div>
+                <div class="wx-rule-chip">
+                  <div class="wx-rule-top"><span>🌧️ Rain</span><span class="card-badge amber">Active</span></div>
+                  <div class="wx-rule-action">Shell + pack liner · 40% precip</div>
+                </div>
+                <div class="wx-rule-chip">
+                  <div class="wx-rule-top"><span>🥾 Activity</span><span class="card-badge green">Hiking</span></div>
+                  <div class="wx-rule-action">Trip activity leads the rule set</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="qa-placeholder">🔍 Quick add search…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       AFTER — Manual + no-weather states
+       ═══════════════════════════════════════════════════════════════ -->
+  <div class="col">
+    <h2>After — Manual + no-weather states</h2>
+    <p class="tagline">Manual keeps advisory chips in row 3 only; no second mode switcher. No-weather tints amber.</p>
+
+    <!-- Manual collapsed -->
+    <div class="state-label"><span class="dot dot-cyan"></span> Manual · collapsed (advisory status only)</div>
+    <div class="card">
+      <div class="body" style="gap:8px;">
+        <div class="pc pc--manual">
+          <div class="pc-row1">
+            <div class="pc-strat">
+              <span class="pc-strat-lbl">Strategy</span>
+              <div class="strategy-segment">
+                <button type="button" class="strat-btn active">📋 Manual</button>
+                <button type="button" class="strat-btn">✨ Recommended</button>
+                <button type="button" class="strat-btn">🦩 Ultralight</button>
+              </div>
+            </div>
+            <div class="pc-right">
+              <button type="button" class="icon-btn">🧰</button>
+              <button type="button" class="icon-btn">⚙️</button>
+              <button type="button" class="pc-disclose" aria-expanded="false">
+                Advisory <span class="chev" aria-hidden="true">▾</span>
+              </button>
+            </div>
+          </div>
+          <div class="pc-row2" role="button" tabindex="0" aria-expanded="false" style="border-bottom:none;">
+            <span class="pc-status-ic" aria-hidden="true">🌤️</span>
+            <span class="pc-status-txt">
+              <span class="pc-chip pc-chip--manual">Manual</span>
+              <span>Your list · weather is <b>advisory</b> only</span>
+            </span>
+            <span class="pc-mini-pills">
+              <span class="fc-pill"><span class="fc-l">Max</span><span class="fc-v">28°C</span></span>
+              <span class="fc-pill"><span class="fc-l">Min</span><span class="fc-v">12°C</span></span>
+            </span>
+          </div>
+        </div>
+        <div class="qa-placeholder">🔍 Quick add search…</div>
+      </div>
+    </div>
+
+    <!-- Manual expanded -->
+    <div class="state-label" style="margin-top:12px;"><span class="dot dot-cyan"></span> Manual · expanded (chips only — no duplicate mode CTAs)</div>
+    <div class="card">
+      <div class="body">
+        <div class="pc pc--manual is-open">
+          <div class="pc-row1">
+            <div class="pc-strat">
+              <span class="pc-strat-lbl">Strategy</span>
+              <div class="strategy-segment">
+                <button type="button" class="strat-btn active">📋 Manual</button>
+                <button type="button" class="strat-btn">✨ Recommended</button>
+                <button type="button" class="strat-btn">🦩 Ultralight</button>
+              </div>
+            </div>
+            <div class="pc-right">
+              <button type="button" class="icon-btn">🧰</button>
+              <button type="button" class="icon-btn">⚙️</button>
+              <button type="button" class="pc-disclose" aria-expanded="true">
+                Hide advisory <span class="chev" aria-hidden="true">▾</span>
+              </button>
+            </div>
+          </div>
+          <div class="pc-row2" role="button" tabindex="0" aria-expanded="true">
+            <span class="pc-status-ic" aria-hidden="true">🌤️</span>
+            <span class="pc-status-txt">
+              <span class="pc-chip pc-chip--manual">Manual</span>
+              <span>Your list · weather is <b>advisory</b> only</span>
+            </span>
+          </div>
+          <div class="pc-row3">
+            <div class="pc-detail">
+              <strong>Packing Advisory</strong> · Trail weather triggers for this trip.
+              Mode is already set above — switch strategy there if you want auto recommendations.
+            </div>
+            <div class="pc-triggers">
+              <div class="wx-rule-chip">
+                <div class="wx-rule-top"><span>❄️ Dawn Low (12°C)</span><span class="card-badge green">Nominal</span></div>
+                <div class="wx-rule-action">Mild overnight temperature</div>
+              </div>
+              <div class="wx-rule-chip">
+                <div class="wx-rule-top"><span>☀️ Day High (28°C)</span><span class="card-badge amber">Heat</span></div>
+                <div class="wx-rule-action">Sun protection advised</div>
+              </div>
+              <div class="wx-rule-chip">
+                <div class="wx-rule-top"><span>🌧️ Rain (40%)</span><span class="card-badge green">Dry-ish</span></div>
+                <div class="wx-rule-action">Shell optional · liner still useful</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="qa-placeholder">🔍 Quick add search…</div>
+      </div>
+    </div>
+
+    <!-- No weather / plugin off -->
+    <div class="state-label" style="margin-top:12px;"><span class="dot dot-amber"></span> No forecast / weather off · still ONE panel</div>
+    <div class="card">
+      <div class="body" style="gap:8px;">
+        <div class="pc pc--nw">
+          <div class="pc-row1">
+            <div class="pc-strat">
+              <span class="pc-strat-lbl">Strategy</span>
+              <div class="strategy-segment">
+                <button type="button" class="strat-btn active">📋 Manual</button>
+                <button type="button" class="strat-btn disabled">✨ Recommended</button>
+                <button type="button" class="strat-btn disabled">🦩 Ultralight</button>
+              </div>
+            </div>
+            <div class="pc-right">
+              <button type="button" class="icon-btn">🧰</button>
+              <button type="button" class="icon-btn">⚙️</button>
+              <!-- No disclosure when there is no expandable weather content -->
+            </div>
+          </div>
+          <div class="pc-row2" style="border-bottom:none; cursor:default;">
+            <span class="pc-status-ic" aria-hidden="true">⚠️</span>
+            <span class="pc-status-txt">
+              <span class="pc-chip pc-chip--warn">No forecast</span>
+              <span><b>Weather off</b> · add a key for live gear logic. Manual mode.</span>
+            </span>
+          </div>
+        </div>
+        <div class="qa-placeholder">🔍 Quick add search…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     DESIGN NOTES
+     ═══════════════════════════════════════════════════════════════════ -->
+<h2 style="margin-top:36px;">Design notes</h2>
+<div class="why">
+  <div>
+    <b>1. Yes — consolidate.</b> Strategy and weather are one concern on this card: “pack policy + the forecast driving it.”
+    Two stacked boxes double the border/chrome, and the banner title already paraphrases the active strategy
+    (<i>Manual Advisory</i> vs <i>N Rules Applied</i>).
+  </div>
+  <div>
+    <b>2. One panel, three rows.</b>
+    <code>gp-pack-context</code> (suggested class) replaces both <code>gp-strategy-bar</code> and <code>gp-wx-banner</code>:
+    <br>· <b>Row 1</b> — Strategy segment (unchanged control) + Closet/Optimizer shortcuts + a single disclosure (“Weather rules” / “Advisory”).
+    <br>· <b>Row 2</b> — Always-visible one-line status: mode chip + short reading + up to 3 mini pills (today’s collapsed <code>.gp-wx-mini</code>).
+    <br>· <b>Row 3</b> — Expandable body only: advisory sentence + full trigger chips / rule grid. No second collapsible head.
+  </div>
+  <div>
+    <b>3. Kill the second strategy UI.</b> Manual body’s “Prefer recommendations / Ultralight” buttons duplicate row 1.
+    Keep mode changes on the segment only (one owner, same rule as the retired Strategy dropdown).
+  </div>
+  <div>
+    <b>4. Disclosure has exactly one job.</b> It expands weather <i>detail</i>, not strategy. When there is no expandable
+    weather content (plugin off / no key / no forecast), hide the disclosure and keep row 2 as a static amber status —
+    same fail-soft as today’s <code>gp-wx-banner--nw</code>, without a collapsible that opens to nothing useful.
+  </div>
+  <div>
+    <b>5. Defaults stay familiar.</b> Detail starts collapsed (persist in the existing fold key
+    <code>GP_WX_BANNER_FOLD_KEY</code>, rename optional). Strategy segment stays primary on the left; shortcuts stay right.
+    Quick-add and the checklist are unchanged below the panel.
+  </div>
+  <div>
+    <b>6. Implementation sketch (not in this mockup).</b> Emit one builder
+    <code>_buildPackContextHtml({ strategy, hasWeather, wxCtx, mustCount, autoCount, collapsed })</code>;
+    wire strategy clicks + one disclosure toggle on <code>.pc-row2</code> / disclosure button;
+    reuse <code>_triggerStrip</code> and <code>_weatherContext</code> inside row 3 only;
+    delete the strategy-bar block and the banner head/mini structure from the mount path.
+    Tests that pin <code>gp-strategy-bar</code> / <code>gp-wx-banner</code> order move to the new panel hooks.
+  </div>
+  <div>
+    <b>7. What we are NOT merging.</b> Weight Optimizer strip, Quick Add, filter tabs, and Confirm CTA stay separate —
+    different subjects (swaps, search, categories, completion). This consolidation is only the top policy + weather pair.
+  </div>
+</div>
+
+<script>
+  // Demo-only: toggle row 3 open/closed so the mockup can be inspected live.
+  document.querySelectorAll('.pc-row2, .pc-disclose').forEach(function (el) {
+    el.addEventListener('click', function (e) {
+      var panel = el.closest('.pc');
+      if (!panel || panel.classList.contains('pc--nw')) return;
+      // Strategy / shortcut buttons inside row1 should not open the panel
+      // when the disclosure itself is clicked — disclosure handles it.
+      if (e.target.closest('.strat-btn') || e.target.closest('.icon-btn')) return;
+      panel.classList.toggle('is-open');
+      var open = panel.classList.contains('is-open');
+      panel.querySelectorAll('[aria-expanded]').forEach(function (a) {
+        a.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
+  });
+</script>
+</body>
+</html>
