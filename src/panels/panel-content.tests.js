@@ -11141,6 +11141,20 @@ async function runTests() {
     t.assert(!!railBlock && /border-radius:\s*12px/.test(railBlock[0])
       && /padding:\s*9px 13px/.test(railBlock[0]) && /font-size:\s*12\.5px/.test(railBlock[0]),
       'the category rail uses the .gop-cat-tab metrics (12px radius, 9px/13px, 12.5px label)');
+    // Each category rail chip carries its OWN GearTaxonomy hue (--cat-c)
+    // on the border + bottom bar — the same per-item treatment the activity
+    // ribbon gets from --act-c (user: "gc-cat-chips needs a border too ...
+    // used our unified category color").
+    t.assert(/#gc-cat-chips \.gc-chip \{[^}]*--cat-c/.test(gcCss)
+      && /#gc-cat-chips \.gc-chip:hover \{[^}]*--cat-c/.test(gcCss),
+      'category rail chips tint their resting + hover border from --cat-c');
+    t.assert(/#gc-cat-chips \.gc-chip::after \{[\s\S]{0,240}height:\s*3px/.test(gcCss)
+      && /#gc-cat-chips \.gc-chip\.active::after \{[\s\S]{0,240}--cat-c/.test(gcCss),
+      'category rail chips carry the matching 3px bottom accent bar');
+    t.assert(/data-cat="all" style="--cat-c:#38bdf8"/.test(readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8')),
+      'All Items stamps --cat-c (taxonomy cyan); named chips use _catColor(GearTaxonomy)');
+    t.assert(/#gc-cat-chips \.gc-chip \{[\s\S]{0,80}overflow:\s*hidden/.test(gcCss),
+      'category rail clips the bottom bar to its radius (position/overflow)');
 
     // 4. The Auto-Fill robot + its label share one centre line (user request).
     const editCss = readSrc(path.join(__dirname, '..', 'components', 'GearEditDialog.html'), 'utf8');
