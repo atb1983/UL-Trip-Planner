@@ -341,6 +341,24 @@ if (owner) {
 assert(/\[data-widget-state="mini"\][^{}]{0,40}\{[^{}]{0,300}?min-height:\s*84px/.test(composedClean),
   'composed Styles.html carries the 84px collapsed box (run: npm run sync:styles)');
 
+// ── 9. Emergency SOS dialog body ships globally ───────────────────────────
+// The dashboard/AT hero SOS chip falls back to the same gconfirm body with
+// NO ActiveTripFullWidget mounted, so `.atf-sos-*` must be in the composed
+// cascade — not only in the widget's mount-time style injector.
+const sosPartial = partials.find((p) => p.name === '_active-trip-sos.css');
+assert(!!sosPartial, '_active-trip-sos.css exists (SOS dialog body partial)');
+if (sosPartial) {
+  assert(/\.atf-sos-body\s*\{/.test(sosPartial.css),
+    'the partial declares .atf-sos-body');
+  assert(/\.atf-sos-body\s*\{/.test(composedClean),
+    'composed Styles.html carries .atf-sos-body (run: npm run sync:styles)');
+  assert(/\.atf-sos-protocol\s*\{/.test(composedClean),
+    'composed Styles.html carries .atf-sos-protocol');
+  const rebuild = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'rebuild-styles.mjs'), 'utf8');
+  assert(rebuild.indexOf("'_active-trip-sos.css'") !== -1,
+    'rebuild-styles IMPORT_ORDER includes _active-trip-sos.css');
+}
+
 console.log(`\nstyles (cascade guards): ${pass} passed, ${fail} failed`);
 for (const f of failures) console.log('  ✗ ' + f);
 process.exitCode = fail ? 1 : 0;

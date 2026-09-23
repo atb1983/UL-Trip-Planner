@@ -640,32 +640,9 @@ function _injectActiveTripStyles() {
     '.atf-sub-btn#atf-sos-btn { background:rgba(239, 68, 68, 0.14); border:1px solid rgba(248, 113, 113, 0.45); color:#fecaca; }' +
     '.atf-sub-btn#atf-sos-btn:hover { background:rgba(239, 68, 68, 0.24); border-color:#f87171; color:#fee2e2; }' +
 
-    // Emergency SOS dialog body (rendered inside the shared gconfirm card —
-    // styles are global like the rest of the widget's injected CSS)
-    '.atf-sos-body { display:flex; flex-direction:column; gap:8px; padding:2px 0; }' +
-    '.atf-sos-line { display:flex; align-items:center; justify-content:space-between; gap:12px; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.1); border-radius:10px; padding:9px 12px; font-size:12px; }' +
-    '.atf-sos-label { color:var(--text-secondary, #94a3b8); font-weight:600; white-space:nowrap; }' +
-    '.atf-sos-value { color:#fff; font-weight:800; text-align:right; word-break:break-word; }' +
-    '.atf-sos-call { color:#6ee7b7; font-weight:800; text-decoration:none; }' +
-    '.atf-sos-call:hover { text-decoration:underline; }' +
-    '.atf-sos-warn { display:flex; gap:8px; align-items:flex-start; font-size:12.5px; line-height:1.5; color:#fde68a; }' +
-    // Emergency SOS raw-coordinates block (PR-TF.8): DD/DMS/UTM/MGRS grid,
-    // altitude, get-location + copy controls, and the SOS protocol line.
-    '.atf-sos-coords { margin-top:2px; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:10px; background:rgba(255,255,255,0.02); }' +
-    '.atf-sos-coords-hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }' +
-    '.atf-sos-coords-title { font-size:10px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); }' +
-    '.atf-sos-cta-row { display:flex; gap:6px; }' +
-    '.atf-sos-mini { font-size:10px; font-weight:700; padding:4px 8px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-secondary,#94a3b8); cursor:pointer; margin:0; width:auto; }' +
-    '.atf-sos-mini:hover { background:rgba(255,255,255,0.12); color:#fff; }' +
-    '.atf-sos-mini--primary { color:#a5f3fc; border-color:rgba(6,182,212,0.4); background:rgba(6,182,212,0.12); }' +
-    '.atf-sos-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }' +
-    '.atf-sos-box { padding:7px 8px; border-radius:9px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); min-width:0; }' +
-    '.atf-sos-box-lbl { font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); }' +
-    '.atf-sos-box-val { font-family:ui-monospace, Menlo, monospace; font-size:11px; font-weight:700; color:#e2e8f0; margin-top:2px; word-break:break-all; line-height:1.3; }' +
-    '.atf-sos-alt { margin-top:7px; font-size:11px; color:var(--text-secondary,#94a3b8); }' +
-    '.atf-sos-alt b { color:#6ee7b7; font-weight:800; }' +
-    '.atf-sos-protocol { margin-top:8px; padding:8px 10px; border-radius:10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.25); color:#fde68a; font-size:10.5px; line-height:1.5; }' +
-    '.atf-sos-empty { font-size:11px; color:var(--text-secondary,#94a3b8); padding:8px 2px; }' +
+    // Emergency SOS dialog body lives in src/styles/styles/_active-trip-sos.css
+    // (composed into Styles.html) so the dashboard hero chip's fallback —
+    // which opens the same dialog WITHOUT this widget mounted — is styled too.
 
     // Compact Focus-card variant — bordered card so it reads as a grid card
     // (the full widget is a borderless panel inside the inspector chrome).
