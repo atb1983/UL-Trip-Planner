@@ -9041,6 +9041,76 @@ async function runTests() {
       'non-backpack items stay out of the Backpack matrix');
   });
 
+  await tester.group('GearOptimizerPanel: shelter kit recommends one condition-appropriate system', (t) => {
+    const shelterHtml = (temp) => {
+      const state = {
+        'td_gop_cat': 'Shelter',
+        'td_gop_mode': 'recommended',
+        'td_gop_view': 'compact',
+        'td_gop_sim': '1',
+        'td_gop_temp': String(temp),
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: {
+          getItem: (key) => (key in state ? state[key] : null),
+          setItem() {}, removeItem() {},
+        },
+        cachedGearItems: [],
+        globalShowToast() {},
+        globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {},
+        API: null,
+      });
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      const slider = slot.querySelector('#sim-temp-slider');
+      if (slider) {
+        slider.value = String(temp);
+        slider.dispatchEvent({ type: 'input', target: slider, preventDefault() {} });
+      }
+      return slot.innerHTML;
+    };
+    const cool = shelterHtml(5);
+    t.assert(cool.indexOf('UL Trekking Pole Tent') !== -1 && cool.indexOf('Flat Tarp') === -1 && cool.indexOf('Bivy Sack') === -1,
+      'cooler conditions recommend a tent, not a tarp or bivy');
+    t.assert(/GK\.suggestFor\(catKey, kitBand, kitAct\)/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'))),
+      'the kit view resolves suggestions through the shared condition-aware GearKit lookup');
+  });
+
+  await tester.group('GearOptimizerPanel: matrix column badge counts visible items only', (t) => {
+    const state = {
+      'td_gop_cat': 'Backpack',
+      'td_gop_view': 'table',
+      'td_gop_mode': 'recommended',
+      'td_gop_sim': '1',
+      'td_gop_temp': '25',
+      'td_gop_act': 'hiking',
+    };
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: {
+        getItem: (key) => (key in state ? state[key] : null),
+        setItem() {}, removeItem() {},
+      },
+      cachedGearItems: [
+        { id: '1', name: 'Cold Pack', category: 'Backpack 🎒', bestForTemp: 'range5_8', bestForActivity: 'hiking' },
+        { id: '2', name: 'my backpack', category: 'Backpack 🎒', bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const html = slot.innerHTML;
+    const matrixStart = html.indexOf('<table class="gop-matrix"');
+    const matrixEnd = html.indexOf('</table>', matrixStart);
+    const matrix = html.slice(matrixStart, matrixEnd);
+    const packHeader = html.match(/<th[^>]*>.*?Pack.*?<span class="gop-col-count">(\d+)<\/span><\/th>/);
+    t.assert(!!packHeader && packHeader[1] === '1',
+      'a hidden-temperature second backpack does not inflate the Pack column badge');
+    t.assert(matrix.indexOf('Cold Pack') === -1 && matrix.indexOf('my backpack') !== -1,
+      'the Pack column badge and visible cell agree on the active backpack');
+  });
+
   // ── Gear Optimizer v2 — dynamic interaction flows ───────────────────────
   // Exercise the real click paths (mode switching, search, filter, view
   // toggle, category rail, assign) through the mock DOM — not just static
@@ -9856,17 +9926,20 @@ async function runTests() {
         'Companion suggests dog-sleep gear too (got: ' + names + ')');
     }
 
-    // 2. Shelter kit checklist fills every column (tent / tarp / bivy /
-    //    ground / footprint / stakes).
+    // 2. Shelter kit checklist fills the active condition's one shelter
+    //    system plus the universal shelter accessories. The default
+    //    simulator band is cool, so it recommends the tent, not tarp/bivy.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
       const slot = mount(win);
       slot.querySelector('[data-gop-cat="Shelter"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-cat="Shelter"]') }));
       toRecommended(slot);
       const names = sugNames(slot);
-      for (const layer of ['UL Trekking Pole Tent', 'Flat Tarp', 'Bivy Sack', 'Groundsheet', 'Tent Footprint', 'Titanium Stakes']) {
+      for (const layer of ['UL Trekking Pole Tent', 'Groundsheet', 'Tent Footprint', 'Titanium Stakes']) {
         t.assert(names.indexOf(layer) !== -1, 'Shelter kit suggests ' + layer + ' (got: ' + names + ')');
       }
+      t.assert(names.indexOf('Flat Tarp') === -1 && names.indexOf('Bivy Sack') === -1,
+        'cool Shelter kit does not stack tarp and bivy alternatives');
     }
 
     // 3. Cook & Hydration kit checklist fills stove / cookware / filter /
@@ -10176,6 +10249,37 @@ async function runTests() {
       t.assert(slot.querySelector('#sim-pack-weight') !== null
         && (slot.querySelector('#sim-pack-weight').textContent || '').indexOf('kg') !== -1,
         'drawer renders the active pack weight');
+
+      // 1a. The score is an accessible button that opens its own explanation
+      //     dialog, rather than presenting an unexplained percentage.
+      const scoreBtn = slot.querySelector('#btn-score-details');
+      const scoreModal = slot.querySelector('#gop-score-details-modal');
+      t.assert(scoreBtn !== null
+        && scoreBtn.tagName === 'BUTTON'
+        && scoreBtn.getAttribute('aria-haspopup') === 'dialog'
+        && scoreBtn.getAttribute('aria-expanded') === 'false'
+        && scoreBtn.getAttribute('aria-controls') === 'gop-score-details-modal'
+        && scoreModal !== null
+        && scoreModal.hasAttribute('hidden'),
+        'score HUD renders as a dialog trigger and its explanation starts hidden');
+      scoreBtn.dispatchEvent(evt('click', { target: scoreBtn }));
+      t.assert(!scoreModal.hasAttribute('hidden')
+        && scoreBtn.getAttribute('aria-expanded') === 'true',
+        'clicking the score opens the score details dialog and marks the trigger expanded');
+      const scoreText = (function collectScoreText(el) {
+        if (!el) return '';
+        let text = el.textContent || '';
+        (el.children || []).forEach((child) => { text += collectScoreText(child); });
+        return text;
+      })(scoreModal);
+      t.assert(scoreText.indexOf('Why ') !== -1
+        && scoreText.indexOf('How this score works') !== -1
+        && scoreText.indexOf('How to score 100%') !== -1
+        && (scoreText.indexOf('Needs') !== -1
+          || scoreText.indexOf('Every tested condition is covered') !== -1),
+        'score dialog explains the result, the scoring method, and the path to 100%');
+      slot.querySelector('#btn-done-score-details').dispatchEvent(evt('click', { target: slot.querySelector('#btn-done-score-details') }));
+      t.assert(scoreModal.hasAttribute('hidden'), 'Done closes the score details dialog');
       // Switching to Manual with the sim ON hides the drawer again.
       setMode(slot, 'manual');
       t.assert(slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),

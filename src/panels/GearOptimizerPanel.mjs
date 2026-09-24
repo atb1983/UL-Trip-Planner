@@ -196,8 +196,8 @@
     return fallback || key;
   }
 
-  // Focus traps for the four dialogs (anatomy, pack summary, assign picker,
-  // shared swap drawer) — the shared FocusTrap (js/focus-trap.mjs, exposed
+  // Focus traps for the five dialogs (score details, anatomy, pack summary,
+  // assign picker, shared swap drawer) — the shared FocusTrap (js/focus-trap.mjs, exposed
   // as window.FocusTrap) keeps Tab inside the dialog and restores focus to
   // the trigger on close. Absent the bridge (test sandbox) the dialogs
   // still open/close; keyboard focus just isn't trapped.
@@ -1391,8 +1391,32 @@
       (showAct ? '<th aria-sort="' + (_sortActDir === 'order' ? 'none' : (_sortActDir === 'asc' ? 'ascending' : 'descending')) + '" style="min-width:92px"><button type="button" class="gop-th-sort" data-sort-act="1" title="' + _t('panel.gearOptimizer.sortActivities', 'Sort activities —') + ' ' + actSortTxt + '">' + _t('panel.gearOptimizer.activity', 'Activity') + ' <span class="gop-th-sort-arrow" aria-hidden="true">' + actArrow + '</span></button></th>' : '');
     for (var c = 0; c < cat.cols.length; c++) {
       var col = cat.cols[c];
+      // Count the distinct items this matrix can actually display, not every
+      // closet item carrying the layer. The simulator may show only one
+      // temperature band, so a second pack that only matches a hidden band
+      // must not inflate the column badge.
       var n = 0;
-      for (var i = 0; i < viewItems.length; i++) if (viewItems[i].layer === col.key) n++;
+      var counted = {};
+      for (var i = 0; i < viewItems.length; i++) {
+        var countItem = viewItems[i];
+        if (!countItem || countItem.layer !== col.key) continue;
+        var countName = countItem.name || countItem.item || '';
+        if (!countName || counted[countName]) continue;
+        var visible = false;
+        for (var ct = 0; ct < temps.length && !visible; ct++) {
+          var countTemp = temps[ct];
+          for (var ca = 0; ca < acts.length; ca++) {
+            var countAct = acts[ca];
+            if (_activeAct !== 'all' && countAct.key !== _activeAct) continue;
+            if (countItem.temp.indexOf('any') !== -1) {
+              if (_matches(countItem, 'any', countAct.key)) { visible = true; break; }
+            } else if (_matches(countItem, countTemp.key, countAct.key)) {
+              visible = true; break;
+            }
+          }
+        }
+        if (visible) { counted[countName] = true; n++; }
+      }
       html += '<th><span class="gop-layer-ico">' + col.ico + '</span>' + _esc(col.label) + '<span class="gop-col-count">' + n + '</span></th>';
     }
     html += '</tr></thead><tbody>';
@@ -1493,7 +1517,16 @@
     var items = [];
     for (var i = 0; i < pool.length; i++) if (pool[i].layer === layer) items.push(pool[i]);
     var suggs = [];
-    var ss = SUGGEST[catKey] || [];
+    // Kit cards have no matrix of their own, so resolve their suggestions at
+    // the live simulator's temperature/activity. This is the same GearKit
+    // lookup the table and compact rows use; it keeps alternative shelter
+    // systems exclusive (bivy hot · tarp mid-hot · tent cooler) instead of
+    // showing the whole catalog at once.
+    var kitBand = _bandForTemp(_simTemp);
+    var kitAct = _activeAct === 'all' ? 'any' : _activeAct;
+    var ss = (GK && typeof GK.suggestFor === 'function')
+      ? GK.suggestFor(catKey, kitBand, kitAct)
+      : (SUGGEST[catKey] || []);
     for (var s = 0; s < ss.length; s++) if (ss[s].layer === layer && _searchOk(ss[s])) suggs.push(ss[s]);
     if (!items.length && (_mode === 'manual' || !suggs.length)) return null;
     if (_mode === 'ultralight') {
@@ -1949,19 +1982,140 @@
     return _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? (multiDays * 800) : 1200;
   }
 
-  function _renderSimulatorDrawer() {
-    var totalSlots = 0;
-    var coveredSlots = 0;
+  function _simCoverageScoreModel() {
     var actsToCheck = _activeAct === 'all' ? _ACTS : [{ key: _activeAct }];
+    var model = {
+      total: 0, covered: 0, partial: 0, gaps: 0,
+      points: 0, score: 100, entries: []
+    };
     for (var t = 0; t < TEMPS.length; t++) {
+      var temp = TEMPS[t];
+      var spec = _requiredLayers('Clothing', temp.key);
       for (var a = 0; a < actsToCheck.length; a++) {
-        totalSlots++;
-        var st = _coverageState('Clothing', TEMPS[t].key, actsToCheck[a].key);
-        if (st === 'covered') coveredSlots += 1.0;
-        else if (st === 'partial') coveredSlots += 0.5;
+        var actKey = actsToCheck[a].key;
+        var missing = [];
+        var ri;
+        for (ri = 0; ri < spec.req.length; ri++) {
+          if (!_layerHasItem('Clothing', spec.req[ri], temp.key, actKey)) {
+            missing.push(_layerLabel('Clothing', spec.req[ri]));
+          }
+        }
+        for (var gi = 0; gi < spec.anyOf.length; gi++) {
+          var group = spec.anyOf[gi] || [];
+          var groupHasItem = false;
+          for (var mi = 0; mi < group.length; mi++) {
+            if (_layerHasItem('Clothing', group[mi], temp.key, actKey)) {
+              groupHasItem = true;
+              break;
+            }
+          }
+          if (!groupHasItem) {
+            var groupLabels = [];
+            for (var li = 0; li < group.length; li++) {
+              groupLabels.push(_layerLabel('Clothing', group[li]));
+            }
+            if (groupLabels.length) missing.push(groupLabels.join(' / '));
+          }
+        }
+
+        model.total++;
+        var state = missing.length ? (_coverageState('Clothing', temp.key, actKey) || 'gap') : 'covered';
+        if (state === 'covered') {
+          model.covered++;
+          model.points += 1;
+        } else if (state === 'partial') {
+          model.partial++;
+          model.points += 0.5;
+          model.entries.push({
+            tempLabel: temp.label,
+            tempIcon: temp.icon,
+            actLabel: actKey === 'any' ? _t('panel.gearOptimizer.anyActivity', 'Any activity') : _actDisplay(actKey),
+            state: state,
+            missing: missing
+          });
+        } else {
+          model.gaps++;
+          model.entries.push({
+            tempLabel: temp.label,
+            tempIcon: temp.icon,
+            actLabel: actKey === 'any' ? _t('panel.gearOptimizer.anyActivity', 'Any activity') : _actDisplay(actKey),
+            state: state,
+            missing: missing
+          });
+        }
       }
     }
-    var scoreVal = totalSlots > 0 ? Math.round((coveredSlots / totalSlots) * 100) : 100;
+    model.score = model.total > 0 ? Math.round((model.points / model.total) * 100) : 100;
+    return model;
+  }
+
+  function _scoreDetailsModalHtml(model, scoreText, scoreColor) {
+    var title = _t('panel.gearOptimizer.scoreDetailsTitle', 'Why {score}?').replace('{score}', model.score + '%');
+    var summary = _t('panel.gearOptimizer.scoreSummary', '{covered} fully covered · {partial} partial · {gaps} with no coverage')
+      .replace('{covered}', model.covered)
+      .replace('{partial}', model.partial)
+      .replace('{gaps}', model.gaps);
+    var rows = '';
+    for (var i = 0; i < model.entries.length; i++) {
+      var entry = model.entries[i];
+      var chips = '';
+      for (var m = 0; m < entry.missing.length; m++) {
+        chips += '<span class="gop-score-need-chip">' + _esc(entry.missing[m]) + '</span>';
+      }
+      var stateLabel = entry.state === 'partial'
+        ? _t('panel.gearOptimizer.partial', 'partial')
+        : _t('panel.gearOptimizer.gap', 'gap');
+      rows += '<div class="gop-score-detail-row" data-state="' + _escAttr(entry.state) + '">' +
+        '<div class="gop-score-detail-head">' +
+          '<span class="gop-score-detail-condition">' + (entry.tempIcon || '') + ' ' + _esc(entry.tempLabel) + ' · ' + _esc(entry.actLabel) + '</span>' +
+          '<span class="gop-score-detail-state">' + _esc(stateLabel) + '</span>' +
+        '</div>' +
+        '<div class="gop-score-detail-needs"><span>' + _t('panel.gearOptimizer.scoreNeeds', 'Needs') + ':</span>' + chips + '</div>' +
+      '</div>';
+    }
+    if (!rows) {
+      rows = '<div class="gop-score-complete">' +
+        '<strong>✓ ' + _t('panel.gearOptimizer.scoreCompleteTitle', 'Every tested condition is covered') + '</strong>' +
+        '<span>' + _t('panel.gearOptimizer.scoreCompleteBody', 'No required clothing layer is missing from the selected temperature and activity range.') + '</span>' +
+      '</div>';
+    }
+
+    return '<div class="gop-score-modal-overlay" id="gop-score-details-modal" hidden>' +
+      '<div class="gop-score-modal" role="dialog" aria-modal="true" aria-labelledby="gop-score-details-title">' +
+        '<div class="gop-score-modal-header">' +
+          '<div><span class="gop-score-modal-eyebrow">' + _t('panel.gearOptimizer.scoreReadiness', 'Gear readiness') + '</span>' +
+            '<h2 class="gop-score-modal-title" id="gop-score-details-title">' + _esc(title) + '</h2></div>' +
+          '<span class="gop-score-modal-verdict" style="color:' + scoreColor + ';">' + _esc(scoreText) + '</span>' +
+          '<button type="button" class="gop-mcp-close" id="btn-close-score-details" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
+        '</div>' +
+        '<div class="gop-score-modal-body">' +
+          '<div class="gop-score-summary">' + _esc(summary) + '</div>' +
+          '<section class="gop-score-explain">' +
+            '<h3>' + _t('panel.gearOptimizer.scoreHowTitle', 'How this score works') + '</h3>' +
+            '<p>' + _t('panel.gearOptimizer.scoreHowBody', 'Each temperature × activity cell contributes one point when fully covered, half a point when partially covered, and zero when uncovered. Weather-adjusted required clothing layers drive the verdict.') + '</p>' +
+          '</section>' +
+          '<section class="gop-score-explain gop-score-explain--goal">' +
+            '<h3>' + _t('panel.gearOptimizer.score100Title', 'How to score 100%') + '</h3>' +
+            '<p>' + _t('panel.gearOptimizer.score100Body', 'Fully cover every required layer in every condition listed below. In this mode, a compatible closet item, a reusable item, or an expert suggestion all count toward coverage.') + '</p>' +
+          '</section>' +
+          '<section class="gop-score-detail-list">' +
+            '<h3>' + (model.entries.length
+              ? _t('panel.gearOptimizer.scoreGapsTitle', 'What is keeping the score below 100%')
+              : _t('panel.gearOptimizer.scoreCompleteTitle', 'Every tested condition is covered')) + '</h3>' +
+            rows +
+          '</section>' +
+        '</div>' +
+        '<div class="gop-score-modal-footer">' +
+          '<span>' + _t('panel.gearOptimizer.scoreFooter', 'The score updates when temperature, weather, activity, mode, or closet coverage changes.') + '</span>' +
+          '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-score-details">' + _t('panel.gearOptimizer.done', 'Done') + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function _renderSimulatorDrawer() {
+    var scoreModel = _simCoverageScoreModel();
+    var scoreVal = scoreModel.score;
     var scoreText = scoreVal >= 90 ? _t('panel.gearOptimizer.scoreDialed', 'Dialed') : scoreVal >= 75 ? _t('panel.gearOptimizer.scoreGood', 'Good') : scoreVal >= 50 ? _t('panel.gearOptimizer.scorePartial', 'Partial') : _t('panel.gearOptimizer.scoreGaps', 'Gaps');
     var scoreColor = scoreVal >= 90 ? '#34d399' : scoreVal >= 75 ? '#38bdf8' : scoreVal >= 50 ? '#fbbf24' : '#f87171';
 
@@ -2137,16 +2291,16 @@
             '<span class="sim-hud-title">🌍 ' + _t('panel.gearOptimizer.telemetry', 'Forecast Telemetry') + '</span>' +
             // Score is ONE unit in the head: ring + label side-by-side, so
             // the gauge can never collide with a body meta row.
-            '<div class="sim-hud-score">' +
-              '<div class="metric-gauge">' +
+            '<button type="button" class="sim-hud-score" id="btn-score-details" aria-haspopup="dialog" aria-expanded="false" aria-controls="gop-score-details-modal" aria-label="' + _t('panel.gearOptimizer.scoreDetailsAria', 'View why the gear readiness score is {score}').replace('{score}', scoreVal + '%') + '" title="' + _t('panel.gearOptimizer.scoreDetailsHint', 'See the score breakdown and how to reach 100%') + '">' +
+              '<span class="metric-gauge">' +
                 '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg-circle" cx="18" cy="18" r="15"/><circle class="val-circle" id="radial-gauge-circle" cx="18" cy="18" r="15" style="stroke:' + scoreColor + '; stroke-dashoffset:' + strokeDashoffset + ';"/></svg>' +
                 '<span class="metric-gauge-text" id="radial-gauge-val" style="color:' + scoreColor + ';">' + scoreVal + '%</span>' +
-              '</div>' +
-              '<div class="sim-env-meta-item">' +
+              '</span>' +
+              '<span class="sim-env-meta-item">' +
                 '<span class="sem-ico">🛡️</span>' +
                 '<span class="sem-val" id="metric-score-text" style="color:' + scoreColor + ';">' + scoreText + '</span>' +
-              '</div>' +
-            '</div>' +
+              '</span>' +
+            '</button>' +
           '</div>' +
           '<div class="sim-env-body">' +
             '<div class="sim-temp-arc-wrap">' +
@@ -2205,7 +2359,7 @@
           '</div>' +
         '</div>' +
       '</div>' +
-    '</div>';
+    '</div>' + _scoreDetailsModalHtml(scoreModel, scoreText, scoreColor);
   }
 
   function _renderAnatomyModal() {
@@ -4471,6 +4625,28 @@
     // bands rebuilt the whole panel and the dialog flickered).
     if (anatomyModal) _bindAnatomyModal(anatomyModal);
 
+    var scoreBtn = container.querySelector('#btn-score-details');
+    var scoreModal = container.querySelector('#gop-score-details-modal');
+    var closeScoreBtn = container.querySelector('#btn-close-score-details');
+    var doneScoreBtn = container.querySelector('#btn-done-score-details');
+    function closeScoreDetails() {
+      if (scoreModal) scoreModal.setAttribute('hidden', '');
+      if (scoreBtn) scoreBtn.setAttribute('aria-expanded', 'false');
+      _trapDeactivate('score');
+    }
+    if (scoreBtn && scoreModal) {
+      scoreBtn.addEventListener('click', function () {
+        scoreModal.removeAttribute('hidden');
+        scoreBtn.setAttribute('aria-expanded', 'true');
+        _trapActivate('score', scoreModal.querySelector('.gop-score-modal'));
+      });
+      if (closeScoreBtn) closeScoreBtn.addEventListener('click', closeScoreDetails);
+      if (doneScoreBtn) doneScoreBtn.addEventListener('click', closeScoreDetails);
+      scoreModal.addEventListener('click', function (e) {
+        if (e && e.target === scoreModal) closeScoreDetails();
+      });
+    }
+
     var openPackBtn = container.querySelector('#btn-open-sim-pack');
     var packModal = container.querySelector('#pack-summary-modal');
     var closePackBtn = container.querySelector('#btn-close-pack-summary');
@@ -4605,6 +4781,7 @@
       if (e.key === 'Escape') {
         _chipPopClose();
         _closeSwapDialog();
+        _trapDeactivate('score');
         _trapDeactivate('anatomy');
         _trapDeactivate('pack');
         _trapDeactivate('swap');
@@ -4614,6 +4791,10 @@
           var ob = slot.querySelector('#gop-overflow-btn');
           if (op) op.setAttribute('hidden', '');
           if (ob) ob.setAttribute('aria-expanded', 'false');
+          var scoreM = slot.querySelector('#gop-score-details-modal');
+          if (scoreM) scoreM.setAttribute('hidden', '');
+          var scoreTrigger = slot.querySelector('#btn-score-details');
+          if (scoreTrigger) scoreTrigger.setAttribute('aria-expanded', 'false');
           var anatomyM = slot.querySelector('#anatomy-modal');
           if (anatomyM) anatomyM.setAttribute('hidden', '');
           var packM = slot.querySelector('#pack-summary-modal');

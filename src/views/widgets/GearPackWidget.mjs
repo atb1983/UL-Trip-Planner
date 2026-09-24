@@ -2859,10 +2859,31 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (_recCtx) {
         var _listPresent = _checklistPresentSet(packed);
         var _listRows = [];
+        // A trip has one carry system. When the closet owns several compatible
+        // backpacks, keep one recommended carry row instead of presenting
+        // every owned pack as a separate recommendation. A checklist row wins
+        // when the user has already selected one. Other layers retain their
+        // existing list behavior (multiple compatible rows are intentional).
+        var _carryRecommended = false;
+        var _presentCarry = false;
+        for (var pli = 0; pli < filtered.length; pli++) {
+          var pIt = filtered[pli];
+          if (pIt && _layer(pIt).cls === 'carry'
+              && _packedKeyHas(_listPresent, pIt._name || pIt.name || pIt.item || '')) {
+            _presentCarry = true;
+            break;
+          }
+        }
         for (var lri = 0; lri < filtered.length; lri++) {
           var lIt = filtered[lri];
           if (!lIt) continue;
-          if (lIt._badge || _packedKeyHas(_listPresent, lIt._name)) _listRows.push(lIt);
+          var lName = lIt._name || lIt.name || lIt.item || '';
+          var lPresent = _packedKeyHas(_listPresent, lName);
+          if (lIt._badge === 'auto' && _layer(lIt).cls === 'carry' && !lPresent) {
+            if (_presentCarry || _carryRecommended) continue;
+            _carryRecommended = true;
+          }
+          if (lIt._badge || lPresent) _listRows.push(lIt);
         }
         filtered = _listRows;
       }

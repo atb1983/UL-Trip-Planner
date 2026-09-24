@@ -667,6 +667,19 @@ tester.group('refreshRouteDetails — shared stats drive descent + transport mod
   t.assert(bySel['#td-route-details-act'].textContent === '🥾 Hike',
     'hiking + walk transport states the movement only once');
 
+  // Legacy routes may omit activity or carry a decorated activity label while
+  // retaining transportMode. activityMeta() falls back to Hike, so walk must
+  // not come back as a second, contradictory Foot-hiking label.
+  const decoratedHike = Object.assign({}, route, { activity: 'Hike 🎾', transportMode: 'walk' });
+  win.TripMapPreviewCard.refreshRouteDetails(canvas, decoratedHike);
+  t.assert(bySel['#td-route-details-act'].textContent === '🥾 Hike',
+    'decorated Hike activity + walk transport states the movement only once');
+  const legacyWalk = Object.assign({}, route, { transportMode: 'walk' });
+  delete legacyWalk.activity;
+  win.TripMapPreviewCard.refreshRouteDetails(canvas, legacyWalk);
+  t.assert(bySel['#td-route-details-act'].textContent === '🥾 Hike',
+    'legacy route with only walk transport does not append Foot-hiking');
+
   // Unknown mode / absent bridge → no mode suffix; descent falls back to —.
   const { win: win2 } = runModule(null, { skipRouteHelpers: true });
   const { canvas: c2, bySel: b2 } = buildCardTree();

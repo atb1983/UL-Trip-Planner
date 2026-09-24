@@ -6625,6 +6625,47 @@ async function runTests() {
       'window.GearKit exposes the canonical band mapping (20°C → gt18)');
     t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.fmtWt(124) === '124 g',
       'shared weight formatter resolves through the GearKit bridge');
+
+    // Two owned backpacks are both valid carry systems, but recommended mode
+    // must present one usable pack choice rather than badge every compatible
+    // backpack as a separate recommendation. A checklist row wins when one is
+    // already selected; otherwise the first matching closet row is the one.
+    const sbBackpacks = buildSandbox({
+      gear: [
+        { name: 'Backpack', category: 'Backpack 🎒', subcategory: 'Essentials>Pack', weight: 1100, bestForTemp: 'any', bestForActivity: 'any' },
+        { name: 'my backpack', category: 'Backpack 🎒', subcategory: 'Essentials>Pack', weight: 801, bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 18 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbBackpacks.sandbox);
+    const backpackSlot = buildMockSlot();
+    sbBackpacks.sandbox.window.mountGearPackWidget(backpackSlot);
+    const backpackHtml = backpackSlot._innerHTML;
+    t.assert((backpackHtml.match(/data-gp-item="Backpack"/g) || []).length === 1
+      && (backpackHtml.match(/data-gp-item="my backpack"/g) || []).length === 0,
+      'recommended mode offers one carry-system backpack, not every compatible backpack');
+
+    const sbSelectedBackpack = buildSandbox({
+      gear: [
+        { name: 'Backpack', category: 'Backpack 🎒', subcategory: 'Essentials>Pack', weight: 1100, bestForTemp: 'any', bestForActivity: 'any' },
+        { name: 'my backpack', category: 'Backpack 🎒', subcategory: 'Essentials>Pack', weight: 801, bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'my backpack': false }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 18 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbSelectedBackpack.sandbox);
+    const selectedBackpackSlot = buildMockSlot();
+    sbSelectedBackpack.sandbox.window.mountGearPackWidget(selectedBackpackSlot);
+    const selectedBackpackHtml = selectedBackpackSlot._innerHTML;
+    t.assert((selectedBackpackHtml.match(/data-gp-item="Backpack"/g) || []).length === 0
+      && (selectedBackpackHtml.match(/data-gp-item="my backpack"/g) || []).length === 1,
+      'a checklist-selected backpack remains the single visible carry choice');
   });
 
   await tester.group('Missing-mandatory is band-scaled (shared requiredLayers; shoes+socks always)', async (t) => {
