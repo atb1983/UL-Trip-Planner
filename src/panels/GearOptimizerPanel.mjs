@@ -1459,7 +1459,6 @@
     // Coverage states come from the full closet; during a search they would
     // contradict what the cells show, so hide them (search = pure lookup).
     var showState = !_searchQ;
-    var nCols = cat.cols.length + (showAct ? 2 : 1);
     // Row-sort controls live on the headers: Temperature toggles
     // coldest-first ⇄ warmest-first (▲/▼), Activity cycles canonical order
     // → A–Z → Z–A. Only row EMISSION is affected — coverage math stays on
@@ -1555,8 +1554,10 @@
     }
     html += '</tr></thead><tbody>';
 
-    // Pinned "Any temperature" group — wildcard items apply to every temp,
-    // so render them once instead of repeating them in all 8 temp rows.
+    // Wildcard rows stay pinned once instead of repeating in all 8 bands, but
+    // they no longer need their own group row: every activity row carries its
+    // own temperature label, so removing group rows saves vertical space
+    // without losing the temperature context.
     var anyItems = [];
     for (var i2 = 0; i2 < viewItems.length; i2++) {
       if (viewItems[i2].temp.indexOf('any') === -1) continue;
@@ -1564,20 +1565,15 @@
       anyItems.push(viewItems[i2]);
     }
     // In ultralight the lightest pick already surfaces any-temp items in every
-    // row, so the pinned wildcard group is redundant — hide it.
+    // row, so the pinned wildcard rows are redundant.
     if (anyItems.length && _mode !== 'ultralight') {
-      html += '<tr class="gop-temp-group gop-tg-any"><td colspan="' + nCols + '">' +
-        '<span class="gop-tg-left">' +
-          '<span class="gop-tg-ico">✨</span>' +
-          '<span class="gop-tg-name" style="color:var(--gop-purple)">Any temperature</span>' +
-        '</span></td></tr>';
       for (var a = 0; a < acts.length; a++) {
         if (_activeAct !== 'all' && acts[a].key !== _activeAct) continue;
         var ar = acts[a];
         html += '<tr class="gop-rule-row gop-tg-any-row">' +
           '<td><div class="gop-cell-combo">' +
             '<span class="gop-row-state gop-row-state--any" title="any-temperature item — counts as covered at every temperature">✳</span>' +
-            (showAct ? '' : '<span class="gop-combo-temp" style="color:var(--gop-purple)">✨ Any</span>') +
+            '<span class="gop-combo-temp" style="color:var(--gop-purple)">✨ Any</span>' +
           '</div></td>' +
           (showAct ? '<td><div class="gop-cell-combo gop-cell-combo--act">' +
             '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span></span>' +
@@ -1591,23 +1587,6 @@
 
     for (var t = 0; t < temps.length; t++) {
       var tr = temps[t];
-      // Group headers only make sense when all activities are shown — when
-      // filtering by a single activity the row header already carries the
-      // temperature, so skip the redundant group row.
-      if (_activeAct === 'all') {
-        html += '<tr class="gop-temp-group" style="--tg-c:' + tr.color + '"><td class="gop-tg-label-cell">' +
-          '<span class="gop-tg-left">' +
-            '<span class="gop-tg-ico">' + tr.icon + '</span>' +
-            '<span class="gop-tg-name" style="color:' + tr.color + '">' + _esc(tr.label) + '</span>' +
-          '</span></td>' +
-          (showAct ? '<td class="gop-tg-spacer-cell"></td>' : '');
-        // One empty cell per layer column keeps the header row aligned with
-        // the data rows below (the essential-layer ★ markers were removed).
-        for (var c3 = 0; c3 < cat.cols.length; c3++) {
-          html += '<td class="gop-tg-ess-cell"></td>';
-        }
-        html += '</tr>';
-      }
       for (var a2 = 0; a2 < acts.length; a2++) {
         if (_activeAct !== 'all' && acts[a2].key !== _activeAct) continue;
         var ar2 = acts[a2];
@@ -1623,7 +1602,7 @@
               (showBadge
                 ? '<span class="gop-row-state gop-row-state--' + st + '" title="' + STATE_LABEL[st] + ' — ' + frac.satisfied + '/' + frac.total + ' layers (' + _esc(_requiredLayers(_activeCat, tr.key).req.join(', ')) + ')">' + STATE_MARK[st] + '</span>'
                 : '') +
-              (showAct ? '' : '<span class="gop-combo-temp">' + tr.icon + ' ' + _esc(tr.label) + '</span>') +
+              '<span class="gop-combo-temp">' + tr.icon + ' ' + _esc(tr.label) + '</span>' +
             '</div>' +
             '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + tr.key + '" data-open-anatomy-act="' + ar2.key + '" title="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '" aria-label="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '"><span aria-hidden="true">🥼</span></button>' +
           '</div></td>' +

@@ -8299,16 +8299,20 @@ async function runTests() {
         'Clothing matrix columns ordered head → torso → legs → bottom (Acc, Gloves, Active, Static/Carry, Shell, Bottom, Socks, Shoes)');
     }
 
-    // 1. The FULL matrix always renders — all 8 temperature groups × the 4
-    //    base activities (32 rows) even with an empty closet; every row ships
-    //    assign triggers; the retired rules CRUD surface is gone.
+    // 1. The FULL matrix always renders — all 8 temperature bands × the 4
+    //    base activities (32 rows) even with an empty closet. The tall
+    //    temperature group rows are omitted; each activity row keeps its own
+    //    temperature label, and every row ships assign triggers.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert((html.match(/gop-temp-group/g) || []).length === 8,
-        'matrix renders all 8 temperature groups (got ' + (html.match(/gop-temp-group/g) || []).length + ')');
+      t.assert((html.match(/gop-temp-group/g) || []).length === 0,
+        'matrix omits redundant temperature group rows to save height');
       t.assert((html.match(/gop-rule-row/g) || []).length === 32,
         'matrix renders 8 temps × 4 activities = 32 rows (got ' + (html.match(/gop-rule-row/g) || []).length + ')');
+      t.assert((html.match(/class="gop-combo-temp"/g) || []).length === 32
+        && html.indexOf('🔥 &gt;18°C') !== -1 && html.indexOf('🏔️ &lt;0°C') !== -1,
+        'every activity row retains its visible temperature label');
       t.assert(html.indexOf('gop-cell-add') !== -1,
         'empty cells render the assign ＋ affordance');
       t.assert((html.match(/data-m-add=/g) || []).length >= 32,
@@ -8634,8 +8638,8 @@ async function runTests() {
         'Recommended still fills a genuinely empty Sun Protection layer with one suggestion');
     }
 
-    // 11. Activity filter: filtering to one activity renders its 8 rows and
-    //     hides the redundant group headers.
+    // 11. Activity filter: filtering to one activity renders its 8 rows;
+    //     group rows stay hidden in both filtered and all-activity states.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_act': 'hiking' }) }));
       const html = win.GearOptimizerPanel.getContent({});
@@ -9417,8 +9421,8 @@ async function runTests() {
         && slot.querySelector('[data-chip-id="4"]') === null,
         'Hiking filter: 8 rows, no group headers, cycling-only item hidden');
       slot.querySelector('[data-gop-act="all"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-act="all"]') }));
-      t.assert(slot.querySelectorAll('.gop-rule-row').length === 32 && slot.querySelectorAll('.gop-temp-group').length === 8,
-        'back to All restores 32 rows + 8 group headers');
+      t.assert(slot.querySelectorAll('.gop-rule-row').length === 32 && slot.querySelectorAll('.gop-temp-group').length === 0,
+        'back to All restores 32 rows without reinstating temperature group headers');
     }
 
     // 4. Table ⇄ Compact view toggle round-trips (via the ⋯ overflow — the
@@ -9472,11 +9476,15 @@ async function runTests() {
         && popEl.textContent.indexOf('Row Sort') === -1,
         'the ⋯ overflow no longer ships the Row Sort section');
       // Clicking the Temperature header once flips coldest-first → warmest
-      // first: the first group is >18°C, the last <0°C.
+      // first: the first activity row is >18°C, the last <0°C. The compact
+      // matrix reads those labels from the rows rather than group headers.
       slot.querySelector('[data-sort-temp="1"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-temp="1"]') }));
-      const groups = slot.querySelectorAll('.gop-temp-group');
-      t.assert(groups.length === 8 && txt(groups[0]).indexOf('>18°C') !== -1 && txt(groups[7]).indexOf('<0°C') !== -1,
-        'Warmest first puts >18°C first and <0°C last (got first=' + txt(groups[0]).slice(0, 40) + ')');
+      const tempSortedRows = slot.querySelectorAll('.gop-rule-row');
+      t.assert(slot.querySelectorAll('.gop-temp-group').length === 0
+        && tempSortedRows.length === 32
+        && txt(tempSortedRows[0]).indexOf('>18°C') !== -1
+        && txt(tempSortedRows[tempSortedRows.length - 1]).indexOf('<0°C') !== -1,
+        'Warmest first puts >18°C first and <0°C last without group rows');
       // One Activity-header click → A–Z reorders the activities in-band.
       slot.querySelector('[data-sort-act="1"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-act="1"]') }));
       t.assert(firstBandActs().join(',') === 'Cycling,Hiking,Running,Walk',
@@ -9500,10 +9508,10 @@ async function runTests() {
         (el.children || []).forEach((c) => { s += ' ' + txt(c); });
         return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
       };
-      const groups = slot.querySelectorAll('.gop-temp-group');
-      t.assert(groups.length === 8 && txt(groups[0]).indexOf('>18°C') !== -1,
-        'saved Warmest first survives reload (first band is >18°C)');
       const rows = slot.querySelectorAll('.gop-rule-row');
+      t.assert(slot.querySelectorAll('.gop-temp-group').length === 0
+        && rows.length === 32 && txt(rows[0]).indexOf('>18°C') !== -1,
+        'saved Warmest first survives reload on the compact row labels');
       t.assert(txt(rows[0]).indexOf('Cycling') !== -1,
         'saved A–Z activity sort survives reload (first row is Cycling)');
     }
@@ -9572,10 +9580,10 @@ async function runTests() {
       t.assert(/gop-cell-chips \{[^}]*width:\s*100%/.test(cssSrc),
         'the chips container fills the cell so chips can use the space');
       // Equal leading meta columns (user: "gop-row-meta all those columns
-      // should have the same width"): the Temperature row-meta cell, its
-      // group-header label cell and the header th all share the Activity
-      // column's 92px minimum so the two leading columns read aligned.
-      t.assert(/gop-matrix thead th:first-child,\s*\.gop-root tr\.gop-rule-row td:first-child,\s*\.gop-root tr\.gop-temp-group td:first-child \{[^}]*min-width:\s*92px/.test(cssSrc),
+      // should have the same width"): the Temperature row-meta cell and the
+      // header th share the Activity column's 92px minimum so the two leading
+      // columns read aligned.
+      t.assert(/gop-matrix thead th:first-child,\s*\.gop-root tr\.gop-rule-row td:first-child \{[^}]*min-width:\s*92px/.test(cssSrc),
         'temperature meta column matches the 92px activity column width');
       // Equal combo cells (user: "all the gop-cell-combo cells in the table
       // got the same width"): the base combo and the --act modifier both pin
@@ -10427,7 +10435,8 @@ async function runTests() {
       const slot = mount(win);
       setMode(slot, 'manual');
       const manualHtml = slot.innerHTML;
-      t.assert((manualHtml.match(/gop-tg-name/g) || []).length >= 8
+      t.assert((manualHtml.match(/class="gop-combo-temp"/g) || []).length >= 8
+        && manualHtml.indexOf('gop-temp-group') === -1
         && manualHtml.indexOf('gop-sim-filter-notice') === -1,
         'Manual mode clears the live simulator activity and temperature filters');
       t.assert(slot.querySelector('#gop-filter-badge').hasAttribute('hidden'),
