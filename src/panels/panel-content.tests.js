@@ -9075,6 +9075,43 @@ async function runTests() {
     const socksHeader = matrix.match(/<th[^>]*>.*?Socks.*?<span class="gop-col-count">(\d+)<\/span><\/th>/);
     t.assert(!!socksHeader && socksHeader[1] === '1',
       'the Socks column count includes the visible reuse chip, not the hidden wildcard');
+
+    // If the wildcard is lighter than the cold-band reuse, promote that one
+    // wildcard into the active cell and remove the redundant Any row instead
+    // of showing the heavier reuse beside it.
+    const coldState = {
+      'td_gop_cat': 'Clothing',
+      'td_gop_view': 'table',
+      'td_gop_mode': 'recommended',
+      'td_gop_sim': '1',
+      'td_gop_temp': '-5',
+      'td_gop_act': 'cycling',
+    };
+    const coldWin = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: {
+        getItem: (key) => (key in coldState ? coldState[key] : null),
+        setItem() {}, removeItem() {},
+      },
+      cachedGearItems: [
+        { id: '16', name: 'Cycling Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'any', bestForActivity: 'any', weight: 40 },
+        { id: '14', name: 'Merino Wool Hiking Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'lt0', bestForActivity: 'walk;hiking;running', weight: 60 },
+      ],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const coldSlot = createMockElement('div');
+    coldWin.GearOptimizerPanel.mount(coldSlot, {});
+    const coldHtml = coldSlot.innerHTML;
+    const coldMatrixStart = coldHtml.indexOf('<div class="gop-matrix-wrap"');
+    const coldMatrixEnd = coldHtml.indexOf('</table>', coldMatrixStart);
+    const coldMatrix = coldHtml.slice(coldMatrixStart, coldMatrixEnd);
+    t.assert(coldMatrix.indexOf('gop-tg-any') === -1
+      && coldMatrix.indexOf('Cycling Socks') !== -1
+      && coldMatrix.indexOf('Merino Wool Hiking Socks') === -1,
+      'a lighter wildcard sock replaces the heavier cold reuse without an Any-temperature row');
+    const coldSocksHeader = coldMatrix.match(/<th[^>]*>.*?Socks.*?<span class="gop-col-count">(\d+)<\/span><\/th>/);
+    t.assert(!!coldSocksHeader && coldSocksHeader[1] === '1',
+      'the Socks column count follows the promoted wildcard sock');
   });
 
   await tester.group('GearOptimizerPanel: shelter kit recommends one condition-appropriate system', (t) => {
@@ -11346,6 +11383,12 @@ async function runTests() {
         'opt cards render the icon + title + description column');
       t.assert(card0.getAttribute('data-weather-opt') === 'clear',
         'wiring attributes survive on the new opt-card structure');
+      const simulatorSource = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'));
+      t.assert(simulatorSource.indexOf("'High Wind (>35 km/h)'") !== -1
+        && simulatorSource.indexOf("'High Wind (&gt;35 km/h)'") === -1
+        && simulatorSource.indexOf("'Requires a high-loft puffy & gloves'") !== -1
+        && simulatorSource.indexOf("'Requires a high-loft puffy &amp; gloves'") === -1,
+        'simulator labels pass plain text to the output-escaping boundary');
     }
 
     // 9. ⋯ display toggles toast what the user will see — ONE toggle now
