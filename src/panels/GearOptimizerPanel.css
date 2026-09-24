@@ -233,6 +233,26 @@
 .gop-closet-switch:hover { border-color: var(--accent, #22d3ee); color: var(--text-primary, #f8fafc); background: var(--gop-cyan-soft); }
 .gop-closet-switch:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 
+/* Current optimization mode — sits LEFT of the ⋯ view-options menu so the
+   active mode is readable without opening it (user request). Status badge,
+   not a button: the menu remains the way to change it. Mode tints match the
+   menu hints (purple = recommended, green = ultralight, neutral = manual). */
+.gop-mode-now {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 30px; padding: 0 10px; border-radius: 8px; box-sizing: border-box;
+  border: 1px solid var(--gop-border-strong);
+  background: var(--gop-bg-surface); color: var(--text-secondary, #9aa7b8);
+  font-size: 11px; font-weight: 800; letter-spacing: 0.3px; font-family: inherit;
+  white-space: nowrap; flex-shrink: 0; user-select: none;
+}
+.gop-mode-now--recommended {
+  color: #c4b5fd; border-color: rgba(167, 139, 250, 0.40); background: rgba(167, 139, 250, 0.10);
+}
+.gop-mode-now--ultralight {
+  color: #6ee7b7; border-color: rgba(52, 211, 153, 0.40); background: rgba(52, 211, 153, 0.10);
+}
+.gop-mode-now--manual { color: var(--text-secondary, #9aa7b8); }
+
 /* ⋯ overflow menu (canonical popover) */
 .gop-overflow-wrap { position: relative; flex-shrink: 0; align-self: center; }
 .gop-overflow-btn {
@@ -353,7 +373,8 @@
 .btn-cell-add:hover { border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); border-style: solid; }
 .btn-cell-add:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .gop-compact-x {
-  /* 20px hit area — same documented dense-row exception as .gop-x. */
+  /* 20px hit area — documented dense-row exception: the compact pick row is
+     the primary target and a full-height button would inflate every row. */
   width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
   border-radius: 4px; color: var(--text-tertiary, #64748b); font-size: 9px; cursor: pointer; flex-shrink: 0;
 }
@@ -734,24 +755,6 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   background: rgba(96,165,250,0.16); border-radius: 3px; padding: 1px 4px;
   flex-shrink: 0; white-space: nowrap;
 }
-.gop-chip .gop-x {
-  margin-left: auto; flex-shrink: 0;
-  /* Dense secondary control (documented exception to the 44px baseline: the
-     chip itself is the primary target and a full-height button would inflate
-     every matrix row) — but it must still READ as a button (user request: the
-     bare ✕ glyph looked like stray text). 24px hit area, a resting ghost
-     background + hairline, a red hover, a focus ring and a tiny press
-     feedback. */
-  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid rgba(255,255,255,0.10); border-radius: 6px;
-  background: rgba(255,255,255,0.045);
-  color: var(--text-tertiary, #a8b3c0); font-size: 12px; line-height: 1; font-weight: 700;
-  cursor: pointer; transition: background 0.12s, color 0.12s, border-color 0.12s, transform 0.06s;
-  box-sizing: border-box;
-}
-.gop-chip .gop-x:hover { background: var(--gop-red-soft); border-color: rgba(248,113,113,0.5); color: var(--gop-red); }
-.gop-chip .gop-x:focus-visible { outline: 2px solid var(--gop-red, #f87171); outline-offset: 1px; }
-.gop-chip .gop-x:active { transform: scale(0.93); }
 /* mode badges: suggested gear (rec), essential (MUST), lightest pick (feather), risk */
 .gop-chip.gop-chip-sug { border-style: dashed; border-color: rgba(167,139,250,0.45); background: var(--gop-purple-soft); }
 .gop-chip .gop-c-badge {
