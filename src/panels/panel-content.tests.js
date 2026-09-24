@@ -8301,23 +8301,24 @@ async function runTests() {
 
     // 2. Closet items land in the correct cells with the correct layer:
     //    T-Shirt (>18°C, any activity) spreads to ALL four >18°C rows as a
-    //    wildcard chip (any tag, no ✕); Puffy Jacket (0–2°C, hiking) lands in
-    //    the Static/Carry column; only non-wildcard chips ship a ✕.
+    //    wildcard chip (any tag); Puffy Jacket (0–2°C, hiking) lands in
+    //    the Static/Carry column; no chip carries an inline ✕ (remove
+    //    lives in the item popover).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
       t.assert((html.match(/data-chip-id="1" data-chip-layer="active"/g) || []).length === 4,
         'any-activity T-Shirt spreads to all 4 >18°C rows (got ' + (html.match(/data-chip-id="1" data-chip-layer="active"/g) || []).length + ')');
       t.assert(html.indexOf('gop-chip-any" data-chip-id="1"') !== -1,
-        'wildcard chip carries the any styling + no ✕');
+        'wildcard chip carries the any styling');
       t.assert(html.indexOf('data-chip-id="2" data-chip-layer="static"') !== -1,
         'Camp Layer maps to the Static/Carry column');
       t.assert((html.match(/data-chip-id="2"/g) || []).length === 1,
         'specific item appears in exactly one cell (got ' + (html.match(/data-chip-id="2"/g) || []).length + ')');
-      // Only non-wildcard chips ship a ✕: Puffy Jacket (1) + Long Sleeve (4)
-      // + Down Vest (1).
-      t.assert((html.match(/data-m-x=/g) || []).length === 6,
-        'exactly the 6 non-wildcard chips have a ✕ (got ' + (html.match(/data-m-x=/g) || []).length + ')');
+      // The matrix chip's inline ✕ is retired (user request): removal lives
+      // in the item popover's Remove action, on every chip incl. wildcards.
+      t.assert(html.indexOf('data-m-x=') === -1,
+        'no matrix chip ships an inline ✕ (data-m-x is gone)');
     }
 
     // 2b. Required-slot gap highlight: with Show Gaps ON, cells for
@@ -8488,8 +8489,9 @@ async function runTests() {
         'without the closet seam, Full Details falls back to the edit dialog');
     }
 
-    // 7. Chip ✕ removes the item from the closet (single source of truth):
-    //    it confirms first, then deletes via deleteGearItemServer.
+    // 7. Remove from closet now lives ONLY in the item popover (the matrix
+    //    chip's inline ✕ is retired — user request). It confirms first,
+    //    then deletes via deleteGearItemServer — the same seam the ✕ used.
     {
       const calls = [];
       const confirms = [];
@@ -8499,16 +8501,24 @@ async function runTests() {
       }));
       const slot = createMockElement('div');
       win.GearOptimizerPanel.mount(slot, {});
-      const x = slot.querySelector('[data-m-x]');
-      t.assert(x !== null, 'non-wildcard chips ship a ✕ (data-m-x)');
-      x.dispatchEvent(evt('click', { target: x }));
+      t.assert(slot.querySelector('[data-m-x]') === null,
+        'matrix chips ship no inline ✕ (data-m-x)');
+      const chip = slot.querySelector('[data-chip-id="2"]');
+      t.assert(chip !== null, 'closet chip renders for the popover Remove test');
+      chip.dispatchEvent(evt('click', { target: chip }));
+      const pop = slot.querySelector('.gop-chip-pop');
+      t.assert(pop && pop.classList.contains('gop-open'),
+        'clicking the chip opens the item popover');
+      const rm = pop && pop.querySelector('[data-pop-action="remove"]');
+      t.assert(rm !== null, 'item popover ships the Remove action');
+      rm.dispatchEvent(evt('click', { target: rm }));
       t.assert(confirms.length === 1 && /Puffy Jacket/.test(confirms[0].title || ''),
-        '✕ asks for confirmation before deleting the closet item');
+        'Remove asks for confirmation before deleting the closet item');
       t.assert(confirms[0] && /<strong>Gear Closet<\/strong>/.test(confirms[0].messageHtml || ''),
-        '✕ confirmation highlights Gear Closet in the message');
+        'Remove confirmation highlights Gear Closet in the message');
       const call = calls.find((c) => c.m === 'deleteGearItemServer');
       t.assert(call !== undefined && call.n === 'Puffy Jacket',
-        'confirming the ✕ deletes the item via deleteGearItemServer');
+        'confirming Remove deletes the item via deleteGearItemServer');
     }
 
     // 8. Condensed view is a Gear-Closet-style digest: hero stats + coverage
@@ -9022,9 +9032,18 @@ async function runTests() {
 
     // 1. ⋯ mode switching: Manual → Recommended (suggestions appear) →
     //    Ultralight (feather + no any-temp group + mode note) → Manual.
+    //    The hero's #gop-mode-now badge (left of ⋯) tracks every switch —
+    //    user request: the current mode is readable WITHOUT opening the menu.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls() }));
       const slot = mount(win);
+      const badgeTxt = () => {
+        const b = slot.querySelector('#gop-mode-now');
+        return b ? String(b.textContent || '') : '';
+      };
+      t.assert(slot.querySelector('#gop-mode-now') !== null
+        && badgeTxt().indexOf('Manual') !== -1,
+        'hero ships the mode badge left of ⋯ showing the default Manual');
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'initial mode is manual (no suggestion chips)');
       const ovBtn = slot.querySelector('#gop-overflow-btn');
@@ -9037,12 +9056,16 @@ async function runTests() {
       recBtn.dispatchEvent(evt('click', { target: recBtn }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length > 0,
         'Recommended re-renders with suggestion chips');
+      t.assert(badgeTxt().indexOf('Recommended') !== -1,
+        'mode badge follows the switch to Recommended (got "' + badgeTxt() + '")');
       t.assert(slot.querySelector('#gop-overflow-popover').hasAttribute('hidden'),
         '⋯ popover closes after mode select');
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
       slot.querySelector('[data-mode="ultralight"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="ultralight"]') }));
       t.assert(slot.querySelector('.gop-b-feather') !== null,
         'Ultralight marks the lightest pick with a feather badge');
+      t.assert(badgeTxt().indexOf('Ultralight') !== -1,
+        'mode badge follows the switch to Ultralight (got "' + badgeTxt() + '")');
       t.assert(slot.querySelectorAll('.gop-tg-any').length === 0,
         'Ultralight hides the pinned any-temp group');
       const modeNote = slot.querySelector('#gop-mode-note');
@@ -9052,6 +9075,8 @@ async function runTests() {
       slot.querySelector('[data-mode="manual"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="manual"]') }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'back to Manual removes suggestion chips');
+      t.assert(badgeTxt().indexOf('Manual') !== -1,
+        'mode badge follows the switch back to Manual (got "' + badgeTxt() + '")');
       const collectTxt = (el) => { let s = el.textContent || ''; (el.children || []).forEach((c) => { s += ' ' + collectTxt(c); }); return s; };
       const manualNote = slot.querySelector('#gop-mode-note');
       t.assert(manualNote !== null && !manualNote.hasAttribute('hidden') && collectTxt(manualNote).indexOf('Manual') !== -1,
@@ -11782,16 +11807,12 @@ async function runTests() {
         && p('overnight') < p('multi') && p('multi') < sep;
     }
 
-    // 8. The chip ✕ reads as a button at rest and offers focus + press
-    //    feedback, with the removed shortcut row leaving no dead CSS.
+    // 8. The chip's inline ✕ is retired: removal lives in the item popover,
+    //    and the retired button left no dead .gop-x CSS behind (the shortcut
+    //    row's earlier removal stays clean too).
     const optCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
-    const xBlock = optCss.match(/\.gop-chip \.gop-x \{[^}]*\}/);
-    t.assert(!!xBlock && /width:\s*24px/.test(xBlock[0]) && /border:\s*1px solid/.test(xBlock[0])
-      && /background:\s*rgba\(255,255,255,0\.045\)/.test(xBlock[0]),
-      'the chip ✕ has a resting ghost body + hairline');
-    t.assert(/\.gop-chip \.gop-x:focus-visible \{[^}]*outline:/.test(optCss)
-      && /\.gop-chip \.gop-x:active \{[^}]*scale/.test(optCss),
-      'the chip ✕ has a focus ring and press feedback');
+    t.assert(optCss.indexOf('.gop-chip .gop-x') === -1,
+      'the retired chip ✕ left no .gop-x CSS behind');
     t.assert(optCss.indexOf('.gop-shortcuts') === -1 && optCss.indexOf('.gop-kbd') === -1
       && optCss.indexOf('.gop-foot-divider') === -1,
       'the removed shortcut row left no dead CSS behind');

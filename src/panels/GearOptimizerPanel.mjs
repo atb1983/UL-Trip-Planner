@@ -975,9 +975,10 @@
     var ico = item.icon || fallbackIco || '📦';
     var barCls = _tempBarStyle(item.temp);
     // Chips are keyboard-operable: tabindex + role=button + Enter/Space in
-    // _bindEvents opens the same item popover the mouse click does. The ✕
-    // remove glyph is a REAL button (nested interactive element) so it is
-    // independently focusable; the chip's own activation ignores it.
+    // _bindEvents opens the same item popover the mouse click does. There is
+    // NO inline ✕ anymore (user request: "remove the ✕ from the matrix") —
+    // removal lives in that popover's Remove action (same confirm + delete
+    // seam), so nothing nested needs its own focus handling here.
     return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + _esc(item.name) + ' ' + _t('panel.gearOptimizer.hoverForOptions', '· hover for item options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
@@ -988,7 +989,6 @@
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
         '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
       '</span>' +
-      (isAny ? '' : '<button type="button" class="gop-x" data-m-x="' + item.id + '" title="' + _t('panel.gearOptimizer.removeFromCloset', 'Remove this item from the closet') + '" aria-label="' + _t('panel.gearOptimizer.remove', 'Remove') + ' ' + _escAttr(item.name) + ' ' + _t('panel.gearOptimizer.fromTheCloset', 'from the closet') + '">✕</button>') +
     '</span>';
   }
 
@@ -2661,6 +2661,22 @@
       actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + '</button>';
     }
 
+    // Current optimization mode, left of the ⋯ view-options menu (user
+    // request: "to the left of #gop-overflow-wrap we need to show the
+    // current optimization mode") — it used to be readable only by OPENING
+    // that menu. Same icon + label vocabulary as the menu's radio chips
+    // (dict values carry no glyph, so markup prepends it); the menu stays
+    // the way to CHANGE it, and _softRefreshAll rebuilds this badge.
+    var modeNowIco = _mode === 'recommended' ? '✨ ' : _mode === 'ultralight' ? '🪶 ' : '🖐️ ';
+    var modeNowName = _mode === 'recommended'
+      ? _t('panel.gearOptimizer.modeRecommended', 'Recommended')
+      : _mode === 'ultralight'
+        ? _t('panel.gearOptimizer.modeUltralight', 'Ultralight')
+        : _t('panel.gearOptimizer.modeManual', 'Manual');
+    var modeNowHtml = '<span class="gop-mode-now gop-mode-now--' + _mode + '" id="gop-mode-now"' +
+      ' title="' + _t('panel.gearOptimizer.optMode', 'Optimization Mode') + '">' +
+      modeNowIco + modeNowName + '</span>';
+
     var overflowHtml = '<div class="gop-overflow-wrap" id="gop-overflow-wrap">' +
       '<button type="button" class="gop-overflow-btn" id="gop-overflow-btn" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearOptimizer.viewOptions', 'View options') + '" aria-label="' + _t('panel.gearOptimizer.viewOptions', 'View options') + '">⋯</button>' +
       '<div class="gop-overflow-popover" id="gop-overflow-popover" role="menu" hidden>' +
@@ -2732,6 +2748,7 @@
           '</div>' +
           '<div class="gop-hero-actions">' +
             '<button type="button" class="gop-closet-switch" id="gop-closet-switch" title="' + _t('panel.gearOptimizer.openCloset', 'Open the Gear Closet') + '">📦 ' + _t('panel.gearOptimizer.closet', 'Closet') + '</button>' +
+            modeNowHtml +
             overflowHtml +
           '</div>' +
         '</div>' +
@@ -4405,18 +4422,6 @@
       });
     }
 
-    var mx = container.querySelectorAll('[data-m-x]');
-    for (var xi = 0; xi < mx.length; xi++) {
-      (function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          var id = Number(btn.getAttribute('data-m-x'));
-          var mapped = _findMappedById(id);
-          if (mapped) _deleteItemFromCloset(mapped);
-        });
-      })(mx[xi]);
-    }
     var more = container.querySelectorAll('[data-m-more]');
     for (var mi = 0; mi < more.length; mi++) {
       (function (btn) {
@@ -4461,7 +4466,9 @@
     for (var ch = 0; ch < chips.length; ch++) {
       (function (chip) {
         chip.addEventListener('click', function (e) {
-          if (e && e.target && e.target.closest && (e.target.closest('.gop-x') || e.target.closest('.gop-compact-x'))) return;
+          // The compact row's ✕ (the matrix chip ships none anymore) must
+          // not also open the item popover.
+          if (e && e.target && e.target.closest && e.target.closest('.gop-compact-x')) return;
           var cid = chip.getAttribute('data-chip-id');
           var csug = chip.getAttribute('data-chip-sug');
           var sameOpen = _chipPopItem &&
@@ -4476,8 +4483,9 @@
         });
         // Keyboard activation (chips are role=button + tabindex=0): Enter /
         // Space open the same item popover. Nested interactive elements (the
-        // ✕ remove button) handle their own keys — keydown with focus inside
-        // the chip is ignored so Enter on ✕ doesn't also open the popover.
+        // compact row's ✕ remove button) handle their own keys — keydown
+        // with focus inside the chip is ignored so Enter on ✕ doesn't also
+        // open the popover.
         chip.addEventListener('keydown', function (e) {
           if (e.target !== chip) return;
           if (e.key !== 'Enter' && e.key !== ' ') return;
