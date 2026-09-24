@@ -9221,14 +9221,15 @@ async function runTests() {
       const missingCss = cssSrc.slice(cssSrc.indexOf('.cell-req-indicator.req-missing'), cssSrc.indexOf('@keyframes pulseReq'));
       t.assert(missingCss.indexOf('--badge-must') !== -1 && /245, 158, 11/.test(missingCss) === false,
         'req-missing uses the REQUIRED red palette too (no amber — warning red)');
-      // Chip width (user: "try to expand the cell width to the available
-      // space"): the hard 150px chip cap is gone and a lone chip in a cell
-      // expands to fill the available width (no truncated names).
+      // Chip width (user: "try both to use the max width available"): the
+      // hard 150px chip cap is gone and every chip in a cell expands to
+      // share the available width (lone long name and hit+reuse pair both
+      // fill the cell).
       const chipCss = cssSrc.slice(cssSrc.indexOf('.gop-chip {'), cssSrc.indexOf('.gop-chip:hover'));
       t.assert(/max-width:\s*150px/.test(chipCss) === false && /flex:\s*0 1 auto/.test(chipCss),
         'chip no longer capped at 150px (flex-basis auto)');
-      t.assert(/gop-cell-chips:has\(> \.gop-chip:only-child\) \.gop-chip \{[^}]*flex:\s*1 1 auto[^}]*max-width:\s*none/.test(cssSrc),
-        'a lone chip expands to the full cell width (flex 1 1 auto, no max)');
+      t.assert(/gop-cell-chips > \.gop-chip \{[^}]*flex:\s*1 1 auto[^}]*max-width:\s*none[^}]*min-width:\s*0/.test(cssSrc),
+        'every chip in a cell expands to share the full cell width (flex 1 1 auto, no max, min-width 0)');
       t.assert(/gop-cell-chips \{[^}]*width:\s*100%/.test(cssSrc),
         'the chips container fills the cell so chips can use the space');
       // Equal leading meta columns (user: "gop-row-meta all those columns
@@ -11353,6 +11354,83 @@ async function runTests() {
       'the footer note no longer renders the keyboard-shortcut row');
     t.assert(optHtml.indexOf('gop-badge-legend') !== -1,
       'the legend itself stays in the footer note');
+
+    // 7b. Trip Style: when the closet owns backpacks, a separator lists them
+    //     after the three styles (capacityL / comfortWeightG shown). With no
+    //     packs there is no separator. Selecting a pack sets the pill and the
+    //     over-capacity warning when load exceeds capacityL / comfort.
+    const packOptWin = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: {
+        getItem: (k) => k === 'td_gop_sim' ? '1' : null,
+        setItem: () => {}, removeItem: () => {},
+      },
+      cachedGearItems: [
+        { id: 'bp1', name: 'Osprey Atmos 65', category: 'Backpack 🎒', weight: 1800, isBackpack: true, capacityL: 65, comfortWeightG: 12000 },
+        { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', bestForTemp: 'any', bestForActivity: 'any' },
+        { id: '2', name: 'Tent', weight: 2200, category: 'Shelter ⛺', bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const packHtml = packOptWin.GearOptimizerPanel.getContent({});
+    t.assert(packHtml.indexOf('sim-pop-sep') !== -1
+      && packHtml.indexOf('Your backpacks') !== -1,
+      'Trip Style popover separates a Your backpacks section when packs exist');
+    t.assert(packHtml.indexOf('data-pack-opt=') !== -1
+      && packHtml.indexOf('data-pack-label="Osprey Atmos 65"') !== -1,
+      'user backpacks render as selectable pack options');
+    t.assert(packHtml.indexOf('65 L') !== -1 && packHtml.indexOf('12.0 kg comfort') !== -1,
+      'pack option description states capacityL + comfortWeightG');
+    t.assert(stylePosOrderOk(packHtml),
+      'the three trip styles still precede the backpack separator');
+    // No packs → no separator.
+    const noPackWin = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      cachedGearItems: [{ id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥' }],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    t.assert(noPackWin.GearOptimizerPanel.getContent({}).indexOf('sim-pop-sep') === -1,
+      'no separator when the closet owns no backpacks');
+    // Selected pack (td_gop_pack) drives pill + over-capacity warning.
+    // Load: Rain Shell packed 260 + Tent 2200 + consumables ≥ ~2500g vs
+    // capacityL 65 → est ~25–40 L (under) but force over via comfort 12kg?
+    // Use a tiny comfort pack so the warning must fire.
+    const overPackWin = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: {
+        getItem: (k) => {
+          if (k === 'td_gop_sim') return '1';
+          if (k === 'td_gop_pack') return 'bp1';
+          if (k === 'td_gop_mode') return 'recommended';
+          return null;
+        },
+        setItem: () => {}, removeItem: () => {},
+      },
+      cachedGearItems: [
+        { id: 'bp1', name: 'Tiny Daypack', category: 'Backpack 🎒', weight: 400, isBackpack: true, capacityL: 8, comfortWeightG: 5000 },
+        { id: '1', name: 'Heavy Tent', weight: 4500, category: 'Shelter ⛺', bestForTemp: 'any', bestForActivity: 'any' },
+        { id: '2', name: 'Sleep Bag', weight: 1200, category: 'Sleep 🛏️', bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const overHtml = overPackWin.GearOptimizerPanel.getContent({});
+    t.assert(/id="pill-style-val"[^>]*>Tiny Daypack</.test(overHtml)
+      || /pill-style-val">Tiny Daypack/.test(overHtml),
+      'selected pack name paints the Trip Style pill');
+    t.assert(overHtml.indexOf('sim-cap-warn') !== -1
+      && overHtml.indexOf('Over pack capacity') !== -1,
+      'over-capacity warning renders when load exceeds the selected pack');
+    t.assert(overHtml.indexOf('data-pack-opt=') !== -1
+      && /class="sim-opt-card active"[^>]*data-pack-opt=/.test(overHtml),
+      'the selected pack option is active in the picker');
+
+    function stylePosOrderOk(html) {
+      const p = (k) => html.indexOf('data-style-opt="' + k + '"');
+      const sep = html.indexOf('sim-pop-sep');
+      return p('day') !== -1 && p('day') < p('overnight')
+        && p('overnight') < p('multi') && p('multi') < sep;
+    }
 
     // 8. The chip ✕ reads as a button at rest and offers focus + press
     //    feedback, with the removed shortcut row leaving no dead CSS.
