@@ -1514,6 +1514,21 @@
   // missing purchase. Returns null when the card is skipped (manual with
   // no closet item, or nothing at all to show).
   function _kitLayerPicks(catKey, layer, pool) {
+    // A shelter is one sleep system, not three stacked cards. The canonical
+    // bands are: bivy >18°C, tarp 12–18°C, tent for every other band. This
+    // gate applies to owned items too — a closet containing all three systems
+    // must not turn a condition-specific kit into a three-system shopping
+    // list. The selected system is still allowed to be filled by its own
+    // condition-matched item or by the shared GearKit suggestion.
+    var kitBand = _bandForTemp(_simTemp);
+    var shelterSystem = null;
+    if (catKey === 'Shelter' && ['tent', 'tarp', 'bivy'].indexOf(layer) !== -1) {
+      shelterSystem = kitBand === 'gt18' ? 'bivy'
+        : (kitBand === 'range12_15' || kitBand === 'range15_18') ? 'tarp'
+        : 'tent';
+      if (layer !== shelterSystem) return null;
+    }
+
     var items = [];
     for (var i = 0; i < pool.length; i++) if (pool[i].layer === layer) items.push(pool[i]);
     var suggs = [];
@@ -1522,7 +1537,6 @@
     // lookup the table and compact rows use; it keeps alternative shelter
     // systems exclusive (bivy hot · tarp mid-hot · tent cooler) instead of
     // showing the whole catalog at once.
-    var kitBand = _bandForTemp(_simTemp);
     var kitAct = _activeAct === 'all' ? 'any' : _activeAct;
     var ss = (GK && typeof GK.suggestFor === 'function')
       ? GK.suggestFor(catKey, kitBand, kitAct)
@@ -1541,33 +1555,49 @@
       // the identically named catalog suggestion and falsely marked NOT
       // IN CLOSET (user report).
       suggs: _mode === 'recommended' && !items.length ? suggs : [],
-      pick: null, pickIsSug: false
+      pick: null,
+      pickIsSug: false
     };
   }
 
   function _kitHtml() {
     var cat = CATS[_activeCat];
     var viewItems = _searchFiltered(cat.items);
+    var picks = [];
+    var visible = {};
+    var visibleItems = [];
     var totalWt = 0;
-    for (var i = 0; i < cat.items.length; i++) totalWt += _wtNum(cat.items[i]);
+    for (var c = 0; c < cat.cols.length; c++) {
+      var p = _kitLayerPicks(_activeCat, cat.cols[c].key, viewItems);
+      if (!p) continue;
+      picks.push({ col: cat.cols[c], pick: p });
+      var entries = p.pick ? [p.pick] : p.items.concat(p.suggs);
+      for (var e = 0; e < entries.length; e++) {
+        var item = entries[e];
+        var name = String(item && item.name || '');
+        if (!name || visible[name]) continue;
+        visible[name] = true;
+        visibleItems.push(item);
+        totalWt += _wtNum(item);
+      }
+    }
     var html =      '<div class="gop-kit-head">' +
       '<span class="gop-kit-ico">' + cat.icon + '</span>' +
       '<span class="gop-kit-name">' + _esc(_activeCat) + '</span>' +
-      '<span class="gop-kit-meta">' + cat.items.length + ' ' + _t('panel.gearOptimizer.item', 'item') + (cat.items.length === 1 ? '' : 's') + ' · ' + totalWt + ' g ' + _t('panel.gearOptimizer.total', 'total') + '</span>' +
+      '<span class="gop-kit-meta">' + visibleItems.length + ' ' + _t('panel.gearOptimizer.item', 'item') + (visibleItems.length === 1 ? '' : 's') + ' · ' + totalWt + ' g ' + _t('panel.gearOptimizer.total', 'total') + '</span>' +
     '</div>';
     html += '<div class="gop-kit-grid">';
-    for (var c = 0; c < cat.cols.length; c++) {
-      var col = cat.cols[c];
-      var p = _kitLayerPicks(_activeCat, col.key, viewItems);
-      if (!p) continue;
+    for (var pi = 0; pi < picks.length; pi++) {
+      var col = picks[pi].col;
+      var pick = picks[pi].pick;
       html += '<div class="gop-kit-card">' +
         '<div class="gop-kit-label">' + col.ico + ' ' + _esc(col.label) + '</div>' +
         '<div class="gop-kit-items"><div class="gop-cell-chips">';
-      if (p.pick) {
-        html += _ultraChipHtml(p.pick, cat.icon, p.pickIsSug, false);
+      if (pick.pick) {
+        html += _ultraChipHtml(pick.pick, cat.icon, pick.pickIsSug, false);
       } else {
-        for (var k = 0; k < p.items.length; k++) html += _kitChipHtml(p.items[k], cat.icon);
-        for (var s2 = 0; s2 < p.suggs.length; s2++) html += _sugChipHtml(p.suggs[s2], cat.icon);
+        for (var k = 0; k < pick.items.length; k++) html += _kitChipHtml(pick.items[k], cat.icon);
+        for (var s2 = 0; s2 < pick.suggs.length; s2++) html += _sugChipHtml(pick.suggs[s2], cat.icon);
       }
       html += '</div></div></div>';
     }

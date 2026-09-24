@@ -9042,7 +9042,7 @@ async function runTests() {
   });
 
   await tester.group('GearOptimizerPanel: shelter kit recommends one condition-appropriate system', (t) => {
-    const shelterHtml = (temp) => {
+    const shelterHtml = (temp, cachedGearItems = []) => {
       const state = {
         'td_gop_cat': 'Shelter',
         'td_gop_mode': 'recommended',
@@ -9055,7 +9055,7 @@ async function runTests() {
           getItem: (key) => (key in state ? state[key] : null),
           setItem() {}, removeItem() {},
         },
-        cachedGearItems: [],
+        cachedGearItems,
         globalShowToast() {},
         globalShowConfirmDialogV2() {},
         globalShowAddGearModalWithPrefilledItem() {},
@@ -9068,13 +9068,40 @@ async function runTests() {
         slider.value = String(temp);
         slider.dispatchEvent({ type: 'input', target: slider, preventDefault() {} });
       }
-      return slot.innerHTML;
+      const html = slot.innerHTML;
+      const kitStart = html.indexOf('<div class="gop-kit-view"');
+      const kitEnd = html.indexOf('<div class="gop-matrix-wrap"', kitStart);
+      return kitStart === -1 ? html : html.slice(kitStart, kitEnd === -1 ? html.length : kitEnd);
     };
     const cool = shelterHtml(5);
     t.assert(cool.indexOf('UL Trekking Pole Tent') !== -1 && cool.indexOf('Flat Tarp') === -1 && cool.indexOf('Bivy Sack') === -1,
       'cooler conditions recommend a tent, not a tarp or bivy');
     t.assert(/GK\.suggestFor\(catKey, kitBand, kitAct\)/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'))),
       'the kit view resolves suggestions through the shared condition-aware GearKit lookup');
+
+    // The exclusivity rule applies to owned systems too: a closet containing
+    // all three alternatives must still show one condition-appropriate system.
+    const ownedSystems = [
+      { id: '1', name: 'UL Trekking Pole Tent', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent', bestForTemp: 'any', bestForActivity: 'any', weight: 980 },
+      { id: '2', name: 'Flat Tarp', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tarp', bestForTemp: 'any', bestForActivity: 'any', weight: 280 },
+      { id: '3', name: 'Bivy Sack', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Bivy', bestForTemp: 'any', bestForActivity: 'any', weight: 310 },
+    ];
+    const ownedCool = shelterHtml(5, ownedSystems);
+    const ownedMidHot = shelterHtml(14, ownedSystems);
+    const ownedHot = shelterHtml(25, ownedSystems);
+    t.assert(ownedCool.indexOf('UL Trekking Pole Tent') !== -1
+      && ownedCool.indexOf('Flat Tarp') === -1
+      && ownedCool.indexOf('Bivy Sack') === -1
+      && ownedCool.indexOf('4 items · 980 g total') !== -1,
+      'owned Shelter systems show only the cool-condition tent and count it once');
+    t.assert(ownedMidHot.indexOf('Flat Tarp') !== -1
+      && ownedMidHot.indexOf('UL Trekking Pole Tent') === -1
+      && ownedMidHot.indexOf('Bivy Sack') === -1,
+      'owned Shelter systems show only the mid-hot tarp');
+    t.assert(ownedHot.indexOf('Bivy Sack') !== -1
+      && ownedHot.indexOf('Flat Tarp') === -1
+      && ownedHot.indexOf('UL Trekking Pole Tent') === -1,
+      'owned Shelter systems show only the hot bivy');
   });
 
   await tester.group('GearOptimizerPanel: matrix column badge counts visible items only', (t) => {
