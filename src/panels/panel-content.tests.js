@@ -8848,6 +8848,15 @@ async function runTests() {
       const html = win.GearOptimizerPanel.getContent({});
       t.assert(html.indexOf('gop-b-risk') !== -1 && html.indexOf('gop-cell-risk') !== -1,
         'full matrix warns on risky ultralight cells too');
+      const gopCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
+      const riskCss = gopCss.slice(gopCss.indexOf('Ultralight risk warning'), gopCss.indexOf('\n.gop-cell {', gopCss.indexOf('Ultralight risk warning')));
+      const chipsStart = gopCss.indexOf('\n.gop-cell-chips {');
+      const chipsCss = gopCss.slice(chipsStart, gopCss.indexOf('.gop-cell-chips::-webkit-scrollbar', chipsStart));
+      t.assert(riskCss.indexOf('box-shadow:') === -1
+        && /\.gop-cell\.gop-cell-risk \.gop-chip\s*\{[^}]*border-color:/.test(riskCss)
+        && chipsCss.indexOf('border:') === -1
+        && chipsCss.indexOf('box-shadow:') === -1,
+        'a risky Ultralight cell keeps one border on the item chip; the wrapper adds no second outline');
     }
     {
       // No-risk control: an ANY-temp item covers every band, so the lightest
@@ -10531,6 +10540,18 @@ async function runTests() {
         'Ultralight states the live saving versus Recommended, including both totals');
       t.assert(slot.querySelector('#sim-pack-weight').textContent !== '0.00 kg',
         'the live simulator total remains available alongside the comparison');
+    }
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_sim': '0', 'td_gop_temp': '25' }),
+        cachedGearItems: [
+          { name: 'Exact Base', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'hiking', weight: 200 },
+          { name: 'Any Base', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'any', bestForActivity: 'any', weight: 50 },
+        ],
+      }));
+      const notice = mount(win).querySelector('.gop-ultralight-savings');
+      t.assert(notice !== null && collectTextForTest(notice).indexOf('Weight saved vs Recommended') !== -1,
+        'the Ultralight comparison remains visible when Live Simulator is off');
     }
     {
       const equalItems = [
