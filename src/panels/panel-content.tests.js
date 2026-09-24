@@ -9186,10 +9186,10 @@ async function runTests() {
   });
 
   await tester.group('GearOptimizerPanel: shelter kit recommends one condition-appropriate system', (t) => {
-    const shelterHtml = (temp, cachedGearItems = [], simEnabled = true) => {
+    const shelterHtml = (temp, cachedGearItems = [], simEnabled = true, mode = 'recommended') => {
       const state = {
         'td_gop_cat': 'Shelter',
-        'td_gop_mode': 'recommended',
+        'td_gop_mode': mode,
         'td_gop_view': 'compact',
         'td_gop_sim': simEnabled ? '1' : '0',
         'td_gop_temp': String(temp),
@@ -9256,14 +9256,19 @@ async function runTests() {
       && ownedCool.indexOf('Bivy Sack') === -1
       && ownedCool.indexOf('4 items · 1310 g total') !== -1,
       'owned Shelter systems show only the cool-condition tent and count the tent plus accessories once');
-    t.assert(ownedMidHot.indexOf('Flat Tarp') !== -1
-      && ownedMidHot.indexOf('UL Trekking Pole Tent') === -1
+    t.assert(ownedMidHot.indexOf('UL Trekking Pole Tent') !== -1
+      && ownedMidHot.indexOf('Flat Tarp') === -1
       && ownedMidHot.indexOf('Bivy Sack') === -1,
-      'owned Shelter systems show only the mid-hot tarp');
-    t.assert(ownedHot.indexOf('Bivy Sack') !== -1
+      'Recommended keeps the conventional Tent at mid-hot temperatures');
+    t.assert(ownedHot.indexOf('UL Trekking Pole Tent') !== -1
       && ownedHot.indexOf('Flat Tarp') === -1
-      && ownedHot.indexOf('UL Trekking Pole Tent') === -1,
-      'owned Shelter systems show only the hot bivy');
+      && ownedHot.indexOf('Bivy Sack') === -1,
+      'Recommended keeps the conventional Tent at hot temperatures');
+    const ownedHotUltralight = shelterHtml(25, ownedSystems, true, 'ultralight');
+    t.assert(ownedHotUltralight.indexOf('Bivy Sack') !== -1
+      && ownedHotUltralight.indexOf('Flat Tarp') === -1
+      && ownedHotUltralight.indexOf('UL Trekking Pole Tent') === -1,
+      'Ultralight alone selects the hot-condition Bivy');
   });
 
   await tester.group('GearOptimizerPanel: matrix column badge counts visible items only', (t) => {

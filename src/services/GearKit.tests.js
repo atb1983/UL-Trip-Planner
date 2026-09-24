@@ -252,17 +252,23 @@ function run() {
   ];
   const warmRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 25, activity: 'hiking', closetItems: shelterCloset });
   const warmUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 25, activity: 'hiking', closetItems: shelterCloset });
+  const midRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 14, activity: 'hiking', closetItems: shelterCloset });
+  const midUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 14, activity: 'hiking', closetItems: shelterCloset });
   const coldRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
   const coldUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
   const names = (items) => items.map((item) => item.name).join('|');
-  assert.equal(names(warmRecommended), 'Bivy Sack|Groundsheet|Tent Footprint|Titanium Stakes',
-    '25°C recommended selects Bivy + support accessories only');
-  assert.equal(names(warmUltralight), names(warmRecommended),
-    '25°C ultralight uses the same shelter selection');
+  assert.equal(names(warmRecommended), 'Tent|Groundsheet|Tent Footprint|Titanium Stakes',
+    '25°C recommended keeps the conventional Tent + support accessories');
+  assert.equal(names(warmUltralight), 'Bivy Sack|Groundsheet|Tent Footprint|Titanium Stakes',
+    '25°C ultralight selects the Bivy shelter system');
+  assert.equal(names(midRecommended), 'Tent|Groundsheet|Tent Footprint|Titanium Stakes',
+    'mid-hot Recommended still keeps the conventional Tent');
+  assert.equal(names(midUltralight), 'Tarp|Groundsheet|Tent Footprint|Titanium Stakes',
+    'mid-hot Ultralight selects the Tarp shelter system');
   assert.equal(names(coldRecommended), 'Tent|Groundsheet|Tent Footprint|Titanium Stakes',
     '5°C recommended selects the tent system + support accessories');
   assert.equal(names(coldUltralight), names(coldRecommended),
-    '5°C ultralight uses the same shelter selection');
+    '5°C ultralight uses the same Tent shelter selection');
   assert.equal(k.selectStrategyItems({ mode: 'manual', temperature: 25, closetItems: shelterCloset }).length, 0,
     'manual mode never auto-selects a recommendation');
   assert.equal(k.wtNum({ wt: '1.5 kg' }), 1500, 'suggestion weight strings are understood in grams');
