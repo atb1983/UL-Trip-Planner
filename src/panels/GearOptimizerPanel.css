@@ -1197,6 +1197,15 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   width: auto; margin: 0; /* reset legacy unscoped button width/margin leaks */
 }
 .preset-btn:hover { border-color: #fbbf24; color: #fbbf24; background: rgba(245, 158, 11, 0.1); }
+/* Selected band/chip must read as selected without hover (anatomy
+   Switch Temperature Band + other preset groups). aria-pressed is the
+   a11y twin of .active. */
+.preset-btn.active,
+.preset-btn[aria-pressed="true"] {
+  border-color: #fbbf24; color: #fef3c7; font-weight: 800;
+  background: rgba(245, 158, 11, 0.18);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.4), 0 0 10px rgba(245, 158, 11, 0.22);
+}
 .preset-btn--trip {
   grid-column: 1 / -1;
   background: rgba(34, 211, 238, 0.08); border-color: rgba(34, 211, 238, 0.35); color: #38bdf8;
