@@ -1923,11 +1923,13 @@
   // Min Temp LEADS both strips (user request): the checklist is generated
   // from the overnight low, so the cool-temp chip is the most important
   // reading and never sits behind Max/activity. Full strip order is
-  // Min → Activity → Max → triggers; the mini (collapsed) row keeps only
-  // Min + Activity + the first triggers (no Max — the expanded full strip
-  // states the range, and CSS hides the mini row while that body is open
-  // so the two surfaces never show the same pill twice). Empty when the
-  // draft has no temps and no trip structure.
+  // Min → Activity → Max → triggers; when the Hot trigger fires it ALREADY
+  // states the day's high, so Max Temp is dropped (same number twice —
+  // user: "do not show HOT and MAX at the same time"). The mini
+  // (collapsed) row keeps only Min + Activity + the first triggers (no
+  // Max — CSS hides it while the full body is open so the two surfaces
+  // never show the same pill twice). Empty when the draft has no temps and
+  // no trip structure.
   function _triggerStrip(ctx, draft, hasWeather, mini) {
     if (!ctx) return '';
     var actPill = _activityPill(draft);
@@ -1945,15 +1947,19 @@
     var tLow = ctx.tempLow != null ? Number(ctx.tempLow) : NaN;
     var wind = parseFloat(ctx.wind);
     var rain = ctx.rain != null ? Number(ctx.rain) : parseFloat(ctx.precip);
+    var hotFires = !isNaN(tHigh) && tHigh > 25;
 
-    // Trip temperature range — ALWAYS shown when the trip has temps, so the
+    // Trip temperature range — shown when the trip has temps so the
     // briefing always carries the min/max; the trigger pills below add the
     // WHY (cold / hot / windy …) on top of the raw range. Min first.
+    // Max is omitted when Hot already states that same high.
     var minPill = '';
     var maxPill = '';
     if (!isNaN(tHigh) && !isNaN(tLow)) {
       minPill = pill('&#10052;&#65039;', 'Min Temp', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#60a5fa'); // ❄️
-      maxPill = pill('&#9728;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
+      if (!hotFires) {
+        maxPill = pill('&#9728;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
+      }
     }
 
     // Condition / structure triggers only (the always-on pills above are
@@ -1967,7 +1973,7 @@
         trig('&#129398;', 'Cold', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#fca5a5'); // 🥶
       }
     }
-    if (!isNaN(tHigh) && tHigh > 25) {
+    if (hotFires) {
       trig('&#9728;&#65039;', 'Hot', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
     }
     // UV / sun protection — the sun-hat + sunglasses rules trigger from warm
@@ -1997,8 +2003,8 @@
       if (!miniPills.length) return '';
       return '<div class="gp-fc-strip gp-fc-strip--mini">' + miniPills.join('') + '</div>';
     }
-    // Full strip (expanded body): Min leads, then activity, then Max, then
-    // the WHY triggers.
+    // Full strip (expanded body): Min leads, then activity, then Max (when
+    // Hot did not already state the high), then the WHY triggers.
     var pills = [];
     if (minPill) pills.push(minPill);
     if (actPill) pills.push(actPill);

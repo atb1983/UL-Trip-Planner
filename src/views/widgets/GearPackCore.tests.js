@@ -515,11 +515,15 @@ async function runTests() {
       'the briefing ALWAYS shows the trip min/max temps alongside the triggers');
 
     // Very cold low + hot high → both pills with temperature sublabels.
+    // Hot already states the day's high, so Max Temp is dropped (same
+    // number twice — user: never show Hot and Max together).
     const html2 = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '--', rain: 0 }, null, true);
     t.assert(html2.indexOf('>Very Cold<') !== -1 && html2.indexOf('-12°C') !== -1,
       '-12°C low triggers the Very Cold pill with the temp sublabel');
     t.assert(html2.indexOf('>Hot<') !== -1 && html2.indexOf('28°C') !== -1 && html2.indexOf('#ffffff') !== -1,
       '28°C high triggers the Hot pill with WeatherGrades.tempColor (mid-band white)');
+    t.assert(html2.indexOf('>Max Temp<') === -1,
+      'hot trip omits Max Temp — Hot already states the same high');
 
     // Trip structure: overnight vs quick.
     const html3 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, { nights: 2 }, true);
@@ -621,14 +625,21 @@ async function runTests() {
       'neutral mini still leads with Min Temp before the nominal badge');
     t.assert(a.api._triggerStrip({ tempHigh: null, tempLow: null }, null, false, true) === '',
       'no temps + no structure → mini strip empty too');
-    // Full strip order pins (Min → Activity → Max → triggers).
-    const fullOrder = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '--', rain: 0 },
+    // Full strip order pins (Min → Activity → Max → triggers when not
+    // hot; Min → Activity → Hot when Hot supersedes Max).
+    const fullOrder = a.api._triggerStrip({ tempHigh: 21, tempLow: 12, wind: '--', rain: 0 },
       { origin: 'Sierra', activity: 'hike' }, true);
     t.assert(fullOrder.indexOf('>Min Temp<') !== -1
       && fullOrder.indexOf('>Min Temp<') < fullOrder.indexOf('>Activity<')
       && fullOrder.indexOf('>Activity<') < fullOrder.indexOf('>Max Temp<')
-      && fullOrder.indexOf('>Max Temp<') < fullOrder.indexOf('>Hot<'),
-      'full strip order is Min → Activity → Max → triggers');
+      && fullOrder.indexOf('>Max Temp<') < fullOrder.indexOf('>UV<'),
+      'cool full strip order is Min → Activity → Max → triggers');
+    const fullHot = a.api._triggerStrip({ tempHigh: 37, tempLow: 16, wind: '--', rain: 0 },
+      { origin: 'Sierra', activity: 'walk' }, true);
+    t.assert(fullHot.indexOf('>Hot<') !== -1 && fullHot.indexOf('>Max Temp<') === -1,
+      'hot full strip shows Hot and never Max Temp (same high stated once)');
+    t.assert(fullHot.indexOf('>Min Temp<') < fullHot.indexOf('>Hot<'),
+      'even when hot, Min Temp still leads before Hot');
   });
 
   await tester.group('_mustReason: why a REQUIRED item is essential (item-details reason)', (t) => {
