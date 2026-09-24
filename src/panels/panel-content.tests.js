@@ -8571,8 +8571,8 @@ async function runTests() {
       const html = win.GearOptimizerPanel.getContent({});
       t.assert((html.match(/gop-compact-card/g) || []).length === 4,
         'compact view renders one card per activity (got ' + (html.match(/gop-compact-card/g) || []).length + ')');
-      t.assert(html.indexOf('gop-compact-layer-row') !== -1 && html.indexOf('btn-cell-add') !== -1,
-        'compact cards use the mockup per-layer rows with an assign + button');
+      t.assert(html.indexOf('gop-compact-layer-row') !== -1 && html.indexOf('btn-cell-add') === -1,
+        'compact cards use the mockup per-layer rows without a trailing add button');
       t.assert(html.indexOf('gop-mini-seg') === -1,
         'redundant per-card coverage strip removed (mockup parity)');
       t.assert(html.indexOf('Puffy Jacket') !== -1,
@@ -11512,26 +11512,15 @@ async function runTests() {
       t.assert(slot2.querySelectorAll('.gop-compact-card').length === 4 && slot2.querySelectorAll('.gop-rule-row').length === 0,
         'no saved view → compact is the default (4 compact cards, matrix hidden)');
       // Mockup parity: one layer-row per Clothing column, "System" activity
-      // tag, ⚠️ missing-gear label on empty rows, and a working + create
-      // button that opens the same create dialog the matrix uses.
+      // tag, and ⚠️ missing-gear label on empty rows without a trailing +.
       t.assert(slot2.querySelectorAll('.gop-compact-layer-row').length === 32,
         'compact renders one mockup layer-row per activity × Clothing column (got ' + slot2.querySelectorAll('.gop-compact-layer-row').length + ')');
       t.assert(/System/.test(allText(slot2.querySelector('.gop-compact-act-id'))),
         'activity tag reads "{icon} {label} System" like the mockup');
       t.assert(slot2.querySelector('.gop-compact-missing') !== null && /Missing gear/.test(allText(slot2.querySelector('.gop-compact-missing'))),
         'empty layer rows show the ⚠️ Missing gear label');
-      const cAdd = slot2.querySelector('.btn-cell-add');
-      t.assert(cAdd !== null, 'each layer row ships a + create button');
-      const compactCaptured = [];
-      noPref.globalShowAddGearModalWithPrefilledItem = (p) => { compactCaptured.push(p); };
-      cAdd.dispatchEvent(evt('click', { target: cAdd }));
-      const cOv = slot2.querySelector('.gop-swap-overlay');
-      t.assert(compactCaptured.length === 1 && compactCaptured[0].category === 'Clothing'
-        && !!compactCaptured[0].bestForTemp && !!compactCaptured[0].bestForActivity
-        && !!compactCaptured[0].subcategory,
-        'compact + opens the create-item dialog prefilled with the row context (got ' + JSON.stringify(compactCaptured[0]) + ')');
-      t.assert(cOv === null || cOv.hasAttribute('hidden'),
-        'compact + does not open the old swap/assign dialog');
+      t.assert(slot2.querySelector('.btn-cell-add') === null,
+        'compact layer rows do not render the removed trailing + button');
 
       const savedTable = loadPanel('GearOptimizerPanel.mjs', {
         localStorage: { getItem: (k) => (k === 'td_gop_view' ? 'table' : null), setItem() {}, removeItem() {} },
