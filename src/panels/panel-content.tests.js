@@ -10339,7 +10339,7 @@ async function runTests() {
         && scoreText.indexOf('How this score works') !== -1
         && scoreText.indexOf('How to score 100%') !== -1
         && (scoreText.indexOf('Needs') !== -1
-          || scoreText.indexOf('Every tested condition is covered') !== -1),
+          || scoreText.indexOf('Current simulator condition is covered') !== -1),
         'score dialog explains the result, the scoring method, and the path to 100%');
       slot.querySelector('#btn-done-score-details').dispatchEvent(evt('click', { target: slot.querySelector('#btn-done-score-details') }));
       t.assert(scoreModal.hasAttribute('hidden'), 'Done closes the score details dialog');
@@ -10354,6 +10354,35 @@ async function runTests() {
       slot.querySelector('#btn-close-sim-drawer').dispatchEvent(evt('click', { target: slot.querySelector('#btn-close-sim-drawer') }));
       t.assert(slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
         'close button hides the drawer');
+    }
+
+    // 1b. The score follows the LIVE simulator condition, not every matrix
+    //     temperature. A complete -5°C cycling load must score 100% even when
+    //     it has no gear for unrelated warmer rows.
+    {
+      const coldCyclingItems = [
+        { name: 'Cold Base', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'lt0', bestForActivity: 'cycling' },
+        { name: 'Cold Bottoms', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'lt0', bestForActivity: 'cycling' },
+        { name: 'Cold Shoes', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'lt0', bestForActivity: 'cycling' },
+        { name: 'Cold Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'lt0', bestForActivity: 'cycling' },
+        { name: 'Cold Accessories', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'lt0', bestForActivity: 'cycling' },
+        { name: 'Cold Gloves', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Gloves', bestForTemp: 'lt0', bestForActivity: 'cycling' },
+        { name: 'Cold Shell', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'lt0', bestForActivity: 'cycling' },
+        { name: 'Cold Static', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'lt0', bestForActivity: 'cycling' },
+      ];
+      const liveWin = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_sim': '1', 'td_gop_temp': '-5', 'td_gop_act': 'cycling' }),
+        cachedGearItems: coldCyclingItems,
+      }));
+      const liveSlot = mount(liveWin);
+      const liveGauge = liveSlot.querySelector('#radial-gauge-val');
+      t.assert(liveGauge !== null && liveGauge.textContent === '100%',
+        'the readiness score is based on the live simulator temperature and activity');
+      liveSlot.querySelector('#btn-score-details').dispatchEvent(evt('click', { target: liveSlot.querySelector('#btn-score-details') }));
+      const liveModal = liveSlot.querySelector('#gop-score-details-modal');
+      t.assert(liveModal.querySelector('.gop-score-complete') !== null
+        && liveModal.querySelector('.gop-score-detail-row') === null,
+        'the score details do not report missing clothing for unrelated temperatures');
     }
 
     // 2. Quick filters (each scenario starts from a fresh mount so the
