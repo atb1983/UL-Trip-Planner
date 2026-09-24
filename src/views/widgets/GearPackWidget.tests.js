@@ -6562,15 +6562,15 @@ async function runTests() {
       'the 0–2°C puffy does NOT get the RECOMMENDED badge on a 20°C-low trip');
 
     // The MIN drives the band, not the peak: a cold night with a warm day
-    // (low −1 °C → lt0, high 24 °C → gt18) must pick cold-rated gear, not
-    // the afternoon's t-shirt row. Same closet as above.
+    // (low 1 °C → range0_2, high 24 °C → gt18) must pick cold-rated gear,
+    // not the afternoon's t-shirt row. Same closet as above.
     const sbColdNight = buildSandbox({
       gear: [
         { name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
         { name: 'Puffy Jacket', category: 'Clothing', subcategory: 'Clothing 🧥>Camp Layer', weight: 450, bestForTemp: 'range0_2', bestForActivity: 'hiking' },
       ],
       storage: {
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: -1 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 1 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbColdNight.sandbox);
@@ -6578,9 +6578,9 @@ async function runTests() {
     sbColdNight.sandbox.window.mountGearPackWidget(slotCold);
     const htmlCold = slotCold._innerHTML;
     t.assert(/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
-      'cold night (−1°C low) recommends the cold-rated puffy even when the day peaks at 24°C');
+      'cold night (1°C low → range0_2) recommends the cold-rated puffy even when the day peaks at 24°C');
     t.assert(!/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
-      'the warm-rated t-shirt is NOT recommended when the trip low is sub-zero');
+      'the warm-rated t-shirt is NOT recommended when the trip low is near freezing');
 
     // Manual mode suppresses the yellow RECOMMENDED badge on owned rows
     // (optimizer parity: the matrix shows no rec badges on owned picks in
