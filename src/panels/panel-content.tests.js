@@ -9255,19 +9255,15 @@ async function runTests() {
       t.assert(/gop-cell-combo \{[^}]*width:\s*92px[^}]*min-width:\s*92px/.test(cssSrc)
         && /gop-cell-combo--act \{[^}]*min-width:\s*92px[^}]*width:\s*92px/.test(cssSrc),
         'every gop-cell-combo cell pins width + min-width to the same 92px');
-      // Hover-reveal count/weight (user: "hide badge counter/weight unless
-      // hover/click"): the meta row is opacity/visibility-hidden at rest and
-      // reappears on hover, focus-visible and the active tab — opacity keeps
-      // the rail from reflowing on hover (no max-height/layout shift).
+      // Always-visible count/weight (user: "show the badge counter and the
+      // weight always not only when we hover over"): the meta row has no
+      // opacity/visibility hiding and no hover/focus/active reveal rules —
+      // a hover-only reveal also hid it on touch, where :hover never fires.
       const metaRest = (cssSrc.match(/\.gop-cat-tab \.gop-cat-meta \{[^}]*\}/) || [''])[0];
-      t.assert(/opacity:\s*0/.test(metaRest) && /visibility:\s*hidden/.test(metaRest)
-        && !/display:\s*none|display:\s*block|max-height/.test(metaRest),
-        'rail count/weight meta is opacity-hidden at rest (no layout shift)');
-      t.assert(/gop-cat-tab:hover \.gop-cat-meta/.test(cssSrc)
-        && /gop-cat-tab:focus-visible \.gop-cat-meta/.test(cssSrc)
-        && /gop-cat-tab\.active \.gop-cat-meta/.test(cssSrc)
-        && /opacity:\s*1/.test(cssSrc),
-        'rail count/weight meta reappears on hover, focus-visible and the active tab');
+      t.assert(metaRest !== '' && !/opacity:\s*0|visibility:\s*hidden|display:\s*none|max-height/.test(metaRest),
+        'rail count/weight meta is always visible at rest (no hover-only hiding)');
+      t.assert(!/gop-cat-tab:hover \.gop-cat-meta|gop-cat-tab:focus-visible \.gop-cat-meta|gop-cat-tab\.active \.gop-cat-meta/.test(cssSrc),
+        'no hover/focus/active reveal rules can re-hide the rail count/weight meta');
       // Top-anchored (user: the indicator "is to the bottom"): the cell is
       // position:relative and the indicator is absolutely pinned top-right,
       // so it never sits centered/below the chips.

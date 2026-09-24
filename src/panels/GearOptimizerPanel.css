@@ -411,17 +411,11 @@
   box-shadow: 0 0 8px color-mix(in srgb, var(--cat-c, var(--accent, #22d3ee)) 35%, transparent);
 }
 .gop-cat-tab .gop-cat-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-/* Count + weight hidden until the tab is hovered/focused/clicked — opacity +
-   visibility (not display/max-height) so the rail never reflows on hover. */
+/* Count + weight always visible (user request: show the badge counter and
+   weight always, not only on hover) — a hover-only reveal also hid them on
+   touch, where :hover never fires for an unfocused tab. */
 .gop-cat-tab .gop-cat-meta {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px;
-  opacity: 0; visibility: hidden;
-  transition: opacity 0.15s ease;
-}
-.gop-cat-tab:hover .gop-cat-meta,
-.gop-cat-tab:focus-visible .gop-cat-meta,
-.gop-cat-tab.active .gop-cat-meta {
-  opacity: 1; visibility: visible;
 }
 .gop-cat-tab .gop-nm { font-weight: 750; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gop-cat-tab .gop-cat-wt { font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 700; white-space: nowrap; }
