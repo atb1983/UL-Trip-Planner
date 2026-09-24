@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-09-23T11:12:00.315Z
+  Generated: 2026-09-24T08:22:52.228Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4601,7 +4601,11 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
    Shared day-selector tab row used by WeatherTimeline's mini day tabs
    and the TripDesigner conditions-preview day row (id=td-env-day-row).
    One definition — surfaces must reuse these classes instead of
-   hand-rolling pill tab chrome. */
+   hand-rolling pill tab chrome. A day tab carries its LABEL only: the
+   pill's `.day-dot` child retired with the Weather Timeline mini row (user
+   request: "remove the day-dot") — the label IS the day, so a dot stated
+   nothing it did not, and re-adding one has to be deliberate.
+   PitchWidget / PitchFullWidget already ship dot-free tabs of their own. */
 .wt-mn-tabs {
     display: flex;
     gap: 5px;
@@ -4636,13 +4640,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     border-color: var(--accent, #06b6d4);
     color: var(--accent, #06b6d4);
     box-shadow: 0 0 10px rgba(6, 182, 212, 0.18);
-}
-.wt-mn-tab .day-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.7;
 }
 .wt-mn-tab:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);

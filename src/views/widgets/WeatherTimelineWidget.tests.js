@@ -366,6 +366,13 @@ const tester = new SimpleTester();
     const canonicalCss = fs.readFileSync(path.join(__dirname, '..', '..', 'styles', 'styles', '_widgets.css'), 'utf8');
     t.assert(/^\.wt-mn-tabs\s*\{/m.test(canonicalCss) && /^\.wt-mn-tab\s*\{/m.test(canonicalCss),
       'canonical .wt-mn-tabs / .wt-mn-tab rules live in shared _widgets.css');
+    // No day dot (user request: "remove the day-dot"): the label IS the day.
+    // The shared `.wt-mn-tab .day-dot` rule retired with this markup's last
+    // user, so no day-tab surface can pick one up again by accident.
+    t.assert(slot.innerHTML.indexOf('day-dot') === -1,
+      'the mini day tabs render no day dot (user request)');
+    t.assert(canonicalCss.indexOf('.wt-mn-tab .day-dot') === -1,
+      'and the shared .wt-mn-tab .day-dot rule is retired with its last user');
     // Tabs sit BELOW the stats row (multi-day only): the .wt-stats element
     // must precede the first tab in the DOM.
     const statsIdx = slot.innerHTML.indexOf('class="wt-stats"');
@@ -1388,6 +1395,17 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('wt-stats-toggle'), 'toggle button rendered');
     t.assert(slot.innerHTML.includes('widget-actions'), 'toggle sits in the header actions slot');
     t.assert(slot.innerHTML.includes('role="switch"'), 'toggle is an accessible switch');
+    // Shrunk to 24px (user request: "a bit less height or smaller"). The
+    // compound is load-bearing: the base rule `.widget .widget-action-btn` is
+    // 0-2-0, so a bare `.wt-stats-toggle` could never win the 30px circle it
+    // shipped — the size rule has to carry the base classes, and the ::before
+    // has to widen the hit area back to the 44x44 the base rule documents.
+    t.assert(mjsSrc.indexOf('.widget .widget-action-btn.wt-stats-toggle{') !== -1,
+      'the toggle size rule carries the base compound (it must beat .widget .widget-action-btn, 0-2-0)');
+    t.assert(/\.widget \.widget-action-btn\.wt-stats-toggle\{margin:0;padding:0;box-sizing:border-box;min-width:24px;min-height:24px;width:24px;height:24px/.test(mjsSrc),
+      'the toggle draws a 24px circle (the 30px base circle is overridden)');
+    t.assert(mjsSrc.indexOf('.widget .widget-action-btn.wt-stats-toggle::before{inset:-11px;}') !== -1,
+      'and its ::before keeps a 44x44 hit area (22px padding box + 11px per side)');
 
     const btn = slot.querySelector('.wt-stats-toggle');
     t.assert(!!btn, 'toggle button resolvable via querySelector');

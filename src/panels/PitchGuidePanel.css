@@ -1612,9 +1612,9 @@
 /* The pitch day tabs carry no day dot (user request: "remove the dots") — the
    label IS the day, and the score's colour already rides the ring and the
    badge. The dot rules are gone from both the panel and PitchWidget's own
-   block so a future re-add has to be deliberate. The Weather Timeline mini
-   row's dots are the shared `.wt-mn-tab .day-dot` rule in _widgets.css and
-   are unchanged. */
+   block so a future re-add has to be deliberate. The shared
+   `.wt-mn-tab .day-dot` rule the Weather Timeline mini row used to wear is
+   retired too (user request), so no `.wt-mn-tab` surface ships a dot. */
 @media (prefers-reduced-motion: reduce) {
   .wt-mn-tab {
     transition: none !important;
