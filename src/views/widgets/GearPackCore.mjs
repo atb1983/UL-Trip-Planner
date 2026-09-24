@@ -867,50 +867,135 @@
     return isFinite(n) ? n : null;
   }
 
+  // Origin strings the weather bridge may have been keyed under. The AT
+  // prime uses originName||origin; a trip label ("Waypoint 1") and its
+  // place ("Madrid") are different cache keys — asking only draft.origin
+  // leaves a cold slot while the hero already has the payload.
+  function _wxCandidates(draft) {
+    var out = [];
+    function push(s) {
+      if (s == null || s === '') return;
+      s = String(s);
+      if (out.indexOf(s) === -1) out.push(s);
+    }
+    if (draft) {
+      push(draft.origin);
+      push(draft.originName);
+      if (typeof draft.originLat === 'number' && isFinite(draft.originLat) &&
+          typeof draft.originLon === 'number' && isFinite(draft.originLon)) {
+        push(draft.originLat + ',' + draft.originLon);
+      }
+    }
+    if (!out.length) out.push('Mock City');
+    return out;
+  }
+
+  // Day rows + min/max over the trip window. Shared by the bridge payload
+  // and the env-preview seam so both answers use one projection.
+  function _scanTripTemps(dayArr, draft) {
+    var lo = null, hi = null;
+    if (!Array.isArray(dayArr) || dayArr.length === 0) return { lo: lo, hi: hi };
+    var nDays = _tripForecastDayCount(draft);
+    var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
+    for (var di = 0; di < limit; di++) {
+      var dl = _dayLowC(dayArr[di]);
+      var dh = _dayHighC(dayArr[di]);
+      if (dl != null && (lo == null || dl < lo)) lo = dl;
+      if (dh != null && (hi == null || dh > hi)) hi = dh;
+    }
+    return { lo: lo, hi: hi };
+  }
+
+  // Real (never demo) env-preview payload — the seam the designer/AT publish
+  // after a forecast lands. Shape is flat (temp/wind/days), not {current}.
+  function _envPreviewPayload() {
+    try {
+      if (typeof window === 'undefined') return null;
+      var seam = window.__tdLastWeatherData;
+      if (!seam || typeof seam !== 'object') return null;
+      if (seam.isDemo === true || seam.demo === true) return null;
+      if (typeof seam.temp !== 'number' && !Array.isArray(seam.days)) return null;
+      return {
+        current: {
+          temp: typeof seam.temp === 'number' ? seam.temp : null,
+          wind: typeof seam.wind === 'number' ? seam.wind : null,
+          rain: typeof seam.rain === 'number' ? seam.rain : null,
+          condition: seam.condition || null
+        },
+        days: Array.isArray(seam.days) ? seam.days : [],
+        icon: seam.condition || null
+      };
+    } catch (_) { return null; }
+  }
+
   function _getWeather(draft) {
     var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
                 tempHigh: null, tempLow: null, rain: null, hasLive: false,
                 tripTempKnown: false };
     var liveSlot = null;
+    var w = null;
+    var lo = null, hi = null;
 
     try {
       var ws = (typeof window !== 'undefined' && (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null))) || null;
       if (ws && typeof ws.getWeatherData === 'function') {
-        var origin = (draft && draft.origin) || '';
         var src = (draft && draft.forecastSource) || 'live';
-        var w = ws.getWeatherData(origin || 'Mock City', false, src);
-        if (w && w.current) {
-          ctx.hasLive = true;
-          liveSlot = w.current;
-          var c = w.current;
-          if (typeof c.wind === 'number') ctx.wind = c.wind + ' km/h';
-          if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
-          if (w.icon) ctx.sky = w.icon;
-          if (w.condition) ctx.sky = w.condition;
-
-          // Trip min/max across the trip window. Real payloads carry `days`
-          // (actualLow/actualHigh + cold/peak), not `daily[0].low`; a live
-          // `current` has temp but no day low — reading only those left
-          // Dawn Low as '(--)' for every live forecast. day-0-only was also
-          // wrong: the pack wants the WHOLE trip's coldest / warmest day.
-          var dayArr = (Array.isArray(w.days) && w.days.length > 0) ? w.days
-            : (Array.isArray(w.daily) && w.daily.length > 0 ? w.daily : []);
-          var nDays = _tripForecastDayCount(draft);
-          var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
-          var lo = null, hi = null;
-          for (var di = 0; di < limit; di++) {
-            var dl = _dayLowC(dayArr[di]);
-            var dh = _dayHighC(dayArr[di]);
-            if (dl != null && (lo == null || dl < lo)) lo = dl;
-            if (dh != null && (hi == null || dh > hi)) hi = dh;
-          }
-          if (lo != null) { ctx.tempLow = lo; ctx.nightTemp = Math.round(lo) + '°C'; }
-          if (hi != null) { ctx.tempHigh = hi; ctx.dayTemp = Math.round(hi) + '°C'; }
-          // No early return: a live payload with no low still lets the draft
-          // fill the missing side (and wind/rain/sky the live slot omitted).
+        var origins = _wxCandidates(draft);
+        for (var oi = 0; oi < origins.length; oi++) {
+          var cand = ws.getWeatherData(origins[oi], false, src);
+          if (!cand || !cand.current) continue;
+          w = cand;
+          var scan0 = _scanTripTemps(
+            (Array.isArray(cand.days) && cand.days.length) ? cand.days
+              : (Array.isArray(cand.daily) ? cand.daily : []),
+            draft);
+          if (scan0.lo != null || scan0.hi != null) { lo = scan0.lo; hi = scan0.hi; break; }
         }
       }
     } catch (_) {}
+
+    // Env-preview fallback: bridge cold/null for this origin key, or the
+    // slot answered current-without-day-lows — the designer/AT seam may
+    // already hold the same trip's real days[] (publishEnvPreviewWeather).
+    if (lo == null || hi == null) {
+      try {
+        var seamWx = _envPreviewPayload();
+        if (seamWx) {
+          if (!w) w = seamWx;
+          var scanS = _scanTripTemps(seamWx.days, draft);
+          if (lo == null) lo = scanS.lo;
+          if (hi == null) hi = scanS.hi;
+        }
+      } catch (_) {}
+    }
+
+    if (w && w.current) {
+      ctx.hasLive = true;
+      liveSlot = w.current;
+      var c = w.current;
+      if (typeof c.wind === 'number') ctx.wind = c.wind + ' km/h';
+      if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
+      if (w.icon) ctx.sky = w.icon;
+      if (w.condition) ctx.sky = w.condition;
+
+      // Trip min/max across the trip window. Real payloads carry `days`
+      // (actualLow/actualHigh + cold/peak), not `daily[0].low`; a live
+      // `current` has temp but no day low — reading only those left
+      // Dawn Low as '(--)' for every live forecast. day-0-only was also
+      // wrong: the pack wants the WHOLE trip's coldest / warmest day.
+      if (lo == null && hi == null) {
+        var scanW = _scanTripTemps(
+          (Array.isArray(w.days) && w.days.length) ? w.days
+            : (Array.isArray(w.daily) ? w.daily : []),
+          draft);
+        lo = scanW.lo;
+        hi = scanW.hi;
+      }
+      if (lo != null) { ctx.tempLow = lo; ctx.nightTemp = Math.round(lo) + '°C'; }
+      if (hi != null) { ctx.tempHigh = hi; ctx.dayTemp = Math.round(hi) + '°C'; }
+      // No early return: a live payload with no low still lets the draft
+      // fill the missing side (and wind/rain/sky the live slot omitted).
+    }
 
     if (draft) {
       var intensity = draft.intensity || 'mod';
