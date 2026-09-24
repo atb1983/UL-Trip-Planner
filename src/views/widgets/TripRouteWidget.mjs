@@ -110,10 +110,12 @@
     + '.tr-mini-preview{display:none;gap:8px;align-items:center;min-width:0}'
     + '[data-widget-state="mini"] .tr-widget-root{display:none!important}'
     + '[data-widget-state="mini"] .tr-mini-preview{display:flex!important}'
-    + '.tr-mp-ico{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(6,182,212,0.1));border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}'
+    // The shell owns the mini row at 28px. These preview contents fit
+    // inside that row without restating its box geometry.
+    + '.tr-mp-ico{width:24px;height:24px;box-sizing:border-box;border-radius:7px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(6,182,212,0.1));border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}'
     + '.tr-mp-txt{min-width:0;flex:1}'
-    + '.tr-mp-name{font-family:Sora,sans-serif;font-weight:800;font-size:11.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.tr-mp-sub{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.tr-mp-name{font-family:Sora,sans-serif;font-weight:800;font-size:11px;line-height:12px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.tr-mp-sub{font-size:9px;line-height:9px;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     // Empty state.
     + '.tr-empty{padding:10px 6px 6px;text-align:center}'
     + '.tr-empty-ic{font-size:30px;margin-bottom:6px;opacity:0.9;display:block}'

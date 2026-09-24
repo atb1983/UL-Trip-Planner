@@ -2364,9 +2364,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     _setEditModalMode(ov, segState.def, slotEl, props);
 
     // Delegated on the main canvas (survives the checklist's innerHTML
-    // re-renders): any interaction re-syncs the companion cards.
+    // re-renders): any interaction re-syncs the companion cards and the
+    // progress footer. Row toggles persist before this bubbling listener
+    // runs, so the foot reflects the new pack in the same user action.
     if (mainEl && mainEl.addEventListener) {
-      mainEl.addEventListener('click', function() { _refreshEditModalCompanion(ov); });
+      mainEl.addEventListener('click', function() {
+        _refreshEditModalCompanion(ov);
+        _renderEditModalFoot(ov);
+      });
     }
 
     var closeBtn = ov.querySelector ? ov.querySelector('[data-gp-em-close]') : null;

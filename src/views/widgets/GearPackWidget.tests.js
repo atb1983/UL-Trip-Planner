@@ -1095,19 +1095,26 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
       'the source slot stays on the summary while the modal is open');
 
-    // Unpack one item in the MODAL checklist (checkbox toggle → the
-    // canonical pack mutation).
-    const itemEl = { getAttribute: function (n) { return n === 'data-gp-item' ? 'Puffy Jacket' : null; } };
+    // Pack one more item in the MODAL checklist (checkbox toggle → the
+    // canonical pack mutation). The delegated canvas listener then runs as
+    // the real click bubbles, which is where the progress footer refreshes.
+    const foot = ov.querySelector('.gp-em-foot');
+    t.assert(foot && foot.innerHTML.indexOf('2 of 3 Packed (67%)') !== -1,
+      'progress footer starts from the persisted checklist');
+    const itemEl = { getAttribute: function (n) { return n === 'data-gp-item' ? 'Quilt' : null; } };
     const cbEl = { closest: function (sel) { return sel === '[data-gp-item]' ? itemEl : null; } };
     const card = mainEl.querySelector('.at-card');
     card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-cb]' ? cbEl : null; } } });
+    mainEl.fire('click', { target: { closest: function () { return null; } } });
 
     const cs = JSON.parse(sb.storage['td_active_trip_confirm_state']);
     t.assert(cs && cs.packedComplete === false,
       'pack change clears packedComplete (must confirm again)');
     const checklist = JSON.parse(sb.storage['td_gear_checklist']);
-    t.assert(checklist && checklist['Puffy Jacket'] === false,
+    t.assert(checklist && checklist.Quilt === true,
       'the pack change itself persisted');
+    t.assert(foot.innerHTML.indexOf('3 of 3 Packed (100%)') !== -1,
+      'progress footer updates immediately after a checklist row is packed');
     t.assert(tripUICalls.length === 1,
       'invalidation re-syncs the AT chrome via globalUpdateTripUI');
 

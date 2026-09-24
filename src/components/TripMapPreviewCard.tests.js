@@ -662,6 +662,11 @@ tester.group('refreshRouteDetails — shared stats drive descent + transport mod
     'transport mode rides along in the activity line (Bike)');
   t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '+ 800 m', 'ascent still shown');
 
+  const hikingWalk = Object.assign({}, route, { transportMode: 'walk' });
+  win.TripMapPreviewCard.refreshRouteDetails(canvas, hikingWalk);
+  t.assert(bySel['#td-route-details-act'].textContent === '🥾 Hike',
+    'hiking + walk transport states the movement only once');
+
   // Unknown mode / absent bridge → no mode suffix; descent falls back to —.
   const { win: win2 } = runModule(null, { skipRouteHelpers: true });
   const { canvas: c2, bySel: b2 } = buildCardTree();
