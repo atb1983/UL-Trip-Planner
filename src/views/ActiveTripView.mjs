@@ -9998,12 +9998,24 @@ function atHydrateHeroTools(canvas) {
   // cannot open never teases the user.
   var gearOn = atIsPluginEnabled('gearManager');
   var journalOn = atIsPluginEnabled('journal');
+  // User request: while the footer "Review gear pack" pill is on screen
+  // (#at-footer-gear-btn — the SAME predicate atHydrateDeployBtn shows it
+  // with: pre-deploy + a real unconfirmed pack, see atGearPackCautionText),
+  // the hero Gear chip stands down — two identical "review your gear"
+  // nudges on one screen. The pill is pre-deploy-only, so the chip returns
+  // the moment the pack is confirmed (or the trip goes live) with no extra
+  // wiring. atDeriveTripState runs FIRST so a stale 'complete' reset lands
+  // before the caution read, exactly like the deploy hydrator's own order.
+  var footerGearShown = false;
+  try { footerGearShown = atDeriveTripState() === 'pre-deploy' && !!atGearPackCautionText(); }
+  catch (_) { footerGearShown = false; }
+  var gearChipOn = gearOn && !footerGearShown;
   var cluster = canvas.querySelector('#at-hero-tools');
   var sep = canvas.querySelector('.hf-tool-sep');
-  var clusterVisible = gearOn || journalOn;
+  var clusterVisible = gearChipOn || journalOn;
   if (cluster && cluster.style) cluster.style.display = clusterVisible ? '' : 'none';
   if (sep && sep.style) sep.style.display = clusterVisible ? '' : 'none';
-  if (gear && gear.style) gear.style.display = gearOn ? '' : 'none';
+  if (gear && gear.style) gear.style.display = gearChipOn ? '' : 'none';
   if (journal && journal.style) journal.style.display = journalOn ? '' : 'none';
   var gearState = atGearToolStatus();
   var gearText = canvas.querySelector('[data-bind="at-hero-gear-status"]');
@@ -12016,7 +12028,22 @@ function atReviewHazards() {
       ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
       : _atT('at.score.dialog.confirm', 'Acknowledge & Continue'),
     type: 'danger',
-    onConfirm: finishReview
+    // The accept label names the NEXT step: with the gear row in the list
+    // it reads "Acknowledge & Review Gear", so confirming must acknowledge
+    // AND take the user to the gear checklist (the same route the footer
+    // Review gear pill and the hero Gear chip use). Without the gear row
+    // the generic "Acknowledge & Continue" keeps the plain acknowledge.
+    onConfirm: function () {
+      finishReview();
+      if (!_hasGearRow) return;
+      try {
+        if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('gear-checklist');
+        } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('gear-checklist');
+        }
+      } catch (_) { /* best-effort — the acknowledgement already landed */ }
+    }
   });
   if (shown) return;
   if (typeof window.globalShowToast === 'function') {

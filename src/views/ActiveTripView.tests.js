@@ -13474,6 +13474,84 @@ tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is
     'full pack: chip status reads the plain packed count (got: ' + cap3.gearStatus + ')');
 });
 
+// ─── Group 41-F: hero Gear chip vs the footer Review gear pill ─────────
+// User request: do NOT show the hero #sc-gear chip while the footer
+// #at-footer-gear-btn pill is on screen — they are the same "review your
+// gear" nudge. The chip recomputes the pill's OWN predicate (pre-deploy +
+// unconfirmed pack via atGearPackCautionText), not the pill's DOM state, so
+// hydration order between atHydrateHeroTools / atHydrateDeployBtn can never
+// make them disagree.
+tester.group('Group 41-F — hero Gear chip stands down while the footer Review gear pill shows', function () {
+  function makeToolCanvas(capture) {
+    function mkBtn() {
+      return {
+        style: { display: '' },
+        classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+        setAttribute: function () {},
+        getAttribute: function () { return null; },
+      };
+    }
+    return {
+      querySelector: function (sel) {
+        if (sel === '#sc-gear') return capture.gear = capture.gear || mkBtn();
+        if (sel === '#sc-journal') return mkBtn();
+        if (sel === '#at-hero-tools') return capture.cluster = capture.cluster || { style: { display: '' } };
+        if (sel === '.hf-tool-sep') return { style: { display: '' } };
+        if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) { capture.gearStatus = v; } };
+        if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) {} };
+        return null;
+      },
+    };
+  }
+
+  function seedGearPending(win) {
+    // A REAL pack (closet total > 0) + pre-deploy + unconfirmed = the exact
+    // predicate atHydrateDeployBtn shows #at-footer-gear-btn with.
+    win.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]));
+    win.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+      weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, tripState: 'pre-deploy',
+    }));
+  }
+
+  // 1. Pre-deploy + pending pack → footer pill predicate holds → chip hidden.
+  const cap1 = {};
+  const sb1 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  seedGearPending(sb1.window);
+  sb1.window.atHydrateHeroTools(makeToolCanvas(cap1));
+  tester.assert(cap1.gear.style.display === 'none',
+    'pending pack pre-deploy: hero Gear chip stands down for the footer pill (got display "' +
+      cap1.gear.style.display + '")');
+  tester.assert(cap1.gearStatus === 'Review gear first',
+    'the chip status line still hydrates while hidden (got: ' + cap1.gearStatus + ')');
+  tester.assert(cap1.cluster.style.display === '',
+    'tool cluster stays up for the Journal chip while the Gear chip stands down');
+
+  // 2. Pack confirmed → pill predicate gone → chip returns on the next hydrate.
+  const cap2 = {};
+  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  seedGearPending(sb2.window);
+  sb2.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: false, packedComplete: true, hazardsAcknowledged: false, tripState: 'pre-deploy',
+  }));
+  sb2.window.atHydrateHeroTools(makeToolCanvas(cap2));
+  tester.assert(cap2.gear.style.display === '',
+    'confirmed pack: the hero Gear chip comes back once the footer pill is gone (got display "' +
+      cap2.gear.style.display + '")');
+
+  // 3. Live trip → the footer pill is pre-deploy-only, so the chip shows even
+  //    with packedComplete false (gear stays a tool on trail).
+  const cap3 = {};
+  const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  seedGearPending(sb3.window);
+  sb3.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: true, packedComplete: false, hazardsAcknowledged: true, tripState: 'active',
+  }));
+  sb3.window.atHydrateHeroTools(makeToolCanvas(cap3));
+  tester.assert(cap3.gear.style.display === '',
+    'live trip: chip is available again (footer pill never shows on trail) (got display "' +
+      cap3.gear.style.display + '")');
+});
+
 // ─── Group 41-E: hero Journal chip subtitle (user request) ─────────────
 // The sc-journal chip now carries a live status line under the name
 // (data-bind at-hero-journal-status), mirroring the Gear chip: the entry
@@ -15509,6 +15587,19 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
     'review dialog lists the unconfirmed gear pack as its first row (scenario 3)');
   tester.assertEq(rev.dialogs[0].confirmLabel, 'Acknowledge & Review Gear',
     'accept button names the gear review when the dialog carries the gear pack row');
+
+  // Accepting must TRIGGER the gear review (user request): the button says
+  // "Acknowledge & Review Gear", so it opens the gear checklist right after
+  // acknowledging — same route as the footer Review gear pill.
+  const gearPanelsShown = [];
+  rev.win.globalShowPanel = function (panel) { gearPanelsShown.push(panel); };
+  rev.dialogs[0].onConfirm();
+  tester.assert(gearPanelsShown.indexOf('gear-checklist') !== -1,
+    'Acknowledge & Review Gear opens the gear checklist after acknowledging (got ' +
+      JSON.stringify(gearPanelsShown) + ')');
+  const revSaved = JSON.parse(rev.ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(revSaved && revSaved.hazardsAcknowledged === true && revSaved.weatherConfirmed === true,
+    'the same accept still acknowledges the hazards + confirms the forecast');
 
   // globalDeployMission with a pending pack asks once (soft caution): the
   // dialog carries the gear row; accepting marks the pack confirmed + starts.
