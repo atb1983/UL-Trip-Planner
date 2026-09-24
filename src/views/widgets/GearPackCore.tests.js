@@ -529,8 +529,8 @@ async function runTests() {
     t.assert(html4.indexOf('>Quick Trip<') !== -1 && html4.indexOf('&le; 6 h') !== -1,
       'quick draft triggers the Quick Trip pill');
 
-    // Trip activity (user request): the selected activity leads the strip
-    // with GearKit.actMeta icon/label/color — never a hand-rolled label.
+    // Trip activity: the selected activity follows Min Temp (the checklist
+    // driver leads) with GearKit.actMeta icon/label/color — never a hand-rolled label.
     const actHike = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
       { origin: 'Sierra', activity: 'hike' }, true);
     t.assert(actHike.indexOf('>Activity<') !== -1 && actHike.indexOf('>Hiking<') !== -1,
@@ -539,8 +539,9 @@ async function runTests() {
       'activity pill uses the GearKit hiking icon');
     t.assert(actHike.indexOf('#10b981') !== -1,
       'activity pill carries the GearKit hiking tint (#10b981)');
-    t.assert(actHike.indexOf('>Activity<') < actHike.indexOf('>Max Temp<'),
-      'activity leads the strip (before the always-on temp range)');
+    t.assert(actHike.indexOf('>Min Temp<') < actHike.indexOf('>Activity<')
+      && actHike.indexOf('>Activity<') < actHike.indexOf('>Max Temp<'),
+      'Min Temp leads, then activity, then Max Temp (cool low is the checklist driver)');
     const actNone = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
       { origin: 'Sierra' }, true);
     t.assert(actNone.indexOf('>Activity<') === -1,
@@ -553,7 +554,9 @@ async function runTests() {
       { origin: 'Sierra', activity: 'cycle' }, true, true);
     t.assert(actMini.indexOf('gp-fc-strip--mini') !== -1
       && actMini.indexOf('>Activity<') !== -1 && actMini.indexOf('>Cycling<') !== -1,
-      'mini strip leads with the activity pill when the trip has one');
+      'mini strip carries the activity pill when the trip has one');
+    t.assert(actMini.indexOf('>Min Temp<') !== -1 && actMini.indexOf('>Min Temp<') < actMini.indexOf('>Activity<'),
+      'mini strip leads with Min Temp (then activity) — the overnight low drives the checklist');
 
     // The night COUNT is never the stored length's fraction (user report: a
     // one-night trip reading "0.10000000000000009 nights"). An overnight plan
@@ -595,22 +598,37 @@ async function runTests() {
     t.assert(a.api._triggerStrip({ tempHigh: null, tempLow: null }, null, false) === '',
       'no temps + no trip structure → empty strip (the amber banner covers it)');
 
-    // Mini mode (condensed banner — user request): a VERY short pill row of
-    // the condition triggers only — no always-on Max/Min range, capped at 3.
+    // Mini mode (condensed collapsed row — user request): Min Temp leads
+    // (checklist driver), then activity, then the first condition triggers —
+    // cap 3, no Max (the expanded full strip states the range, and CSS hides
+    // this mini row while that body is open so pills never duplicate).
     const mini1 = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '38 km/h', rain: 65 }, null, true, true);
     t.assert(mini1.indexOf('gp-fc-strip--mini') !== -1,
       'mini strip carries the gp-fc-strip--mini class');
-    t.assert(mini1.indexOf('>Max Temp<') === -1 && mini1.indexOf('>Min Temp<') === -1,
-      'mini strip skips the always-on Max/Min range pills');
-    t.assert(mini1.indexOf('>Very Cold<') !== -1 && mini1.indexOf('>Hot<') !== -1 && mini1.indexOf('>UV<') !== -1,
-      'mini strip shows the first 3 condition triggers (Very Cold / Hot / UV)');
-    t.assert(mini1.indexOf('>Windy<') === -1 && mini1.indexOf('>Rainy<') === -1,
-      'mini strip caps at 3 triggers (Windy / Rainy omitted)');
+    t.assert(mini1.indexOf('>Min Temp<') !== -1 && mini1.indexOf('-12°C') !== -1
+      && mini1.indexOf('>Min Temp<') < mini1.indexOf('>Very Cold<'),
+      'mini strip leads with Min Temp (-12°C) before the cold trigger');
+    t.assert(mini1.indexOf('>Max Temp<') === -1,
+      'mini strip omits Max Temp (full strip owns the range; no duplicate when expanded)');
+    t.assert(mini1.indexOf('>Very Cold<') !== -1 && mini1.indexOf('>Hot<') !== -1,
+      'mini strip shows the next condition triggers after Min (Very Cold / Hot)');
+    t.assert(mini1.indexOf('>UV<') === -1 && mini1.indexOf('>Windy<') === -1 && mini1.indexOf('>Rainy<') === -1,
+      'mini strip caps at 3 pills total (UV / Windy / Rainy omitted)');
     const mini2 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, true, true);
     t.assert(mini2.indexOf('>Conditions Nominal<') !== -1 && mini2.indexOf('gp-fc-strip--mini') !== -1,
       'neutral weather → mini shows the Conditions Nominal pill');
+    t.assert(mini2.indexOf('>Min Temp<') !== -1 && mini2.indexOf('>Min Temp<') < mini2.indexOf('>Conditions Nominal<'),
+      'neutral mini still leads with Min Temp before the nominal badge');
     t.assert(a.api._triggerStrip({ tempHigh: null, tempLow: null }, null, false, true) === '',
       'no temps + no structure → mini strip empty too');
+    // Full strip order pins (Min → Activity → Max → triggers).
+    const fullOrder = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '--', rain: 0 },
+      { origin: 'Sierra', activity: 'hike' }, true);
+    t.assert(fullOrder.indexOf('>Min Temp<') !== -1
+      && fullOrder.indexOf('>Min Temp<') < fullOrder.indexOf('>Activity<')
+      && fullOrder.indexOf('>Activity<') < fullOrder.indexOf('>Max Temp<')
+      && fullOrder.indexOf('>Max Temp<') < fullOrder.indexOf('>Hot<'),
+      'full strip order is Min → Activity → Max → triggers');
   });
 
   await tester.group('_mustReason: why a REQUIRED item is essential (item-details reason)', (t) => {
