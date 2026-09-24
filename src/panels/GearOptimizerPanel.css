@@ -1332,7 +1332,10 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   font-size: 10px; font-weight: 750; padding: 3px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24;
 }
 
-.anatomy-modal-body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+/* Body = THE flex scroll region: the shell is `overflow: hidden` +
+   max-height, so without `flex: 1 1 auto; min-height: 0` this child grows
+   to content, gets clipped and its own overflow never scrolls. */
+.anatomy-modal-body { padding: 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
 .anatomy-mannequin-grid { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
 @media (max-width: 800px) { .anatomy-mannequin-grid { grid-template-columns: 1fr; } }
 
@@ -1434,7 +1437,11 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sum-metric-lbl { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary, #94a3b8); }
 .sum-metric-val { font-family: var(--font-display, 'Sora', sans-serif); font-size: 13.5px; font-weight: 800; color: #fff; }
 
-.summary-modal-body { padding: 14px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+/* Same scroll-region contract as .anatomy-modal-body (user: the pack
+   summary modal "is not scrollable" — the shell clipped a content-sized
+   body). Header/ribbon/footer stay pinned because they shrink below their
+   content only when min-height: 0 says so (default auto keeps them). */
+.summary-modal-body { padding: 14px 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .summary-cat-section { background: #141b26; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; overflow: hidden; }
 .summary-cat-head {
   padding: 8px 12px; background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid rgba(255, 255, 255, 0.08);

@@ -10331,6 +10331,29 @@ async function runTests() {
         'recommended summary lists more than the manual closet rows (got ' + rows + ')');
     }
 
+    // 3c. The modal body is the FLEX SCROLL REGION: the shared shell is
+    //     `overflow: hidden` + `max-height: 88vh`, so a body that merely
+    //     says `overflow-y: auto` grows to its content and the shell clips
+    //     it (user: pack-summary-modal "is not scrollable"). Both GOP modal
+    //     bodies must carry `flex: 1 1 auto; min-height: 0`.
+    {
+      const css = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
+      const ruleOf = (cls) => {
+        const m = css.match(new RegExp('\\.' + cls + '\\s*\\{[^}]*\\}'));
+        return m ? m[0] : '';
+      };
+      const bodyRule = ruleOf('summary-modal-body');
+      t.assert(/flex:\s*1\s*1\s*auto/.test(bodyRule) && /min-height:\s*0(?:px)?\s*[;}]/.test(bodyRule),
+        '.summary-modal-body is the flex scroll region (flex: 1 1 auto + min-height: 0) — got: ' + bodyRule);
+      const anatomyRule = ruleOf('anatomy-modal-body');
+      t.assert(/flex:\s*1\s*1\s*auto/.test(anatomyRule) && /min-height:\s*0(?:px)?\s*[;}]/.test(anatomyRule),
+        '.anatomy-modal-body is the flex scroll region (flex: 1 1 auto + min-height: 0) — got: ' + anatomyRule);
+      const shellM = css.match(/\.anatomy-modal\s*,\s*\.pack-summary-modal\s*\{[^}]*\}/);
+      const shell = shellM ? shellM[0] : '';
+      t.assert(/overflow:\s*hidden/.test(shell) && /max-height:\s*\d+vh/.test(shell),
+        'the shared modal shell clips (overflow: hidden + max-height) — so the body must shrink — got: ' + shell);
+    }
+
     // 4. Auto-Optimize plans against the LIVE sim temp and ADDS the missing
     //    suggestion directly to the closet — no create-item dialog (user:
     //    "btn-auto-optimize opens the create item gear. which is incorrect").
