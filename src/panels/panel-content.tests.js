@@ -8762,10 +8762,14 @@ async function runTests() {
       t.assert(html.indexOf('pill-weather') !== -1,
         'the Weather pill still renders the live weather state');
       const gopCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
-      t.assert(/\.metric-gauge\s*\{[^}]*position:\s*relative/.test(gopCss)
-        && /\.metric-gauge-text\s*\{[^}]*position:\s*absolute/.test(gopCss)
-        && /\.val-circle\s*\{[^}]*stroke-dasharray:\s*94\.25/.test(gopCss),
-        'metric-gauge CSS owns the ring (relative box, absolute % overlay, dasharray)');
+      t.assert(/\.sim-hud-score\s*\{[^}]*min-height:\s*48px/.test(gopCss),
+        'sim-hud-score is a prominent 48px HUD treatment');
+      t.assert(/\.metric-gauge\s*\{[^}]*position:\s*relative[^}]*width:\s*44px[^}]*height:\s*44px/.test(gopCss)
+        && /\.metric-gauge svg\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/.test(gopCss)
+        && /\.metric-gauge-text\s*\{[^}]*position:\s*absolute[^}]*font-size:\s*11px/.test(gopCss)
+        && /\.val-circle\s*\{[^}]*stroke-dasharray:\s*94\.25/.test(gopCss)
+        && html.indexOf('class="metric-gauge" style=') === -1,
+        'CSS owns the enlarged 44px ring and its absolute 11px % overlay; markup carries no competing dimensions');
     }
 
     // 12b. Ultralight risk warning (user: when the lightest pick is rated
