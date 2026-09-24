@@ -2052,21 +2052,23 @@
         '<div class="sim-hud-card sim-hud-env">' +
           '<div class="sim-hud-head">' +
             '<span class="sim-hud-title">🌍 ' + _t('panel.gearOptimizer.telemetry', 'Forecast Telemetry') + '</span>' +
-            '<div class="metric-gauge" style="width:28px; height:28px;">' +
-              '<svg viewBox="0 0 36 36" style="width:28px; height:28px;"><circle class="bg-circle" cx="18" cy="18" r="15"/><circle class="val-circle" id="radial-gauge-circle" cx="18" cy="18" r="15" style="stroke:' + scoreColor + '; stroke-dashoffset:' + strokeDashoffset + ';"/></svg>' +
-              '<span class="metric-gauge-text" id="radial-gauge-val" style="color:' + scoreColor + '; font-size:8px;">' + scoreVal + '%</span>' +
+            // Score is ONE unit in the head: ring + label side-by-side, so
+            // the gauge can never collide with a body meta row.
+            '<div class="sim-hud-score">' +
+              '<div class="metric-gauge" style="width:28px; height:28px;">' +
+                '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg-circle" cx="18" cy="18" r="15"/><circle class="val-circle" id="radial-gauge-circle" cx="18" cy="18" r="15" style="stroke:' + scoreColor + '; stroke-dashoffset:' + strokeDashoffset + ';"/></svg>' +
+                '<span class="metric-gauge-text" id="radial-gauge-val" style="color:' + scoreColor + ';">' + scoreVal + '%</span>' +
+              '</div>' +
+              '<div class="sim-env-meta-item">' +
+                '<span class="sem-ico">🛡️</span>' +
+                '<span class="sem-val" id="metric-score-text" style="color:' + scoreColor + ';">' + scoreText + '</span>' +
+              '</div>' +
             '</div>' +
           '</div>' +
           '<div class="sim-env-body">' +
             '<div class="sim-temp-arc-wrap">' +
               '<div class="sim-temp-big">' + _simTemp + '<span class="sim-temp-unit">°C</span></div>' +
               '<div class="sim-temp-desc">' + tempDesc + ' · ' + (weatherLabels[_simWeather] || 'Clear') + '</div>' +
-            '</div>' +
-            '<div class="sim-env-meta-grid">' +
-              '<div class="sim-env-meta-item">' +
-                '<span class="sem-ico">🛡️</span>' +
-                '<span class="sem-val" id="metric-score-text" style="color:' + scoreColor + ';">' + scoreText + '</span>' +
-              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -2124,9 +2126,39 @@
   }
 
   function _renderAnatomyModal() {
-    // Overlay shell only — the card body is _anatomyModalCardHtml() so the
-    // same builder owns both the initial embed and in-place band refreshes.
-    return '<div class="gop-anatomy-modal-overlay" id="anatomy-modal" hidden>' + _anatomyModalCardHtml() + '</div>';
+    // Overlay + dialog shell only — _anatomyModalCardHtml() returns the
+    // card's INNER (header/body/footer) so both the initial embed and the
+    // in-place band refresh write into the same .anatomy-modal node.
+    return '<div class="gop-anatomy-modal-overlay" id="anatomy-modal" hidden>' +
+      '<div class="anatomy-modal" role="dialog" aria-modal="true" aria-label="' + _t('panel.gearOptimizer.anatomyTitle', 'Simulated Layering Anatomy') + '">' +
+      _anatomyModalCardHtml() +
+      '</div></div>';
+  }
+
+  // Per-zone weight for the anatomy mannequin chips (grams → readable).
+  function _anaWtList(items) {
+    var w = 0;
+    for (var i = 0; i < items.length; i++) w += _wtNum(items[i]);
+    if (!w) return '';
+    return w >= 1000 ? (w / 1000).toFixed(1) + ' kg' : Math.round(w) + ' g';
+  }
+
+  // One layer chip (escaped name). Colour comes from the layer class so a
+  // zone/stack reads as a coloured stack, not a comma list.
+  function _anaChip(name, layerCls) {
+    return '<span class="ana-chip ' + layerCls + '">' + _esc(name) + '</span>';
+  }
+
+  function _anaChipList(items, layerCls) {
+    var out = '';
+    for (var i = 0; i < items.length; i++) out += _anaChip(items[i].name, layerCls);
+    return out;
+  }
+
+  // Chips for a list, or a single none/gap chip when empty.
+  function _anaChipOrEmpty(items, layerCls, emptyLabel, emptyCls) {
+    if (items.length) return _anaChipList(items, layerCls);
+    return _anaChip(emptyLabel, emptyCls || 'ana-chip--none');
   }
 
   // The modal CARD (header + body + footer) only — band-chip switching
@@ -2150,18 +2182,76 @@
     var accItems = items.filter(function (i) { return i.layer === 'acc'; });
     var gloveItems = items.filter(function (i) { return i.layer === 'gloves'; });
     var noneEq = _t('panel.gearOptimizer.noneEquipped', 'None equipped');
-    var baseText = baseItems.map(function (i) { return i.name; }).join(', ') || noneEq;
-    var midText = midItems.map(function (i) { return i.name; }).join(', ') || (_simTemp <= 8 ? _t('panel.gearOptimizer.missingMidlayer', 'Missing Midlayer!') : _t('panel.gearOptimizer.notNeeded', 'Not needed'));
-    var shellText = shellItems.map(function (i) { return i.name; }).join(', ') || (_simWeather === 'rain' ? _t('panel.gearOptimizer.missingHardshell', '⚠️ Missing 20k Hardshell!') : _t('panel.gearOptimizer.notNeeded', 'Not needed'));
-    var bottomText = bottomItems.map(function (i) { return i.name; }).join(', ') || noneEq;
-    var feetText = (sockItems.concat(shoeItems)).map(function (i) { return i.name; }).join(', ') || noneEq;
-    var headText = accItems.map(function (i) { return i.name; }).join(', ') || _t('panel.gearOptimizer.buffBeanie', 'Standard Buff / Beanie');
-    var gloveText = gloveItems.map(function (i) { return i.name; }).join(', ');
+    var notNeeded = _t('panel.gearOptimizer.notNeeded', 'Not needed');
+    var midGap = _t('panel.gearOptimizer.missingMidlayer', 'Missing Midlayer!');
+    var shellGap = _t('panel.gearOptimizer.missingHardshell', '⚠️ Missing 20k Hardshell!');
     var isRain = _simWeather === 'rain' || _simWeather === 'snow';
     var isWind = _simWeather === 'wind';
     var torsoHighlight = isRain || isWind ? ' weather-highlight' : '';
-    var torsoBody = baseText + ' ➔ ' + midText + ' ➔ ' + shellText;
-    if (gloveText) torsoBody += ' · ' + gloveText;
+
+    // Zone content as colour-coded layer chips (not comma text).
+    var headInner = _anaChipOrEmpty(accItems, 'ana-chip--acc',
+      _t('panel.gearOptimizer.buffBeanie', 'Standard Buff / Beanie'));
+    var midInner = _anaChipOrEmpty(midItems, 'ana-chip--mid',
+      _simTemp <= 8 ? midGap : notNeeded,
+      _simTemp <= 8 ? 'ana-chip--gap' : 'ana-chip--none');
+    var shellInner = _anaChipOrEmpty(shellItems, 'ana-chip--shell',
+      isRain ? shellGap : notNeeded,
+      isRain ? 'ana-chip--gap' : 'ana-chip--none');
+    var baseInner = _anaChipOrEmpty(baseItems, 'ana-chip--base', noneEq);
+    var gloveInner = gloveItems.length
+      ? '<span class="ana-dot">·</span>' + _anaChipList(gloveItems, 'ana-chip--gloves')
+      : '';
+    var bottomInner = _anaChipOrEmpty(bottomItems, 'ana-chip--bottom', noneEq);
+    var feetInner = sockItems.concat(shoeItems).length
+      ? _anaChipList(sockItems.concat(shoeItems), 'ana-chip--feet')
+      : _anaChip(noneEq, 'ana-chip--none');
+
+    // Stack chain: base ➔ mid ➔ shell · gloves (torso owns gloves).
+    var torsoInner = baseInner +
+      ' <span class="ana-arrow" aria-hidden="true">➔</span> ' + midInner +
+      ' <span class="ana-arrow" aria-hidden="true">➔</span> ' + shellInner +
+      gloveInner;
+
+    // Weather badge row under the band chips (requirement + band).
+    var wxIcons = { clear: '☀️', rain: '🌧️', wind: '💨', snow: '❄️' };
+    var wxNames = {
+      clear: _t('panel.gearOptimizer.wxClear', 'Clear Sky'),
+      rain: _t('panel.gearOptimizer.wxRain', 'Rain / Deluge'),
+      wind: _t('panel.gearOptimizer.wxWind', 'High Wind'),
+      snow: _t('panel.gearOptimizer.wxSnow', 'Freezing Snow')
+    };
+    var wxNeeds = {
+      clear: _t('panel.gearOptimizer.wxDescClear', 'Standard base + sun protection'),
+      rain: _t('panel.gearOptimizer.wxDescRain', 'Requires a waterproof shell &amp; pack liner'),
+      wind: _t('panel.gearOptimizer.wxDescWind', 'Requires a breathable windshell &amp; buff'),
+      snow: _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy &amp; gloves')
+    };
+    var wxRow = '<div class="anatomy-wx-row">' +
+      '<span class="ana-wx-badge">' + (wxIcons[_simWeather] || '☀️') + ' ' + _esc(wxNames[_simWeather] || wxNames.clear) + '</span>' +
+      '<span class="ana-wx-badge ana-wx-badge--temp">' + matchedTemp.icon + ' ' + _esc(matchedTemp.label) + '</span>' +
+      '<span class="ana-wx-need">' + (wxNeeds[_simWeather] || wxNeeds.clear) + '</span>' +
+      '</div>';
+
+    // Gap callout in the header: icons + count when a required layer is missing.
+    var gapIcos = [];
+    var gapTitles = [];
+    if (!midItems.length && _simTemp <= 8) { gapIcos.push('🧥'); gapTitles.push(midGap); }
+    if (!shellItems.length && isRain) { gapIcos.push('🛡️'); gapTitles.push(shellGap); }
+    var gapBadge = gapIcos.length
+      ? '<span class="ana-gap-badge" title="' + _esc(gapTitles.join(' · ')) + '">' +
+        gapIcos.join('') + ' ' +
+        _t('panel.gearOptimizer.gapsFound', '{n} gaps').replace('{n}', gapIcos.length) +
+        '</span>'
+      : '';
+
+    // Per-zone weight (grams) as a muted sub-line under each zone.
+    function wtLine(list) {
+      var lbl = _anaWtList(list);
+      if (!lbl) return '';
+      return '<span class="body-zone-wt" title="' + _t('panel.gearOptimizer.anaZoneWt', 'Zone weight') + '">' + lbl + '</span>';
+    }
+
     var bandChips = '';
     for (var t = 0; t < TEMPS.length; t++) {
       var isActive = TEMPS[t].key === matchedTemp.key;
@@ -2170,11 +2260,16 @@
       // which element is selected).
       bandChips += '<button type="button" class="preset-btn' + (isActive ? ' active' : '') + '" data-anatomy-band="' + TEMPS[t].key + '" aria-pressed="' + (isActive ? 'true' : 'false') + '">' + TEMPS[t].icon + ' ' + _esc(TEMPS[t].label) + '</button>';
     }
-    return '<div class="anatomy-modal" role="dialog" aria-modal="true" aria-label="' + _t('panel.gearOptimizer.anatomyTitle', 'Simulated Layering Anatomy') + '">' +
+
+    // Header + body + footer only (lives inside .anatomy-modal). Returning
+    // the outer .anatomy-modal wrapper here nested a second dialog inside
+    // itself on every in-place refresh.
+    return '' +
       '<div class="anatomy-modal-header">' +
         '<div class="anatomy-modal-title">' +
           '<span>🥼 ' + _t('panel.gearOptimizer.anatomyTitle', 'Simulated Layering Anatomy') + '</span>' +
           '<span class="summary-condition-badge">' + matchedTemp.label + ' · ' + _actDisplay(targetAct) + ' · ' + weatherLabel + '</span>' +
+          gapBadge +
         '</div>' +
         '<button type="button" class="gop-mcp-close" id="btn-close-anatomy-modal" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
       '</div>' +
@@ -2183,30 +2278,31 @@
           '<span style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:var(--text-secondary,#94a3b8);">' + _t('panel.gearOptimizer.switchTempBand', 'Switch Temperature Band:') + '</span>' +
           bandChips +
         '</div>' +
+        wxRow +
         '<div class="anatomy-mannequin-grid">' +
           '<div class="mannequin-column">' +
             '<div class="mannequin-diagram">' +
-              '<div class="body-zone zone-head"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneHead', 'Head &amp; Neck') + '</span><span class="body-zone-items">' + _esc(headText) + '</span></div>' +
+              '<div class="body-zone zone-head"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneHead', 'Head &amp; Neck') + '</span><span class="body-zone-items">' + headInner + '</span>' + wtLine(accItems) + '</div>' +
               '<div class="body-zone zone-torso' + torsoHighlight + '">' +
                 '<span class="body-zone-title">' + _t('panel.gearOptimizer.zoneTorso', 'Torso &amp; Core') + (isRain ? ' (🌧️ 20,000mm DWR)' : isWind ? ' (💨 0 CFM Windblock)' : '') + '</span>' +
-                '<span class="body-zone-items">' + _esc(torsoBody) + '</span>' +
+                '<span class="body-zone-items">' + torsoInner + '</span>' +
+                wtLine(baseItems.concat(midItems, shellItems, gloveItems)) +
               '</div>' +
-              '<div class="body-zone zone-legs"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneLegs', 'Lower Body') + '</span><span class="body-zone-items">' + _esc(bottomText) + '</span></div>' +
-              '<div class="body-zone zone-feet"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneFeet', 'Feet &amp; Trail') + '</span><span class="body-zone-items">' + _esc(feetText) + '</span></div>' +
+              '<div class="body-zone zone-legs"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneLegs', 'Lower Body') + '</span><span class="body-zone-items">' + bottomInner + '</span>' + wtLine(bottomItems) + '</div>' +
+              '<div class="body-zone zone-feet"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneFeet', 'Feet &amp; Trail') + '</span><span class="body-zone-items">' + feetInner + '</span>' + wtLine(sockItems.concat(shoeItems)) + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="thermal-prog-stack">' +
-            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">1</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerBase', 'Active Base Layer') + '</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(baseText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#34d399;">' + _t('panel.gearOptimizer.moistureWicking', 'Moisture Wicking') + '</span></div>' +
-            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">2</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerMid', 'Mid / Active Insulation') + '</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(midText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#fbbf24;">' + _t('panel.gearOptimizer.thermalLoft', 'Thermal Loft') + '</span></div>' +
-            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">3</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerShell', 'Static Parka / Outer Shield') + '</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(shellText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#38bdf8;">' + (isRain ? '🌧️ 20k Hardshell' : isWind ? '💨 0 CFM Windblock' : _t('panel.gearOptimizer.weatherBarrier', 'Weather Barrier')) + '</span></div>' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">1</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerBase', 'Active Base Layer') + '</div><div class="body-zone-items" style="text-align:left; justify-content:flex-start;">' + baseInner + '</div></div></div><span style="font-size:10px; font-weight:800; color:#34d399;">' + _t('panel.gearOptimizer.moistureWicking', 'Moisture Wicking') + '</span></div>' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">2</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerMid', 'Mid / Active Insulation') + '</div><div class="body-zone-items" style="text-align:left; justify-content:flex-start;">' + midInner + '</div></div></div><span style="font-size:10px; font-weight:800; color:#fbbf24;">' + _t('panel.gearOptimizer.thermalLoft', 'Thermal Loft') + '</span></div>' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">3</span><div><div style="font-weight:800; color:#fff;">' + _t('panel.gearOptimizer.layerShell', 'Static Parka / Outer Shield') + '</div><div class="body-zone-items" style="text-align:left; justify-content:flex-start;">' + shellInner + '</div></div></div><span style="font-size:10px; font-weight:800; color:#38bdf8;">' + (isRain ? '🌧️ 20k Hardshell' : isWind ? '💨 0 CFM Windblock' : _t('panel.gearOptimizer.weatherBarrier', 'Weather Barrier')) + '</span></div>' +
           '</div>' +
         '</div>' +
       '</div>' +
       '<div class="summary-modal-footer">' +
         '<span style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _t('panel.gearOptimizer.mannequinNote', 'Mannequin actively adapts to weather and temperature.') + '</span>' +
         '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-anatomy-modal" style="max-width:120px;">' + _t('panel.gearOptimizer.done', 'Done') + '</button>' +
-      '</div>' +
-    '</div>';
+      '</div>';
   }
 
   // Swap the modal card's content in place for a new band/activity — keeps

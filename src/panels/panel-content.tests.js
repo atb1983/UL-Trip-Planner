@@ -8732,7 +8732,9 @@ async function runTests() {
 
     // 12d. Forecast Telemetry: the weather chip in sim-env-body was
     //     redundant with the Weather pill + temp-desc line — removed. The
-    //     score chip (metric-score-text) is the only remaining meta item.
+    //     score unit (ring + metric-score-text) lives in the CARD HEAD so
+    //     the gauge can never collide with a body meta row; the body is
+    //     temperature only.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
@@ -8741,11 +8743,19 @@ async function runTests() {
         && html.indexOf('Wind Exposure') === -1,
         'sim-env-body weather chip copy is removed (pill + temp-desc still state weather)');
       t.assert(html.indexOf('id="metric-score-text"') !== -1
-        && (html.match(/sim-env-meta-item/g) || []).length === 1,
-        'sim-env-meta-grid keeps exactly the score chip (got '
+        && (html.match(/sim-env-meta-item/g) || []).length === 1
+        && html.indexOf('sim-hud-score') !== -1,
+        'score chip lives once inside the head .sim-hud-score cluster (got '
           + (html.match(/sim-env-meta-item/g) || []).length + ')');
+      t.assert(html.indexOf('sim-env-meta-grid') === -1,
+        'body no longer carries a competing meta grid');
       t.assert(html.indexOf('pill-weather') !== -1,
         'the Weather pill still renders the live weather state');
+      const gopCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
+      t.assert(/\.metric-gauge\s*\{[^}]*position:\s*relative/.test(gopCss)
+        && /\.metric-gauge-text\s*\{[^}]*position:\s*absolute/.test(gopCss)
+        && /\.val-circle\s*\{[^}]*stroke-dasharray:\s*94\.25/.test(gopCss),
+        'metric-gauge CSS owns the ring (relative box, absolute % overlay, dasharray)');
     }
 
     // 12b. Ultralight risk warning (user: when the lightest pick is rated
@@ -10393,10 +10403,68 @@ async function runTests() {
         'CSS ships a visible .preset-btn.active / [aria-pressed=true] selected state (not hover-only)');
       const mjs = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'));
       t.assert(/layer === 'gloves'/.test(mjs)
-        && /if \(gloveText\) torsoBody \+=/.test(mjs),
-        'source splits gloves into torsoBody (not the head acc|gloves filter)');
+        && /gloveInner/.test(mjs)
+        && /torsoInner[\s\S]*gloveInner/.test(mjs),
+        'source splits gloves into torsoInner chip chain (not the head acc|gloves filter)');
       t.assert(!/layer === 'acc' \|\| i\.layer === 'gloves'/.test(mjs),
         'the old acc|gloves head filter is gone');
+    }
+
+    // 6e. Anatomy polish: colour-coded layer chips (not comma text), a
+    //     weather requirement row under the band chips, a gap callout in the
+    //     header when a required layer is missing, per-zone weight sub-lines,
+    //     and the dialog shell is not nested inside itself on refresh.
+    {
+      const allText = (el) => {
+        if (!el) return '';
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += allText(c); });
+        return s;
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      const html = win.GearOptimizerPanel.getContent({});
+      // Source ships the layer-chip palette + weight/wx rows (fixture items
+      // may not match the default band, so empty zones render --none chips).
+      const mjs = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'));
+      const css = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
+      t.assert(/ana-chip--base/.test(mjs) && /ana-chip--mid/.test(mjs) && /ana-chip--shell/.test(mjs)
+        && /\.ana-chip--base\s*\{/.test(css) && /\.ana-chip--gap\s*\{/.test(css),
+        'anatomy ships colour-coded layer chips (base/mid/shell + gap) in markup + CSS');
+      t.assert(html.indexOf('anatomy-wx-row') !== -1
+        && html.indexOf('ana-wx-need') !== -1,
+        'anatomy ships a weather requirement strip under the band chips');
+      t.assert(/body-zone-wt/.test(mjs) && /\.body-zone-wt\s*\{/.test(css),
+        'anatomy zones carry per-zone weight sub-lines (builder + CSS)');
+      t.assert(html.indexOf('role="dialog"') !== -1
+        && (html.match(/class="anatomy-modal"/g) || []).length === 1,
+        'the dialog shell exists exactly once in the embed (no nested wrapper)');
+      slot.querySelector('#btn-open-sim-anatomy').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-anatomy') }));
+      const modal = slot.querySelector('#anatomy-modal');
+      t.assert(modal !== null && !modal.hasAttribute('hidden'),
+        'modal opens for polish assertions');
+      const wxRow = modal.querySelector('.anatomy-wx-row');
+      t.assert(wxRow !== null && allText(wxRow).indexOf('Standard base') !== -1,
+        'weather strip states the forecast requirement (got: ' + (wxRow ? allText(wxRow) : 'null') + ')');
+      const chips = modal.querySelectorAll('.ana-chip');
+      t.assert(chips.length >= 4,
+        'zones render multiple layer chips (got ' + chips.length + ')');
+      // Switch to a cold band: gap badge appears when the midlayer is missing.
+      const lt0 = modal.querySelector('[data-anatomy-band="lt0"]');
+      if (lt0) lt0.dispatchEvent(evt('click', { target: lt0 }));
+      const after = slot.querySelector('#anatomy-modal');
+      const gap = after.querySelector('.ana-gap-badge');
+      t.assert(gap !== null && allText(gap).indexOf('gaps') !== -1,
+        'missing midlayer paints a gap callout in the header (got: '
+          + (gap ? allText(gap) : 'none') + ')');
+      // One dialog shell + a header after the in-place refresh (no nesting).
+      // Mock querySelector is single-selector only — no descendant combinators.
+      const shells = after.querySelectorAll('.anatomy-modal');
+      const header = after.querySelector('.anatomy-modal-header');
+      const title = after.querySelector('.anatomy-modal-title');
+      t.assert(shells.length === 1 && header !== null && title !== null,
+        'in-place band refresh keeps one dialog shell + header + title (got shells='
+          + shells.length + ', header=' + !!header + ', title=' + !!title + ')');
     }
 
     // 7. Mockup parity: UL classification badge in the drawer, row-level
