@@ -2049,66 +2049,70 @@
   }
 
   function _simCoverageScoreModel() {
+    // The simulator is a live trip, not a season-wide matrix audit. Score the
+    // temperature band currently selected in the simulator and only the
+    // activity currently selected there (All Activities still means all
+    // activities at that one temperature). This keeps a complete -5°C
+    // cycling load at 100% instead of charging it for gaps in unrelated
+    // temperature rows.
+    var temp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
     var actsToCheck = _activeAct === 'all' ? _ACTS : [{ key: _activeAct }];
     var model = {
       total: 0, covered: 0, partial: 0, gaps: 0,
       points: 0, score: 100, entries: []
     };
-    for (var t = 0; t < TEMPS.length; t++) {
-      var temp = TEMPS[t];
-      var spec = _requiredLayers('Clothing', temp.key);
-      for (var a = 0; a < actsToCheck.length; a++) {
-        var actKey = actsToCheck[a].key;
-        var missing = [];
-        var ri;
-        for (ri = 0; ri < spec.req.length; ri++) {
-          if (!_layerHasItem('Clothing', spec.req[ri], temp.key, actKey)) {
-            missing.push(_layerLabel('Clothing', spec.req[ri]));
+    var spec = _requiredLayers('Clothing', temp.key);
+    for (var a = 0; a < actsToCheck.length; a++) {
+      var actKey = actsToCheck[a].key;
+      var missing = [];
+      var ri;
+      for (ri = 0; ri < spec.req.length; ri++) {
+        if (!_layerHasItem('Clothing', spec.req[ri], temp.key, actKey)) {
+          missing.push(_layerLabel('Clothing', spec.req[ri]));
+        }
+      }
+      for (var gi = 0; gi < spec.anyOf.length; gi++) {
+        var group = spec.anyOf[gi] || [];
+        var groupHasItem = false;
+        for (var mi = 0; mi < group.length; mi++) {
+          if (_layerHasItem('Clothing', group[mi], temp.key, actKey)) {
+            groupHasItem = true;
+            break;
           }
         }
-        for (var gi = 0; gi < spec.anyOf.length; gi++) {
-          var group = spec.anyOf[gi] || [];
-          var groupHasItem = false;
-          for (var mi = 0; mi < group.length; mi++) {
-            if (_layerHasItem('Clothing', group[mi], temp.key, actKey)) {
-              groupHasItem = true;
-              break;
-            }
+        if (!groupHasItem) {
+          var groupLabels = [];
+          for (var li = 0; li < group.length; li++) {
+            groupLabels.push(_layerLabel('Clothing', group[li]));
           }
-          if (!groupHasItem) {
-            var groupLabels = [];
-            for (var li = 0; li < group.length; li++) {
-              groupLabels.push(_layerLabel('Clothing', group[li]));
-            }
-            if (groupLabels.length) missing.push(groupLabels.join(' / '));
-          }
+          if (groupLabels.length) missing.push(groupLabels.join(' / '));
         }
+      }
 
-        model.total++;
-        var state = missing.length ? (_coverageState('Clothing', temp.key, actKey) || 'gap') : 'covered';
-        if (state === 'covered') {
-          model.covered++;
-          model.points += 1;
-        } else if (state === 'partial') {
-          model.partial++;
-          model.points += 0.5;
-          model.entries.push({
-            tempLabel: temp.label,
-            tempIcon: temp.icon,
-            actLabel: actKey === 'any' ? _t('panel.gearOptimizer.anyActivity', 'Any activity') : _actDisplay(actKey),
-            state: state,
-            missing: missing
-          });
-        } else {
-          model.gaps++;
-          model.entries.push({
-            tempLabel: temp.label,
-            tempIcon: temp.icon,
-            actLabel: actKey === 'any' ? _t('panel.gearOptimizer.anyActivity', 'Any activity') : _actDisplay(actKey),
-            state: state,
-            missing: missing
-          });
-        }
+      model.total++;
+      var state = missing.length ? (_coverageState('Clothing', temp.key, actKey) || 'gap') : 'covered';
+      if (state === 'covered') {
+        model.covered++;
+        model.points += 1;
+      } else if (state === 'partial') {
+        model.partial++;
+        model.points += 0.5;
+        model.entries.push({
+          tempLabel: temp.label,
+          tempIcon: temp.icon,
+          actLabel: actKey === 'any' ? _t('panel.gearOptimizer.anyActivity', 'Any activity') : _actDisplay(actKey),
+          state: state,
+          missing: missing
+        });
+      } else {
+        model.gaps++;
+        model.entries.push({
+          tempLabel: temp.label,
+          tempIcon: temp.icon,
+          actLabel: actKey === 'any' ? _t('panel.gearOptimizer.anyActivity', 'Any activity') : _actDisplay(actKey),
+          state: state,
+          missing: missing
+        });
       }
     }
     model.score = model.total > 0 ? Math.round((model.points / model.total) * 100) : 100;
@@ -2141,8 +2145,8 @@
     }
     if (!rows) {
       rows = '<div class="gop-score-complete">' +
-        '<strong>✓ ' + _t('panel.gearOptimizer.scoreCompleteTitle', 'Every tested condition is covered') + '</strong>' +
-        '<span>' + _t('panel.gearOptimizer.scoreCompleteBody', 'No required clothing layer is missing from the selected temperature and activity range.') + '</span>' +
+        '<strong>✓ ' + _t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered') + '</strong>' +
+        '<span>' + _t('panel.gearOptimizer.scoreCompleteBody', 'No required clothing layer is missing from the live simulator temperature and activity.') + '</span>' +
       '</div>';
     }
 
@@ -2158,16 +2162,16 @@
           '<div class="gop-score-summary">' + _esc(summary) + '</div>' +
           '<section class="gop-score-explain">' +
             '<h3>' + _t('panel.gearOptimizer.scoreHowTitle', 'How this score works') + '</h3>' +
-            '<p>' + _t('panel.gearOptimizer.scoreHowBody', 'Each temperature × activity cell contributes one point when fully covered, half a point when partially covered, and zero when uncovered. Weather-adjusted required clothing layers drive the verdict.') + '</p>' +
+            '<p>' + _t('panel.gearOptimizer.scoreHowBody', 'The live simulator checks the selected temperature and activity. Required clothing layers are evaluated against that condition; the score is the fraction of required layers covered.') + '</p>' +
           '</section>' +
           '<section class="gop-score-explain gop-score-explain--goal">' +
             '<h3>' + _t('panel.gearOptimizer.score100Title', 'How to score 100%') + '</h3>' +
-            '<p>' + _t('panel.gearOptimizer.score100Body', 'Fully cover every required layer in every condition listed below. In this mode, a compatible closet item, a reusable item, or an expert suggestion all count toward coverage.') + '</p>' +
+            '<p>' + _t('panel.gearOptimizer.score100Body', 'Fully cover every required layer for the live simulator temperature and activity. In this mode, a compatible closet item, a reusable item, or an expert suggestion all count toward coverage.') + '</p>' +
           '</section>' +
           '<section class="gop-score-detail-list">' +
             '<h3>' + (model.entries.length
               ? _t('panel.gearOptimizer.scoreGapsTitle', 'What is keeping the score below 100%')
-              : _t('panel.gearOptimizer.scoreCompleteTitle', 'Every tested condition is covered')) + '</h3>' +
+              : _t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered')) + '</h3>' +
             rows +
           '</section>' +
         '</div>' +
