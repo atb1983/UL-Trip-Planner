@@ -1442,6 +1442,14 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    body). Header/ribbon/footer stay pinned because they shrink below their
    content only when min-height: 0 says so (default auto keeps them). */
 .summary-modal-body { padding: 14px 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+/* …and the body's own children must NOT shrink into it: each section
+   carries `overflow: hidden` (its rounded-corner clip), which gives a flex
+   item an automatic minimum size of ZERO — so with `flex: 1 1 auto` on the
+   body the sections compressed instead of overflowing (measured on the
+   served app: all 7 sections squeezed, e.g. a 61px box holding 228px of
+   rows, body scrollHeight === clientHeight → no scrollbar, lists clipped).
+   Keep them at content height so the body overflows and scrolls. */
+.summary-modal-body > * { flex-shrink: 0; }
 .summary-cat-section { background: #141b26; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; overflow: hidden; }
 .summary-cat-head {
   padding: 8px 12px; background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid rgba(255, 255, 255, 0.08);
