@@ -58,12 +58,21 @@ var WT_CSS = ''
   // app). The visibility switch below is its partner.
   + '.wt-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}'
   + '.wt-stats[hidden]{display:none!important;}'
-  // Stats-row visibility switch (header action, persisted) — mirrors the
-  // Forecast trend toggle pattern. The base .widget-action-btn is the
-  // canonical round header icon button; these overrides only add the off
-  // state + neutralize the legacy _forms.css button margin leak.
-  + '.wt-stats-toggle{margin:0;padding:0;box-sizing:border-box;min-width:24px;min-height:24px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}'
-  + '.wt-stats-toggle[aria-checked="false"]{opacity:0.5;border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-tertiary,#64748b);box-shadow:none;}'
+  // Stats-row visibility switch (header action, persisted) — the canonical
+  // round .widget-action-btn, drawn smaller so it does not out-size this
+  // dense mini header (user request: "a bit less height or smaller"). The
+  // compound is load-bearing: the base rule is `.widget .widget-action-btn`
+  // (0-2-0), so a bare `.wt-stats-toggle` (0-1-0) can never shrink it — the
+  // 24px circle below only exists because the selector carries the base
+  // compound. Its ::before widens the hit area out to the 44x44 the base rule
+  // documents, so a smaller glyph never shrinks the touch target: the button's
+  // BORDER box is 24px, so the pseudo-element's containing block is the 22px
+  // padding box, and 22 + 11 + 11 = 44 (measured in the served app — inset
+  // -10px came out at 42px, because the base rule's own `inset:-7px` on a
+  // 30px circle is 42 too, not the 44 its comment claims).
+  + '.widget .widget-action-btn.wt-stats-toggle{margin:0;padding:0;box-sizing:border-box;min-width:24px;min-height:24px;width:24px;height:24px;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}'
+  + '.widget .widget-action-btn.wt-stats-toggle::before{inset:-11px;}'
+  + '.widget .widget-action-btn.wt-stats-toggle[aria-checked="false"]{opacity:0.5;border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-tertiary,#64748b);box-shadow:none;}'
   + '.wt-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:7px;background:rgba(255,255,255,0.02);min-width:0;}'
   + '.wt-stat i{font-style:normal;font-size:12px;line-height:1;}'
   + '.wt-stat b{font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);}'
@@ -1864,8 +1873,13 @@ function _renderMiniDayTabs(multiDayData, currentDay) {
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
     var active = k === currentDay ? ' active' : '';
+    // No day dot (user request: "remove the day-dot"): the tab IS the day
+    // selector and its label already names the day, so the dot stated nothing
+    // the label did not (parity with the Pitch day tabs, which dropped theirs
+    // for the same reason). The shared `.wt-mn-tab .day-dot` rule retired with
+    // this markup's last user.
     html += '<button type="button" class="wt-mn-tab' + active + '" data-wt-day="' + _esc(k) + '" role="tab" aria-selected="' + (active ? 'true' : 'false') + '">'
-      + '<span class="day-dot"></span> ' + _esc(_condenseDayLabel(multiDayData[k].date)) + '</button>';
+      + _esc(_condenseDayLabel(multiDayData[k].date)) + '</button>';
   }
   return html + '</div>';
 }
