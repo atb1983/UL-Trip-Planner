@@ -7806,11 +7806,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbPacked.sandbox);
     const atSlot = buildMockSlot();
     atSlot.id = 'slot-gearpack-at';
-    // Capture the two summary wirings (the mock returns [] for unknown
-    // selectors, so the v2 action row must be asked for explicitly).
+    // Capture the summary wiring (the mock returns [] for unknown selectors,
+    // so the v2 action row must be asked for explicitly).
     const wired = {};
     atSlot.querySelectorAll = function (sel) {
-      if (sel === '[data-gp-action="edit-pack"]' || sel === '[data-gp-action="open-gear-optimizer"]') {
+      if (sel === '[data-gp-action="edit-pack"]') {
         return [{ addEventListener: function (type, fn) { if (type === 'click') wired[sel] = fn; } }];
       }
       if (sel === '[data-gp-derived-hydration]') return [];
@@ -7834,8 +7834,13 @@ async function runTests() {
     t.assert(v2.indexOf('gp2-actions') !== -1
       && (v2.match(/data-gp-action="edit-pack"/g) || []).length === 2,
       'v2 carries the Edit Pack escape in BOTH the header and the action row');
-    t.assert(!!wired['[data-gp-action="edit-pack"]'] && !!wired['[data-gp-action="open-gear-optimizer"]'],
-      'summary wires the Edit Pack + Optimize actions directly (no delegation)');
+    t.assert(!!wired['[data-gp-action="edit-pack"]'],
+      'summary wires the Edit Pack action directly (no delegation)');
+    // Optimize retired from the summary row (user request): the pack-context
+    // ⚙️ shortcut icon is the one Gear Optimizer entry on this card.
+    t.assert(v2.indexOf('data-gp-action="open-gear-optimizer"') === -1
+      && v2.indexOf('gp2-btn-ghost') === -1,
+      'summary action row ships the pack-list action only (no Optimize control)');
     t.assert(v2.indexOf('Missing — REQUIRED') === -1 && v2.indexOf('NOT PACKED') === -1,
       'state A shows no Missing section');
 
@@ -8076,7 +8081,7 @@ async function runTests() {
     const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     ['badgePacked', 'badgeMissing', 'badgeDayTrip', 'itemsLine', 'missingLine', 'noPackNeeded',
       'secMissing', 'secPacked', 'secWorn', 'secCons', 'notPacked', 'drift', 'driftCta',
-      'actEdit', 'actAddMissing', 'actAdd', 'actOptimize', 'empty'].forEach(function (k) {
+      'actEdit', 'actAddMissing', 'actAdd', 'empty'].forEach(function (k) {
       const n = (dict.match(new RegExp("'widget\\.gearpack\\.v2\\." + k + "':", 'g')) || []).length;
       t.assert(n === 2, 'i18n key widget.gearpack.v2.' + k + ' present in BOTH locales (got ' + n + ')');
     });

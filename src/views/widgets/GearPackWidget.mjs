@@ -1728,25 +1728,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         }
       });
     }
-
-    // v2's secondary ⚖ Optimize action. The interactive checklist answers
-    // this through its own delegated .gp-card handler; the summary card has
-    // no delegation, so it wires the control directly — same target, same
-    // fullscreen-first preference.
-    var optBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-action="open-gear-optimizer"]') : [];
-    for (var ob = 0; ob < optBtns.length; ob++) {
-      optBtns[ob].addEventListener('click', function (e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        if (typeof window === 'undefined') return;
-        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          try { window.globalRightInspector.mountPanel('gear-optimizer', {}, { fullscreen: true }); return; } catch (_) {}
-          try { window.globalRightInspector.mountPanel('gear-optimizer'); return; } catch (_) {}
-        }
-        if (window.globalShowPanel && typeof window.globalShowPanel === 'function') {
-          try { window.globalShowPanel('gear-optimizer'); return; } catch (_) {}
-        }
-      });
-    }
   }
 
   // Resolve the AT "Gear Pack right panel" host for the progress wrap
@@ -5291,8 +5272,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-summary-card--v2 .gp2-btn-primary:hover { background:rgba(6,182,212,0.26); } ' +
       '.gp-summary-card--v2 .gp2-btn-warn { background:rgba(245,158,11,0.18); border-color:rgba(245,158,11,0.45); color:#fbbf24; } ' +
       '.gp-summary-card--v2 .gp2-btn-warn:hover { background:rgba(245,158,11,0.3); } ' +
-      '.gp-summary-card--v2 .gp2-btn-ghost { flex:0 1 auto; border-color:rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-summary-card--v2 .gp2-btn-ghost:hover { background:rgba(255,255,255,0.06); } ' +
       '@media (prefers-reduced-motion:reduce) { .gp-summary-card--v2 .gp2-btn { transition:none; } } ' +
       '.gp-summary-tile { background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 12px; text-align:left; display:flex; align-items:center; justify-content:space-between; gap:10px; } ' +
       '.gp-st-label { font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase; display:block; } ' +

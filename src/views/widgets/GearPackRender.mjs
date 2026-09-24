@@ -1054,8 +1054,9 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
 
     html += '<div class="gp2-rows">' + rows + '</div>';
 
-    // ── Contextual actions (mockup: Edit Pack / Add Missing Items / Add to
-    // Pack, with Optimize always secondary) ──
+    // ── Contextual action (mockup: Edit Pack / Add Missing Items / Add to
+    // Pack) — the pack-context ⚙️ shortcut is the Gear Optimizer entry, so
+    // this row carries only the pack-list action. ──
     var primary, primaryCls;
     if (m.state === 'missing') {
       primary = tt(K + 'actAddMissing', '&#9999;&#65039; Add Missing Items');
@@ -1069,7 +1070,6 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     }
     html += '<div class="gp2-actions">' +
       '<button type="button" class="gp2-btn ' + primaryCls + '" data-gp-action="edit-pack">' + primary + '</button>' +
-      '<button type="button" class="gp2-btn gp2-btn-ghost" data-gp-action="open-gear-optimizer">' + tt(K + 'actOptimize', '&#9878;&#65039; Optimize') + '</button>' +
       '</div>';
 
     return html;
