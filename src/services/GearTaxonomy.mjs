@@ -78,7 +78,10 @@ const CATEGORIES = Object.freeze({
   },
   'Cook & Hydration': {
     label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
-    subs: Object.freeze(['Stove', 'Cookware', 'Filter', 'Bottle', 'Food']),
+    // Winter Fuel is a role, not a second stove. Existing rows stored under
+    // Stove remain valid; name-based GearKit/Gear Pack classification moves
+    // recognized winter fuel into this new optional subcategory at read time.
+    subs: Object.freeze(['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food']),
   },
   'Essentials': {
     label: 'Essentials', icon: '🧭', color: '#f59e0b',

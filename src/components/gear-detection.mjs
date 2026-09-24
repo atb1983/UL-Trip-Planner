@@ -129,9 +129,14 @@
       regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|underwear|boxers|briefs|bra|sun hoody|vest|pullover|t-shirt|tee|jersey|singlet|top/i
     },
     {
+      category: 'Cook & Hydration 🍳', subCategory: 'Winter Fuel', weightType: 0,
+      tags: ['nutrition', 'kitchen'],
+      regex: /winter gas|isobutane|white gas|four[ -]season fuel|fuel mix/i
+    },
+    {
       category: 'Cook & Hydration 🍳', subCategory: 'Stove', weightType: 0,
       tags: ['nutrition', 'kitchen'],
-      regex: /stove|jetboil|windmaster|pocket rocket|canister|fuel|igniter|lighter|windscreen|cozy|pot stand|pot lifter/i
+      regex: /stove|jetboil|windmaster|pocket rocket|canister stove|igniter|lighter|windscreen|cozy|pot stand|pot lifter/i
     },
     {
       category: 'Cook & Hydration 🍳', subCategory: 'Cookware', weightType: 0,

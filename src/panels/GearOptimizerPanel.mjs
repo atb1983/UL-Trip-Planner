@@ -280,7 +280,7 @@
       'Shelter': { label: 'Shelter', icon: '⛺', color: '#60a5fa',
         subs: ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes'] },
       'Cook & Hydration': { label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
-        subs: ['Stove', 'Cookware', 'Filter', 'Bottle', 'Food'] },
+        subs: ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food'] },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
         subs: ['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection'] },
       'Other': { label: 'Other', icon: '📦', color: '#94a3b8', subs: [] }
@@ -309,6 +309,7 @@
     'Footprint':        { key: 'foot',   ico: '🪢', label: 'Footprint' },
     'Stakes':           { key: 'stakes', ico: '📌', label: 'Stakes' },
     'Stove':            { key: 'stove',  ico: '🔥', label: 'Stove' },
+    'Winter Fuel':      { key: 'winter-fuel', ico: '⛽', label: 'Winter Fuel' },
     'Cookware':         { key: 'cookware', ico: '🍲', label: 'Cookware' },
     'Filter':           { key: 'filter', ico: '💧', label: 'Filter' },
     'Bottle':           { key: 'bottle', ico: '🧴', label: 'Bottle' },
@@ -1683,20 +1684,35 @@
       : (SUGGEST[catKey] || []);
     for (var s = 0; s < ss.length; s++) if (ss[s].layer === layer && _searchOk(ss[s])) suggs.push(ss[s]);
     if (!items.length && (_mode === 'manual' || !suggs.length)) return null;
+    if (_mode !== 'manual' && GK && typeof GK.selectStrategyItems === 'function') {
+      // The optimizer does not own a second recommendation policy. Every kit
+      // layer — not only stove — goes through the same declarative cardinality
+      // projection as the Active Trip list. With the simulator off this still
+      // chooses one item per visible role, but leaves the complete Tent/Tarp/
+      // Bivy catalog visible because there is no live condition to choose one.
+      var policyOpts = {
+        mode: _mode,
+        tempKey: kitBand || 'any',
+        actKey: kitAct,
+        matchBand: simFiltersActive,
+        applyShelterStrategy: simFiltersActive
+      };
+      var selectedItems = GK.selectStrategyItems(Object.assign({}, policyOpts, { closetItems: items }));
+      items = items.filter(function (item) { return selectedItems.indexOf(item) !== -1; });
+      var suggestionCandidates = suggs.map(function (item) {
+        return Object.assign({}, item, { category: catKey });
+      });
+      var selectedSuggestions = GK.selectStrategyItems(Object.assign({}, policyOpts, { closetItems: suggestionCandidates }));
+      var selectedSuggestionNames = {};
+      for (var spi = 0; spi < selectedSuggestions.length; spi++) {
+        selectedSuggestionNames[selectedSuggestions[spi].name] = true;
+      }
+      suggs = suggs.filter(function (item) { return selectedSuggestionNames[item.name]; });
+    }
     if (_mode === 'ultralight') {
       var best = _lightestOf(items) || _lightestOf(suggs);
       if (!best) return null;
       return { items: [], suggs: [], pick: best, pickIsSug: items.indexOf(best) === -1 };
-    }
-    // A stove is one-of-a-kind kit equipment. When the closet has multiple
-    // compatible stove/fuel rows, use the same shared per-layer projection as
-    // the Active Trip checklist instead of rendering every alternative.
-    if (_mode === 'recommended' && catKey === 'Cook & Hydration' && layer === 'stove'
-        && items.length && GK && typeof GK.selectStrategyItems === 'function') {
-      var stovePicks = GK.selectStrategyItems({
-        mode: 'recommended', tempKey: kitBand || undefined, actKey: kitAct, closetItems: items
-      });
-      if (stovePicks.length) items = [stovePicks[0]];
     }
     return {
       items: items,
@@ -2949,15 +2965,17 @@
         }
       }
     }
-    // The matrix's category columns still describe a shelter system's
-    // alternatives independently. Apply the same shared per-layer projection
-    // as the checklist so Tent/Tarp/Bivy can never all enter one auto pack.
-    if (mode !== 'manual' && catKey === 'Shelter' && GK && typeof GK.selectStrategyItems === 'function') {
-      // The matrix path has already made its per-cell choice. This final pass
-      // contributes the mode-specific Shelter rule the columns cannot express:
-      // Recommended keeps Tent; Ultralight selects one condition-appropriate
-      // system, never Tent + Tarp + Bivy together.
-      out = GK.selectStrategyItems({ mode: mode, tempKey: tempKey, actKey: actKey, closetItems: out });
+    // Apply the shared declarative cardinality policy to every automatic
+    // strategy, not only Shelter. The matrix already chose visible cells, while
+    // this pass makes the Pack Summary consume the same one-item-per-role
+    // projection as the kit cards and Active Trip list.
+    if (mode !== 'manual' && GK && typeof GK.selectStrategyItems === 'function') {
+      out = GK.selectStrategyItems({
+        mode: mode,
+        tempKey: tempKey,
+        actKey: actKey,
+        closetItems: out.map(function (item) { return Object.assign({}, item, { category: catKey }); })
+      });
     }
     return out;
   }
