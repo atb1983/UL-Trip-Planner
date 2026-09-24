@@ -8575,6 +8575,47 @@ async function runTests() {
         'kit categories render the checklist with items');
     }
 
+    // 10b. Recommended kit checklists are gap-fill, not a second catalog:
+    //      every owned Essentials layer is a usable match, so an alternate
+    //      closet product suppresses the identically-routed catalog
+    //      suggestion. A genuinely empty layer still gets its suggestion.
+    //      This is the duplicate/NOT-IN-CLOSET regression from the served UI.
+    {
+      const essentials = [
+        { name: 'Silva Ranger Compass', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Navigation', bestForTemp: 'any', bestForActivity: 'any', weight: 85 },
+        { name: 'Adventure Medical Kit', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>First Aid', bestForTemp: 'any', bestForActivity: 'any', weight: 120 },
+        { name: 'Petzl Actik Core', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Headlamp', bestForTemp: 'any', bestForActivity: 'any', weight: 60 },
+        { name: 'Tenacious Tape Roll', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Repair', bestForTemp: 'any', bestForActivity: 'any', weight: 45 },
+        { name: 'Daily Sunscreen SPF50', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Sun Protection', bestForTemp: 'any', bestForActivity: 'any', weight: 50 },
+      ];
+      const kitLocal = ls({ td_gop_cat: 'Essentials', td_gop_mode: 'recommended' });
+      const full = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: kitLocal, cachedGearItems: essentials,
+      }));
+      const fullHtml = full.GearOptimizerPanel.getContent({});
+      const kitStart = fullHtml.indexOf('<div class="gop-kit-view"');
+      const kitEnd = fullHtml.indexOf('<div class="gop-matrix-wrap"', kitStart);
+      const kitHtml = fullHtml.slice(kitStart, kitEnd);
+      t.assert((kitHtml.match(/gop-kit-card/g) || []).length === 5,
+        'owned Essentials renders one card per compatibility layer');
+      t.assert((kitHtml.match(/data-chip-sug=/g) || []).length === 0,
+        'owned compatible items suppress all same-layer catalog suggestions');
+      t.assert((kitHtml.match(/data-chip-id=/g) || []).length === 5,
+        'the checklist renders exactly one owned chip per compatibility layer');
+      for (const item of essentials) {
+        const ownedName = new RegExp('<span class="gop-c-name">' + item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</span>', 'g');
+        t.assert((kitHtml.match(ownedName) || []).length === 1,
+          item.name + ' has one owned chip and no repeated missing recommendation');
+      }
+
+      const oneGap = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: kitLocal, cachedGearItems: essentials.slice(0, 4),
+      }));
+      const gapHtml = oneGap.GearOptimizerPanel.getContent({});
+      t.assert((gapHtml.match(/data-chip-sug="Sunscreen"/g) || []).length === 1,
+        'Recommended still fills a genuinely empty Sun Protection layer with one suggestion');
+    }
+
     // 11. Activity filter: filtering to one activity renders its 8 rows and
     //     hides the redundant group headers.
     {

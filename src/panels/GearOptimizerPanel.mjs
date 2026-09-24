@@ -1482,10 +1482,13 @@
   // Which items does this kit layer's card SHOW? Shared by _kitHtml
   // (render) and _railViewItems (the rail badge), so the two surfaces can
   // never disagree about the optimization-mode rules: manual = closet
-  // only; recommended = closet + every search-ok suggestion for the
-  // layer; ultralight = one lightest pick (closet first, suggestion
-  // only when the layer has nothing). Returns null when the card is
-  // skipped (manual with no closet item, or nothing at all to show).
+  // only; recommended = closet first, with search-ok suggestions filling
+  // ONLY layers the closet cannot cover; ultralight = one lightest pick
+  // (closet first, suggestion only when the layer has nothing). A kit
+  // layer is the compatibility boundary: once the closet has an item in
+  // that layer, the catalog recommendation is the same usable role, not a
+  // missing purchase. Returns null when the card is skipped (manual with
+  // no closet item, or nothing at all to show).
   function _kitLayerPicks(catKey, layer, pool) {
     var items = [];
     for (var i = 0; i < pool.length; i++) if (pool[i].layer === layer) items.push(pool[i]);
@@ -1500,7 +1503,11 @@
     }
     return {
       items: items,
-      suggs: _mode === 'recommended' ? suggs : [],
+      // Recommendations fill genuine gaps only. Without this gate every
+      // owned Map/First Aid/Headlamp/Repair/Sun item was rendered beside
+      // the identically named catalog suggestion and falsely marked NOT
+      // IN CLOSET (user report).
+      suggs: _mode === 'recommended' && !items.length ? suggs : [],
       pick: null, pickIsSug: false
     };
   }
