@@ -4086,9 +4086,9 @@ async function runTests() {
     t.assert(slotR._innerHTML.indexOf('data-gp-missing="Thermal Gloves / Wind Mitts"') !== -1,
       'and the uncovered layer\u2019s recommendation still renders as a row');
 
-    // ── Ultralight: ONE lightest pick per layer → Down Vest (300g) wins
-    // over Puffy Jacket (450g); uncovered required layers get ghosts.
-    // Overnight seed: the Sleep category (Quilt) is overnight-gated.
+    // ── Ultralight: one lightest recommendation per layer is a LIST action.
+    // It must not turn the recommendation into a packed item. A separate row
+    // checkbox or the missing-row Pack CTA is the only writer.
     const sbU = buildSandbox({
       storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, durationDays: 2, nights: 1 }) },
       gear: [
@@ -4101,24 +4101,44 @@ async function runTests() {
         { name: 'Quilt', category: 'Sleep', weight: 540 },
       ],
     });
+    const ulToasts = [];
+    sbU.sandbox.window.globalShowToast = function (title, msg) {
+      ulToasts.push({ title: title, body: typeof msg === 'string' ? msg : '' });
+    };
     vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
     const slotU = buildMockSlot();
     sbU.sandbox.window.mountGearPackWidget(slotU);
+    const weightSlot = { id: 'at-side-weight-content' };
+    const weightRefreshes = [];
+    sbU.sandbox.document.getElementById = function (id) {
+      return id === 'at-side-weight-content' ? weightSlot : null;
+    };
+    sbU.sandbox.window.mountGearWeightWidget = function (el) { weightRefreshes.push(el); };
     const cardU = slotU._card;
     const ulTarget = {
       closest: function (sel) {
         return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } } : null;
       },
     };
+    const beforeUlChecklist = sbU.storage['td_gear_checklist'] || null;
+    const beforeUlGhosts = sbU.storage['td_gear_packed_missing'] || null;
+    const beforeUlWorn = sbU.storage['td_gear_worn_state'] || null;
     cardU.fire('click', { target: ulTarget });
-    const ulPack = JSON.parse(sbU.storage['td_gear_checklist']);
-    t.assert(ulPack['Down Vest'] === true && ulPack['Puffy Jacket'] === undefined,
-      'ultralight keeps only the LIGHTEST insulation pick (Down Vest 300g, not Puffy Jacket 450g)');
-    t.assert(ulPack['Rain Shell'] === true && ulPack['Quilt'] === true,
-      'ultralight keeps one pick for the other owned layers');
-    const ulGhost = JSON.parse(sbU.storage['td_gear_packed_missing'] || '{}');
-    t.assert(ulGhost['Thermal Gloves / Wind Mitts'] !== undefined && ulGhost['Warm Beanie'] !== undefined,
-      'ultralight fills uncovered required layers with the lightest suggestions');
+    t.assert(!sbU.storage['td_gear_checklist'], 'ultralight does not write a checklist');
+    t.assert(!sbU.storage['td_gear_packed_missing'], 'ultralight does not write ghost recommendations');
+    t.assert(!sbU.storage['td_gear_worn_state'], 'ultralight does not mark items worn');
+    t.assert(ulToasts.some((toast) => toast.title === '\uD83E\uDEB6 Ultralight'
+      && toast.body.indexOf('Ultralight gear listed') !== -1),
+      'ultralight explains that it listed recommendations without packing them');
+    t.assert(slotU._innerHTML.indexOf('data-gp-item="Down Vest"') !== -1
+      && slotU._innerHTML.indexOf('data-gp-item="Puffy Jacket"') !== -1,
+      'ultralight keeps the recommendation rows visible without ticking either one');
+    t.assert((sbU.storage['td_gear_checklist'] || null) === beforeUlChecklist
+      && (sbU.storage['td_gear_packed_missing'] || null) === beforeUlGhosts
+      && (sbU.storage['td_gear_worn_state'] || null) === beforeUlWorn,
+      'ultralight leaves checklist, ghost, and worn state unchanged');
+    t.assert(weightRefreshes.length === 1 && weightRefreshes[0] === weightSlot,
+      'switching strategy refreshes the Gear Weight progress card from the unchanged checklist');
 
     // ── Manual: leaves the checklist untouched.
     const sbM = buildSandbox({
@@ -4138,18 +4158,8 @@ async function runTests() {
     t.assert(Object.keys(manualPack).length === 1 && manualPack['Rain Shell'] === true,
       'manual leaves the checklist exactly as the user left it');
 
-    // ── Auto modes REBUILD the pack (replace, not accumulate): switching
-    // recommended → ultralight must swap the heavy insulation out, and the
-    // delta toast reports the weight SAVED. No draft → warm default, so no
-    // clothing requirement rows are missing (all base layers owned), but the
-    // always-on kit suggestions (stove/filter/bottle/food/nav/first/light/
-    // repair/sun/other + warm-band headwear, 990 g total) are ghost-packed by
-    // BOTH modes — they cancel out of the delta. The seeded checklist + ghost
-    // map mirror a previously-applied Recommended pack so the only change is
-    // the owned-pick swap: Puffy Jacket 450 g → Down Vest 300 g (Sun Hoody
-    // active / Hiking Pants bottom / Trail Shoes shoes / Wool Socks socks /
-    // Rain Shell shell stay). NOTE 'Wool Socks' — 'Merino Socks' would
-    // classify as ACTIVE ('merino' name keyword beats 'sock' in _layer).
+    // ── A strategy switch is a list action: it must not rebuild the pack.
+    // The seed below represents a checklist the user already owns.
     const saveGear = [
       { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
       { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
@@ -4204,19 +4214,25 @@ async function runTests() {
         return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } } : null;
       },
     };
+    const beforeSaveChecklist = sbSave.storage['td_gear_checklist'];
+    const beforeSaveGhosts = sbSave.storage['td_gear_packed_missing'];
+    const beforeSaveWorn = sbSave.storage['td_gear_worn_state'] || null;
     cardSave.fire('click', { target: ulTarget2 });
     const ulPack2 = JSON.parse(sbSave.storage['td_gear_checklist']);
-    t.assert(ulPack2['Down Vest'] === true && ulPack2['Puffy Jacket'] === undefined
+    t.assert(ulPack2['Puffy Jacket'] === true && ulPack2['Down Vest'] === true
       && ulPack2['Sun Hoody'] === true && ulPack2['Wool Socks'] === true,
-      'ultralight REPLACES the pack — heavy insulation swapped for the lightest (Puffy Jacket dropped, Sun Hoody + Wool Socks kept)');
-    const saveToast = saveToasts.find((t) => t.title === '\uD83E\uDEB6 Ultralight');
-    t.assert(!!saveToast && saveToast.body.indexOf('You save') !== -1 && saveToast.body.indexOf('450 g') !== -1
-      && saveToast.body.indexOf('2.67 kg') !== -1,
-      'delta toast reports the weight saved: "You save 450 g — pack now weighs 2.67 kg." (got ' + JSON.stringify(saveToast) + ')');
+      'ultralight leaves the user checklist untouched, including heavier alternatives');
+    t.assert(sbSave.storage['td_gear_checklist'] === beforeSaveChecklist
+      && sbSave.storage['td_gear_packed_missing'] === beforeSaveGhosts
+      && (sbSave.storage['td_gear_worn_state'] || null) === beforeSaveWorn,
+      'ultralight leaves existing checklist, ghost, and worn state untouched');
+    const saveToast = saveToasts.find((toast) => toast.title === '\uD83E\uDEB6 Ultralight');
+    t.assert(!!saveToast && saveToast.body.indexOf('Ultralight gear listed') !== -1,
+      'ultralight reports a list action rather than a weight delta');
 
     // ── ADD direction: ultralight → recommended is a LIST action too — the
-    // pack the user's own ticks left behind stays exactly as it is (only
-    // Ultralight rebuilds), and the toast states what the mode did.
+    // pack the user's own ticks left behind stays exactly as it is, and the
+    // toast states what the mode did.
     const sbAdd = buildSandbox({
       gear: saveGear,
       storage: { 'td_gear_checklist': JSON.stringify({ 'Down Vest': true }) },
