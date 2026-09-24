@@ -86,7 +86,7 @@
   var _showGaps = true;
   var _anatomyTemp = 'range5_8';
   var _anatomyAct = 'hiking';
-  var _activeFilters = { wildcards: false, heavy: false };
+  var _activeFilters = { lightweight: false, heavy: false, cold: false };
   var _simShowAllTemps = false;
 
   // ── Full Matrix row sort (table view) ──
@@ -99,6 +99,13 @@
 
   // ═══ Persistence keys ═══════════════════════════════════════════════════
   var STORAGE_PREFIX = 'td_gop_';
+
+  function _clearManualViewFilters() {
+    _activeAct = 'all';
+    _simShowAllTemps = true;
+    _activeFilters = { lightweight: false, heavy: false, cold: false };
+    _searchQ = '';
+  }
 
   function _loadState() {
     try {
@@ -133,10 +140,13 @@
       if (flt) {
         var parsed = JSON.parse(flt);
         if (parsed && typeof parsed === 'object') {
-          // `gaps` was retired from the filters (moved to ⋯ as Show Gaps).
+          // `gaps` moved to ⋯ as Show Gaps; `wildcards` was retired from the
+          // toolbar. Ignore either legacy value so an old persisted filter
+          // cannot keep hiding items after its control is gone.
           _activeFilters = {
-            wildcards: !!parsed.wildcards,
-            heavy: !!parsed.heavy
+            lightweight: !!parsed.lightweight,
+            heavy: !!parsed.heavy,
+            cold: !!parsed.cold
           };
         }
       }
@@ -151,6 +161,10 @@
       var sat = ls.getItem(STORAGE_PREFIX + 'all_temps');
       if (sat === '1' || sat === 'true') _simShowAllTemps = true;
     } catch (_) { }
+    // Manual mode is the unfiltered closet view. Do not inherit activity,
+    // simulator-temperature, quick-filter, or search narrowing from a prior
+    // Recommended/Ultralight session.
+    if (_mode === 'manual') _clearManualViewFilters();
   }
 
   function _saveState() {
@@ -675,7 +689,18 @@
   function _layerHasItem(catKey, layerKey, tempKey, actKey) {
     var cat = CATS[catKey];
     for (var i = 0; i < cat.items.length; i++) {
-      if (cat.items[i].layer === layerKey && _matches(cat.items[i], tempKey, actKey)) return true;
+      var item = cat.items[i];
+      if (item.layer !== layerKey) continue;
+      if (_matches(item, tempKey, actKey)) return true;
+      // Recommended cells visibly label a temperature-compatible item with
+      // another activity as `reuse`. The score must use the same visible
+      // recommendation semantics: that chip is coverage for this live cell,
+      // not a missing layer. Keep Manual/Ultralight strict because those
+      // modes do not present this same-category reuse chip.
+      if (_mode === 'recommended'
+          && (item.temp.indexOf('any') !== -1 || item.temp.indexOf(tempKey) !== -1)
+          && item.act.indexOf('any') === -1
+          && item.act.indexOf(actKey) === -1) return true;
     }
     if (_mode !== 'recommended' && _mode !== 'ultralight') return false;
     var sugs = (GK && typeof GK.suggestFor === 'function')
@@ -913,13 +938,14 @@
   }
 
   function _searchFiltered(items) {
-    if (!_searchQ && !_activeFilters.wildcards && !_activeFilters.heavy) return items;
+    if (!_searchQ && !_activeFilters.lightweight && !_activeFilters.heavy && !_activeFilters.cold) return items;
     var q = _searchQ.toLowerCase();
     var out = [];
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      if (_activeFilters.wildcards && it.temp.indexOf('any') !== -1) continue;
+      if (_activeFilters.lightweight && (!it.raw || it.raw.weight == null || _wtG(it) > 100)) continue;
       if (_activeFilters.heavy && _wtG(it) > 200) continue;
+      if (_activeFilters.cold && !_isColdRated(it)) continue;
       if (q && String(it.name || '').toLowerCase().indexOf(q) === -1) continue;
       out.push(it);
     }
@@ -928,6 +954,17 @@
 
   function _wtG(item) {
     return parseInt(String(item.wt || '0').replace(/[^0-9]/g, ''), 10) || 0;
+  }
+
+  // Cold-weather filter: keep gear rated for 8°C or colder. An Any-
+  // temperature item stays because its rating explicitly covers cold bands.
+  function _isColdRated(item) {
+    if (!item || !item.temp || item.temp.indexOf('any') !== -1) return true;
+    for (var i = 0; i < item.temp.length; i++) {
+      var idx = TEMP_IDX[item.temp[i]];
+      if (idx != null && idx <= TEMP_IDX.range5_8) return true;
+    }
+    return false;
   }
 
   function _lightestOf(list) {
@@ -1375,8 +1412,9 @@
     return !!bestReuse && _wtG(item) < _wtG(bestReuse);
   }
 
-  function _preferLighterSocksReuse(items, simBand, actKey) {
-    if (_activeCat !== 'Clothing' || _activeAct === 'all' || _mode !== 'recommended') return items;
+  function _preferLighterSocksReuse(items, simBand, actKey, strategyMode) {
+    var mode = strategyMode || _mode;
+    if (_activeCat !== 'Clothing' || _activeAct === 'all' || mode !== 'recommended') return items;
     var out = items.slice();
     for (var i = out.length - 1; i >= 0; i--) {
       var anySocks = out[i];
@@ -1441,42 +1479,77 @@
       // must not inflate the column badge.
       var n = 0;
       var counted = {};
-      var promotedSockName = '';
-      if (col.key === 'socks' && isSimFiltered && _activeAct !== 'all') {
-        for (var ps = 0; ps < viewItems.length; ps++) {
-          if (_isPromotedAnySocks(viewItems[ps], temps[0] && temps[0].key, _activeAct, viewItems)) {
-            promotedSockName = viewItems[ps].name || '';
-            break;
+      var addCounted = function (item) {
+        var countName = item && (item.name || item.item || '');
+        if (countName && !counted[countName]) { counted[countName] = true; n++; }
+      };
+      // Count the chips the selected cells can actually render. Counting every
+      // closet item with the layer over-reports Recommended reuse candidates:
+      // the cell collapses that pool to one best chip, so the header must do
+      // the same instead of counting every hidden alternative.
+      var countCells = [];
+      var anyRow = false;
+      if (_mode !== 'ultralight') {
+        for (var ai = 0; ai < viewItems.length; ai++) {
+          if (viewItems[ai].temp.indexOf('any') !== -1
+              && !_isPromotedAnySocks(viewItems[ai], curSimBandKey || '', _activeAct, viewItems)) {
+            anyRow = true; break;
           }
         }
       }
-      for (var i = 0; i < viewItems.length; i++) {
-        var countItem = viewItems[i];
-        if (!countItem || countItem.layer !== col.key) continue;
-        if (promotedSockName && countItem.name !== promotedSockName) continue;
-        var countName = countItem.name || countItem.item || '';
-        if (!countName || counted[countName]) continue;
-        var visible = false;
-        for (var ct = 0; ct < temps.length && !visible; ct++) {
-          var countTemp = temps[ct];
-          for (var ca = 0; ca < acts.length; ca++) {
-            var countAct = acts[ca];
-            if (_activeAct !== 'all' && countAct.key !== _activeAct) continue;
-            if (countItem.temp.indexOf('any') !== -1) {
-              if (_matches(countItem, 'any', countAct.key)) { visible = true; break; }
-            } else if (_matches(countItem, countTemp.key, countAct.key)
-                || (_mode === 'recommended'
-                  && countItem.temp.indexOf(countTemp.key) !== -1
-                  && countItem.act.indexOf('any') === -1
-                  && countItem.act.indexOf(countAct.key) === -1)) {
-              // A same-band item with a different activity is still a
-              // visible Recommended reuse chip, so it belongs in the column
-              // count even though it is not a direct activity hit.
-              visible = true; break;
+      if (anyRow) {
+        for (var ac = 0; ac < acts.length; ac++) {
+          if (_activeAct !== 'all' && acts[ac].key !== _activeAct) continue;
+          countCells.push({ tempKey: 'any', actKey: acts[ac].key, anyOnly: true });
+        }
+      }
+      for (var ct0 = 0; ct0 < temps.length; ct0++) {
+        for (var ac0 = 0; ac0 < acts.length; ac0++) {
+          if (_activeAct !== 'all' && acts[ac0].key !== _activeAct) continue;
+          countCells.push({ tempKey: temps[ct0].key, actKey: acts[ac0].key, anyOnly: false });
+        }
+      }
+      for (var cc = 0; cc < countCells.length; cc++) {
+        var cell = countCells[cc];
+        var cellHits = [];
+        var cellReuse = [];
+        for (var ci = 0; ci < viewItems.length; ci++) {
+          var countItem = viewItems[ci];
+          if (!countItem || countItem.layer !== col.key) continue;
+          if (cell.anyOnly) {
+            if (countItem.temp.indexOf('any') !== -1 && _matches(countItem, 'any', cell.actKey)) cellHits.push(countItem);
+          } else {
+            var promoted = col.key === 'socks'
+              && _isPromotedAnySocks(countItem, cell.tempKey, cell.actKey, viewItems);
+            if ((countItem.temp.indexOf('any') === -1 || promoted)
+                && _matches(countItem, cell.tempKey, cell.actKey)) {
+              cellHits.push(countItem);
+            } else if (_mode === 'recommended'
+                && (countItem.temp.indexOf('any') !== -1 || countItem.temp.indexOf(cell.tempKey) !== -1)
+                && countItem.act.indexOf('any') === -1
+                && countItem.act.indexOf(cell.actKey) === -1) {
+              cellReuse.push(countItem);
             }
           }
         }
-        if (visible) { counted[countName] = true; n++; }
+        if (_mode === 'recommended') {
+          var bestCell = _bestItem(cellHits) || _bestItem(cellReuse);
+          if (bestCell) addCounted(bestCell);
+          else {
+            var cellSugs = (GK && typeof GK.suggestFor === 'function')
+              ? GK.suggestFor(_activeCat, cell.anyOnly ? 'any' : cell.tempKey, cell.anyOnly ? 'any' : cell.actKey)
+              : (SUGGEST[_activeCat] || []);
+            for (var cs = 0; cs < cellSugs.length; cs++) {
+              if (cellSugs[cs].layer === col.key
+                  && (cell.anyOnly ? cellSugs[cs].temp.indexOf('any') !== -1 : _matchesSug(cellSugs[cs], cell.tempKey, cell.actKey))
+                  && _searchOk(cellSugs[cs])) addCounted(cellSugs[cs]);
+            }
+          }
+        } else if (_mode === 'ultralight') {
+          for (var uh = 0; uh < cellHits.length; uh++) addCounted(cellHits[uh]);
+        } else {
+          for (var mh = 0; mh < cellHits.length; mh++) addCounted(cellHits[mh]);
+        }
       }
       html += '<th><span class="gop-layer-ico">' + col.ico + '</span>' + _esc(col.label) + '<span class="gop-col-count">' + n + '</span></th>';
     }
@@ -1579,15 +1652,16 @@
   // missing purchase. Returns null when the card is skipped (manual with
   // no closet item, or nothing at all to show).
   function _kitLayerPicks(catKey, layer, pool) {
-    // A shelter is one sleep system, not three stacked cards. The canonical
-    // bands are: bivy >18°C, tarp 12–18°C, tent for every other band. This
-    // gate applies to owned items too — a closet containing all three systems
-    // must not turn a condition-specific kit into a three-system shopping
-    // list. The selected system is still allowed to be filled by its own
-    // condition-matched item or by the shared GearKit suggestion.
-    var kitBand = _bandForTemp(_simTemp);
+    // Live Simulator is the only source of the condition-alternative gate.
+    // With it OFF, the kit is a complete catalog/checklist: all shelter
+    // systems and all available layers remain visible. With it ON, the
+    // selected temperature band picks one shelter system (bivy hot · tarp
+    // mid-hot · tent cooler) and the shared GearKit lookup filters the
+    // remaining suggestions to that live condition.
+    var simFiltersActive = _simEnabled && _mode !== 'manual';
+    var kitBand = simFiltersActive ? _bandForTemp(_simTemp) : null;
     var shelterSystem = null;
-    if (catKey === 'Shelter' && ['tent', 'tarp', 'bivy'].indexOf(layer) !== -1) {
+    if (simFiltersActive && catKey === 'Shelter' && ['tent', 'tarp', 'bivy'].indexOf(layer) !== -1) {
       shelterSystem = kitBand === 'gt18' ? 'bivy'
         : (kitBand === 'range12_15' || kitBand === 'range15_18') ? 'tarp'
         : 'tent';
@@ -1597,13 +1671,11 @@
     var items = [];
     for (var i = 0; i < pool.length; i++) if (pool[i].layer === layer) items.push(pool[i]);
     var suggs = [];
-    // Kit cards have no matrix of their own, so resolve their suggestions at
-    // the live simulator's temperature/activity. This is the same GearKit
-    // lookup the table and compact rows use; it keeps alternative shelter
-    // systems exclusive (bivy hot · tarp mid-hot · tent cooler) instead of
-    // showing the whole catalog at once.
+    // When simulation is off, use the complete catalog. When it is on, the
+    // kit cards resolve through the same condition-aware GearKit lookup the
+    // table and compact rows use.
     var kitAct = _activeAct === 'all' ? 'any' : _activeAct;
-    var ss = (GK && typeof GK.suggestFor === 'function')
+    var ss = (simFiltersActive && GK && typeof GK.suggestFor === 'function')
       ? GK.suggestFor(catKey, kitBand, kitAct)
       : (SUGGEST[catKey] || []);
     for (var s = 0; s < ss.length; s++) if (ss[s].layer === layer && _searchOk(ss[s])) suggs.push(ss[s]);
@@ -1643,7 +1715,7 @@
         if (!name || visible[name]) continue;
         visible[name] = true;
         visibleItems.push(item);
-        totalWt += _wtNum(item);
+        totalWt += _wtNum(item) || _wtG(item);
       }
     }
     var html =      '<div class="gop-kit-head">' +
@@ -2077,6 +2149,46 @@
     return _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? (multiDays * 800) : 1200;
   }
 
+  // Project the live simulator's total skin-out weight for one strategy.
+  // The strategy is passed explicitly so the Ultralight notice can compare
+  // it with Recommended without temporarily changing the panel's global mode.
+  // `knownWeights` keeps a missing item weight from becoming a precise-looking
+  // zero in the comparison UI.
+  function _simWeightTotals(strategyMode) {
+    var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
+    var targetAct = !_activitiesPluginEnabled() ? 'any'
+      : (_activeAct === 'all' ? 'hiking' : _activeAct);
+    var packedWt = 0, wornWt = 0;
+    var consWt = _simConsumableEstimate();
+    var knownWeights = true;
+    var totalItemsCount = 0;
+    var seen = {};
+    for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
+      var catKey = TAXONOMY.ORDER[k];
+      if (_simTripStyle === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
+      var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
+      var catItems = _tablePackItems(catKey, matchedTemp.key, catAct, seen, null, strategyMode);
+      for (var i = 0; i < catItems.length; i++) {
+        var it = catItems[i];
+        var role = _simRole(it, catKey);
+        var wt = _wtG(it);
+        if (wt <= 0) knownWeights = false;
+        if (role === 'consumable') consWt += wt;
+        else if (role === 'packed') packedWt += wt;
+        else if (role === 'worn') wornWt += wt;
+        totalItemsCount++;
+      }
+    }
+    return {
+      packedWt: packedWt,
+      wornWt: wornWt,
+      consWt: consWt,
+      totalWt: packedWt + wornWt + consWt,
+      totalItemsCount: totalItemsCount,
+      knownWeights: knownWeights
+    };
+  }
+
   function _simCoverageScoreModel() {
     // The simulator is a live trip, not a season-wide matrix audit. Score the
     // temperature band currently selected in the simulator and only the
@@ -2247,32 +2359,14 @@
 
     var strokeDashoffset = Math.round(94.25 * (1 - scoreVal / 100));
 
-    // Live Pack Weight breakdown calculation
-    var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
-    var targetAct = !_activitiesPluginEnabled() ? 'any' : (_activeAct === 'all' ? 'hiking' : _activeAct);
-    var simPackedWt = 0, simWornWt = 0;
-    var simConsWt = _simConsumableEstimate();
-
-    var totalItemsCount = 0;
-    // Shared seen-set: a Clothing item cross-reused into Sleep is packed
-    // once (weight counted once) across the whole simulated trip.
-    var simSeen = {};
-    for (var k2 = 0; k2 < TAXONOMY.ORDER.length; k2++) {
-      var catKey = TAXONOMY.ORDER[k2];
-      if (_simTripStyle === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
-      var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
-      var catItems = _tablePackItems(catKey, matchedTemp.key, catAct, simSeen);
-      for (var ci = 0; ci < catItems.length; ci++) {
-        var it = catItems[ci];
-        var role = _simRole(it, catKey);
-        var wt = _wtG(it);
-        if (role === 'consumable') simConsWt += wt;
-        else if (role === 'packed') simPackedWt += wt;
-        else if (role === 'worn') simWornWt += wt;
-        totalItemsCount++;
-      }
-    }
-    var simTotalTripWt = simPackedWt + simWornWt + simConsWt;
+    // Live Pack Weight breakdown calculation. The same strategy-aware model
+    // powers the Ultralight-vs-Recommended notice below the matrix.
+    var simTotals = _simWeightTotals(_mode);
+    var simPackedWt = simTotals.packedWt;
+    var simWornWt = simTotals.wornWt;
+    var simConsWt = simTotals.consWt;
+    var totalItemsCount = simTotals.totalItemsCount;
+    var simTotalTripWt = simTotals.totalWt;
 
     // Capacity constraint (option C): selected backpack's comfortWeightG and
     // capacityL. Load in the pack = packed + consumables (worn stays on body).
@@ -2459,6 +2553,47 @@
         '</div>' +
       '</div>' +
     '</div>' + _scoreDetailsModalHtml(scoreModel, scoreText, scoreColor);
+  }
+
+  // Ultralight-only comparison beside the live simulator matrix notice. It
+  // deliberately uses the same selected-temperature/activity projection as
+  // the drawer, but makes the strategy override explicit rather than changing
+  // the global mode while rendering.
+  function _ultralightSavingsHtml() {
+    if (!_simEnabled || _mode !== 'ultralight') return '';
+    var ultra = _simWeightTotals('ultralight');
+    var recommended = _simWeightTotals('recommended');
+    if (!ultra.knownWeights || !recommended.knownWeights) {
+      return '<div class="gop-ultralight-savings gop-ultralight-savings--unknown" role="status">' +
+        '<span class="gop-ultralight-savings-ico" aria-hidden="true">🪶</span>' +
+        '<span>' + _t('panel.gearOptimizer.ultralightSavingsUnknown', 'Weight comparison unavailable — add weights to the selected gear to compare Ultralight with Recommended.') + '</span>' +
+        '</div>';
+    }
+    var delta = recommended.totalWt - ultra.totalWt;
+    var cls = delta > 0 ? 'positive' : delta < 0 ? 'negative' : 'neutral';
+    var text;
+    if (delta > 0) {
+      text = _t('panel.gearOptimizer.ultralightSavingsPositive', 'Weight saved vs Recommended: {saving} · Total skin-out: {ultra} vs {recommended}.')
+        .replace('{saving}', _formatSimWeight(delta))
+        .replace('{ultra}', _formatSimWeight(ultra.totalWt))
+        .replace('{recommended}', _formatSimWeight(recommended.totalWt));
+    } else if (delta < 0) {
+      text = _t('panel.gearOptimizer.ultralightSavingsHeavier', 'Ultralight is {difference} heavier than Recommended · Total skin-out: {ultra} vs {recommended}.')
+        .replace('{difference}', _formatSimWeight(Math.abs(delta)))
+        .replace('{ultra}', _formatSimWeight(ultra.totalWt))
+        .replace('{recommended}', _formatSimWeight(recommended.totalWt));
+    } else {
+      text = _t('panel.gearOptimizer.ultralightSavingsEqual', 'Same total skin-out weight as Recommended: {ultra}.')
+        .replace('{ultra}', _formatSimWeight(ultra.totalWt));
+    }
+    return '<div class="gop-ultralight-savings gop-ultralight-savings--' + cls + '" role="status">' +
+      '<span class="gop-ultralight-savings-ico" aria-hidden="true">🪶</span>' +
+      '<span><strong>' + _t('panel.gearOptimizer.ultralightSavingsTitle', 'Weight comparison') + '</strong> · ' + text + '</span>' +
+      '</div>';
+  }
+
+  function _formatSimWeight(grams) {
+    return (Number(grams || 0) / 1000).toFixed(2) + ' kg';
   }
 
   function _renderAnatomyModal() {
@@ -2690,9 +2825,14 @@
   // can't see (no weightNum) — the summary reads weights via _wtG.
   // `itemsOpt` injects an already search-filtered pool (the category rail
   // passes its own; existing callers pass nothing and get cat.items).
-  function _tablePackItems(catKey, tempKey, actKey, sharedSeen, itemsOpt) {
+  function _tablePackItems(catKey, tempKey, actKey, sharedSeen, itemsOpt, strategyMode) {
+    var mode = strategyMode || _mode;
     var cat = CATS[catKey] || NO_ENTRY;
     var items = itemsOpt || cat.items;
+    // The matrix promotes the lighter wildcard sock and removes the other
+    // sock from the Any row. Apply the same selection before building the
+    // summary, otherwise the dialog can disagree with the visible cell.
+    items = _preferLighterSocksReuse(items, tempKey, actKey, mode);
     var out = [];
     // `sharedSeen` dedupes ACROSS categories (user request): a Clothing item
     // cross-reused into Sleep must not appear twice or double its weight in
@@ -2707,13 +2847,19 @@
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
         if (it.layer !== layer) continue;
-        if (it.temp.indexOf('any') !== -1 || _matches(it, tempKey, actKey)) hits.push(it);
+        if (it.temp.indexOf('any') !== -1) {
+          // Any-temperature items still need to match the selected activity;
+          // a hiking-only wildcard is not shown in the Cycling matrix.
+          if (_matches(it, 'any', actKey)) hits.push(it);
+        } else if (_matches(it, tempKey, actKey)) {
+          hits.push(it);
+        }
       }
       // Recommended: ONE closet item per layer (same _bestItem + collapse
       // as the matrix cells / compact rows — pack summary must not stack a
       // hit beside a reuse of the same layer, nor double-count two shirts).
       // Priority: hit > same-category reuse > cross-category sleep reuse.
-      if (_mode === 'recommended') {
+      if (mode === 'recommended') {
         var bestHitP = _bestItem(hits);
         hits = bestHitP ? [bestHitP] : [];
       }
@@ -2728,7 +2874,7 @@
       }
       // Reuse (recommended mode only — same gate as the cells).
       var reuse = [];
-      if (_mode === 'recommended') {
+      if (mode === 'recommended') {
         for (var r = 0; r < items.length; r++) {
           var ri = items[r];
           if (ri.layer !== layer) continue;
@@ -2744,7 +2890,7 @@
       // in your hiking clothes) — recommended + ultralight only, layer-level
       // gap gate + temp gate like the cells.
       var xReuse = [];
-      if (catKey === 'Sleep' && _mode !== 'manual') {
+      if (catKey === 'Sleep' && mode !== 'manual') {
         var sleepHasLayer = false;
         for (var sl2 = 0; sl2 < items.length; sl2++) {
           if (items[sl2].layer === layer) { sleepHasLayer = true; break; }
@@ -2755,7 +2901,7 @@
           // One best sleep-reuse pick (same _bestItem rule as hits/reuse) —
           // two Active-layer shirts must not both land in the pack as
           // "the clothes you sleep in".
-          if (_mode === 'recommended') {
+          if (mode === 'recommended') {
             var bestXP = _bestItem(xReuse);
             xReuse = bestXP ? [bestXP] : [];
           }
@@ -2763,11 +2909,11 @@
       }
       // Collapse the three pools to ONE winner per layer (hit > reuse >
       // xReuse) so the pack never lists a hit beside a reuse of the layer.
-      if (_mode === 'recommended') {
+      if (mode === 'recommended') {
         if (hits.length) { reuse = []; xReuse = []; }
         else if (reuse.length) { xReuse = []; }
       }
-      if (_mode === 'ultralight') {
+      if (mode === 'ultralight') {
         // One lightest pick per layer — closet candidate first, then a
         // cross-category sleep reuse, suggestion only when the layer has
         // nothing (mirrors the ultralight cell logic).
@@ -2780,7 +2926,7 @@
         add(_lightestOf(cands) || _lightestOf(xReuse) || _lightestOf(sugArr));
       } else {
         for (var h = 0; h < hits.length; h++) add(hits[h]);
-        if (_mode === 'recommended') {
+        if (mode === 'recommended') {
           for (var r2 = 0; r2 < reuse.length; r2++) add(reuse[r2]);
           for (var x2 = 0; x2 < xReuse.length; x2++) add(xReuse[x2]);
           // Suggestions fill a layer only when nothing matches or reuses.
@@ -3126,11 +3272,12 @@
         '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="' + _t('panel.gearOptimizer.clearSearch', 'Clear search') + '" title="' + _t('panel.gearOptimizer.clearSearch', 'Clear search') + '"' + (_searchQ ? '' : ' hidden') + '>✕</button>' +
       '</div>' +
       '<div class="gop-filter-wrap" id="gop-filter-wrap">' +
-        '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '">⚡ ' + _t('panel.gearOptimizer.filters', 'Filters') + '<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilters.wildcards || _activeFilters.heavy ? '' : ' hidden') + '>' +
-          (Number(!!_activeFilters.wildcards) + Number(!!_activeFilters.heavy)) + '</span></button>' +
+        '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '">⚡ ' + _t('panel.gearOptimizer.filters', 'Filters') + '<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold ? '' : ' hidden') + '>' +
+          (Number(!!_activeFilters.lightweight) + Number(!!_activeFilters.heavy) + Number(!!_activeFilters.cold)) + '</span></button>' +
         '<div class="gop-filter-menu" id="gop-filter-menu" role="group" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" hidden>' +
-          '<div class="gop-filter-item' + (_activeFilters.wildcards ? ' active' : '') + '" data-filter="wildcards" role="checkbox" aria-checked="' + (_activeFilters.wildcards) + '" tabindex="0"><span>✨ ' + _t('panel.gearOptimizer.filterWildcards', 'Wildcards ("Any")') + '</span><span class="gop-filter-chk">' + (_activeFilters.wildcards ? '☑' : '◻') + '</span></div>' +
+          '<div class="gop-filter-item' + (_activeFilters.lightweight ? ' active' : '') + '" data-filter="lightweight" role="checkbox" aria-checked="' + (_activeFilters.lightweight) + '" tabindex="0"><span>🪶 ' + _t('panel.gearOptimizer.filterLightweight', 'Lightweight (≤100g)') + '</span><span class="gop-filter-chk">' + (_activeFilters.lightweight ? '☑' : '◻') + '</span></div>' +
           '<div class="gop-filter-item' + (_activeFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + (_activeFilters.heavy) + '" tabindex="0"><span>⚖️ ' + _t('panel.gearOptimizer.filterHeavy', 'Heavy (&gt;200g)') + '</span><span class="gop-filter-chk">' + (_activeFilters.heavy ? '☑' : '◻') + '</span></div>' +
+          '<div class="gop-filter-item' + (_activeFilters.cold ? ' active' : '') + '" data-filter="cold" role="checkbox" aria-checked="' + (_activeFilters.cold) + '" tabindex="0"><span>🥶 ' + _t('panel.gearOptimizer.filterCold', 'Cold-rated (≤8°C)') + '</span><span class="gop-filter-chk">' + (_activeFilters.cold ? '☑' : '◻') + '</span></div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -3165,6 +3312,7 @@
         '</div>';
       }
     }
+    var ultralightSavingsHtml = _ultralightSavingsHtml();
     var ctxSearchHidden = !_searchQ || (matrixOnScreen && simNoticeHtml !== '');
     html += '<div class="gop-ctx-search" id="gop-ctx-search"' + (ctxSearchHidden ? ' hidden' : '') + '>' + searchModeTxt + '</div>';
 
@@ -3180,6 +3328,10 @@
     }
     html += modeNoteHtml;
     html += '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
+    // This comparison is strategy status, not a matrix-only filter: keep it
+    // visible in Compact and Kit layouts too, where the simulator band notice
+    // itself is inside a hidden matrix wrapper.
+    html += ultralightSavingsHtml;
 
     if (kit) {
       html += '<div class="gop-kit-view" id="gop-kit-view">' + _kitHtml() + '</div>' +
@@ -4295,13 +4447,13 @@
       });
     }
 
-    // Quick Filters pill (Wildcards / Heavy) — the old Gaps Only filter
-    // moved to ⋯ as the Show Gaps toggle.
+    // Quick Filters pill (Lightweight / Heavy / Cold-rated) — Gaps Only
+    // lives in ⋯ as Show Gaps; the former Wildcards filter is retired.
     var filterPill = container.querySelector('#gop-filter-pill');
     var filterMenu = container.querySelector('#gop-filter-menu');
     var filterBadge = container.querySelector('#gop-filter-badge');
     function syncFilterBadge() {
-      var n = Number(!!_activeFilters.wildcards) + Number(!!_activeFilters.heavy);
+      var n = Number(!!_activeFilters.lightweight) + Number(!!_activeFilters.heavy) + Number(!!_activeFilters.cold);
       if (filterBadge) {
         if (n > 0) { filterBadge.removeAttribute('hidden'); filterBadge.textContent = n; }
         else filterBadge.setAttribute('hidden', '');
@@ -4368,6 +4520,7 @@
         (function (btn) {
           btn.addEventListener('click', function () {
             _mode = btn.getAttribute('data-mode');
+            if (_mode === 'manual') _clearManualViewFilters();
             _saveState();
             ovPop.setAttribute('hidden', '');
             ovBtn.setAttribute('aria-expanded', 'false');
