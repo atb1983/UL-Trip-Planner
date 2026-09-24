@@ -2531,15 +2531,12 @@
     return out;
   }
 
-  function _renderPackSummaryModal() {
-    // The pack list follows the LIVE simulator temperature, not the anatomy
-    // band — otherwise the badge (simTemp) and the listed items disagree.
+  // ONE pass over the simulated table: the section rows AND the weight
+  // totals the metrics ribbon reads — roles are decided in the same loop
+  // that renders them, so the body and the ribbon can never disagree. The
+  // pack list follows the LIVE simulator temperature, not the anatomy band.
+  function _packSummaryModel() {
     var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
-    var styleDesc = _simTripStyle === 'day' ? _t('panel.gearOptimizer.styleDay', 'Day Fastpack') : _simTripStyle === 'multi' ? _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek') : _t('panel.gearOptimizer.styleOvernight', 'Overnight');
-    var weatherLabel = _simWeather.toUpperCase();
-    var actLabel = _activitiesPluginEnabled()
-      ? (_activeAct === 'all' ? _t('panel.gearOptimizer.hiking', 'Hiking') : _actDisplay(_activeAct))
-      : _t('panel.gearOptimizer.anyActivity', 'Any Activity');
     // The simulated trip commits to ONE activity (the badge shows it):
     // Hiking when 'all' is selected, otherwise the active filter; 'any' for
     // activity-independent categories (Companion / Sleep) and plugin-off.
@@ -2548,18 +2545,6 @@
 
     var packedWt = 0, wornWt = 0;
     var consWt = _simConsumableEstimate();
-    // Multi-day label duration — same draft-driven value the estimate uses
-    // (only the label needs it here; the weight math lives in the helper).
-    var multiDays = 4;
-    try {
-      var dLbl = (typeof window !== 'undefined' && window.draftTripData) || null;
-      if (!dLbl && typeof window !== 'undefined' && window.localStorage) {
-        var rawLbl = window.localStorage.getItem('td_shell_designer_draft');
-        if (rawLbl) dLbl = JSON.parse(rawLbl);
-      }
-      if (dLbl && dLbl.durationDays) multiDays = Math.max(2, Number(dLbl.durationDays));
-    } catch (_) { }
-    var consLabel = _simTripStyle === 'multi' ? '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables') + ' (' + multiDays + 'd)' : '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables');
     var sectionsHtml = '';
     // Shared seen-set: a Clothing item cross-reused into Sleep is packed
     // once (weight counted once) across the whole pack summary.
@@ -2616,6 +2601,114 @@
       sectionsHtml += '</div></div>';
     }
 
+    return { sectionsHtml: sectionsHtml, packedWt: packedWt, wornWt: wornWt, consWt: consWt };
+  }
+
+  // Shareable body (user: "make the summary modal body shareable … so I can
+  // call it from other places"): the .summary-modal-body block alone, for
+  // embedding outside this dialog. No id unless the caller asks for one, so
+  // an embed can never collide with the modal's own list id.
+  function _packSummaryBodyHtml(model, listId) {
+    var m = model || _packSummaryModel();
+    return '<div class="summary-modal-body"' + (listId ? ' id="' + _escAttr(listId) + '"' : '') + '>' + m.sectionsHtml + '</div>';
+  }
+
+  // Shareable Print / PDF control — the SAME markup in the modal footer and
+  // in any external host. data-gop-print-summary is the wiring hook (several
+  // instances can coexist — no duplicate-id collisions); the modal's own
+  // instance keeps the canonical #btn-print-pack-summary id.
+  function _printPackSummaryButtonHtml(opts) {
+    opts = opts || {};
+    return '<button type="button" class="gop-mcp-btn gop-print-pack-summary"' +
+      (opts.id ? ' id="' + _escAttr(opts.id) + '"' : '') +
+      ' data-gop-print-summary style="max-width:130px;">🖨️ ' +
+      _t('panel.gearOptimizer.printPdf', 'Print / PDF') + '</button>';
+  }
+
+  // The print action itself, callable from anywhere. The @media print sheet
+  // only reveals `.gop-pack-summary-overlay`, so a caller with no panel
+  // mounted gets a temporary overlay injected from the CURRENT model,
+  // printed, then removed (or re-hidden when the real modal was already in
+  // the DOM). One-shot cleanup: afterprint when available, else the moment
+  // print() returns.
+  function _printPackSummary() {
+    if (typeof window === 'undefined' || typeof window.print !== 'function') return;
+    var doc = window.document;
+    var overlay = doc && typeof doc.getElementById === 'function' ? doc.getElementById('pack-summary-modal') : null;
+    var injected = false;
+    if (!overlay && doc && typeof doc.createElement === 'function' && doc.body && typeof doc.body.appendChild === 'function') {
+      var host = doc.createElement('div');
+      host.innerHTML = _renderPackSummaryModal();
+      overlay = host.children && host.children[0];
+      if (!overlay) { window.print(); return; }
+      doc.body.appendChild(overlay);
+      injected = true;
+    }
+    if (!overlay) { window.print(); return; }
+    var wasHidden = overlay.hasAttribute('hidden');
+    overlay.removeAttribute('hidden');
+    var restored = false;
+    var cleanup = function () {
+      if (restored) return;
+      restored = true;
+      if (typeof window.removeEventListener === 'function') window.removeEventListener('afterprint', cleanup);
+      if (injected) {
+        if (overlay.parentElement && typeof overlay.parentElement.removeChild === 'function') overlay.parentElement.removeChild(overlay);
+        else if (typeof overlay.remove === 'function') overlay.remove();
+      } else if (wasHidden) {
+        overlay.setAttribute('hidden', '');
+      }
+    };
+    if (injected) {
+      // The injected copy's ✕/Done dismiss it even if afterprint never fires.
+      var closeB = overlay.querySelector('#btn-close-pack-summary');
+      var doneB = overlay.querySelector('#btn-done-pack-summary');
+      if (closeB) closeB.addEventListener('click', cleanup);
+      if (doneB) doneB.addEventListener('click', cleanup);
+    }
+    if (typeof window.addEventListener === 'function') window.addEventListener('afterprint', cleanup);
+    try { window.print(); } catch (_) { cleanup(); return; }
+    // Browsers without afterprint: print() has returned — restore now.
+    if (typeof window.addEventListener !== 'function') cleanup();
+  }
+
+  // Bind every Print / PDF control under `root` — the modal footer's own
+  // button and any external embed — to the shared print action.
+  function _wirePackSummaryPrint(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    var btns = root.querySelectorAll('[data-gop-print-summary]');
+    for (var b = 0; b < btns.length; b++) {
+      btns[b].addEventListener('click', function (e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        _printPackSummary();
+      });
+    }
+  }
+
+  function _renderPackSummaryModal() {
+    // The pack list follows the LIVE simulator temperature, not the anatomy
+    // band — otherwise the badge (simTemp) and the listed items disagree.
+    var styleDesc = _simTripStyle === 'day' ? _t('panel.gearOptimizer.styleDay', 'Day Fastpack') : _simTripStyle === 'multi' ? _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek') : _t('panel.gearOptimizer.styleOvernight', 'Overnight');
+    var weatherLabel = _simWeather.toUpperCase();
+    var actLabel = _activitiesPluginEnabled()
+      ? (_activeAct === 'all' ? _t('panel.gearOptimizer.hiking', 'Hiking') : _actDisplay(_activeAct))
+      : _t('panel.gearOptimizer.anyActivity', 'Any Activity');
+    var model = _packSummaryModel();
+    var packedWt = model.packedWt;
+    var wornWt = model.wornWt;
+    var consWt = model.consWt;
+    // Multi-day label duration — same draft-driven value the estimate uses
+    // (only the label needs it here; the weight math lives in the helper).
+    var multiDays = 4;
+    try {
+      var dLbl = (typeof window !== 'undefined' && window.draftTripData) || null;
+      if (!dLbl && typeof window !== 'undefined' && window.localStorage) {
+        var rawLbl = window.localStorage.getItem('td_shell_designer_draft');
+        if (rawLbl) dLbl = JSON.parse(rawLbl);
+      }
+      if (dLbl && dLbl.durationDays) multiDays = Math.max(2, Number(dLbl.durationDays));
+    } catch (_) { }
+    var consLabel = _simTripStyle === 'multi' ? '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables') + ' (' + multiDays + 'd)' : '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables');
     var totalWt = packedWt + wornWt + consWt;
 
     return '<div class="gop-pack-summary-overlay" id="pack-summary-modal" hidden>' +
@@ -2633,10 +2726,10 @@
           '<div class="summary-metric-box"><span class="sum-metric-lbl">' + consLabel + '</span><span class="sum-metric-val" id="sum-modal-cons-wt">' + (consWt / 1000).toFixed(2) + ' kg</span></div>' +
           '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ ' + _t('panel.gearOptimizer.totalTripWeight', 'Total Trip Weight') + '</span><span class="sum-metric-val" id="sum-modal-total-wt" style="color:var(--accent,#22d3ee);">' + (totalWt / 1000).toFixed(2) + ' kg</span></div>' +
         '</div>' +
-        '<div class="summary-modal-body" id="summary-modal-items-list">' + sectionsHtml + '</div>' +
+        _packSummaryBodyHtml(model, 'summary-modal-items-list') +
         '<div class="summary-modal-footer">' +
           '<div style="display:flex; gap:8px;">' +
-            '<button type="button" class="gop-mcp-btn" id="btn-print-pack-summary" style="max-width:130px;">🖨️ ' + _t('panel.gearOptimizer.printPdf', 'Print / PDF') + '</button>' +
+            _printPackSummaryButtonHtml({ id: 'btn-print-pack-summary' }) +
             '<button type="button" class="gop-mcp-btn" id="btn-copy-checklist" style="max-width:140px;">📋 ' + _t('panel.gearOptimizer.copyChecklist', 'Copy Checklist') + '</button>' +
           '</div>' +
           '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-pack-summary" style="max-width:100px;">' + _t('panel.gearOptimizer.done', 'Done') + '</button>' +
@@ -4375,7 +4468,6 @@
     var packModal = container.querySelector('#pack-summary-modal');
     var closePackBtn = container.querySelector('#btn-close-pack-summary');
     var donePackBtn = container.querySelector('#btn-done-pack-summary');
-    var printPackBtn = container.querySelector('#btn-print-pack-summary');
     var copyChecklistBtn = container.querySelector('#btn-copy-checklist');
 
     if (openPackBtn && packModal) {
@@ -4390,9 +4482,9 @@
     if (donePackBtn && packModal) {
       donePackBtn.addEventListener('click', function () { packModal.setAttribute('hidden', ''); _trapDeactivate('pack'); });
     }
-    if (printPackBtn) {
-      printPackBtn.addEventListener('click', function () { window.print(); });
-    }
+    // Shared Print / PDF wiring — the footer's own button AND any external
+    // [data-gop-print-summary] embed under this container.
+    _wirePackSummaryPrint(container);
     if (copyChecklistBtn) {
       copyChecklistBtn.addEventListener('click', function () {
         var lines = [_t('panel.gearOptimizer.packListHeader', '--- UL TRIP PLANNER PACK LIST ---')];
@@ -4669,7 +4761,17 @@
     mount: mount,
     unmount: unmount,
     refresh: refresh,
-    getContent: function (props) { return _buildHtml(props); }
+    getContent: function (props) { return _buildHtml(props); },
+    // Shareable pack-summary seams (user: "so I can call it from other
+    // places") — the SAME builders/wiring the modal itself uses:
+    //   getPackSummaryBodyHtml({ listId? })    → .summary-modal-body HTML
+    //   getPrintPackSummaryButtonHtml({ id? }) → Print / PDF button HTML
+    //   wirePackSummaryPrint(root)             → bind [data-gop-print-summary]
+    //   printPackSummary()                     → print it from anywhere
+    getPackSummaryBodyHtml: function (opts) { return _packSummaryBodyHtml(null, opts && opts.listId); },
+    getPrintPackSummaryButtonHtml: function (opts) { return _printPackSummaryButtonHtml(opts); },
+    wirePackSummaryPrint: function (root) { _wirePackSummaryPrint(root); },
+    printPackSummary: function () { _printPackSummary(); }
   };
 
   if (typeof window !== 'undefined') {
