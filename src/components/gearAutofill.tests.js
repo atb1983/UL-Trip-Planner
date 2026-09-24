@@ -712,6 +712,40 @@ async function run() {
       'rule-row clone insert falls back to appendChild when the reference is stale');
   }
 
+  // ── 12. Capacity popover: ONE scrollable pill line + a range slider
+  //        replace the free-text number input (user request: "make this a
+  //        bit more compact so when we show it, the scrollview of the
+  //        container does not need to jump"). The 8 preset pills wrap to two
+  //        rows at 270px (doubling the popover height); the number input row
+  //        added a third block. Both retire — presets stay one line
+  //        (horizontally scrollable) and 1–200 L fine-tuning rides a slider
+  //        with a live readout, wired through the same _bpSetCapacity seam
+  //        the pills use (so autofill, pills and slider cannot disagree).
+  {
+    const dialogSrc = fs.readFileSync(path.join(__dirname, 'GearEditDialog.html'), 'utf8');
+    assert.ok(/id="bp-capacity-range"[^>]*type="range"|type="range"[^>]*id="bp-capacity-range"/.test(dialogSrc)
+      || (dialogSrc.includes('id="bp-capacity-range"') && dialogSrc.includes('type="range"')),
+      'capacity popover ships a range slider (bp-capacity-range)');
+    assert.ok(/id="bp-capacity-range"[^>]*min="1"[^>]*max="200"|min="1"[^>]*max="200"[^>]*id="bp-capacity-range"/.test(dialogSrc)
+      || /id="bp-capacity-range" min="1" max="200"/.test(dialogSrc),
+      'the capacity slider spans the retired input\'s 1–200 L bounds');
+    assert.ok(!dialogSrc.includes('id="bp-capacity-custom"'),
+      'the free-text capacity number input is gone');
+    assert.ok(dialogSrc.includes('bp-preset-pills--scroll" id="bp-capacity-presets"')
+      || dialogSrc.includes('bp-preset-pills bp-preset-pills--scroll" id="bp-capacity-presets"'),
+      'capacity presets ride the one-line scrollable row class');
+    assert.ok(dialogSrc.includes('id="bp-capacity-readout"'),
+      'the slider ships a live capacity readout');
+    assert.ok(dialogSrc.includes('bp-capacity-range') && dialogSrc.includes("getElementById('bp-capacity-range')"),
+      'wiring reads the range slider');
+    assert.ok(!dialogSrc.includes("getElementById('bp-capacity-custom')"),
+      'no stale listener reads the retired number input');
+    assert.ok(dialogSrc.includes('flex-wrap: nowrap') && dialogSrc.includes('overflow-x: auto'),
+      'the one-line pill row is actually nowrap + horizontally scrollable in CSS');
+    assert.ok(!dialogSrc.includes('.bp-custom-row'),
+      'the retired custom-row CSS left no dead rule behind');
+  }
+
   console.log('gearAutofill.tests.js: all assertions passed');
 }
 

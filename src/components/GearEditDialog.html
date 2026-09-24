@@ -615,8 +615,52 @@
     border-color: var(--accent, #06b6d4);
     color: var(--accent, #06b6d4);
   }
-  .edit-modal-card .bp-custom-row {
-    margin-top: 2px;
+  /* Capacity presets only: ONE line, horizontally scrollable (user request —
+     8 pills at min-width 50 > the 270px popover, so wrapping doubled this
+     popover's height and made the modal scrollview JUMP when it opened).
+     Comfort keeps the wrapping grid. The popover's own gap already spaces
+     this row from the slider below, so no bottom margin. */
+  .edit-modal-card .bp-preset-pills.bp-preset-pills--scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    margin-bottom: 0;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .edit-modal-card .bp-preset-pills.bp-preset-pills--scroll .bp-preset-pill {
+    flex: 0 0 auto;
+    min-width: 46px;
+  }
+  /* Custom capacity fine-tune: a 1–200 L range (same slider model as the
+     comfort popover's picker — capacity is liters, so it is a plain range,
+     not the weight picker) with a live readout. Replaces the free-text
+     number input that made this popover taller. */
+  .edit-modal-card .bp-cap-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .edit-modal-card .bp-cap-slider-row .twt-slider {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+  .edit-modal-card .bp-cap-readout {
+    min-width: 44px;
+    text-align: right;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  /* Compact shell: tighter padding/gap so opening this popover disturbs the
+     modal scrollview as little as possible (the header + one-line pills +
+     slider row already trimmed the two-row pill grid and the input row). */
+  .edit-modal-card #bp-capacity-popover {
+    padding: 12px;
+    gap: 8px;
   }
   /* Zone hint (ultralight / overweight thresholds) — popover + drawer. */
   .edit-modal-card .bp-zone-hint {
@@ -2206,6 +2250,12 @@
               p.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
           }
+          // Same sync for the fine-tune slider + live readout (the picker
+          // row the free-text capacity input retired into).
+          const capRange = topDoc.getElementById('bp-capacity-range');
+          if (capRange) capRange.value = String(det.capacityL);
+          const capReadout = topDoc.getElementById('bp-capacity-readout');
+          if (capReadout) capReadout.innerText = det.capacityL + ' L';
           filled.push('Capacity: ' + det.capacityL + ' L');
         }
         const comHidden = topDoc.getElementById('edit-gear-comfort-weight');
@@ -2873,8 +2923,11 @@
           <!-- 6b. Backpack Specs (conditional — backpack-classified items
                only; docs/backpack-gear-feature.md). Capacity + comfort
                weight are chip+popover pickers: capacity gets common-size
-               preset pills + a custom input; comfort weight gets preset
-               pills + the canonical Fine-Tune slider (2–20 kg) with the
+               preset pills (ONE scrollable line — 8 pills wrap to two rows
+               at 270px and that height JUMPED the modal scrollview on open)
+               + a 1–200 L fine-tune range slider replacing the free-text
+               number input; comfort weight gets preset pills + the
+               canonical Fine-Tune slider (2–20 kg) with the
                ultralight (half comfort) / overweight (over comfort)
                thresholds shown live. Hidden inputs are declared ONCE here
                (capacity stores L, comfort stores GRAMS) and read at save
@@ -2894,11 +2947,12 @@
                       <span>🎒 Capacity (L)</span>
                       <button type="button" class="popover-close-btn" aria-label="Close capacity picker">✕</button>
                     </div>
-                    <div class="bp-preset-pills" id="bp-capacity-presets" role="group" aria-label="Common pack capacities">
+                    <div class="bp-preset-pills bp-preset-pills--scroll" id="bp-capacity-presets" role="group" aria-label="Common pack capacities">
                       ${bpCapacityPillsHtml}
                     </div>
-                    <div class="bp-custom-row">
-                      <input type="number" class="std-input" id="bp-capacity-custom" min="1" max="200" step="1" placeholder="Custom size…" aria-label="Custom capacity in liters" style="font-size:12px;">
+                    <div class="bp-cap-slider-row">
+                      <input type="range" class="twt-slider bp-cap-slider" id="bp-capacity-range" min="1" max="200" step="1" value="${bpCapacityVal !== null ? bpCapacityVal : 40}" aria-label="Custom capacity in liters">
+                      <span class="bp-cap-readout" id="bp-capacity-readout" aria-live="polite">${bpCapacityVal !== null ? bpCapacityVal + ' L' : ''}</span>
                     </div>
                   </div>
                 </div>
@@ -3277,8 +3331,13 @@
           p.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
       }
-      const custom = topDoc.getElementById('bp-capacity-custom');
-      if (custom) custom.value = '';
+      // Keep the fine-tune slider + live readout in step (pills move the
+      // slider; the slider's own input event re-enters here). Replaces the
+      // retired free-text custom input, which used to be cleared on preset.
+      const range = topDoc.getElementById('bp-capacity-range');
+      if (range) range.value = String(l);
+      const readout = topDoc.getElementById('bp-capacity-readout');
+      if (readout) readout.innerText = l + ' L';
       _gearFieldsTouched = true;
     };
     if (bpCapacityPresetsEl) {
@@ -3288,10 +3347,10 @@
         _bpSetCapacity(Number(pill.getAttribute('data-cap-l')));
       });
     }
-    const bpCapacityCustom = topDoc.getElementById('bp-capacity-custom');
-    if (bpCapacityCustom) {
-      bpCapacityCustom.addEventListener('input', () => {
-        const l = Number(bpCapacityCustom.value);
+    const bpCapacityRange = topDoc.getElementById('bp-capacity-range');
+    if (bpCapacityRange) {
+      bpCapacityRange.addEventListener('input', () => {
+        const l = Number(bpCapacityRange.value);
         if (!isNaN(l) && l > 0) _bpSetCapacity(l);
       });
     }
