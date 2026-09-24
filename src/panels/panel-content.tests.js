@@ -8607,14 +8607,15 @@ async function runTests() {
         'ultralight hides the pinned any-temp group (relocated into rows)');
     }
 
-    // 12a. Recommended mode: ONE best closet hit per subcategory (layer ×
+    // 12a. Recommended mode: ONE best closet item per subcategory (layer ×
     //     cell). T-Shirt (>18, any act) and Long Sleeve (>18/15-18,
     //     hike/run) both land in the >18 hiking Active cell — only the
-    //     better match (exact temp+act → Long Sleeve) stays as a hit chip.
-    //     Reuse is a DIFFERENT chip type and still renders alongside a hit
-    //     (e.g. cycling: T-Shirt hit + Long Sleeve reuse). Kit checklists
-    //     intentionally show every owned item — no dedupe there.
-    //     Pack summary must agree: one Active-layer row, not two shirts.
+    //     better match (exact temp+act → Long Sleeve) stays. Hit beats
+    //     reuse beats cross-category sleep reuse: a cell never stacks a
+    //     hit beside a reuse of the same layer (user: only the best item
+    //     per category). Kit checklists intentionally show every owned
+    //     item — no dedupe there. Pack summary must agree: one
+    //     Active-layer row, not two shirts.
     {
       const cellBodies = (html) => {
         const out = [];
@@ -8623,38 +8624,45 @@ async function runTests() {
         while ((m = re.exec(html))) out.push(m[1]);
         return out;
       };
-      const hitNamesIn = (body) => {
-        const names = [];
+      const chipKindsIn = (body) => {
+        const kinds = { hits: [], reuses: [] };
         const cre = /<span class="([^"]*)"([^>]*)>/g;
         let c;
         while ((c = cre.exec(body))) {
           const cls = c[1];
           const attrs = c[2];
           if (cls.indexOf('gop-chip') === -1) continue;
-          if (cls.indexOf('gop-chip-reuse') !== -1 || cls.indexOf('gop-chip-sug') !== -1) continue;
           if (attrs.indexOf('data-chip-id') === -1) continue;
           const tm = /title="([^"]*)"/.exec(attrs);
-          if (tm) names.push(tm[1]);
+          const name = tm ? tm[1] : '';
+          if (cls.indexOf('gop-chip-reuse') !== -1) kinds.reuses.push(name);
+          else if (cls.indexOf('gop-chip-sug') === -1) kinds.hits.push(name);
         }
-        return names;
+        return kinds;
       };
+      const hitNamesIn = (body) => chipKindsIn(body).hits;
       {
         const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
           localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_view': 'table' }),
         }));
         const html = win.GearOptimizerPanel.getContent({});
         const bodies = cellBodies(html);
-        let maxHits = 0;
+        let maxChips = 0;
         let stacked = false;
+        let hitAndReuse = false;
         for (const body of bodies) {
-          const names = hitNamesIn(body);
-          if (names.length > maxHits) maxHits = names.length;
+          const { hits: names, reuses } = chipKindsIn(body);
+          const total = names.length + reuses.length;
+          if (total > maxChips) maxChips = total;
           if (names.some(n => n.indexOf('T-Shirt') !== -1) && names.some(n => n.indexOf('Long Sleeve') !== -1)) stacked = true;
+          if (names.length && reuses.length) hitAndReuse = true;
         }
-        t.assert(!stacked && maxHits === 1,
-          'recommended table: one hit chip per cell (got max ' + maxHits + ', stacked=' + stacked + ')');
+        t.assert(!stacked && maxChips === 1,
+          'recommended table: one closet chip per cell (got max ' + maxChips + ', stacked=' + stacked + ')');
+        t.assert(!hitAndReuse,
+          'recommended table: a cell never stacks a hit beside a reuse of the same layer');
         t.assert(html.indexOf('gop-chip-reuse') !== -1 && html.indexOf('gop-chip-sug') !== -1,
-          'recommended table still offers reuse + suggestion chips (dedupe only hits)');
+          'recommended table still offers reuse (no-hit cells) + suggestion chips');
       }
       {
         const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
@@ -8679,14 +8687,19 @@ async function runTests() {
         // Compact layers are one card per activity; both shirts fit the
         // hiking Active layer — recommended shows only the best hit there.
         const layerChipBlocks = html.match(/<span class="gop-cell-chips">[\s\S]*?<\/span>/g) || [];
-        let compactMaxHits = 0;
+        let compactMaxChips = 0;
+        let compactHitAndReuse = false;
         for (const block of layerChipBlocks) {
-          const names = hitNamesIn(block);
-          if (names.length > compactMaxHits) compactMaxHits = names.length;
+          const { hits: names, reuses } = chipKindsIn(block);
+          const total = names.length + reuses.length;
+          if (total > compactMaxChips) compactMaxChips = total;
+          if (names.length && reuses.length) compactHitAndReuse = true;
         }
-        t.assert(compactMaxHits === 1,
-          'recommended compact: one hit chip per layer row (got max ' + compactMaxHits + ')');
-        t.assert(!compactStacked || compactMaxHits === 1,
+        t.assert(compactMaxChips === 1,
+          'recommended compact: one closet chip per layer row (got max ' + compactMaxChips + ')');
+        t.assert(!compactHitAndReuse,
+          'compact never stacks a hit beside a reuse of the same layer');
+        t.assert(!compactStacked || compactMaxChips === 1,
           'compact does not stack T-Shirt + Long Sleeve as hits in one row');
       }
       {
@@ -8711,6 +8724,9 @@ async function runTests() {
         const shirtCount = (body.match(/T-Shirt/g) || []).length + (body.match(/Long Sleeve/g) || []).length;
         t.assert(shirtCount === 1,
           'recommended pack summary packs one Active-layer shirt, not both (got ' + shirtCount + ')');
+        const puffyCount = (body.match(/Puffy Jacket/g) || []).length + (body.match(/Down Vest/g) || []).length;
+        t.assert(puffyCount <= 1,
+          'recommended pack summary never stacks a Camp-layer hit beside a reuse (got ' + puffyCount + ')');
       }
     }
 

@@ -1207,12 +1207,22 @@
         reqBadgeUl + _ultraChipHtml(best, cat.icon, isSug, risk, xPick) + '</div></div>';
     }
 
-    // Recommended mode: one best closet item per subcategory. Suggestions
-    // and reuse are already limited by the catalog/layer, so only dedupe
-    // closet hits.
+    // Recommended mode: ONE closet item per layer/subcategory. The three
+    // pools are already reduced to their _bestItem; collapse to a single
+    // winner so a cell never stacks a hit beside a reuse of the same layer
+    // (user: only the best item per category). Priority: direct hit (temp +
+    // activity) > same-category reuse (temp ok, wrong activity) >
+    // cross-category sleep reuse. Suggestions stay the fallback when all
+    // three are empty.
     if (_mode === 'recommended') {
       var bestHit = _bestItem(hits);
       hits = bestHit ? [bestHit] : [];
+      var bestReuseW = _bestItem(reuse);
+      reuse = bestReuseW ? [bestReuseW] : [];
+      var bestXW = _bestItem(xReuse);
+      xReuse = bestXW ? [bestXW] : [];
+      if (hits.length) { reuse = []; xReuse = []; }
+      else if (reuse.length) { xReuse = []; }
     }
 
     if (!hits.length && !reuse.length && !xReuse.length && (_mode !== 'recommended' || !sugArr.length)) return empty();
@@ -1517,10 +1527,10 @@
             chipsHtml = _ultraChipHtml(best, cat.icon, isSugUl, rowRisk, xReuse.indexOf(best) !== -1);
           }
         } else {
-          // Recommended: one best closet hit + one best reuse per layer
-          // (same _bestItem rule as the matrix cells — exact temp+act > any,
-          // lighter tiebreak). Suggestions stay UNFILTERED: the SUGGEST
-          // catalog is already one curated pick per layer.
+          // Recommended: ONE closet item per layer — hit beats reuse beats
+          // cross-category sleep reuse (same collapse as the matrix cells).
+          // Suggestions stay UNFILTERED: the SUGGEST catalog is already one
+          // curated pick per layer.
           var showItems = items;
           var showReuse = reuse;
           var showXReuse = xReuse;
@@ -1531,6 +1541,8 @@
             showReuse = bestReuseC ? [bestReuseC] : [];
             var bestXReuseC = _bestItem(xReuse);
             showXReuse = bestXReuseC ? [bestXReuseC] : [];
+            if (showItems.length) { showReuse = []; showXReuse = []; }
+            else if (showReuse.length) { showXReuse = []; }
           }
           for (var k = 0; k < showItems.length; k++) chipsHtml += _compactChipHtml(showItems[k], cat.icon);
           if (_mode === 'recommended') {
@@ -2202,9 +2214,10 @@
         if (it.layer !== layer) continue;
         if (it.temp.indexOf('any') !== -1 || _matches(it, tempKey, actKey)) hits.push(it);
       }
-      // Recommended: one best closet item per layer (same _bestItem rule as
-      // the matrix cells / compact rows — pack summary must not double-count
-      // two same-layer shirts the table only shows once).
+      // Recommended: ONE closet item per layer (same _bestItem + collapse
+      // as the matrix cells / compact rows — pack summary must not stack a
+      // hit beside a reuse of the same layer, nor double-count two shirts).
+      // Priority: hit > same-category reuse > cross-category sleep reuse.
       if (_mode === 'recommended') {
         var bestHitP = _bestItem(hits);
         hits = bestHitP ? [bestHitP] : [];
@@ -2252,6 +2265,12 @@
             xReuse = bestXP ? [bestXP] : [];
           }
         }
+      }
+      // Collapse the three pools to ONE winner per layer (hit > reuse >
+      // xReuse) so the pack never lists a hit beside a reuse of the layer.
+      if (_mode === 'recommended') {
+        if (hits.length) { reuse = []; xReuse = []; }
+        else if (reuse.length) { xReuse = []; }
       }
       if (_mode === 'ultralight') {
         // One lightest pick per layer — closet candidate first, then a
