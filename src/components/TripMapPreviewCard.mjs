@@ -975,7 +975,13 @@
     var modeLabel = '';
     if (RU && (RU.TRANSPORT_EMOJI || RU.TRANSPORT_LABELS)) {
       var mKey = route.transportMode || 'walk';
-      if (RU.TRANSPORT_EMOJI && RU.TRANSPORT_EMOJI[mKey] && RU.TRANSPORT_LABELS && RU.TRANSPORT_LABELS[mKey]) {
+      var activityKey = String(route.activity || '').toLowerCase();
+      // A hiking route's walk transport is the same movement, not a second
+      // mode. Keep the activity as the subject and only append transport when
+      // it adds meaning (for example Hike · Bike).
+      var modeIsRedundant = mKey === 'walk' && (activityKey === 'hiking' || activityKey === 'hike');
+      if (!modeIsRedundant && RU.TRANSPORT_EMOJI && RU.TRANSPORT_EMOJI[mKey]
+          && RU.TRANSPORT_LABELS && RU.TRANSPORT_LABELS[mKey]) {
         modeLabel = ' · ' + RU.TRANSPORT_EMOJI[mKey] + ' ' + RU.TRANSPORT_LABELS[mKey];
       }
     }

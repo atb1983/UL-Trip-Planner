@@ -495,6 +495,10 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('12.4') !== -1, 'mini preview carries distance');
     t.assert(/\[data-widget-state="mini"\][\s\S]*\.tr-widget-root\{display:none/.test(html) ||
       cssHasMiniRule(html), 'mini state hides the expanded body');
+    t.assert(/\.tr-mp-ico\{width:24px;height:24px;box-sizing:border-box/.test(html) &&
+      /\.tr-mp-name\{[^}]*line-height:12px/.test(html) &&
+      /\.tr-mp-sub\{[^}]*line-height:9px/.test(html),
+      'preview contents fit the shell-owned 28px mini row without clipping');
   });
 
   function cssHasMiniRule(html) {

@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "f61e71ed99a0748b",
+      "dest": "b71a7fce47671016",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -63,7 +63,7 @@
         "src/components/TripDialerCompanionCard.mjs": "da126da4d7eba00e",
         "src/components/TripDistancePicker.mjs": "6e880b27ad7abde2",
         "src/components/TripDurationPicker.mjs": "30697176ee9d2a5f",
-        "src/components/TripMapPreviewCard.mjs": "b3521c22d9ea2b92",
+        "src/components/TripMapPreviewCard.mjs": "068e07ad2b45447b",
         "src/components/TripPicker.css": "10c8da343ad2381c",
         "src/components/TripRangePicker.mjs": "66dace4cbbb48ca7",
         "src/components/TripSummaryChips.mjs": "82d3d1d678702651",
@@ -227,7 +227,7 @@
         "src/utils/UiKit.html": "b5903497a8602560",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "3b610166cacff8d0",
+        "src/utils/ver.html": "b7ab7798ee45ed75",
         "src/views/ActiveTripView.html": "b42eb19d3abf7a62",
         "src/views/ActiveTripView.mjs": "97b3941fd64977d8",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -340,7 +340,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "f3380961fb2f2620",
+      "dest": "461e8c9cb19277f2",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "5ef22a6da8e326b1"
