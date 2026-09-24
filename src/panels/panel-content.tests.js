@@ -8606,6 +8606,132 @@ async function runTests() {
       t.assert(html.indexOf('gop-tg-any"') === -1,
         'ultralight hides the pinned any-temp group (relocated into rows)');
     }
+
+    // 12a. Recommended mode: ONE best closet hit per subcategory (layer ×
+    //     cell). T-Shirt (>18, any act) and Long Sleeve (>18/15-18,
+    //     hike/run) both land in the >18 hiking Active cell — only the
+    //     better match (exact temp+act → Long Sleeve) stays as a hit chip.
+    //     Reuse is a DIFFERENT chip type and still renders alongside a hit
+    //     (e.g. cycling: T-Shirt hit + Long Sleeve reuse). Kit checklists
+    //     intentionally show every owned item — no dedupe there.
+    //     Pack summary must agree: one Active-layer row, not two shirts.
+    {
+      const cellBodies = (html) => {
+        const out = [];
+        const re = /<div class="gop-cell"[^>]*><div class="gop-cell-chips">([\s\S]*?)<\/div><\/div>/g;
+        let m;
+        while ((m = re.exec(html))) out.push(m[1]);
+        return out;
+      };
+      const hitNamesIn = (body) => {
+        const names = [];
+        const cre = /<span class="([^"]*)"([^>]*)>/g;
+        let c;
+        while ((c = cre.exec(body))) {
+          const cls = c[1];
+          const attrs = c[2];
+          if (cls.indexOf('gop-chip') === -1) continue;
+          if (cls.indexOf('gop-chip-reuse') !== -1 || cls.indexOf('gop-chip-sug') !== -1) continue;
+          if (attrs.indexOf('data-chip-id') === -1) continue;
+          const tm = /title="([^"]*)"/.exec(attrs);
+          if (tm) names.push(tm[1]);
+        }
+        return names;
+      };
+      {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_view': 'table' }),
+        }));
+        const html = win.GearOptimizerPanel.getContent({});
+        const bodies = cellBodies(html);
+        let maxHits = 0;
+        let stacked = false;
+        for (const body of bodies) {
+          const names = hitNamesIn(body);
+          if (names.length > maxHits) maxHits = names.length;
+          if (names.some(n => n.indexOf('T-Shirt') !== -1) && names.some(n => n.indexOf('Long Sleeve') !== -1)) stacked = true;
+        }
+        t.assert(!stacked && maxHits === 1,
+          'recommended table: one hit chip per cell (got max ' + maxHits + ', stacked=' + stacked + ')');
+        t.assert(html.indexOf('gop-chip-reuse') !== -1 && html.indexOf('gop-chip-sug') !== -1,
+          'recommended table still offers reuse + suggestion chips (dedupe only hits)');
+      }
+      {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ 'td_gop_mode': 'manual', 'td_gop_view': 'table' }),
+        }));
+        const html = win.GearOptimizerPanel.getContent({});
+        const stackedManual = cellBodies(html).some((body) => {
+          const names = hitNamesIn(body);
+          return names.some(n => n.indexOf('T-Shirt') !== -1) && names.some(n => n.indexOf('Long Sleeve') !== -1);
+        });
+        t.assert(stackedManual,
+          'manual table control: both Active-layer hits still stack (no recommended dedupe)');
+      }
+      {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_view': 'compact' }),
+        }));
+        const html = win.GearOptimizerPanel.getContent({});
+        const compactStacked = /T-Shirt[\s\S]{0,400}Long Sleeve|Long Sleeve[\s\S]{0,400}T-Shirt/.test(html)
+          && (html.match(/T-Shirt/g) || []).length > 0
+          && (html.match(/Long Sleeve/g) || []).length > 0;
+        // Compact layers are one card per activity; both shirts fit the
+        // hiking Active layer — recommended shows only the best hit there.
+        const layerChipBlocks = html.match(/<span class="gop-cell-chips">[\s\S]*?<\/span>/g) || [];
+        let compactMaxHits = 0;
+        for (const block of layerChipBlocks) {
+          const names = hitNamesIn(block);
+          if (names.length > compactMaxHits) compactMaxHits = names.length;
+        }
+        t.assert(compactMaxHits === 1,
+          'recommended compact: one hit chip per layer row (got max ' + compactMaxHits + ')');
+        t.assert(!compactStacked || compactMaxHits === 1,
+          'compact does not stack T-Shirt + Long Sleeve as hits in one row');
+      }
+      {
+        const mount = (win) => {
+          const slot = createMockElement('div');
+          win.GearOptimizerPanel.mount(slot, {});
+          return slot;
+        };
+        const allText = (el) => {
+          if (!el) return '';
+          let s = el.textContent || '';
+          (el.children || []).forEach((c) => { s += allText(c); });
+          return s;
+        };
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ 'td_gop_mode': 'recommended' }),
+        }));
+        const slot = mount(win);
+        slot.querySelector('[data-preset-temp="25"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="25"]') }));
+        slot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-pack') }));
+        const body = allText(slot.querySelector('#pack-summary-modal'));
+        const shirtCount = (body.match(/T-Shirt/g) || []).length + (body.match(/Long Sleeve/g) || []).length;
+        t.assert(shirtCount === 1,
+          'recommended pack summary packs one Active-layer shirt, not both (got ' + shirtCount + ')');
+      }
+    }
+
+    // 12d. Forecast Telemetry: the weather chip in sim-env-body was
+    //     redundant with the Weather pill + temp-desc line — removed. The
+    //     score chip (metric-score-text) is the only remaining meta item.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('High Wet Risk') === -1
+        && html.indexOf('Clear Skies') === -1
+        && html.indexOf('Wind Exposure') === -1,
+        'sim-env-body weather chip copy is removed (pill + temp-desc still state weather)');
+      t.assert(html.indexOf('id="metric-score-text"') !== -1
+        && (html.match(/sim-env-meta-item/g) || []).length === 1,
+        'sim-env-meta-grid keeps exactly the score chip (got '
+          + (html.match(/sim-env-meta-item/g) || []).length + ')');
+      t.assert(html.indexOf('pill-weather') !== -1,
+        'the Weather pill still renders the live weather state');
+    }
+
     // 12b. Ultralight risk warning (user: when the lightest pick is rated
     //     for warmer temps and we're "risking" it, warn on the cells). The
     //     compact view is the default landing view, so the ⚠ badge + amber
