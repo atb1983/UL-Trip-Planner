@@ -411,7 +411,18 @@
   box-shadow: 0 0 8px color-mix(in srgb, var(--cat-c, var(--accent, #22d3ee)) 35%, transparent);
 }
 .gop-cat-tab .gop-cat-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.gop-cat-tab .gop-cat-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+/* Count + weight hidden until the tab is hovered/focused/clicked — opacity +
+   visibility (not display/max-height) so the rail never reflows on hover. */
+.gop-cat-tab .gop-cat-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px;
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.15s ease;
+}
+.gop-cat-tab:hover .gop-cat-meta,
+.gop-cat-tab:focus-visible .gop-cat-meta,
+.gop-cat-tab.active .gop-cat-meta {
+  opacity: 1; visibility: visible;
+}
 .gop-cat-tab .gop-nm { font-weight: 750; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gop-cat-tab .gop-cat-wt { font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 700; white-space: nowrap; }
 
@@ -612,8 +623,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* pinned any-temperature rows get a neutral purple wash */
 .gop-root tr.gop-tg-any-row td { background: rgba(167,139,250,0.05); }
 .gop-root tr.gop-tg-any-row:hover td { background: rgba(167,139,250,0.10); }
-.gop-cell-combo { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 2px 4px; min-width: 0; white-space: nowrap; }
-.gop-cell-combo--act { min-width: 92px; }
+/* Every combo cell (temp state/label + activity badge) shares one fixed
+   width so the two leading columns read as equal boxes (user: "all the
+   gop-cell-combo cells in the table got the same width"). box-sizing is
+   border-box under .gop-root, so 92px includes the 2px/4px padding and
+   matches the activity badge's 84px + padding. */
+.gop-cell-combo { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 2px 4px; width: 92px; min-width: 92px; box-sizing: border-box; white-space: nowrap; overflow: hidden; }
+.gop-cell-combo--act { min-width: 92px; width: 92px; }
 /* Leading meta columns (Temperature + Activity) share one width so the
    matrix reads as aligned columns — the row-meta cell must match the
    activity cell's 92px minimum (user: "all those columns should have
