@@ -10197,6 +10197,57 @@ async function runTests() {
         'filtered badge state differs from the raw closet total');
     }
 
+    // 2c. Mode-aware rail badge: the counter + weight follow the
+    //     optimization mode's filter set — "everything on the table" under
+    //     the current mode (closet picks AND purple NOT-IN-CLOSET
+    //     suggestion chips), not the raw filtered closet. Bands are
+    //     unioned (no sim-band / activity-chip narrowing). Manual stays
+    //     closet-only; Recommended/Ultralight widen with suggestions.
+    {
+      const clothCntWt = (mode) => {
+        const win = loadPanel('GearOptimizerPanel.mjs', base({
+          localStorage: ls({ 'td_gop_mode': mode }),
+        }));
+        const slot = mount(win);
+        const rail = slot.querySelector('#gop-cat-rail');
+        const tab = rail && rail.querySelector('[data-gop-cat="Clothing"]');
+        const c = tab && tab.querySelector('.gop-cnt');
+        const w = tab && tab.querySelector('.gop-cat-wt');
+        return {
+          cnt: c ? parseInt((c.textContent || '').trim(), 10) : -1,
+          wt: w ? (w.textContent || '').trim() : '',
+        };
+      };
+      const manual = clothCntWt('manual');
+      const recommended = clothCntWt('recommended');
+      const ultralight = clothCntWt('ultralight');
+      t.assert(manual.cnt === 7 && manual.wt === '250 g',
+        'manual rail stays closet-only: 7 items / 250 g (got ' + manual.cnt + ', ' + manual.wt + ')');
+      t.assert(recommended.cnt === 32 && recommended.wt === '5.84 kg',
+        'recommended rail = every closet pick + suggestion chip on the table across all bands: 32 / 5.84 kg (got ' + recommended.cnt + ', ' + recommended.wt + ')');
+      t.assert(ultralight.cnt === 18 && ultralight.wt === '3.78 kg',
+        'ultralight rail = one lightest pick per layer per cell (unioned) + suggestions: 18 / 3.78 kg (got ' + ultralight.cnt + ', ' + ultralight.wt + ')');
+      // A live mode switch rebuilds the rail through _softRefreshAll.
+      {
+        const win = loadPanel('GearOptimizerPanel.mjs', base());
+        const slot = mount(win);
+        const cntOf = () => {
+          const rail = slot.querySelector('#gop-cat-rail');
+          const tab = rail && rail.querySelector('[data-gop-cat="Clothing"]');
+          const c = tab && tab.querySelector('.gop-cnt');
+          return c ? parseInt((c.textContent || '').trim(), 10) : -1;
+        };
+        const beforeMode = cntOf();
+        t.assert(beforeMode === 7, 'default (manual) mount counts 7 (got ' + beforeMode + ')');
+        setMode(slot, 'recommended');
+        t.assert(cntOf() === 32,
+          'switching to Recommended updates the rail badge in place (7 → ' + cntOf() + ', expected 32)');
+        setMode(slot, 'ultralight');
+        t.assert(cntOf() === 18,
+          'switching to Ultralight updates the rail badge in place (→ ' + cntOf() + ', expected 18)');
+      }
+    }
+
     // 3. Pack Summary follows the LIVE sim temp, not the anatomy band: at
     //    25°C only >18°C + any-temp items are listed (4 rows); the 0–2°C
     //    Puffy Jacket, Down Vest and Quilt stay out.

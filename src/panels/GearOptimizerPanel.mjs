@@ -422,11 +422,14 @@
 
   // The activity columns: the canonical set (Hiking / Walk / Running /
   // Cycling) plus any custom activity configured and any activity tokens
-  // actually present on the user's items — nothing silently drops.
-  function _activityAxis() {
+  // actually present on the user's items — nothing silently drops. `catKey`
+  // defaults to the mounted category; the category rail asks per tab (it
+  // counts every category, not just the active one).
+  function _activityAxis(catKey) {
     // Plugin disabled OR activity-independent category (Companion / Sleep)
     // → single 'any' pseudo-activity; items match on temp only.
-    if (!_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat)) {
+    var cat = catKey != null ? catKey : _activeCat;
+    if (!_activitiesPluginEnabled() || !_categoryHasActivities(cat)) {
       return [{ key: 'any', label: 'Any Activity', icon: '✨', cls: 'any', color: '#10b981' }];
     }
     var seen = {};
@@ -1261,20 +1264,72 @@
   }
 
   // ═══ Category rail ══════════════════════════════════════════════════════
+  // The rail's counter + weight describe the table's FILTERED view — the
+  // same optimization-mode rules the cells / kit cards use (user: "badge
+  // counter and weight should take into consideration if we are filtering
+  // the tables … using the optimization mode"). One union across every
+  // band × activity the full matrix can render, deduped by name: an item
+  // shown in five cells counts once, and a purple NOT-IN-CLOSET suggestion
+  // chip counts too ("everything on the table", the same rule the Pack
+  // Summary packs). Search + quick filters still gate the closet pool;
+  // suggestions keep their own _searchOk gate inside the shared helpers.
+  // Bands are unioned (the Live Simulator's single-band row filter and the
+  // Activity chip filter are deliberately NOT applied), so the badge
+  // describes the category under the mode, not one pinned row.
+  // `acts` is the activity axis to project over (the rail computes it
+  // once — it is category-independent once a category HAS activities).
+  function _railViewItems(catKey, acts) {
+    var cat = CATS[catKey] || NO_ENTRY;
+    var pool = _searchFiltered(cat.items);
+    var seen = {};
+    var out = [];
+    function add(it) { if (it && !seen[it.name]) { seen[it.name] = true; out.push(it); } }
+    if (_isKit(catKey)) {
+      // Kit checklists have no temperature matrix — mirror _kitHtml's cards.
+      for (var c = 0; c < cat.cols.length; c++) {
+        var p = _kitLayerPicks(catKey, cat.cols[c].key, pool);
+        if (!p) continue;
+        if (p.pick) { add(p.pick); continue; }
+        for (var i = 0; i < p.items.length; i++) add(p.items[i]);
+        for (var s = 0; s < p.suggs.length; s++) add(p.suggs[s]);
+      }
+      return out;
+    }
+    var axis = acts || [{ key: 'any' }];
+    for (var t = 0; t < TEMPS.length; t++) {
+      for (var a = 0; a < axis.length; a++) {
+        // _tablePackItems shares `seen`, so a cell pool already in `out`
+        // dedupes itself — push what it newly returns.
+        var picked = _tablePackItems(catKey, TEMPS[t].key, axis[a].key, seen, pool);
+        for (var k = 0; k < picked.length; k++) out.push(picked[k]);
+      }
+    }
+    return out;
+  }
+
   function _catRailHtml() {
     var html = '';
+    // One full activity axis for the mode projection (computed once; the
+    // axis is category-independent once a category HAS activities —
+    // Companion/Sleep/plugin-off answer the 'any' pseudo-activity).
+    var axisFull = null;
+    function actsFor(key) {
+      if (!_activitiesPluginEnabled() || !_categoryHasActivities(key)) return [{ key: 'any' }];
+      if (!axisFull) axisFull = _activityAxis(key);
+      return axisFull;
+    }
     for (var o = 0; o < TAXONOMY.ORDER.length; o++) {
       var key = TAXONOMY.ORDER[o];
       var cat = CATS[key];
       var filled = _countFilled(key, 'all');
       var total = TEMPS.length * _ACTS.length * cat.cols.length;
       var pct = total ? Math.round((filled / total) * 100) : 0;
-      // Badge counters follow the active search + quick filters so the rail
-      // states what the matrix is actually showing (same _searchFiltered the
-      // views use) — not the raw closet total.
-      var viewItems = _searchFiltered(cat.items);
+      // Badge counters follow the active search + quick filters AND the
+      // optimization mode — the rail states what the matrix is actually
+      // showing (the mode-filtered table view), not the raw closet total.
+      var viewItems = _railViewItems(key, actsFor(key));
       var totalWt = 0;
-      for (var w = 0; w < viewItems.length; w++) totalWt += _wtNum(viewItems[w]);
+      for (var w = 0; w < viewItems.length; w++) totalWt += _wtNum(viewItems[w]) || _wtG(viewItems[w]);
       var wtLabel = totalWt >= 1000 ? (totalWt / 1000).toFixed(2) + ' kg' : Math.round(totalWt) + ' g';
       html += '<button type="button" class="gop-cat-tab' + (key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(key) + '" style="--cat-c:' + cat.color + '">' +
         '<span class="gop-ico">' + cat.icon + '</span>' +
@@ -1424,6 +1479,32 @@
   }
 
   // ═══ Kit checklist view (Shelter / Cook / Essentials / Other) ════════════
+  // Which items does this kit layer's card SHOW? Shared by _kitHtml
+  // (render) and _railViewItems (the rail badge), so the two surfaces can
+  // never disagree about the optimization-mode rules: manual = closet
+  // only; recommended = closet + every search-ok suggestion for the
+  // layer; ultralight = one lightest pick (closet first, suggestion
+  // only when the layer has nothing). Returns null when the card is
+  // skipped (manual with no closet item, or nothing at all to show).
+  function _kitLayerPicks(catKey, layer, pool) {
+    var items = [];
+    for (var i = 0; i < pool.length; i++) if (pool[i].layer === layer) items.push(pool[i]);
+    var suggs = [];
+    var ss = SUGGEST[catKey] || [];
+    for (var s = 0; s < ss.length; s++) if (ss[s].layer === layer && _searchOk(ss[s])) suggs.push(ss[s]);
+    if (!items.length && (_mode === 'manual' || !suggs.length)) return null;
+    if (_mode === 'ultralight') {
+      var best = _lightestOf(items) || _lightestOf(suggs);
+      if (!best) return null;
+      return { items: [], suggs: [], pick: best, pickIsSug: items.indexOf(best) === -1 };
+    }
+    return {
+      items: items,
+      suggs: _mode === 'recommended' ? suggs : [],
+      pick: null, pickIsSug: false
+    };
+  }
+
   function _kitHtml() {
     var cat = CATS[_activeCat];
     var viewItems = _searchFiltered(cat.items);
@@ -1437,21 +1518,16 @@
     html += '<div class="gop-kit-grid">';
     for (var c = 0; c < cat.cols.length; c++) {
       var col = cat.cols[c];
-      var items = [];
-      for (var i2 = 0; i2 < viewItems.length; i2++) if (viewItems[i2].layer === col.key) items.push(viewItems[i2]);
-      var suggs = [];
-      var ss = SUGGEST[_activeCat] || [];
-      for (var s = 0; s < ss.length; s++) if (ss[s].layer === col.key && _searchOk(ss[s])) suggs.push(ss[s]);
-      if (!items.length && (_mode === 'manual' || !suggs.length)) continue;
+      var p = _kitLayerPicks(_activeCat, col.key, viewItems);
+      if (!p) continue;
       html += '<div class="gop-kit-card">' +
         '<div class="gop-kit-label">' + col.ico + ' ' + _esc(col.label) + '</div>' +
         '<div class="gop-kit-items"><div class="gop-cell-chips">';
-      if (_mode === 'ultralight') {
-        var best = _lightestOf(items) || _lightestOf(suggs);
-        if (best) html += _ultraChipHtml(best, cat.icon, items.indexOf(best) === -1, false);
+      if (p.pick) {
+        html += _ultraChipHtml(p.pick, cat.icon, p.pickIsSug, false);
       } else {
-        for (var k = 0; k < items.length; k++) html += _kitChipHtml(items[k], cat.icon);
-        if (_mode === 'recommended') for (var s2 = 0; s2 < suggs.length; s2++) html += _sugChipHtml(suggs[s2], cat.icon);
+        for (var k = 0; k < p.items.length; k++) html += _kitChipHtml(p.items[k], cat.icon);
+        for (var s2 = 0; s2 < p.suggs.length; s2++) html += _sugChipHtml(p.suggs[s2], cat.icon);
       }
       html += '</div></div></div>';
     }
@@ -2352,9 +2428,11 @@
   // "everything on the table will be checked as packed" (user request).
   // Suggestions carry their display weight (wt: '150 g'), which _wtNum
   // can't see (no weightNum) — the summary reads weights via _wtG.
-  function _tablePackItems(catKey, tempKey, actKey, sharedSeen) {
+  // `itemsOpt` injects an already search-filtered pool (the category rail
+  // passes its own; existing callers pass nothing and get cat.items).
+  function _tablePackItems(catKey, tempKey, actKey, sharedSeen, itemsOpt) {
     var cat = CATS[catKey] || NO_ENTRY;
-    var items = cat.items;
+    var items = itemsOpt || cat.items;
     var out = [];
     // `sharedSeen` dedupes ACROSS categories (user request): a Clothing item
     // cross-reused into Sleep must not appear twice or double its weight in
