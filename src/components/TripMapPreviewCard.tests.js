@@ -130,6 +130,7 @@ function buildCardTree() {
   const card = makeEl('#td-canvas-map-card');
   const mapCont = makeEl('.td-insp-map'); // no id — resolved via compound selector
   const host = makeEl('#td-canvas-leaflet-host');
+  const originHost = makeEl('#td-canvas-origin-host');
   const empty = makeEl('#td-canvas-map-empty');
   const details = makeEl('#td-canvas-route-details');
 
@@ -151,6 +152,7 @@ function buildCardTree() {
     '#td-canvas-map-route-start': makeEl('#td-canvas-map-route-start'),
     '#td-canvas-map-route-end': makeEl('#td-canvas-map-route-end'),
     '#td-canvas-leaflet-host': host,
+    '#td-canvas-origin-host': originHost,
     '#td-canvas-map-empty': empty,
     '#td-canvas-route-details': details,
     '#td-route-details-name': makeEl('#td-route-details-name'),
@@ -175,12 +177,13 @@ function buildCardTree() {
       if (sel === '#td-canvas-map-card') return card;
       if (sel === '#td-canvas-map-card .td-insp-map') return mapCont;
       if (sel === '#td-canvas-leaflet-host') return host;
+      if (sel === '#td-canvas-origin-host') return originHost;
       if (sel === '#td-canvas-route-details') return details;
       return null;
     },
   };
 
-  return { canvas, card, bySel, mapCont, host };
+  return { canvas, card, bySel, mapCont, host, originHost };
 }
 
 function runModule(windowOverrides, opts) {
@@ -244,6 +247,8 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
     'empty-state guidance ships hidden (only the state read may reveal it)');
   t.assert(/id="td-canvas-leaflet-host"[\s\S]*?hidden/.test(T),
     'real-map host present, hidden by default');
+  t.assert(/id="td-canvas-origin-host"[\s\S]*?hidden/.test(T),
+    'start-only location host present, hidden by default');
   // …and that host is the CANONICAL preview markup (mapPreviewHtml), not the
   // module's hand-written fallback div. The harness loads the real map module,
   // so this asserts the shipping string; the `mp-cond-map map-readonly` pair is
@@ -428,7 +433,7 @@ tester.group('refresh — route with <2 coordinate waypoints falls back to origi
     'map surface not tappable without a coordinate route');
 });
 
-tester.group('refresh — live origin-preview map stays tappable (no route)', (t) => {
+tester.group('refresh — a placed origin stays tappable (no route)', (t) => {
   const { win } = runModule();
   const { canvas, bySel, mapCont } = buildCardTree();
   // A host (Trip Designer's tdTryInitLeafletMap) rendered a live origin map
@@ -442,11 +447,12 @@ tester.group('refresh — live origin-preview map stays tappable (no route)', (t
     'keyboard affordance present for the tappable origin map');
   t.assert(bySel['#td-canvas-map-route'].hidden === true,
     'SVG layer stays hidden — no route');
-  // No live origin map → surface is inert again.
+  // A coordinate-shaped start is a real map target even before the Leaflet
+  // seam finishes loading; the loader updates the same host in place.
   mapCont._leafletMap = null;
-  win.TripMapPreviewCard.refresh(canvas, { origin: '40.1, -3.1' }, null);
-  t.assert(mapCont.getAttribute('data-tappable') === 'false',
-    'without a live origin map the surface is not tappable');
+  win.TripMapPreviewCard.refresh(canvas, { origin: '40.1, -3.1' }, null, { onExpand: function () {} });
+  t.assert(mapCont.getAttribute('data-tappable') === 'true',
+    'the placed start keeps its drill-in target while tiles load');
 });
 
 tester.group('expand affordance — the visible ⛶ button mirrors the drill-in', (t) => {
@@ -550,16 +556,30 @@ tester.group('refresh — the trip\u2019s own points draw a chain (no saved rout
   t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display === 'none',
     'decorative pin never overlaps the chain');
 
-  // One known point only -> no chain; the origin pin mode is kept.
+  // One known point only -> no chain, but the placed start is a real map and
+  // must open in the full read-only viewer exactly like a route preview.
   const { win: win2 } = runModule({
-    RouteUiHelpers: { orderedTripPoints: () => [{ lat: 40, lon: -3 }], haversineKm: () => 1 },
+    RouteUiHelpers: { orderedTripPoints: () => [{ lat: 40, lon: -3, name: 'Home' }], haversineKm: () => 1 },
   });
-  const { canvas: c2, bySel: b2, mapCont: m2 } = buildCardTree();
-  win2.TripMapPreviewCard.refresh(c2, { origin: 'Home' }, null);
+  const locationCalls = [];
+  win2.mapLeaflet.renderLocationPreview = function (opts) {
+    locationCalls.push(opts);
+    opts.host.hidden = false;
+    opts.host._tdLeafletMap = { remove: function () {} };
+    opts.host._tdLocationMarker = { setLatLng: function () {} };
+    return true;
+  };
+  const { canvas: c2, bySel: b2, mapCont: m2, originHost: o2 } = buildCardTree();
+  win2.TripMapPreviewCard.refresh(c2, { origin: 'Home' }, null, { onExpand: function () {} });
   t.assert(b2['#td-canvas-map-route'].hidden === true,
     'a single known point draws no chain');
-  t.assert(m2.getAttribute('data-tappable') === 'false',
-    'single point -> map surface not tappable');
+  t.assert(locationCalls.length === 1 && locationCalls[0].lat === 40 && locationCalls[0].lon === -3
+    && locationCalls[0].interactive === false,
+    'the start-only map uses the shared private single-location seam');
+  t.assert(o2.hidden === false && m2.getAttribute('data-tappable') === 'true',
+    'single placed point -> live map + drill-in affordance');
+  t.assert(b2['[data-bind="canvas-map-pin"]'].style.display === 'none',
+    'live location marker replaces the decorative fallback pin');
 
   // An applied saved route still wins over the trip's own chain.
   const routeCalls = [];

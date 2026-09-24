@@ -1075,17 +1075,20 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-hud-tag {
   font-size: 10px; font-weight: 800;
 }
-/* Score unit in the Forecast Telemetry head: ring + label as one flex
-   cluster. The ring has no CSS of its own anywhere else, so the svg and
-   its % overlay free-floated and collided with the body meta row. */
+/* Score unit in the Forecast Telemetry head: the readiness percentage is the
+   card's primary numeric readout, so the ring and verdict form one prominent
+   48px treatment while the temperature remains the secondary body value. */
 .sim-hud-score {
-  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 9px; flex-shrink: 0;
+  min-height: 48px; padding: 2px 9px 2px 4px;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
 }
 .metric-gauge {
-  position: relative; width: 28px; height: 28px; flex-shrink: 0; line-height: 0;
+  position: relative; width: 44px; height: 44px; flex-shrink: 0; line-height: 0;
 }
 .metric-gauge svg {
-  width: 28px; height: 28px; display: block;
+  width: 44px; height: 44px; display: block;
   /* dash math starts at 3 o'clock; rotate so 100% is a full ring from top */
   transform: rotate(-90deg);
 }
@@ -1100,7 +1103,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .metric-gauge-text {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: -0.2px;
+  font-size: 11px; font-weight: 850; line-height: 1; letter-spacing: -0.3px;
 }
 .sim-env-body {
   display: flex; align-items: center; justify-content: flex-start; gap: 14px;
@@ -1118,8 +1121,8 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; flex-direction: column; gap: 6px;
 }
 .sim-env-meta-item {
-  display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 750; color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.04); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.04); padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);
 }
 .sim-env-meta-item .sem-ico { font-size: 12px; }
 .sim-pack-body {

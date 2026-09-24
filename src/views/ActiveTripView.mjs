@@ -11514,7 +11514,13 @@ function atRefreshTripMapPreview(canvas) {
     }
     return;
   }
-  var draft = atReadTripDraft() || {};
+  // The map is useful as soon as the trip has a placed origin, even when the
+  // rest of the handoff is not complete yet. The strict atReadTripDraft gate
+  // (origin + activity + startDate) belongs to the mission surfaces; using it
+  // here made a start-only Active Trip silently refresh the card with `{}`
+  // while the same start rendered in the Trip Designer. The map path is
+  // read-only and coordinate-only, so use the lenient raw draft instead.
+  var draft = atReadRawTripDraft() || {};
   // One by-id lookup owner (RouteUiHelpers.findSavedRoute → the panel's live
   // list, else the td_saved_routes key) instead of a fourth local scan.
   var route = null;

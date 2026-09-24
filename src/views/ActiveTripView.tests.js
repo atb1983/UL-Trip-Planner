@@ -11056,17 +11056,37 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
 
   // (c) Draft without routeId → origin-only preview (route null).
   const win3 = makeDefaultSandboxWindow();
+  // Start-only regression: the strict mission-draft reader requires activity
+  // and startDate, but the map must hydrate from a placed origin before the
+  // rest of the handoff is complete.
   win3.__lsStore['td_shell_designer_draft'] = JSON.stringify({
-    origin: 'Barcelona', activity: 'hike', startDate: '2026-08-09',
+    origin: 'Barcelona', originName: 'Barcelona', originLat: 41.3874, originLon: 2.1686,
   });
   const sb3 = runOrchestratorInSandbox(win3);
   let refreshed3 = null;
-  sb3.window.TripMapPreviewCard.refresh = function (root, state, route) { refreshed3 = { state, route }; };
+  sb3.window.TripMapPreviewCard.refresh = function (root, state, route, handlers) { refreshed3 = { state, route, handlers }; };
   const canvas3 = { querySelector: function () { return null; } };
   sb3.atRefreshTripMapPreview(canvas3);  tester.assert(refreshed3 && refreshed3.route === null && refreshed3.state.origin === 'Barcelona',
     'no routeId → origin-only preview (route null)');
-  tester.assert(refreshed3 && refreshed3.state.activity === 'hike',
-    'no routeId → the draft still reaches the card (trip chain source)');
+  tester.assert(refreshed3 && refreshed3.state.originLat === 41.3874
+    && refreshed3.state.originLon === 2.1686,
+    'start-only draft still reaches the card with its placed coordinates');
+  // The shared card renders the placed start through its single-location map;
+  // its one drill-in must open that same point in the full read-only viewer.
+  let startOnlyMount = null;
+  sb3.window.globalRightInspector = {
+    mountPanel: function (name, opts, flags) { startOnlyMount = { name, opts, flags }; },
+  };
+  tester.assert(refreshed3.handlers && typeof refreshed3.handlers.onExpand === 'function'
+    && refreshed3.handlers.onExpand() === undefined,
+    'start-only preview exposes its full-map handler');
+  tester.assert(startOnlyMount && startOnlyMount.name === 'map'
+    && startOnlyMount.opts.readOnly === true
+    && startOnlyMount.opts.waypoints.length === 1
+    && startOnlyMount.opts.waypoints[0].lat === 41.3874
+    && startOnlyMount.opts.waypoints[0].lon === 2.1686
+    && startOnlyMount.flags.fullscreen === true,
+    'start-only drill-in opens the placed point in the full read-only map');
 });
 
 // ─── Active Trip MAP sidebar button → VIEW-ONLY map with the trip route ────

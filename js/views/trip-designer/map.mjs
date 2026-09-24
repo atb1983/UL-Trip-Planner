@@ -1979,6 +1979,21 @@ globalThis.tdTryInitLeafletMap = function tdTryInitLeafletMap(rootEl, state) {
       tdMarkPreviewTappable(mapContainer, lat, lon, _resolveDestCoords(state));
       return;
     }
+    // The shared card now owns the start-only preview too. Yield before the
+    // legacy L.map branch below: its Leaflet loader may be in flight, and a
+    // second L.map() on the same canonical host would double-initialize it.
+    var _sharedOriginHost = mapContainer.querySelector('#td-canvas-origin-host');
+    if (_sharedOriginHost && window.TripMapPreviewCard
+        && typeof window.TripMapPreviewCard.initOriginMap === 'function') {
+      try {
+        window.TripMapPreviewCard.initOriginMap(mapContainer, { lat: lat, lon: lon },
+          state.originName || state.origin || '');
+        mapContainer._leafletMap = _sharedOriginHost._tdLeafletMap || null;
+        mapContainer._leafletMarker = _sharedOriginHost._tdLocationMarker || null;
+        tdMarkPreviewTappable(mapContainer, lat, lon, null);
+      } catch (_) { /* the shared preview keeps its placeholder */ }
+      return;
+    }
     var _routeHost = mapContainer.querySelector('#td-canvas-leaflet-host');
     if (_routeHost && _routeHost._tdLeafletMap) {
       try { _routeHost._tdLeafletMap.remove(); } catch (_) {}

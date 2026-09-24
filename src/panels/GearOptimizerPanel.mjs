@@ -2131,7 +2131,7 @@
             // Score is ONE unit in the head: ring + label side-by-side, so
             // the gauge can never collide with a body meta row.
             '<div class="sim-hud-score">' +
-              '<div class="metric-gauge" style="width:28px; height:28px;">' +
+              '<div class="metric-gauge">' +
                 '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg-circle" cx="18" cy="18" r="15"/><circle class="val-circle" id="radial-gauge-circle" cx="18" cy="18" r="15" style="stroke:' + scoreColor + '; stroke-dashoffset:' + strokeDashoffset + ';"/></svg>' +
                 '<span class="metric-gauge-text" id="radial-gauge-val" style="color:' + scoreColor + ';">' + scoreVal + '%</span>' +
               '</div>' +

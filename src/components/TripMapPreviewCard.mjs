@@ -325,6 +325,18 @@
         hidden: true
       })
     : '<div class="td-canvas-leaflet-host" id="td-canvas-leaflet-host" hidden></div>';
+  // A start-only trip has no polyline, but its placed point is still a real
+  // map. Keep that private preview on its own host so the card's pin,
+  // guidance and overlay remain independent DOM layers.
+  var ORIGIN_PREVIEW_HOST_HTML = (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.mapPreviewHtml === 'function')
+    ? window.mapLeaflet.mapPreviewHtml({
+        id: 'td-canvas-origin-host',
+        extraClass: 'td-canvas-origin-host',
+        ariaLabel: PREVIEW_HOST_ARIA,
+        hidden: true
+      })
+    : '<div class="td-canvas-origin-host" id="td-canvas-origin-host" hidden></div>';
 
   // ─── Card template — exact ids shared with the Trip Designer ─────────────
   var TEMPLATE = `
@@ -349,6 +361,7 @@
          this card owns a PRIVATE Leaflet instance, so the page must not
          grow a second #map-inline-container for the shared singleton modal
          to mount into. -->
+    ${ORIGIN_PREVIEW_HOST_HTML}
     ${PREVIEW_HOST_HTML}
     <div class="map-pin" data-bind="canvas-map-pin" style="display: none;">📍</div>
     <!-- Loaded-route layer: a normalized SVG polyline + start/end dots
@@ -490,6 +503,7 @@
     // track; `route` stays null so every route-only branch below still knows
     // no saved route was applied.
     var chainFromTrip = false;
+    var singlePoint = null;
     if (routePts.length < 2) {
       var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
       var statePts = [];
@@ -500,6 +514,7 @@
         return p && typeof p.lat === 'number' && typeof p.lon === 'number';
       });
       if (statePts.length >= 2) { routePts = statePts; chainFromTrip = true; }
+      else if (statePts.length === 1) singlePoint = statePts[0];
     }
     // What initRouteMap draws from: the applied route, else the trip's own
     // chain (a straight line between the picked points, which is all the
@@ -520,7 +535,9 @@
     // at the preview coordinates (user request). initRouteMap nulls
     // _leafletMap when a route replaces the origin map, so the flag can
     // never stay stale behind a real route.
-    var tappable = routePts.length >= 2 || !!(mapArea && mapArea._leafletMap);
+    var expandReady = typeof (mapCard._tdActions || {}).onExpand === 'function';
+    var tappable = routePts.length >= 2 || (!!singlePoint && expandReady)
+      || !!(mapArea && mapArea._leafletMap);
     var expandLabel = resolveText('designer.canvas.map.expand', 'Open map fullscreen');
     if (mapArea) {
       mapArea.setAttribute('data-tappable', tappable ? 'true' : 'false');
@@ -542,7 +559,6 @@
     // may already have run for this node.
     var expandBtn = mapCard.querySelector('[data-bind="canvas-map-expand"]');
     if (expandBtn) {
-      var expandReady = typeof (mapCard._tdActions || {}).onExpand === 'function';
       expandBtn.hidden = !(tappable && expandReady);
       if (expandReady) {
         expandBtn.setAttribute('aria-label', expandLabel);
@@ -554,6 +570,13 @@
     // no-tiles / no-coords fallback. Teardown for the no-route case happens
     // inside the same helper (route null → host hidden, map removed).
     var liveMap = initRouteMap(rootEl, chainRoute);
+    var originMap = false;
+    if (!liveMap && routePts.length < 2) {
+      originMap = initOriginMap(rootEl, singlePoint, originName(state));
+    } else {
+      initOriginMap(rootEl, null);
+    }
+    if (originMap && pin) pin.style.display = 'none';
     if (routePts.length >= 2) {
       if (liveMap) {
         // Real map showing — hide the SVG fallback layer (the map's own
@@ -600,7 +623,7 @@
     } else {
       if (routeSvg) routeSvg.hidden = true;
       if (state.origin) {
-        if (pin) pin.style.display = 'flex';
+        if (pin) pin.style.display = originMap ? 'none' : 'flex';
         // TWO lines, one fact each (user report: "instead of showing 'my
         // location' or location name and then the coordinates, we show the
         // coordinates twice"): the hint names the PLACE, the right-hand span
@@ -971,6 +994,39 @@
     set(details, '[data-bind="rd-descent"]', descentTxt);
   }
 
+  /**
+   * Draw ONE placed trip point through the shared private location-preview
+   * seam. A null point tears the instance down, so switching a start-only
+   * draft to a two-point route cannot leave the old map underneath the route.
+   */
+  function initOriginMap(rootEl, point, label) {
+    if (!rootEl) return false;
+    var host = rootEl.querySelector('#td-canvas-origin-host');
+    if (!host) return false;
+    var ml = (typeof window !== 'undefined') && window.mapLeaflet;
+    if (!point || typeof point.lat !== 'number' || typeof point.lon !== 'number'
+        || !ml || typeof ml.renderLocationPreview !== 'function') {
+      if (typeof ml !== 'undefined' && ml && typeof ml.destroyLocationPreview === 'function') {
+        try { ml.destroyLocationPreview(host); } catch (_) { /* best-effort */ }
+      } else {
+        host.hidden = true;
+      }
+      return false;
+    }
+    try {
+      return !!ml.renderLocationPreview({
+        host: host,
+        lat: point.lat,
+        lon: point.lon,
+        label: label || point.name || originName({ origin: label || '' }),
+        zoom: 13,
+        interactive: false
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
   /** Best-effort Leaflet host init/teardown for the loaded-route polyline. */
   function initRouteMap(rootEl, route) {
     if (!rootEl || typeof window === 'undefined') return false;
@@ -1056,6 +1112,7 @@
     refresh: refresh,
     refreshRouteDetails: refreshRouteDetails,
     initRouteMap: initRouteMap,
+    initOriginMap: initOriginMap,
     calculateRoute: calculateRoute,
     // The shared decision behind both surfaces' Calculate/Save buttons.
     actionState: actionState
