@@ -9041,6 +9041,42 @@ async function runTests() {
       'non-backpack items stay out of the Backpack matrix');
   });
 
+  await tester.group('GearOptimizerPanel: lighter reuse suppresses any-temperature socks', (t) => {
+    const state = {
+      'td_gop_cat': 'Clothing',
+      'td_gop_view': 'table',
+      'td_gop_mode': 'recommended',
+      'td_gop_sim': '1',
+      'td_gop_temp': '25',
+      'td_gop_act': 'cycling',
+    };
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: {
+        getItem: (key) => (key in state ? state[key] : null),
+        setItem() {}, removeItem() {},
+      },
+      cachedGearItems: [
+        { id: '16', name: 'Cycling Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'any', bestForActivity: 'any', weight: 40 },
+        { id: '15', name: 'Ankle Liner Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range_gt18', bestForActivity: 'walk;hiking;running', weight: 30 },
+      ],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const html = slot.innerHTML;
+    const matrixStart = html.indexOf('<div class="gop-matrix-wrap"');
+    const matrixEnd = html.indexOf('</table>', matrixStart);
+    const matrix = html.slice(matrixStart, matrixEnd);
+    t.assert(matrix.indexOf('Cycling Socks') === -1
+      && matrix.indexOf('Ankle Liner Socks') !== -1
+      && matrix.indexOf('gop-chip-reuse') !== -1,
+      'a lighter same-band reuse suppresses the wildcard socks chip');
+    const socksHeader = matrix.match(/<th[^>]*>.*?Socks.*?<span class="gop-col-count">(\d+)<\/span><\/th>/);
+    t.assert(!!socksHeader && socksHeader[1] === '1',
+      'the Socks column count includes the visible reuse chip, not the hidden wildcard');
+  });
+
   await tester.group('GearOptimizerPanel: shelter kit recommends one condition-appropriate system', (t) => {
     const shelterHtml = (temp, cachedGearItems = []) => {
       const state = {
