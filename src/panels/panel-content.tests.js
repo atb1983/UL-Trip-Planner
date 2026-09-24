@@ -10550,6 +10550,127 @@ async function runTests() {
     }
   });
 
+  // ── ONE warning banner: search-mode strip × sim band notice ────────────
+  // User request: combine #gop-ctx-search and .gop-sim-filter-notice into
+  // one banner so they never stack (one row of height instead of two). When
+  // the matrix is ON SCREEN (table view, non-kit) and the sim notice
+  // renders, an active search folds its sentence into that row ('·'
+  // separated) and #gop-ctx-search hides; each notice ALONE renders exactly
+  // where it always did; kit/compact views keep the top strip because the
+  // notice lives inside their hidden matrix wrap.
+  await tester.group('GearOptimizerPanel: one warning banner (search strip × sim notice)', async (t) => {
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const ls = (extra) => {
+      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }, extra || {});
+      return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
+    };
+    const BANNER_ITEMS = [
+      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+      { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+    ];
+    const mount = (extra) => {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({
+        localStorage: ls(),
+        cachedGearItems: BANNER_ITEMS,
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      }, extra || {}));
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+    const typeSearch = (slot, q) => {
+      const input = slot.querySelector('#gop-search');
+      input.value = q;
+      input.dispatchEvent(evt('input', { target: input }));
+    };
+    // The mock's textContent only carries DIRECT text nodes — recurse like
+    // the other banner tests' allText helper.
+    const allText = (el) => {
+      if (!el) return '';
+      let s = el.textContent || '';
+      (el.children || []).forEach((c) => { s += allText(c); });
+      return s;
+    };
+    // How many of the TWO warning banners are actually ON SCREEN?
+    const bannerState = (slot) => {
+      const ctx = slot.querySelector('#gop-ctx-search');
+      const notice = slot.querySelector('.gop-sim-filter-notice');
+      const matrixWrap = slot.querySelector('#gop-matrix-view');
+      const ctxVisible = !!ctx && !ctx.hasAttribute('hidden');
+      const noticeVisible = !!notice && !!matrixWrap && !matrixWrap.hasAttribute('hidden');
+      return { ctx, notice, ctxVisible, noticeVisible, visibleCount: (ctxVisible ? 1 : 0) + (noticeVisible ? 1 : 0) };
+    };
+
+    // 1. Sim only: the notice renders above the matrix; the top strip is hidden.
+    {
+      const slot = mount({ localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_sim': '1' }) });
+      const b = bannerState(slot);
+      t.assert(b.noticeVisible && !b.ctxVisible && b.visibleCount === 1,
+        'sim-only: notice visible, ctx-search hidden (one banner, got ' + b.visibleCount + ')');
+      t.assert(allText(b.notice).indexOf('Matrix filtered to') !== -1
+        && allText(b.notice).indexOf('Search mode') === -1,
+        'sim-only: the notice states the band filter, not search copy');
+    }
+
+    // 2. Search only (sim off): the top strip renders; no notice element exists.
+    {
+      const slot = mount();
+      t.assert(bannerState(slot).visibleCount === 0, 'idle: neither banner shows');
+      typeSearch(slot, 'Puffy');
+      const b = bannerState(slot);
+      t.assert(b.ctxVisible && !b.notice && b.visibleCount === 1,
+        'search-only: ctx strip visible, no sim notice (one banner)');
+      t.assert(allText(b.ctx).indexOf('Search mode') !== -1,
+        'search-only: the strip states search mode');
+    }
+
+    // 3. BOTH (table view): the search sentence folds into the sim notice
+    //    row and the top strip hides — one banner, saved height.
+    {
+      const slot = mount({ localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_sim': '1' }) });
+      typeSearch(slot, 'Puffy');
+      const b = bannerState(slot);
+      t.assert(b.visibleCount === 1 && !b.ctxVisible && b.noticeVisible,
+        'both: exactly one banner on screen (got ' + b.visibleCount + ')');
+      const txt = allText(b.notice);
+      t.assert(txt.indexOf('Search mode') !== -1 && txt.indexOf('Matrix filtered to') !== -1,
+        'both: the single row carries BOTH sentences');
+      t.assert(txt.indexOf('🔍 🔍') === -1,
+        'both: the searchMode glyph is not duplicated (dict owns the 🔍)');
+      t.assert(b.notice.querySelector('#btn-gop-show-all-temps') !== null,
+        'both: the Show all bands action survives inside the merged row');
+    }
+
+    // 4. BOTH but the matrix wrap is hidden (compact default): the notice is
+    //    off screen, so the top strip keeps the search copy — folding it into
+    //    a hidden row would delete the message entirely.
+    {
+      const slot = mount({ localStorage: ls({ 'td_gop_view': 'compact', 'td_gop_mode': 'recommended', 'td_gop_sim': '1' }) });
+      typeSearch(slot, 'Puffy');
+      const b = bannerState(slot);
+      t.assert(b.ctxVisible && !b.noticeVisible && b.visibleCount === 1,
+        'compact: the search strip stays on top when the matrix wrap is hidden (got ' + b.visibleCount + ')');
+      t.assert(b.notice && allText(b.notice).indexOf('Search mode') === -1,
+        'compact: the hidden notice does not carry the folded search copy');
+    }
+
+    // 5. Clearing the search restores the notice-only state (no residue).
+    {
+      const slot = mount({ localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_sim': '1' }) });
+      typeSearch(slot, 'Puffy');
+      t.assert(bannerState(slot).visibleCount === 1 && bannerState(slot).noticeVisible,
+        'merged while searching');
+      const clear = slot.querySelector('#gop-search-clear');
+      clear.dispatchEvent(evt('click', { target: clear }));
+      const b = bannerState(slot);
+      t.assert(b.noticeVisible && !b.ctxVisible && b.visibleCount === 1,
+        'clear restores the notice-only row (still one banner)');
+      t.assert(allText(b.notice).indexOf('Search mode') === -1,
+        'clear drops the folded search sentence');
+    }
+  });
+
   await tester.group('GearOptimizerPanel: v3 hero coverage bar, heatstrip & no essential stars', async (t) => {
     const HERO_ITEMS = [
       { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },

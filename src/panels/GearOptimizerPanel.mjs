@@ -2763,8 +2763,40 @@
           '<div class="gop-filter-item' + (_activeFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + (_activeFilters.heavy) + '" tabindex="0"><span>⚖️ ' + _t('panel.gearOptimizer.filterHeavy', 'Heavy (&gt;200g)') + '</span><span class="gop-filter-chk">' + (_activeFilters.heavy ? '☑' : '◻') + '</span></div>' +
         '</div>' +
       '</div>' +
-    '</div>' +
-    '<div class="gop-ctx-search" id="gop-ctx-search"' + (_searchQ ? '' : ' hidden') + '>🔍 ' + _t('panel.gearOptimizer.searchMode', 'Search mode — showing matching items only; coverage summary hidden.') + '</div>';
+    '</div>';
+
+    // ONE warning banner, not two (user request): a search while the Live
+    // Simulator filtered the matrix used to stack the top search-mode strip
+    // (#gop-ctx-search) above this notice — two rows for one "the view is
+    // narrowed" message. When the matrix is on screen (table view, non-kit)
+    // AND this notice renders, the search sentence folds into its row ('·'
+    // separated) and the top strip stays hidden — same copy, one row of
+    // height. Each notice ALONE renders exactly where it always did; kit /
+    // compact views keep the search strip (the notice lives inside the
+    // hidden matrix wrap there, so folding would delete it outright). The
+    // searchMode 🔍 belongs to the dictionary value — the markup must not
+    // repeat it (same rule as the search placeholder: "🔍 🔍 Search gear…").
+    var matrixOnScreen = !kit && _viewMode === 'table';
+    var searchModeTxt = _t('panel.gearOptimizer.searchMode', '🔍 Search mode — showing matching items only; coverage summary hidden.');
+    var simNoticeHtml = '';
+    if (_simEnabled && _mode !== 'manual') {
+      var searchSeg = (_searchQ && matrixOnScreen) ? searchModeTxt + ' · ' : '';
+      var isSimFiltered = !_simShowAllTemps;
+      if (isSimFiltered) {
+        var simBandObj = _tempByKey(_bandForTemp(_simTemp));
+        simNoticeHtml = '<div class="gop-sim-filter-notice">' +
+          '<span>' + searchSeg + '🎯 ' + _t('panel.gearOptimizer.matrixFilteredTo', 'Matrix filtered to') + ' <strong>' + _esc((simBandObj && simBandObj.label) || _simTemp + '°C') + '</strong> ' + _t('panel.gearOptimizer.band', 'band') + ' (' + _simTemp + '°C ' + _t('panel.gearOptimizer.forecast', 'Forecast') + ')</span>' +
+          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-show-all-temps" title="' + _t('panel.gearOptimizer.showAllBandsTitle', 'Click to view all temperature bands in the matrix') + '">' + _t('panel.gearOptimizer.showAllBands', 'Show all bands') + '</button>' +
+        '</div>';
+      } else {
+        simNoticeHtml = '<div class="gop-sim-filter-notice" style="background:rgba(34,211,238,0.06); border-color:rgba(34,211,238,0.25);">' +
+          '<span>' + searchSeg + ((window.UL_ICONS || {}).svgEye || '') + ' ' + _t('panel.gearOptimizer.showingAllBands', 'Showing all 8 temperature bands · Live Forecast:') + ' <strong>' + _simTemp + '°C</strong></span>' +
+          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-filter-sim-temp" style="border-color:#38bdf8; color:#38bdf8;">' + _t('panel.gearOptimizer.filterTo', 'Filter to') + ' ' + _simTemp + '°C</button>' +
+        '</div>';
+      }
+    }
+    var ctxSearchHidden = !_searchQ || (matrixOnScreen && simNoticeHtml !== '');
+    html += '<div class="gop-ctx-search" id="gop-ctx-search"' + (ctxSearchHidden ? ' hidden' : '') + '>' + searchModeTxt + '</div>';
 
     var modeNoteHtml = '';
     if (!_modeNoteDismissed && !_searchQ) {
@@ -2778,23 +2810,6 @@
     }
     html += modeNoteHtml;
     html += '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
-
-    var simNoticeHtml = '';
-    if (_simEnabled && _mode !== 'manual') {
-      var isSimFiltered = !_simShowAllTemps;
-      if (isSimFiltered) {
-        var simBandObj = _tempByKey(_bandForTemp(_simTemp));
-        simNoticeHtml = '<div class="gop-sim-filter-notice">' +
-          '<span>🎯 ' + _t('panel.gearOptimizer.matrixFilteredTo', 'Matrix filtered to') + ' <strong>' + _esc((simBandObj && simBandObj.label) || _simTemp + '°C') + '</strong> ' + _t('panel.gearOptimizer.band', 'band') + ' (' + _simTemp + '°C ' + _t('panel.gearOptimizer.forecast', 'Forecast') + ')</span>' +
-          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-show-all-temps" title="' + _t('panel.gearOptimizer.showAllBandsTitle', 'Click to view all temperature bands in the matrix') + '">' + _t('panel.gearOptimizer.showAllBands', 'Show all bands') + '</button>' +
-        '</div>';
-      } else {
-        simNoticeHtml = '<div class="gop-sim-filter-notice" style="background:rgba(34,211,238,0.06); border-color:rgba(34,211,238,0.25);">' +
-          '<span>' + ((window.UL_ICONS || {}).svgEye || '') + ' ' + _t('panel.gearOptimizer.showingAllBands', 'Showing all 8 temperature bands · Live Forecast:') + ' <strong>' + _simTemp + '°C</strong></span>' +
-          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-filter-sim-temp" style="border-color:#38bdf8; color:#38bdf8;">' + _t('panel.gearOptimizer.filterTo', 'Filter to') + ' ' + _simTemp + '°C</button>' +
-        '</div>';
-      }
-    }
 
     if (kit) {
       html += '<div class="gop-kit-view" id="gop-kit-view">' + _kitHtml() + '</div>' +
