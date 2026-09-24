@@ -2558,9 +2558,11 @@
   // Ultralight-only comparison beside the live simulator matrix notice. It
   // deliberately uses the same selected-temperature/activity projection as
   // the drawer, but makes the strategy override explicit rather than changing
-  // the global mode while rendering.
+  // the global mode while rendering. The comparison remains available when
+  // the simulator drawer is closed; its persisted temperature/activity still
+  // describe the strategy being compared.
   function _ultralightSavingsHtml() {
-    if (!_simEnabled || _mode !== 'ultralight') return '';
+    if (_mode !== 'ultralight') return '';
     var ultra = _simWeightTotals('ultralight');
     var recommended = _simWeightTotals('recommended');
     if (!ultra.knownWeights || !recommended.knownWeights) {
