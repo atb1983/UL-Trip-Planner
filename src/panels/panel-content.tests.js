@@ -10348,6 +10348,15 @@ async function runTests() {
       const anatomyRule = ruleOf('anatomy-modal-body');
       t.assert(/flex:\s*1\s*1\s*auto/.test(anatomyRule) && /min-height:\s*0(?:px)?\s*[;}]/.test(anatomyRule),
         '.anatomy-modal-body is the flex scroll region (flex: 1 1 auto + min-height: 0) — got: ' + anatomyRule);
+      // …and the pack body's SECTION children must not shrink into it: each
+      // `.summary-cat-section` has `overflow: hidden` (rounded-corner clip),
+      // which makes a flex item's automatic minimum size ZERO — they squeezed
+      // to fit (61px box / 228px content) so the body never overflowed and
+      // never scrolled (user: pack-summary-modal "is not scrollable", round 2).
+      const shrinkGuard = css.match(/\.summary-modal-body\s*>\s*\*\s*\{[^}]*\}/);
+      t.assert(!!shrinkGuard && /flex-shrink:\s*0/.test(shrinkGuard[0]),
+        '.summary-modal-body > * pins flex-shrink: 0 so sections overflow the body instead of squeezing — got: '
+        + (shrinkGuard ? shrinkGuard[0] : 'no rule'));
       const shellM = css.match(/\.anatomy-modal\s*,\s*\.pack-summary-modal\s*\{[^}]*\}/);
       const shell = shellM ? shellM[0] : '';
       t.assert(/overflow:\s*hidden/.test(shell) && /max-height:\s*\d+vh/.test(shell),
