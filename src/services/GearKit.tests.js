@@ -239,6 +239,34 @@ function run() {
   assert.deepEqual(fromOptimizer.required.req, fromPack.required.req, 'required spec identical on both sides');
   assert.equal(fromOptimizer.suggestions.length, fromPack.suggestions.length, 'suggestion set identical on both sides');
 
+  // ── strategy selection: one shared per-layer projection ───────────────
+  // Shelter systems are alternatives, not three simultaneous recommendations.
+  // The same pure result is used by the optimizer and the Active Trip list.
+  const shelterCloset = [
+    { name: 'Bivy Sack', category: 'Shelter', subcategory: 'Shelter>Bivy', weight: 250, bestForTemp: 'any', bestForActivity: 'any' },
+    { name: 'Tarp', category: 'Shelter', subcategory: 'Shelter>Tarp', weight: 300, bestForTemp: 'any', bestForActivity: 'any' },
+    { name: 'Tent', category: 'Shelter', subcategory: 'Shelter>Tent', weight: 1000, bestForTemp: 'any', bestForActivity: 'any' },
+    { name: 'Groundsheet', category: 'Shelter', subcategory: 'Shelter>Groundsheet', weight: 120, bestForTemp: 'any', bestForActivity: 'any' },
+    { name: 'Tent Footprint', category: 'Shelter', subcategory: 'Shelter>Footprint', weight: 80, bestForTemp: 'any', bestForActivity: 'any' },
+    { name: 'Titanium Stakes', category: 'Shelter', subcategory: 'Shelter>Stakes', weight: 60, bestForTemp: 'any', bestForActivity: 'any' }
+  ];
+  const warmRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 25, activity: 'hiking', closetItems: shelterCloset });
+  const warmUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 25, activity: 'hiking', closetItems: shelterCloset });
+  const coldRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
+  const coldUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
+  const names = (items) => items.map((item) => item.name).join('|');
+  assert.equal(names(warmRecommended), 'Bivy Sack|Groundsheet|Tent Footprint|Titanium Stakes',
+    '25°C recommended selects Bivy + support accessories only');
+  assert.equal(names(warmUltralight), names(warmRecommended),
+    '25°C ultralight uses the same shelter selection');
+  assert.equal(names(coldRecommended), 'Tent|Groundsheet|Tent Footprint|Titanium Stakes',
+    '5°C recommended selects the tent system + support accessories');
+  assert.equal(names(coldUltralight), names(coldRecommended),
+    '5°C ultralight uses the same shelter selection');
+  assert.equal(k.selectStrategyItems({ mode: 'manual', temperature: 25, closetItems: shelterCloset }).length, 0,
+    'manual mode never auto-selects a recommendation');
+  assert.equal(k.wtNum({ wt: '1.5 kg' }), 1500, 'suggestion weight strings are understood in grams');
+
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);
 }
 

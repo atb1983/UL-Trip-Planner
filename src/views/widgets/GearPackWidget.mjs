@@ -2864,6 +2864,41 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         // every owned pack as a separate recommendation. A checklist row wins
         // when the user has already selected one. Other layers retain their
         // existing list behavior (multiple compatible rows are intentional).
+        var _gkStrategy = _gk();
+        var _sharedBand = _gkStrategy && typeof _gkStrategy.bandForTemp === 'function'
+          ? _gkStrategy.bandForTemp(wxCtx.tempLow != null ? wxCtx.tempLow : wxCtx.tempHigh)
+          : null;
+        var _sharedSelected = null;
+        if (_gkStrategy && typeof _gkStrategy.selectStrategyItems === 'function' && _sharedBand) {
+          var _autoCandidates = [];
+          for (var aci = 0; aci < filtered.length; aci++) {
+            var _autoIt = filtered[aci];
+            if (!_autoIt || _autoIt._badge !== 'auto') continue;
+            // GearKit's shared selector accepts mapped or raw records, but the
+            // pack's canonical layer classifier also understands legacy
+            // subcategory names. Project that layer explicitly so both
+            // surfaces select the same Shelter/Clothing role.
+            _autoCandidates.push({
+              name: _autoIt._name || _autoIt.name || _autoIt.item,
+              category: _catOfItem(_autoIt),
+              layer: _layer(_autoIt).cls,
+              weight: _autoIt.weight,
+              bestForTemp: _autoIt.bestForTemp,
+              bestForActivity: _autoIt.bestForActivity
+            });
+          }
+          _sharedSelected = {};
+          var _sharedPicks = _gkStrategy.selectStrategyItems({
+            mode: currentStrategy,
+            tempKey: _sharedBand,
+            actKey: _tripActivityKey(),
+            closetItems: _autoCandidates
+          });
+          for (var spi = 0; spi < _sharedPicks.length; spi++) {
+            var _sharedName = _sharedPicks[spi] && (_sharedPicks[spi]._name || _sharedPicks[spi].name || _sharedPicks[spi].item);
+            if (_sharedName) _sharedSelected[_sharedName] = true;
+          }
+        }
         var _carryRecommended = false;
         var _presentCarry = false;
         for (var pli = 0; pli < filtered.length; pli++) {
@@ -2879,6 +2914,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           if (!lIt) continue;
           var lName = lIt._name || lIt.name || lIt.item || '';
           var lPresent = _packedKeyHas(_listPresent, lName);
+          if (lIt._badge === 'auto' && _sharedSelected && !_sharedSelected[lName]) continue;
           if (lIt._badge === 'auto' && _layer(lIt).cls === 'carry' && !lPresent) {
             if (_presentCarry || _carryRecommended) continue;
             _carryRecommended = true;

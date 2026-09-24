@@ -278,7 +278,14 @@ function actBadgeLabel(raw) {
 // ═══ Weight formatting — one formatter everywhere ═══════════════════════
 // Raw closet item → grams (0 when absent). Accepts the DTO `weight` field.
 function wtNum(item) {
-  var raw = item && (item.weight != null ? item.weight : item.weightNum);
+  var raw = item && (item.weight != null ? item.weight : (item.weightNum != null ? item.weightNum : item.wt));
+  if (typeof raw === 'string') {
+    var match = raw.match(/^\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(kg|g)?\s*$/i);
+    if (match) {
+      var n = Number(match[1]);
+      return match[2] && match[2].toLowerCase() === 'kg' ? n * 1000 : n;
+    }
+  }
   var n = Number(raw);
   return isNaN(n) ? 0 : n;
 }
@@ -527,6 +534,85 @@ function matchForBandActivity(item, tempKey, actKey) {
   return tOk && aOk;
 }
 
+// ═══ Shared strategy selection ═══════════════════════════════════════════
+// Both the optimizer matrix and the Active Trip checklist consume this pure
+// projection. It deliberately ignores packed/checked state: the caller's
+// presence rules are a list concern, while this function decides only which
+// matching closet candidates represent one layer in an auto strategy.
+function selectStrategyItems(opts) {
+  opts = opts || {};
+  var mode = String(opts.mode || 'recommended').toLowerCase().trim();
+  if (mode !== 'recommended' && mode !== 'ultralight') return [];
+  var tempKey = normTempKey(opts.tempKey || bandForTemp(opts.temperature == null ? 18 : opts.temperature));
+  var actKey = normActivityId(opts.activity || 'any');
+  var list = Array.isArray(opts.closetItems) ? opts.closetItems : [];
+  var groups = {};
+  var order = [];
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i];
+    if (!item || !matchForBandActivity(item, tempKey, actKey)) continue;
+    var catKey = item.category || item.cat || '';
+    var layer = item.layer || layerFor(item, catKey);
+    if (!layer) continue;
+    // A layer is a role within a category, not a global role. This matters
+    // for legacy non-canonical categories: Footwear and Backpack can both
+    // map to a carry-like role but must remain independently selectable.
+    var groupKey = catKey + '::' + layer;
+    if (!groups[groupKey]) {
+      groups[groupKey] = { catKey: catKey, layer: layer, items: [] };
+      order.push(groupKey);
+    }
+    groups[groupKey].items.push(item);
+  }
+
+  function rank(item) {
+    var temps = Array.isArray(item.temp) ? item.temp : splitMulti(item.bestForTemp).map(normTempKey);
+    var acts = Array.isArray(item.act) ? item.act : splitMulti(item.bestForActivity).map(normActivityId);
+    return (temps.indexOf('any') !== -1 ? 2 : 0) + (acts.indexOf('any') !== -1 ? 1 : 0);
+  }
+  function pick(items) {
+    if (!items.length) return null;
+    if (mode === 'ultralight') {
+      return items.reduce(function (best, item) {
+        return !best || wtNum(item) < wtNum(best) ? item : best;
+      }, null);
+    }
+    return items.reduce(function (best, item) {
+      if (!best) return item;
+      var a = rank(item), b = rank(best);
+      return a < b || (a === b && wtNum(item) < wtNum(best)) ? item : best;
+    }, null);
+  }
+
+  var selected = [];
+  var shelter = tempKey === 'gt18' ? 'bivy'
+    : (tempKey === 'range12_15' || tempKey === 'range15_18') ? 'tarp'
+    : 'tent';
+  for (var o = 0; o < order.length; o++) {
+    var group = groups[order[o]];
+    // Shelter systems are an anyOf group: a condition selects one system, not
+    // every compatible system. Accessories (ground/footprint/stakes) remain
+    // independent layers and are selected normally.
+    if (group.catKey === 'Shelter' && (group.layer === 'tent' || group.layer === 'tarp' || group.layer === 'bivy')) {
+      if (group.layer !== shelter) continue;
+    }
+    var chosen;
+    if (mode === 'recommended') {
+      // Recommended is a list, not a pack action: retain compatible owned
+      // alternatives in the same layer, but the Shelter anyOf group above
+      // still contributes only its one condition-appropriate system.
+      chosen = group.items.slice();
+    } else {
+      chosen = pick(group.items);
+    }
+    if (chosen) {
+      if (!Array.isArray(chosen)) chosen = [chosen];
+      for (var c = 0; c < chosen.length; c++) selected.push(chosen[c]);
+    }
+  }
+  return selected;
+}
+
 // ═══ Expert recommendation catalog (gap-fill) ════════════════════════════
 // Layers with no rated closet match fall back to these expert suggestions —
 // same MUST/rec entries in the optimizer's cells and the pack's swap /
@@ -700,6 +786,7 @@ var GearKit = {
   requiredLayers: requiredLayers,
   splitMulti: splitMulti,
   matchForBandActivity: matchForBandActivity,
+  selectStrategyItems: selectStrategyItems,
   SUGGEST: SUGGEST
 };
 
