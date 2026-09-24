@@ -179,9 +179,16 @@ function run() {
   const companion = k.suggestFor('Companion', 'lt0', 'hiking');
   assert.ok(companion.some((s) => s.layer === 'dog'), 'Companion cold suggests dog gear');
   assert.ok(companion.some((s) => s.layer === 'dog-sleep'), 'Companion suggests dog-sleep gear');
-  const shelter = k.suggestFor('Shelter', 'any', 'any');
-  assert.ok(shelter.some((s) => s.layer === 'tent') && shelter.some((s) => s.layer === 'stakes'),
-    'Shelter suggests tent + stakes (kit checklist fills)');
+  const shelterCool = k.suggestFor('Shelter', 'range5_8', 'any');
+  const shelterMidHot = k.suggestFor('Shelter', 'range12_15', 'any');
+  const shelterHot = k.suggestFor('Shelter', 'gt18', 'any');
+  assert.ok(shelterCool.some((s) => s.layer === 'tent') && !shelterCool.some((s) => s.layer === 'tarp' || s.layer === 'bivy'),
+    'cool Shelter suggests a tent, not tarp or bivy');
+  assert.ok(shelterMidHot.some((s) => s.layer === 'tarp') && !shelterMidHot.some((s) => s.layer === 'tent' || s.layer === 'bivy'),
+    'mid-hot Shelter suggests a tarp, not tent or bivy');
+  assert.ok(shelterHot.some((s) => s.layer === 'bivy') && !shelterHot.some((s) => s.layer === 'tent' || s.layer === 'tarp'),
+    'hot Shelter suggests a bivy, not tent or tarp');
+  assert.ok(shelterCool.some((s) => s.layer === 'stakes'), 'Shelter keeps the universal stakes suggestion');
   const cook = k.suggestFor('Cook & Hydration', 'any', 'any');
   assert.ok(cook.some((s) => s.layer === 'stove') && cook.some((s) => s.layer === 'cookware')
     && cook.some((s) => s.layer === 'filter') && cook.some((s) => s.layer === 'bottle')

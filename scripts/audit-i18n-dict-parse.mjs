@@ -79,12 +79,10 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   685_000, // raised 682K → 685K (2026-09, after the polishing merge): the merge
-    // unioned BOTH lines' copy for the same requests — the Pitch Guide's persisted selections plus its
-    // shelter + night rows, and the designer Triggers' offline / shape / step / hazard rows
-    // (designer.triggers.dayTrip, multiDay*, forecast*, map*, hazards, route*) — EN+ES, measured
-    // 684,631 at the raise. Same reasoning as every prior raise: the bound exists to catch a runaway
-    // insertion or an accidental dict reset, not to cap localization.
+      charcountMax:   690_000, // raised 685K → 690K (2026-09, Gear Optimizer score explanation): the
+    // score-details dialog's keyed EN+ES explanation and recovery guidance adds a legitimate catalog
+    // expansion. Same reasoning as every prior raise: the bound exists to catch a runaway insertion or
+    // an accidental dict reset, not to cap localization.
       // raised 678K → 679K (2026-09, twenty-fourth pass): the empty-checklist
     // vocabulary shared by the Gear Pack card's badge/mini label and the Gear Weight card's progress
     // row + confirm CTA (widget.gearpack.badgeEmpty, widget.gearpack.v2.badgeEmpty/itemsEmpty/

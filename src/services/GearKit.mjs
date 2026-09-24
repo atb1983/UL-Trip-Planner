@@ -630,16 +630,16 @@ var SUGGEST = {
     { name: 'Dog Sleeping Pad', icon: '🛌', layer: 'dog-sleep', wt: '180 g', temp: ['any'], act: ['any'] },
     { name: 'Dog Blanket',     icon: '🧣', layer: 'dog-sleep', wt: '160 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'] }
   ],
-  // Shelter / Cook / Essentials / Other are WEATHER-INDEPENDENT kit
-  // categories (no temperature matrix — see LAYER_SETS): every entry is
-  // rated 'any' temp × 'any' activity so the checklist shows the full
-  // recommended kit at every band. `must` marks the one essential pick of
-  // each required group (tent = shelter's anyOf pick, stove + cookware,
-  // nav + first aid) matching the base required layers.
+  // Shelter suggestions are CONDITION-ALTERNATIVE, not cumulative: a trip
+  // uses one primary sleep system. Hot trips use a bivy, mid-hot trips use a
+  // tarp, and cooler trips use the tent. The shared suggestion lookup therefore
+  // returns one shelter layer for the selected temperature band instead of
+  // making the kit checklist recommend all three at once. The remaining
+  // shelter accessories stay available at every band.
   'Shelter': [
-    { name: 'UL Trekking Pole Tent', icon: '⛺', layer: 'tent', wt: '980 g', temp: ['any'], act: ['any'], must: true },
-    { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['any'], act: ['any'] },
-    { name: 'Bivy Sack',        icon: '🛏️', layer: 'bivy', wt: '310 g', temp: ['any'], act: ['any'] },
+    { name: 'UL Trekking Pole Tent', icon: '⛺', layer: 'tent', wt: '980 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['any'], must: true },
+    { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['range12_15', 'range15_18'], act: ['any'] },
+    { name: 'Bivy Sack',        icon: '🛏️', layer: 'bivy', wt: '310 g', temp: ['gt18'], act: ['any'] },
     { name: 'Groundsheet',      icon: '🧶', layer: 'ground', wt: '120 g', temp: ['any'], act: ['any'] },
     { name: 'Tent Footprint',   icon: '🪢', layer: 'foot', wt: '150 g', temp: ['any'], act: ['any'] },
     { name: 'Titanium Stakes',  icon: '📌', layer: 'stakes', wt: '60 g', temp: ['any'], act: ['any'] }
