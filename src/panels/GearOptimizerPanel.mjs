@@ -1346,6 +1346,32 @@
     return html;
   }
 
+  // In a filtered simulator view, a lighter same-layer reuse is the better
+  // pick than a wildcard item pinned to the Any-temperature row. This is
+  // especially important for socks: a 30 g ankle liner can cover the active
+  // hot cycling band, so the 40 g wildcard Cycling Socks must not remain in
+  // the matrix beside it. Keep the rule scoped to an explicitly selected
+  // activity + simulator band; an All-activity matrix still needs each
+  // wildcard item for activities without a compatible reuse.
+  function _preferLighterSocksReuse(items, simBand, actKey) {
+    if (_activeCat !== 'Clothing' || _activeAct === 'all' || _mode !== 'recommended') return items;
+    var out = items.slice();
+    for (var i = out.length - 1; i >= 0; i--) {
+      var anySocks = out[i];
+      if (!anySocks || anySocks.layer !== 'socks' || anySocks.temp.indexOf('any') === -1) continue;
+      var bestReuse = null;
+      for (var j = 0; j < out.length; j++) {
+        var candidate = out[j];
+        if (!candidate || candidate === anySocks || candidate.layer !== 'socks') continue;
+        if (candidate.temp.indexOf('any') !== -1 || candidate.temp.indexOf(simBand) === -1) continue;
+        if (candidate.act.indexOf('any') !== -1 || candidate.act.indexOf(actKey) !== -1) continue;
+        if (!bestReuse || _wtG(candidate) < _wtG(bestReuse)) bestReuse = candidate;
+      }
+      if (bestReuse && _wtG(bestReuse) < _wtG(anySocks)) out.splice(i, 1);
+    }
+    return out;
+  }
+
   // ═══ Matrix view ════════════════════════════════════════════════════════
   function _matrixHtml() {
     var cat = CATS[_activeCat];
@@ -1361,6 +1387,9 @@
     if (isSimFiltered) {
       var curSimBandKey = _bandForTemp(_simTemp);
       temps = temps.filter(function (t) { return t.key === curSimBandKey; });
+      if (_activeCat === 'Clothing' && _activeAct !== 'all') {
+        viewItems = _preferLighterSocksReuse(viewItems, curSimBandKey, _activeAct);
+      }
     }
     if (_sortTempDir === 'desc') temps.reverse();
     var acts = _ACTS;
@@ -1410,7 +1439,14 @@
             if (_activeAct !== 'all' && countAct.key !== _activeAct) continue;
             if (countItem.temp.indexOf('any') !== -1) {
               if (_matches(countItem, 'any', countAct.key)) { visible = true; break; }
-            } else if (_matches(countItem, countTemp.key, countAct.key)) {
+            } else if (_matches(countItem, countTemp.key, countAct.key)
+                || (_mode === 'recommended'
+                  && countItem.temp.indexOf(countTemp.key) !== -1
+                  && countItem.act.indexOf('any') === -1
+                  && countItem.act.indexOf(countAct.key) === -1)) {
+              // A same-band item with a different activity is still a
+              // visible Recommended reuse chip, so it belongs in the column
+              // count even though it is not a direct activity hit.
               visible = true; break;
             }
           }
