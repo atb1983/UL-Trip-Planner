@@ -9238,6 +9238,26 @@ async function runTests() {
       // column's 92px minimum so the two leading columns read aligned.
       t.assert(/gop-matrix thead th:first-child,\s*\.gop-root tr\.gop-rule-row td:first-child,\s*\.gop-root tr\.gop-temp-group td:first-child \{[^}]*min-width:\s*92px/.test(cssSrc),
         'temperature meta column matches the 92px activity column width');
+      // Equal combo cells (user: "all the gop-cell-combo cells in the table
+      // got the same width"): the base combo and the --act modifier both pin
+      // width + min-width to 92px so the two leading columns render equal
+      // boxes, not content-sized ones.
+      t.assert(/gop-cell-combo \{[^}]*width:\s*92px[^}]*min-width:\s*92px/.test(cssSrc)
+        && /gop-cell-combo--act \{[^}]*min-width:\s*92px[^}]*width:\s*92px/.test(cssSrc),
+        'every gop-cell-combo cell pins width + min-width to the same 92px');
+      // Hover-reveal count/weight (user: "hide badge counter/weight unless
+      // hover/click"): the meta row is opacity/visibility-hidden at rest and
+      // reappears on hover, focus-visible and the active tab — opacity keeps
+      // the rail from reflowing on hover (no max-height/layout shift).
+      const metaRest = (cssSrc.match(/\.gop-cat-tab \.gop-cat-meta \{[^}]*\}/) || [''])[0];
+      t.assert(/opacity:\s*0/.test(metaRest) && /visibility:\s*hidden/.test(metaRest)
+        && !/display:\s*none|display:\s*block|max-height/.test(metaRest),
+        'rail count/weight meta is opacity-hidden at rest (no layout shift)');
+      t.assert(/gop-cat-tab:hover \.gop-cat-meta/.test(cssSrc)
+        && /gop-cat-tab:focus-visible \.gop-cat-meta/.test(cssSrc)
+        && /gop-cat-tab\.active \.gop-cat-meta/.test(cssSrc)
+        && /opacity:\s*1/.test(cssSrc),
+        'rail count/weight meta reappears on hover, focus-visible and the active tab');
       // Top-anchored (user: the indicator "is to the bottom"): the cell is
       // position:relative and the indicator is absolutely pinned top-right,
       // so it never sits centered/below the chips.
@@ -10136,6 +10156,38 @@ async function runTests() {
       const badge = slot.querySelector('#gop-filter-badge');
       t.assert(badge !== null && !badge.hasAttribute('hidden') && badge.textContent === '2',
         'filter badge counts the 2 active filters (got ' + (badge && badge.textContent) + ')');
+    }
+
+    // 2b. Category-rail badge counters follow the ACTIVE filters (user:
+    //     "gop-cat-rail badge counters should account for filtering") — the
+    //     Clothing tab's count/weight are the filtered view, not the raw
+    //     closet total. Heavy drops the 250g Trail Shorts (6 → 5 Clothing).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      // Scope to the rail: coverage bars also carry data-gop-cat but have no counter.
+      const clothTab = () => {
+        const rail = slot.querySelector('#gop-cat-rail');
+        return rail && rail.querySelector('[data-gop-cat="Clothing"]');
+      };
+      const cntOf = (tab) => {
+        const c = tab && tab.querySelector('.gop-cnt');
+        return c ? parseInt((c.textContent || '').trim(), 10) : -1;
+      };
+      const wtOf = (tab) => {
+        const w = tab && tab.querySelector('.gop-cat-wt');
+        return w ? (w.textContent || '').trim() : '';
+      };
+      const before = clothTab();
+      t.assert(before !== null, 'Clothing tab exists inside #gop-cat-rail');
+      t.assert(cntOf(before) === 6,
+        'Clothing rail badge shows 6 items with no filters (got ' + cntOf(before) + ')');
+      toggleFilter(slot, evt, 'heavy');
+      const after = clothTab();
+      t.assert(cntOf(after) === 5,
+        'Heavy filter shrinks the Clothing rail badge to 5 (got ' + cntOf(after) + ')');
+      t.assert(wtOf(after) !== wtOf(before) || cntOf(after) !== cntOf(before),
+        'filtered badge state differs from the raw closet total');
     }
 
     // 3. Pack Summary follows the LIVE sim temp, not the anatomy band: at

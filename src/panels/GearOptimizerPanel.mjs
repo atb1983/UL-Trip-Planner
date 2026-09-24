@@ -1269,15 +1269,19 @@
       var filled = _countFilled(key, 'all');
       var total = TEMPS.length * _ACTS.length * cat.cols.length;
       var pct = total ? Math.round((filled / total) * 100) : 0;
+      // Badge counters follow the active search + quick filters so the rail
+      // states what the matrix is actually showing (same _searchFiltered the
+      // views use) — not the raw closet total.
+      var viewItems = _searchFiltered(cat.items);
       var totalWt = 0;
-      for (var w = 0; w < cat.items.length; w++) totalWt += _wtNum(cat.items[w]);
+      for (var w = 0; w < viewItems.length; w++) totalWt += _wtNum(viewItems[w]);
       var wtLabel = totalWt >= 1000 ? (totalWt / 1000).toFixed(2) + ' kg' : Math.round(totalWt) + ' g';
       html += '<button type="button" class="gop-cat-tab' + (key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(key) + '" style="--cat-c:' + cat.color + '">' +
         '<span class="gop-ico">' + cat.icon + '</span>' +
         '<div class="gop-cat-body">' +
             '<span class="gop-nm">' + _esc(key) + '</span>' +
           '<div class="gop-cat-meta">' +
-            '<span class="gop-cnt">' + cat.items.length + ' ' + _t('panel.gearOptimizer.items', 'items') + '</span>' +
+            '<span class="gop-cnt">' + viewItems.length + ' ' + _t('panel.gearOptimizer.items', 'items') + '</span>' +
             '<span class="gop-cat-wt">' + wtLabel + '</span>' +
           '</div>' +
         '</div>' +
