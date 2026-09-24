@@ -717,6 +717,8 @@ async function runTests() {
     t.assert(/&#9728;&#65039;/.test(htmlH) && htmlH.indexOf('>Hot<') !== -1 && htmlH.indexOf('28°C') !== -1
       && htmlH.indexOf('color:#ffffff') !== -1,
       '28°C high triggers the ☀️ Hot pill with WeatherGrades.tempColor (mid-band white)');
+    t.assert(htmlH.indexOf('>Max Temp<') === -1,
+      'hot trip never shows Max Temp beside Hot (same high stated once)');
     t.assert(htmlH.indexOf('>UV<') !== -1,
       'hot trip also triggers the UV pill');
 
@@ -733,7 +735,7 @@ async function runTests() {
     t.assert(stripN.indexOf('Conditions Nominal') !== -1,
       'neutral conditions render the Conditions Nominal pill');
     t.assert(stripN.indexOf('>Max Temp<') !== -1 && stripN.indexOf('>Min Temp<') !== -1,
-      'neutral briefing still shows the trip min/max temps');
+      'neutral (not-hot) trip still states both Min and Max temps');
     // Always-on Max/Min pills are graded through the canonical WeatherGrades
     // palette (15°C → white mid-band, 5°C → cool cyan) — not a private
     // orange/sky pair. Severity trigger colors stay off a neutral trip.
