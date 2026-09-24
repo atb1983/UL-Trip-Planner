@@ -585,6 +585,11 @@ function selectStrategyItems(opts) {
   }
 
   var selected = [];
+  // Some kit roles are one-of-a-kind systems rather than interchangeable
+  // recommendations. A trip can have only one stove even when the closet
+  // contains several compatible stove/fuel combinations. Keep this rule in
+  // the shared projection so the optimizer and Active Trip list agree.
+  var SINGLETON_LAYERS = { 'Cook & Hydration::stove': true };
   // Recommended deliberately stays on the conventional Tent system. Bivy and
   // tarp are condition-specific alternatives reserved for Ultralight mode.
   var shelter = mode === 'recommended' ? 'tent'
@@ -602,9 +607,11 @@ function selectStrategyItems(opts) {
     var chosen;
     if (mode === 'recommended') {
       // Recommended is a list, not a pack action: retain compatible owned
-      // alternatives in the same layer, but the Shelter anyOf group above
-      // still contributes only its one condition-appropriate system.
-      chosen = group.items.slice();
+      // alternatives in the same layer, except for true one-of-a-kind kit
+      // systems such as the stove. The Shelter anyOf group above still
+      // contributes only its one condition-appropriate system.
+      chosen = SINGLETON_LAYERS[group.catKey + '::' + group.layer]
+        ? pick(group.items) : group.items.slice();
     } else {
       chosen = pick(group.items);
     }

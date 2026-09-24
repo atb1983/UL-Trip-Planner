@@ -1688,6 +1688,16 @@
       if (!best) return null;
       return { items: [], suggs: [], pick: best, pickIsSug: items.indexOf(best) === -1 };
     }
+    // A stove is one-of-a-kind kit equipment. When the closet has multiple
+    // compatible stove/fuel rows, use the same shared per-layer projection as
+    // the Active Trip checklist instead of rendering every alternative.
+    if (_mode === 'recommended' && catKey === 'Cook & Hydration' && layer === 'stove'
+        && items.length && GK && typeof GK.selectStrategyItems === 'function') {
+      var stovePicks = GK.selectStrategyItems({
+        mode: 'recommended', tempKey: kitBand || undefined, actKey: kitAct, closetItems: items
+      });
+      if (stovePicks.length) items = [stovePicks[0]];
+    }
     return {
       items: items,
       // Recommendations fill genuine gaps only. Without this gate every

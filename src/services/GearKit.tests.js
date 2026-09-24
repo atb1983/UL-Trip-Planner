@@ -271,6 +271,14 @@ function run() {
     '5°C ultralight uses the same Tent shelter selection');
   assert.equal(k.selectStrategyItems({ mode: 'manual', temperature: 25, closetItems: shelterCloset }).length, 0,
     'manual mode never auto-selects a recommendation');
+  const stoveCloset = [
+    { name: 'Winter Gas Mix', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Stove', weight: 230, bestForTemp: 'any', bestForActivity: 'any' },
+    { name: 'UL Canister Stove', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Stove', weight: 180, bestForTemp: 'any', bestForActivity: 'any' }
+  ];
+  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 18, closetItems: stoveCloset })),
+    'UL Canister Stove', 'recommended selects one stove system, not every compatible stove row');
+  assert.equal(names(k.selectStrategyItems({ mode: 'ultralight', temperature: 18, closetItems: stoveCloset })),
+    'UL Canister Stove', 'ultralight also selects one stove system');
   assert.equal(k.wtNum({ wt: '1.5 kg' }), 1500, 'suggestion weight strings are understood in grams');
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);
