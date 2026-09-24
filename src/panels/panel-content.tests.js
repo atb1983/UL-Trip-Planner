@@ -9602,6 +9602,8 @@ async function runTests() {
       const cellCss = cssSrc.slice(cssSrc.indexOf('.gop-cell {'), cssSrc.indexOf('.gop-cell.gop-cell-empty'));
       t.assert(/position:\s*relative/.test(cellCss),
         '.gop-cell is position:relative (anchors the top-right indicator)');
+      t.assert(/max-width:\s*360px/.test(cellCss),
+        '.gop-cell caps matrix columns at 360px so wide screens do not stretch them indefinitely');
       const missing = slot.querySelector('.req-missing');
       t.assert(missing !== null, 'required-but-empty cells ship the req-missing indicator');
       if (missing) {
