@@ -927,6 +927,28 @@
     return best;
   }
 
+  // Recommended mode: pick the best item from a list to avoid multiple
+  // elements for the same subcategory. Ranking: exact temp+activity > exact
+  // temp > exact activity > any/any, lighter weight as tiebreaker.
+  function _bestItem(list) {
+    if (!list || !list.length) return null;
+    var best = list[0];
+    for (var i = 1; i < list.length; i++) {
+      var cand = list[i];
+      var bestScore = _rankScore(best);
+      var candScore = _rankScore(cand);
+      if (candScore < bestScore) { best = cand; continue; }
+      if (candScore === bestScore && _wtG(cand) < _wtG(best)) best = cand;
+    }
+    return best;
+  }
+
+  function _rankScore(item) {
+    var tempAny = item.temp.indexOf('any') !== -1 ? 1 : 0;
+    var actAny = item.act.indexOf('any') !== -1 ? 1 : 0;
+    return tempAny * 2 + actAny;
+  }
+
   // Which axis is the wildcard? "any temp" vs "any act" have very different
   // coverage implications, so the pill names the axis instead of a bare "any".
   function _anyLabel(item) {
@@ -1116,18 +1138,21 @@
       if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
       if (anyOnly ? sugs[s].temp.indexOf('any') !== -1 : _matchesSug(sugs[s], tempKey, actKey)) sugArr.push(sugs[s]);
     }
-    // Reuse candidates (recommended mode): temperature-compatible closet items
-    // whose activity doesn't cover this cell — e.g. a Walk-rated tee works for
-    // Cycling too. They suppress purchase suggestions for the layer.
-    var reuse = [];
-    if (_mode === 'recommended') {
-      for (var r = 0; r < items.length; r++) {
-        var ri = items[r];
-        if (ri.layer !== layer) continue;
-        var tCompatible = anyOnly ? ri.temp.indexOf('any') !== -1 : (ri.temp.indexOf('any') !== -1 || ri.temp.indexOf(tempKey) !== -1);
-        if (tCompatible && ri.act.indexOf('any') === -1 && ri.act.indexOf(actKey) === -1) reuse.push(ri);
+      // Reuse candidates (recommended mode): temperature-compatible closet items
+      // whose activity doesn't cover this cell — e.g. a Walk-rated tee works for
+      // Cycling too. They suppress purchase suggestions for the layer.
+      var reuse = [];
+      if (_mode === 'recommended') {
+        for (var r = 0; r < items.length; r++) {
+          var ri = items[r];
+          if (ri.layer !== layer) continue;
+          var tCompatible = anyOnly ? ri.temp.indexOf('any') !== -1 : (ri.temp.indexOf('any') !== -1 || ri.temp.indexOf(tempKey) !== -1);
+          if (tCompatible && ri.act.indexOf('any') === -1 && ri.act.indexOf(actKey) === -1) reuse.push(ri);
+        }
+        // One best reuse chip too — same subcategory, don't stack two Walk tees.
+        var bestReuse = _bestItem(reuse);
+        reuse = bestReuse ? [bestReuse] : [];
       }
-    }
     // Cross-category reuse (user request): a Sleep layer with no direct item
     // in the CATEGORY (any temperature) is filled by matching Clothing
     // body-wear — you sleep in your hiking clothes. Gap-only at the LAYER
@@ -1145,6 +1170,13 @@
       if (!sleepHasLayer) {
         xReuse = _sleepReuseCandidates(catKey, layer, anyOnly ? 'any' : tempKey,
           _searchFiltered(CATS['Clothing'] ? CATS['Clothing'].items : []));
+        // One best sleep-reuse chip too — otherwise two Active-layer shirts
+        // both qualify as "the hiking clothes you sleep in" and the cell
+        // stacks them (same _bestItem rule as hits/reuse).
+        if (_mode === 'recommended') {
+          var bestX = _bestItem(xReuse);
+          xReuse = bestX ? [bestX] : [];
+        }
       }
     }
 
@@ -1175,6 +1207,14 @@
         reqBadgeUl + _ultraChipHtml(best, cat.icon, isSug, risk, xPick) + '</div></div>';
     }
 
+    // Recommended mode: one best closet item per subcategory. Suggestions
+    // and reuse are already limited by the catalog/layer, so only dedupe
+    // closet hits.
+    if (_mode === 'recommended') {
+      var bestHit = _bestItem(hits);
+      hits = bestHit ? [bestHit] : [];
+    }
+
     if (!hits.length && !reuse.length && !xReuse.length && (_mode !== 'recommended' || !sugArr.length)) return empty();
     var totalChips = hits.length + reuse.length + xReuse.length + (_mode === 'recommended' && !hits.length && !reuse.length && !xReuse.length ? sugArr.length : 0);
     // Cap at 3 chips + a "+N more" pill (expand on click) instead of scrolling
@@ -1182,7 +1222,8 @@
     var moreKey = layer + '|' + (anyOnly ? 'any' : tempKey) + '|' + actKey;
     var expanded = !!_expandedCells[moreKey];
     var cap = expanded ? totalChips : Math.min(totalChips, 3);
-    var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;      var reqBadgeNorm = (_showGaps && isReq && !anyOnly)
+    var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;
+    var reqBadgeNorm = (_showGaps && isReq && !anyOnly)
         ? '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>'
         : '';
     var html = '<div class="gop-cell" data-heat="' + heat + '"><div class="gop-cell-chips">' + reqBadgeNorm;
@@ -1216,7 +1257,8 @@
       var wtLabel = totalWt >= 1000 ? (totalWt / 1000).toFixed(2) + ' kg' : Math.round(totalWt) + ' g';
       html += '<button type="button" class="gop-cat-tab' + (key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(key) + '" style="--cat-c:' + cat.color + '">' +
         '<span class="gop-ico">' + cat.icon + '</span>' +
-        '<div class="gop-cat-body">' +            '<span class="gop-nm">' + _esc(key) + '</span>' +
+        '<div class="gop-cat-body">' +
+            '<span class="gop-nm">' + _esc(key) + '</span>' +
           '<div class="gop-cat-meta">' +
             '<span class="gop-cnt">' + cat.items.length + ' ' + _t('panel.gearOptimizer.items', 'items') + '</span>' +
             '<span class="gop-cat-wt">' + wtLabel + '</span>' +
@@ -1417,7 +1459,8 @@
       } else {
         spanLabel = '<span class="span-none">' + _t('panel.gearOptimizer.noCoverage', 'no coverage') + '</span>';
       }
-      html += '<div class="gop-compact-card">' +          '<div class="gop-compact-head">' +
+      html += '<div class="gop-compact-card">' +
+        '<div class="gop-compact-head">' +
           '<div class="gop-compact-act-id">' +
             '<span class="gop-act-badge gop-ab-lg gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + ' ' + _t('panel.gearOptimizer.system', 'System') + '</span>' +
             '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + simBand + '" data-open-anatomy-act="' + ar.key + '" title="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(ar.label) + '" aria-label="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(ar.label) + '"><span aria-hidden="true">🥼</span></button>' +
@@ -1438,6 +1481,9 @@
             var ri = viewItems[r];
             if (ri.layer === col.key && ri.act.indexOf('any') === -1 && ri.act.indexOf(ar.key) === -1) reuse.push(ri);
           }
+          // One best reuse chip (same _bestItem rule as the matrix cells).
+          var bestReuseC2 = _bestItem(reuse);
+          reuse = bestReuseC2 ? [bestReuseC2] : [];
         }
         // Cross-category reuse (user request): same contract as the matrix —
         // a Sleep layer with no direct item is filled by matching Clothing
@@ -1471,12 +1517,29 @@
             chipsHtml = _ultraChipHtml(best, cat.icon, isSugUl, rowRisk, xReuse.indexOf(best) !== -1);
           }
         } else {
-          for (var k = 0; k < items.length; k++) chipsHtml += _compactChipHtml(items[k], cat.icon);
+          // Recommended: one best closet hit + one best reuse per layer
+          // (same _bestItem rule as the matrix cells — exact temp+act > any,
+          // lighter tiebreak). Suggestions stay UNFILTERED: the SUGGEST
+          // catalog is already one curated pick per layer.
+          var showItems = items;
+          var showReuse = reuse;
+          var showXReuse = xReuse;
           if (_mode === 'recommended') {
-            for (var r3 = 0; r3 < reuse.length; r3++) chipsHtml += _reuseChipHtml(reuse[r3], cat.icon);
-            for (var x3 = 0; x3 < xReuse.length; x3++) chipsHtml += _reuseChipHtml(xReuse[x3], cat.icon, true, _sleepLayerLabel(col.key));
+            var bestHitC = _bestItem(items);
+            showItems = bestHitC ? [bestHitC] : [];
+            var bestReuseC = _bestItem(reuse);
+            showReuse = bestReuseC ? [bestReuseC] : [];
+            var bestXReuseC = _bestItem(xReuse);
+            showXReuse = bestXReuseC ? [bestXReuseC] : [];
           }
-          if (_mode === 'recommended' && !items.length && !reuse.length && !xReuse.length) for (var s2 = 0; s2 < suggs.length; s2++) chipsHtml += _sugChipHtml(suggs[s2], cat.icon);
+          for (var k = 0; k < showItems.length; k++) chipsHtml += _compactChipHtml(showItems[k], cat.icon);
+          if (_mode === 'recommended') {
+            for (var r3 = 0; r3 < showReuse.length; r3++) chipsHtml += _reuseChipHtml(showReuse[r3], cat.icon);
+            for (var x3 = 0; x3 < showXReuse.length; x3++) chipsHtml += _reuseChipHtml(showXReuse[x3], cat.icon, true, _sleepLayerLabel(col.key));
+          }
+          if (_mode === 'recommended' && !showItems.length && !showReuse.length && !showXReuse.length) {
+            for (var s2 = 0; s2 < suggs.length; s2++) chipsHtml += _sugChipHtml(suggs[s2], cat.icon);
+          }
         }
         // One ctx entry per layer row → the "+" opens the same assign picker
         // (assigning edits the closet item's best-for fields, matrix included).
@@ -1909,10 +1972,6 @@
             '</div>' +
             '<div class="sim-env-meta-grid">' +
               '<div class="sim-env-meta-item">' +
-                '<span class="sem-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span>' +
-                '<span class="sem-val">' + (_simWeather === 'rain' ? _t('panel.gearOptimizer.wetRisk', 'High Wet Risk') : _simWeather === 'snow' ? _t('panel.gearOptimizer.wxSnow', 'Freezing Snow') : _simWeather === 'wind' ? _t('panel.gearOptimizer.windExposure', 'Wind Exposure') : _t('panel.gearOptimizer.clearSkies', 'Clear Skies')) + '</span>' +
-              '</div>' +
-              '<div class="sim-env-meta-item">' +
                 '<span class="sem-ico">🛡️</span>' +
                 '<span class="sem-val" id="metric-score-text" style="color:' + scoreColor + ';">' + scoreText + '</span>' +
               '</div>' +
@@ -2143,6 +2202,13 @@
         if (it.layer !== layer) continue;
         if (it.temp.indexOf('any') !== -1 || _matches(it, tempKey, actKey)) hits.push(it);
       }
+      // Recommended: one best closet item per layer (same _bestItem rule as
+      // the matrix cells / compact rows — pack summary must not double-count
+      // two same-layer shirts the table only shows once).
+      if (_mode === 'recommended') {
+        var bestHitP = _bestItem(hits);
+        hits = bestHitP ? [bestHitP] : [];
+      }
       // Suggestions (canonical GearKit catalog, same as the cells).
       var sugArr = [];
       var sugs = (GK && typeof GK.suggestFor === 'function')
@@ -2161,6 +2227,9 @@
           var tCompatible = ri.temp.indexOf('any') !== -1 || ri.temp.indexOf(tempKey) !== -1;
           if (tCompatible && ri.act.indexOf('any') === -1 && ri.act.indexOf(actKey) === -1) reuse.push(ri);
         }
+        // One best reuse item too (same _bestItem rule as the cells).
+        var bestReuseP = _bestItem(reuse);
+        reuse = bestReuseP ? [bestReuseP] : [];
       }
       // Cross-category reuse (user request): a Sleep layer with no direct
       // item in the CATEGORY is filled by matching Clothing body-wear (sleep
@@ -2175,6 +2244,13 @@
         if (!sleepHasLayer) {
           xReuse = _sleepReuseCandidates(catKey, layer, tempKey,
             CATS['Clothing'] ? CATS['Clothing'].items : []);
+          // One best sleep-reuse pick (same _bestItem rule as hits/reuse) —
+          // two Active-layer shirts must not both land in the pack as
+          // "the clothes you sleep in".
+          if (_mode === 'recommended') {
+            var bestXP = _bestItem(xReuse);
+            xReuse = bestXP ? [bestXP] : [];
+          }
         }
       }
       if (_mode === 'ultralight') {
