@@ -637,9 +637,11 @@
     if (actionsEl) actionsEl.hidden = routePts.length < 2;
     // Action visibility. Calculate: the trip has a drawable chain and no
     // route applied yet (a loaded route needs no calculation). Save: an
-    // inline route is applied that is not yet in the library. Both require
-    // the HOST's handlers (a button that cannot apply anything is worse than
-    // none); download needs only the shared cache seam.
+    // inline route is applied that is not yet in the library AND describes
+    // a path (≥2 located waypoints — a single-start trip's one-point route
+    // is meaningless to save). Both require the HOST's handlers (a button
+    // that cannot apply anything is worse than none); download needs only
+    // the shared cache seam.
     var acts = mapCard._tdActions || {};
     var calcReady = typeof acts.onCalculated === 'function' && typeof acts.getState === 'function';
     // Save needs only the host's write action: the route to save is either the
@@ -804,8 +806,12 @@
   /**
    * The ONE owner of the route-action visibility rule. Calculate needs a
    * drawable chain (two LOCATED points) and no route applied yet — a loaded
-   * route needs no calculation. Save needs an inline route that is not in the
-   * library yet (`!route.id`). Both need a host that can actually act
+   * route needs no calculation. Save needs a route worth saving: inline (not
+   * in the library yet, `!route.id`) AND actually describing a PATH — two
+   * located waypoints. A single-start trip's route is its one start point
+   * alone, and offering to copy that into Routes (or to calculate it) is
+   * meaningless (user request), so a one-point trip sees neither button.
+   * Both actions also need a host that can actually act
    * (`calcReady`/`saveReady`), because a button that cannot do anything is
    * worse than none.
    *
@@ -826,9 +832,21 @@
           && typeof p.lon === 'number' && isFinite(p.lon)) located++;
     }
     var route = o.route || null;
+    // Located waypoints ON the route itself — the chain `points` above can
+    // say something different (the designer passes the raw chain even while
+    // an applied route owns the section), and "worth saving" is a property
+    // of the ROUTE.
+    var routeLocated = 0;
+    if (route && Array.isArray(route.waypoints)) {
+      for (var wi = 0; wi < route.waypoints.length; wi++) {
+        var w = route.waypoints[wi];
+        if (w && typeof w.lat === 'number' && isFinite(w.lat)
+            && typeof w.lon === 'number' && isFinite(w.lon)) routeLocated++;
+      }
+    }
     return {
       canCalculate: !!o.calcReady && located >= 2 && !route,
-      canSave: !!o.saveReady && !!route && !route.id
+      canSave: !!o.saveReady && !!route && !route.id && routeLocated >= 2
     };
   }
 

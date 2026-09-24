@@ -216,9 +216,13 @@ globalThis.WHERE_TEMPLATE = `
              TripMapPreviewCard.actionState() is the single owner and
              tdRefreshRouteActions mirrors it, so the two surfaces can never
              disagree about when an action is available. Note the bar is
-             OUTSIDE #td-route-chain, which is hidden while a library route is
-             applied — safe because an applied route yields neither action
-             (canCalculate needs no route; canSave needs one with no id). -->
+             OUTSIDE #td-route-chain, which is hidden while a route is
+             applied — the row stays reachable regardless: an applied
+             LIBRARY route yields neither action (canCalculate needs no
+             route; canSave needs an id-less one), while a trip's OWN
+             restored record still offers Save when it describes a path
+             (≥2 located waypoints — a single-start trip's one-point route
+             yields nothing, so the empty row hides). -->
         <div class="td-route-actions" id="td-route-actions" hidden>
           <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" hidden>
             <span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span>

@@ -1636,85 +1636,122 @@ async function runTests() {
       'a non-overnight plan sends no shape');
   });
 
-  // User report: a trip created with a route came back with that route already
-  // loaded — drawn on the Trip Map Preview and measured by Offline & freshness
-  // — while the WHERE section showed the manual chain and still offered to load
-  // a route. Reopening the designer must not auto-apply a route: the apply is
-  // the user's explicit act (Choose a saved route / Calculate).
-  await tester.group('edit restore: reopening the designer loads NO route', async (t) => {
+  // Reopening a trip brings its OWN route back LOADED (user request 2026-09:
+  // "trip designer → start point → create trip → go back: we should see the
+  // route loaded in the where section"). The trip's route — its inline record
+  // or its library ASSOCIATION — resolves through the staleness verdicts and
+  // applies through the ONE seam (tdApplyRoute), so every route surface
+  // states the same thing: the applied chip owns the WHERE section, the pills
+  // chain stands down, the map card and the peek read the same handle. (The
+  // report this replaces was the DISAGREEMENT — the map drew a route while
+  // WHERE still showed the manual chain and offered to load one.)
+  await tester.group('edit restore: the trip\'s route comes back loaded in WHERE', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
-    // A deployed draft from a trip whose route the user CALCULATED: inline ORS
-    // geometry + a literal GPX on `route`, plus the library association the
-    // trip may also carry. This is the shape that used to re-publish the route
-    // onto the canvas (the hydrate's inline branch).
+    // A manual trip's record — exactly what CREATE TRIP saves for a chain of
+    // start → destination (the record the save's buildTripRoute wrote).
     const inlineRoute = {
-      id: '', inline: true, name: 'Derived Ridge',
-      waypoints: [{ lat: 37.7456, lon: -119.5337 }, { lat: 37.72, lon: -119.46 }],
-      routeFeature: { geometry: { coordinates: [[-119.5337, 37.7456], [-119.46, 37.72]] } },
-      gpx: '<gpx/>'
+      id: null, inline: true, name: 'Trip route',
+      waypoints: [
+        { lat: 37.7456, lon: -119.5337, name: 'Lone Pine, CA' },
+        { lat: 37.72, lon: -119.46, name: 'Camp' }
+      ],
+      routeFeature: null, gpx: null, distance: null, duration: null,
+      ascent: null, descent: null,
+      activity: 'hike', transportMode: 'walk'
     };
     sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
       origin: 'Lone Pine, CA', originName: 'Lone Pine, CA',
+      originLat: 37.7456, originLon: -119.5337,
       destination: 'Camp', destinationName: 'Camp',
-      destinations: ['Spring'],
-      routeId: 'sr-1789', routeName: 'Ridge Loop',
+      destinationLat: 37.72, destinationLon: -119.46,
+      destinations: [],
+      routeId: '', routeName: '',
       route: inlineRoute,
       activity: 'hike', crew: 'solo', startDate: FUTURE_START, durationDays: 2
     }));
 
-    // A stale handle from an earlier apply in the same canvas must not survive
-    // the restore either — the invariant is "no route is loaded", not "no new
-    // route was loaded".
+    // A stale handle from an earlier trip in the same canvas must be replaced
+    // by THIS trip's route (the mount's fresh-entry reset already cleared it
+    // in production; here the hydrate itself publishes the right one).
     sb.canvas._tdRoute = { id: 'stale', name: 'Stale Route' };
     sb.sandbox.tdHydrateEditDraft(sb.canvas);
 
-    t.assert(sb.canvas._tdRoute === null,
-      'edit restore publishes NO applied-route handle (got '
-        + JSON.stringify(sb.canvas._tdRoute) + ')');
-    // The association + the trip's own route record still ride out on the next
-    // save, so a reopen never LOSES the trip's route — it just doesn't load it.
-    t.assert(st.routeId === 'sr-1789' && st.routeName === 'Ridge Loop',
-      'the saved-route association survives the restore (got ' + st.routeId + '/' + st.routeName + ')');
-    t.assert(st.route && st.route === inlineRoute || (st.route && st.route.name === 'Derived Ridge'),
-      'the trip\'s own route record survives for the next save (got '
-        + JSON.stringify(st.route && st.route.name) + ')');
-    t.assert(st.destination === 'Camp' && (st.destinations || []).indexOf('Spring') !== -1,
+    t.assert(sb.canvas._tdRoute && sb.canvas._tdRoute.name === 'Trip route',
+      'the trip\'s own record is published as the applied handle (got '
+        + JSON.stringify(sb.canvas._tdRoute && sb.canvas._tdRoute.name) + ')');
+    t.assert(st.routeId === '' && st.route === sb.canvas._tdRoute,
+      'the inline record stays INLINE: routeId empty, the state slot IS the applied route ('
+        + st.routeId + ')');
+    t.assert(st.destination === 'Camp' && st.origin === 'Lone Pine, CA',
       'the WHERE chain is still restored (the trip keeps its places)');
+    const applied = sb.canvas.querySelector('#td-route-applied');
+    const chain = sb.canvas.querySelector('#td-route-chain');
+    const trigger = sb.canvas.querySelector('#td-route-open');
+    t.assert(applied && applied.hidden === false && chain && chain.hidden === true
+      && trigger && trigger.hidden === true,
+      'exactly like a loaded route: the applied chip owns WHERE, the chain + load trigger stand down');
 
-    // The section peek answers with the WHERE chain, not the association: the
-    // peek used to announce "🗺️ Ridge Loop" over a designer with no route
-    // loaded, which is the same disagreement the report describes.
+    // The section peek names the loaded route (it reads the handle).
     sb.sandbox.tdRefreshSectionPeeks(sb.canvas, st);
     const peek = sb.canvas.querySelector('[data-peek="where"]');
-    t.assert(peek && peek.textContent.indexOf('Ridge Loop') === -1,
-      'the Where peek does not claim a loaded route (got: ' + (peek && peek.textContent) + ')');
-    t.assert(peek && peek.textContent.indexOf('Lone Pine') !== -1,
-      'the Where peek states the chain instead (got: ' + (peek && peek.textContent) + ')');
+    t.assert(peek && peek.textContent.indexOf('Trip route') !== -1,
+      'the Where peek names the loaded route (got: ' + (peek && peek.textContent) + ')');
 
-    // …and the peek still announces it the moment a route IS loaded: the fix
-    // moves the peek onto the applied handle, it does not delete the behavior.
-    sb.canvas._tdRoute = { id: 'sr-1789', name: 'Ridge Loop', waypoints: inlineRoute.waypoints };
-    sb.sandbox.tdRefreshSectionPeeks(sb.canvas, st);
-    t.assert(peek.textContent.indexOf('Ridge Loop') !== -1,
-      'a loaded route still takes over the peek (got: ' + peek.textContent + ')');
+    // Removing the chip keeps the PLACES for a trip-local record (the chain is
+    // the record's source, not its payload): the pills come back as they were.
+    sb.sandbox.tdClearRoute(sb.canvas);
+    t.assert(sb.canvas._tdRoute === null && st.route === null,
+      'the chip\'s ✕ drops the trip-local route');
+    t.assert(st.origin === 'Lone Pine, CA' && st.destination === 'Camp',
+      'but keeps every place (dropping a derived route must not erase the trip)');
+    t.assert(chain.hidden === false && applied.hidden === true,
+      'and the manual chain returns to the section');
+
+    // A record that NO LONGER describes the chain is refused by the staleness
+    // verdict — never a WRONG route on screen.
+    const drifted = {
+      id: null, inline: true, name: 'Old Ridge',
+      waypoints: [
+        { lat: 37.7456, lon: -119.5337, name: 'Lone Pine, CA' },
+        { lat: 37.9, lon: -119.9, name: 'Old End' }
+      ]
+    };
+    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Lone Pine, CA', originName: 'Lone Pine, CA',
+      originLat: 37.7456, originLon: -119.5337,
+      destination: 'Camp', destinationName: 'Camp',
+      destinationLat: 37.72, destinationLon: -119.46,
+      destinations: [], routeId: '', routeName: '',
+      route: drifted, activity: 'hike', startDate: FUTURE_START, durationDays: 2
+    }));
     sb.canvas._tdRoute = null;
+    sb.sandbox.tdHydrateEditDraft(sb.canvas);
+    t.assert(sb.canvas._tdRoute === null,
+      'a record that drifted from the chain is NOT applied (got '
+        + JSON.stringify(sb.canvas._tdRoute && sb.canvas._tdRoute.name) + ')');
+    t.assert(applied.hidden === true && chain.hidden === false,
+      'the section stays on the manual chain — nothing wrong is published');
+    t.assert(st.route && st.route.name === 'Old Ridge',
+      'the state slot still carries the record (fail-soft, not deleted)');
 
-    // Source pin: the hydrate must not re-publish the handle again (the whole
-    // class of bug — one line putting the route back on every surface). Asserted
-    // against CODE, not prose: the comment above the line quotes the assignment
-    // it replaced, and a naive regex would read that quote as the bug.
+    // Source pins — the publish goes through the ONE seam, and a failed
+    // resolve still clears the handle (the mount reset already did, this is
+    // the belt-and-braces for a direct hydrate call).
     const draftCode = fs.readFileSync(
       path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'draft.mjs'), 'utf8')
       .split('\n').filter((ln) => ln.trim().indexOf('//') !== 0).join('\n');
+    t.assert(/tdApplyRoute\(canvasEl, _tripRoute\)/.test(draftCode),
+      'the hydrate publishes through the shared tdApplyRoute seam');
     t.assert(!/canvasEl\._tdRoute\s*=\s*(st|draft)\./.test(draftCode),
-      'the edit hydrate never publishes a restored route as the applied handle');
+      'the hydrate never hand-publishes a restored route as the applied handle');
     t.assert(/canvasEl\._tdRoute = null;/.test(draftCode),
-      'the edit hydrate explicitly clears the applied handle');
+      'an unresolvable route leaves the handle cleared');
   });
 
   // User report: "I'm still seeing a loaded route in the trip designer when I
@@ -3904,11 +3941,14 @@ async function runTests() {
   });
 
   // Group 23b4b — a LOADED LIBRARY ROUTE survives the deploy → edit round trip
-  // as a saved association only: the trip remembers its routeId/routeName, but
-  // the WHERE section stays manual (the user sees the pills chain and can load
-  // the route explicitly if they want). The draft carries only `routeId` — the
-  // association IS the route, so the save writes no inline record for it.
-  await tester.group('a loaded library route is preserved but not auto-applied on edit', async (t) => {
+  // AND comes back LOADED (user request 2026-09: every trip's route shows in
+  // the where section on return): the trip remembers its routeId/routeName AND
+  // the hydrate re-applies the entry through the ONE seam (tdApplyRoute), so
+  // the reopened designer states the route everywhere a load would — the chip
+  // owns the section, the pills chain stands down. The draft carries only
+  // `routeId` — the association IS the route, so the save writes no inline
+  // record for it.
+  await tester.group('a loaded library route comes back applied on edit (exactly like loading it)', async (t) => {
     const i18n = minimalI18nDict();
     const futureISO = new Date(Date.now() + 5 * 86400000).toISOString();
     const libRoute = {
@@ -3952,28 +3992,30 @@ async function runTests() {
       'edit: middle waypoints return as stops');
     t.assert(st && st['destination-1Lat'] === 40.2 && st['destination-1Lon'] === -3.2,
       'edit: the intermediate stop\'s coordinates come back from the draft (not a stale home location)');
-    t.assert(!sb.canvas._tdRoute,
-      'edit: the canvas does NOT hold the library route (the WHERE section stays manual)');
+    t.assert(sb.canvas._tdRoute && sb.canvas._tdRoute.id === 'sr-lib-1',
+      'edit: the trip\'s library route is applied as the loaded handle (got: ' +
+        JSON.stringify(sb.canvas._tdRoute && sb.canvas._tdRoute.id) + ')');
 
     const applied = sb.canvas.querySelector('#td-route-applied');
     const chain = sb.canvas.querySelector('#td-route-chain');
     const trigger = sb.canvas.querySelector('#td-route-open');
-    t.assert(applied && applied.hidden === true,
-      'edit: the applied-route chip is hidden (the manual chain is shown instead)');
-    t.assert(chain && chain.hidden === false,
-      'edit: the manual pills chain is visible — the trip is presented as a manual route');
-    t.assert(trigger && trigger.hidden === false,
-      'edit: the "Load a route…" trigger is visible so the user can load it explicitly');
+    t.assert(applied && applied.hidden === false,
+      'edit: the applied-route chip owns the section');
+    t.assert(chain && chain.hidden === true,
+      'edit: the pills chain stands down — exactly like loading the route');
+    t.assert(trigger && trigger.hidden === true,
+      'edit: the "Load a route…" trigger stands down — the route IS loaded');
 
-    // The route association is preserved in state, but tdApplyRoute is NOT
-    // called for edit-hydrate — the user must load it explicitly.
-    t.assert(!/globalThis\.tdApplyRoute\(canvasEl, libRoute\)/.test(tdDraftSrc),
-      'edit: the hydrate does NOT auto-apply the library route (tdApplyRoute is not called)');
+    // The association AND the trip's own record slot ride out on the next save,
+    // and the publish goes through the ONE seam (never a private handle write).
+    t.assert(/tdApplyRoute\(canvasEl, _tripRoute\)/.test(tdDraftSrc),
+      'edit: the hydrate applies the trip\'s route through the shared seam');
     t.assert(/st\.routeId = draft\.routeId/.test(tdDraftSrc) && /st\.routeName = draft\.routeName/.test(tdDraftSrc),
       'edit: the routeId/routeName association is preserved in state for later save');
 
     // An id whose library entry is GONE (deleted mid-trip) keeps the manual
-    // chain and preserves the routeId so a later save can handle it.
+    // chain and preserves the routeId so a later save can handle it — nothing
+    // fabricated, nothing published.
     const sbGone = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sbGone);
     loadModuleIntoWindow('js/route-ui-helpers.mjs', sbGone.sandbox.window);
@@ -3985,6 +4027,10 @@ async function runTests() {
     const stGone = sbGone.win.__tripDesignerState;
     t.assert(stGone && stGone.routeId === 'sr-lib-1' && !sbGone.canvas._tdRoute,
       'a deleted library route leaves the trip on its manual chain (routeId preserved, nothing fabricated)');
+    const appliedGone = sbGone.canvas.querySelector('#td-route-applied');
+    const chainGone = sbGone.canvas.querySelector('#td-route-chain');
+    t.assert(appliedGone && appliedGone.hidden === true && chainGone && chainGone.hidden === false,
+      '…and WHERE stays on the manual chain (no chip for a route that is not there)');
   });
 
   // Group 23b5 — Saved Routes → "Plan Trip" route handoff (user report:
@@ -15168,8 +15214,10 @@ async function runTests() {
     // are the bar's second half now, so the section reads as ONE row of route
     // controls below the chain instead of two rows with the pills form between
     // them. Living OUTSIDE the chain is safe for a loaded route: the chain is
-    // hidden then, and an applied route yields neither action (canCalculate
-    // needs no route, canSave needs one with no id).
+    // hidden then, and a LIBRARY route yields neither action (canCalculate
+    // needs no route; canSave needs an id-less route with ≥2 located
+    // waypoints — so a single-start trip's one-point route is offered
+    // nothing and the empty row hides).
     t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?td-route-lbl--quiet[\s\S]*?id="td-route-actions"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-save"[\s\S]*?id="td-route-applied"/.test(mjsSrc),
       'the route-action strip sits INSIDE the route bar, immediately right of the quiet "Load a saved route instead" link (before the applied chip), with Calculate then Save');
     t.assert(/id="td-route-chain"[\s\S]*?id="td-route-actions"/.test(mjsSrc),
@@ -15347,8 +15395,9 @@ async function runTests() {
       && api.actionState({ calcReady: true, points: [{ lat: 1, lon: 2 }] }).canCalculate === false
       && api.actionState({ calcReady: true, points: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] }).canCalculate === true
       && api.actionState({ saveReady: true, points: [], route: { id: 'sr-1' } }).canSave === false
-      && api.actionState({ saveReady: true, points: [], route: { id: '' } }).canSave === true,
-      'actionState is the single owner of the rule (two located points to calculate, an unsaved route to save)');
+      && api.actionState({ saveReady: true, points: [], route: { id: '', waypoints: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] } }).canSave === true
+      && api.actionState({ saveReady: true, points: [], route: { id: '', waypoints: [{ lat: 1, lon: 2 }] } }).canSave === false,
+      'actionState is the single owner of the rule (two located points to calculate; an id-less PATH to save — a single-start trip\'s one-point route is never offered)');
     t.assert(api.actionState({ calcReady: true, points: [{ lat: 1, lon: 2 }, { name: 'unlocated stop' }] }).canCalculate === false,
       'an unlocated stop does not count as a drawable point');
 

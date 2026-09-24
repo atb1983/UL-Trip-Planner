@@ -971,22 +971,36 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
   var wps = route.waypoints || [];
   if (wps.length === 0) return;
   var state = tdGetState();
-  canvasEl._tdRoute = route;
+  // A TRIP-LOCAL record (no library id — the save's buildTripRoute output, or
+  // a calculation) is DERIVED from this very chain, so applying one publishes
+  // it as the loaded route WITHOUT the library takeover: it never rewrites the
+  // trip's fields, and its handle publishes only AFTER the chain fill below —
+  // every tdSetField there runs tdInvalidateInlineRoute, which drops an
+  // applied inline handle on each location write and would kill it mid-apply.
+  // A library route keeps its long-standing behavior (handle first; an id is
+  // immune to that invalidation). Both shapes then paint the SAME surfaces —
+  // the applied chip owns WHERE, the pills chain stands down (user decision
+  // 2026-09: reopening shows the trip's route "exactly like a loaded route").
+  var isInline = !route.id;
+  if (!isInline) canvasEl._tdRoute = route;
   if (state) {
-    state.routeId = route.id;
+    state.routeId = route.id || '';
     state.routeName = route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route');
     // A library apply replaces any inline calculated route — the two live in
-    // mutually exclusive slots (routeId ⇄ state.route), never both.
-    state.route = null;
+    // mutually exclusive slots (routeId ⇄ state.route), never both. An inline
+    // record IS this trip's route and IS what we are applying, so it stays.
+    state.route = isInline ? route : null;
   }
   // Route-derived trip fields (user request): a loaded route knows its own
   // distance, activity and name, so applying it must populate the trip form
   // instead of leaving Details/What blank while the applied chip shows the
-  // numbers. Before changing anything, snapshot the current values on the
-  // canvas element (NOT on state — the draft is persisted, this must not be)
-  // so removing the route is a clean round trip that cannot eat a value the
-  // user entered before loading a route.
-  if (state && !canvasEl._tdRouteFieldBackup) {
+  // numbers. LIBRARY ONLY — an inline record derived from these very fields
+  // must never echo back into them (the same route-slot-only rule
+  // tdApplyCalculatedRoute follows). Before changing anything, snapshot the
+  // current values on the canvas element (NOT on state — the draft is
+  // persisted, this must not be) so removing the route is a clean round trip
+  // that cannot eat a value the user entered before loading a route.
+  if (state && !isInline && !canvasEl._tdRouteFieldBackup) {
     // `before` = the trip as the user left it; `applied` records only the
     // fields this route actually took over (filled in below).
     canvasEl._tdRouteFieldBackup = {
@@ -1001,7 +1015,7 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
     };
   }
   var _routeApplied = (canvasEl._tdRouteFieldBackup && canvasEl._tdRouteFieldBackup.applied) || null;
-  if (state) {
+  if (state && !isInline) {
     // Distance: the route is the source of truth while it is applied.
     if (typeof route.distance === 'number' && isFinite(route.distance) && route.distance > 0) {
       tdSetField(canvasEl, 'distance', route.distance);
@@ -1119,6 +1133,11 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
   // purpose — the writer reads it to keep the hint off screen while an applied
   // route owns the section (the hint sits in the bar, outside the chain now).
   if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
+  // A trip-local record's handle publishes only NOW — after every location
+  // write the chain fill made (tdSetField → tdInvalidateInlineRoute would
+  // have dropped a handle published before it). The chip/chain visibility
+  // above is already in place, so the section lands in one consistent state.
+  if (isInline) canvasEl._tdRoute = route;
   tdRefreshRouteDetailsCard(canvasEl, route);
   tdCloseRoutePicker(canvasEl);
   tdRefreshCompletion(canvasEl, state);
@@ -1129,6 +1148,13 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
 globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
   if (!canvasEl) return;
   var state = tdGetState();
+  // Removing a TRIP-LOCAL record (no library id — the route derived FROM this
+  // chain) keeps every place: the chain is the record's SOURCE, not its
+  // payload, so the chip's ✕ means "stop showing this as loaded" — the pills
+  // come back exactly as they were and the trip stays complete. A library
+  // route's data WAS the origin/stops/end (user request below), so its
+  // removal keeps the wipe. Decided off the handle BEFORE it is cleared.
+  var tripLocal = !!canvasEl._tdRoute && !canvasEl._tdRoute.id;
   canvasEl._tdRoute = null;
   canvasEl._tdSelectedRouteId = null;
   if (state) {
@@ -1137,6 +1163,7 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
     // ...and the inline calculated route goes with it (otherwise the deployed
     // handoff would keep describing a route the user just cleared).
     state.route = null;
+    if (!tripLocal) {
     // User request: the route's data was the origin/stops/end — canceling
     // it must not leave stale locations in the pills.
     state.origin = '';
@@ -1172,6 +1199,7 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
         if (rk === 'tripName') state.tripNameAuto = backup.before.tripNameAuto;
       }
     }
+    } // !tripLocal — a trip-local record never took the places over
   }
   canvasEl._tdRouteFieldBackup = null;
   var chain = canvasEl.querySelector('#td-route-chain');
@@ -1197,20 +1225,25 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
   var routeSvg = canvasEl.querySelector('#td-canvas-map-route');
   if (routeSvg) routeSvg.hidden = true;
   // Clear any materialized extra-stop pills + reset the hidden inputs so
-  // the pills return to their empty placeholders (user request).
-  var extraContainer = canvasEl.querySelector('#td-extra-dests');
-  if (extraContainer) {
-    if (typeof extraContainer.replaceChildren === 'function') {
-      extraContainer.replaceChildren();
-    } else {
-      try { while (extraContainer.firstChild) extraContainer.removeChild(extraContainer.firstChild); } catch (_) {}
-      if (extraContainer._children) extraContainer._children.length = 0; // test sandbox
+  // the pills return to their empty placeholders (user request) — LIBRARY
+  // removal only: a trip-local record's pills ARE the trip's chain (see the
+  // tripLocal guard above), so clearing them here would erase the form the
+  // user came back to edit.
+  if (!tripLocal) {
+    var extraContainer = canvasEl.querySelector('#td-extra-dests');
+    if (extraContainer) {
+      if (typeof extraContainer.replaceChildren === 'function') {
+        extraContainer.replaceChildren();
+      } else {
+        try { while (extraContainer.firstChild) extraContainer.removeChild(extraContainer.firstChild); } catch (_) {}
+        if (extraContainer._children) extraContainer._children.length = 0; // test sandbox
+      }
     }
+    var originInput = canvasEl.querySelector('#td-origin');
+    if (originInput) originInput.value = '';
+    var destInput = canvasEl.querySelector('#td-dest');
+    if (destInput) destInput.value = '';
   }
-  var originInput = canvasEl.querySelector('#td-origin');
-  if (originInput) originInput.value = '';
-  var destInput = canvasEl.querySelector('#td-dest');
-  if (destInput) destInput.value = '';
   // Mirror the restored route-derived fields back into the form (tdSetField
   // only owns location DOM): the Details distance pill, the activity radio
   // group, and the trip-name input — which then falls back to the
@@ -1790,6 +1823,23 @@ globalThis.tdInvalidateInlineRoute = function tdInvalidateInlineRoute(canvasEl) 
   }
   var details = canvasEl.querySelector('#td-canvas-route-details');
   if (details) details.hidden = true;
+  // When the dropped route was PUBLISHED as loaded (the applied chip owns the
+  // section — a restored trip's route, applied via tdApplyRoute), the manual
+  // chain it stood in for comes back: a derived route dropped mid-edit must
+  // not leave WHERE showing a chip for a route that no longer exists while
+  // the pills stay hidden. Routes that never showed the chip (a live
+  // calculation) skip this — their chain was visible the whole time.
+  var chip = canvasEl.querySelector('#td-route-applied');
+  if (chip && chip.hidden === false) {
+    chip.hidden = true;
+    var chain = canvasEl.querySelector('#td-route-chain');
+    if (chain) chain.hidden = false;
+    var trigger = canvasEl.querySelector('#td-route-open');
+    if (trigger) trigger.hidden = false;
+    if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
+    if (typeof tdRefreshRouteBarMode === 'function') tdRefreshRouteBarMode(canvasEl, state);
+    if (typeof tdRefreshRouteActions === 'function') tdRefreshRouteActions(canvasEl, state);
+  }
 };
 
 // Explicit opt-in: copy the inline calculated route into the Saved Routes
