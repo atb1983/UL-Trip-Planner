@@ -776,6 +776,8 @@ async function runTests() {
     t.assert(/\.gp-pack-context\.gp-wx-collapsed \.gp-wx-body/.test(mjsSrc)
       && /display:none/.test((/\.gp-pack-context\.gp-wx-collapsed \.gp-wx-body[^{]*\{[^}]*\}/.exec(mjsSrc) || [''])[0]),
       'collapsed state hides the detail body');
+    t.assert(/\.gp-pack-context:not\(\.gp-wx-collapsed\) \.gp-fc-strip--mini \{[^}]*display:none/.test(mjsSrc),
+      'expanded state hides the mini row so pills never duplicate the full strip');
     t.assert(/\.gp-pc-right \{[^}]*margin-left:auto/.test(mjsSrc),
       'shortcuts stay pinned to the RIGHT of row 1 (margin-left:auto)');
 

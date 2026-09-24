@@ -1920,27 +1920,25 @@
   // weather but no active trigger, a neutral 'Conditions Nominal' pill is
   // shown; with no weather and no trip triggers the strip is omitted (the
   // amber unavailable banner already covers that case).
-  // mini=true (user request): the CONDENSED banner shows a VERY short pill
-  // row — the condition triggers only (no always-on Max/Min range), capped
-  // at 3, in a gp-fc-strip--mini strip; falls back to the range pills when
-  // no condition trigger fired, and stays empty with no temps/structure.
-  // The activity pill is ALWAYS first when present (both strips) — the mini
-  // row prioritizes it so a collapsed banner still states what trip this pack
-  // is for.
+  // Min Temp LEADS both strips (user request): the checklist is generated
+  // from the overnight low, so the cool-temp chip is the most important
+  // reading and never sits behind Max/activity. Full strip order is
+  // Min → Activity → Max → triggers; the mini (collapsed) row keeps only
+  // Min + Activity + the first triggers (no Max — the expanded full strip
+  // states the range, and CSS hides the mini row while that body is open
+  // so the two surfaces never show the same pill twice). Empty when the
+  // draft has no temps and no trip structure.
   function _triggerStrip(ctx, draft, hasWeather, mini) {
     if (!ctx) return '';
-    var pills = [];
-    // Trip activity leads the strip (always-on when the draft has one).
     var actPill = _activityPill(draft);
-    if (actPill) pills.push(actPill);
-    function add(icon, label, value, color) {
+    function pill(icon, label, value, color) {
       var tint = color ? ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"' : '';
       var vStyle = color ? ' style="color:' + color + ';"' : '';
-      pills.push('<div class="gp-fc-pill"' + tint + '>' +
+      return '<div class="gp-fc-pill"' + tint + '>' +
         '<span class="gp-fc-ico" aria-hidden="true">' + icon + '</span>' +
         '<span class="gp-fc-l">' + label + '</span>' +
         '<span class="gp-fc-v"' + vStyle + '>' + value + '</span>' +
-        '</div>');
+        '</div>';
     }
     // WeatherGrades is the ONE palette for temp / rain / wind readings.
     var tHigh = ctx.tempHigh != null ? Number(ctx.tempHigh) : NaN;
@@ -1950,60 +1948,63 @@
 
     // Trip temperature range — ALWAYS shown when the trip has temps, so the
     // briefing always carries the min/max; the trigger pills below add the
-    // WHY (cold / hot / windy …) on top of the raw range.
+    // WHY (cold / hot / windy …) on top of the raw range. Min first.
+    var minPill = '';
+    var maxPill = '';
     if (!isNaN(tHigh) && !isNaN(tLow)) {
-      // Uniform WeatherGrades tempColor on both ends of the range (the
-      // fixed orange/sky pair was a private palette beside the canonical one).
-      add('&#9728;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
-      add('&#10052;&#65039;', 'Min Temp', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#60a5fa'); // ❄️
+      minPill = pill('&#10052;&#65039;', 'Min Temp', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#60a5fa'); // ❄️
+      maxPill = pill('&#9728;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
     }
-    // Count of always-on data pills (activity + temp range) — mini skips
-    // these and prefers the condition triggers below.
-    var trigCount = pills.length;
 
-    // Temperature triggers — the label is the condition, the temp is the sub.
+    // Condition / structure triggers only (the always-on pills above are
+    // ordered by the caller, not mixed into this list).
+    var triggers = [];
+    function trig(icon, label, value, color) { triggers.push(pill(icon, label, value, color)); }
     if (!isNaN(tLow)) {
       if (tLow <= -10) {
-        add('&#129482;', 'Very Cold', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#a5b4fc'); // 🧊
+        trig('&#129482;', 'Very Cold', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#a5b4fc'); // 🧊
       } else if (tLow < 0) {
-        add('&#129398;', 'Cold', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#fca5a5'); // 🥶
+        trig('&#129398;', 'Cold', Math.round(tLow) + '°C', _gradeTempColor(tLow) || '#fca5a5'); // 🥶
       }
     }
     if (!isNaN(tHigh) && tHigh > 25) {
-      add('&#9728;&#65039;', 'Hot', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
+      trig('&#9728;&#65039;', 'Hot', Math.round(tHigh) + '°C', _gradeTempColor(tHigh) || '#fb923c'); // ☀️
     }
     // UV / sun protection — the sun-hat + sunglasses rules trigger from warm
     // days even before 'hot'.
-    if (!isNaN(tHigh) && tHigh >= 20) add('&#128374;&#65039;', 'UV', 'Sun protection', '#fcd34d'); // 🕶️
+    if (!isNaN(tHigh) && tHigh >= 20) trig('&#128374;&#65039;', 'UV', 'Sun protection', '#fcd34d'); // 🕶️
     // Windy — strong+ only (calm/breezy are not gear triggers).
-    if (!isNaN(wind) && wind > 25) add('&#128168;', 'Windy', Math.round(wind) + ' km/h', _gradeWindColor(wind) || '#fcd34d'); // 💨
+    if (!isNaN(wind) && wind > 25) trig('&#128168;', 'Windy', Math.round(wind) + ' km/h', _gradeWindColor(wind) || '#fcd34d'); // 💨
     // Rainy — shell/rain gear triggers from >30%.
-    if (!isNaN(rain) && rain > 30) add('&#127783;&#65039;', 'Rainy', Math.round(rain) + '%', _gradeRainColor(rain) || '#60a5fa'); // 🌧️
+    if (!isNaN(rain) && rain > 30) trig('&#127783;&#65039;', 'Rainy', Math.round(rain) + '%', _gradeRainColor(rain) || '#60a5fa'); // 🌧️
     // Trip structure.
-    if (_isOvernightTrip(draft)) add('&#127769;', 'Overnight', _nightsTxt(draft), '#c4b5fd'); // 🌙
-    else if (_isQuickTrip(draft)) add('&#9889;', 'Quick Trip', '&le; 6 h', '#67e8f9'); // ⚡
+    if (_isOvernightTrip(draft)) trig('&#127769;', 'Overnight', _nightsTxt(draft), '#c4b5fd'); // 🌙
+    else if (_isQuickTrip(draft)) trig('&#9889;', 'Quick Trip', '&le; 6 h', '#67e8f9'); // ⚡
+    // Nominal counts only the CONDITION triggers (always-on min/activity
+    // above must not suppress the neutral badge).
+    if (hasWeather && !triggers.length) trig('&#127780;&#65039;', 'Conditions Nominal', 'No weather triggers', ''); // 🌤️
 
-    // Nominal counts only the TRIGGER pills (the temp range and activity
-    // above are always present, so they must not suppress the neutral badge).
-    if (hasWeather && pills.length === trigCount) add('&#127780;&#65039;', 'Conditions Nominal', 'No weather triggers', ''); // 🌤️
-    if (!pills.length) return '';
     if (mini) {
-      // Condensed-banner mini strip: the condition triggers only (skip the
-      // always-on activity + Max/Min range — pills[actAndRange..)), capped
-      // at 3, but the trip ACTIVITY always leads when present so a collapsed
-      // banner still states what this pack is for. With no condition trigger
-      // fired, fall back to the activity + range pills (top 2 of the always-on
-      // set) so the collapsed banner still carries those facts.
+      // Collapsed-row mini strip: Min Temp leads (checklist driver), then
+      // activity, then the first condition triggers — cap 3. Max Temp is
+      // omitted here on purpose: the expanded full strip states the range,
+      // and while that body is open CSS hides this mini row so the two
+      // surfaces never duplicate a pill.
       var miniPills = [];
+      if (minPill) miniPills.push(minPill);
       if (actPill) miniPills.push(actPill);
-      for (var mp = trigCount; mp < pills.length; mp++) miniPills.push(pills[mp]);
-      if (miniPills.length <= (actPill ? 1 : 0)) {
-        var alwaysOn = actPill ? 1 : 0;
-        for (var mr = alwaysOn; mr < Math.min(alwaysOn + 2, pills.length); mr++) miniPills.push(pills[mr]);
-      }
+      for (var mp = 0; mp < triggers.length && miniPills.length < 3; mp++) miniPills.push(triggers[mp]);
       if (!miniPills.length) return '';
-      return '<div class="gp-fc-strip gp-fc-strip--mini">' + miniPills.slice(0, 3).join('') + '</div>';
+      return '<div class="gp-fc-strip gp-fc-strip--mini">' + miniPills.join('') + '</div>';
     }
+    // Full strip (expanded body): Min leads, then activity, then Max, then
+    // the WHY triggers.
+    var pills = [];
+    if (minPill) pills.push(minPill);
+    if (actPill) pills.push(actPill);
+    if (maxPill) pills.push(maxPill);
+    for (var fp = 0; fp < triggers.length; fp++) pills.push(triggers[fp]);
+    if (!pills.length) return '';
     return '<div class="gp-fc-strip">' + pills.join('') + '</div>';
   }
 

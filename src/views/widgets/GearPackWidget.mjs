@@ -5171,6 +5171,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // Expandable detail — hidden while collapsed (one fold owner).
       '.gp-pc-row3 { display:flex; flex-direction:column; gap:10px; padding:10px 12px 12px; } ' +
       '.gp-pack-context.gp-wx-collapsed .gp-wx-body, .gp-pack-context.gp-wx-collapsed .gp-pc-row3 { display:none; } ' +
+      // While the full strip is open the mini row stands down — same pills
+      // twice on screen (user report: duplicate Activity/Min/Hot/… chips).
+      '.gp-pack-context:not(.gp-wx-collapsed) .gp-fc-strip--mini { display:none; } ' +
       '.gp-fc-strip--mini { margin:0; flex-wrap:wrap; padding-top:0; } ' +
       '.gp-fc-strip--mini .gp-fc-pill { flex:0 0 auto; padding:3px 8px; } ' +
       '.gp-fc-strip--mini .gp-fc-l { font-size:8px; } ' +
