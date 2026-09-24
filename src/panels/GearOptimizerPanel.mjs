@@ -1655,15 +1655,17 @@
   function _kitLayerPicks(catKey, layer, pool) {
     // Live Simulator is the only source of the condition-alternative gate.
     // With it OFF, the kit is a complete catalog/checklist: all shelter
-    // systems and all available layers remain visible. With it ON, the
-    // selected temperature band picks one shelter system (bivy hot · tarp
-    // mid-hot · tent cooler) and the shared GearKit lookup filters the
-    // remaining suggestions to that live condition.
+    // systems and all available layers remain visible. With it ON,
+    // Recommended keeps the conventional Tent; Ultralight selects the
+    // condition-appropriate alternative (Bivy hot · Tarp mid-hot · Tent
+    // cooler), and the shared GearKit lookup filters the remaining
+    // suggestions to that live condition.
     var simFiltersActive = _simEnabled && _mode !== 'manual';
     var kitBand = simFiltersActive ? _bandForTemp(_simTemp) : null;
     var shelterSystem = null;
     if (simFiltersActive && catKey === 'Shelter' && ['tent', 'tarp', 'bivy'].indexOf(layer) !== -1) {
-      shelterSystem = kitBand === 'gt18' ? 'bivy'
+      shelterSystem = _mode === 'recommended' ? 'tent'
+        : kitBand === 'gt18' ? 'bivy'
         : (kitBand === 'range12_15' || kitBand === 'range15_18') ? 'tarp'
         : 'tent';
       if (layer !== shelterSystem) return null;
@@ -2941,11 +2943,11 @@
     // alternatives independently. Apply the same shared per-layer projection
     // as the checklist so Tent/Tarp/Bivy can never all enter one auto pack.
     if (mode !== 'manual' && catKey === 'Shelter' && GK && typeof GK.selectStrategyItems === 'function') {
-      // The matrix path has already made its per-cell ultralight choice. Use
-      // the shared projection in its list-preserving mode here so this final
-      // pass contributes the one rule the matrix columns cannot express:
-      // one condition-appropriate Shelter system, never Tent + Tarp + Bivy.
-      out = GK.selectStrategyItems({ mode: 'recommended', tempKey: tempKey, actKey: actKey, closetItems: out });
+      // The matrix path has already made its per-cell choice. This final pass
+      // contributes the mode-specific Shelter rule the columns cannot express:
+      // Recommended keeps Tent; Ultralight selects one condition-appropriate
+      // system, never Tent + Tarp + Bivy together.
+      out = GK.selectStrategyItems({ mode: mode, tempKey: tempKey, actKey: actKey, closetItems: out });
     }
     return out;
   }

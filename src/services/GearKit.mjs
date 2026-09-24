@@ -585,7 +585,10 @@ function selectStrategyItems(opts) {
   }
 
   var selected = [];
-  var shelter = tempKey === 'gt18' ? 'bivy'
+  // Recommended deliberately stays on the conventional Tent system. Bivy and
+  // tarp are condition-specific alternatives reserved for Ultralight mode.
+  var shelter = mode === 'recommended' ? 'tent'
+    : tempKey === 'gt18' ? 'bivy'
     : (tempKey === 'range12_15' || tempKey === 'range15_18') ? 'tarp'
     : 'tent';
   for (var o = 0; o < order.length; o++) {
@@ -717,11 +720,10 @@ var SUGGEST = {
     { name: 'Dog Blanket',     icon: '🧣', layer: 'dog-sleep', wt: '160 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'] }
   ],
   // Shelter suggestions are CONDITION-ALTERNATIVE, not cumulative: a trip
-  // uses one primary sleep system. Hot trips use a bivy, mid-hot trips use a
-  // tarp, and cooler trips use the tent. The shared suggestion lookup therefore
-  // returns one shelter layer for the selected temperature band instead of
-  // making the kit checklist recommend all three at once. The remaining
-  // shelter accessories stay available at every band.
+  // uses one primary sleep system. Recommended keeps the conventional Tent;
+  // Ultralight uses a Bivy for hot trips, a Tarp for mid-hot trips, and the
+  // Tent for cooler trips. The remaining shelter accessories stay available at
+  // every band.
   'Shelter': [
     { name: 'UL Trekking Pole Tent', icon: '⛺', layer: 'tent', wt: '980 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['any'], must: true },
     { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['range12_15', 'range15_18'], act: ['any'] },
