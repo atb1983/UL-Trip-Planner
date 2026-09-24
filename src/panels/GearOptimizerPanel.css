@@ -368,14 +368,6 @@
 .gop-compact-layer-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .gop-compact-layer-chips .gop-cell-chips { flex-wrap: wrap; overflow: visible; }
 .gop-compact-missing { font-size: 11px; color: var(--gop-red); font-weight: 700; }
-.btn-cell-add {
-  width: 30px; height: 30px; border-radius: 6px; border: 1px dashed var(--gop-border-strong);
-  background: rgba(255, 255, 255, 0.02); color: var(--text-tertiary, #64748b); display: grid; place-items: center;
-  cursor: pointer; font-size: 13px; transition: all 0.15s ease;
-  padding: 0; margin: 0; /* reset legacy unscoped button width/padding/margin leaks */
-}
-.btn-cell-add:hover { border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); border-style: solid; }
-.btn-cell-add:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .gop-compact-x {
   /* 20px hit area — documented dense-row exception: the compact pick row is
      the primary target and a full-height button would inflate every row. */

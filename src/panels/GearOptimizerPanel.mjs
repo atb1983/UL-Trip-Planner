@@ -1775,7 +1775,7 @@
   function _compactHtml() {
     var cat = CATS[_activeCat];
     var viewItems = _searchFiltered(cat.items);
-    _matrixCtx = []; // compact "+" buttons index into the same assign picker
+    _matrixCtx = [];
     var html = '';
     var simBand = _bandForTemp(_simTemp);
     for (var a = 0; a < _ACTS.length; a++) {
@@ -1876,13 +1876,9 @@
             for (var s2 = 0; s2 < suggs.length; s2++) chipsHtml += _sugChipHtml(suggs[s2], cat.icon);
           }
         }
-        // One ctx entry per layer row → the "+" opens the same assign picker
-        // (assigning edits the closet item's best-for fields, matrix included).
-        // data-gop-cell gives the picker its attach anchor, mirroring the
-        // matrix cells.
+        // Keep the matrix-compatible cell anchor on the row even though the
+        // compact view no longer renders a per-row create button.
         var cellKey = simBand + '|' + ar.key + '|' + col.key;
-        var ctxIdx = _matrixCtx.length;
-        _matrixCtx.push({ layer: col.key, tempKey: simBand, actKey: ar.key, cellKey: cellKey });
         // Show Gaps off → no red missing tint and no ⚠️ label (gap info hidden).
         var rowStyle = (!_showGaps || items.length) ? '' : ' style="--row-color:var(--gop-red)"';
         html += '<div class="gop-compact-layer-row' + (rowRisk ? ' gop-cell-risk' : '') + '" data-gop-cell="' + _escAttr(cellKey) + '"' + rowStyle + (rowRisk ? ' title="' + _t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here') + '"' : '') + '>' +
@@ -1890,7 +1886,6 @@
           '<div class="gop-compact-layer-chips">' +
             (chipsHtml ? '<span class="gop-cell-chips">' + chipsHtml + '</span>' : '') +
             (_showGaps && !chipsHtml ? '<span class="gop-compact-missing">⚠️ ' + _t('panel.gearOptimizer.missingGearFor', 'Missing gear for') + ' ' + _esc(col.label) + '</span>' : '') +
-            '<button type="button" class="btn-cell-add" data-m-add="' + ctxIdx + '" title="' + _t('panel.gearOptimizer.addItemTo', 'Add item to') + ' ' + _esc(col.label) + '" aria-label="' + _t('panel.gearOptimizer.addItemTo', 'Add item to') + ' ' + _escAttr(col.label) + '">+</button>' +
           '</div>' +
         '</div>';
       }
