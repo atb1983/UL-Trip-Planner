@@ -10343,8 +10343,11 @@ async function runTests() {
         return m ? m[0] : '';
       };
       const bodyRule = ruleOf('summary-modal-body');
-      t.assert(/flex:\s*1\s*1\s*auto/.test(bodyRule) && /min-height:\s*0(?:px)?\s*[;}]/.test(bodyRule),
-        '.summary-modal-body is the flex scroll region (flex: 1 1 auto + min-height: 0) — got: ' + bodyRule);
+      t.assert(/flex:\s*1\s*1\s*0/.test(bodyRule) && /min-height:\s*0(?:px)?\s*[;}]/.test(bodyRule),
+        '.summary-modal-body takes only the leftover viewport height (flex: 1 1 0 + min-height: 0) — got: ' + bodyRule);
+      t.assert(/overflow-y:\s*auto/.test(bodyRule) && /overscroll-behavior-y:\s*contain/.test(bodyRule)
+        && /touch-action:\s*pan-y/.test(bodyRule),
+        '.summary-modal-body owns touch/drag scrolling without chaining to the page — got: ' + bodyRule);
       const anatomyRule = ruleOf('anatomy-modal-body');
       t.assert(/flex:\s*1\s*1\s*auto/.test(anatomyRule) && /min-height:\s*0(?:px)?\s*[;}]/.test(anatomyRule),
         '.anatomy-modal-body is the flex scroll region (flex: 1 1 auto + min-height: 0) — got: ' + anatomyRule);
