@@ -392,9 +392,10 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   // The trip's OWN route (user requirement 2026-09): a manual trip's record —
   // the chain record the save built, or the route the user calculated — rides
   // back in so the reopened designer shows the route the trip actually has and
-  // the next save UPDATES this record instead of creating another. Its WHERE
-  // stays editable: unlike a loaded library route, the pills chain is never
-  // hidden for a trip-owned record.
+  // the next save UPDATES this record instead of creating another. The state
+  // slot is restored HERE (the stop-coordinate fallback below reads it); the
+  // route is PUBLISHED to the surfaces at the end of this restore, applied
+  // exactly like a loaded route (see the apply block below).
   st.route = (draft.route && typeof draft.route === 'object') ? draft.route : null;
   // …and each intermediate stop keeps its coordinates, which `destinations`
   // (labels only) does not carry. Older drafts saved before the stop keys were
@@ -467,25 +468,58 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   st.forecastSource = 'live';
   tdSetWeatherService('live');
 
-  // The trip keeps its saved-route association (routeId/routeName) and its own
-  // route record, so a later save preserves them — but NOTHING is loaded into a
-  // surface. Reopening the designer must not auto-apply a route (user report:
-  // a trip created with a route came back with that route already drawn on the
-  // Trip Map Preview and measured by Offline & freshness, while the WHERE
-  // section showed the manual chain and offered to load a route). The route is
-  // the user's explicit act — Choose a saved route, or Calculate.
+  // The trip's route comes back LOADED (user request 2026-09: "trip designer →
+  // start point → create trip → go back: we should see the route loaded in the
+  // where section"). Both shapes of route — the library ASSOCIATION and the
+  // trip's own inline RECORD — resolve here and apply through the ONE seam
+  // (`tdApplyRoute`), so a restore paints exactly what loading that route
+  // would: the applied chip owns the WHERE section, the pills chain stands
+  // down, and the map card, the offline card and the section peek all read the
+  // same handle. (The report this replaces complained the OPPOSITE way — the
+  // map drew a route while WHERE showed the manual chain and still offered to
+  // load one; applying through the shared seam is what makes every surface
+  // state the same thing.)
   //
-  // `canvasEl._tdRoute` IS "a route is loaded": every route surface reads that
-  // one handle (the map card, tdTripCacheBbox for the offline card, the WHERE
-  // route bar + its Calculate/Save pair, the section peek). Publishing it here
-  // — the old `canvasEl._tdRoute = st.route` for an inline route with
-  // routeFeature/gpx — is exactly what drew a route nobody applied. So the
-  // handle is cleared, not set: nothing to propagate, and the next save still
-  // reads state.route/state.routeId and keeps the trip's route record.
+  // Fail-soft, never a WRONG route: an association whose library entry is gone
+  // or no longer describes the trip (`staleRouteAssociation`), and a record
+  // that no longer matches its chain (`staleInlineRoute`), are NOT applied —
+  // the section stays on the manual chain with nothing published, and the
+  // next save still reads state.route/state.routeId so the association rides
+  // along untouched. `canvasEl._tdRoute` IS "a route is loaded": the mount's
+  // fresh-entry reset cleared it before this hydrate ran, so nothing crosses
+  // mounts — this can only publish THIS trip's own route.
   st.routeId = draft.routeId || '';
   st.routeName = draft.routeName || '';
   st.route = (draft.route && typeof draft.route === 'object') ? draft.route : null;
-  canvasEl._tdRoute = null;
+  var _tripRoute = null;
+  var _RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (st.routeId && _RU && typeof _RU.findSavedRoute === 'function') {
+    var _saved = null;
+    try { _saved = _RU.findSavedRoute(st.routeId); } catch (_) { _saved = null; }
+    var _assocStale = false;
+    try {
+      if (typeof _RU.staleRouteAssociation === 'function') {
+        var _assocVerdict = _RU.staleRouteAssociation(draft);
+        _assocStale = !!(_assocVerdict && _assocVerdict.stale);
+      }
+    } catch (_) { _assocStale = false; }
+    if (_saved && !_assocStale) _tripRoute = _saved;
+  }
+  if (!_tripRoute && st.route) {
+    var _recStale = false;
+    try {
+      if (typeof _RU.staleInlineRoute === 'function') {
+        var _recVerdict = _RU.staleInlineRoute(draft);
+        _recStale = !!(_recVerdict && _recVerdict.stale);
+      }
+    } catch (_) { _recStale = false; }
+    if (!_recStale) _tripRoute = st.route;
+  }
+  if (_tripRoute && typeof tdApplyRoute === 'function') {
+    try { tdApplyRoute(canvasEl, _tripRoute); } catch (_) { canvasEl._tdRoute = null; }
+  } else {
+    canvasEl._tdRoute = null;
+  }
 
   // Deploy CTA becomes an update action for an existing trip.
   var deployBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
