@@ -854,19 +854,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   //                   checkbox / a missing row's Pack CTA are the only
   //                   writers). The list itself is narrowed to that set, see
   //                   the list rule where `filtered` is built.
-  //   · ultralight  — ONE lightest pick per layer; suggestions fill required
-  //                   layers with nothing owned (optimizer ultralight). This
-  //                   mode still REBUILDS the pack, which is what it is.
-  function _applyPackStrategy(slotEl, props, stratKey, allItems, filtered, missingItems, wxCtx) {
-    var gk = _gk();
-    var fitBand = null;
-    var fitAct = 'any';
-    if (wxCtx && wxCtx.tripTempKnown && gk && typeof gk.bandForTemp === 'function') {
-      fitBand = wxCtx.tempLow != null ? gk.bandForTemp(wxCtx.tempLow)
-        : (wxCtx.tempHigh != null ? gk.bandForTemp(wxCtx.tempHigh) : null);
-      fitAct = _tripActivityKey();
-    }
-
+  //   · ultralight  — one lightest pick per layer, rendered as a LIST; it
+  //                   never writes the checklist, ghost map, or worn state.
+  function _applyPackStrategy(slotEl, props, stratKey) {
     if (stratKey === 'manual') {
       // Manual: no persistence changes — just feedback + re-render.
       if (window.globalShowToast) window.globalShowToast('\uD83D\uDD90\uFE0F Manual', 'Your closet only \u2014 pack items manually.');
@@ -876,146 +866,25 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       return;
     }
 
-    // Recommended never packs (user rule: "recommended mode must not pack
-    // items automatically") — same shape as Manual: feedback + re-render, no
-    // checklist / ghost / worn write. Packing happens on the rows themselves.
-    if (stratKey === 'recommended') {
-      if (window.globalShowToast) {
-        window.globalShowToast('\u2728 Recommended',
-          _tGp('widget.gearPack.strategyRecListed',
-            'Recommended gear listed \u2014 tick the rows you want to pack.'));
-      }
+    // Recommended and Ultralight are both list actions. Their rows and the
+    // missing-row Pack CTA are the only writers; a strategy switch must not
+    // turn a recommendation into a packed item behind the user's back.
+    if (stratKey === 'recommended' || stratKey === 'ultralight') {
+      var toastTitle = stratKey === 'recommended' ? '\u2728 Recommended' : '\uD83E\uDEB6 Ultralight';
+      var toastBody = stratKey === 'recommended'
+        ? _tGp('widget.gearPack.strategyRecListed',
+          'Recommended gear listed \u2014 tick the rows you want to pack.')
+        : _tGp('widget.gearPack.strategyUlListed',
+          'Ultralight gear listed \u2014 tick the rows you want to pack.');
+      if (window.globalShowToast) window.globalShowToast(toastTitle, toastBody);
       _capturePackSnapshot();
       mountGearPackWidget(slotEl, props);
+      // Refresh the weight card as well as the pack. Its progress card is
+      // deliberately unchanged by a strategy switch, but it must re-read the
+      // same checklist so the two cards cannot show stale packed counts.
       _refreshSideWidgets();
       return;
     }
-
-    // Ultralight REBUILDS the pack from the closet (replace, not accumulate):
-    // the optimizer contract is "one lightest pick per layer", so switching
-    // into it must actually swap heavy picks out — otherwise the delta toast
-    // below would never report a saving and the mode would only ever add
-    // weight. Manual and Recommended are untouched (no writes at all).
-    var state = {};
-    var worn = _getWornState();
-    var ghostMap = {};
-    var packedLayers = {};
-
-    // Total packed weight BEFORE the switch (closet weights + ghost typical
-    // weights) — the delta toast reports exactly how much the new mode saves
-    // or adds vs the pack as it stood.
-    var weightByName = {};
-    for (var wbi = 0; wbi < (allItems || []).length; wbi++) {
-      var wbIt = allItems[wbi];
-      if (wbIt && (wbIt._name || wbIt.name)) weightByName[wbIt._name || wbIt.name] = Number(wbIt.weight || 0);
-    }
-    function _packedTotalWt(sMap, wByName, gMap) {
-      var total = 0;
-      for (var nk in sMap) {
-        if (!Object.prototype.hasOwnProperty.call(sMap, nk) || !sMap[nk]) continue;
-        var wv = (wByName && wByName[nk] != null) ? (Number(wByName[nk]) || 0)
-          : (gMap && gMap[nk] ? (Number(gMap[nk].wt) || 0) : 0);
-        total += wv;
-      }
-      return total;
-    }
-    var beforeWt = _packedTotalWt(_getPackedState(), weightByName, _getGhostPacked());
-
-    // Same best-for matcher the optimizer uses at the trip's band × activity.
-    function fitsTrip(it) {
-      if (!fitBand || !gk || typeof gk.matchForBandActivity !== 'function') return true;
-      var t = it.bestForTemp != null ? it.bestForTemp : (it.temp || '');
-      if (!t || String(t).toLowerCase().indexOf('any') !== -1) return true;
-      return !!gk.matchForBandActivity(it, fitBand, fitAct);
-    }
-    function markPacked(it) {
-      var n = it._name || it.name;
-      if (!n) return;
-      state[n] = true;
-      var lyr = _layer(it);
-      if (lyr.cls === 'active' || lyr.cls === 'bottom' || lyr.cls === 'shoes' || lyr.cls === 'socks') worn[n] = true;
-      if (lyr.cls) packedLayers[lyr.cls] = true;
-    }
-    // A missing recommendation (not in closet) packs as a ghost — same as its
-    // row's Pack checkbox (td_gear_packed_missing), so it renders as a packed
-    // row and the weight widget warns about the unowned item.
-    function markGhost(m) {
-      var n = m._name || m.name || '';
-      if (!n) return;
-      var wt = _typicalWeight(m);
-      state[n] = true;
-      var lyr = m._layer;
-      // Persist the layer class so the reconstructed ghost buckets into the
-      // SAME subcategory section as the missing row it replaces (user: "packing
-      // a not in closet element changes the order — don't"). Without it the
-      // name heuristic re-derives the layer and can land elsewhere (e.g.
-      // 'Softshell Pants' contains 'shell' → shell instead of bottom).
-      ghostMap[n] = { cat: m.category || 'Essentials', wt: wt, layer: (lyr && lyr.cls) || undefined };
-      if (lyr && (lyr.cls === 'active' || lyr.cls === 'bottom' || lyr.cls === 'shoes' || lyr.cls === 'socks')) worn[n] = true;
-      if (lyr && lyr.cls) packedLayers[lyr.cls] = true;
-    }
-
-    if (stratKey === 'recommended') {
-      for (var ri = 0; ri < filtered.length; ri++) {
-        var rIt = filtered[ri];
-        if (!rIt || !(rIt._name || rIt.name)) continue;
-        if (fitsTrip(rIt)) markPacked(rIt);
-      }
-      // Suggestions: every REQUIRED layer that still has no fitting owned
-      // pick gets the MUST/rec recommendation as a ghost (optimizer
-      // recommended adds suggestions for uncovered layers).
-      for (var mi = 0; mi < (missingItems || []).length; mi++) {
-        var m = missingItems[mi];
-        if (!m || !m._layer || !m._layer.cls) continue;
-        if (packedLayers[m._layer.cls]) continue;
-        markGhost(m);
-      }
-    } else {
-      // ultralight: one lightest pick per layer.
-      var byLayer = {};
-      for (var ui = 0; ui < filtered.length; ui++) {
-        var uIt = filtered[ui];
-        if (!uIt || !(uIt._name || uIt.name)) continue;
-        var uKey = _layer(uIt).cls || 'other';
-        if (!byLayer[uKey] || Number(uIt.weight || 0) < Number(byLayer[uKey].weight || 0)) byLayer[uKey] = uIt;
-      }
-      for (var lk in byLayer) {
-        if (Object.prototype.hasOwnProperty.call(byLayer, lk)) markPacked(byLayer[lk]);
-      }
-      // Suggestions fill required layers with no owned pick.
-      for (var mi2 = 0; mi2 < (missingItems || []).length; mi2++) {
-        var m2 = missingItems[mi2];
-        if (!m2 || !m2._layer || !m2._layer.cls) continue;
-        if (packedLayers[m2._layer.cls]) continue;
-        markGhost(m2);
-      }
-    }
-
-    _writeChecklist(state);
-    try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(worn)); } catch (_) {}
-    _setGhostPacked(ghostMap);
-
-    // Delta toast: how much weight the mode switch saved (lighter) or added
-    // (heavier) vs the pack before the switch — the reason to compare modes.
-    var afterWt = _packedTotalWt(state, weightByName, ghostMap);
-    var delta = afterWt - beforeWt;
-    var dMsg;
-    if (delta < 0) {
-      dMsg = _tGp('widget.gearPack.strategyDeltaSave', 'You save {wt} \u2014 pack now weighs {total}.')
-        .replace('{wt}', _fmtWt(-delta)).replace('{total}', _fmtWt(afterWt));
-    } else if (delta > 0) {
-      dMsg = _tGp('widget.gearPack.strategyDeltaAdd', 'You add {wt} \u2014 pack now weighs {total}.')
-        .replace('{wt}', _fmtWt(delta)).replace('{total}', _fmtWt(afterWt));
-    } else {
-      dMsg = _tGp('widget.gearPack.strategyDeltaSame', 'No weight change \u2014 pack now weighs {total}.')
-        .replace('{total}', _fmtWt(afterWt));
-    }
-    if (window.globalShowToast) {
-      window.globalShowToast(stratKey === 'recommended' ? '\u2728 Recommended' : '\uD83E\uDEB6 Ultralight', dMsg);
-    }
-    _capturePackSnapshot();
-    mountGearPackWidget(slotEl, props);
-    _refreshSideWidgets();
   }
 
   /**
