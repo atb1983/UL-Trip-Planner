@@ -703,11 +703,10 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   padding: 3px 7px; min-width: 0; overflow: hidden;
   cursor: pointer; transition: all 0.12s; flex: 0 1 auto; color: var(--text-primary, #e6edf3);
 }
-/* Single-chip cells (and sparse cells) expand the chip to the available
-   cell width — a lone long item name reads in full instead of being capped
-   at 150px (user request: "try to expand the cell width to the available
-   space"). Multi-chip cells keep natural sizing (flex-basis auto). */
-.gop-cell-chips:has(> .gop-chip:only-child) .gop-chip { flex: 1 1 auto; max-width: none; }
+/* Every chip in a cell expands to share the available width — a lone long
+   name reads in full, and a hit + reuse pair both use the full cell instead
+   of hugging natural size (user: "try both to use the max width available"). */
+.gop-cell-chips > .gop-chip { flex: 1 1 auto; max-width: none; min-width: 0; }
 .gop-chip:hover { border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
 /* Two-line chip body: icon left + vertically centred, name on top, weight as
    the sublabel below (user request — chips no longer run flat). The name
@@ -1203,6 +1202,22 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .gop-sim-show-all-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: #fff; }
 .sim-picker-options { display: flex; flex-direction: column; gap: 6px; }
+/* Separator between predefined trip styles and the user's own backpacks
+   (Gear Optimizer Trip Style popover — capacityL constraint options). */
+.sim-pop-sep {
+  display: flex; align-items: center; gap: 8px; margin-top: 4px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--text-tertiary, #64748b);
+}
+.sim-pop-sep::before,
+.sim-pop-sep::after { content: ''; flex: 1; height: 1px; background: var(--gop-border, #2a3548); }
+/* Over-capacity warning when packed weight / estimated volume exceeds the
+   selected backpack's comfortWeightG or capacityL (option C). */
+.sim-cap-warn {
+  margin-top: 8px; padding: 6px 8px; border-radius: 6px;
+  background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5; font-size: 11px; font-weight: 650; line-height: 1.4;
+}
 .sim-opt-card {
   background: var(--gop-bg-surface, #141b26); border: 1px solid var(--gop-border); border-radius: 8px;
   padding: 7px 10px; display: flex; align-items: center; gap: 10px; text-align: left; color: #fff; cursor: pointer; transition: all 0.14s ease;

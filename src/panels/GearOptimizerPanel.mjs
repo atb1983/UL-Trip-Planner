@@ -76,6 +76,7 @@
   var _simTemp = 5;
   var _simWeather = 'clear';       // 'clear' | 'rain' | 'wind' | 'snow'
   var _simTripStyle = 'overnight'; // 'overnight' | 'day' | 'multi'
+  var _simPackId = null;           // selected user backpack id (capacityL constraint)
   var _modeNoteDismissed = false;   // ✕ on the mode note — dismissed forever
   // ONE Matrix Guides toggle (user: "remove required slot badges option, show
   // the gaps and the required-slot badges all in 1"): Show Gaps controls the
@@ -126,6 +127,8 @@
       if (sw) _simWeather = sw;
       var ss = ls.getItem(STORAGE_PREFIX + 'style');
       if (ss) _simTripStyle = ss;
+      var sp = ls.getItem(STORAGE_PREFIX + 'pack');
+      if (sp) _simPackId = sp;
       var flt = ls.getItem(STORAGE_PREFIX + 'filters');
       if (flt) {
         var parsed = JSON.parse(flt);
@@ -162,6 +165,7 @@
       ls.setItem(STORAGE_PREFIX + 'temp', String(_simTemp));
       ls.setItem(STORAGE_PREFIX + 'weather', _simWeather);
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
+      ls.setItem(STORAGE_PREFIX + 'pack', _simPackId == null ? '' : String(_simPackId));
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'noted', _modeNoteDismissed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'filters', JSON.stringify(_activeFilters));
@@ -537,7 +541,10 @@
         act: acts,
         icon: (LAYER_COLS[layer] || NO_ENTRY).ico || '',
         brand: String(raw.brand || ''),
-        cold: false
+        cold: false,
+        isBackpack: raw.isBackpack === true,
+        capacityL: raw.capacityL != null && !isNaN(Number(raw.capacityL)) ? Number(raw.capacityL) : null,
+        comfortWeightG: raw.comfortWeightG != null && !isNaN(Number(raw.comfortWeightG)) ? Number(raw.comfortWeightG) : null
       };
       CATS[catKey].items.push(mapped);
     }
@@ -1751,6 +1758,47 @@
     '</button>';
   }
 
+  // Selected user backpack for the capacityL constraint (option C).
+  // Match the closet's stable raw id first (what data-pack-opt persists);
+  // fall back to the synthetic mapped id for older selections.
+  function _simSelectedPack() {
+    if (_simPackId == null || _simPackId === '') return null;
+    var packs = CATS['Backpack'] ? CATS['Backpack'].items : [];
+    for (var i = 0; i < packs.length; i++) {
+      var p = packs[i];
+      var rawId = p.raw && p.raw.id != null ? p.raw.id : null;
+      if (String(p.id) === String(_simPackId)
+        || (rawId != null && String(rawId) === String(_simPackId))) return p;
+    }
+    return null;
+  }
+
+  // Separator + user backpack options for the Trip Style popover — only when
+  // the closet owns packs. Selecting one keeps _simTripStyle (shelter/consumable
+  // logic) and constrains the simulated load to that pack's capacityL /
+  // comfortWeightG (warn when packed weight or estimated volume exceeds it).
+  function _simBackpackOptionsHtml() {
+    var packs = CATS['Backpack'] ? CATS['Backpack'].items : [];
+    if (!packs.length) return '';
+    var out = '<div class="sim-pop-sep" role="separator"><span>' +
+      _t('panel.gearOptimizer.yourBackpacks', 'Your backpacks') + '</span></div>';
+    for (var i = 0; i < packs.length; i++) {
+      var p = packs[i];
+      var packKey = p.raw && p.raw.id != null ? p.raw.id : p.id;
+      var desc = [];
+      if (p.capacityL != null) desc.push(p.capacityL + ' L');
+      if (p.comfortWeightG != null) desc.push((p.comfortWeightG / 1000).toFixed(1) + ' kg comfort');
+      if (p.weightNum) desc.push(p.wt);
+      if (!desc.length) desc.push(_t('panel.gearOptimizer.backpack', 'Backpack'));
+      var isActive = String(_simPackId) === String(packKey) || String(_simPackId) === String(p.id);
+      out += _simOptHtml(
+        'data-pack-opt="' + _escAttr(String(packKey)) + '" data-pack-label="' + _escAttr(p.name) + '"',
+        '🎒', p.name, desc.join(' · '),
+        isActive);
+    }
+    return out;
+  }
+
   // Activity picker rows — derived from the CANONICAL GearKit activity
   // vocabulary (actMeta: icon + label + sub-activity name + description),
   // so the picker can never drift from the pack's activity handling or the
@@ -1849,6 +1897,9 @@
       day: _t('panel.gearOptimizer.styleDay', 'Day Fastpack'),
       multi: _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek')
     };
+    var selPack = _simSelectedPack();
+    var pillStyleIco = selPack ? '🎒' : (styleIcons[_simTripStyle] || '⛺');
+    var pillStyleVal = selPack ? selPack.name : (styleLabels[_simTripStyle] || 'Overnight');
 
     var actLabel = _activeAct === 'all' ? _t('panel.gearOptimizer.allActivities', 'All Activities') : _actDisplay(_activeAct);
     var actIcon = ACT_BASE_ICONS[_activeAct] || '🏃';
@@ -1882,6 +1933,28 @@
       }
     }
     var simTotalTripWt = simPackedWt + simWornWt + simConsWt;
+
+    // Capacity constraint (option C): selected backpack's comfortWeightG and
+    // capacityL. Load in the pack = packed + consumables (worn stays on body).
+    // Volume heuristic: packed gear ≈ 100 g/L (documented at the warning).
+    var packCapWarn = '';
+    if (selPack) {
+      var loadG = simPackedWt + simConsWt;
+      var estVolL = Math.round(loadG / 100);
+      var overW = selPack.comfortWeightG != null && selPack.comfortWeightG > 0 && loadG > selPack.comfortWeightG;
+      var overV = selPack.capacityL != null && selPack.capacityL > 0 && estVolL > selPack.capacityL;
+      if (overW || overV) {
+        var capBits = [];
+        if (selPack.capacityL != null) capBits.push(selPack.capacityL + ' L');
+        if (selPack.comfortWeightG != null) capBits.push((selPack.comfortWeightG / 1000).toFixed(1) + ' kg');
+        packCapWarn = '<div class="sim-cap-warn" role="status">' +
+          '⚠️ ' + _t('panel.gearOptimizer.packOverCapacity', 'Over pack capacity') +
+          ' — ' + (loadG / 1000).toFixed(1) + ' kg · ~' + estVolL + ' L ' +
+          _t('panel.gearOptimizer.vsPack', 'vs') + ' ' + _esc(selPack.name) +
+          (capBits.length ? ' (' + capBits.join(' / ') + ')' : '') +
+          '</div>';
+      }
+    }
 
     var ulCls = simTotalTripWt < 4500 ? '' : simTotalTripWt < 9000 ? ' ul-light' : ' ul-heavy';
     var ulLabel = simTotalTripWt < 4500 ? _t('panel.gearOptimizer.ulSuper', '🟢 Super Ultralight (<4.5kg)') : simTotalTripWt < 9000 ? _t('panel.gearOptimizer.ulLight', '🟡 Lightweight (<9.0kg)') : _t('panel.gearOptimizer.ulHeavy', '🔴 Traditional (>9.0kg)');
@@ -1941,17 +2014,20 @@
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-style"><span class="pill-ico" id="pill-style-ico">' + (styleIcons[_simTripStyle] || '⛺') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + (styleLabels[_simTripStyle] || 'Overnight') + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-style"><span class="pill-ico" id="pill-style-ico">' + pillStyleIco + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + _esc(pillStyleVal) + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-style">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectTripStyle', 'Select Trip Style') + '</span></div>' +
             '<div class="sim-picker-options">' +
               // Ordered by TIME ON TRAIL (user request): the shortest trip
               // leads and the longest trails, so the list reads like the trips
               // it describes. Presentation only — `_simTripStyle` keeps its
-              // own default and persisted value.
+              // own default and persisted value. Style stays active by its own
+              // value; a selected pack is active below and drives the pill +
+              // capacityL constraint (option C).
               _simOptHtml('data-style-opt="day" data-style-ico="🎒" data-style-label="Day Fastpack"', '🎒', _t('panel.gearOptimizer.styleDay', 'Day Fastpack'), _t('panel.gearOptimizer.styleDescDay', 'No sleep/shelter — lightest possible pack'), _simTripStyle === 'day') +
               _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', _t('panel.gearOptimizer.styleOvernight', 'Overnight'), _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep &amp; shelter included'), _simTripStyle === 'overnight') +
               _simOptHtml('data-style-opt="multi" data-style-ico="🏔️" data-style-label="Multi-Day Trek"', '🏔️', _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek'), _t('panel.gearOptimizer.styleDescMulti', 'Extra food &amp; fuel for longer routes'), _simTripStyle === 'multi') +
+              _simBackpackOptionsHtml() +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -2012,6 +2088,7 @@
               '<span class="stll-lbl">' + _t('panel.gearOptimizer.totalSkinOut', 'Total Skin-Out Weight:') + '</span>' +
               '<span class="stll-val" id="sim-pack-weight">' + (simTotalTripWt / 1000).toFixed(2) + ' kg</span>' +
             '</div>' +
+            packCapWarn +
           '</div>' +
         '</div>' +
         '<div class="sim-hud-card sim-hud-actions">' +
@@ -3916,6 +3993,21 @@
           _softRefreshAll();
         });
       })(sopts[so]);
+    }
+
+    var popts = container.querySelectorAll('[data-pack-opt]');
+    for (var po = 0; po < popts.length; po++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          // Toggle off on re-click of the active pack; otherwise select it.
+          // Selecting a pack does NOT change _simTripStyle (shelter/consumable
+          // logic) — it only drives the pill + capacityL constraint (option C).
+          var id = btn.getAttribute('data-pack-opt');
+          _simPackId = (String(_simPackId) === String(id)) ? null : id;
+          _saveState();
+          _softRefreshAll();
+        });
+      })(popts[po]);
     }
 
     var aopts = container.querySelectorAll('[data-act-opt]');
