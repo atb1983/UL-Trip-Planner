@@ -2124,38 +2124,8 @@
   }
 
   function _renderAnatomyModal() {
-    // Plugin off → the whole matrix is 'any activity', so the modal matches
-    // on temperature alone.
-    var targetAct = _activitiesPluginEnabled() ? (_anatomyAct || 'hiking') : 'any';
-    var matchedTemp = _tempByKey(_anatomyTemp) || TEMPS[3];
-    var weatherLabel = _simWeather.toUpperCase();
-
-    var items = CATS['Clothing'].items.filter(function (i) { return _matches(i, matchedTemp.key, targetAct); });
-    var baseItems = items.filter(function (i) { return i.layer === 'active'; });
-    var midItems = items.filter(function (i) { return i.layer === 'static'; });
-    var shellItems = items.filter(function (i) { return i.layer === 'shell'; });
-    var bottomItems = items.filter(function (i) { return i.layer === 'bottom'; });
-    var sockItems = items.filter(function (i) { return i.layer === 'socks'; });
-    var shoeItems = items.filter(function (i) { return i.layer === 'shoes'; });
-    var accItems = items.filter(function (i) { return i.layer === 'acc' || i.layer === 'gloves'; });
-
-    var baseText = baseItems.map(function(i){ return i.name; }).join(', ') || 'None equipped';
-    var midText = midItems.map(function(i){ return i.name; }).join(', ') || (_simTemp <= 8 ? 'Missing Midlayer!' : 'Not needed');
-    var shellText = shellItems.map(function(i){ return i.name; }).join(', ') || (_simWeather === 'rain' ? '⚠️ Missing 20k Hardshell!' : 'Not needed');
-    var bottomText = bottomItems.map(function(i){ return i.name; }).join(', ') || 'None equipped';
-    var feetText = (sockItems.concat(shoeItems)).map(function(i){ return i.name; }).join(', ') || 'None equipped';
-    var headText = accItems.map(function(i){ return i.name; }).join(', ') || 'Standard Buff / Beanie';
-
-    var isRain = _simWeather === 'rain' || _simWeather === 'snow';
-    var isWind = _simWeather === 'wind';
-    var torsoHighlight = isRain || isWind ? ' weather-highlight' : '';
-
-    var bandChips = '';
-    for (var t = 0; t < TEMPS.length; t++) {
-      var active = TEMPS[t].key === matchedTemp.key ? ' active' : '';
-      bandChips += '<button type="button" class="preset-btn' + active + '" data-anatomy-band="' + TEMPS[t].key + '">' + TEMPS[t].icon + ' ' + _esc(TEMPS[t].label) + '</button>';
-    }
-
+    // Overlay shell only — the card body is _anatomyModalCardHtml() so the
+    // same builder owns both the initial embed and in-place band refreshes.
     return '<div class="gop-anatomy-modal-overlay" id="anatomy-modal" hidden>' + _anatomyModalCardHtml() + '</div>';
   }
 
@@ -2174,7 +2144,11 @@
     var bottomItems = items.filter(function (i) { return i.layer === 'bottom'; });
     var sockItems = items.filter(function (i) { return i.layer === 'socks'; });
     var shoeItems = items.filter(function (i) { return i.layer === 'shoes'; });
-    var accItems = items.filter(function (i) { return i.layer === 'acc' || i.layer === 'gloves'; });
+    // Head is headwear ONLY. Gloves are hand wear shown with the torso/core
+    // kit (user: "gloves should be part of the Torso & Core") — they used to
+    // ride the same acc|gloves filter into Head & Neck.
+    var accItems = items.filter(function (i) { return i.layer === 'acc'; });
+    var gloveItems = items.filter(function (i) { return i.layer === 'gloves'; });
     var noneEq = _t('panel.gearOptimizer.noneEquipped', 'None equipped');
     var baseText = baseItems.map(function (i) { return i.name; }).join(', ') || noneEq;
     var midText = midItems.map(function (i) { return i.name; }).join(', ') || (_simTemp <= 8 ? _t('panel.gearOptimizer.missingMidlayer', 'Missing Midlayer!') : _t('panel.gearOptimizer.notNeeded', 'Not needed'));
@@ -2182,13 +2156,19 @@
     var bottomText = bottomItems.map(function (i) { return i.name; }).join(', ') || noneEq;
     var feetText = (sockItems.concat(shoeItems)).map(function (i) { return i.name; }).join(', ') || noneEq;
     var headText = accItems.map(function (i) { return i.name; }).join(', ') || _t('panel.gearOptimizer.buffBeanie', 'Standard Buff / Beanie');
+    var gloveText = gloveItems.map(function (i) { return i.name; }).join(', ');
     var isRain = _simWeather === 'rain' || _simWeather === 'snow';
     var isWind = _simWeather === 'wind';
     var torsoHighlight = isRain || isWind ? ' weather-highlight' : '';
+    var torsoBody = baseText + ' ➔ ' + midText + ' ➔ ' + shellText;
+    if (gloveText) torsoBody += ' · ' + gloveText;
     var bandChips = '';
     for (var t = 0; t < TEMPS.length; t++) {
-      var active = TEMPS[t].key === matchedTemp.key ? ' active' : '';
-      bandChips += '<button type="button" class="preset-btn' + active + '" data-anatomy-band="' + TEMPS[t].key + '">' + TEMPS[t].icon + ' ' + _esc(TEMPS[t].label) + '</button>';
+      var isActive = TEMPS[t].key === matchedTemp.key;
+      // aria-pressed + .active: the selected band must be visible without
+      // relying on hover (user: the Switch Temperature Band row must show
+      // which element is selected).
+      bandChips += '<button type="button" class="preset-btn' + (isActive ? ' active' : '') + '" data-anatomy-band="' + TEMPS[t].key + '" aria-pressed="' + (isActive ? 'true' : 'false') + '">' + TEMPS[t].icon + ' ' + _esc(TEMPS[t].label) + '</button>';
     }
     return '<div class="anatomy-modal" role="dialog" aria-modal="true" aria-label="' + _t('panel.gearOptimizer.anatomyTitle', 'Simulated Layering Anatomy') + '">' +
       '<div class="anatomy-modal-header">' +
@@ -2209,7 +2189,7 @@
               '<div class="body-zone zone-head"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneHead', 'Head &amp; Neck') + '</span><span class="body-zone-items">' + _esc(headText) + '</span></div>' +
               '<div class="body-zone zone-torso' + torsoHighlight + '">' +
                 '<span class="body-zone-title">' + _t('panel.gearOptimizer.zoneTorso', 'Torso &amp; Core') + (isRain ? ' (🌧️ 20,000mm DWR)' : isWind ? ' (💨 0 CFM Windblock)' : '') + '</span>' +
-                '<span class="body-zone-items">' + _esc(baseText + ' ➔ ' + midText + ' ➔ ' + shellText) + '</span>' +
+                '<span class="body-zone-items">' + _esc(torsoBody) + '</span>' +
               '</div>' +
               '<div class="body-zone zone-legs"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneLegs', 'Lower Body') + '</span><span class="body-zone-items">' + _esc(bottomText) + '</span></div>' +
               '<div class="body-zone zone-feet"><span class="body-zone-title">' + _t('panel.gearOptimizer.zoneFeet', 'Feet &amp; Trail') + '</span><span class="body-zone-items">' + _esc(feetText) + '</span></div>' +

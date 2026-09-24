@@ -10036,6 +10036,7 @@ async function runTests() {
       { name: 'Down Vest', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
       { name: 'Trail Shorts', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range_gt18', bestForActivity: 'any', weight: 250 },
       { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'any' },
+      { name: 'Thermal Gloves', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Gloves', bestForTemp: 'lt0;range0_2;range2_5', bestForActivity: 'any' },
       { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
     ];
     const ls = (extra) => {
@@ -10161,7 +10162,7 @@ async function runTests() {
     // 2b. Category-rail badge counters follow the ACTIVE filters (user:
     //     "gop-cat-rail badge counters should account for filtering") — the
     //     Clothing tab's count/weight are the filtered view, not the raw
-    //     closet total. Heavy drops the 250g Trail Shorts (6 → 5 Clothing).
+    //     closet total. Heavy drops the 250g Trail Shorts (7 → 6 Clothing).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', base());
       const slot = mount(win);
@@ -10180,12 +10181,12 @@ async function runTests() {
       };
       const before = clothTab();
       t.assert(before !== null, 'Clothing tab exists inside #gop-cat-rail');
-      t.assert(cntOf(before) === 6,
-        'Clothing rail badge shows 6 items with no filters (got ' + cntOf(before) + ')');
+      t.assert(cntOf(before) === 7,
+        'Clothing rail badge shows 7 items with no filters (got ' + cntOf(before) + ')');
       toggleFilter(slot, evt, 'heavy');
       const after = clothTab();
-      t.assert(cntOf(after) === 5,
-        'Heavy filter shrinks the Clothing rail badge to 5 (got ' + cntOf(after) + ')');
+      t.assert(cntOf(after) === 6,
+        'Heavy filter shrinks the Clothing rail badge to 6 (got ' + cntOf(after) + ')');
       t.assert(wtOf(after) !== wtOf(before) || cntOf(after) !== cntOf(before),
         'filtered badge state differs from the raw closet total');
     }
@@ -10335,6 +10336,67 @@ async function runTests() {
       t.assert(reopened === overlayBefore && !reopened.hasAttribute('hidden')
         && allText(reopened).indexOf('0–2°C') !== -1,
         'row preview opens the SAME overlay with the clicked band content (0–2°C)');
+    }
+
+    // 6c. Zone placement: gloves ride the Torso & Core zone, never Head &
+    //     Neck (user: "gloves should be part of the Torso & Core"). The
+    //     selected band chip is visibly active + aria-pressed without hover
+    //     (user: Switch Temperature Band must show which element is selected).
+    {
+      const allText = (el) => {
+        if (!el) return '';
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += allText(c); });
+        return s;
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      slot.querySelector('#btn-open-sim-anatomy').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-anatomy') }));
+      // Switch to the <0°C band so Thermal Gloves match.
+      const lt0Chip = slot.querySelector('[data-anatomy-band="lt0"]');
+      lt0Chip.dispatchEvent(evt('click', { target: lt0Chip }));
+      const head = slot.querySelector('.zone-head');
+      const torso = slot.querySelector('.zone-torso');
+      const headTxt = allText(head);
+      const torsoTxt = allText(torso);
+      t.assert(headTxt.indexOf('Thermal Gloves') === -1,
+        'gloves are NOT listed under Head & Neck (got: ' + headTxt + ')');
+      t.assert(torsoTxt.indexOf('Thermal Gloves') !== -1,
+        'gloves ARE listed under Torso & Core (got: ' + torsoTxt + ')');
+      // Accessory (Buff) still belongs to Head.
+      t.assert(headTxt.indexOf('Merino Buff') !== -1,
+        'acc layer (Merino Buff) stays under Head & Neck');
+      // Active band chip: .active class + aria-pressed="true"; the others are false.
+      // Re-query after the click: the in-place card refresh REPLACES the chip
+      // nodes, so a pre-click reference would be detached (stale).
+      const chips = slot.querySelectorAll('[data-anatomy-band]');
+      const liveLt0 = slot.querySelector('[data-anatomy-band="lt0"]');
+      let activeCount = 0;
+      let pressedCount = 0;
+      chips.forEach((c) => {
+        if (c.classList.contains('active')) activeCount++;
+        if (c.getAttribute('aria-pressed') === 'true') pressedCount++;
+      });
+      t.assert(activeCount === 1 && pressedCount === 1
+        && liveLt0 !== null && liveLt0.classList.contains('active')
+        && liveLt0.getAttribute('aria-pressed') === 'true',
+        'exactly one band chip is .active + aria-pressed=true (active=' + activeCount + ', pressed=' + pressedCount + ')');
+    }
+
+    // 6d. CSS pins: the selected .preset-btn paints without :hover, and the
+    //     torso zone is the one that carries gloves (structure assertion
+    //     against the source CSS/markup builders).
+    {
+      const css = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
+      t.assert(/\.preset-btn\.active\s*,\s*\.preset-btn\[aria-pressed="true"\]/.test(css)
+        && /background:\s*rgba\(245,\s*158,\s*11/.test(css),
+        'CSS ships a visible .preset-btn.active / [aria-pressed=true] selected state (not hover-only)');
+      const mjs = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'));
+      t.assert(/layer === 'gloves'/.test(mjs)
+        && /if \(gloveText\) torsoBody \+=/.test(mjs),
+        'source splits gloves into torsoBody (not the head acc|gloves filter)');
+      t.assert(!/layer === 'acc' \|\| i\.layer === 'gloves'/.test(mjs),
+        'the old acc|gloves head filter is gone');
     }
 
     // 7. Mockup parity: UL classification badge in the drawer, row-level
