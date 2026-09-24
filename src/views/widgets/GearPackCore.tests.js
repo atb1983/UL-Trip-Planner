@@ -729,6 +729,111 @@ async function runTests() {
       'no bare -- Dawn Low when the payload states a low');
   });
 
+  await tester.group('_getWeather: origin candidates + env-preview fallback (no bare --)', (t) => {
+    // Bridge keyed by originName / coords while the draft label is cold —
+    // ask every candidate the AT prime may have used.
+    const seen = [];
+    const a = buildCore();
+    a.api.window.__tdWeatherService = {
+      getWeatherData(origin) {
+        seen.push(String(origin));
+        if (String(origin) === 'Madrid' || String(origin) === '40.4,-3.7') {
+          return {
+            current: { temp: 22, wind: 7, rain: 10 },
+            days: [{ actualLow: 4, actualHigh: 19 }],
+          };
+        }
+        return null;
+      },
+    };
+    const byName = a.api._getWeather({
+      origin: 'Waypoint 1', originName: 'Madrid',
+      originLat: 40.4, originLon: -3.7, durationDays: 1,
+    });
+    t.assert(seen.indexOf('Waypoint 1') !== -1 && seen.indexOf('Madrid') !== -1,
+      'candidates include label and originName (saw: ' + seen.join(', ') + ')');
+    t.assert(byName.tempLow === 4 && byName.nightTemp === '4°C',
+      'originName key answers the trip low: ' + byName.nightTemp);
+    t.assert(byName.hasLive === true, 'resolved origin marks hasLive');
+
+    const seen2 = [];
+    const b = buildCore();
+    b.api.window.__tdWeatherService = {
+      getWeatherData(origin) {
+        seen2.push(String(origin));
+        if (String(origin) === '40.4,-3.7') {
+          return {
+            current: { temp: 18, wind: 3, rain: 0 },
+            days: [{ actualLow: -1, actualHigh: 12 }],
+          };
+        }
+        return null;
+      },
+    };
+    const byCoords = b.api._getWeather({
+      origin: 'Trailhead', originName: 'Sierra',
+      originLat: 40.4, originLon: -3.7, durationDays: 1,
+    });
+    t.assert(seen2.indexOf('40.4,-3.7') !== -1,
+      'candidates include coords string (saw: ' + seen2.join(', ') + ')');
+    t.assert(byCoords.tempLow === -1 && byCoords.nightTemp === '-1°C',
+      'coords key answers when names miss: ' + byCoords.nightTemp);
+
+    // Bridge cold/null — env-preview seam already holds the trip's days[].
+    const c = buildCore();
+    c.api.window.__tdWeatherService = { getWeatherData() { return null; } };
+    c.api.window.__tdLastWeatherData = {
+      temp: 20, wind: 5, rain: 10, isDemo: false,
+      days: [
+        { actualLow: 7, actualHigh: 23 },
+        { actualLow: 2, actualHigh: 18 },
+      ],
+    };
+    const seamOnly = c.api._getWeather({ origin: 'Yosemite', durationDays: 2 });
+    t.assert(seamOnly.tempLow === 2 && seamOnly.nightTemp === '2°C',
+      'env-preview days fill Dawn Low when the bridge returns null: ' + seamOnly.nightTemp);
+    t.assert(seamOnly.tempHigh === 23 && seamOnly.dayTemp === '23°C',
+      'env-preview days fill Day Peak: ' + seamOnly.dayTemp);
+    t.assert(seamOnly.hasLive === true && seamOnly.tripTempKnown === true,
+      'env-preview payload counts as live temperature context');
+    t.assert(seamOnly.nightTemp !== '--',
+      'no bare -- when the designer seam has a real low');
+
+    // Bridge answers current-without-days; seam has the day rows.
+    const d = buildCore();
+    d.api.window.__tdWeatherService = {
+      getWeatherData() { return { current: { temp: 21, wind: 4, rain: 0 } }; },
+    };
+    d.api.window.__tdLastWeatherData = {
+      temp: 21, isDemo: false,
+      days: [{ actualLow: 6, actualHigh: 24 }],
+    };
+    const mixed = d.api._getWeather({ origin: 'X', durationDays: 1 });
+    t.assert(mixed.tempLow === 6 && mixed.nightTemp === '6°C',
+      'seam days fill the missing low beside a current-only bridge payload: ' + mixed.nightTemp);
+
+    // Demo seam is never trusted (would fake a forecast).
+    const e = buildCore();
+    e.api.window.__tdWeatherService = { getWeatherData() { return null; } };
+    e.api.window.__tdLastWeatherData = {
+      temp: 16, isDemo: true,
+      days: [{ actualLow: -99, actualHigh: 99 }],
+    };
+    const demoSeam = e.api._getWeather({ origin: 'X', intensity: 'mod' });
+    t.assert(demoSeam.tempLow !== -99,
+      'demo env-preview seam is ignored (invented intensity or --, not fake days)');
+
+    // Empty origin still falls back to Mock City (legacy contract).
+    const seen3 = [];
+    const f = buildCore();
+    f.api.window.__tdWeatherService = {
+      getWeatherData(origin) { seen3.push(String(origin)); return null; },
+    };
+    f.api._getWeather({});
+    t.assert(seen3.indexOf('Mock City') !== -1,
+      'no origin still asks Mock City (saw: ' + seen3.join(', ') + ')');
+  });
+
   await tester.group('backpack is a FIRST-CLASS category that leads the pack (user request)', (t) => {
     const a = buildCore();
 
