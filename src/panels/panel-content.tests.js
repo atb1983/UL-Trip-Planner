@@ -10549,6 +10549,11 @@ async function runTests() {
         && text.indexOf('Total skin-out:') !== -1
         && /\d+\.\d{2} kg/.test(text),
         'Ultralight states the live saving versus Recommended, including both totals');
+      const savingsCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
+      const savingsStart = savingsCss.indexOf('.gop-ultralight-savings {');
+      const savingsBlock = savingsCss.slice(savingsStart, savingsCss.indexOf('}', savingsStart));
+      t.assert(/padding:\s*12px/.test(savingsBlock),
+        'the Ultralight comparison has breathing room above its copy');
       t.assert(slot.querySelector('#sim-pack-weight').textContent !== '0.00 kg',
         'the live simulator total remains available alongside the comparison');
     }
