@@ -13,7 +13,7 @@
 {
   _meta: {
     name: "Gear Optimizer Recommendation Engine & Weather Triggers Specification",
-    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems.",
+    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization. UV and insect advisories do not silently become required layers.",
     schemaVersion: "2.2.0",
     consumedBy: [
       "src/services/GearKit.mjs",
@@ -199,9 +199,9 @@
       anyOfRule: [],
     },
     Companion: {
-      baseRequiredLayers: ["companion"],
+      baseRequiredLayers: ["dog"],
       temperatureTiers: [
-        { atBandIndex: 1, maxTempBand: "range0_2", addRequiredLayers: ["companion-sleep"] },
+        { atBandIndex: 1, maxTempBand: "range0_2", addRequiredLayers: ["dog-sleep"] },
       ],
       anyOfRule: [],
     },
@@ -257,8 +257,8 @@
       hygiene: ["trowel", "wipes", "soap", "bidet", "sanitizer", "toothbrush", "toothpaste", "toilet paper"],
     },
     Companion: {
-      companion: ["companion", "pet", "dog", "coat", "harness", "leash", "booties", "bowl", "backpack", "collar", "safety light"],
-      "companion-sleep": ["companion sleep", "pet sleep", "dog sleep", "pet bed", "pet pad", "pet sleeping bag", "pet fleece"],
+      dog: ["companion", "pet", "dog", "coat", "harness", "leash", "booties", "bowl", "backpack", "collar", "safety light"],
+      "dog-sleep": ["companion sleep", "pet sleep", "dog sleep", "pet bed", "pet pad", "pet sleeping bag", "pet fleece"],
     },
     Other: {
       Other: ["other", "misc", "miscellaneous", "wallet", "keys", "id", "trekking poles", "camera"],
@@ -1680,7 +1680,7 @@
         id: "suggest-winter-gas",
         name: "Four-Season Isobutane Fuel Mix (230g)",
         icon: "⛽",
-        layer: "stove",
+        layer: "winter-fuel",
         weightGrams: 360,
         weightDisplay: "360 g",
         tempBands: ["lt0", "range0_2"],

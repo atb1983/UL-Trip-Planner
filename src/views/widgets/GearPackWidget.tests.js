@@ -5341,7 +5341,10 @@ async function runTests() {
         // No subcategory: keeps the layer-label fallback (not empty).
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
       ],
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true })
+      },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -6644,8 +6647,8 @@ async function runTests() {
 
     // Two owned backpacks are both valid carry systems, but recommended mode
     // must present one usable pack choice rather than badge every compatible
-    // backpack as a separate recommendation. A checklist row wins when one is
-    // already selected; otherwise the first matching closet row is the one.
+    // backpack as a separate recommendation. With equal fit, the shared
+    // policy uses the lighter tiebreaker; a checklist row still wins.
     const sbBackpacks = buildSandbox({
       gear: [
         { name: 'Backpack', category: 'Backpack 🎒', subcategory: 'Essentials>Pack', weight: 1100, bestForTemp: 'any', bestForActivity: 'any' },
@@ -6660,9 +6663,9 @@ async function runTests() {
     const backpackSlot = buildMockSlot();
     sbBackpacks.sandbox.window.mountGearPackWidget(backpackSlot);
     const backpackHtml = backpackSlot._innerHTML;
-    t.assert((backpackHtml.match(/data-gp-item="Backpack"/g) || []).length === 1
-      && (backpackHtml.match(/data-gp-item="my backpack"/g) || []).length === 0,
-      'recommended mode offers one carry-system backpack, not every compatible backpack');
+    t.assert((backpackHtml.match(/data-gp-item="Backpack"/g) || []).length === 0
+      && (backpackHtml.match(/data-gp-item="my backpack"/g) || []).length === 1,
+      'recommended mode offers the shared lighter carry-system pick, not every compatible backpack');
 
     const sbSelectedBackpack = buildSandbox({
       gear: [
@@ -6682,6 +6685,49 @@ async function runTests() {
     t.assert((selectedBackpackHtml.match(/data-gp-item="Backpack"/g) || []).length === 0
       && (selectedBackpackHtml.match(/data-gp-item="my backpack"/g) || []).length === 1,
       'a checklist-selected backpack remains the single visible carry choice');
+
+    // The same shared policy applies to every layer. Two compatible cookware
+    // rows produce one Active Trip recommendation, matching the Optimizer kit
+    // card. On a freezing trip, fuel is a separate selected role while stove
+    // cardinality remains one.
+    const sbCookware = buildSandbox({
+      gear: [
+        { name: 'Titanium Cook Pot', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 80, bestForTemp: 'any', bestForActivity: 'any' },
+        { name: 'Heavy Stock Pot', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 20, tempLow: 18 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbCookware.sandbox);
+    const cookwareSlot = buildMockSlot();
+    sbCookware.sandbox.window.mountGearPackWidget(cookwareSlot);
+    const cookwareHtml = cookwareSlot._innerHTML;
+    t.assert((cookwareHtml.match(/data-gp-item="Titanium Cook Pot"/g) || []).length === 1
+      && cookwareHtml.indexOf('data-gp-item="Heavy Stock Pot"') === -1,
+      'Active Trip Recommended lists one cookware pick, matching the Optimizer policy');
+
+    const sbFuel = buildSandbox({
+      gear: [
+        { name: 'UL Canister Stove', category: 'Cook & Hydration', subcategory: 'Stove', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
+        { name: 'Backup Stove', category: 'Cook & Hydration', subcategory: 'Stove', weight: 240, bestForTemp: 'any', bestForActivity: 'any' },
+        { name: 'Winter Gas Mix', category: 'Cook & Hydration', subcategory: 'Stove', weight: 230, bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 2, tempLow: 1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbFuel.sandbox);
+    const fuelSlot = buildMockSlot();
+    sbFuel.sandbox.window.mountGearPackWidget(fuelSlot);
+    const fuelHtml = fuelSlot._innerHTML;
+    t.assert((fuelHtml.match(/data-gp-item="UL Canister Stove"/g) || []).length === 1
+      && fuelHtml.indexOf('data-gp-item="Backup Stove"') === -1,
+      'freezing Active Trip recommendation still contains exactly one stove');
+    t.assert((fuelHtml.match(/data-gp-item="Winter Gas Mix"/g) || []).length === 1,
+      'legacy Stove-subcategory fuel is listed once as its own winter-fuel role');
   });
 
   await tester.group('Missing-mandatory is band-scaled (shared requiredLayers; shoes+socks always)', async (t) => {
@@ -6714,6 +6760,8 @@ async function runTests() {
       'warm trip (18°C) requires footwear + socks — Trail Sandals + Ankle Liner Socks (user report)');
     t.assert(warmHtml.indexOf('Sun Hat / Cap') !== -1,
       'warm trip (18°C) requires headwear — shown as Sun Hat / Cap (was missing entirely)');
+    t.assert(warmHtml.indexOf('Winter Gas Mix') === -1,
+      'warm trip does not surface the separate cold-only winter-fuel recommendation');
     t.assert(warmHtml.indexOf('Trail Running Shoes') === -1
       && warmHtml.indexOf('Merino Wool Hiking Socks') === -1
       && warmHtml.indexOf('Warm Beanie') === -1
@@ -6737,6 +6785,8 @@ async function runTests() {
     const missingCold = coldLayers.filter(function (n) { return coldHtml.indexOf(n) !== -1; });
     t.assert(missingCold.length === 8,
       'sub-freezing trip requires all 8 layers, matching the optimizer lt0 row (got ' + missingCold.length + ': ' + missingCold.join(', ') + ')');
+    t.assert(coldHtml.indexOf('Winter Gas Mix') !== -1,
+      'sub-freezing Cook coverage surfaces winter fuel separately from the stove');
 
     // 4. Cycling never recommends Trail Sandals — a warm cycling trip gets
     //    stiff-soled Cycling Shoes instead (user report).

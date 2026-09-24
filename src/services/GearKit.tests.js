@@ -17,11 +17,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadJson5Config } = require('../../server/config-loader.mjs');
 
-function loadKit() {
+const ENGINE_FIXTURE = loadJson5Config(
+  path.join(__dirname, '..', '..', 'fixtures', 'gear-optimizer-engine.json5')
+).parsed;
+
+function loadKit(overrides) {
   const source = fs.readFileSync(path.join(__dirname, 'GearKit.mjs'), 'utf8')
     .replace(/^\s*export\s+[^;]+;\s*$/gm, '');
-  const window = {};
+  const window = Object.assign({}, overrides || {});
   window.window = window;
   const sandbox = { window, console };
   vm.createContext(sandbox);
@@ -88,6 +93,10 @@ function run() {
   assert.equal(k.layerFor({ subcategory: 'Clothing 🧥>Camp Layer' }, 'Clothing'), 'static', 'clothing static/carry layer');
   assert.equal(k.layerFor({ subcategory: 'Essentials>Pack' }, 'Backpack'), 'pack', 'Backpack category → pack column');
   assert.equal(k.layerFor({ category: 'Backpack 🎒', subcategory: 'Pack 🎒' }, 'Backpack'), 'pack', 'legacy Backpack category → pack column');
+  assert.equal(k.layerFor({ name: 'Winter Gas Mix', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Stove' }, 'Cook & Hydration'),
+    'winter-fuel', 'legacy Stove rows with recognized fuel names classify as fuel, not a second stove');
+  assert.equal(k.layerFor({ name: 'Four-Season Isobutane Fuel Mix', category: 'Cook & Hydration' }, 'Cook & Hydration'),
+    'winter-fuel', 'fixture fuel keywords classify without a persisted subcategory');
 
   // ── bandForTemp: live temps land on the row the optimizer shows ─────
   assert.equal(k.bandForTemp(-2), 'lt0', 'below zero → lt0');
@@ -133,11 +142,16 @@ function run() {
   assert.equal(k.normWeather('Freezing Snow'), 'snow', 'condition string → snow');
   assert.equal(k.normWeather('High Wind'), 'wind', 'condition string → wind');
   assert.equal(k.normWeather(60), 'rain', 'rain 60% → rain (pack forecast)');
-  assert.equal(k.normWeather(20), 'clear', 'exactly 20% → clear (pack threshold is >20)');
+  assert.equal(k.normWeather(20), 'rain', 'fixture advisory uses ge: the 20% threshold triggers rain');
   assert.equal(k.normWeather(10), 'clear', 'rain 10% → clear');
   assert.equal(k.normWeather(15, 3), 'rain', 'cold (≤8°C) + 15% rain → rain (pack cold+light-rain rule)');
   assert.equal(k.normWeather(15, 20), 'clear', 'mild + 15% rain → clear');
   assert.equal(k.normWeather(null), 'clear', 'no weather → clear');
+  const configuredKit = loadKit({ WEATHER_GEAR_CONFIG: { thresholds: { rain: { advisoryMinPercent: 35 }, wind: { advisoryMinKmh: 18 } } } });
+  assert.equal(configuredKit.normWeather(34), 'clear', 'runtime rain threshold reads the injected weatherTriggers config');
+  assert.equal(configuredKit.normWeather(35), 'rain', 'injected rain advisory threshold is inclusive');
+  assert.equal(configuredKit.normWeather({ windKmh: 18 }), 'wind', 'structured forecast wind uses the injected trigger threshold');
+  assert.equal(configuredKit.normWeather({ windKmh: 17 }), 'clear', 'structured forecast below the wind threshold stays clear');
 
   // ── requiredLayersForBand: the weather-adjusted spec both surfaces use ──
   const base5 = k.requiredLayersForBand('Clothing', 'range5_8', 'clear');
@@ -157,7 +171,15 @@ function run() {
   const windyHot = k.requiredLayersForBand('Clothing', 'gt18', 'wind');
   assert.ok(windyHot.req.indexOf('shell') === -1, 'wind at hot band does NOT force the shell');
   const kit = k.requiredLayersForBand('Essentials', 'lt0', 'rain');
-  assert.equal(kit.req.join(','), 'nav,first', 'non-Clothing categories are weather-independent');
+  assert.equal(kit.req.join(','), 'nav,first,light,sun,repair', 'Essentials coverage matches the shared kit model');
+  assert.equal(k.requiredLayersForBand('Cook & Hydration', 'range2_5', 'clear').req.includes('winter-fuel'), false,
+    'warm Cook coverage does not require winter fuel');
+  assert.equal(k.requiredLayersForBand('Cook & Hydration', 'range0_2', 'clear').req.join(','),
+    'stove,cookware,filter,bottle,winter-fuel', 'freezing Cook coverage requires winter fuel separately from the stove');
+  assert.equal(k.requiredLayersForBand('Shelter', 'range0_2', 'clear').req.join(','), 'stakes,ground',
+    'freezing Shelter coverage requires the visible groundsheet role');
+  assert.equal(k.requiredLayersForBand('Companion', 'range0_2', 'clear').req.join(','), 'dog,dog-sleep',
+    'freezing Companion coverage adds the visible dog-sleep role');
 
   // ── suggestFor: the SAME band × activity catalog lookup both surfaces ──
   const sugHikeCold = k.suggestFor('Clothing', 'range0_2', 'hiking');
@@ -192,7 +214,11 @@ function run() {
   const cook = k.suggestFor('Cook & Hydration', 'any', 'any');
   assert.ok(cook.some((s) => s.layer === 'stove') && cook.some((s) => s.layer === 'cookware')
     && cook.some((s) => s.layer === 'filter') && cook.some((s) => s.layer === 'bottle')
-    && cook.some((s) => s.layer === 'food'), 'Cook & Hydration suggests every kit layer');
+    && cook.some((s) => s.layer === 'food'), 'Cook & Hydration suggests every base kit layer');
+  assert.ok(k.suggestFor('Cook & Hydration', 'lt0', 'any').some((s) => s.layer === 'winter-fuel'),
+    'cold Cook suggestions include the separate winter-fuel role');
+  assert.ok(!k.suggestFor('Cook & Hydration', 'range2_5', 'any').some((s) => s.layer === 'winter-fuel'),
+    'warm Cook suggestions do not show winter fuel');
   const essentials = k.suggestFor('Essentials', 'any', 'any');
   assert.ok(essentials.some((s) => s.layer === 'nav') && essentials.some((s) => s.layer === 'first')
     && essentials.some((s) => s.layer === 'light') && essentials.some((s) => s.layer === 'repair')
@@ -230,6 +256,11 @@ function run() {
   assert.equal(p1.actKey, 'hiking', 'activity normalized');
   assert.equal(p1.weatherToken, 'rain', 'weatherToken normalized');
   assert.ok(p1.required.req.indexOf('shell') !== -1, 'rain trip plan forces the shell');
+  assert.ok(p1.categories['Cook & Hydration'].required.req.indexOf('filter') !== -1
+    && p1.categories['Cook & Hydration'].required.req.indexOf('bottle') !== -1,
+    'strategyPlan exposes the complete Cook coverage projection');
+  assert.ok(p1.categories.Shelter.required.req.indexOf('stakes') !== -1,
+    'strategyPlan exposes Shelter support roles');
   assert.ok(p1.required.req.indexOf('gloves') !== -1, 'rain at 2–5°C forces gloves');
   // Equivalent inputs from both sides → identical plan data.
   const fromOptimizer = k.strategyPlan('recommended', { tempKey: 'range0_2', activity: 'hiking', weather: 'rain' });
@@ -257,16 +288,16 @@ function run() {
   const coldRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
   const coldUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
   const names = (items) => items.map((item) => item.name).join('|');
-  assert.equal(names(warmRecommended), 'Tent|Groundsheet|Tent Footprint|Titanium Stakes',
-    '25°C recommended keeps the conventional Tent + support accessories');
-  assert.equal(names(warmUltralight), 'Bivy Sack|Groundsheet|Tent Footprint|Titanium Stakes',
+  assert.equal(names(warmRecommended), 'Tent|Tent Footprint|Titanium Stakes',
+    '25°C recommended keeps the conventional Tent + one support pick per role');
+  assert.equal(names(warmUltralight), 'Bivy Sack|Tent Footprint|Titanium Stakes',
     '25°C ultralight selects the Bivy shelter system');
-  assert.equal(names(midRecommended), 'Tent|Groundsheet|Tent Footprint|Titanium Stakes',
+  assert.equal(names(midRecommended), 'Tent|Tent Footprint|Titanium Stakes',
     'mid-hot Recommended still keeps the conventional Tent');
-  assert.equal(names(midUltralight), 'Tarp|Groundsheet|Tent Footprint|Titanium Stakes',
+  assert.equal(names(midUltralight), 'Tarp|Tent Footprint|Titanium Stakes',
     'mid-hot Ultralight selects the Tarp shelter system');
-  assert.equal(names(coldRecommended), 'Tent|Groundsheet|Tent Footprint|Titanium Stakes',
-    '5°C recommended selects the tent system + support accessories');
+  assert.equal(names(coldRecommended), 'Tent|Tent Footprint|Titanium Stakes',
+    '5°C recommended selects the tent system + one support pick per role');
   assert.equal(names(coldUltralight), names(coldRecommended),
     '5°C ultralight uses the same Tent shelter selection');
   assert.equal(k.selectStrategyItems({ mode: 'manual', temperature: 25, closetItems: shelterCloset }).length, 0,
@@ -276,10 +307,43 @@ function run() {
     { name: 'UL Canister Stove', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Stove', weight: 180, bestForTemp: 'any', bestForActivity: 'any' }
   ];
   assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 18, closetItems: stoveCloset })),
-    'UL Canister Stove', 'recommended selects one stove system, not every compatible stove row');
+    'UL Canister Stove', 'recommended selects one stove and does not treat winter fuel as a warm-trip stove');
   assert.equal(names(k.selectStrategyItems({ mode: 'ultralight', temperature: 18, closetItems: stoveCloset })),
-    'UL Canister Stove', 'ultralight also selects one stove system');
+    'UL Canister Stove', 'ultralight also selects one stove on a warm trip');
+  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 1, closetItems: stoveCloset })),
+    'Winter Gas Mix|UL Canister Stove', 'freezing recommendations select one stove plus one separate fuel role');
+  const cookwareCloset = [
+    { name: 'Titanium Pot', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 80, bestForTemp: 'any', bestForActivity: 'any' },
+    { name: 'Heavy Stock Pot', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 180, bestForTemp: 'lt0', bestForActivity: 'any' }
+  ];
+  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 18, closetItems: cookwareCloset })),
+    'Titanium Pot', 'shared policy selects one cookware item in Recommended mode');
+  assert.equal(names(k.selectStrategyItems({ mode: 'ultralight', temperature: 1, closetItems: cookwareCloset })),
+    'Titanium Pot', 'shared policy selects one cookware item in Ultralight mode');
+  assert.equal(k.layerSelectionPolicy('Cook & Hydration', 'winter-fuel').maxPerLayer, 1,
+    'winter fuel has its own one-item layer policy');
+  assert.equal(k.layerSelectionPolicy('Shelter', 'tent').group, 'shelter-system',
+    'tent belongs to the declarative shelter alternative group');
   assert.equal(k.wtNum({ wt: '1.5 kg' }), 1500, 'suggestion weight strings are understood in grams');
+
+  // ── Fixture drift gate: the runtime mirrors the documented strategy model.
+  assert.equal(JSON.stringify(k.LAYER_CLASSIFIER), JSON.stringify(ENGINE_FIXTURE.layerClassifier),
+    'GearKit layerClassifier matches the canonical fixture');
+  for (const category of Object.keys(ENGINE_FIXTURE.coverageModel)) {
+    const documented = ENGINE_FIXTURE.coverageModel[category];
+    for (let bandIndex = 0; bandIndex < k.TEMPS.length; bandIndex++) {
+      let expected = documented.baseRequiredLayers.slice();
+      for (const tier of documented.temperatureTiers || []) {
+        if (bandIndex <= tier.atBandIndex) expected.push(...tier.addRequiredLayers);
+      }
+      const actual = k.requiredLayers(category, k.TEMPS[bandIndex].key);
+      assert.equal(JSON.stringify(actual.req), JSON.stringify(expected), `${category} ${k.TEMPS[bandIndex].key} coverage matches fixture`);
+      assert.equal(JSON.stringify(actual.anyOf), JSON.stringify(documented.anyOfRule || []), `${category} ${k.TEMPS[bandIndex].key} anyOf matches fixture`);
+    }
+  }
+  const fixtureSource = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'gear-optimizer-engine.json5'), 'utf8');
+  assert.ok(fixtureSource.includes('UV and insect advisories do not silently become required layers'),
+    'fixture clearly separates advisory weather triggers from required strategy layers');
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);
 }

@@ -738,10 +738,10 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   padding: 3px 7px; min-width: 0; overflow: hidden;
   cursor: pointer; transition: all 0.12s; flex: 0 1 auto; color: var(--text-primary, #e6edf3);
 }
-/* Every chip in a cell expands to share the available width — a lone long
-   name reads in full, and a hit + reuse pair both use the full cell instead
-   of hugging natural size (user: "try both to use the max width available"). */
-.gop-cell-chips > .gop-chip { flex: 1 1 auto; max-width: none; min-width: 0; }
+/* Matrix/compact chips use all available width up to a readable cap. This
+   keeps a lone long-name chip from stretching across the whole 360px cell,
+   while narrow cells still fill 100% and multi-chip rows can still wrap. */
+.gop-cell-chips > .gop-chip { flex: 1 1 auto; width: 100%; max-width: 300px; min-width: 0; }
 .gop-chip:hover { border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
 /* Two-line chip body: icon left + vertically centred, name on top, weight as
    the sublabel below (user request — chips no longer run flat). The name

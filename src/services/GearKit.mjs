@@ -309,6 +309,71 @@ function fmtWt(g) {
 var KIT_CATS = ['Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
 function isKit(catKey) { return KIT_CATS.indexOf(catKey) !== -1; }
 
+// Runtime mirror of the fixture's layerClassifier. GearKit.tests.js compares
+// these lists with the canonical JSON5 so a spec edit cannot silently drift
+// from the browser recommendation engine.
+var LAYER_CLASSIFIER = {
+  'Clothing': {
+    active: ['active', 'base', 't-shirt', 'shirt', 'jersey', 'hoodie', 'hoody', 'sunhoodie', 'sun hoodie', 'tank'],
+    static: ['camp', 'insulation', 'puffy', 'down', 'parka', 'fleece', 'midlayer', 'vest', 'sweater'],
+    shell: ['shell', 'windbreaker', 'windshirt', 'hardshell', 'softshell', 'rain jacket', 'poncho', 'anorak'],
+    bottom: ['bottom', 'pants', 'shorts', 'leggings', 'tights', 'trousers', 'wind pants', 'rain pants'],
+    socks: ['sock', 'socks', 'liner socks', 'merino socks', 'booties'],
+    shoes: ['shoe', 'shoes', 'sandals', 'trail running', 'boots', 'footwear', 'runners'],
+    gloves: ['glove', 'gloves', 'mitt', 'mitts', 'mittens', 'liner gloves', 'overmitts'],
+    acc: ['accessor', 'accessory', 'beanie', 'hat', 'cap', 'buff', 'gaiter', 'balaclava', 'sunglasses', 'headband']
+  },
+  'Sleep': {
+    pad: ['pad', 'mat', 'mattress', 'air pad', 'foam pad', 'ccf'],
+    bag: ['bag', 'quilt', 'sleeping bag', 'liner', 'blanket', 'mummy bag'],
+    top: ['top', 'shirt', 'hoodie', 'fleece', 'thermal top', 'sleep shirt'],
+    bottom: ['bottom', 'pants', 'tights', 'leggings', 'thermal bottoms', 'sleep bottoms'],
+    acc: ['accessor', 'beanie', 'buff', 'socks', 'cap', 'pillow', 'sleep socks', 'camp booties']
+  },
+  'Shelter': {
+    tent: ['tent', 'shelter', 'pyramid', 'freestanding', 'trekking pole tent', 'dome'],
+    tarp: ['tarp', 'flat tarp', 'shaped tarp', 'catenary tarp', 'poncho tarp'],
+    bivy: ['bivy', 'bivvy', 'bug bivy', 'net shelter', 'mesh inner', 'tyvek bivy'],
+    ground: ['ground', 'groundsheet', 'tyvek', 'polycro', 'footprint'],
+    foot: ['footprint', 'foot'],
+    stakes: ['stake', 'stakes', 'pegs', 'guylines', 'tensioners']
+  },
+  'Cook & Hydration': {
+    stove: ['stove', 'burner', 'alcohol stove', 'gas stove', 'canister stove', 'wood stove', 'solid fuel'],
+    cookware: ['cook', 'pot', 'pan', 'mug', 'spoon', 'spork', 'utensil', 'windscreen', 'cold soak', 'cup'],
+    filter: ['filter', 'purifier', 'tablets', 'drops', 'squeeze', 'gravity filter', 'chemical treatment'],
+    bottle: ['bottle', 'flask', 'bladder', 'reservoir', 'dromedary', 'canteen', 'water pouch'],
+    food: ['food', 'meal', 'bag', 'bear canister', 'ursack', 'food bag', 'odor proof'],
+    'winter-fuel': ['winter gas', 'isobutane', 'white gas', 'fuel mix', 'four season fuel']
+  },
+  'Essentials': {
+    nav: ['navigation', 'gps', 'map', 'compass', 'inreach', 'satellite', 'beacon', 'altimeter'],
+    first: ['first aid', 'fak', 'medical', 'bandages', 'blister', 'tweezers', 'meds', 'antiseptic'],
+    light: ['headlamp', 'lamp', 'light', 'torch', 'lantern', 'batteries'],
+    repair: ['repair', 'tape', 'patch', 'sewing', 'cord', 'tenacious tape', 'duct tape'],
+    sun: ['sun', 'sunscreen', 'sunglasses', 'lip balm', 'sun protection'],
+    power: ['power bank', 'battery', 'cable', 'solar', 'charger', 'cord'],
+    hygiene: ['trowel', 'wipes', 'soap', 'bidet', 'sanitizer', 'toothbrush', 'toothpaste', 'toilet paper']
+  },
+  'Companion': {
+    dog: ['companion', 'pet', 'dog', 'coat', 'harness', 'leash', 'booties', 'bowl', 'backpack', 'collar', 'safety light'],
+    'dog-sleep': ['companion sleep', 'pet sleep', 'dog sleep', 'pet bed', 'pet pad', 'pet sleeping bag', 'pet fleece']
+  },
+  'Other': { Other: ['other', 'misc', 'miscellaneous', 'wallet', 'keys', 'id', 'trekking poles', 'camera'] }
+};
+
+function classifierLayer(catKey, token, name) {
+  var spec = LAYER_CLASSIFIER[catKey] || {};
+  var layers = Object.keys(spec);
+  for (var i = 0; i < layers.length; i++) {
+    var keywords = spec[layers[i]] || [];
+    for (var j = 0; j < keywords.length; j++) {
+      if (token.indexOf(keywords[j]) !== -1 || name.indexOf(keywords[j]) !== -1) return layers[i];
+    }
+  }
+  return '';
+}
+
 // ═══ Layer classifier — canonical subcategory-driven ════════════════════
 // How both surfaces "recognize elements": an item's subcategory token
 // ('Clothing 🧥>Socks') maps 1:1 onto the layer column. Tolerates prefixed
@@ -322,6 +387,7 @@ function layerFor(item, catKey) {
   // item bucketed there maps to the single 'pack' carry column. Additive —
   // no other consumer passes this catKey today.
   if (catKey === 'Backpack') return 'pack';
+  var name = String(item.name || item.item || '').toLowerCase();
   var gt = token.indexOf('>');
   if (gt >= 0) token = token.slice(gt + 1);
   token = token.replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
@@ -336,11 +402,11 @@ function layerFor(item, catKey) {
     if (token.indexOf('glove') >= 0) return 'gloves';
     if (token.indexOf('accessor') >= 0) return 'acc';
     if (token.indexOf('base') >= 0) return 'active';
-    return '';
+    return classifierLayer(catKey, token, name);
   }
   if (catKey === 'Companion') {
     if (token.indexOf('sleep') >= 0) return 'dog-sleep';
-    return 'dog';
+    return classifierLayer(catKey, token, name) || 'dog';
   }
   if (catKey === 'Sleep') {
     if (token.indexOf('pad') >= 0) return 'pad';
@@ -348,24 +414,29 @@ function layerFor(item, catKey) {
     if (token.indexOf('top') >= 0) return 'top';
     if (token.indexOf('bottom') >= 0) return 'bottom';
     if (token.indexOf('accessor') >= 0) return 'acc';
-    return '';
+    return classifierLayer(catKey, token, name);
   }
   if (catKey === 'Shelter') {
     if (token.indexOf('tent') >= 0) return 'tent';
     if (token.indexOf('tarp') >= 0) return 'tarp';
     if (token.indexOf('bivy') >= 0) return 'bivy';
-    if (token.indexOf('ground') >= 0) return 'ground';
-    if (token.indexOf('footprint') >= 0 || token.indexOf('foot') >= 0) return 'foot';
+    if (token.indexOf('ground') >= 0 || token.indexOf('footprint') >= 0) return 'ground';
+    if (token.indexOf('foot') >= 0) return 'foot';
     if (token.indexOf('stake') >= 0) return 'stakes';
-    return '';
+    return classifierLayer(catKey, token, name);
   }
   if (catKey === 'Cook & Hydration') {
+    // Fuel is a distinct recommendation role, not another stove candidate.
+    // The name check intentionally runs before the legacy `Stove`
+    // subcategory so old rows such as `Cook & Hydration>Stove / Winter Gas
+    // Mix` are separated without rewriting persisted closet data.
+    if (token.indexOf('winter fuel') >= 0 || /winter gas|isobutane|white gas|four[ -]season fuel|fuel mix/.test(name)) return 'winter-fuel';
     if (token.indexOf('stove') >= 0) return 'stove';
     if (token.indexOf('cook') >= 0 || token.indexOf('pot') >= 0 || token.indexOf('pan') >= 0 || token.indexOf('utensil') >= 0) return 'cookware';
     if (token.indexOf('filter') >= 0) return 'filter';
     if (token.indexOf('bottle') >= 0 || token.indexOf('bladder') >= 0 || token.indexOf('dromedary') >= 0 || token.indexOf('reservoir') >= 0) return 'bottle';
     if (token.indexOf('food') >= 0 || token.indexOf('meal') >= 0) return 'food';
-    return '';
+    return classifierLayer(catKey, token, name);
   }
   if (catKey === 'Essentials') {
     if (token.indexOf('navigation') >= 0 || token.indexOf('gps') >= 0 || token.indexOf('map') >= 0 || token.indexOf('compass') >= 0) return 'nav';
@@ -373,9 +444,9 @@ function layerFor(item, catKey) {
     if (token.indexOf('headlamp') >= 0 || token.indexOf('lamp') >= 0 || token.indexOf('light') >= 0) return 'light';
     if (token.indexOf('repair') >= 0 || token.indexOf('tape') >= 0 || token.indexOf('patch') >= 0) return 'repair';
     if (token.indexOf('sun') >= 0 || token.indexOf('sunscreen') >= 0 || token.indexOf('sunglasses') >= 0 || token.indexOf('hat') >= 0) return 'sun';
-    return '';
+    return classifierLayer(catKey, token, name);
   }
-  return 'Other';
+  return classifierLayer(catKey, token, name) || 'Other';
 }
 
 // ═══ Coverage model — essential layers per category × band ═══════════════
@@ -403,10 +474,18 @@ var LAYER_SETS = {
       { at: 0, add: ['acc'] }
     ]
   },
-  'Shelter': { anyOf: [['tent', 'tarp', 'bivy']], base: [], tiers: [] },
-  'Cook & Hydration': { anyOf: [], base: ['stove', 'cookware'], tiers: [] },
-  'Essentials': { anyOf: [], base: ['nav', 'first'], tiers: [] },
-  'Companion': { anyOf: [], base: ['dog'], tiers: [] },
+  'Shelter': {
+    anyOf: [['tent', 'tarp', 'bivy']],
+    base: ['stakes'],
+    tiers: [{ at: 1, add: ['ground'] }]
+  },
+  'Cook & Hydration': {
+    anyOf: [],
+    base: ['stove', 'cookware', 'filter', 'bottle'],
+    tiers: [{ at: 1, add: ['winter-fuel'] }]
+  },
+  'Essentials': { anyOf: [], base: ['nav', 'first', 'light', 'sun', 'repair'], tiers: [] },
+  'Companion': { anyOf: [], base: ['dog'], tiers: [{ at: 1, add: ['dog-sleep'] }] },
   'Other': { anyOf: [], base: ['Other'], tiers: [] }
 };
 
@@ -420,6 +499,30 @@ function requiredLayers(catKey, tempKey) {
   return { req: req, anyOf: spec.anyOf || [] };
 }
 
+// Declarative cardinality contract shared by the optimizer cards, pack
+// summaries and Active Trip list. Every layer contributes one recommended
+// item; the shelter group is one system across three alternative layer keys.
+// Fuel and stove are separate layers, so winter fuel never competes with (or
+// counts as) the single stove recommendation.
+var LAYER_SELECTION_POLICY = {
+  default: { maxPerLayer: 1 },
+  alternativeGroups: [
+    { id: 'shelter-system', category: 'Shelter', layers: ['tent', 'tarp', 'bivy'], maxTotal: 1 }
+  ]
+};
+
+function layerSelectionPolicy(catKey, layer) {
+  var group = null;
+  for (var i = 0; i < LAYER_SELECTION_POLICY.alternativeGroups.length; i++) {
+    var candidate = LAYER_SELECTION_POLICY.alternativeGroups[i];
+    if (candidate.category === catKey && candidate.layers.indexOf(layer) !== -1) {
+      group = candidate.id;
+      break;
+    }
+  }
+  return { maxPerLayer: LAYER_SELECTION_POLICY.default.maxPerLayer, group: group };
+}
+
 // ═══ Weather + strategy plan — the SINGLE data fetch for both surfaces ══
 // The Gear Optimizer's simulator and the Gear Pack's trip forecast both
 // feed ONE canonical weather token, so the weather-adjusted requirement
@@ -428,8 +531,34 @@ function requiredLayers(catKey, tempKey) {
 // 'snow'), loose condition strings, and a numeric rain % (the pack's
 // forecast). The pack's cold+light-rain rule (>10% when the low is ≤ 8°C)
 // is folded in here — it used to live only in the pack.
+function weatherGearConfig() {
+  try {
+    return typeof window !== 'undefined' && window.WEATHER_GEAR_CONFIG ? window.WEATHER_GEAR_CONFIG : null;
+  } catch (_) { return null; }
+}
+
+function weatherThreshold(path, fallback) {
+  var cfg = weatherGearConfig();
+  var value = cfg && cfg.thresholds;
+  var parts = path.split('.');
+  for (var i = 0; i < parts.length && value != null; i++) value = value[parts[i]];
+  var numeric = Number(value);
+  return value != null && value !== '' && Number.isFinite(numeric) ? numeric : fallback;
+}
+
 function normWeather(raw, tempLow) {
   if (raw == null || raw === '') return 'clear';
+  // Structured forecast input lets the canonical weatherTriggers thresholds
+  // feed strategy requirements. Text/simulator tokens remain supported.
+  if (typeof raw === 'object') {
+    var condition = normWeather(raw.condition || raw.conditions || '', tempLow);
+    if (condition !== 'clear') return condition;
+    var rainPct = Number(raw.rainPercent != null ? raw.rainPercent : raw.rain);
+    var windKmh = Number(raw.windKmh != null ? raw.windKmh : raw.wind);
+    if (Number.isFinite(rainPct) && rainPct >= weatherThreshold('rain.advisoryMinPercent', 20)) return 'rain';
+    if (Number.isFinite(windKmh) && windKmh >= weatherThreshold('wind.advisoryMinKmh', 15)) return 'wind';
+    return 'clear';
+  }
   var s = String(raw).trim().toLowerCase();
   if (s === 'clear' || s === 'dry' || s === 'none' || s === 'sunny') return 'clear';
   if (s === 'rain' || s === 'snow' || s === 'wind') return s;
@@ -437,11 +566,12 @@ function normWeather(raw, tempLow) {
   if (s.indexOf('rain') !== -1 || s.indexOf('shower') !== -1 || s.indexOf('drizzle') !== -1 ||
       s.indexOf('storm') !== -1 || s.indexOf('wet') !== -1) return 'rain';
   if (s.indexOf('wind') !== -1) return 'wind';
-  // Numeric input is a rain % — canonical wet thresholds (the pack's rule:
-  // >20% any time, or >10% when the low is ≤ 8°C).
+  // Numeric input is a rain %. The advisory threshold comes from the
+  // canonical weatherTriggers fixture when the build has injected it; the
+  // cold + light-rain rule remains the pack's conservative refinement.
   var n = parseFloat(s);
   if (!isNaN(n)) {
-    if (n > 20) return 'rain';
+    if (n >= weatherThreshold('rain.advisoryMinPercent', 20)) return 'rain';
     if (n > 10 && tempLow != null && Number(tempLow) <= 8) return 'rain';
     return 'clear';
   }
@@ -502,13 +632,25 @@ function strategyPlan(mode, opts) {
     : bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 18)));
   var actKey = normActivityId(opts.activity || 'any');
   var weather = normWeather(opts.weather != null ? opts.weather : (opts.rain != null ? opts.rain : ''), tempLow);
+  var categories = {};
+  var categoryKeys = ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+  for (var ci = 0; ci < categoryKeys.length; ci++) {
+    var category = categoryKeys[ci];
+    categories[category] = {
+      required: requiredLayersForBand(category, tempKey, weather),
+      suggestions: suggestFor(category, tempKey, actKey)
+    };
+  }
   return {
     mode: m,
     bandKey: tempKey,
     actKey: actKey,
     weatherToken: weather,
-    required: requiredLayersForBand('Clothing', tempKey, weather),
-    suggestions: suggestFor('Clothing', tempKey, actKey)
+    // Backward-compatible Clothing projections plus the complete category
+    // plan used by cross-surface audits and future non-Clothing consumers.
+    required: categories.Clothing.required,
+    suggestions: categories.Clothing.suggestions,
+    categories: categories
   };
 }
 
@@ -546,11 +688,13 @@ function selectStrategyItems(opts) {
   var tempKey = normTempKey(opts.tempKey || bandForTemp(opts.temperature == null ? 18 : opts.temperature));
   var actKey = normActivityId(opts.activity || 'any');
   var list = Array.isArray(opts.closetItems) ? opts.closetItems : [];
+  var enforceMatch = opts.matchBand !== false;
+  var applyShelterStrategy = opts.applyShelterStrategy !== false;
   var groups = {};
   var order = [];
   for (var i = 0; i < list.length; i++) {
     var item = list[i];
-    if (!item || !matchForBandActivity(item, tempKey, actKey)) continue;
+    if (!item || (enforceMatch && !matchForBandActivity(item, tempKey, actKey))) continue;
     var catKey = item.category || item.cat || '';
     var layer = item.layer || layerFor(item, catKey);
     if (!layer) continue;
@@ -585,11 +729,6 @@ function selectStrategyItems(opts) {
   }
 
   var selected = [];
-  // Some kit roles are one-of-a-kind systems rather than interchangeable
-  // recommendations. A trip can have only one stove even when the closet
-  // contains several compatible stove/fuel combinations. Keep this rule in
-  // the shared projection so the optimizer and Active Trip list agree.
-  var SINGLETON_LAYERS = { 'Cook & Hydration::stove': true };
   // Recommended deliberately stays on the conventional Tent system. Bivy and
   // tarp are condition-specific alternatives reserved for Ultralight mode.
   var shelter = mode === 'recommended' ? 'tent'
@@ -601,23 +740,24 @@ function selectStrategyItems(opts) {
     // Shelter systems are an anyOf group: a condition selects one system, not
     // every compatible system. Accessories (ground/footprint/stakes) remain
     // independent layers and are selected normally.
-    if (group.catKey === 'Shelter' && (group.layer === 'tent' || group.layer === 'tarp' || group.layer === 'bivy')) {
+    if (applyShelterStrategy && group.catKey === 'Shelter' && (group.layer === 'tent' || group.layer === 'tarp' || group.layer === 'bivy')) {
       if (group.layer !== shelter) continue;
     }
-    var chosen;
-    if (mode === 'recommended') {
-      // Recommended is a list, not a pack action: retain compatible owned
-      // alternatives in the same layer, except for true one-of-a-kind kit
-      // systems such as the stove. The Shelter anyOf group above still
-      // contributes only its one condition-appropriate system.
-      chosen = SINGLETON_LAYERS[group.catKey + '::' + group.layer]
-        ? pick(group.items) : group.items.slice();
-    } else {
-      chosen = pick(group.items);
-    }
-    if (chosen) {
-      if (!Array.isArray(chosen)) chosen = [chosen];
-      for (var c = 0; c < chosen.length; c++) selected.push(chosen[c]);
+    // Winter fuel is a cold-band role. An `any`/wildcard rating on the fuel
+    // item describes the fuel's usability, not a reason to recommend it on a
+    // warm trip; only the 0–2°C-and-colder coverage tiers admit this layer.
+    if (group.catKey === 'Cook & Hydration' && group.layer === 'winter-fuel'
+        && (TEMP_IDX[tempKey] == null || TEMP_IDX[tempKey] > 1)) continue;
+    // The declarative policy owns cardinality. Both modes now recommend the
+    // same best/lightest item for a role; only the ranking strategy and the
+    // shelter-system condition differ.
+    var policy = layerSelectionPolicy(group.catKey, group.layer);
+    var remaining = group.items.slice();
+    for (var c = 0; c < policy.maxPerLayer && remaining.length; c++) {
+      var chosen = pick(remaining);
+      if (!chosen) break;
+      selected.push(chosen);
+      remaining = remaining.filter(function (candidate) { return candidate !== chosen; });
     }
   }
   return selected;
@@ -693,8 +833,8 @@ var SUGGEST = {
     { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
   ],
   'Cook & Hydration': [
-    { name: 'Winter Gas Mix',     icon: '⛽', layer: 'stove', wt: '230 g', temp: ['any'], act: ['any'], cold: true },
     { name: 'UL Canister Stove',  icon: '🔥', layer: 'stove', wt: '180 g', temp: ['any'], act: ['any'] },
+    { name: 'Winter Gas Mix',     icon: '⛽', layer: 'winter-fuel', wt: '230 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true, cold: true },
     { name: 'UL Cook Pot + Pan',  icon: '🍲', layer: 'cookware', wt: '130 g', temp: ['any'], act: ['any'] },
     { name: 'Water Filter',       icon: '💧', layer: 'filter', wt: '90 g', temp: ['any'], act: ['any'] },
     { name: 'Collapsible Bottle', icon: '🧴', layer: 'bottle', wt: '60 g', temp: ['any'], act: ['any'] },
@@ -791,7 +931,10 @@ var GearKit = {
   KIT_CATS: KIT_CATS,
   isKit: isKit,
   layerFor: layerFor,
+  LAYER_CLASSIFIER: LAYER_CLASSIFIER,
   LAYER_SETS: LAYER_SETS,
+  LAYER_SELECTION_POLICY: LAYER_SELECTION_POLICY,
+  layerSelectionPolicy: layerSelectionPolicy,
   requiredLayers: requiredLayers,
   splitMulti: splitMulti,
   matchForBandActivity: matchForBandActivity,

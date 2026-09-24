@@ -19,7 +19,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     active: '👕', insulation: '🧥', shell: '🛡️', bottom: '👖', socks: '🧦', shoes: '🥾',
     gloves: '🧤', accessory: '🧣', carry: '🎒', pad: '🛌', bag: '😴', tent: '⛺',
     tarp: '🎪', bivy: '🛏️', ground: '🧶', foot: '🪢', stakes: '📌', stove: '🔥',
-    cookware: '🍲', filter: '💧', bottle: '🧴', food: '🥣', nav: '🧭', first: '⛑️',
+    'winter-fuel': '⛽', cookware: '🍲', filter: '💧', bottle: '🧴', food: '🥣', nav: '🧭', first: '⛑️',
     light: '🔦', repair: '🩹', sun: '🕶️', top: '👕', dog: '🦴', 'dog-sleep': '🐾'
   };
 

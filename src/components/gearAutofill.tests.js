@@ -109,6 +109,7 @@ async function run() {
     ['Patagonia Nano Puff Jacket', 'Clothing 🧥', 'Active Layer', ['clothing', 'insulation']],
     ['Sawyer Squeeze Water Filter', 'Cook & Hydration 🍳', 'Filter', ['nutrition', 'water']],
     ['Soto Windmaster Stove', 'Cook & Hydration 🍳', 'Stove', ['nutrition', 'kitchen']],
+    ['MSR Isobutane Four-Season Fuel Mix', 'Cook & Hydration 🍳', 'Winter Fuel', ['nutrition', 'kitchen']],
     ['Sea to Summit X-Pot', 'Cook & Hydration 🍳', 'Cookware', ['nutrition', 'kitchen']],
     ['Anker PowerCore 10000', 'Essentials 🧭', 'Headlamp', ['essentials', 'power']],
     ['Goal Zero Flip 24', 'Essentials 🧭', 'Headlamp', ['essentials', 'power']],

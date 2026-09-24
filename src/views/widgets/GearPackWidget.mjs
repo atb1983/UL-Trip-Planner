@@ -2728,11 +2728,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (_recCtx) {
         var _listPresent = _checklistPresentSet(packed);
         var _listRows = [];
-        // A trip has one carry system. When the closet owns several compatible
-        // backpacks, keep one recommended carry row instead of presenting
-        // every owned pack as a separate recommendation. A checklist row wins
-        // when the user has already selected one. Other layers retain their
-        // existing list behavior (multiple compatible rows are intentional).
+        // A trip has one recommended item per category/layer. A checklist row
+        // still wins when the user has already selected one, but compatible
+        // owned alternatives are narrowed through GearKit's shared policy so
+        // this list and the Gear Optimizer recommend the same item names.
         var _gkStrategy = _gk();
         var _sharedBand = _gkStrategy && typeof _gkStrategy.bandForTemp === 'function'
           ? _gkStrategy.bandForTemp(wxCtx.tempLow != null ? wxCtx.tempLow : wxCtx.tempHigh)
@@ -2783,7 +2782,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           if (!lIt) continue;
           var lName = lIt._name || lIt.name || lIt.item || '';
           var lPresent = _packedKeyHas(_listPresent, lName);
-          if (lIt._badge === 'auto' && _sharedSelected && !_sharedSelected[lName]) continue;
+          // Presence is the user's explicit list choice and wins over the
+          // automatic one-per-layer recommendation. Without this guard, an
+          // unticked compatible alternative could not remain beside the pick
+          // even when the user had already added it to the trip checklist.
+          if (lIt._badge === 'auto' && _sharedSelected && !_sharedSelected[lName] && !lPresent) continue;
           if (lIt._badge === 'auto' && _layer(lIt).cls === 'carry' && !lPresent) {
             if (_presentCarry || _carryRecommended) continue;
             _carryRecommended = true;

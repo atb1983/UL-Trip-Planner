@@ -1214,6 +1214,7 @@
     foot:         { cls: 'foot',        label: 'Shelter · Footprint',             color: '#d8b4fe' },
     stakes:       { cls: 'stakes',      label: 'Shelter · Stakes',                color: '#d8b4fe' },
     stove:        { cls: 'stove',       label: 'Cook · Stove',                    color: '#f472b6' },
+    'winter-fuel': { cls: 'winter-fuel', label: 'Cook · Winter fuel',              color: '#f472b6' },
     cookware:     { cls: 'cookware',    label: 'Cook · Cookware',                 color: '#f472b6' },
     filter:       { cls: 'filter',      label: 'Cook · Filter',                   color: '#f472b6' },
     bottle:       { cls: 'bottle',      label: 'Cook · Bottle',                   color: '#f472b6' },
@@ -1228,7 +1229,13 @@
 
   function _layer(item) {
     if (!item) return LAYERS.accessory;
+    var rawName = String(item.name || item.item || '').toLowerCase();
+    // Fuel classification precedes the legacy `Stove` subcategory so an old
+    // persisted `Stove / Winter Gas Mix` row becomes a separate fuel role
+    // without a closet migration or a second cooker recommendation.
+    if (/winter gas|isobutane|white gas|four[ -]season fuel|fuel mix/.test(rawName)) return LAYERS['winter-fuel'];
     var sub = String(item.subcategory || item.subCategory || item.sub_category || item.layer || '').toLowerCase().trim();
+    if (sub.indexOf('winter fuel') >= 0) return LAYERS['winter-fuel'];
     if (sub.indexOf('active') >= 0 || sub.indexOf('baselayer') >= 0 || sub.indexOf('base layer') >= 0 || sub.indexOf('hiking clothing') >= 0) return LAYERS.active;
     if (sub.indexOf('insulation') >= 0 || sub.indexOf('warmth') >= 0 || sub.indexOf('midlayer') >= 0 || sub.indexOf('mid layer') >= 0 || sub.indexOf('fleece') >= 0 || sub.indexOf('puffy') >= 0) return LAYERS.insulation;
     if (sub.indexOf('shell') >= 0 || sub.indexOf('rain') >= 0 || sub.indexOf('weather protection') >= 0 || sub.indexOf('outerwear') >= 0 || sub.indexOf('wind') >= 0) return LAYERS.shell;
@@ -1239,8 +1246,10 @@
     if (sub.indexOf('tent') >= 0 || sub.indexOf('shelter') >= 0 || sub.indexOf('tarp') >= 0 || sub.indexOf('bivy') >= 0) return LAYERS.tent;
     if (sub.indexOf('pad') >= 0 || sub.indexOf('mat') >= 0) return LAYERS.pad;
     if (sub.indexOf('bag') >= 0 || sub.indexOf('quilt') >= 0 || sub.indexOf('sleep') >= 0) return LAYERS.bag;
-    if (sub.indexOf('stove') >= 0 || sub.indexOf('cook') >= 0) return LAYERS.stove;
-    if (sub.indexOf('water') >= 0 || sub.indexOf('hydration') >= 0 || sub.indexOf('filter') >= 0 || sub.indexOf('bottle') >= 0) return LAYERS.filter;
+    if (sub.indexOf('stove') >= 0) return LAYERS.stove;
+    if (sub.indexOf('cook') >= 0) return LAYERS.cookware;
+    if (sub.indexOf('bottle') >= 0 || sub.indexOf('bladder') >= 0 || sub.indexOf('reservoir') >= 0 || sub.indexOf('dromedary') >= 0) return LAYERS.bottle;
+    if (sub.indexOf('water') >= 0 || sub.indexOf('hydration') >= 0 || sub.indexOf('filter') >= 0) return LAYERS.filter;
     if (sub.indexOf('food') >= 0 || sub.indexOf('nutrition') >= 0 || sub.indexOf('snack') >= 0) return LAYERS.food;
     if (sub.indexOf('navigation') >= 0 || sub.indexOf('nav') >= 0 || sub.indexOf('map') >= 0 || sub.indexOf('compass') >= 0 || sub.indexOf('gps') >= 0) return LAYERS.nav;
     if (sub.indexOf('first aid') >= 0 || sub.indexOf('medical') >= 0 || sub.indexOf('med') >= 0) return LAYERS.first;
@@ -1272,7 +1281,7 @@
     if (name.indexOf('tarp') >= 0) return LAYERS.tarp;
     if (name.indexOf('bivy') >= 0 || name.indexOf('bivouac') >= 0) return LAYERS.bivy;
     if (name.indexOf('footprint') >= 0 || name.indexOf('foot print') >= 0) return LAYERS.foot;
-    if (name.indexOf('stove') >= 0 || name.indexOf('gas mix') >= 0 || name.indexOf('canister') >= 0) return LAYERS.stove;
+    if (name.indexOf('stove') >= 0 || name.indexOf('burner') >= 0) return LAYERS.stove;
     if (name.indexOf('pot') >= 0 || name.indexOf('pan') >= 0 || name.indexOf('cookware') >= 0 || name.indexOf('utensil') >= 0 || name.indexOf('spork') >= 0) return LAYERS.cookware;
     if (name.indexOf('filter') >= 0 || name.indexOf('purif') >= 0) return LAYERS.filter;
     if (name.indexOf('bottle') >= 0 || name.indexOf('bladder') >= 0 || name.indexOf('reservoir') >= 0 || name.indexOf('dromedary') >= 0) return LAYERS.bottle;
@@ -1311,7 +1320,7 @@
     insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60,
     // Kit-category layers (typical grams for NOT-IN-CLOSET recommendations).
     'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
-    ground: 120, foot: 150, stakes: 60, stove: 200, cookware: 130,
+    ground: 120, foot: 150, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
     filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
     light: 60, repair: 45, sun: 50, other: 100
   };
@@ -1362,7 +1371,8 @@
     if (cls === 'ground') return lyr.cls === 'ground' || nm.indexOf('groundsheet') >= 0 || nm.indexOf('ground sheet') >= 0 || nm.indexOf('polycro') >= 0;
     if (cls === 'foot') return lyr.cls === 'foot' || nm.indexOf('footprint') >= 0 || nm.indexOf('foot print') >= 0;
     if (cls === 'stakes') return lyr.cls === 'stakes' || nm.indexOf('stake') >= 0;
-    if (cls === 'stove') return lyr.cls === 'stove' || nm.indexOf('stove') >= 0 || nm.indexOf('gas mix') >= 0 || nm.indexOf('canister') >= 0;
+    if (cls === 'stove') return lyr.cls === 'stove' || nm.indexOf('stove') >= 0 || nm.indexOf('burner') >= 0;
+    if (cls === 'winter-fuel') return lyr.cls === 'winter-fuel' || /winter gas|isobutane|white gas|four[ -]season fuel|fuel mix/.test(nm);
     if (cls === 'cookware') return lyr.cls === 'cookware' || nm.indexOf('pot') >= 0 || nm.indexOf('pan') >= 0 || nm.indexOf('cookware') >= 0 || nm.indexOf('utensil') >= 0 || nm.indexOf('spork') >= 0;
     if (cls === 'filter') return lyr.cls === 'filter' || nm.indexOf('filter') >= 0 || nm.indexOf('purif') >= 0;
     if (cls === 'bottle') return lyr.cls === 'bottle' || nm.indexOf('bottle') >= 0 || nm.indexOf('bladder') >= 0 || nm.indexOf('reservoir') >= 0 || nm.indexOf('dromedary') >= 0;
@@ -1476,7 +1486,7 @@
     // Sleep extras / Shelter / Cook & Hydration / Essentials).
     'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
     ground: 'Groundsheet', foot: 'Footprint', stakes: 'Stakes',
-    stove: 'Stove', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
+    stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
     nav: 'Navigation', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
     other: 'Other'
   };
@@ -2037,7 +2047,7 @@
     pad: LAYERS.pad, bag: LAYERS.bag, top: LAYERS.top,
     tent: LAYERS.tent, tarp: LAYERS.tarp, bivy: LAYERS.bivy,
     ground: LAYERS.ground, foot: LAYERS.foot, stakes: LAYERS.stakes,
-    stove: LAYERS.stove, cookware: LAYERS.cookware, filter: LAYERS.filter,
+    stove: LAYERS.stove, 'winter-fuel': LAYERS['winter-fuel'], cookware: LAYERS.cookware, filter: LAYERS.filter,
     bottle: LAYERS.bottle, food: LAYERS.food,
     nav: LAYERS.nav, first: LAYERS.first, light: LAYERS.light,
     repair: LAYERS.repair, sun: LAYERS.sun,

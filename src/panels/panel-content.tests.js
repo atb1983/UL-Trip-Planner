@@ -9565,17 +9565,18 @@ async function runTests() {
       const missingCss = cssSrc.slice(cssSrc.indexOf('.cell-req-indicator.req-missing'), cssSrc.indexOf('@keyframes pulseReq'));
       t.assert(missingCss.indexOf('--badge-must') !== -1 && /245, 158, 11/.test(missingCss) === false,
         'req-missing uses the REQUIRED red palette too (no amber — warning red)');
-      // Chip width (user: "try both to use the max width available"): the
-      // hard 150px chip cap is gone and every chip in a cell expands to
-      // share the available width (lone long name and hit+reuse pair both
-      // fill the cell).
+      // Chip width: matrix/compact chips use all available width up to a
+      // readable 300px cap. Narrow cells still fill 100%, while wide cells no
+      // longer stretch one long-name chip across the full 360px column.
       const chipCss = cssSrc.slice(cssSrc.indexOf('.gop-chip {'), cssSrc.indexOf('.gop-chip:hover'));
       t.assert(/max-width:\s*150px/.test(chipCss) === false && /flex:\s*0 1 auto/.test(chipCss),
-        'chip no longer capped at 150px (flex-basis auto)');
-      t.assert(/gop-cell-chips > \.gop-chip \{[^}]*flex:\s*1 1 auto[^}]*max-width:\s*none[^}]*min-width:\s*0/.test(cssSrc),
-        'every chip in a cell expands to share the full cell width (flex 1 1 auto, no max, min-width 0)');
+        'the base chip is not tied to the retired 150px cap');
+      t.assert(/gop-cell-chips > \.gop-chip \{[^}]*flex:\s*1 1 auto[^}]*width:\s*100%[^}]*max-width:\s*300px[^}]*min-width:\s*0/.test(cssSrc),
+        'matrix chips use available width up to the 300px maximum');
       t.assert(/gop-cell-chips \{[^}]*width:\s*100%/.test(cssSrc),
         'the chips container fills the cell so chips can use the space');
+      t.assert(/\.gop-kit-items \.gop-chip \{[^}]*max-width:\s*none/.test(cssSrc),
+        'wide kit cards retain their existing full-width chip behavior');
       // Equal leading meta columns (user: "gop-row-meta all those columns
       // should have the same width"): the Temperature row-meta cell, its
       // group-header label cell and the header th all share the Activity
@@ -10155,6 +10156,35 @@ async function runTests() {
       for (const layer of ['UL Canister Stove', 'UL Cook Pot + Pan', 'Water Filter', 'Collapsible Bottle', 'Freeze-Dried Meal']) {
         t.assert(names.indexOf(layer) !== -1, 'Cook kit suggests ' + layer + ' (got: ' + names + ')');
       }
+      t.assert(names.indexOf('Winter Gas Mix') === -1,
+        'warm Cook kit does not present winter fuel as a second stove');
+    }
+
+    // 3b. Freezing Cook coverage exposes winter fuel as its own role, while
+    //     the shared cardinality policy leaves exactly one stove/cookware pick.
+    {
+      const coldLs = () => ({
+        getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Cook & Hydration', 'td_gop_sim': '1', 'td_gop_temp': '1' }[k] || null),
+        setItem() {}, removeItem() {}
+      });
+      const coldWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, { localStorage: coldLs() }));
+      const coldSlot = mount(coldWin);
+      toRecommended(coldSlot);
+      const coldNames = sugNames(coldSlot);
+      t.assert(coldNames.indexOf('UL Canister Stove') !== -1 && coldNames.indexOf('Winter Gas Mix') !== -1,
+        'freezing Cook kit recommends one stove plus separate winter fuel (got: ' + coldNames + ')');
+
+      const ownedWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {
+        cachedGearItems: [
+          { name: 'Titanium Cook Pot', category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Cookware', bestForTemp: 'any', bestForActivity: 'any', weight: 80 },
+          { name: 'Heavy Stock Pot', category: 'Cook & Hydration 🍳', subcategory: 'Cook & Hydration 🍳>Cookware', bestForTemp: 'any', bestForActivity: 'any', weight: 180 }
+        ]
+      }));
+      const ownedSlot = mount(ownedWin);
+      toRecommended(ownedSlot);
+      const ownedHtml = ownedSlot.innerHTML || '';
+      t.assert(ownedHtml.indexOf('Titanium Cook Pot') !== -1 && ownedHtml.indexOf('Heavy Stock Pot') === -1,
+        'Optimizer cookware card follows the shared one-item-per-layer policy');
     }
 
     // 4. Essentials kit checklist fills nav / first / light / repair / sun.
@@ -10177,8 +10207,8 @@ async function runTests() {
       slot.querySelector('[data-gop-cat="Other"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-cat="Other"]') }));
       toRecommended(slot);
       const names = sugNames(slot);
-      t.assert(names.indexOf('Multi-tool') !== -1 && names.indexOf('Pack Liner') !== -1,
-        'Other kit suggests generic picks (got: ' + names + ')');
+      t.assert((names.indexOf('Multi-tool') !== -1) !== (names.indexOf('Pack Liner') !== -1),
+        'Other kit follows the shared one-item-per-layer policy (got: ' + names + ')');
     }
 
     // 6. Sleep matrix: a pad + bag at EVERY band (pad + bag are base
@@ -10808,10 +10838,10 @@ async function runTests() {
       const ultralight = clothCntWt('ultralight');
       t.assert(manual.cnt === 7 && manual.wt === '250 g',
         'manual rail stays closet-only: 7 items / 250 g (got ' + manual.cnt + ', ' + manual.wt + ')');
-      t.assert(recommended.cnt === 32 && recommended.wt === '5.84 kg',
-        'recommended rail = every closet pick + suggestion chip on the table across all bands: 32 / 5.84 kg (got ' + recommended.cnt + ', ' + recommended.wt + ')');
-      t.assert(ultralight.cnt === 18 && ultralight.wt === '3.78 kg',
-        'ultralight rail = one lightest pick per layer per cell (unioned) + suggestions: 18 / 3.78 kg (got ' + ultralight.cnt + ', ' + ultralight.wt + ')');
+      t.assert(recommended.cnt === 30 && recommended.wt === '5.62 kg',
+        'recommended rail projects one shared-policy pick per layer across all bands: 30 / 5.62 kg (got ' + recommended.cnt + ', ' + recommended.wt + ')');
+      t.assert(ultralight.cnt === 14 && ultralight.wt === '3.53 kg',
+        'ultralight rail projects one shared-policy pick per layer across all bands: 14 / 3.53 kg (got ' + ultralight.cnt + ', ' + ultralight.wt + ')');
       // A live mode switch rebuilds the rail through _softRefreshAll.
       {
         const win = loadPanel('GearOptimizerPanel.mjs', base());
@@ -10825,11 +10855,11 @@ async function runTests() {
         const beforeMode = cntOf();
         t.assert(beforeMode === 7, 'default (manual) mount counts 7 (got ' + beforeMode + ')');
         setMode(slot, 'recommended');
-        t.assert(cntOf() === 32,
-          'switching to Recommended updates the rail badge in place (7 → ' + cntOf() + ', expected 32)');
+        t.assert(cntOf() === 30,
+          'switching to Recommended updates the rail badge in place (7 → ' + cntOf() + ', expected 30)');
         setMode(slot, 'ultralight');
-        t.assert(cntOf() === 18,
-          'switching to Ultralight updates the rail badge in place (→ ' + cntOf() + ', expected 18)');
+        t.assert(cntOf() === 14,
+          'switching to Ultralight updates the rail badge in place (→ ' + cntOf() + ', expected 14)');
       }
     }
 

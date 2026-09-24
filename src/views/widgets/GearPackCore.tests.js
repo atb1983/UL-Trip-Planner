@@ -432,6 +432,23 @@ async function runTests() {
       'overnight trip includes Sleep recommendations');
   });
 
+  await tester.group('winter fuel is a separate cook role', (t) => {
+    const { api: win } = buildCore();
+    const legacyFuel = { name: 'Winter Gas Mix', category: 'Cook & Hydration', subcategory: 'Stove' };
+    const stove = { name: 'UL Canister Stove', category: 'Cook & Hydration', subcategory: 'Stove' };
+    const cookware = { name: 'Titanium Cook Pot', category: 'Cook & Hydration', subcategory: 'Cookware' };
+    t.assert(win._layer(legacyFuel).cls === 'winter-fuel',
+      'legacy Stove-subcategory winter fuel classifies by name as winter-fuel');
+    t.assert(win._layer(stove).cls === 'stove',
+      'an actual stove remains a stove');
+    t.assert(win._layer(cookware).cls === 'cookware',
+      'cookware remains a separate role from the stove');
+    t.assert(win._satisfiesLayer(legacyFuel, 'winter-fuel') && !win._satisfiesLayer(legacyFuel, 'stove'),
+      'winter fuel does not satisfy the stove requirement');
+    t.assert(win.SUG_LAYER_MAP['winter-fuel'] === win.LAYERS['winter-fuel'],
+      'SUG_LAYER_MAP maps winter-fuel to its dedicated pack layer');
+  });
+
   await tester.group('backpack-as-gear: carry row is overnight-gated + SUGGEST carry mapping', (t) => {
     const { api: win } = buildCore();
     const items = [
