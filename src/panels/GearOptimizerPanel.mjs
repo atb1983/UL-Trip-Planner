@@ -550,6 +550,7 @@
       var mapped = {
         id: _idFor(name),
         name: name,
+        category: catKey,
         raw: raw,
         layer: layer,
         wt: _wtLabel(raw),
@@ -2914,6 +2915,16 @@
           if (!hits.length && !reuse.length && !xReuse.length) for (var s2 = 0; s2 < sugArr.length; s2++) add(sugArr[s2]);
         }
       }
+    }
+    // The matrix's category columns still describe a shelter system's
+    // alternatives independently. Apply the same shared per-layer projection
+    // as the checklist so Tent/Tarp/Bivy can never all enter one auto pack.
+    if (mode !== 'manual' && catKey === 'Shelter' && GK && typeof GK.selectStrategyItems === 'function') {
+      // The matrix path has already made its per-cell ultralight choice. Use
+      // the shared projection in its list-preserving mode here so this final
+      // pass contributes the one rule the matrix columns cannot express:
+      // one condition-appropriate Shelter system, never Tent + Tarp + Bivy.
+      out = GK.selectStrategyItems({ mode: 'recommended', tempKey: tempKey, actKey: actKey, closetItems: out });
     }
     return out;
   }
