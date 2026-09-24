@@ -1132,7 +1132,8 @@
       if (it.layer !== layer) continue;
       if (anyOnly) {
         if (it.temp.indexOf('any') !== -1 && _matches(it, 'any', actKey)) hits.push(it);
-      } else if (it.temp.indexOf('any') === -1 && _matches(it, tempKey, actKey)) {
+      } else if ((it.temp.indexOf('any') === -1 || _isPromotedAnySocks(it, tempKey, actKey, items))
+          && _matches(it, tempKey, actKey)) {
         hits.push(it);
       }
     }
@@ -1346,27 +1347,41 @@
     return html;
   }
 
-  // In a filtered simulator view, a lighter same-layer reuse is the better
-  // pick than a wildcard item pinned to the Any-temperature row. This is
-  // especially important for socks: a 30 g ankle liner can cover the active
-  // hot cycling band, so the 40 g wildcard Cycling Socks must not remain in
-  // the matrix beside it. Keep the rule scoped to an explicitly selected
-  // activity + simulator band; an All-activity matrix still needs each
-  // wildcard item for activities without a compatible reuse.
+  // In a filtered simulator view, compare the wildcard sock with the best
+  // same-band activity-mismatch reuse. Whichever is lighter is the one sock
+  // shown in the live cell; the wildcard is not left in a separate Any row.
+  // This keeps the matrix to one visible sock instead of showing a wildcard
+  // beside a heavier reuse (or the reverse). Keep the rule scoped to an
+  // explicitly selected activity + simulator band; an All-activity matrix
+  // still needs each wildcard item for activities without a compatible reuse.
+  function _bestSocksReuse(items, simBand, actKey) {
+    var bestReuse = null;
+    for (var j = 0; j < items.length; j++) {
+      var candidate = items[j];
+      if (!candidate || candidate.layer !== 'socks') continue;
+      if (candidate.temp.indexOf('any') !== -1 || candidate.temp.indexOf(simBand) === -1) continue;
+      if (candidate.act.indexOf('any') !== -1 || candidate.act.indexOf(actKey) !== -1) continue;
+      if (!bestReuse || _wtG(candidate) < _wtG(bestReuse)) bestReuse = candidate;
+    }
+    return bestReuse;
+  }
+
+  function _isPromotedAnySocks(item, tempKey, actKey, items) {
+    if (_activeCat !== 'Clothing' || _activeAct === 'all' || _mode !== 'recommended') return false;
+    if (!item || item.layer !== 'socks' || item.temp.indexOf('any') === -1) return false;
+    if (tempKey !== _bandForTemp(_simTemp) || actKey !== _activeAct) return false;
+    if (!_matches(item, tempKey, actKey)) return false;
+    var bestReuse = _bestSocksReuse(items, tempKey, actKey);
+    return !!bestReuse && _wtG(item) < _wtG(bestReuse);
+  }
+
   function _preferLighterSocksReuse(items, simBand, actKey) {
     if (_activeCat !== 'Clothing' || _activeAct === 'all' || _mode !== 'recommended') return items;
     var out = items.slice();
     for (var i = out.length - 1; i >= 0; i--) {
       var anySocks = out[i];
       if (!anySocks || anySocks.layer !== 'socks' || anySocks.temp.indexOf('any') === -1) continue;
-      var bestReuse = null;
-      for (var j = 0; j < out.length; j++) {
-        var candidate = out[j];
-        if (!candidate || candidate === anySocks || candidate.layer !== 'socks') continue;
-        if (candidate.temp.indexOf('any') !== -1 || candidate.temp.indexOf(simBand) === -1) continue;
-        if (candidate.act.indexOf('any') !== -1 || candidate.act.indexOf(actKey) !== -1) continue;
-        if (!bestReuse || _wtG(candidate) < _wtG(bestReuse)) bestReuse = candidate;
-      }
+      var bestReuse = _bestSocksReuse(out, simBand, actKey);
       if (bestReuse && _wtG(bestReuse) < _wtG(anySocks)) out.splice(i, 1);
     }
     return out;
@@ -1426,9 +1441,19 @@
       // must not inflate the column badge.
       var n = 0;
       var counted = {};
+      var promotedSockName = '';
+      if (col.key === 'socks' && isSimFiltered && _activeAct !== 'all') {
+        for (var ps = 0; ps < viewItems.length; ps++) {
+          if (_isPromotedAnySocks(viewItems[ps], temps[0] && temps[0].key, _activeAct, viewItems)) {
+            promotedSockName = viewItems[ps].name || '';
+            break;
+          }
+        }
+      }
       for (var i = 0; i < viewItems.length; i++) {
         var countItem = viewItems[i];
         if (!countItem || countItem.layer !== col.key) continue;
+        if (promotedSockName && countItem.name !== promotedSockName) continue;
         var countName = countItem.name || countItem.item || '';
         if (!countName || counted[countName]) continue;
         var visible = false;
@@ -1460,7 +1485,11 @@
     // Pinned "Any temperature" group — wildcard items apply to every temp,
     // so render them once instead of repeating them in all 8 temp rows.
     var anyItems = [];
-    for (var i2 = 0; i2 < viewItems.length; i2++) if (viewItems[i2].temp.indexOf('any') !== -1) anyItems.push(viewItems[i2]);
+    for (var i2 = 0; i2 < viewItems.length; i2++) {
+      if (viewItems[i2].temp.indexOf('any') === -1) continue;
+      if (_isPromotedAnySocks(viewItems[i2], curSimBandKey || '', _activeAct, viewItems)) continue;
+      anyItems.push(viewItems[i2]);
+    }
     // In ultralight the lightest pick already surfaces any-temp items in every
     // row, so the pinned wildcard group is redundant — hide it.
     if (anyItems.length && _mode !== 'ultralight') {
@@ -2318,9 +2347,9 @@
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.forecastWeather', 'Forecast Weather') + '</span></div>' +
             '<div class="sim-picker-options">' +
               _simOptHtml('data-weather-opt="clear" data-weather-ico="☀️" data-weather-label="Clear Sky"', '☀️', _t('panel.gearOptimizer.wxOptClear', 'Clear & Dry'), _t('panel.gearOptimizer.wxDescClear', 'Standard base + sun protection'), _simWeather === 'clear') +
-              _simOptHtml('data-weather-opt="rain" data-weather-ico="🌧️" data-weather-label="Rain / Deluge"', '🌧️', _t('panel.gearOptimizer.wxOptRain', 'Active Rain / Wet'), _t('panel.gearOptimizer.wxDescRain', 'Requires a waterproof shell &amp; pack liner'), _simWeather === 'rain') +
-              _simOptHtml('data-weather-opt="wind" data-weather-ico="💨" data-weather-label="High Wind"', '💨', _t('panel.gearOptimizer.wxOptWind', 'High Wind (&gt;35 km/h)'), _t('panel.gearOptimizer.wxDescWind', 'Requires a breathable windshell &amp; buff'), _simWeather === 'wind') +
-              _simOptHtml('data-weather-opt="snow" data-weather-ico="❄️" data-weather-label="Freezing Snow"', '❄️', _t('panel.gearOptimizer.wxOptSnow', 'Snow & Frost'), _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy &amp; gloves'), _simWeather === 'snow') +
+              _simOptHtml('data-weather-opt="rain" data-weather-ico="🌧️" data-weather-label="Rain / Deluge"', '🌧️', _t('panel.gearOptimizer.wxOptRain', 'Active Rain / Wet'), _t('panel.gearOptimizer.wxDescRain', 'Requires a waterproof shell & pack liner'), _simWeather === 'rain') +
+              _simOptHtml('data-weather-opt="wind" data-weather-ico="💨" data-weather-label="High Wind"', '💨', _t('panel.gearOptimizer.wxOptWind', 'High Wind (>35 km/h)'), _t('panel.gearOptimizer.wxDescWind', 'Requires a breathable windshell & buff'), _simWeather === 'wind') +
+              _simOptHtml('data-weather-opt="snow" data-weather-ico="❄️" data-weather-label="Freezing Snow"', '❄️', _t('panel.gearOptimizer.wxOptSnow', 'Snow & Frost'), _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy & gloves'), _simWeather === 'snow') +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -2336,8 +2365,8 @@
               // value; a selected pack is active below and drives the pill +
               // capacityL constraint (option C).
               _simOptHtml('data-style-opt="day" data-style-ico="🎒" data-style-label="Day Fastpack"', '🎒', _t('panel.gearOptimizer.styleDay', 'Day Fastpack'), _t('panel.gearOptimizer.styleDescDay', 'No sleep/shelter — lightest possible pack'), _simTripStyle === 'day') +
-              _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', _t('panel.gearOptimizer.styleOvernight', 'Overnight'), _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep &amp; shelter included'), _simTripStyle === 'overnight') +
-              _simOptHtml('data-style-opt="multi" data-style-ico="🏔️" data-style-label="Multi-Day Trek"', '🏔️', _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek'), _t('panel.gearOptimizer.styleDescMulti', 'Extra food &amp; fuel for longer routes'), _simTripStyle === 'multi') +
+              _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', _t('panel.gearOptimizer.styleOvernight', 'Overnight'), _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep & shelter included'), _simTripStyle === 'overnight') +
+              _simOptHtml('data-style-opt="multi" data-style-ico="🏔️" data-style-label="Multi-Day Trek"', '🏔️', _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek'), _t('panel.gearOptimizer.styleDescMulti', 'Extra food & fuel for longer routes'), _simTripStyle === 'multi') +
               _simBackpackOptionsHtml() +
             '</div>' +
           '</div>' +
@@ -2530,9 +2559,9 @@
     };
     var wxNeeds = {
       clear: _t('panel.gearOptimizer.wxDescClear', 'Standard base + sun protection'),
-      rain: _t('panel.gearOptimizer.wxDescRain', 'Requires a waterproof shell &amp; pack liner'),
-      wind: _t('panel.gearOptimizer.wxDescWind', 'Requires a breathable windshell &amp; buff'),
-      snow: _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy &amp; gloves')
+      rain: _t('panel.gearOptimizer.wxDescRain', 'Requires a waterproof shell & pack liner'),
+      wind: _t('panel.gearOptimizer.wxDescWind', 'Requires a breathable windshell & buff'),
+      snow: _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy & gloves')
     };
     var wxRow = '<div class="anatomy-wx-row">' +
       '<span class="ana-wx-badge">' + (wxIcons[_simWeather] || '☀️') + ' ' + _esc(wxNames[_simWeather] || wxNames.clear) + '</span>' +
