@@ -10598,6 +10598,104 @@ async function runTests() {
     }
   });
 
+  // ── Shareable pack-summary body + Print / PDF seams ────────────────────
+  // User: "make the summary modal body shareable and the Print/PDF button
+  // too — so I can call it from other places." The SAME builders the modal
+  // uses; the print action injects a temporary overlay when the panel is
+  // not mounted (the @media print sheet only reveals the overlay class).
+  await tester.group('GearOptimizerPanel: shareable pack summary body + Print/PDF', async (t) => {
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const CLOSET = [
+      { id: '1', name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
+      { id: '2', name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+    ];
+    const lsMap = { 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' };
+    const listeners = {};
+    const printCalls = { n: 0 };
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: (k) => (k in lsMap ? lsMap[k] : null), setItem() {}, removeItem() {} },
+      cachedGearItems: CLOSET,
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      print: () => { printCalls.n++; },
+      addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+      removeEventListener: (type, fn) => {
+        listeners[type] = (listeners[type] || []).filter((f) => f !== fn);
+      },
+    });
+    const fireAfterprint = () => { (listeners.afterprint || []).slice().forEach((fn) => fn()); };
+
+    // 1. Body builder = the modal's own sections (default sim 5 °C, overnight
+    //    → the Quilt matches), wrapper with NO id unless the caller asks.
+    const body = win.GearOptimizerPanel.getPackSummaryBodyHtml();
+    t.assert(/^<div class="summary-modal-body">/.test(body),
+      'body builder returns the bare .summary-modal-body block (no id by default)');
+    t.assert(body.indexOf('summary-cat-section') !== -1 && body.indexOf('Quilt') !== -1,
+      'the shared body carries the same category sections the modal shows');
+    const bodyWithId = win.GearOptimizerPanel.getPackSummaryBodyHtml({ listId: 'external-pack-list' });
+    t.assert(bodyWithId.indexOf('id="external-pack-list"') !== -1,
+      'a caller can opt into its own list id (no collision with the modal id)');
+    const modalHtml = win.GearOptimizerPanel.getContent({});
+    t.assert(modalHtml.indexOf('id="summary-modal-items-list"') !== -1
+      && modalHtml.indexOf('summary-cat-section') !== -1,
+      'the modal still embeds the shared body under the canonical list id');
+
+    // 2. Button builder: shared hook + i18n label; modal instance keeps the id.
+    const btn = win.GearOptimizerPanel.getPrintPackSummaryButtonHtml();
+    t.assert(btn.indexOf('data-gop-print-summary') !== -1 && btn.indexOf('gop-print-pack-summary') !== -1
+      && btn.indexOf('Print / PDF') !== -1,
+      'the shared Print / PDF button carries the wiring hook + label');
+    t.assert(btn.indexOf(' id=') === -1,
+      'external button defaults to NO id (several can coexist)');
+    const btnWithId = win.GearOptimizerPanel.getPrintPackSummaryButtonHtml({ id: 'btn-print-pack-summary' });
+    t.assert(btnWithId.indexOf('id="btn-print-pack-summary"') !== -1,
+      'the modal footer instance keeps the canonical id');
+    t.assert(modalHtml.indexOf('id="btn-print-pack-summary"') !== -1
+      && modalHtml.indexOf('data-gop-print-summary') !== -1,
+      'the modal footer button is built from the SAME shared builder (id + hook)');
+
+    // 3. External call with NO panel overlay in the document: clicking the
+    //    wired button injects a temporary overlay, prints, then removes it
+    //    when afterprint fires.
+    const host = createMockElement('div');
+    host.innerHTML = win.GearOptimizerPanel.getPrintPackSummaryButtonHtml();
+    win.GearOptimizerPanel.wirePackSummaryPrint(host);
+    const extBtn = host.querySelector('[data-gop-print-summary]');
+    t.assert(extBtn !== null, 'wirePackSummaryPrint finds the embedded button');
+    extBtn.dispatchEvent(evt('click', { target: extBtn }));
+    t.assert(printCalls.n === 1, 'the external button calls print() (got ' + printCalls.n + ')');
+    const injected = win.document.getElementById('pack-summary-modal');
+    t.assert(injected !== null, 'a temporary pack-summary overlay is injected for the print sheet');
+    t.assert(!injected.hasAttribute('hidden'), 'the injected overlay is unhidden for printing');
+    fireAfterprint();
+    t.assert(win.document.getElementById('pack-summary-modal') === null,
+      'afterprint removes the injected overlay (no leftover modal)');
+
+    // 4. The MOUNTED modal (attached to the document) is reused, not
+    //    duplicated: hidden → printed → re-hidden; open → stays open.
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    win.document.body.appendChild(slot);
+    const mountedOverlay = win.document.getElementById('pack-summary-modal');
+    t.assert(mountedOverlay !== null, 'mount puts the real overlay on the document');
+    t.assert(mountedOverlay.hasAttribute('hidden'), 'the mounted overlay ships hidden');
+    win.GearOptimizerPanel.printPackSummary();
+    t.assert(printCalls.n === 2, 'printPackSummary() prints (got ' + printCalls.n + ')');
+    t.assert(!win.document.getElementById('pack-summary-modal').hasAttribute('hidden'),
+      'the mounted overlay unhides for the print sheet');
+    fireAfterprint();
+    const after = win.document.getElementById('pack-summary-modal');
+    t.assert(after !== null && after.hasAttribute('hidden'),
+      'afterprint re-hides the real modal (not removed)');
+    after.removeAttribute('hidden');
+    win.GearOptimizerPanel.printPackSummary();
+    t.assert(printCalls.n === 3, 'printing an open modal calls print() (got ' + printCalls.n + ')');
+    fireAfterprint();
+    const stillOpen = win.document.getElementById('pack-summary-modal');
+    t.assert(stillOpen !== null && !stillOpen.hasAttribute('hidden'),
+      'an open modal stays open after afterprint');
+  });
+
   // ── ONE warning banner: search-mode strip × sim band notice ────────────
   // User request: combine #gop-ctx-search and .gop-sim-filter-notice into
   // one banner so they never stack (one row of height instead of two). When
