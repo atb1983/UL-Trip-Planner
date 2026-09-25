@@ -489,6 +489,8 @@ async function runTests() {
       'imports GearPackCore from /js/widgets');
     t.assert(/import \{[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
       'imports GearPackRender from /js/widgets');
+    t.assert(/import \{[^}]*_normGearName[^}]*_packedKeySet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the normalized name and packed-key seams used by the modal footer');
     t.assert(/window\.mountGearPackWidget\s*=/.test(mjsSrc),
       'mount function attached to window.mountGearPackWidget');
     t.assert(/WidgetRegistry\.register\('GearPack'/.test(mjsSrc),
