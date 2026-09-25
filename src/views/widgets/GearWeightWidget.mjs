@@ -28,7 +28,7 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist, _
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
-import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
+import { _buildPackSummaryModalHtml } from '/js/widgets/GearPackRender.mjs';
 // Canonical weight targets + gear-name key (services layer). UL_BASE_TARGET_GRAMS
 // is THIS card's target (base pack weight, carry only) — it used to be a local
 // 4500 literal, which is how the 4.5 kg card and the 5.0 kg Pack Weight cards
@@ -344,10 +344,9 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
 
   // 🎒 Packed Items Summary (user: "summary button doesn't work") — the old
   // handler fell through a chain of globals that exist nowhere, so the click
-  // did nothing. Now it opens a viewport modal built from the SHARED
-  // _buildPackSummaryHtml (the same markup the Gear Pack's own summary
-  // shows), teleported to <body> like the ghost modal. Closed via ✕,
-  // backdrop click, or Escape.
+  // did nothing. It now opens the canonical `_buildPackSummaryModalHtml`
+  // view shared with the Gear Pack checklist, teleported to <body> like the
+  // ghost modal. Closed via ✕, backdrop click, or Escape.
   function _openPackSummary(items, packed) {
     _closePackSummary();
     try {
@@ -363,12 +362,10 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       var ov = document.createElement('div');
       ov.className = 'gw-summary-overlay';
       ov.setAttribute('data-gw-summary-overlay', '');
-      ov.innerHTML =
-        '<div class="gw-summary-modal" role="dialog" aria-modal="true" aria-labelledby="gw-summary-title">' +
-          '<div class="gw-summary-head"><strong id="gw-summary-title">&#127754; Packed Items Summary</strong>' +
-            '<button type="button" class="gw-summary-close" data-gw-summary-close aria-label="Close">&#10005;</button></div>' +
-          _buildPackSummaryHtml(stamped, packed) +
-        '</div>';
+      ov.innerHTML = _buildPackSummaryModalHtml(stamped, packed, {
+        title: 'Packed Items Summary',
+        closeAttr: 'data-gw-summary-close',
+      });
       document.body.appendChild(ov);
       _gwSummaryOv = ov;
       ov.addEventListener('click', function (e) {
@@ -665,7 +662,7 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       if (summaryBtn && summaryBtn.addEventListener) {
         // Fix (user: "summary button doesn't work"): the old chain called
         // globals that don't exist anywhere — open the shared summary modal
-        // directly (the pack's canonical _buildPackSummaryHtml).
+        // directly (the pack's canonical _buildPackSummaryModalHtml).
         summaryBtn.addEventListener('click', function () { _openPackSummary(items, packed); });
       }
       var packAllBtn = slotEl.querySelector('[data-gw-pack-all]');
@@ -916,9 +913,8 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       '.gw-ghost-item-cat { flex-shrink:0; font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:#c084fc; } ' +
       '.gw-ghost-item-wt { flex-shrink:0; font-family:Sora,monospace; font-size:11px; font-weight:800; color:var(--text-secondary,#94a3b8); } ' +
       // Packed Items Summary modal (the weight card's 🎒 Summary button).
-      // Content comes from the SHARED _buildPackSummaryHtml (gp-sm-* classes)
-      // — the scoped styles below keep it rendering standalone, matching the
-      // Gear Pack's summary values.
+      // The shared builder renders the canonical `.pack-summary-modal` view;
+      // this block only owns the weight-card overlay positioning.
       '.gw-summary-overlay { position:fixed; inset:0; z-index:9999; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:20px; background:rgba(7,10,19,0.6); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } ' +
       '.gw-summary-modal { width:min(460px,100%); margin:auto; background:#0f1629; border:1px solid rgba(96,165,250,0.35); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); max-height:82%; overflow-y:auto; } ' +
       '.gw-summary-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; } ' +

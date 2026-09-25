@@ -32,7 +32,15 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
   }
 
-  function _buildPackSummaryHtml(filtered, packed) {
+  function _summaryItemVisual(item, catKey) {
+    var photo = _safeUrl(item && (item.photo || item.imgUrl || item.imageUrl || item.image));
+    if (photo) {
+      return '<img class="gop-c-img" src="' + _esc(photo) + '" alt="" loading="lazy" />';
+    }
+    return _esc((item && item.emoji) || _thumb(item) || (item && item.icon) || _catIcon(catKey) || '📦');
+  }
+
+  function _packSummaryModel(filtered, packed) {
     var wornState = _getWornState();
     var wo = _getWeightOverrides();
     var packedKeys = _packedKeySet(packed);
@@ -40,11 +48,12 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     var packedWt = 0, wornWt = 0, consWt = 0, count = 0;
     for (var i = 0; i < filtered.length; i++) {
       var it = filtered[i];
-      if (!it || !it._name || !_packedKeyHas(packedKeys, it._name)) continue;
+      var name = it && (it._name || it.name || it.item);
+      if (!it || !name || !_packedKeyHas(packedKeys, name)) continue;
       var wt = Number(it.weight || 0);
-      var weightKey = _checklistKeyFor(wo, it._name);
+      var weightKey = _checklistKeyFor(wo, name);
       if (wo && wo[weightKey] != null) wt = Number(wo[weightKey]) || 0;
-      var stateKey = _checklistKeyFor(wornState, it._name);
+      var stateKey = _checklistKeyFor(wornState, name);
       var role = 'packed';
       if (wornState[stateKey] === true || _wtType(it) === 'worn') role = 'worn';
       else if (_wtType(it) === 'consumable') role = 'consumable';
@@ -54,41 +63,69 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
       count++;
       var cat = _catOfItem(it);
       if (!byCat[cat]) byCat[cat] = [];
-      byCat[cat].push({ name: it._name, icon: it.icon || _catIcon(cat), wt: wt, role: role });
+      byCat[cat].push({ item: it, name: name, wt: wt, role: role, cat: cat });
     }
-    var totalWt = packedWt + wornWt + consWt;
-    var html = '<div class="gp-sm-metrics">' +
-      '<div class="gp-sm-metric"><span class="lbl">&#127754; In Bag</span><span class="val">' + _fmtWt(packedWt) + '</span></div>' +
-      '<div class="gp-sm-metric"><span class="lbl">&#128085; Worn</span><span class="val">' + _fmtWt(wornWt) + '</span></div>' +
-      '<div class="gp-sm-metric"><span class="lbl">&#127861; Consumed</span><span class="val">' + _fmtWt(consWt) + '</span></div>' +
-      '<div class="gp-sm-metric"><span class="lbl">&#128099; Total</span><span class="val">' + _fmtWt(totalWt) + '</span></div>' +
-      '</div>';
-    if (!count) {
-      return html + '<div class="gp-sm-empty">Nothing packed yet — mark items above, then open the summary.</div>';
-    }
-    // ONE rank map for every ordering pass (Backpack leads, see _catOrder).
+    return { byCat: byCat, packedWt: packedWt, wornWt: wornWt, consWt: consWt, count: count };
+  }
+
+  function _packSummarySectionsHtml(model) {
     var order = _catOrder();
-    var cats = Object.keys(byCat).sort(function (a, b) {
+    var cats = Object.keys(model.byCat).sort(function (a, b) {
       return (order[a] != null ? order[a] : 99) - (order[b] != null ? order[b] : 99);
     });
+    var html = '';
     for (var c = 0; c < cats.length; c++) {
       var ck = cats[c];
-      var list = byCat[ck];
-      html += '<div class="gp-sm-cat">' +
-        '<div class="gp-sm-cat-head"><span>' + _catIcon(ck) + ' ' + _esc(_catLabel(ck)) + '</span><span>' + list.length + ' item' + (list.length > 1 ? 's' : '') + '</span></div>';
+      var list = model.byCat[ck];
+      html += '<div class="summary-cat-section">' +
+        '<div class="summary-cat-head"><span>' + _catIcon(ck) + ' ' + _esc(_catLabel(ck)) + '</span>' +
+        '<span style="font-size:10px; color:var(--text-secondary,#94a3b8); font-family:var(--font-mono, monospace);">' + list.length + ' item' + (list.length > 1 ? 's' : '') + '</span></div>' +
+        '<div class="summary-cat-items">';
       for (var r = 0; r < list.length; r++) {
         var row = list[r];
-        html += '<div class="gp-sm-row">' +
-          '<span class="nm"><span aria-hidden="true">' + row.icon + '</span><span class="ell">' + _esc(row.name) + '</span></span>' +
-          '<span class="right">' +
-            '<span class="gp-sm-role role-' + row.role + '">' + row.role + '</span>' +
-            '<span class="wt">' + _fmtWt(row.wt) + '</span>' +
-          '</span>' +
-        '</div>';
+        html += '<div class="summary-item-row"><div class="sum-item-left">' +
+          '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat) + '</span>' +
+          '<div><span style="font-weight:750; color:#fff;">' + _esc(row.name) + '</span> ' +
+          '<span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(_subCaption(row.item)) + ')</span></div></div>' +
+          '<div style="display:flex; align-items:center; gap:8px;">' +
+          '<span class="sum-role-badge role-' + row.role + '">' + row.role + '</span>' +
+          '<span style="font-family:var(--font-mono, monospace); font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); min-width:45px; text-align:right;">' + _esc(_fmtWt(row.wt)) + '</span></div></div>';
       }
-      html += '</div>';
+      html += '</div></div>';
     }
     return html;
+  }
+
+  // Canonical packed-items modal body. The Gear Checklist and Gear Weight
+  // surfaces both call this one builder; the optimizer owns the same
+  // `.pack-summary-modal` view for its simulator data, so there is no second
+  // checklist summary design to keep in sync.
+  function _buildPackSummaryModalHtml(filtered, packed, opts) {
+    opts = opts || {};
+    var model = _packSummaryModel(filtered || [], packed || {});
+    var totalWt = model.packedWt + model.wornWt + model.consWt;
+    var title = opts.title || 'Packed Items Summary';
+    var closeAttr = opts.closeAttr || 'data-gp-summary-close';
+    var strategy = opts.strategyLabel ? '<span class="summary-strategy-badge">' + _esc(opts.strategyLabel) + '</span>' : '';
+    var metrics = '<div class="summary-metrics-ribbon">' +
+      '<div class="summary-metric-box"><span class="sum-metric-lbl">🎒 In Bag</span><span class="sum-metric-val">' + _esc(_fmtWt(model.packedWt)) + '</span></div>' +
+      '<div class="summary-metric-box"><span class="sum-metric-lbl">👕 Worn</span><span class="sum-metric-val">' + _esc(_fmtWt(model.wornWt)) + '</span></div>' +
+      '<div class="summary-metric-box"><span class="sum-metric-lbl">💧 Consumed</span><span class="sum-metric-val">' + _esc(_fmtWt(model.consWt)) + '</span></div>' +
+      '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ Total</span><span class="sum-metric-val" style="color:var(--accent,#22d3ee);">' + _esc(_fmtWt(totalWt)) + '</span></div>' +
+      '</div>';
+    var body = model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">Nothing packed yet — mark items above, then open the summary.</div>';
+    return '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">' +
+      '<div class="summary-modal-header"><div class="summary-modal-title"><span>🎒 ' + _esc(title) + '</span>' + strategy + '</div>' +
+      '<button type="button" class="gop-mcp-close" ' + closeAttr + ' aria-label="Close">✕</button></div>' +
+      metrics + '<div class="summary-modal-body">' + body + '</div>' +
+      '<div class="summary-modal-footer"><div></div><button type="button" class="gop-mcp-btn gop-mcp-btn--primary" ' + closeAttr + '>Done</button></div></div>';
+  }
+
+  // Legacy body export retained for callers that only need the shared body;
+  // checklist and weight surfaces use _buildPackSummaryModalHtml above.
+  function _buildPackSummaryHtml(filtered, packed) {
+    var model = _packSummaryModel(filtered || [], packed || {});
+    return '<div class="summary-modal-body">' + (model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">Nothing packed yet — mark items above, then open the summary.</div>') + '</div>';
   }
 
   // Unifies the three drift categories (weight changes / ghosts now in the
@@ -1093,4 +1130,4 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     return html;
   }
 
-export { _buildPackSummaryHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
+export { _buildPackSummaryHtml, _buildPackSummaryModalHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };

@@ -28,7 +28,7 @@
  */
 
 import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -3177,16 +3177,18 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           _weightPickerBodyHtml(slotEl) +
         '</div>' +
       '</div>' +
-      // Quick packed-items summary (user request) — lists every packed item
-      // with weight + role. Teleports to <body> while open (true viewport
-      // modal, same as the swap dialog — the .at-card backdrop-filter is a
-      // containing block).
-      '<div class="gp-summary-overlay" hidden data-gp-summary-overlay>' +
-        '<div class="gp-summary-modal" role="dialog" aria-modal="true" aria-label="Packed items summary">' +
-          '<div class="gp-sm-header"><h3>&#127754; Packed Items Summary</h3>' +
-            '<button type="button" class="gp-sd-close" data-gp-summary-close aria-label="Close">&#10005;</button></div>' +
-          _buildPackSummaryHtml(filtered, packed) +
-        '</div>' +
+      // Quick packed-items summary (user request) — the checklist uses the
+      // SAME canonical `.pack-summary-modal` view as the Gear Optimizer,
+      // including item photos, category sections, and the active strategy.
+      // Teleports to <body> while open (true viewport modal, same as the
+      // swap dialog — the .at-card backdrop-filter is a containing block).
+      '<div class="gop-pack-summary-overlay gp-summary-overlay" hidden data-gp-summary-overlay>' +
+        _buildPackSummaryModalHtml(filtered, packed, {
+          title: 'Packed Items Summary',
+          closeAttr: 'data-gp-summary-close',
+          strategyLabel: _tGp('widget.gearpack.strategyUsed', 'Strategy: {mode}')
+            .replace('{mode}', _tGp('widget.gearpack.strategy' + currentStrategy.charAt(0).toUpperCase() + currentStrategy.slice(1), currentStrategy)),
+        }) +
       '</div>' +
       // Review pack vs. closet (user review: drift checker runs passively —
       // this footer action shows the SAME diff — weight changes, ghosts now

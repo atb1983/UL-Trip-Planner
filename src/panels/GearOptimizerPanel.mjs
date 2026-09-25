@@ -3106,7 +3106,7 @@
 
         sectionsHtml += '<div class="summary-item-row">' +
           '<div class="sum-item-left">' +
-            '<span>' + (it.icon || cat.icon) + '</span>' +
+            '<span class="summary-item-visual" aria-hidden="true">' + _itemVisual(it, cat.icon) + '</span>' +
             '<div><span style="font-weight:750; color:#fff;">' + _esc(it.name) + '</span> <span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(col) + ')</span>' +
             (isSug ? ' <span class="sum-not-closet" title="' + _t('panel.gearOptimizer.notInClosetTitle', 'Not in your closet — suggested for this trip') + '">' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '</span>' : '') +
           '</div>' +
@@ -3210,6 +3210,11 @@
     // band — otherwise the badge (simTemp) and the listed items disagree.
     var styleDesc = _simTripStyle === 'day' ? _t('panel.gearOptimizer.styleDay', 'Day Fastpack') : _simTripStyle === 'multi' ? _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek') : _t('panel.gearOptimizer.styleOvernight', 'Overnight');
     var weatherLabel = _simWeather.toUpperCase();
+    var strategyIcon = _mode === 'manual' ? '🖐️' : _mode === 'recommended' ? '✨' : '🪶';
+    var strategyModeKey = 'panel.gearOptimizer.mode' + _mode.charAt(0).toUpperCase() + _mode.slice(1);
+    var strategyModeFallback = _mode === 'manual' ? 'Manual' : _mode === 'recommended' ? 'Recommended' : 'Ultralight';
+    var strategyLabel = _t('panel.gearOptimizer.strategyUsed', 'Strategy: {mode}')
+      .replace('{mode}', _t(strategyModeKey, strategyModeFallback));
     var actLabel = _activitiesPluginEnabled()
       ? (_activeAct === 'all' ? _t('panel.gearOptimizer.hiking', 'Hiking') : _actDisplay(_activeAct))
       : _t('panel.gearOptimizer.anyActivity', 'Any Activity');
@@ -3237,6 +3242,7 @@
           '<div class="summary-modal-title">' +
             '<span>🎒 ' + _t('panel.gearOptimizer.packSummaryTitle', 'Simulated Trip Pack Summary') + '</span>' +
             '<span class="summary-condition-badge" id="sum-modal-condition">' + _simTemp + '°C · ' + _esc(actLabel) + ' · ' + weatherLabel + ' · ' + styleDesc + '</span>' +
+            '<span class="summary-strategy-badge" id="sum-modal-strategy">' + strategyIcon + ' ' + _esc(strategyLabel) + '</span>' +
           '</div>' +
           '<button type="button" class="gop-mcp-close" id="btn-close-pack-summary" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
         '</div>' +

@@ -10853,8 +10853,9 @@ async function runTests() {
       const savingsCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
       const savingsStart = savingsCss.indexOf('.gop-ultralight-savings {');
       const savingsBlock = savingsCss.slice(savingsStart, savingsCss.indexOf('}', savingsStart));
-      t.assert(/padding:\s*12px/.test(savingsBlock),
-        'the Ultralight comparison has breathing room above its copy');
+      t.assert(/margin:\s*6px\s+0\s+10px/.test(savingsBlock)
+        && /padding:\s*12px/.test(savingsBlock),
+        'the Ultralight comparison has a small top gap and breathing room above its copy');
       t.assert(slot.querySelector('#sim-pack-weight').textContent !== '0.00 kg',
         'the live simulator total remains available alongside the comparison');
     }
@@ -11519,10 +11520,10 @@ async function runTests() {
   await tester.group('GearOptimizerPanel: shareable pack summary body + Print/PDF', async (t) => {
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const CLOSET = [
-      { id: '1', name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
+      { id: '1', name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range_lt0', bestForActivity: 'any', photo: 'https://example.com/quilt.jpg', emoji: '🛌' },
       { id: '2', name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
     ];
-    const lsMap = { 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' };
+    const lsMap = { 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_temp': '-2' };
     const listeners = {};
     const printCalls = { n: 0 };
     const win = loadPanel('GearOptimizerPanel.mjs', {
@@ -11537,6 +11538,8 @@ async function runTests() {
       },
     });
     const fireAfterprint = () => { (listeners.afterprint || []).slice().forEach((fn) => fn()); };
+    const initialSlot = createMockElement('div');
+    win.GearOptimizerPanel.mount(initialSlot, {});
 
     // 1. Body builder = the modal's own sections (default sim 5 °C, overnight
     //    → the Quilt matches), wrapper with NO id unless the caller asks.
@@ -11545,13 +11548,34 @@ async function runTests() {
       'body builder returns the bare .summary-modal-body block (no id by default)');
     t.assert(body.indexOf('summary-cat-section') !== -1 && body.indexOf('Quilt') !== -1,
       'the shared body carries the same category sections the modal shows');
+    t.assert(body.indexOf('summary-item-visual') !== -1
+      && body.indexOf('gop-c-img') !== -1
+      && body.indexOf('quilt.jpg') !== -1,
+      'pack-summary rows use the item photo when one is available');
     const bodyWithId = win.GearOptimizerPanel.getPackSummaryBodyHtml({ listId: 'external-pack-list' });
     t.assert(bodyWithId.indexOf('id="external-pack-list"') !== -1,
       'a caller can opt into its own list id (no collision with the modal id)');
-    const modalHtml = win.GearOptimizerPanel.getContent({});
+    const modalHtml = initialSlot.innerHTML;
     t.assert(modalHtml.indexOf('id="summary-modal-items-list"') !== -1
       && modalHtml.indexOf('summary-cat-section') !== -1,
       'the modal still embeds the shared body under the canonical list id');
+    ['manual', 'recommended', 'ultralight'].forEach((mode) => {
+      const modeWin = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k === 'td_gop_mode' ? mode : (k in lsMap ? lsMap[k] : null)), setItem() {}, removeItem() {} },
+        cachedGearItems: CLOSET,
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const modeSlot = createMockElement('div');
+      modeWin.GearOptimizerPanel.mount(modeSlot, {});
+      const modeButton = modeSlot.querySelector('[data-mode="' + mode + '"]');
+      modeButton.dispatchEvent(evt('click', { target: modeButton }));
+      const modeHtml = modeSlot.innerHTML;
+      const expected = mode === 'manual' ? 'Manual' : mode === 'recommended' ? 'Recommended' : 'Ultralight';
+      t.assert(modeHtml.indexOf('id="sum-modal-strategy"') !== -1
+        && modeHtml.indexOf('Strategy: ' + expected) !== -1,
+        'the pack summary names the ' + expected + ' strategy');
+    });
 
     // 2. Button builder: shared hook + i18n label; modal instance keeps the id.
     const btn = win.GearOptimizerPanel.getPrintPackSummaryButtonHtml();
