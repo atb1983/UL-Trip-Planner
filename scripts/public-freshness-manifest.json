@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "82ebbfab702408f2",
+      "dest": "10945ec616589cc8",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -117,8 +117,8 @@
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
         "src/panels/GearClosetPanel.css": "a545a76f657e39cc",
         "src/panels/GearClosetPanel.mjs": "7cfed00cc3bba4fc",
-        "src/panels/GearOptimizerPanel.css": "b4f87af290b8c706",
-        "src/panels/GearOptimizerPanel.mjs": "024b48b505be3b3b",
+        "src/panels/GearOptimizerPanel.css": "c26d3c2b5921b153",
+        "src/panels/GearOptimizerPanel.mjs": "f55e92738bb5cb4d",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "55880b0a24f0d96f",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
@@ -227,7 +227,7 @@
         "src/utils/UiKit.html": "b5903497a8602560",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "fbdd36f30171096e",
+        "src/utils/ver.html": "55ff3d5bb5e6328b",
         "src/views/ActiveTripView.html": "b42eb19d3abf7a62",
         "src/views/ActiveTripView.mjs": "97b3941fd64977d8",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -340,7 +340,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "cc5818d123753106",
+      "dest": "e689b22b94167fe7",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "5ef22a6da8e326b1"
