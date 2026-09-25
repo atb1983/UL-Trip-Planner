@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "016ac4d50f796716",
+      "dest": "02d268dd60a88748",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -91,7 +91,7 @@
         "src/legacy/ApiKeyManager.mjs": "9b4c2bdfef8ae6b7",
         "src/onboarding/Onboarding_Handler.html": "0980bede5160cccd",
         "src/onboarding/Onboarding_Shell.html": "6bcb4b1e409cf8a2",
-        "src/onboarding/Onboarding_Welcome.html": "dfea754a924ca189",
+        "src/onboarding/Onboarding_Welcome.html": "4eed732739df0bf2",
         "src/panels/AchievementsPanel.mjs": "314e9724817556c3",
         "src/panels/ActivitiesConfigPanel.css": "40a9cb7e87fa1840",
         "src/panels/ActivitiesConfigPanel.mjs": "4fb4d34b738e9180",
@@ -117,8 +117,8 @@
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
         "src/panels/GearClosetPanel.css": "a545a76f657e39cc",
         "src/panels/GearClosetPanel.mjs": "7cfed00cc3bba4fc",
-        "src/panels/GearOptimizerPanel.css": "59f5a1e82a33aa81",
-        "src/panels/GearOptimizerPanel.mjs": "99bfb4581b0492e5",
+        "src/panels/GearOptimizerPanel.css": "24f1003a3231687e",
+        "src/panels/GearOptimizerPanel.mjs": "4c550bf25798b2ec",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "55880b0a24f0d96f",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
@@ -227,7 +227,7 @@
         "src/utils/UiKit.html": "553ab3205eb78474",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "2176a0217ffaec53",
+        "src/utils/ver.html": "9d37f6863f95b071",
         "src/views/ActiveTripView.html": "b42eb19d3abf7a62",
         "src/views/ActiveTripView.mjs": "97b3941fd64977d8",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -250,7 +250,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "5779136c0d7e9d08",
+      "dest": "59f199923280c66c",
       "inputs": {
         "src/views/Landing.html": "cfa3297da457a0b2"
       }
@@ -340,7 +340,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "81e78bfce2699216",
+      "dest": "5cb9ea67d8d43f8f",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "5ef22a6da8e326b1"

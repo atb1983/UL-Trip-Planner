@@ -371,6 +371,93 @@ async function runTests() {
     t.assert(true, 'no crash when the AT deploy-row bridge/canvas are absent');
   });
 
+  await tester.group('worn and used-state helpers own persistence transitions', (t) => {
+    const storage = {
+      'td_gear_used_state': JSON.stringify({ Tent: true }),
+      'td_gear_worn_state': JSON.stringify({ Tent: false }),
+    };
+    const { api } = buildCore({ storage });
+
+    t.assert(api._getUsedState().Tent === true
+      && api._toggleUsedState('Tent') === true
+      && JSON.parse(storage['td_gear_used_state']).Tent === false,
+      'used-state toggle persists the normalized false value through Core');
+    t.assert(api._toggleUsedState('Tent') === false
+      && JSON.parse(storage['td_gear_used_state']).Tent === true,
+      'used-state toggle can restore a packed item to used');
+
+    t.assert(api._setWornState('Jacket', true).Jacket === true
+      && JSON.parse(storage['td_gear_worn_state']).Jacket === true,
+      'worn-state mutation persists the new worn flag through Core');
+    t.assert(api._setWornState('Jacket', false).Jacket === false
+      && JSON.parse(storage['td_gear_worn_state']).Jacket === false,
+      'worn-state mutation preserves the existing boolean shape when cleared');
+  });
+
+  await tester.group('gearPackChecklistMutation: one normalized transition owns checklist + plan + ghost state', (t) => {
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket 🧥': false, Tent: true }),
+      'td_gear_packed_missing': JSON.stringify({}),
+      'td_gear_used_state': JSON.stringify({ 'Puffy Jacket 🧥': false }),
+    };
+    const lastApiResult = { totalList: [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 400 },
+      { name: 'Tent', category: 'Shelter', weight: 1200, packed: true },
+    ] };
+    const { api, storage: store } = buildCore({ storage, lastApiResult });
+
+    const toggled = api.gearPackChecklistMutation('toggle', {
+      name: 'puffy jacket', inCloset: true,
+    });
+    t.assert(toggled.checklist['Puffy Jacket 🧥'] === true
+      && toggled.checklist['puffy jacket'] === undefined,
+      'toggle reuses the existing normalized checklist key instead of adding a spelling duplicate');
+    t.assert(toggled.planItems[0].packed === true,
+      'toggle synchronizes the canonical plan row through the same transition');
+    t.assert(store['td_gear_checklist'].indexOf('Puffy Jacket 🧥') !== -1
+      && store['td_gear_checklist'].indexOf('puffy jacket') === -1,
+      'the normalized transition is the only persisted checklist writer');
+
+    const ghosted = api.gearPackChecklistMutation('toggle', {
+      name: 'Bivy', missing: true, inCloset: false, category: 'Shelter',
+      item: { name: 'Bivy', category: 'Shelter' }, layer: 'bivy', must: true,
+    });
+    t.assert(ghosted.checklist.Bivy === true && ghosted.ghosts.Bivy
+      && ghosted.ghosts.Bivy.layer === 'bivy' && ghosted.ghosts.Bivy.must === true,
+      'packing a missing recommendation creates its ghost metadata in Core');
+    const unpacked = api.gearPackChecklistMutation('toggle', { name: 'Bivy' });
+    t.assert(unpacked.checklist.Bivy === false && !unpacked.ghosts.Bivy,
+      'unpacking keeps checklist presence but removes the ghost row');
+
+    const categoryItems = [
+      { _name: 'Tent', packed: true },
+      { _name: 'Quilt', packed: false },
+    ];
+    const category = api.gearPackChecklistMutation('category', { items: categoryItems });
+    t.assert(category.anyUnpacked === true && categoryItems[0].packed === true
+      && categoryItems[1].packed === true && api._getPackedState().Quilt === true,
+      'category Pack All marks every row and its plan-facing item flags consistently');
+    const categoryCleared = api.gearPackChecklistMutation('category', { items: categoryItems });
+    t.assert(categoryCleared.anyUnpacked === false && !api._getPackedState().Quilt
+      && categoryItems[1].packed === false,
+      'category Unpack All removes the category entries and updates item flags');
+
+    const packedAll = api.gearPackChecklistMutation('packAll', { names: ['Stove'] });
+    t.assert(packedAll.count === 3 && api._getPackedState().Stove === true
+      && api._getPackedState()['Puffy Jacket 🧥'] === true
+      && api._getPackedState().Bivy === true,
+      'modal Pack All preserves existing entries and adds the visible row');
+    api.gearPackChecklistMutation('clear');
+    t.assert(Object.keys(api._getPackedState()).length === 0,
+      'clear is a canonical empty-checklist transition, not a widget-only flag reset');
+
+    const empty = buildCore({ storage: {}, lastApiResult: { totalList: [] } });
+    const emptyPackAll = empty.api.gearPackChecklistMutation('packAll');
+    t.assert(emptyPackAll.count === 0 && emptyPackAll.changed === false
+      && empty.storage['td_gear_checklist'] === undefined,
+      'packAll over an empty checklist universe is a no-op and does not write storage');
+  });
+
   await tester.group('_satisfiesLayer: owned closet item matches its mandatory layer', (t) => {
     const { api } = buildCore();
     t.assert(api._satisfiesLayer({ name: 'Merino Baselayer', category: 'Clothing' }, 'active'),
@@ -436,6 +523,115 @@ async function runTests() {
       'sub-freezing trip requires headwear (acc)');
     t.assert(cold.some((m) => m.category === 'Sleep'),
       'overnight trip includes Sleep recommendations');
+  });
+
+  await tester.group('_detectMissingMandatory: trip SHAPE adds the overnight static layer', (t) => {
+    // A warm DAY answers with the five-item walking kit. A warm NIGHT out is a
+    // different question — the cool evening needs one insulation layer, and it
+    // is a PRECAUTION there, not a critical low-temp requirement (user request).
+    const { api: win } = buildCore();
+    const items = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    const warm = { tempHigh: 26, tempLow: 18, rain: 0, precip: '0%', nightTemp: '16°C', tripTempKnown: true };
+    const day = win._detectMissingMandatory(items, warm, { dogComing: true });
+    const night = win._detectMissingMandatory(items, warm, { dogComing: true, isOvernight: true, nights: 1, activity: 'hiking' });
+    const statOf = (rows) => rows.find((m) => m._layer.cls === 'insulation');
+
+    t.assert(!statOf(day), 'a warm day trip asks for no insulation layer');
+    const stat = statOf(night);
+    t.assert(!!stat, 'a warm overnight asks for one insulation layer');
+    t.assert(stat && (stat.name || stat._name) === 'Light Fleece / Grid Layer',
+      'and it is named from the shared catalog, not a private string (got "' + (stat && (stat.name || stat._name)) + '")');
+    t.assert(stat && stat._must === false,
+      'a shape-only static carries NO MUST badge — it is a precaution, not a low-temp requirement');
+    t.assert(stat && /Overnight/i.test(String(stat._reason || '')),
+      'its reason says it is about the night, not "required for low temps (16°C)"');
+    // The temperature ladder still owns the cold case: real cold keeps the red
+    // MUST badge and the low-temp copy, overnight or not.
+    const cold = win._detectMissingMandatory(items, { tempHigh: 2, tempLow: -4, rain: 0, precip: '0%', nightTemp: '-4°C' }, { isOvernight: true });
+    const coldStat = statOf(cold);
+    t.assert(coldStat && coldStat._must === true, 'a sub-freezing trip keeps the essential insulation requirement');
+    t.assert(coldStat && /Static Warmth Critical/.test(String(coldStat._reason || '')),
+      'and keeps its existing low-temp reason copy');
+  });
+
+  await tester.group('_detectMissingMandatory: WIND asks for a windbreaker (not a rain shell)', (t) => {
+    // The reported bug: on a windy trip the pack recommended nothing for
+    // protection. Root cause was the WIND reading never reaching GearKit —
+    // `_getWeather` carried only the display string ('38 km/h'), and the plan
+    // call passed rain alone, so a windy trip resolved as 'clear'.
+    const { api: win } = buildCore();
+    const items = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    // Warm-ish but exposed: without a wind reading this is a dry, mild day
+    // that needs no shell at all — the exact shape of the bug report.
+    const windy = {
+      tempHigh: 22, tempLow: 12, rain: 0, precip: '0%', nightTemp: '12°C',
+      wind: '38 km/h', windKmh: 38, tripTempKnown: true
+    };
+    const missing = win._detectMissingMandatory(items, windy, { dogComing: true, activity: 'hiking' });
+    const shell = missing.find((m) => m._layer.cls === 'shell');
+    t.assert(!!shell, 'a windy trip requires a shell layer');
+    t.assert(shell && (shell.name || shell._name) === 'Windbreaker',
+      'and names it Windbreaker from the shared catalog (got "' + (shell && (shell.name || shell._name)) + '")');
+    t.assert(shell && !/Rain/i.test(String(shell.name || shell._name)),
+      'a windy trip is never answered with a rain shell');
+    t.assert(shell && /Wind Protection/.test(String(shell._reason || '')),
+      'its reason says it is about wind, not a rain chance (got "' + (shell && shell._reason) + '")');
+    t.assert(shell && !/Rain chance/.test(String(shell._reason || '')),
+      'a wind row never quotes a rain percentage');
+
+    // Clear weather at the same band must stay unchanged — no shell.
+    const calm = Object.assign({}, windy, { wind: '8 km/h', windKmh: 8 });
+    const calmMissing = win._detectMissingMandatory(items, calm, { dogComing: true, activity: 'hiking' });
+    t.assert(!calmMissing.some((m) => m._layer.cls === 'shell'),
+      'a calm trip at the same band still needs no shell');
+
+    // Cycling keeps its own wind vocabulary rather than the trail one. The
+    // trip activity is read from the STORED draft (_tripActivityKey), not the
+    // draft argument, so the cycling trip is seeded in storage.
+    const cycCore = buildCore({
+      storage: { td_shell_designer_draft: JSON.stringify({ activity: 'cycling', origin: 'Sierra' }) },
+    });
+    const cyc = cycCore.api._detectMissingMandatory(
+      [{ name: 'Cycling Jersey', category: 'Clothing' }, { name: 'Cycling Shorts', category: 'Clothing' },
+       { name: 'Road Shoes', category: 'Clothing' }, { name: 'Cycling Socks', category: 'Clothing' }],
+      windy, { dogComing: true });
+    const cycShell = cyc.find((m) => m._layer.cls === 'shell');
+    t.assert(cycShell && (cycShell.name || cycShell._name) === 'Cycling Windbreaker',
+      'a windy cycling trip names the cycling windbreaker (got "' + (cycShell && (cycShell.name || cycShell._name)) + '")');
+  });
+
+  await tester.group('_getWeather: the wind reading is carried as a NUMBER too', (t) => {
+    function withWind(wind, extra) {
+      const a = buildCore();
+      a.api.window.__tdWeatherService = {
+        getWeatherData() {
+          return Object.assign({ current: { temp: 22, wind: wind, rain: 10, condition: 'Clear' } }, extra || {});
+        },
+      };
+      return a.api;
+    }
+    const live = withWind(38)._getWeather({ origin: 'Sierra' });
+    t.assert(live.wind === '38 km/h' && live.windKmh === 38,
+      'a live wind reading exposes both the display string and the number (got "' + live.wind + '", ' + live.windKmh + ')');
+    const draft = withWind(38)._getWeather({ origin: 'Sierra', windMax: 44 });
+    t.assert(draft.windKmh === 38,
+      'a live reading outranks a draft windMax for the numeric form too (got ' + draft.windKmh + ')');
+    // No live service at all: the draft's own windMax is the numeric reading.
+    const draftOnly = buildCore().api._getWeather({ origin: 'Sierra', windMax: 44 });
+    t.assert(draftOnly.wind === '44 km/h' && draftOnly.windKmh === 44,
+      'a draft-only trip still yields a numeric wind reading (got "' + draftOnly.wind + '", ' + draftOnly.windKmh + ')');
+    t.assert(buildCore().api._getWeather({ origin: 'Sierra' }).windKmh === null,
+      'a trip with no wind reading at all leaves it null (never a fake 0)');
   });
 
   await tester.group('_detectMissingMandatory: Sleep and Shelter use the shared recommendation catalog', (t) => {

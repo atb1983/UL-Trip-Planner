@@ -4,7 +4,8 @@
  * Extracted from GearPackWidget.mjs (decomposition). Contains everything the
  * pack needs that does NOT depend on the widget mount/event layer: HTML
  * escaping + URL guards, trip-draft + checklist + ghost + weight-override
- * persistence, the closet-drift snapshot checker, layer/category
+ * persistence, the canonical checklist mutation transitions, the closet-drift
+ * snapshot checker, layer/category
  * classification (via the window.GearTaxonomy / window.GearKit bridges),
  * weather context, MUST/AUTO tagging and the mandatory-gap scan.
  *
@@ -946,8 +947,12 @@
   }
 
   function _getWeather(draft) {
+    // `wind` is the DISPLAY string ('24 km/h'); `windKmh` is the same reading
+    // as a NUMBER so the strategy plan can resolve a wind token from it. The
+    // display form was all this context carried, so a genuinely windy trip
+    // reached GearKit as rain-only and never selected wind protection.
     var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
-                tempHigh: null, tempLow: null, rain: null, hasLive: false,
+                tempHigh: null, tempLow: null, rain: null, windKmh: null, hasLive: false,
                 tripTempKnown: false };
     var liveSlot = null;
     var w = null;
@@ -990,7 +995,10 @@
       ctx.hasLive = true;
       liveSlot = w.current;
       var c = w.current;
-      if (typeof c.wind === 'number') ctx.wind = c.wind + ' km/h';
+      if (typeof c.wind === 'number') {
+        ctx.wind = c.wind + ' km/h';
+        if (isFinite(c.wind)) ctx.windKmh = c.wind;
+      }
       if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
       if (w.icon) ctx.sky = w.icon;
       if (w.condition) ctx.sky = w.condition;
@@ -1028,7 +1036,11 @@
         ctx.tempLow = dLow;
         if (dLow != null) ctx.nightTemp = Math.round(dLow) + '°C';
       }
-      if (ctx.wind === '--' && draft.windMax) ctx.wind = draft.windMax + ' km/h';
+      if (ctx.wind === '--' && draft.windMax) {
+        ctx.wind = draft.windMax + ' km/h';
+        var dWind = parseFloat(draft.windMax);
+        if (isFinite(dWind)) ctx.windKmh = dWind;
+      }
       if (ctx.rain == null) {
         var dRain = draft.precipChance != null && draft.precipChance !== '' ? parseFloat(draft.precipChance) : 0;
         ctx.rain = isFinite(dRain) ? dRain : 0;
@@ -1465,7 +1477,22 @@
   // returns the bridge or null so the widget degrades instead of throwing
   // (same contract as `_tax()` — the real vocabulary is NOT duplicated here).
   function _gk() {
-    try { return (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null; } catch (_) { return null; }
+    try {
+      return (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+    } catch (_) { return null; }
+  }
+
+  // The app-wide resolver for this module's own copy. Only the strings this
+  // module added are routed through it; the pre-existing missing-row reasons
+  // below are untouched hardcoded English (retire them one at a time, with
+  // their own dictionary entries, rather than half-migrating a list).
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key) || fallback;
+      }
+    } catch (_) { /* partial boot — fall back to English */ }
+    return fallback;
   }
 
   // ── Item temperature range (item details) ──────────────────────────
@@ -1613,6 +1640,41 @@
       if (raw) return JSON.parse(raw);
     } catch (_) {}
     return {};
+  }
+
+  // Used-state is a namespaced map alongside the checklist: it records whether
+  // a packed item was actually used on the trail. Keep its read/write/toggle
+  // transition here so live rows and the Dead Weight adapter cannot drift.
+  function _getUsedState() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_used_state');
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
+  function _setUsedState(state) {
+    _writeGearMap('td_gear_used_state', state || {});
+    return state || {};
+  }
+
+  function _toggleUsedState(name) {
+    if (!name) return undefined;
+    var state = _getUsedState();
+    state[name] = state[name] === false;
+    _setUsedState(state);
+    return state[name] === false;
+  }
+
+  // Worn state is separate from packing: an item can be packed and still be
+  // carried/worn rather than counted as pack base weight. Persist the boolean
+  // through Core so all Gear Pack surfaces share the same key and shape.
+  function _setWornState(name, worn) {
+    if (!name) return _getWornState();
+    var state = _getWornState();
+    state[name] = worn === true;
+    _writeGearMap('td_gear_worn_state', state);
+    return state;
   }
 
   function _catKey(cat) {
@@ -2209,7 +2271,21 @@
       var plan = gk.strategyPlan(gearMode, {
         tempLow: tempLow, tempHigh: tempHigh,
         activity: sugAct,
-        rain: (wxCtx && wxCtx.rain) || 0
+        // Structured weather so GearKit can resolve a WIND token, not just a
+        // rain one. Passing only `rain` (or nothing) meant a windy trip
+        // planned as clear: the shell was never required and no wind
+        // protection was ever recommended.
+        weather: {
+          rainPercent: (wxCtx && wxCtx.rain) || 0,
+          windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null
+        },
+        // Trip SHAPE — the pack plans for a real trip, so the trip's own
+        // overnight answer reaches the same strategy the optimizer uses. A
+        // night out adds one static layer at any band (a warm day is not a
+        // warm night). The CALLER's draft is the trip (the widget already
+        // resolved it); `_readDraft` is only the fallback for a caller that
+        // has none, and `_isOvernightTrip` is the pack's own canonical reader.
+        shape: _isOvernightTrip(draft || _readDraft()) ? 'overnight' : 'day'
       });
       var rankOf = gk.TEMP_IDX;
       rank = (rankOf && rankOf[plan.bandKey] != null) ? rankOf[plan.bandKey] : 7;
@@ -2354,8 +2430,14 @@
         : (isCold ? 'Winter Essential' : 'Trail Essential') + ' · Thermal foot insulation & blister defense');
     pushIfMissing('socks', socksRow);
     var shellRow = { category: 'Clothing', _isMissing: true, _thumb: '🧥', _must: true, _layer: LAYERS.shell };
+    // The windbreaker IS the wind answer, so the no-GearKit fallback has to
+    // name it too — a wind trip must never be answered with a rain shell.
+    var windyShell = !!(plan && plan.weatherToken === 'wind');
     if (!nameRow(shellRow, 'shell')) {
-      if (cycling && rank >= 3) {
+      if (windyShell) {
+        shellRow._name = cycling ? 'Cycling Windbreaker' : 'Windbreaker';
+        shellRow.name = shellRow._name;
+      } else if (cycling && rank >= 3) {
         shellRow._name = 'Cycling Windbreaker';
         shellRow.name = shellRow._name;
       } else if (cycling) {
@@ -2366,17 +2448,40 @@
         shellRow.name = shellRow._name;
       }
     }
-    shellRow._reason = cycling
-      ? (rank >= 3 ? 'Cycling Essential · Packable wind protection for fast descents' : 'Cycling Essential · Windproof insulation for freezing rides')
-      : 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection';
+    // Say WHY the shell is here. A windy trip has no rain to protect against,
+    // so quoting a rain chance on its windbreaker row was simply wrong.
+    if (windyShell) {
+      shellRow._reason = cycling
+        ? 'Cycling Essential · Packable wind protection for fast descents'
+        : _t('widget.gearpack.windShell',
+            'Wind Protection · ' + (wxCtx.wind || '--') + ' of wind on the route');
+    } else {
+      shellRow._reason = cycling
+        ? (rank >= 3 ? 'Cycling Essential · Packable wind protection for fast descents' : 'Cycling Essential · Windproof insulation for freezing rides')
+        : 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection';
+    }
     pushIfMissing('shell', shellRow);
-    var staticRow = { category: 'Clothing', _isMissing: true, _must: true, _layer: LAYERS.insulation };
+    // Static warmth is ESSENTIAL when the temperature ladder asked for it
+    // (≤ 0–2 °C). When the row is here only because the trip SPENDS A NIGHT
+    // out, it is a precaution, not a critical requirement — so it loses the
+    // red MUST badge and says what it is actually for. Same row, honest
+    // severity: "required for low temps (24°)" was never true.
+    var staticFromTemp = true;
+    try {
+      var gkShape = _gk();
+      if (gkShape && plan && typeof gkShape.requiredLayersForBand === 'function') {
+        staticFromTemp = gkShape.requiredLayersForBand('Clothing', plan.bandKey, plan.weatherToken).req.indexOf('static') !== -1;
+      }
+    } catch (_) { /* keep the temperature-ladder default */ }
+    var staticRow = { category: 'Clothing', _isMissing: true, _must: staticFromTemp, _layer: LAYERS.insulation };
     if (!nameRow(staticRow, 'static')) {
       staticRow._name = 'Insulation Layer (Puffy / Down Jacket)';
       staticRow.name = staticRow._name;
       staticRow._thumb = '🧥';
     }
-    staticRow._reason = 'Static Warmth Critical · Required for low temps (' + (wxCtx.nightTemp || '--') + ')';
+    staticRow._reason = staticFromTemp
+      ? 'Static Warmth Critical · Required for low temps (' + (wxCtx.nightTemp || '--') + ')'
+      : _t('widget.gearpack.overnightStatic', 'Overnight Precaution · One warm layer for the cool evening');
     pushIfMissing('static', staticRow);
     // Gloves + acc rows are band-aware: a warm trip needs a sun cap, a mild
     // one light gloves + buff, a freezing one insulated gloves + beanie —
@@ -2730,7 +2835,274 @@
   }
 
 
-// ── One owner for "a pack change reopens the gear confirmation" ──────────
+  // ── Canonical checklist mutations ──────────────────────────────────────
+  // These transitions are the only orchestration layer for checklist writes
+  // from the interactive Gear Pack. The widget still owns DOM selection,
+  // remounting, dialogs and toasts; this function owns the normalized state
+  // transition and the related plan/ghost metadata that must change with it.
+  // It deliberately calls _writeChecklist once per mutation, so confirmation
+  // invalidation and the same-tab announcement cannot be bypassed by a UI path.
+  function _planListForMutation(seedItems) {
+    if (typeof window === 'undefined') return Array.isArray(seedItems) ? seedItems.slice() : [];
+    if (!window.lastApiResult) window.lastApiResult = {};
+    if (!Array.isArray(window.lastApiResult.totalList)) {
+      window.lastApiResult.totalList = Array.isArray(seedItems) && seedItems.length
+        ? seedItems.slice() : [];
+    }
+    return window.lastApiResult.totalList;
+  }
+
+  function _setPlanPacked(list, name, packed) {
+    if (!Array.isArray(list)) return;
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i] || {};
+      var itemName = item.name || item.item || item._name || '';
+      if (itemName && _normGearName(itemName) === _normGearName(name)) item.packed = packed;
+    }
+  }
+
+  function _writeGearMap(key, map) {
+    try { if (window.localStorage) window.localStorage.setItem(key, JSON.stringify(map || {})); } catch (_) {}
+  }
+
+  // Mutate the one canonical checklist. `action` is deliberately a small,
+  // closed vocabulary rather than a general callback bus: callers cannot
+  // smuggle a second persistence path into the pack.
+  function gearPackChecklistMutation(action, opts) {
+    opts = opts || {};
+    var name = opts.name || '';
+    var state = _getPackedState() || {};
+    var ghosts = _getGhostPacked() || {};
+    var worn = _getWornState() || {};
+    var overrides = _getWeightOverrides() || {};
+    var used = {};
+    try {
+      var usedRaw = window.localStorage && window.localStorage.getItem('td_gear_used_state');
+      var usedParsed = usedRaw ? JSON.parse(usedRaw) : {};
+      if (usedParsed && typeof usedParsed === 'object') used = usedParsed;
+    } catch (_) {}
+    var plan = (action === 'add' || action === 'swap')
+      ? _planListForMutation(opts.seedItems)
+      : _planGearItems();
+    var result = {
+      action: action,
+      checklist: state,
+      planItems: plan,
+      ghosts: ghosts,
+      worn: worn,
+      weightOverrides: overrides,
+      used: used,
+      changed: false
+    };
+    var key = _checklistKeyFor(state, name);
+    var setEntry = function (value) {
+      if (key) state[key] = value;
+      result.changed = true;
+    };
+    var removeEntry = function () {
+      if (key && Object.prototype.hasOwnProperty.call(state, key)) {
+        delete state[key];
+        result.changed = true;
+      }
+    };
+    var removeGhost = function () {
+      var gk = _checklistKeyFor(ghosts, name);
+      if (Object.prototype.hasOwnProperty.call(ghosts, gk)) {
+        delete ghosts[gk];
+        result.changed = true;
+      }
+      if (name !== gk && Object.prototype.hasOwnProperty.call(ghosts, name)) {
+        delete ghosts[name];
+        result.changed = true;
+      }
+    };
+
+    if (action === 'add') {
+      if (!name) return result;
+      if (opts.unpacked) {
+        if (state[key] === undefined) setEntry(false);
+      } else {
+        setEntry(true);
+      }
+      var found = false;
+      for (var ai = 0; ai < plan.length; ai++) {
+        var ax = plan[ai] || {};
+        if (_normGearName(ax.name || ax.item || '') === _normGearName(name)) {
+          found = true;
+          if (!opts.unpacked && ax.packed !== true) {
+            ax.packed = true;
+            ax.weight = Number(opts.weight) || ax.weight;
+            if (opts.sub) ax.subcategory = opts.sub;
+          }
+          if (opts.ghost) ax._ghost = true;
+          break;
+        }
+      }
+      if (!found) {
+        var addEntry = {
+          name: name, item: name, category: opts.category || 'Essentials',
+          subcategory: opts.sub || '', weight: Number(opts.weight) || 0,
+          packed: !opts.unpacked
+        };
+        if (opts.ghost) {
+          addEntry._ghost = true;
+          addEntry.subcategory = opts.sub ? (opts.category || 'Essentials') + '>' + opts.sub : undefined;
+          _insertAtCategoryStart(plan, addEntry, opts.category);
+        } else {
+          _insertAtCategorySub(plan, addEntry, opts.category, opts.sub);
+        }
+      }
+      if (opts.ghost) {
+        ghosts[name] = {
+          cat: opts.category || 'Essentials',
+          wt: Number(opts.weight) || 0,
+          sub: opts.sub || undefined
+        };
+        result.changed = true;
+      }
+    } else if (action === 'toggle') {
+      if (!name) return result;
+      setEntry(!(state[key] === true));
+      if (state[key] === true) {
+        if (used[name] === undefined) used[name] = true;
+        if (opts.missing && !opts.inCloset && !ghosts[name]) {
+          ghosts[name] = {
+            cat: opts.category || 'Clothing',
+            wt: Number(opts.weight) || _typicalWeight(opts.item || { name: name }),
+            layer: opts.layer,
+            must: opts.must ? true : undefined
+          };
+        }
+      } else {
+        delete used[name];
+        removeGhost();
+      }
+      _setPlanPacked(plan, name, state[key] === true);
+    } else if (action === 'category') {
+      var items = Array.isArray(opts.items) ? opts.items : [];
+      var anyUnpacked = false;
+      for (var ci = 0; ci < items.length; ci++) {
+        if (items[ci] && (items[ci]._name || items[ci].name || items[ci].item)
+          && !_packedKeyHas(_packedKeySet(state), items[ci]._name || items[ci].name || items[ci].item)) {
+          anyUnpacked = true;
+          break;
+        }
+      }
+      for (var cj = 0; cj < items.length; cj++) {
+        var cItem = items[cj] || {};
+        var cName = cItem._name || cItem.name || cItem.item;
+        if (!cName) continue;
+        var cKey = _checklistKeyFor(state, cName);
+        if (anyUnpacked) state[cKey] = true;
+        else delete state[cKey];
+        if (cItem.packed !== undefined) cItem.packed = anyUnpacked;
+        result.changed = true;
+      }
+      result.anyUnpacked = anyUnpacked;
+    } else if (action === 'packAll') {
+      var names = Array.isArray(opts.names) ? opts.names : [];
+      if (!names.length) {
+        var hasState = false;
+        for (var hs in state) {
+          if (Object.prototype.hasOwnProperty.call(state, hs)) { hasState = true; break; }
+        }
+        var hasGhost = false;
+        for (var hg in ghosts) {
+          if (Object.prototype.hasOwnProperty.call(ghosts, hg) && ghosts[hg]) { hasGhost = true; break; }
+        }
+        if (!hasState && !plan.length && !hasGhost) {
+          result.count = 0;
+          return result;
+        }
+      }
+      for (var pk in state) {
+        if (Object.prototype.hasOwnProperty.call(state, pk)) state[pk] = true;
+      }
+      for (var ni = 0; ni < names.length; ni++) {
+        if (names[ni]) state[_checklistKeyFor(state, names[ni])] = true;
+      }
+      if (!names.length) {
+        for (var pl = 0; pl < plan.length; pl++) {
+          var pn = plan[pl] && (plan[pl].name || plan[pl].item);
+          if (pn) state[_checklistKeyFor(state, pn)] = true;
+        }
+        for (var gn in ghosts) {
+          if (Object.prototype.hasOwnProperty.call(ghosts, gn) && ghosts[gn]) state[_checklistKeyFor(state, gn)] = true;
+        }
+      }
+      result.changed = true;
+      result.count = Object.keys(state).length;
+    } else if (action === 'unpackAll' || action === 'clear') {
+      state = {};
+      result.checklist = state;
+      result.changed = true;
+      for (var ui = 0; ui < plan.length; ui++) if (plan[ui]) plan[ui].packed = false;
+    } else if (action === 'remove') {
+      if (!name) return result;
+      removeEntry();
+      for (var ri = 0; ri < plan.length; ri++) {
+        var rItem = plan[ri] || {};
+        if (_normGearName(rItem.name || rItem.item || '') === _normGearName(name)) {
+          plan.splice(ri, 1);
+          result.changed = true;
+          break;
+        }
+      }
+      delete worn[_checklistKeyFor(worn, name)];
+      delete used[name];
+      removeGhost();
+    } else if (action === 'swap') {
+      var source = opts.sourceName || '';
+      var target = opts.targetName || '';
+      if (!target) return result;
+      var sourceKey = _checklistKeyFor(state, source);
+      var packedSource = state[sourceKey] === true || opts.wasPacked === true;
+      var swapped = false;
+      for (var si = 0; si < plan.length; si++) {
+        var sItem = plan[si] || {};
+        if (_normGearName(sItem.name || sItem.item || '') === _normGearName(source)) {
+          swapped = true;
+          sItem.name = target; sItem.item = target; sItem._name = target;
+          sItem.category = opts.category || sItem.category || 'Essentials';
+          sItem.weight = Number(opts.weight) || 0;
+          sItem.packed = packedSource;
+          break;
+        }
+      }
+      if (!swapped) {
+        plan.push({ name: target, item: target, category: opts.category || 'Essentials', weight: Number(opts.weight) || 0, packed: true });
+        packedSource = true;
+        result.changed = true;
+      }
+      var sourceMissing = !swapped;
+      if (packedSource) state[_checklistKeyFor(state, target)] = true;
+      delete state[sourceKey];
+      var sourceWorn = worn[_checklistKeyFor(worn, source)] === true;
+      if (sourceWorn) worn[target] = true;
+      else if (sourceMissing && opts.wornLayer) worn[target] = true;
+      delete worn[_checklistKeyFor(worn, source)];
+      delete overrides[source];
+      delete ghosts[source];
+      result.changed = true;
+      result.sourceWasPacked = packedSource;
+      result.sourceWasGhost = !swapped;
+    } else if (action === 'autoPack') {
+      if (!name) return result;
+      setEntry(true);
+      removeGhost();
+    } else {
+      return result;
+    }
+
+    _writeChecklist(state);
+    if (action === 'toggle') _writeGearMap('td_gear_used_state', used);
+    if (action === 'remove' || action === 'swap') _writeGearMap('td_gear_worn_state', worn);
+    if (action === 'swap') _setWeightOverrides(overrides);
+    if (action === 'add' || action === 'toggle' || action === 'remove' || action === 'swap' || action === 'autoPack') _setGhostPacked(ghosts);
+    return result;
+  }
+
+  // ── One owner for "a pack change reopens the gear confirmation" ──────────
 // _writeChecklist invalidates directly, but not every writer can import it:
 // TripDialerWidget (and, by the same contract, ActiveTripFullWidget) are
 // window-attached with no ESM imports allowed (docs/trip-guide-widget-spec.md
@@ -2752,4 +3124,4 @@ try {
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeTempColor, _gradeRainColor, _gradeWindColor, _gradeStyle };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeTempColor, _gradeRainColor, _gradeWindColor, _gradeStyle };

@@ -364,6 +364,10 @@
   // Shared with the Gear Pack via GearKit — same bands, same colors.
   var TEMPS = GK ? GK.TEMPS : [];
   var TEMP_IDX = {};
+  // How much of a covered layer's credit a reuse-met layer gives up. Sized so
+  // a fully-reused six-layer set reads 75% — visibly short of "Dialed" — while
+  // a single reuse among six costs only ~4 points.
+  var REUSE_CREDIT_PENALTY = 0.25;
   (function () { for (var i = 0; i < TEMPS.length; i++) TEMP_IDX[TEMPS[i].key] = i; })();
 
   var ACT_BASE_ICONS = GK ? GK.ACT_BASE_ICONS : {};
@@ -563,6 +567,7 @@
 
   // Map the real closet into the mockup item model per category.
   function _mapCloset() {
+    _ownedNameIndex = null;
     for (var c = 0; c < TAXONOMY.ORDER.length; c++) CATS[TAXONOMY.ORDER[c]].items = [];
     var items = _readClosetItems();
     for (var i = 0; i < items.length; i++) {
@@ -597,6 +602,57 @@
       };
       CATS[catKey].items.push(mapped);
     }
+  }
+
+  // ═══ Catalog vs closet identity ════════════════════════════════════════
+  // A catalog suggestion that names an item the user already OWNS must never
+  // be offered with the purple NOT-IN-CLOSET badge: that is the reported bug
+  // where an owned "Sleep Mask / Earplugs" chip sat in the pinned Any row while
+  // every temperature row still recommended the same product as a purchase
+  // (the cell deliberately hides any-temp owned items from normal rows, so the
+  // owned copy and the catalog copy were never compared).
+  // Identity is the canonical gear name key — GearLogicCore.gearNameKey
+  // (lowercase, drop every non-alphanumeric) — mirrored here because this panel
+  // stays inside the legacy window boundary and cannot import the service.
+  // Matching is EXACT after folding (no fuzzy synonyms/stems) and scoped to
+  // the category being rendered: the same product name in another category is
+  // not this item.
+  function _nameKey(name) {
+    return String(name == null ? '' : name).toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  var _EMPTY_NAME_SET = {};
+  // { [catKey]: { [nameKey]: true } }, built lazily from CATS and dropped
+  // whenever the closet is re-mapped (CATS is only rewritten there).
+  var _ownedNameIndex = null;
+  function _ownedNames(catKey) {
+    if (!_ownedNameIndex) {
+      _ownedNameIndex = {};
+      for (var c = 0; c < TAXONOMY.ORDER.length; c++) {
+        var key = TAXONOMY.ORDER[c];
+        var bucket = CATS[key] && CATS[key].items;
+        if (!bucket) continue;
+        var set = {};
+        for (var i = 0; i < bucket.length; i++) {
+          var nk = _nameKey(bucket[i].name);
+          if (nk) set[nk] = true;
+        }
+        _ownedNameIndex[key] = set;
+      }
+    }
+    return _ownedNameIndex[catKey] || _EMPTY_NAME_SET;
+  }
+
+  // Drop catalog entries the closet already answers for, so the matrix, the
+  // column counts, the kit/compact rows, the pack summary and the assign /
+  // swap drawer cannot disagree about what is missing. (The drawer always
+  // renders for an empty cell — id -1 — so its closet candidate list still
+  // carries the owned item; nothing is stranded by dropping the catalog twin.)
+  function _dropOwnedSugs(catKey, list) {
+    var owned = _ownedNames(catKey);
+    var out = [];
+    for (var i = 0; i < list.length; i++) if (owned[_nameKey(list[i].name)] !== true) out.push(list[i]);
+    return out;
   }
 
   // ═══ Cross-category reuse: Clothing → Sleep ═════════════════════════════
@@ -673,6 +729,27 @@
     return 'background:#fcd34d;';
   }
 
+  // Trip SHAPE for the strategy seam. The simulator's own trip style is the
+  // only place the panel can know it (a planning tool has no trip), so the
+  // style applies WHILE the simulator is on — that control lives inside the
+  // simulator drawer, and with the simulator off the table is a pure
+  // temperature projection (every band, no scenario), so it keeps the plain
+  // day-hike answer. 'multi' spends nights too, so it is the overnight shape.
+  function _simShape() {
+    if (!_simEnabled) return 'day';
+    return _simTripStyle === 'day' ? 'day' : 'overnight';
+  }
+
+  // Does this catalog entry belong to the simulated trip at all? A `shapes`
+  // entry (the static layer a night out carries) is invisible to a day trip.
+  // Canonical rule lives in GearKit; mirrored here only for the degraded
+  // no-GearKit path and for the surfaces that read the raw SUGGEST table.
+  function _shapeOk(sug) {
+    if (GK && typeof GK.suggestMatchesShape === 'function') return GK.suggestMatchesShape(sug, _simShape());
+    if (!sug || !sug.shapes || !sug.shapes.length) return true;
+    return sug.shapes.indexOf(_simShape()) !== -1;
+  }
+
   function _requiredLayers(catKey, tempKey) {
     // Weather-adjusted requirement spec — the SAME canonical function the
     // Gear Pack's missing-mandatory detection calls (GearKit
@@ -680,7 +757,7 @@
     // both surfaces flag the SAME required layers. Previously each surface
     // hand-rolled its own override with subtly different triggers.
     if (GK && typeof GK.requiredLayersForMode === 'function') {
-      return GK.requiredLayersForMode(catKey, tempKey, _simWeather, _mode);
+      return GK.requiredLayersForMode(catKey, tempKey, _simWeather, _mode, _simShape());
     }
     if (GK && typeof GK.requiredLayersForBand === 'function') {
       return GK.requiredLayersForBand(catKey, tempKey, _simWeather);
@@ -697,8 +774,14 @@
           if (req.indexOf('acc') === -1) req.push('acc');
         }
       } else if (_simWeather === 'wind') {
-        if (idx <= 5 && req.indexOf('shell') === -1) req.push('shell');
+        // Mirrors GearKit: wind is a weather requirement at EVERY band, not a
+        // temperature-tier exception.
+        if (req.indexOf('shell') === -1) req.push('shell');
       }
+      // Trip shape, mirrored from GearKit's shape policy so the degraded
+      // path cannot disagree with the engine: a night out carries one static
+      // layer whatever the band, and never in Ultralight.
+      if (_mode !== 'ultralight' && _simShape() === 'overnight' && req.indexOf('static') === -1) req.push('static');
     }
     return { req: req, anyOf: base.anyOf || [] };
   }
@@ -721,31 +804,100 @@
   // would keep screaming "gap" while the cell shows a suggestion chip
   // (user: "I see the rows all the same" — badges contradicted the cells).
   // Manual mode stays closet-only (it recommends nothing, optimizer parity).
-  function _layerHasItem(catKey, layerKey, tempKey, actKey) {
-    var cat = CATS[catKey];
-    for (var i = 0; i < cat.items.length; i++) {
-      var item = cat.items[i];
-      if (item.layer !== layerKey) continue;
-      if (_matches(item, tempKey, actKey)) return true;
-      // Recommended cells visibly label a temperature-compatible item with
-      // another activity as `reuse`. The score must use the same visible
-      // recommendation semantics: that chip is coverage for this live cell,
-      // not a missing layer. Manual stays closet-only; Ultralight may show
-      // the same temperature-compatible reuse chip when it is the lightest
-      // eligible pick.
-      if ((_mode === 'recommended' || _mode === 'ultralight')
-          && (item.temp.indexOf('any') !== -1 || item.temp.indexOf(tempKey) !== -1)
-          && item.act.indexOf('any') === -1
-          && item.act.indexOf(actKey) === -1) return true;
+  // REUSE — the ONE rule, evaluated once and consumed by BOTH the cell
+  // renderer and `_layerCoverage` (which feeds the row badge and the
+  // readiness score). These were separate implementations that disagreed,
+  // which is how a row could read "covered 6/6" and the gauge "100% Dialed"
+  // right beside a cell painting its own missing-layer warning.
+  //
+  // Returns null when the item is not reuse for this cell, else `{ risk }` —
+  // `risk` means the item is rated for WARMER temperatures than this trip,
+  // i.e. it can leave you under-insulated, so the cell must say so.
+  //
+  // The two modes deliberately ask different questions:
+  //   Ultralight  — "what is the lightest thing I own that works here?" →
+  //                 a temperature-compatible item from ANOTHER activity.
+  //   Recommended — "do I own this layer at all, even off-band?" → an item
+  //                 from the SAME activity whose rating misses this band.
+  //                 Never a cross-activity borrow in Recommended: that is
+  //                 how a cycling shell came to read as a hiking layer.
+  function _reuseInfo(item, tempKey, actKey, anyOnly) {
+    if (!item || !item.layer) return null;
+    // The PACK layer is deliberately excluded. A backpack is one physical
+    // object chosen by capacity, not a temperature-rated garment, and the
+    // panel's own contract is that the visible cell agrees with the Pack
+    // column badge — surfacing an off-band pack as a reuse chip made the
+    // >18 degC cell show "Cold Pack" beside a badge counting the any-temp one.
+    if (item.layer === 'pack') return null;
+    var actOf = item.act || [];
+    var tempOf = item.temp || [];
+    var hasAny = tempOf.indexOf('any') !== -1;
+    if (_mode === 'ultralight') {
+      var tCompatible = anyOnly ? hasAny : (hasAny || tempOf.indexOf(tempKey) !== -1);
+      if (!tCompatible) return null;
+      if (actOf.indexOf('any') === -1 && actOf.indexOf(actKey) === -1) return { risk: false };
+      return null;
     }
-    if (_mode !== 'recommended' && _mode !== 'ultralight') return false;
+    if (_mode !== 'recommended') return null;
+    // The pinned any-temperature row is the wildcard row; reuse there would
+    // be meaningless (a 'any' item is already a direct hit).
+    if (anyOnly) return null;
+    // Same activity (or an activity wildcard) is the whole premise here.
+    if (actOf.indexOf(actKey) === -1 && actOf.indexOf('any') === -1) return null;
+    // A band match is an ordinary direct hit, never a reuse.
+    if (hasAny || tempOf.indexOf(tempKey) !== -1) return null;
+    // Off-band reuse is allowed in BOTH directions; only the warm-rated one
+    // can under-insulate, so only that one is flagged.
+    var cellIdx = TEMP_IDX[tempKey];
+    var coldest = null;
+    for (var i = 0; i < tempOf.length; i++) {
+      var idx = TEMP_IDX[tempOf[i]];
+      if (idx == null) continue;
+      if (coldest === null || idx < coldest) coldest = idx;
+    }
+    if (cellIdx == null || coldest === null) return { risk: false };
+    return { risk: coldest > cellIdx };
+  }
+
+  // ONE verdict per layer: is it covered, and was that coverage a reuse?
+  // The cell, the row badge and the readiness score all read this, so they
+  // cannot disagree about the same cell again.
+  function _layerCoverage(catKey, layerKey, tempKey, actKey) {
+    var NONE = { ok: false, reuse: false, risk: false };
+    var cat = CATS[catKey];
+    if (!cat) return NONE;
+    // Scan the SAME search-filtered pool the cells render from (the table
+    // passes `viewItems` = `_searchFiltered(cat.items)` into `_cellHtml`).
+    // Scanning the unfiltered list let a hidden-by-search item satisfy a
+    // layer the cell rendered empty.
+    var pool = _searchFiltered(cat.items);
+    var reuseHit = null;
+    for (var i = 0; i < pool.length; i++) {
+      var item = pool[i];
+      if (item.layer !== layerKey) continue;
+      if (_matches(item, tempKey, actKey)) return { ok: true, reuse: false, risk: false };
+      var info = _reuseInfo(item, tempKey, actKey, false);
+      if (info && !reuseHit) reuseHit = info;
+    }
+    if (reuseHit) return { ok: true, reuse: true, risk: reuseHit.risk };
+    if (_mode !== 'recommended' && _mode !== 'ultralight') return NONE;
     var sugs = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, tempKey, actKey, _mode)
+      ? GK.suggestFor(catKey, tempKey, actKey, _mode, undefined, _simWeather)
       : (SUGGEST[catKey] || []);
     for (var s = 0; s < sugs.length; s++) {
-      if (sugs[s].layer === layerKey && _matchesSug(sugs[s], tempKey, actKey)) return true;
+      if (sugs[s].layer !== layerKey || !_matchesSug(sugs[s], tempKey, actKey)) continue;
+      // Same two gates the cells apply, for the same reason: a suggestion
+      // the cell would NOT render (filtered out by the active search, or
+      // already answered for by a closet item the user owns) is not coverage.
+      if (!_searchOk(sugs[s])) continue;
+      if (_ownedNames(catKey)[_nameKey(sugs[s].name)] === true) continue;
+      return { ok: true, reuse: false, risk: false };
     }
-    return false;
+    return NONE;
+  }
+
+  function _layerHasItem(catKey, layerKey, tempKey, actKey) {
+    return _layerCoverage(catKey, layerKey, tempKey, actKey).ok;
   }
 
   function _coverageState(catKey, tempKey, actKey) {
@@ -772,14 +924,20 @@
   function _coverageFraction(catKey, tempKey, actKey) {
     var spec = _requiredLayers(catKey, tempKey);
     var satisfied = 0;
-    for (var i = 0; i < spec.req.length; i++) if (_layerHasItem(catKey, spec.req[i], tempKey, actKey)) satisfied++;
+    var byReuse = 0;
+    for (var i = 0; i < spec.req.length; i++) {
+      var cov = _layerCoverage(catKey, spec.req[i], tempKey, actKey);
+      if (cov.ok) satisfied++;
+      if (cov.reuse) byReuse++;
+    }
     for (var g = 0; g < spec.anyOf.length; g++) {
       var grp = spec.anyOf[g];
       for (var m = 0; m < grp.length; m++) {
-        if (_layerHasItem(catKey, grp[m], tempKey, actKey)) { satisfied++; break; }
+        var gcov = _layerCoverage(catKey, grp[m], tempKey, actKey);
+        if (gcov.ok) { satisfied++; if (gcov.reuse) byReuse++; break; }
       }
     }
-    return { satisfied: satisfied, total: spec.req.length + spec.anyOf.length };
+    return { satisfied: satisfied, total: spec.req.length + spec.anyOf.length, reuse: byReuse };
   }
 
   // Strip state for the selected activity; under "All" show the best
@@ -1238,27 +1396,38 @@
     // recommend the SAME suggestions. The any-temp row fetches the
     // any-temp subset (all activities — matches the pre-shared behavior).
     var sugs = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, anyOnly ? 'any' : tempKey, anyOnly ? 'any' : actKey, _mode)
+      ? GK.suggestFor(catKey, anyOnly ? 'any' : tempKey, anyOnly ? 'any' : actKey, _mode, _simShape(), _simWeather)
       : SUGGEST[catKey] || [];
     for (var s = 0; s < sugs.length; s++) {
       if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
       if (anyOnly ? sugs[s].temp.indexOf('any') !== -1 : _matchesSug(sugs[s], tempKey, actKey)) sugArr.push(sugs[s]);
     }
+    // Never recommend, as NOT IN CLOSET, a product this category already owns.
+    sugArr = _dropOwnedSugs(catKey, sugArr);
       // Reuse is an Ultralight-only behavior. Recommended follows the
       // condition-appropriate direct hit and otherwise the curated suggestion;
       // it must not turn a wrong-activity item into a comfortable-looking
       // recommendation just because it is already owned.
       var reuse = [];
-      if (_mode === 'ultralight') {
-        for (var r = 0; r < items.length; r++) {
-          var ri = items[r];
-          if (ri.layer !== layer) continue;
-          var tCompatible = anyOnly ? ri.temp.indexOf('any') !== -1 : (ri.temp.indexOf('any') !== -1 || ri.temp.indexOf(tempKey) !== -1);
-          if (tCompatible && ri.act.indexOf('any') === -1 && ri.act.indexOf(actKey) === -1) reuse.push(ri);
+      var reuseRisky = false;
+      for (var r = 0; r < items.length; r++) {
+        var ri = items[r];
+        if (ri.layer !== layer) continue;
+        var rInfo = _reuseInfo(ri, tempKey, actKey, anyOnly);
+        if (!rInfo) continue;
+        reuse.push(ri);
+        if (rInfo.risk) reuseRisky = true;
+      }
+      // One best reuse chip too — same subcategory, don't stack two Walk tees.
+      var bestReuse = _bestItem(reuse);
+      reuse = bestReuse ? [bestReuse] : [];
+      if (reuse.length && !_reuseInfo(reuse[0], tempKey, actKey, anyOnly)) {
+        // The best pick was not itself reuse-eligible (Ultralight mixes free
+        // and reuse candidates) — take the risk flag from the one we show.
+        for (var rq = 0; rq < reuse.length; rq++) {
+          var rqInfo = _reuseInfo(reuse[rq], tempKey, actKey, anyOnly);
+          if (rqInfo && rqInfo.risk) { reuseRisky = true; break; }
         }
-        // One best reuse chip too — same subcategory, don't stack two Walk tees.
-        var bestReuse = _bestItem(reuse);
-        reuse = bestReuse ? [bestReuse] : [];
       }
     // Cross-category reuse is Ultralight-only. Recommended keeps the
     // category's own condition-appropriate pick/suggestion instead of
@@ -1317,30 +1486,59 @@
     if (_mode === 'recommended') {
       var bestHit = _bestItem(hits);
       hits = bestHit ? [bestHit] : [];
-      reuse = [];
+      // `reuse` is KEPT here: Recommended reuse is same-activity off-band
+      // gear, rendered as a dashed chip with the reuse badge. `xReuse` stays
+      // Ultralight-only — borrowing another category's clothing is a
+      // weight-first decision, not a Recommended one.
       xReuse = [];
+      // A direct condition-appropriate hit is the RIGHT answer, so reuse
+      // never competes with it: one closet chip per layer, and a hit is
+      // never stacked beside a reuse of the same layer.
+      if (hits.length) { reuse = []; reuseRisky = false; }
     }
 
+    // A RISKY reuse (gear rated for warmer temperatures than this trip) must
+    // NOT hide the curated suggestion: the suggestion is the better answer for
+    // this cell, so we show both rather than letting a warm-rated shell stand
+    // in for a snow shell and suppress the windbreaker/rain-shell advice.
+    //
+    // Two different gates on purpose. `reuse.length` decides whether the cell
+    // is EMPTY at all — a risky reuse is still real gear, so the cell must
+    // show it (flagged) rather than dropping it. `blockingReuse` decides
+    // whether a reuse SUPPRESSES the suggestion — only a safe one may do
+    // that.
+    var blockingReuse = reuse.length && !reuseRisky;
     if (!hits.length && !reuse.length && !xReuse.length && (_mode !== 'recommended' || !sugArr.length)) return empty();
-    var totalChips = hits.length + reuse.length + xReuse.length + (_mode === 'recommended' && !hits.length && !reuse.length && !xReuse.length ? sugArr.length : 0);
+    var totalChips = hits.length + reuse.length + xReuse.length
+      + (_mode === 'recommended' && !hits.length && !blockingReuse && !xReuse.length ? sugArr.length : 0);
     // Cap at 3 chips + a "+N more" pill (expand on click) instead of scrolling
     // horizontally inside the already-scrolling table.
     var moreKey = layer + '|' + (anyOnly ? 'any' : tempKey) + '|' + actKey;
     var expanded = !!_expandedCells[moreKey];
     var cap = expanded ? totalChips : Math.min(totalChips, 3);
     var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;
-    var reqBadgeNorm = (_showGaps && isReq && !anyOnly)
-        ? '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>'
-        : '';
-    var html = '<div class="gop-cell" data-heat="' + heat + '"><div class="gop-cell-chips">' + reqBadgeNorm;
+    var reqBadgeNorm = '';
+    if (_showGaps && isReq && !anyOnly) {
+      // A required layer met only by gear rated for WARMER temperatures than
+      // this trip is not "Equipped" — it is the warning state, and it must say
+      // so here or the cell claims a green ✓ the row badge and the score are
+      // both discounting.
+      reqBadgeNorm = (_mode === 'recommended' && reuseRisky)
+        ? '<span class="cell-req-indicator req-risk" title="' + _t('panel.gearOptimizer.reuseRiskTitle', 'Required layer — only reused gear, rated for warmer temperatures than this trip') + '">\u26A0\uFE0F</span>'
+        : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>';
+    }
+    var html = '<div class="gop-cell' + (reuseRisky ? ' gop-cell-risk' : '') + '" data-heat="' + heat + '"'
+      + (reuseRisky ? ' title="' + _t('panel.gearOptimizer.reuseRiskCell', 'Reuse — this layer is covered by gear rated for warmer temperatures than this trip, so it may underperform here') + '"' : '')
+      + '><div class="gop-cell-chips">' + reqBadgeNorm;
     var rendered = 0;
     function pushChip(h) { if (rendered < cap) { html += h; rendered++; } }
     for (var h2 = 0; h2 < hits.length; h2++) pushChip(_chipHtml(hits[h2], tempKey, actKey, cat.icon));
     if (_mode === 'recommended') {
       for (var r2 = 0; r2 < reuse.length; r2++) pushChip(_reuseChipHtml(reuse[r2], cat.icon));
       for (var x2 = 0; x2 < xReuse.length; x2++) pushChip(_reuseChipHtml(xReuse[x2], cat.icon, true, _sleepLayerLabel(layer)));
-      // Purchase suggestions only when there's nothing to match or reuse.
-      if (!hits.length && !reuse.length && !xReuse.length) for (var s2 = 0; s2 < sugArr.length; s2++) pushChip(_sugChipHtml(sugArr[s2], cat.icon));
+      // Purchase suggestions only when there's nothing to match, and a risky
+      // reuse does not count as "something" here (see `blockingReuse`).
+      if (!hits.length && !blockingReuse && !xReuse.length) for (var s2 = 0; s2 < sugArr.length; s2++) pushChip(_sugChipHtml(sugArr[s2], cat.icon));
     }
     if (!expanded && totalChips > 3) {
       html += '<button type="button" class="gop-cell-more" data-m-more="' + _escAttr(moreKey) + '" title="' + _t('panel.gearOptimizer.showAll', 'Show all') + ' ' + totalChips + ' ' + _t('panel.gearOptimizer.items', 'items') + '">+' + (totalChips - cap) + '</button>';
@@ -1602,12 +1800,13 @@
           if (bestCell) addCounted(bestCell);
           else {
             var cellSugs = (GK && typeof GK.suggestFor === 'function')
-              ? GK.suggestFor(_activeCat, cell.anyOnly ? 'any' : cell.tempKey, cell.anyOnly ? 'any' : cell.actKey, _mode)
+              ? GK.suggestFor(_activeCat, cell.anyOnly ? 'any' : cell.tempKey, cell.anyOnly ? 'any' : cell.actKey, _mode, _simShape(), _simWeather)
               : (SUGGEST[_activeCat] || []);
             for (var cs = 0; cs < cellSugs.length; cs++) {
               if (cellSugs[cs].layer === col.key
                   && (cell.anyOnly ? cellSugs[cs].temp.indexOf('any') !== -1 : _matchesSug(cellSugs[cs], cell.tempKey, cell.actKey))
-                  && _searchOk(cellSugs[cs])) addCounted(cellSugs[cs]);
+                  && _searchOk(cellSugs[cs])
+                  && _ownedNames(_activeCat)[_nameKey(cellSugs[cs].name)] !== true) addCounted(cellSugs[cs]);
             }
           }
         } else if (_mode === 'ultralight') {
@@ -1681,7 +1880,9 @@
           '<td><div class="gop-row-meta">' +
             '<div class="gop-cell-combo">' +
               (showBadge
-                ? '<span class="gop-row-state gop-row-state--' + st + '" title="' + STATE_LABEL[st] + ' — ' + frac.satisfied + '/' + frac.total + ' layers (' + _esc(_requiredLayers(_activeCat, tr.key).req.join(', ')) + ')">' + STATE_MARK[st] + '</span>'
+                ? '<span class="gop-row-state gop-row-state--' + st + '" title="' + STATE_LABEL[st] + ' — ' + frac.satisfied + '/' + frac.total + ' layers'
+                  + (frac.reuse ? ' (' + _esc(_t('panel.gearOptimizer.reuseByCount', '{n} by reuse').replace('{n}', frac.reuse)) + ')' : '')
+                  + ' (' + _esc(_requiredLayers(_activeCat, tr.key).req.join(', ')) + ')">' + STATE_MARK[st] + '</span>'
                 : '') +
               (showAct ? '' : '<span class="gop-combo-temp">' + tr.icon + ' ' + _esc(tr.label) + '</span>') +
             '</div>' +
@@ -1738,12 +1939,14 @@
     // table and compact rows use.
     var kitAct = _activeAct === 'all' ? 'any' : _activeAct;
     var ss = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, simFiltersActive ? kitBand : 'any', kitAct, _mode)
+      ? GK.suggestFor(catKey, simFiltersActive ? kitBand : 'any', kitAct, _mode, undefined, _simWeather)
       : (SUGGEST[catKey] || []);
     // With the simulator off, shelter deliberately shows every owned system;
     // other kit categories still use the active strategy's suggestion policy.
     if (!simFiltersActive && catKey === 'Shelter') ss = SUGGEST[catKey] || [];
     for (var s = 0; s < ss.length; s++) if (ss[s].layer === layer && _searchOk(ss[s])) suggs.push(ss[s]);
+    // Kit cards follow the same owned-name contract as the matrix cells.
+    suggs = _dropOwnedSugs(catKey, suggs);
     if (!items.length && (_mode === 'manual' || !suggs.length)) return null;
     if (_mode !== 'manual' && GK && typeof GK.selectStrategyItems === 'function') {
       // The optimizer does not own a second recommendation policy. Every kit
@@ -1913,8 +2116,10 @@
         // suggest warm gear (Sun Hoody), not the cold catalog — otherwise
         // every temperature row would dump the full catalog.
         for (var s = 0; s < ss.length; s++) {
-          if (ss[s].layer === col.key && _searchOk(ss[s]) && _matchesSug(ss[s], simBand, ar.key)) suggs.push(ss[s]);
+          if (ss[s].layer === col.key && _shapeOk(ss[s]) && _searchOk(ss[s]) && _matchesSug(ss[s], simBand, ar.key)) suggs.push(ss[s]);
         }
+        // Compact rows are a table projection — same owned-name contract.
+        suggs = _dropOwnedSugs(_activeCat, suggs);
         var chipsHtml = '';
         var rowRisk = false;
         if (_mode === 'ultralight') {
@@ -1940,12 +2145,19 @@
           if (_mode === 'recommended') {
             var bestHitC = _bestItem(items);
             showItems = bestHitC ? [bestHitC] : [];
-            showReuse = [];
             showXReuse = [];
           }
           for (var k = 0; k < showItems.length; k++) chipsHtml += _compactChipHtml(showItems[k], cat.icon);
           if (_mode === 'recommended') {
-            for (var s2 = 0; s2 < suggs.length; s2++) chipsHtml += _sugChipHtml(suggs[s2], cat.icon);
+            // Same rule as the matrix: a risky reuse does not suppress the
+            // curated suggestion, and it does not claim a green ✓ either.
+            if (showReuse.length) {
+              for (var rc = 0; rc < showReuse.length; rc++) chipsHtml += _reuseChipHtml(showReuse[rc], cat.icon);
+              if (reuseRisky) rowRisk = true;
+            }
+            if (!showItems.length && !(showReuse.length && !reuseRisky) && !showXReuse.length) {
+              for (var s2 = 0; s2 < suggs.length; s2++) chipsHtml += _sugChipHtml(suggs[s2], cat.icon);
+            }
           } else {
             for (var r3 = 0; r3 < showReuse.length; r3++) chipsHtml += _reuseChipHtml(showReuse[r3], cat.icon);
             for (var x3 = 0; x3 < showXReuse.length; x3++) chipsHtml += _reuseChipHtml(showXReuse[x3], cat.icon, true, _sleepLayerLabel(col.key));
@@ -1956,7 +2168,10 @@
         var cellKey = simBand + '|' + ar.key + '|' + col.key;
         // Show Gaps off → no red missing tint and no ⚠️ label (gap info hidden).
         var rowStyle = (!_showGaps || items.length) ? '' : ' style="--row-color:var(--gop-red)"';
-        html += '<div class="gop-compact-layer-row' + (rowRisk ? ' gop-cell-risk' : '') + '" data-gop-cell="' + _escAttr(cellKey) + '"' + rowStyle + (rowRisk ? ' title="' + _t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here') + '"' : '') + '>' +
+        var rowTitle = rowRisk && _mode === 'recommended'
+          ? _t('panel.gearOptimizer.reuseRiskCell', 'Reuse — this layer is covered by gear rated for warmer temperatures than this trip, so it may underperform here')
+          : (rowRisk ? _t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here') : '');
+        html += '<div class="gop-compact-layer-row' + (rowRisk ? ' gop-cell-risk' : '') + '" data-gop-cell="' + _escAttr(cellKey) + '"' + rowStyle + (rowTitle ? ' title="' + rowTitle + '"' : '') + '>' +
           '<div class="gop-compact-layer-lead"><span class="gop-layer-ico">' + col.ico + '</span><span>' + _esc(col.label) + '</span></div>' +
           '<div class="gop-compact-layer-chips">' +
             (chipsHtml ? '<span class="gop-cell-chips">' + chipsHtml + '</span>' : '') +
@@ -2298,25 +2513,32 @@
     var temp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
     var actsToCheck = _activeAct === 'all' ? _ACTS : [{ key: _activeAct }];
     var model = {
-      total: 0, covered: 0, partial: 0, gaps: 0,
+      total: 0, covered: 0, partial: 0, gaps: 0, reuseLayers: 0,
       points: 0, score: 100, entries: []
     };
     var spec = _requiredLayers('Clothing', temp.key);
+    var layerTotal = Math.max(1, spec.req.length + spec.anyOf.length);
     for (var a = 0; a < actsToCheck.length; a++) {
       var actKey = actsToCheck[a].key;
       var missing = [];
+      var reuseHere = 0;
       var ri;
       for (ri = 0; ri < spec.req.length; ri++) {
-        if (!_layerHasItem('Clothing', spec.req[ri], temp.key, actKey)) {
+        var cov = _layerCoverage('Clothing', spec.req[ri], temp.key, actKey);
+        if (!cov.ok) {
           missing.push(_layerLabel('Clothing', spec.req[ri]));
+        } else if (cov.reuse && _mode === 'recommended') {
+          reuseHere++;
         }
       }
       for (var gi = 0; gi < spec.anyOf.length; gi++) {
         var group = spec.anyOf[gi] || [];
         var groupHasItem = false;
         for (var mi = 0; mi < group.length; mi++) {
-          if (_layerHasItem('Clothing', group[mi], temp.key, actKey)) {
+          var gcov = _layerCoverage('Clothing', group[mi], temp.key, actKey);
+          if (gcov.ok) {
             groupHasItem = true;
+            if (gcov.reuse && _mode === 'recommended') reuseHere++;
             break;
           }
         }
@@ -2330,10 +2552,15 @@
       }
 
       model.total++;
+      model.reuseLayers += reuseHere;
       var state = missing.length ? (_coverageState('Clothing', temp.key, actKey) || 'gap') : 'covered';
       if (state === 'covered') {
         model.covered++;
-        model.points += 1;
+        // Reuse earns PARTIAL credit, so a pack built from off-band gear
+        // tops out below 100% and the gauge can never claim "Dialed" while
+        // the cells are showing reuse warnings. The score is the fraction of
+        // required layers covered, weighted by how honestly each is covered.
+        model.points += 1 - (reuseHere ? REUSE_CREDIT_PENALTY * (reuseHere / layerTotal) : 0);
       } else if (state === 'partial') {
         model.partial++;
         model.points += 0.5;
@@ -2384,10 +2611,18 @@
       '</div>';
     }
     if (!rows) {
-      rows = '<div class="gop-score-complete">' +
-        '<strong>✓ ' + _t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered') + '</strong>' +
-        '<span>' + _t('panel.gearOptimizer.scoreCompleteBody', 'No required clothing layer is missing from the live simulator temperature and activity.') + '</span>' +
-      '</div>';
+      // Every required layer is met, but some are met only by reuse — so the
+      // score is below 100% and saying plain "covered" here would repeat the
+      // lie the gauge just stopped telling.
+      rows = model.reuseLayers > 0
+        ? '<div class="gop-score-complete gop-score-complete--reuse">' +
+          '<strong>✓ ' + _t('panel.gearOptimizer.scoreReuseTitle', 'Covered, but partly by reuse') + '</strong>' +
+          '<span>' + _t('panel.gearOptimizer.scoreReuseBody', 'No layer is missing, but {n} are met only by gear rated for other temperatures, so the score stays below 100%. Add temperature-appropriate gear to reach full readiness.').replace('{n}', model.reuseLayers) + '</span>' +
+        '</div>'
+        : '<div class="gop-score-complete">' +
+          '<strong>✓ ' + _t('panel.gearOptimizer.scoreCompleteTitle', 'Current simulator condition is covered') + '</strong>' +
+          '<span>' + _t('panel.gearOptimizer.scoreCompleteBody', 'No required clothing layer is missing from the live simulator temperature and activity.') + '</span>' +
+        '</div>';
     }
 
     return '<div class="gop-score-modal-overlay" id="gop-score-details-modal" hidden>' +
@@ -2428,6 +2663,9 @@
     var scoreVal = scoreModel.score;
     var scoreText = scoreVal >= 90 ? _t('panel.gearOptimizer.scoreDialed', 'Dialed') : scoreVal >= 75 ? _t('panel.gearOptimizer.scoreGood', 'Good') : scoreVal >= 50 ? _t('panel.gearOptimizer.scorePartial', 'Partial') : _t('panel.gearOptimizer.scoreGaps', 'Gaps');
     var scoreColor = scoreVal >= 90 ? '#34d399' : scoreVal >= 75 ? '#38bdf8' : scoreVal >= 50 ? '#fbbf24' : '#f87171';
+    var readinessMessage = scoreVal >= 90
+      ? _t('panel.gearOptimizer.simReadinessCovered', 'All required layers covered')
+      : _t('panel.gearOptimizer.simReadinessReview', 'Review the missing layers below');
 
     var totalClosetWt = 0;
     for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
@@ -2489,9 +2727,6 @@
       }
     }
 
-    var ulCls = simTotalTripWt < 4500 ? '' : simTotalTripWt < 9000 ? ' ul-light' : ' ul-heavy';
-    var ulLabel = simTotalTripWt < 4500 ? _t('panel.gearOptimizer.ulSuper', '🟢 Super Ultralight (<4.5kg)') : simTotalTripWt < 9000 ? _t('panel.gearOptimizer.ulLight', '🟡 Lightweight (<9.0kg)') : _t('panel.gearOptimizer.ulHeavy', '🔴 Traditional (>9.0kg)');
-
     var basePct = Math.max(12, Math.min(75, Math.round((simPackedWt / (simTotalTripWt || 1)) * 100)));
     var wornPct = Math.max(10, Math.min(45, Math.round((simWornWt / (simTotalTripWt || 1)) * 100)));
     var consPct = Math.max(10, 100 - basePct - wornPct);
@@ -2506,7 +2741,6 @@
           // The 🎯 lives in the dictionary value — the inline duplicate that
           // used to sit here rendered "🎯 🎯 Live Trip Simulator" (user report).
           '<span class="sim-cockpit-title">' + _t('panel.gearOptimizer.liveSimTitle', 'Live Trip Simulator') + '</span>' +
-          '<span class="sim-live-badge">' + _simTemp + '°C · ' + (weatherLabels[_simWeather] || _t('panel.gearOptimizer.wxClear', 'Clear Sky')) + '</span>' +
         '</div>' +
         '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _t('panel.gearOptimizer.closeSim', 'Close Simulator') + '" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
       '</div>' +
@@ -2580,7 +2814,7 @@
       '<div class="sim-cockpit-grid">' +
         '<div class="sim-hud-card sim-hud-env">' +
           '<div class="sim-hud-head">' +
-            '<span class="sim-hud-title">🌍 ' + _t('panel.gearOptimizer.telemetry', 'Forecast Telemetry') + '</span>' +
+            '<span class="sim-hud-title">🛡️ ' + _t('panel.gearOptimizer.scoreReadiness', 'Gear readiness') + '</span>' +
             // Score is ONE unit in the head: ring + label side-by-side, so
             // the gauge can never collide with a body meta row.
             '<button type="button" class="sim-hud-score" id="btn-score-details" aria-haspopup="dialog" aria-expanded="false" aria-controls="gop-score-details-modal" aria-label="' + _t('panel.gearOptimizer.scoreDetailsAria', 'View why the gear readiness score is {score}').replace('{score}', scoreVal + '%') + '" title="' + _t('panel.gearOptimizer.scoreDetailsHint', 'See the score breakdown and how to reach 100%') + '">' +
@@ -2594,17 +2828,14 @@
               '</span>' +
             '</button>' +
           '</div>' +
-          '<div class="sim-env-body">' +
-            '<div class="sim-temp-arc-wrap">' +
-              '<div class="sim-temp-big">' + _simTemp + '<span class="sim-temp-unit">°C</span></div>' +
-              '<div class="sim-temp-desc">' + tempDesc + ' · ' + (weatherLabels[_simWeather] || 'Clear') + '</div>' +
-            '</div>' +
+          '<div class="sim-readiness-summary">' +
+            '<span class="sim-readiness-summary-text">' + _esc(readinessMessage) + '</span>' +
+            '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.simReadinessHint', 'Change the scenario above to explore other conditions.') + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="sim-hud-card sim-hud-pack">' +
           '<div class="sim-hud-head">' +
             '<span class="sim-hud-title">⚖️ ' + _t('panel.gearOptimizer.packWeight', 'Pack Weight &amp; Breakdown') + '</span>' +
-            '<div class="ul-badge' + ulCls + '" title="' + _t('panel.gearOptimizer.weightClass', 'Weight classification') + '"><span>' + ulLabel + '</span></div>' +
           '</div>' +
           '<div class="sim-pack-body">' +
             '<div class="sim-weight-bar-wrap">' +
@@ -2628,15 +2859,14 @@
         '</div>' +
         '<div class="sim-hud-card sim-hud-actions">' +
           '<div class="sim-hud-head">' +
-            '<span class="sim-hud-title">🔍 ' + _t('panel.gearOptimizer.deepDives', 'Live Deep-Dives') + '</span>' +
-            '<span class="sim-hud-tag" style="color:var(--accent,#22d3ee);">' + _t('panel.gearOptimizer.interactive', 'Interactive') + '</span>' +
+            '<span class="sim-hud-title">🔍 ' + _t('panel.gearOptimizer.deepDives', 'Explore') + '</span>' +
           '</div>' +
           '<div class="sim-actions-body">' +
             '<button type="button" class="sim-cockpit-action-btn btn-anatomy-preview" id="btn-open-sim-anatomy">' +
               '<div class="scab-ico">🥼</div>' +
               '<div class="scab-body">' +
                 '<span class="scab-title">' + _t('panel.gearOptimizer.layeringAnatomy', 'Layering Anatomy') + '</span>' +
-                '<span class="scab-sub">' + _t('panel.gearOptimizer.mannequinInspection', 'Visual Mannequin Inspection') + '</span>' +
+                '<span class="scab-sub">' + _t('panel.gearOptimizer.mannequinInspection', 'Visual inspection') + '</span>' +
               '</div>' +
               '<span class="scab-arrow">→</span>' +
             '</button>' +
@@ -2756,7 +2986,12 @@
     var noneEq = _t('panel.gearOptimizer.noneEquipped', 'None equipped');
     var notNeeded = _t('panel.gearOptimizer.notNeeded', 'Not needed');
     var midGap = _t('panel.gearOptimizer.missingMidlayer', 'Missing Midlayer!');
-    var shellGap = _t('panel.gearOptimizer.missingHardshell', '⚠️ Missing 20k Hardshell!');
+    // One gap message per cause: a windy torso is missing a WIND shell, not a
+    // 20k hardshell (quoting the waterproof-layer number on a windy day was
+    // the wrong requirement and is why wind looked like "no warning at all").
+    var shellGap = isWind
+      ? _t('panel.gearOptimizer.missingWindshell', '⚠️ Missing windshell!')
+      : _t('panel.gearOptimizer.missingHardshell', '⚠️ Missing 20k Hardshell!');
     var isRain = _simWeather === 'rain' || _simWeather === 'snow';
     var isWind = _simWeather === 'wind';
     var torsoHighlight = isRain || isWind ? ' weather-highlight' : '';
@@ -2768,8 +3003,8 @@
       _simTemp <= 8 ? midGap : notNeeded,
       _simTemp <= 8 ? 'ana-chip--gap' : 'ana-chip--none');
     var shellInner = _anaChipOrEmpty(shellItems, 'ana-chip--shell',
-      isRain ? shellGap : notNeeded,
-      isRain ? 'ana-chip--gap' : 'ana-chip--none');
+      (isRain || isWind) ? shellGap : notNeeded,
+      (isRain || isWind) ? 'ana-chip--gap' : 'ana-chip--none');
     var baseInner = _anaChipOrEmpty(baseItems, 'ana-chip--base', noneEq);
     var gloveInner = gloveItems.length
       ? '<span class="ana-dot">·</span>' + _anaChipList(gloveItems, 'ana-chip--gloves')
@@ -2967,12 +3202,15 @@
       // Suggestions (canonical GearKit catalog, same as the cells).
       var sugArr = [];
       var sugs = (GK && typeof GK.suggestFor === 'function')
-        ? GK.suggestFor(catKey, tempKey, actKey, _mode)
+        ? GK.suggestFor(catKey, tempKey, actKey, _mode, undefined, _simWeather)
         : (SUGGEST[catKey] || []);
       for (var s = 0; s < sugs.length; s++) {
         if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
         if (sugs[s].temp.indexOf('any') !== -1 || _matchesSug(sugs[s], tempKey, actKey)) sugArr.push(sugs[s]);
       }
+      // The pack summary counts what the table shows, so it drops the same
+      // catalog entries the closet already answers for.
+      sugArr = _dropOwnedSugs(catKey, sugArr);
       // Reuse is Ultralight-only; Recommended follows direct hits and the
       // curated suggestion catalog without borrowing another role.
       var reuse = [];
@@ -3110,13 +3348,18 @@
         // on the table is packed (user request), but the purple NOT-IN-CLOSET
         // marker keeps the identity honest (same signal as the matrix chips).
         var isSug = !it.raw;
+        var brand = String(it.brand || '').trim();
 
         sectionsHtml += '<div class="summary-item-row">' +
           '<div class="sum-item-left">' +
             '<span class="summary-item-visual" aria-hidden="true">' + _itemVisual(it, cat.icon) + '</span>' +
-            '<div><span style="font-weight:750; color:#fff;">' + _esc(it.name) + '</span> <span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(col) + ')</span>' +
-            (isSug ? ' <span class="sum-not-closet" title="' + _t('panel.gearOptimizer.notInClosetTitle', 'Not in your closet — suggested for this trip') + '">' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '</span>' : '') +
-          '</div>' +
+            '<div class="summary-item-copy">' +
+              '<span class="summary-item-name">' + _esc(it.name) + '</span>' +
+              '<span class="summary-item-meta">(' + _esc(col) + ')' +
+              (brand ? ' <span class="summary-item-brand">' + _esc(brand) + '</span>' : '') +
+              (isSug ? ' <span class="sum-not-closet" title="' + _t('panel.gearOptimizer.notInClosetTitle', 'Not in your closet — suggested for this trip') + '">' + _t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET') + '</span>' : '') +
+              '</span>' +
+            '</div>' +
           '</div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
             '<span class="sum-role-badge role-' + role + '">' + _t('panel.gearOptimizer.role' + role.charAt(0).toUpperCase() + role.slice(1), role) + '</span>' +
@@ -3162,21 +3405,27 @@
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<title>Simulated Trip Pack Summary</title>' +
       '<style>' +
-      'html,body{margin:0;padding:0;background:#fff;color:#111}' +
-      'body{font-family:Inter,system-ui,-apple-system,sans-serif}' +
-      '.gop-pack-summary-overlay{position:static!important;display:block!important;inset:auto!important;padding:0!important;background:#fff!important;backdrop-filter:none!important;animation:none!important}' +
-      '.pack-summary-modal{display:block!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#111!important;animation:none!important}' +
-      '.summary-modal-header{padding:16px 20px!important;background:#fff!important;border-bottom:1px solid #ccc!important;display:block!important}' +
-      '.summary-modal-title{color:#111!important;font-size:16px!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important}' +
-      '.summary-condition-badge,.summary-strategy-badge{color:#333!important;background:#fff!important;border:1px solid #bbb!important}' +
-      '.summary-metrics-ribbon{padding:10px 20px!important;background:#fff!important;border-bottom:1px solid #ccc!important;display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:8px!important}' +
-      '.summary-metric-box{background:#fff!important;border:1px solid #ccc!important;padding:7px 10px!important}' +
-      '.sum-metric-lbl{color:#555!important}.sum-metric-val{color:#111!important}' +
-      '.summary-modal-body{display:block!important;padding:14px 20px!important;overflow:visible!important;max-height:none!important;color:#111!important}' +
-      '.summary-cat-section{background:#fff!important;border:1px solid #ccc!important;break-inside:avoid;page-break-inside:avoid;margin:0 0 12px!important}' +
-      '.summary-cat-head{padding:8px 12px!important;background:#f4f4f4!important;border-bottom:1px solid #ccc!important;color:#111!important}' +
-      '.summary-cat-items{padding:6px 12px!important}.summary-item-row{break-inside:avoid;page-break-inside:avoid;color:#111!important}' +
-      '.summary-item-row>div:last-child{color:#111!important}.summary-item-row span[style*="color:#fff"]{color:#111!important}' +
+      '@page{size:A4;margin:11mm}' +
+      'html,body{margin:0;padding:0;background:#eef3f8;color:#172033}' +
+      'body{font-family:Inter,system-ui,-apple-system,sans-serif;padding:0}' +
+      '.gop-pack-summary-overlay{position:static!important;display:block!important;inset:auto!important;padding:0!important;background:#eef3f8!important;backdrop-filter:none!important;animation:none!important}' +
+      '.pack-summary-modal{display:block!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:0 10px 30px rgba(15,39,66,.12)!important;background:#fff!important;color:#172033!important;animation:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.summary-modal-header{padding:26px 34px!important;background:linear-gradient(135deg,#102a43,#164e63)!important;border:0!important;display:flex!important;align-items:flex-start!important}' +
+      '.summary-modal-title{color:#fff!important;font-size:21px!important;line-height:1.25!important;display:flex!important;flex-direction:column!important;gap:12px!important}' +
+      '.summary-modal-title>span:first-child{font-family:Sora,Inter,system-ui,sans-serif;font-size:22px!important;font-weight:900!important;letter-spacing:-.02em!important}' +
+      '.summary-condition-badge,.summary-strategy-badge{color:#e6f7f5!important;background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.28)!important;font-size:10px!important;width:fit-content!important}' +
+      '.summary-metrics-ribbon{padding:16px 34px!important;background:#f5f8fc!important;border-bottom:1px solid #d8e2ef!important;display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:10px!important}' +
+      '.summary-metric-box{background:#fff!important;border:1px solid #d8e2ef!important;border-radius:10px!important;padding:10px 12px!important;min-height:54px!important}' +
+      '.summary-metric-box:last-child{background:#e8f7f4!important;border-color:#9bd8cf!important}' +
+      '.sum-metric-lbl{color:#526274!important;font-size:8px!important;letter-spacing:.08em!important}.sum-metric-val{color:#172033!important;font-size:16px!important;font-weight:900!important}' +
+      '.summary-modal-body{display:flex!important;flex-direction:column!important;gap:14px!important;padding:22px 34px 30px!important;overflow:visible!important;max-height:none!important;color:#172033!important}' +
+      '.summary-cat-section{background:#fff!important;border:1px solid #d8e2ef!important;border-radius:12px!important;break-inside:avoid;page-break-inside:avoid;margin:0!important;overflow:hidden!important}' +
+      '.summary-cat-head{padding:10px 14px!important;background:#edf5f7!important;border-bottom:1px solid #d8e2ef!important;color:#164e63!important;font-size:12px!important}' +
+      '.summary-cat-items{padding:7px 14px!important;display:flex!important;flex-direction:column!important;gap:0!important}' +
+      '.summary-item-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;padding:8px 0!important;border-bottom:1px solid #e8eef4!important;break-inside:avoid;page-break-inside:avoid;color:#172033!important}' +
+      '.summary-item-row:last-child{border-bottom:0!important}.sum-item-left{gap:10px!important}.summary-item-visual{width:30px!important;height:30px!important;flex-basis:30px!important;border-radius:7px!important;background:#eef5f7!important}' +
+      '.summary-item-name{color:#172033!important;font-weight:800!important;font-size:11.5px!important}.summary-item-meta{color:#526274!important;font-size:9.5px!important}.summary-item-brand{color:#087f8c!important;font-weight:800!important}' +
+      '.summary-item-row>div:last-child{color:#172033!important}.sum-role-badge{font-size:8px!important}.sum-not-closet{color:#7c3aed!important;background:#f3e8ff!important;border-color:#c4b5fd!important}' +
       '.summary-modal-footer{display:none!important}' +
       '</style></head><body>' + overlay + '</body></html>';
   }
@@ -4380,7 +4629,10 @@
     }
     var sugArr = [];
     var sugs = SUGGEST[_activeCat] || [];
-    for (var s = 0; s < sugs.length; s++) if (sugs[s].layer === layer && _searchOk(sugs[s])) sugArr.push(sugs[s]);
+    for (var s = 0; s < sugs.length; s++) if (sugs[s].layer === layer && _shapeOk(sugs[s]) && _searchOk(sugs[s])) sugArr.push(sugs[s]);
+    // Swap options list the closet candidates above; re-offering an owned item
+    // here as a NOT-IN-CLOSET catalog pick would be the same contradiction.
+    sugArr = _dropOwnedSugs(_activeCat, sugArr);
     var list = '';
     for (var c = 0; c < cands.length; c++) {
       list += '<button type="button" class="gop-compact-pick" data-gop-swap-id="' + cands[c].id + '">' +
@@ -4940,8 +5192,9 @@
         var found = null;
         for (var s = 0; s < sugs.length; s++) {
           var sg = sugs[s];
-          if (_matchesSug(sg, matchedTemp.key, targetAct)) {
-            var exists = CATS['Clothing'].items.some(function (it) { return it.name === sg.name; });
+          if (_matchesSug(sg, matchedTemp.key, targetAct) && _shapeOk(sg)) {
+            var sgKey = _nameKey(sg.name);
+            var exists = CATS['Clothing'].items.some(function (it) { return _nameKey(it.name) === sgKey; });
             if (exists) continue;
             // Skip suggestions whose layer is already filled at this band —
             // mirrors the mockup's plan logic (don't add a base layer when

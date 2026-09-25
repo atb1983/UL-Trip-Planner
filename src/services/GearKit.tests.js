@@ -169,7 +169,7 @@ function run() {
   const windy = k.requiredLayersForBand('Clothing', 'range8_12', 'wind');
   assert.ok(windy.req.indexOf('shell') !== -1, 'wind through mild bands forces the shell');
   const windyHot = k.requiredLayersForBand('Clothing', 'gt18', 'wind');
-  assert.ok(windyHot.req.indexOf('shell') === -1, 'wind at hot band does NOT force the shell');
+  assert.ok(windyHot.req.indexOf('shell') !== -1, 'wind forces a protective shell even at the hot band');
   const kit = k.requiredLayersForBand('Essentials', 'lt0', 'rain');
   assert.equal(kit.req.join(','), 'nav,first,light,sun,repair', 'Essentials coverage matches the shared kit model');
   assert.equal(k.requiredLayersForBand('Cook & Hydration', 'range2_5', 'clear').req.includes('winter-fuel'), false,
@@ -191,6 +191,13 @@ function run() {
   const cycleNames = sugCycle.map((s) => s.name).join(' ');
   assert.ok(/Cycling/i.test(cycleNames), 'cycling activity returns cycling-family suggestions');
   assert.ok(cycleNames.indexOf('Trail Sandals') === -1, 'cycling never suggests trail sandals');
+  assert.ok(k.suggestFor('Clothing', 'gt18', 'hiking').every((s) => s.name !== 'Windbreaker'),
+    'weather-specific windbreaker stays out of an ordinary temperature lookup');
+  const windyHike = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'day', 'wind');
+  assert.ok(windyHike.some((s) => s.name === 'Windbreaker' && s.layer === 'shell'),
+    'wind lookup recommends a hiking Windbreaker');
+  assert.ok(!windyHike.some((s) => s.name === 'Rain Shell'),
+    'wind lookup does not pair the generic Rain Shell with the windbreaker');
 
   // ── Non-Clothing categories now have gap-fill suggestions ──────────
   // User report: "we need to show (if recommended mode) recommended gear
@@ -281,6 +288,42 @@ function run() {
   assert.equal(fromOptimizer.weatherToken, fromPack.weatherToken, 'weather agrees (optimizer token vs pack rain %)');
   assert.deepEqual(fromOptimizer.required.req, fromPack.required.req, 'required spec identical on both sides');
   assert.equal(fromOptimizer.suggestions.length, fromPack.suggestions.length, 'suggestion set identical on both sides');
+
+  // ── Trip SHAPE: the duration axis ─────────────────────────────────────
+  // A warm DAY answers with cap + hoody + pants + socks + sandals. A plan
+  // that spends a NIGHT out is a different question — the cool evening needs
+  // one static layer whatever the daytime band says (user request). This is
+  // the axis the strategy was missing; Ultralight is deliberately exempt.
+  const warmDay = k.strategyPlan('recommended', { tempKey: 'gt18', activity: 'hiking', weather: 'clear' });
+  assert.ok(warmDay.required.req.indexOf('static') === -1,
+    'a warm day hike needs no static layer (the day-hike kit stands)');
+  const warmWindy = k.strategyPlan('recommended', { tempKey: 'gt18', activity: 'hiking', weather: 'wind' });
+  assert.ok(warmWindy.required.req.indexOf('shell') !== -1,
+    'a warm windy plan still requires a protective shell');
+  assert.ok(warmWindy.suggestions.some((s) => s.name === 'Windbreaker'),
+    'a warm windy plan names the Windbreaker it requires');
+  const warmNight = k.strategyPlan('recommended', { tempKey: 'gt18', activity: 'hiking', weather: 'clear', shape: 'overnight' });
+  assert.equal(warmNight.shapeKey, 'overnight', 'shape is echoed back on the plan');
+  assert.ok(warmNight.required.req.indexOf('static') !== -1,
+    'a warm OVERNIGHT adds the static layer the day-hike kit leaves out');
+  assert.ok(warmNight.suggestions.some((s) => s.layer === 'static'),
+    'and the catalog can name it: a static suggestion exists at the warm bands');
+  assert.equal(warmNight.suggestions.filter((s) => s.layer === 'static').length, 1,
+    'exactly one static suggestion at a warm band (no doubled catalog entry)');
+  const warmUltra = k.strategyPlan('ultralight', { tempKey: 'gt18', activity: 'hiking', weather: 'clear', shape: 'overnight' });
+  assert.ok(warmUltra.required.req.indexOf('static') === -1,
+    'Ultralight keeps its own answer: a night out does not add warmth to the mode');
+  const coldNight = k.strategyPlan('recommended', { tempKey: 'range0_2', activity: 'hiking', weather: 'clear', shape: 'overnight' });
+  assert.equal(coldNight.required.req.filter((l) => l === 'static').length, 1,
+    'a cold overnight still carries exactly ONE static layer (the ladder already asked)');
+  // Shape normalization — the two callers spell it differently (the panel's
+  // simulator says 'overnight'|'multi', a draft says nights/durationDays).
+  assert.equal(k.normTripShape('multi'), 'overnight', 'a multi-day style is the overnight shape');
+  assert.equal(k.normTripShape('day'), 'day', 'a day style is the day shape');
+  assert.equal(k.normTripShape(undefined), 'day', 'an unknown shape changes nothing');
+  assert.equal(k.normTripShape({ nights: 2 }), 'overnight', 'a draft with nights is the overnight shape');
+  assert.equal(k.normTripShape({ nights: 0 }), 'day', 'a draft with no nights is a day shape');
+  assert.equal(k.strategyPlan('recommended', {}).shapeKey, 'day', 'a caller that knows no shape gets today’s behaviour');
 
   // ── strategy selection: one shared per-layer projection ───────────────
   // Shelter systems are alternatives, not three simultaneous recommendations.
