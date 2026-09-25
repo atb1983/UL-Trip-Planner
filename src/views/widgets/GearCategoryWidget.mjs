@@ -18,7 +18,21 @@
 // _checklistPresentSet / _normGearName are the same membership keys
 // gearPackChecklistProgress uses so this card's universe is the CHECKLIST
 // (presence ∪ plan ∪ ghosts), never the whole closet.
-import { _getGhostPacked, _checklistPresentSet, _normGearName } from '/js/widgets/GearPackCore.mjs';
+//
+// The category SEAMS are the same ones the pack canvas draws its groups from
+// (_catOfItem / _catOrder / _catKey / _catColor / _catLabel). They used to be
+// re-derived here from a private `tx.resolveCategory` + a hand-rolled
+// `ord.indexOf` sort, which had two consequences this card could not see:
+// the `Backpack 🎒` raw key is NOT a taxonomy member, so it fell through to
+// the "unknown → 99" tail and the pack's own LEADING category sorted LAST
+// (user: "the order of categories is not the same as the order we got in the
+// gear pack"), and `tx.color('Backpack')` has no entry, so Backpack painted
+// the same neutral grey as Other. One rule, shared: this card and the pack
+// now agree on the KEY, the ORDER and the colour by construction.
+import {
+  _getGhostPacked, _checklistPresentSet, _normGearName,
+  _catOfItem, _catOrder, _catKey, _catColor, _catLabel
+} from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -98,25 +112,12 @@ import { _getGhostPacked, _checklistPresentSet, _normGearName } from '/js/widget
     return items;
   }
 
-  // Canonical taxonomy lives in src/services/GearTaxonomy.mjs, reached via
-  // the `window.GearTaxonomy` bridge (this window-attached widget cannot
-  // `import`). `_tax()` returns the bridge or null; a null bridge degrades to
-  // a raw-label pass-through so the widget never throws (tests that don't
-  // inject the taxonomy, or a failed load). The enum is NOT duplicated here.
-  function _tax() {
-    try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
-  }
-  function _normalizeCat(c) {
-    var tx = _tax();
-    if (tx) return tx.normalizeCategory(c);
-    var raw = String(c || '').trim();
-    return raw || 'Other';
-  }
-  function _catOfItem(item) {
-    var tx = _tax();
-    if (tx) return tx.resolveCategory(item);
-    return String((item && item.category) || '').trim() || 'Other';
-  }
+  // The category seams themselves are imported from GearPackCore above
+  // (see the import note): _catOfItem routes a pack item to 'Backpack' BEFORE
+  // the taxonomy lookup, _catOrder seeds Backpack to -1 so the pack leads, and
+  // _catColor answers the teal the optimizer rail and the closet chips use.
+  // They degrade to a raw-label pass-through when the `window.GearTaxonomy`
+  // bridge has not loaded, so the widget never throws here either.
 
   // Packed-state lookup — mirrors GearWeightWidget's implementation. The
   // canonical source is the td_gear_checklist object ({name:true}); legacy
@@ -207,12 +208,16 @@ import { _getGhostPacked, _checklistPresentSet, _normGearName } from '/js/widget
     // neutral distribution.
     var warnPack = Object.keys(cats).length > 0 && packedItems === 0;
 
+    // ONE ordering rule, shared with the pack's filter bar, item groups and
+    // summary list: _catOrder()'s ranks, looked up through _catKey so a
+    // label-form key still resolves. Backpack is seeded to -1 (leads), the
+    // canonical GearTaxonomy ORDER follows, and a legacy key that still
+    // carries items (Footwear, Carry, …) keeps sorting last.
+    var listOrder = _catOrder();
     var catNames = Object.keys(cats).sort(function (a, b) {
-      var tx = _tax();
-      var ord = (tx && tx.ORDER) ? tx.ORDER : [];
-      var ia = ord.indexOf(a);
-      var ib = ord.indexOf(b);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      var ak = _catKey(a);
+      var bk = _catKey(b);
+      return (listOrder[ak] != null ? listOrder[ak] : 99) - (listOrder[bk] != null ? listOrder[bk] : 99);
     });
 
     // Mockup anatomy: head with item-count total, multi-segment color bar
@@ -229,7 +234,7 @@ import { _getGhostPacked, _checklistPresentSet, _normGearName } from '/js/widget
       var sc = cats[catNames[si]];
       var spct = totalWeight > 0 ? Math.round((sc.weight / totalWeight) * 100) : 0;
       if (spct <= 0) continue;
-      var scolor = _tax() ? _tax().color(catNames[si]) : '#94a3b8';
+      var scolor = _catColor(catNames[si]);
       html += '<div class="gc-seg" style="width:' + spct + '%;background:' + scolor + ';"></div>';
     }
     if (totalWeight <= 0) {
@@ -243,11 +248,11 @@ import { _getGhostPacked, _checklistPresentSet, _normGearName } from '/js/widget
       var cn = catNames[ci];
       var c = cats[cn];
       var sharePct = totalWeight > 0 ? Math.round((c.weight / totalWeight) * 100) : 0;
-      var color = _tax() ? _tax().color(cn) : '#94a3b8';
+      var color = _catColor(cn);
 
       html += '<div class="gc-dist-item' + (warnPack ? ' warn' : '') + '" data-gc-cat="' + _esc(cn) + '" style="--gc-c:' + color + ';">' +
         '<span class="gcd-dot" style="background:' + color + ';"></span>' +
-        '<span class="gcd-name">' + _esc(cn) + '</span>' +
+        '<span class="gcd-name">' + _esc(_catLabel(cn)) + '</span>' +
         '<span class="gcd-count">' + c.total + '</span>' +
         '<span class="gcd-wt">' + Math.round(c.weight).toLocaleString() + 'g</span>' +
         '<span class="gcd-pct">' + sharePct + '%</span>' +

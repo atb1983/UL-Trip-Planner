@@ -79,10 +79,10 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   690_000, // raised 685K → 690K (2026-09, Gear Optimizer score explanation): the
-    // score-details dialog's keyed EN+ES explanation and recovery guidance adds a legitimate catalog
-    // expansion. Same reasoning as every prior raise: the bound exists to catch a runaway insertion or
-    // an accidental dict reset, not to cap localization.
+      charcountMax:   700_000, // raised 690K → 700K (2026-09, Edit Pack modal i18n): the
+    // keyboard-modal/narrow-layout pass adds the Edit Pack modal's EN+ES title, help, tab-panel,
+    // progress, confirmation, dead-weight, and load-error vocabulary. The bound still catches a
+    // runaway insertion or accidental dict reset, not legitimate localization.
       // raised 678K → 679K (2026-09, twenty-fourth pass): the empty-checklist
     // vocabulary shared by the Gear Pack card's badge/mini label and the Gear Weight card's progress
     // row + confirm CTA (widget.gearpack.badgeEmpty, widget.gearpack.v2.badgeEmpty/itemsEmpty/
