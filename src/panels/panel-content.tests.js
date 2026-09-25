@@ -8345,6 +8345,89 @@ async function runTests() {
         'the live simulator renders only its selected temperature band before the legend is derived');
     }
 
+    // 1b-5. The synthetic Any group follows the visible activity/search
+    //       projection, not merely the presence of an any-temperature closet
+    //       item. A wrong-activity item must not leave an empty create-only
+    //       row behind; a visible wildcard item still gets the group and
+    //       keeps its badge. Existing any-activity chips remain marked in
+    //       their real temperature rows.
+    {
+      const anyShell = (activity, id) => ({
+        id: id || '31',
+        name: activity === 'hiking' ? 'Hiking Shell' : 'Cycling Shell',
+        category: 'Clothing 🧥',
+        subcategory: 'Clothing 🧥>Shell',
+        bestForTemp: 'any',
+        bestForActivity: activity,
+        weight: 180,
+      });
+      const wrongActivityWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ td_gop_view: 'table', td_gop_mode: 'manual', td_gop_act: 'hiking' }),
+        cachedGearItems: [anyShell('cycling')],
+      }));
+      const wrongActivitySlot = createMockElement('div');
+      wrongActivityWin.GearOptimizerPanel.mount(wrongActivitySlot, {});
+      const hikingChip = wrongActivitySlot.querySelector('[data-gop-act="hiking"]');
+      hikingChip.dispatchEvent(evt('click', { target: hikingChip }));
+      const wrongActivityHtml = wrongActivitySlot.innerHTML;
+      t.assert(wrongActivityHtml.indexOf('gop-tg-any') === -1
+        && wrongActivityHtml.indexOf('gop-tg-any-row') === -1,
+        'an any-temperature item for another activity does not render an empty Any group');
+
+      const visibleWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ td_gop_view: 'table', td_gop_mode: 'manual', td_gop_act: 'hiking' }),
+        cachedGearItems: [anyShell('hiking')],
+      }));
+      const visibleSlot = createMockElement('div');
+      visibleWin.GearOptimizerPanel.mount(visibleSlot, {});
+      const visibleHikingChip = visibleSlot.querySelector('[data-gop-act="hiking"]');
+      visibleHikingChip.dispatchEvent(evt('click', { target: visibleHikingChip }));
+      const visibleHtml = visibleSlot.innerHTML;
+      t.assert(visibleHtml.indexOf('gop-tg-any') !== -1
+        && visibleHtml.indexOf('gop-tg-any-row') !== -1
+        && visibleHtml.indexOf('Hiking Shell') !== -1
+        && visibleHtml.indexOf('gop-any-tag') !== -1,
+        'a visible any-temperature item keeps the synthetic Any group and badge');
+
+      const searchWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ td_gop_view: 'table', td_gop_mode: 'manual' }),
+        cachedGearItems: [anyShell('hiking'), {
+          id: '32', name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer',
+          bestForTemp: 'range0_2', bestForActivity: 'hiking', weight: 220,
+        }],
+      }));
+      const searchSlot = createMockElement('div');
+      searchWin.GearOptimizerPanel.mount(searchSlot, {});
+      const searchInput = searchSlot.querySelector('#gop-search');
+      searchInput.value = 'Puffy';
+      searchInput.dispatchEvent(evt('input', { target: searchInput }));
+      t.assert(searchSlot.innerHTML.indexOf('gop-tg-any') === -1
+        && searchSlot.innerHTML.indexOf('gop-tg-any-row') === -1,
+        'searching away the visible any-temperature item removes the synthetic Any group');
+
+      const filterWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ td_gop_view: 'table', td_gop_mode: 'manual' }),
+        cachedGearItems: [anyShell('hiking')],
+      }));
+      const filterSlot = createMockElement('div');
+      filterWin.GearOptimizerPanel.mount(filterSlot, {});
+      const filterPill = filterSlot.querySelector('#gop-filter-pill');
+      filterPill.dispatchEvent(evt('click', { target: filterPill }));
+      const lightweightFilter = filterSlot.querySelector('[data-filter="lightweight"]');
+      lightweightFilter.dispatchEvent(evt('click', { target: lightweightFilter }));
+      t.assert(filterSlot.innerHTML.indexOf('gop-tg-any') === -1
+        && filterSlot.innerHTML.indexOf('gop-tg-any-row') === -1,
+        'a quick filter that hides the any-temperature item removes the synthetic Any group');
+
+      const realRowHtml = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ td_gop_view: 'table', td_gop_mode: 'manual' }),
+        cachedGearItems: CLOSET_ITEMS,
+      })).GearOptimizerPanel.getContent({});
+      t.assert(realRowHtml.indexOf('T-Shirt') !== -1
+        && realRowHtml.indexOf('gop-any-tag') !== -1,
+        'real temperature rows retain the any badge on an any-activity item');
+    }
+
     // 1c. Clothing columns follow the body-part order the user asked for:
     //     head (Accessories, Gloves) → torso (Active, Static/Carry, Shell)
     //     → legs (Bottom) → bottom/feet (Socks, Shoes). The accessories
