@@ -2138,6 +2138,11 @@
     var reqSet = [];
     var rank = 7;
     var gk = _gk();
+    var gearMode = 'recommended';
+    try {
+      var storedGearMode = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || gearMode;
+      gearMode = storedGearMode === 'balanced' ? 'recommended' : storedGearMode;
+    } catch (_) {}
     if (gk && typeof gk.strategyPlan === 'function') {
       // THE single method — same mode × weather × activity call the Gear
       // Optimizer consumes (GearKit strategyPlan → canonical band, weather
@@ -2152,7 +2157,7 @@
       // activity-independent; only the suggestion set changes.
       var sugAct = _tripActivityKey();
       if (!sugAct || sugAct === 'any') sugAct = 'hiking';
-      var plan = gk.strategyPlan('recommended', {
+      var plan = gk.strategyPlan(gearMode, {
         tempLow: tempLow, tempHigh: tempHigh,
         activity: sugAct,
         rain: (wxCtx && wxCtx.rain) || 0
@@ -2393,7 +2398,9 @@
       for (var kci = 0; kci < kitPlan.length; kci++) {
         var kc = kitPlan[kci];
         if (kc.overnight && !_isOvernightTrip(draft)) continue;
-        var kSugs = gk.suggestFor(kc.cat, kitBand, kitAct) || [];
+        var kSugs = plan && plan.categories && plan.categories[kc.cat]
+          ? plan.categories[kc.cat].suggestions
+          : (gk.suggestFor(kc.cat, kitBand, kitAct, gearMode) || []);
         if (!kSugs.length) continue;
         // Dedupe by layer — prefer `must` (e.g. two dog entries both match
         // a warm band; the essential one wins). One recommendation row per

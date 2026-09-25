@@ -219,6 +219,12 @@ function run() {
     'cold Cook suggestions include the separate winter-fuel role');
   assert.ok(!k.suggestFor('Cook & Hydration', 'range2_5', 'any').some((s) => s.layer === 'winter-fuel'),
     'warm Cook suggestions do not show winter fuel');
+  const ultraCook = k.suggestFor('Cook & Hydration', 'range15_18', 'hiking', 'ultralight');
+  assert.ok(ultraCook.some((s) => s.id === 'suggest-cold-soak-jar')
+    && !ultraCook.some((s) => s.layer === 'stove' || s.layer === 'winter-fuel'),
+    'Ultralight replaces stove/fuel suggestions with one cold-soak container');
+  assert.ok(!cook.some((s) => s.id === 'suggest-cold-soak-jar'),
+    'the no-cook container never leaks into Recommended suggestions');
   const essentials = k.suggestFor('Essentials', 'any', 'any');
   assert.ok(essentials.some((s) => s.layer === 'nav') && essentials.some((s) => s.layer === 'first')
     && essentials.some((s) => s.layer === 'light') && essentials.some((s) => s.layer === 'repair')
@@ -261,6 +267,12 @@ function run() {
     'strategyPlan exposes the complete Cook coverage projection');
   assert.ok(p1.categories.Shelter.required.req.indexOf('stakes') !== -1,
     'strategyPlan exposes Shelter support roles');
+  const ultraCold = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking' });
+  assert.ok(!ultraCold.categories['Cook & Hydration'].required.req.some((layer) => layer === 'stove' || layer === 'winter-fuel'),
+    'Ultralight coverage removes stove and winter-fuel roles');
+  assert.ok(ultraCold.categories['Cook & Hydration'].suggestions.some((s) => s.id === 'suggest-cold-soak-jar')
+    && !ultraCold.categories['Cook & Hydration'].suggestions.some((s) => s.layer === 'stove' || s.layer === 'winter-fuel'),
+    'Ultralight strategyPlan uses the same no-cook suggestion set at freezing temperatures');
   assert.ok(p1.required.req.indexOf('gloves') !== -1, 'rain at 2–5°C forces gloves');
   // Equivalent inputs from both sides → identical plan data.
   const fromOptimizer = k.strategyPlan('recommended', { tempKey: 'range0_2', activity: 'hiking', weather: 'rain' });
@@ -329,6 +341,8 @@ function run() {
   // ── Fixture drift gate: the runtime mirrors the documented strategy model.
   assert.equal(JSON.stringify(k.LAYER_CLASSIFIER), JSON.stringify(ENGINE_FIXTURE.layerClassifier),
     'GearKit layerClassifier matches the canonical fixture');
+  assert.equal(JSON.stringify(k.STRATEGY_CATEGORY_POLICY), JSON.stringify(ENGINE_FIXTURE.strategyCategoryPolicy),
+    'GearKit strategyCategoryPolicy matches the canonical fixture');
   for (const category of Object.keys(ENGINE_FIXTURE.coverageModel)) {
     const documented = ENGINE_FIXTURE.coverageModel[category];
     for (let bandIndex = 0; bandIndex < k.TEMPS.length; bandIndex++) {
