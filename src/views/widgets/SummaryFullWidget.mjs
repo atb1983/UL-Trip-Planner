@@ -778,7 +778,11 @@
         '</div>';
     }
 
-    return '<div class="sf-card" style="--sf-acc:#818cf8;">' +
+    // `data-sf-gear-card` is the live-sync hook: the used-state listener below
+    // replaces THIS node in place, so a dead-weight toggle in the Gear Pack
+    // modal updates the card without remounting the panel (and without losing
+    // the trip header/score/stats around it).
+    return '<div class="sf-card" data-sf-gear-card="1" style="--sf-acc:#818cf8;">' +
         '<div class="sf-head">' +
           '<div class="sf-head-l">' +
             '<span class="sf-head-icon">⚙️</span>' +
@@ -978,48 +982,107 @@
       });
     }
 
+    _wireGearCard(panel);
+    _bindUsedStateLiveSync(slotEl, gearList);
+  }
+
+  // The card's own "Tag Low Utilization" action. Extracted so the live-sync
+  // re-render can re-bind it: the card's innerHTML is replaced wholesale, and
+  // a listener bound to the old node would die with it (the button would look
+  // present and do nothing).
+  function _wireGearCard(panel) {
+    if (!panel || typeof panel.querySelector !== 'function') return;
     var tagBtn = panel.querySelector('#sf-tag-unused-closet');
-    if (tagBtn) {
-      tagBtn.addEventListener('click', function () {
-        try {
-          var usedState = _getUsedState();
-          var usedByName = _flagMapByName(_getUsedState());
-          var closet = _getGearList() || [];
-          var flaggedCount = 0;
-          for (var c = 0; c < closet.length; c++) {
-            var item = closet[c];
-            if (!item) continue;
-            var iName = item.name || item.item || '';
-            if (usedByName[_normGearName(iName)] === false) {
-              if (!Array.isArray(item.tags)) item.tags = [];
-              if (item.tags.indexOf('low-utilization') === -1 && item.tags.indexOf('low trail utilization') === -1) {
-                item.tags.push('low-utilization');
-                flaggedCount++;
-              }
+    if (!tagBtn) return;
+    tagBtn.addEventListener('click', function () {
+      try {
+        var usedByName = _flagMapByName(_getUsedState());
+        var closet = _getGearList() || [];
+        var flaggedCount = 0;
+        for (var c = 0; c < closet.length; c++) {
+          var item = closet[c];
+          if (!item) continue;
+          var iName = item.name || item.item || '';
+          if (usedByName[_normGearName(iName)] === false) {
+            if (!Array.isArray(item.tags)) item.tags = [];
+            if (item.tags.indexOf('low-utilization') === -1 && item.tags.indexOf('low trail utilization') === -1) {
+              item.tags.push('low-utilization');
+              flaggedCount++;
             }
           }
-          if (typeof window !== 'undefined' && window.localStorage && closet.length) {
-            window.localStorage.setItem('td_gear_closet', JSON.stringify(closet));
-            window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(closet));
-            window.cachedGearItems = closet;
-          }
-          tagBtn.textContent = '✓ ' + (flaggedCount > 0
-            ? _t('widget.tripStats.taggedCount', '{n} Items Tagged in Closet').replace('{n}', flaggedCount)
-            : _t('widget.tripStats.alreadyTagged', 'Already Tagged in Closet'));
-          tagBtn.style.color = '#10b981';
-          tagBtn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
-          tagBtn.disabled = true;
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast(
-              '🏷️ ' + _t('widget.tripStats.closetUpdated', 'Gear Closet Updated'),
-              _t('widget.tripStats.closetUpdatedBody', '{n} items tagged with "low-utilization" for future trip planning.').replace('{n}', flaggedCount || 0));
-          }
-        } catch (_) {}
-      });
-    }
+        }
+        if (typeof window !== 'undefined' && window.localStorage && closet.length) {
+          window.localStorage.setItem('td_gear_closet', JSON.stringify(closet));
+          window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(closet));
+          window.cachedGearItems = closet;
+        }
+        tagBtn.textContent = '✓ ' + (flaggedCount > 0
+          ? _t('widget.tripStats.taggedCount', '{n} Items Tagged in Closet').replace('{n}', flaggedCount)
+          : _t('widget.tripStats.alreadyTagged', 'Already Tagged in Closet'));
+        tagBtn.style.color = '#10b981';
+        tagBtn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+        tagBtn.disabled = true;
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(
+            '🏷️ ' + _t('widget.tripStats.closetUpdated', 'Gear Closet Updated'),
+            _t('widget.tripStats.closetUpdatedBody', '{n} items tagged with "low-utilization" for future trip planning.').replace('{n}', flaggedCount || 0));
+        }
+      } catch (_) {}
+    });
+  }
+
+  // ── Live sync: dead weight follows the Gear Pack modal ───────────────
+  // The modal re-renders itself when an item is toggled; this card did not,
+  // so the two surfaces stated different dead-weight totals until a full
+  // panel remount (user report). GearPackCore announces `td:gear-used-changed`
+  // from the ONE writer of the used-state map, so this card simply re-reads
+  // and swaps its own node — the panel around it is never re-mounted, and the
+  // trip header, score ring and stats keep their DOM (and any focus/scroll).
+  var _usedSyncListener = null;
+  var _usedSyncSlot = null;
+
+  function _bindUsedStateLiveSync(slotEl, gearList) {
+    _unbindUsedStateLiveSync();
+    if (!slotEl || !gearList || !gearList.length) return;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    _usedSyncSlot = slotEl;
+    _usedSyncListener = function () {
+      try {
+        var panel = slotEl.querySelector('#sf-panel');
+        if (!panel) return;
+        var card = panel.querySelector('[data-sf-gear-card]');
+        if (!card) return;
+        var next = _buildGearHtml(gearList);
+        var host = typeof document !== 'undefined' && document.createElement
+          ? document.createElement('div') : null;
+        if (!host) return;
+        host.innerHTML = next;
+        var fresh = host.firstElementChild || host.firstChild;
+        if (!fresh || !card.parentNode) return;
+        card.parentNode.replaceChild(fresh, card);
+        _wireGearCard(panel);
+      } catch (_) { /* a live re-read must never break the panel */ }
+    };
+    window.addEventListener('td:gear-used-changed', _usedSyncListener);
+  }
+
+  function _unbindUsedStateLiveSync() {
+    try {
+      if (_usedSyncListener && typeof window !== 'undefined' &&
+          typeof window.removeEventListener === 'function') {
+        window.removeEventListener('td:gear-used-changed', _usedSyncListener);
+      }
+    } catch (_) {}
+    _usedSyncListener = null;
+    _usedSyncSlot = null;
   }
 
   function unmountSummaryFull(slotEl) {
+    // The used-state live-sync listener outlives the DOM it points at, so it
+    // MUST be released here: without this, every mount/unmount cycle leaks a
+    // window listener that keeps a detached slot (and its whole subtree)
+    // alive, and a later toggle re-renders into a panel nobody can see.
+    _unbindUsedStateLiveSync();
     if (slotEl) slotEl.innerHTML = '';
   }
 

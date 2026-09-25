@@ -86,10 +86,57 @@ function buildSandbox(opts) {
       : undefined,
     console: console,
   };
+  // Real window events + a real CustomEvent, so the panel's used-state
+  // live-sync is exercised for real rather than stubbed out. The listener
+  // table is exposed as `fire` so a test can dispatch exactly what
+  // GearPackCore announces.
+  const listeners = {};
+  win.addEventListener = function (type, fn) {
+    (listeners[type] || (listeners[type] = [])).push(fn);
+  };
+  win.removeEventListener = function (type, fn) {
+    const arr = listeners[type] || [];
+    const i = arr.indexOf(fn);
+    if (i !== -1) arr.splice(i, 1);
+  };
+  win.CustomEvent = function CustomEvent(type) { this.type = type; };
+  win.__dispatched = [];
+  win.dispatchEvent = function (evt) {
+    win.__dispatched.push(evt && evt.type);
+    const arr = (listeners && listeners[evt && evt.type]) || [];
+    for (let i = 0; i < arr.length; i++) arr[i](evt);
+    return true;
+  };
+  // A document element stub with the real contract the live-sync re-render
+  // uses: assigning innerHTML yields a single parsed first child, which is
+  // exactly the shape the card builder returns (one top-level div).
+  const makeEl = function (tag) {
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      childNodes: [],
+      parentNode: null,
+      setAttribute() {},
+      appendChild(c) { el.childNodes.push(c); c.parentNode = el; },
+      removeChild(c) { const i = el.childNodes.indexOf(c); if (i !== -1) el.childNodes.splice(i, 1); c.parentNode = null; },
+      replaceChild(next, old) {
+        const i = el.childNodes.indexOf(old);
+        if (i !== -1) { el.childNodes[i] = next; next.parentNode = el; }
+        old.parentNode = null;
+      },
+      get firstChild() { return el.childNodes[0] || null; },
+      get firstElementChild() { return el.childNodes[0] || null; },
+      set innerHTML(v) {
+        el._html = String(v);
+        el.childNodes = String(v) ? [{ _html: String(v), tagName: 'DIV', parentNode: el }] : [];
+      },
+      get innerHTML() { return el._html || ''; },
+    };
+    return el;
+  };
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
-    document: { createElement() { return { setAttribute() {}, appendChild() {} }; }, head: { appendChild() {} } },
+    document: { createElement: makeEl, head: { appendChild() {} } },
     window: win,
     Date: Date,
   };
@@ -101,7 +148,17 @@ function buildSandbox(opts) {
   // consumes the seam instead of shadowing it.
   const coreUsedState = sb._getUsedState;
   vm.runInContext(stripEsm(mjsSrc), sb);
-  return { sandbox: sb, window: win, storage: storage, coreUsedState: coreUsedState };
+  return {
+    sandbox: sb,
+    window: win,
+    storage: storage,
+    coreUsedState: coreUsedState,
+    // Dispatch a window event the way the app does.
+    fire: function (type) { win.dispatchEvent(new win.CustomEvent(type)); },
+    // How many listeners are currently bound for a type (leak check).
+    listenerCount: function (type) { return (listeners[type] || []).length; },
+    dispatched: function (type) { return win.__dispatched.filter(function (x) { return x === type; }).length; },
+  };
 }
 
 async function runTests() {
@@ -550,6 +607,120 @@ async function runTests() {
     const hLegacy = sLegacy._innerHTML;
     t.assert(/Dead weight<\/span><span class="v">450 g</.test(hLegacy),
       'a legacy array checklist is healed by the seam, so packed items still count');
+  });
+
+  await tester.group('dead weight live-syncs with the Gear Pack modal (no remount)', (t) => {
+    // The reported gap: marking an item unused in the Gear Pack's dead-weight
+    // modal re-rendered THAT modal, while this card kept its old total until a
+    // full panel remount — so the two surfaces stated different dead weight
+    // about one pack. GearPackCore announces `td:gear-used-changed` from the
+    // single writer; this card re-reads and swaps its own node.
+    const CLOSET = [
+      { name: 'Tent', category: 'Shelter', weight: 1800 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+    ];
+    // A slot that models the DOM contract the live-sync path uses: the panel
+    // and its gear card, plus a parent that records the swap.
+    const buildSyncSlot = function () {
+      const state = { swaps: [], tagBtn: null, panelHtml: '' };
+      const parent = {
+        replaceChild(next, old) {
+          state.swaps.push({ next: next, old: old });
+          state.panelHtml = String((next && next._html) || '');
+        },
+      };
+      const card = { parentNode: parent, _html: '<div data-sf-gear-card="1">OLD</div>' };
+      const panel = {
+        _html: '',
+        querySelector(sel) {
+          if (sel === '[data-sf-gear-card]') return card;
+          if (sel === '#sf-tag-unused-closet') return state.tagBtn;
+          return null;
+        },
+      };
+      const slot = {
+        _innerHTML: '',
+        get innerHTML() { return this._innerHTML; },
+        set innerHTML(v) { this._innerHTML = String(v); },
+        querySelector(sel) { return sel === '#sf-panel' ? panel : null; },
+        querySelectorAll() { return []; },
+      };
+      state.slot = slot;
+      state.panel = panel;
+      return state;
+    };
+
+    // 1. Mount first, then let the REAL Core toggle drive everything: the card
+    // must follow the actual write, not a hand-fired event.
+    const sync = buildSandbox({
+      draft: { title: 'Ridge Trek', activity: 'hike', durationDays: 2, distance: 24 },
+      state: 'complete',
+      score: 82,
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true, 'Puffy Jacket': true }),
+        'td_gear_used_state': JSON.stringify({ Tent: true, 'Puffy Jacket': true }),
+      },
+    });
+    sync.window.appDataStore = { getGearList: function () { return CLOSET.slice(); } };
+    t.assert(sync.dispatched('td:gear-used-changed') === 0,
+      'nothing is announced before anything writes the used state');
+
+    const dom = buildSyncSlot();
+    sync.window.mountSummaryFull(dom.slot, {});
+    const htmlBefore = dom.slot._innerHTML;
+    t.assert(/Dead weight<\/span><span class="v">None</.test(htmlBefore),
+      'before the toggle the card reports no dead weight');
+    const panelNodeBefore = dom.slot.querySelector('#sf-panel');
+    dom.panel._html = htmlBefore;
+    t.assert(dom.swaps.length === 0, 'nothing is swapped before a write happens');
+
+    // The modal's path: it calls Core's toggle. The OWNER announces, so the
+    // card learns about it without knowing the modal exists.
+    sync.sandbox._toggleUsedState('Puffy Jacket');
+    t.assert(JSON.parse(sync.storage['td_gear_used_state'])['Puffy Jacket'] === false,
+      'the toggle wrote the used-state map');
+    t.assert(sync.dispatched('td:gear-used-changed') === 1,
+      'the OWNER announces the write, so every reader can sync without knowing the writers');
+    t.assert(dom.swaps.length === 1,
+      'the announcement swaps exactly the gear card (got ' + dom.swaps.length + ' swaps)');
+    t.assert(/Dead weight<\/span><span class="v">450 g</.test(dom.panelHtml),
+      'the swapped card states the NEW dead weight without a remount');
+    t.assert(/Unused/.test(dom.panelHtml),
+      'the swapped card re-tags the item Unused');
+    t.assert(dom.slot.querySelector('#sf-panel') === panelNodeBefore,
+      'the panel node itself is untouched — only its card was replaced');
+
+    // The reverse direction too: a second toggle has to be picked up, or the
+    // sync would only ever work once.
+    sync.sandbox._toggleUsedState('Puffy Jacket');
+    t.assert(dom.swaps.length === 2, 'the card follows every toggle, not just the first');
+    t.assert(/Dead weight<\/span><span class="v">None</.test(dom.panelHtml),
+      'marking the item used again clears the dead weight');
+
+    // 2. The re-rendered card's own action is re-bound. A listener left on the
+    // replaced node would make the button look present and do nothing.
+    const rebind = buildSyncSlot();
+    const rebindTagBtn = { textContent: '', style: {}, disabled: false, _handlers: {},
+      addEventListener(t2, fn) { this._handlers[t2] = fn; } };
+    rebind.tagBtn = rebindTagBtn;
+    sync.window.mountSummaryFull(rebind.slot, {});
+    rebind.panel._html = rebind.slot._innerHTML;
+    sync.sandbox._toggleUsedState('Puffy Jacket');
+    t.assert(rebind.swaps.length === 1, 'the card was re-rendered');
+    t.assert(rebind.panel.querySelector('#sf-tag-unused-closet') === rebindTagBtn,
+      'the card re-queries its tag button after the swap');
+    t.assert(typeof rebindTagBtn._handlers.click === 'function',
+      'the closet-tagging action is re-bound on the fresh card (not left on the replaced node)');
+
+    // 3. The listener is RELEASED on unmount. Without this every mount/unmount
+    // cycle leaks a listener holding a detached slot, and a later toggle
+    // re-renders into a panel nobody can see.
+    t.assert(sync.listenerCount('td:gear-used-changed') === 1,
+      'one live-sync listener while mounted (the second mount replaced the first)');
+    sync.window.unmountSummaryFull(dom.slot);
+    sync.window.unmountSummaryFull(rebind.slot);
+    t.assert(sync.listenerCount('td:gear-used-changed') === 0,
+      'unmount releases the used-state listener (no leak across remounts)');
   });
 
   const ok = tester.report();
