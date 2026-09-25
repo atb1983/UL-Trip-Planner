@@ -8227,6 +8227,15 @@ async function runTests() {
       t.assert(!!heatRule && /cursor:\s*default/.test(heatRule[0])
         && !gopCss.includes('.gop-heat-seg:hover'),
         'the informational heatstrip does not look clickable');
+      const chipRule = gopCss.match(/\n\.gop-chip \{[\s\S]*?\}/);
+      const iconRule = gopCss.match(/\.gop-chip \.gop-c-ico \{[\s\S]*?\}/);
+      t.assert(!!chipRule && /box-sizing:\s*border-box/.test(chipRule[0])
+        && /height:\s*32px/.test(chipRule[0]),
+        'matrix chips use one fixed box so every chip shares the same vertical baseline');
+      t.assert(!!iconRule && /align-items:\s*center/.test(iconRule[0])
+        && /width:\s*18px/.test(iconRule[0])
+        && /height:\s*18px/.test(iconRule[0]),
+        'emoji/image item icons use a fixed centered box instead of font-dependent line metrics');
     }
     const CLOSET_ITEMS = [
       { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
@@ -8340,9 +8349,10 @@ async function runTests() {
       }));
       const simSlot = createMockElement('div');
       simWin.GearOptimizerPanel.mount(simSlot, {});
+      const offBandChip = simSlot.querySelector('[data-chip-id="2"]');
       t.assert(simSlot.querySelectorAll('.gop-rule-row').length === 4
-        && simSlot.querySelector('[data-chip-id="2"]') === null,
-        'the live simulator renders only its selected temperature band before the legend is derived');
+        && (!offBandChip || offBandChip.className.indexOf('gop-chip-reuse') !== -1),
+        'the live simulator renders only its selected temperature band; an off-band item may surface only as an explicit reuse chip');
     }
 
     // 1b-5. The synthetic Any group follows the visible activity/search
@@ -8839,6 +8849,84 @@ async function runTests() {
         'Recommended still fills a genuinely empty Sun Protection layer with one suggestion');
     }
 
+    // 10c. An OWNED item is never also offered as a NOT-IN-CLOSET catalog
+    //      recommendation in the same category. The reported case: an owned
+    //      "Sleep Mask / Earplugs" chip in the pinned Any row while EVERY
+    //      temperature row recommended the same product as a purchase — the
+    //      cell hides any-temp owned items from normal rows, so the two were
+    //      never compared. Identity is the canonical gear name key (lowercase
+    //      + drop non-alphanumerics), so case/punctuation variants match; a
+    //      genuinely absent Sleep layer still gets its suggestion.
+    {
+      const ownedMask = (name) => ({
+        id: '46', name: name, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Accessories',
+        bestForTemp: 'any', bestForActivity: 'any', weight: 25,
+      });
+      const sleepLocal = ls({ td_gop_cat: 'Sleep', td_gop_view: 'table', td_gop_mode: 'recommended' });
+      const matrixHtml = (items) => {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: sleepLocal, cachedGearItems: items,
+        }));
+        const html = win.GearOptimizerPanel.getContent({});
+        const start = html.indexOf('<table class="gop-matrix"');
+        const end = html.indexOf('</table>', start);
+        return start === -1 ? '' : html.slice(start, end);
+      };
+
+      const owned = matrixHtml([ownedMask('Sleep Mask / Earplugs')]);
+      t.assert(owned.indexOf('data-chip-sug="Sleep Mask / Earplugs"') === -1,
+        'an owned Sleep Mask is not recommended back as NOT IN CLOSET in any temperature row');
+      t.assert((owned.match(/gop-b-missing/g) || []).length === (owned.match(/data-chip-sug="/g) || []).length,
+        'every NOT-IN-CLOSET badge in the matrix belongs to a real suggestion chip (none on the owned Sleep Mask)');
+      t.assert(owned.indexOf('Sleep Mask / Earplugs') !== -1
+        && /data-chip-id="\d+"[^>]*data-chip-layer="acc"/.test(owned),
+        'the owned Sleep Mask still renders as an owned Accessories chip in the pinned Any row');
+      t.assert((owned.match(/data-chip-sug="/g) || []).length > 0,
+        'genuinely absent Sleep layers still get their catalog suggestion');
+
+      const variant = matrixHtml([ownedMask('sleep mask - earplugs')]);
+      t.assert(variant.indexOf('data-chip-sug="Sleep Mask / Earplugs"') === -1,
+        'name identity folds case and punctuation, so an owned variant is not re-recommended');
+      t.assert(owned.indexOf('gop-cell-empty" data-heat="0" data-gop-cell="gt18|any|acc"') !== -1,
+        'the Accessories cell for a normal band is left as an honest empty slot, not a false purchase');
+    }
+
+    // 10d. Trip SHAPE reaches the strategy. A warm DAY hike is the five-item
+    //      kit (cap + hoody + pants + socks + sandals) and stops there; the
+    //      simulator's OVERNIGHT / MULTI-DAY style adds the one static layer a
+    //      cool evening needs, whatever the daytime band says (user request).
+    //      Ultralight is exempt, and with the simulator OFF the table stays a
+    //      pure temperature projection — the style control lives inside the
+    //      simulator drawer, so it only speaks while the simulator is on.
+    {
+      const warmHtml = (state) => {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls(Object.assign({ td_gop_cat: 'Clothing', td_gop_view: 'table', td_gop_mode: 'recommended' }, state)),
+        }));
+        return win.GearOptimizerPanel.getContent({});
+      };
+      const FLEECE = 'data-chip-sug="Light Fleece / Grid Layer"';
+      const uniqSugs = (html) => new Set((html.match(/data-chip-sug="[^"]+"/g) || [])).size;
+      const daySim = warmHtml({ td_gop_sim: '1', td_gop_temp: '25', td_gop_style: 'day' });
+      t.assert(daySim.indexOf(FLEECE) === -1,
+        'a warm Day Fastpack simulator recommends no static layer');
+      const nightSim = warmHtml({ td_gop_sim: '1', td_gop_temp: '25', td_gop_style: 'overnight' });
+      t.assert(nightSim.indexOf(FLEECE) !== -1,
+        'a warm Overnight simulator adds the static layer the day kit leaves out');
+      t.assert(uniqSugs(nightSim) === uniqSugs(daySim) + 1,
+        'the overnight kit is exactly the day-hike kit plus one static layer ('
+          + uniqSugs(daySim) + ' → ' + uniqSugs(nightSim) + ')');
+      const multiSim = warmHtml({ td_gop_sim: '1', td_gop_temp: '25', td_gop_style: 'multi' });
+      t.assert(multiSim.indexOf(FLEECE) !== -1,
+        'a Multi-Day Trek spends nights too, so it gets the same static layer');
+      const ultraNight = warmHtml({ td_gop_sim: '1', td_gop_temp: '25', td_gop_style: 'overnight', td_gop_mode: 'ultralight' });
+      t.assert(ultraNight.indexOf(FLEECE) === -1,
+        'Ultralight keeps its own answer — a night out adds no warmth to the mode');
+      const noSim = warmHtml({ td_gop_style: 'overnight' });
+      t.assert(noSim.indexOf(FLEECE) === -1,
+        'with the simulator off the table is a pure temperature projection and keeps the day-hike answer');
+    }
+
     // 11. Activity filter: filtering to one activity renders its 8 rows and
     //     hides the redundant group headers.
     {
@@ -8858,8 +8946,18 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'recommended' }) }));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('gop-chip-sug') !== -1 && html.indexOf('gop-chip-reuse') === -1,
-        'recommended mode adds suggestion chips without reuse chips');
+      t.assert(html.indexOf('gop-chip-sug') !== -1,
+        'recommended mode adds suggestion chips');
+      // Recommended MAY now reuse same-activity off-band gear (see the
+      // "Recommended reuse" group for the full policy + the wrong-activity
+      // prohibition). What must hold here is that any reuse chip is the
+      // explicit dashed "already in your closet" affordance, never a silent
+      // substitute for a suggestion.
+      const reuseChips = html.match(/<span class="gop-chip gop-chip-reuse"/g) || [];
+      const reuseBadges = html.match(/gop-b-reuse/g) || [];
+      t.assert(reuseChips.length === reuseBadges.length,
+        'every recommended reuse chip carries exactly one explicit reuse badge ('
+          + reuseChips.length + ' chips, ' + reuseBadges.length + ' badges)');
       t.assert(html.indexOf('gop-primary-controls') !== -1
         && html.indexOf('gop-mode-switch') !== -1
         && html.indexOf('gop-view-switch') !== -1
@@ -8940,8 +9038,14 @@ async function runTests() {
           'recommended table: one closet chip per cell (got max ' + maxChips + ', stacked=' + stacked + ')');
         t.assert(!hitAndReuse,
           'recommended table: a cell never stacks a hit beside a reuse of the same layer');
-        t.assert(html.indexOf('gop-chip-reuse') === -1 && html.indexOf('gop-chip-sug') !== -1,
-          'recommended table uses suggestions only and never reuses wrong-activity items');
+        // Reuse is allowed for SAME-activity off-band gear now; the invariant
+        // that survives is that a cell never borrows another activity's gear.
+        // (The wrong-activity prohibition has its own dedicated assertion in
+        // the "Recommended reuse" group, with a closet built to provoke it.)
+        t.assert(html.indexOf('gop-chip-sug') !== -1,
+          'recommended table still fills genuine gaps with suggestion chips');
+        t.assert(maxChips === 1 && !hitAndReuse,
+          'recommended table: a reuse chip never joins a hit, and never doubles up');
       }
       {
         const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
@@ -9009,30 +9113,46 @@ async function runTests() {
       }
     }
 
-    // 12d. Forecast Telemetry: the weather chip in sim-env-body was
-    //     redundant with the Weather pill + temp-desc line — removed. The
-    //     score unit (ring + metric-score-text) lives in the CARD HEAD so
-    //     the gauge can never collide with a body meta row; the body is
-    //     temperature only.
+    // 12d. Readiness card: the simulator pills are the single source of
+    //     scenario state. The card keeps the score and explains what to do
+    //     next, but no longer repeats temperature/weather or a second weight
+    //     classification badge.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('High Wet Risk') === -1
-        && html.indexOf('Clear Skies') === -1
-        && html.indexOf('Wind Exposure') === -1,
-        'sim-env-body weather chip copy is removed (pill + temp-desc still state weather)');
+      t.assert(html.indexOf('sim-live-badge') === -1
+        && html.indexOf('sim-temp-big') === -1
+        && html.indexOf('sim-temp-desc') === -1,
+        'simulator header and readiness card no longer repeat the selected temperature/weather');
+      t.assert(html.indexOf('sim-hud-env') !== -1
+        && (html.match(/class="sim-readiness-summary"/g) || []).length === 1
+        && html.indexOf('sim-readiness-summary-text') !== -1,
+        'readiness card states one actionable summary instead of a second scenario readout');
+      t.assert(html.indexOf('class="ul-badge') === -1,
+        'pack card no longer repeats the weight classification already shown by the total');
       t.assert(html.indexOf('id="metric-score-text"') !== -1
         && (html.match(/sim-env-meta-item/g) || []).length === 1
         && html.indexOf('sim-hud-score') !== -1,
         'score chip lives once inside the head .sim-hud-score cluster (got '
           + (html.match(/sim-env-meta-item/g) || []).length + ')');
-      t.assert(html.indexOf('sim-env-meta-grid') === -1,
-        'body no longer carries a competing meta grid');
+      t.assert(html.indexOf('sim-env-meta-grid') === -1
+        && html.indexOf('High Wet Risk') === -1
+        && html.indexOf('Clear Skies') === -1
+        && html.indexOf('Wind Exposure') === -1,
+        'readiness body carries no competing weather/meta grid');
       t.assert(html.indexOf('pill-weather') !== -1,
         'the Weather pill still renders the live weather state');
+      t.assert(html.indexOf('Live Deep-Dives') === -1
+        && html.indexOf('Explore') !== -1
+        && html.indexOf('Interactive') === -1
+        && html.indexOf('Visual inspection') !== -1,
+        'the two action tiles use one compact Explore section without repeated labels');
       const gopCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
       t.assert(/\.sim-hud-score\s*\{[^}]*min-height:\s*48px/.test(gopCss),
         'sim-hud-score is a prominent 48px HUD treatment');
+      t.assert(/\.sim-readiness-summary\s*\{[^}]*display:\s*flex/.test(gopCss)
+        && /\.sim-readiness-summary-text\s*\{[^}]*font-weight:\s*800/.test(gopCss),
+        'readiness summary has its own compact visual treatment');
       t.assert(/\.metric-gauge\s*\{[^}]*position:\s*relative[^}]*width:\s*44px[^}]*height:\s*44px/.test(gopCss)
         && /\.metric-gauge svg\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/.test(gopCss)
         && /\.metric-gauge-text\s*\{[^}]*position:\s*absolute[^}]*font-size:\s*11px/.test(gopCss)
@@ -9454,7 +9574,7 @@ async function runTests() {
     const cool = shelterHtml(5);
     t.assert(cool.indexOf('UL Trekking Pole Tent') !== -1 && cool.indexOf('Flat Tarp') === -1 && cool.indexOf('Bivy Sack') === -1,
       'cooler conditions recommend a tent, not a tarp or bivy');
-    t.assert(/GK\.suggestFor\(catKey, simFiltersActive \? kitBand : 'any', kitAct, _mode\)/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'))),
+    t.assert(/GK\.suggestFor\(catKey, simFiltersActive \? kitBand : 'any', kitAct, _mode, undefined, _simWeather\)/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'))),
       'the kit view resolves suggestions through the shared condition- and mode-aware GearKit lookup');
 
     // With the Live Simulator off, the kit is the full catalog rather than a
@@ -10979,6 +11099,183 @@ async function runTests() {
         'the score details do not report a reusable Accessories layer as missing');
     }
 
+    // 1c. Coverage must be EXACTLY what the cell renders. Reported: on a
+    //     Freezing Snow 15-18 degC hiking row, the Shell cell painted its own
+    //     "Required layer - missing" warning and rendered empty, while the row
+    //     badge said "covered 6/6" and the readiness gauge said 100% / "Dialed"
+    //     ("this is lying"). Root cause: `_layerHasItem` counted a
+    //     temperature-compatible item from ANOTHER activity as coverage in
+    //     Recommended, but `_cellHtml` deliberately clears reuse in that mode,
+    //     so the cell never rendered it. The closet here owns a cycling Shell
+    //     whose temperature fits 15-18 degC and nothing hiking-rated.
+    {
+      const snowItems = [
+        { name: 'Sun Hoody', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 180 },
+        { name: 'Trail Pants / Shorts', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 220 },
+        { name: 'Trail Sandals', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 420 },
+        { name: 'Ankle Liner Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 30 },
+        { name: 'Sun Hat / Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 45 },
+        // The trap: right layer, right temperature, WRONG activity.
+        { name: 'Cycling Shell', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'range15_18', bestForActivity: 'cycling', weight: 200 },
+      ];
+      const snowWin = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_sim': '1', 'td_gop_temp': '16', 'td_gop_act': 'hiking', 'td_gop_weather': 'snow' }),
+        cachedGearItems: snowItems,
+      }));
+      const snowSlot = mount(snowWin);
+      const shellCell = snowSlot.querySelector('[data-gop-cell="range15_18|hiking|shell"]');
+      t.assert(shellCell !== null && shellCell.classList.contains('cell-req-missing-slot'),
+        'the Shell cell reports the required layer as missing');
+      // The row badge for that exact cell must agree with it.
+      const rowState = snowSlot.querySelector('.gop-row-state--covered[title*="range15_18"]')
+        || snowSlot.querySelector('.gop-row-state--covered[title*="15"][title*="18"]');
+      t.assert(rowState === null,
+        'no row badge claims full coverage for a row whose Shell cell is missing');
+      // And the readiness gauge must not read 100% / "Dialed".
+      const snowGauge = snowSlot.querySelector('#radial-gauge-val');
+      t.assert(snowGauge !== null && snowGauge.textContent !== '100%',
+        'the readiness score is below 100% while a required layer is missing (got '
+          + (snowGauge && snowGauge.textContent) + ')');
+      const snowText = snowSlot.querySelector('#metric-score-text');
+      t.assert(snowText === null || snowText.textContent !== 'Dialed',
+        'and it does not claim "Dialed" (got "' + (snowText && snowText.textContent) + '")');
+      // The score details must name the shell rather than claim completion.
+      snowSlot.querySelector('#btn-score-details').dispatchEvent(evt('click', { target: snowSlot.querySelector('#btn-score-details') }));
+      const snowModal = snowSlot.querySelector('#gop-score-details-modal');
+      t.assert(snowModal.querySelector('.gop-score-complete') === null,
+        'the score details do not claim the condition is fully covered');
+      const snowModalText = collectTextForTest(snowModal);
+      t.assert(snowModalText.indexOf('Shell') !== -1,
+        'the score details name the missing Shell layer (got "' + snowModalText.slice(0, 160) + '")');
+
+      // Ultralight DOES render that wrong-activity item as a `reuse` chip, so
+      // the same closet is legitimately complete there — the rule follows what
+      // the mode's cell actually shows.
+      const ulSnowWin = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_sim': '1', 'td_gop_temp': '16', 'td_gop_act': 'hiking', 'td_gop_weather': 'snow' }),
+        cachedGearItems: snowItems,
+      }));
+      const ulSnowSlot = mount(ulSnowWin);
+      const ulGauge = ulSnowSlot.querySelector('#radial-gauge-val');
+      t.assert(ulGauge !== null && ulGauge.textContent === '100%',
+        'Ultralight still counts its visible reuse chip toward coverage');
+    }
+
+    // 1d. RECOMMENDED REUSE — same activity, off-band. The mode now answers
+    //     "do I own this layer at all, even off-band?" instead of only
+    //     "what is rated for exactly this band?". Three rules, all pinned:
+    //       a cold-rated same-activity item IS reused, with no warning;
+    //       a warm-rated one is reused but FLAGGED (under-insulated) and
+    //         does not suppress the curated suggestion beside it;
+    //       a WRONG-activity item is never borrowed in Recommended.
+    {
+      const body = (shellTemp, extra) => ([
+        { name: 'Sun Hoody', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 180 },
+        { name: 'Trail Pants / Shorts', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 220 },
+        { name: 'Trail Sandals', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 420 },
+        { name: 'Ankle Liner Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 30 },
+        { name: 'Sun Hat / Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'range15_18', bestForActivity: 'hiking', weight: 45 },
+        { name: shellTemp.name, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: shellTemp.temp, bestForActivity: shellTemp.act, weight: 200 },
+      ].concat(extra || []));
+      // `data-gop-cell` is only emitted on EMPTY cells (see the matrix
+      // renderer), so a cell that a reuse chip FILLS has no such attribute.
+      // Locate the cell by slicing the <td> that contains a marker instead.
+      const tdAround = (html, marker) => {
+        const i = html.indexOf(marker);
+        if (i === -1) return '';
+        const start = html.lastIndexOf('<td', i);
+        const end = html.indexOf('</td>', i);
+        return start === -1 || end === -1 ? '' : html.slice(start, end);
+      };
+      const mountSnow = (items) => {
+        const win = loadPanel('GearOptimizerPanel.mjs', base({
+          localStorage: ls({
+            'td_gop_view': 'table', 'td_gop_mode': 'recommended', 'td_gop_sim': '1',
+            'td_gop_temp': '16', 'td_gop_act': 'hiking', 'td_gop_weather': 'snow',
+            'td_gop_style': 'day',
+          }),
+          cachedGearItems: items,
+        }));
+        const slot = mount(win);
+        return { slot, html: String(slot.innerHTML) };
+      };
+
+      // (a) COLD-rated same-activity shell: reuse, no warning.
+      const coldReuse = mountSnow(body({ name: 'Cold Shell', temp: 'lt0', act: 'hiking' }));
+      const coldCell = tdAround(coldReuse.html, 'Cold Shell');
+      t.assert(coldCell !== '' && coldCell.indexOf('gop-chip-reuse') !== -1,
+        'a cold-rated same-activity shell is reused in Recommended');
+      t.assert(coldCell.indexOf('req-risk') === -1 && coldCell.indexOf('gop-cell-risk') === -1,
+        'a cold-rated reuse carries no risk warning (over-insulated is not a hazard)');
+      t.assert(coldCell.indexOf('req-filled') !== -1,
+        'and it still reads as an equipped required layer');
+      const coldGauge = coldReuse.slot.querySelector('#radial-gauge-val');
+      // Comparative, not absolute: the SAME closet with the shell re-rated for
+      // this band becomes a direct hit and must read 100%, while the off-band
+      // (reused) version reads lower. An absolute "!= 100%" would also pass
+      // for the wrong reason, and would not catch the penalty being removed.
+      const onBand = mountSnow(body({ name: 'Cold Shell', temp: 'range15_18', act: 'hiking' }));
+      const onBandGauge = onBand.slot.querySelector('#radial-gauge-val');
+      const onBandCell = tdAround(onBand.html, 'Cold Shell');
+      const pct = (el) => (el && el.textContent ? parseInt(el.textContent, 10) : NaN);
+      t.assert(onBandCell.indexOf('gop-chip-reuse') === -1,
+        'the on-band shell is a direct hit, not a reuse');
+      t.assert(pct(onBandGauge) === 100,
+        'a fully on-band closet scores 100% (got ' + (onBandGauge && onBandGauge.textContent) + ')');
+      t.assert(pct(coldGauge) < 100,
+        'reuse earns partial credit, so the same pack cannot also read 100% / Dialed (got '
+          + (coldGauge && coldGauge.textContent) + ' vs ' + (onBandGauge && onBandGauge.textContent) + ')');
+      t.assert(coldReuse.html.indexOf('by reuse') !== -1,
+        'the row badge tooltip says how many layers are met by reuse');
+
+      // (b) WARM-rated same-activity shell: reuse, but flagged, and the
+      //     curated suggestion beside it is not suppressed.
+      const warmReuse = mountSnow(body({ name: 'Warm Shell', temp: 'gt18', act: 'hiking' }));
+      const warmCell = tdAround(warmReuse.html, 'Warm Shell');
+      t.assert(warmCell !== '' && warmCell.indexOf('gop-chip-reuse') !== -1,
+        'a warm-rated same-activity shell is reused too');
+      t.assert(warmCell.indexOf('gop-cell-risk') !== -1 && warmCell.indexOf('req-risk') !== -1,
+        'but it is flagged: the cell takes the risk treatment and a warning indicator');
+      t.assert(warmCell.indexOf('req-filled') === -1,
+        'a risky reuse never claims the green "equipped" tick');
+
+      // (c) WRONG activity is never borrowed in Recommended.
+      const wrongAct = mountSnow(body({ name: 'Cycling Shell', temp: 'lt0', act: 'cycling' }));
+      t.assert(wrongAct.html.indexOf('Cycling Shell') === -1
+        && wrongAct.html.indexOf('gop-chip-reuse') === -1,
+        'a wrong-activity item is never reused in Recommended');
+      const wrongGauge = wrongAct.slot.querySelector('#radial-gauge-val');
+      t.assert(wrongGauge !== null && wrongGauge.textContent !== '100%',
+        'and it earns no coverage credit (got ' + (wrongGauge && wrongGauge.textContent) + ')');
+
+      // (d) A risky reuse must not hide the better answer. At 5 degC in wind
+      //     the catalog has a Windbreaker for this exact layer, so the cell
+      //     has to show both rather than letting warm-rated gear stand in.
+      const windWin = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({
+          'td_gop_view': 'table', 'td_gop_mode': 'recommended', 'td_gop_sim': '1',
+          'td_gop_temp': '5', 'td_gop_act': 'hiking', 'td_gop_weather': 'wind',
+          'td_gop_style': 'day',
+        }),
+        cachedGearItems: [
+          { name: 'Sun Hoody', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range5_8', bestForActivity: 'hiking', weight: 180 },
+          { name: 'Trail Pants / Shorts', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range5_8', bestForActivity: 'hiking', weight: 220 },
+          { name: 'Trail Sandals', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'range5_8', bestForActivity: 'hiking', weight: 420 },
+          { name: 'Ankle Liner Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range5_8', bestForActivity: 'hiking', weight: 30 },
+          { name: 'Sun Hat / Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'range5_8', bestForActivity: 'hiking', weight: 45 },
+          { name: 'Warm Shell', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'gt18', bestForActivity: 'hiking', weight: 200 },
+        ],
+      }));
+      const windSlot = mount(windWin);
+      const windCell = tdAround(String(windSlot.innerHTML), 'Warm Shell');
+      t.assert(windCell !== '',
+        'the warm-rated shell is still shown at 5 degC');
+      t.assert(windCell.indexOf('Windbreaker') !== -1,
+        'and the wind-specific suggestion is shown beside it, not suppressed by it');
+      t.assert(windCell.indexOf('gop-cell-risk') !== -1,
+        'the cell is flagged while both answers are on screen');
+    }
+
     // 2. Quick filters (each scenario starts from a fresh mount so the
     //    filters don't interact): Lightweight keeps known items ≤100g, Heavy
     //    drops >200g items, and Cold-rated keeps ≤8°C plus Any-temperature
@@ -11206,7 +11503,7 @@ async function runTests() {
     //      chips at 15–18°C Hiking (gloves, active, static and bottoms).
     {
       const UL_ITEMS = [
-        { name: 'Cycling Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', weight: 30, bestForTemp: 'any', bestForActivity: 'cycling' },
+        { name: 'Cycling Cap', brand: 'Rapha', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', weight: 30, bestForTemp: 'any', bestForActivity: 'cycling' },
         { name: 'Light Gloves / Liners', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Gloves', weight: 35, bestForTemp: 'range8_12', bestForActivity: 'hiking' },
         { name: 'Windshirtj', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', weight: 56, bestForTemp: 'range5_8', bestForActivity: 'hiking' },
         { name: 'Fleece / Grid Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', weight: 250, bestForTemp: 'range2_5', bestForActivity: 'hiking' },
@@ -11261,6 +11558,8 @@ async function runTests() {
       win.GearOptimizerPanel.printPackSummary();
       t.assert(printCalls === 1 && expectedNames.every((name) => printDocument.indexOf(name) !== -1),
         'Print/PDF exports every visible Clothing pick into its standalone document');
+      t.assert(printDocument.indexOf('Rapha') !== -1 && printDocument.indexOf('summary-item-brand') !== -1,
+        'Print/PDF keeps item brands in the export');
     }
 
     // 3c. The modal body is the FLEX SCROLL REGION: the shared shell is
@@ -11539,8 +11838,8 @@ async function runTests() {
           + shells.length + ', header=' + !!header + ', title=' + !!title + ')');
     }
 
-    // 7. Mockup parity: UL classification badge in the drawer, row-level
-    //    Anatomy buttons in the matrix, and mode-aware group subtext.
+    // 7. Simulator drawer parity: the readiness card and pack summary remain,
+    //    while the redundant UL classification badge is intentionally retired.
     {
       const allText = (el) => {
         if (!el) return '';
@@ -11554,16 +11853,14 @@ async function runTests() {
       const gNote = slot.querySelector('#gop-mode-note');
       t.assert(gNote !== null && !gNote.hasAttribute('hidden') && /Manual/.test(allText(gNote)),
         'manual mode shows the manual mode-note banner');
-      // UL badge lives in the simulator drawer (hidden until enabled) — the
-      // sim is gated to Recommended/Ultralight, so switch modes first.
       setMode(slot, 'recommended');
       t.assert(/Recommended/.test(allText(slot.querySelector('#gop-mode-note'))),
         'recommended mode switches the mode-note text');
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
       slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
-      const ulBadge = slot.querySelector('.ul-badge');
-      t.assert(ulBadge !== null && /Ultralight|Lightweight|Traditional/.test(allText(ulBadge)),
-        'simulator drawer ships the UL classification badge');
+      t.assert(slot.querySelector('.ul-badge') === null
+        && slot.querySelector('#sim-pack-weight') !== null,
+        'simulator drawer keeps the pack total without the duplicate UL classification badge');
       // Every matrix data row carries a row-level Anatomy preview trigger.
       const anatTriggers = slot.querySelectorAll('[data-open-anatomy-temp]');
       t.assert(anatTriggers.length >= 4,
@@ -11583,7 +11880,7 @@ async function runTests() {
   await tester.group('GearOptimizerPanel: shareable pack summary body + Print/PDF', async (t) => {
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const CLOSET = [
-      { id: '1', name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range_lt0', bestForActivity: 'any', photo: 'https://example.com/quilt.jpg', emoji: '🛌' },
+      { id: '1', name: 'Quilt', brand: 'Enlightened Equipment', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range_lt0', bestForActivity: 'any', photo: 'https://example.com/quilt.jpg', emoji: '🛌' },
       { id: '2', name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
     ];
     const lsMap = { 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_temp': '-2' };
@@ -11615,6 +11912,8 @@ async function runTests() {
       && body.indexOf('gop-c-img') !== -1
       && body.indexOf('quilt.jpg') !== -1,
       'pack-summary rows use the item photo when one is available');
+    t.assert(body.indexOf('Enlightened Equipment') !== -1 && body.indexOf('summary-item-brand') !== -1,
+      'pack-summary rows include the item brand when one is available');
     const bodyWithId = win.GearOptimizerPanel.getPackSummaryBodyHtml({ listId: 'external-pack-list' });
     t.assert(bodyWithId.indexOf('id="external-pack-list"') !== -1,
       'a caller can opt into its own list id (no collision with the modal id)');

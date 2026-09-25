@@ -523,6 +523,43 @@ var STRATEGY_CATEGORY_POLICY = {
   }
 };
 
+// Trip SHAPE — the duration axis, beside mode × weather × activity.
+//
+// Temperature alone answers "what do I wear while moving", which is why a
+// >18 °C hike resolved to sun cap + sun hoody + trail pants + socks +
+// sandals and stopped there. A plan that spends a night out is a different
+// question: the evening/dawn is colder than the walking band, so a static
+// insulation layer belongs in the kit "just in case" even when the day is
+// warm (user request). Ultralight is deliberately EXEMPT — the whole point
+// of the mode is the lightest defensible kit, and its warm-band answer stays
+// the day-hike one. A mode may exclude a role (Ultralight's no-cook cookware
+// replacement); a shape only ADDS roles the temperature ladder left out.
+var STRATEGY_SHAPE_POLICY = {
+  overnight: {
+    'Clothing': { addLayers: ['static'] }
+  }
+};
+
+// Normalized trip shape. Every spelling a caller may carry maps onto the two
+// answers the policy has: a day out, or a night away. Unknown / absent = 'day'
+// (today's behaviour), so a caller that does not know the shape yet changes
+// nothing.
+function normTripShape(raw) {
+  if (raw === true) return 'overnight';
+  if (raw == null || raw === '') return 'day';
+  var s = String(raw).toLowerCase().trim();
+  if (s === 'overnight' || s === 'multi' || s === 'multiday' || s === 'multi-day'
+      || s === 'night' || s === 'camping' || s === 'bivvy' || s === 'bivy') return 'overnight';
+  var nights = Number(raw.nights != null ? raw.nights : raw);
+  if (isFinite(nights) && nights > 0) return 'overnight';
+  return 'day';
+}
+
+function strategyShapePolicy(shape, catKey) {
+  var byShape = STRATEGY_SHAPE_POLICY[normTripShape(shape)];
+  return (byShape && byShape[catKey]) || null;
+}
+
 function layerSelectionPolicy(catKey, layer) {
   var group = null;
   for (var i = 0; i < LAYER_SELECTION_POLICY.alternativeGroups.length; i++) {
@@ -608,7 +645,10 @@ function requiredLayersForBand(catKey, tempKey, weather) {
         if (req.indexOf('acc') === -1) req.push('acc');
       }
     } else if (w === 'wind') {
-      if (idx <= 5 && req.indexOf('shell') === -1) req.push('shell');
+      // Wind protection is a weather requirement, not a temperature-tier
+      // exception. A warm, exposed ridge can need a windbreaker just as much
+      // as a cool valley; the user's weather choice is the trigger.
+      if (req.indexOf('shell') === -1) req.push('shell');
     }
   }
   return { req: req, anyOf: base.anyOf || [] };
@@ -621,29 +661,66 @@ function strategyCategoryPolicy(mode, catKey) {
 
 // Coverage projection for a strategy. The base weather-adjusted requirements
 // stay canonical; a mode may remove roles it explicitly replaces (Ultralight
-// replaces stove/fuel with cold-soak cookware).
-function requiredLayersForMode(catKey, tempKey, weather, mode) {
+// replaces stove/fuel with cold-soak cookware), and the trip SHAPE may add
+// the roles a night out needs beyond the temperature ladder (overnight adds
+// one static insulation layer — never to Ultralight, never to a day trip).
+function requiredLayersForMode(catKey, tempKey, weather, mode, shape) {
   var base = requiredLayersForBand(catKey, tempKey, weather);
-  var policy = strategyCategoryPolicy(mode, catKey);
-  if (!policy || !policy.excludeLayers || !policy.excludeLayers.length) return base;
-  return {
-    req: base.req.filter(function (layer) { return policy.excludeLayers.indexOf(layer) === -1; }),
-    anyOf: base.anyOf || []
-  };
+  var m = String(mode || '').toLowerCase().trim();
+  var policy = strategyCategoryPolicy(m, catKey);
+  var req = base.req.slice();
+  if (policy && policy.excludeLayers && policy.excludeLayers.length) {
+    req = req.filter(function (layer) { return policy.excludeLayers.indexOf(layer) === -1; });
+  }
+  if (m !== 'ultralight') {
+    var shapePolicy = strategyShapePolicy(shape, catKey);
+    var add = shapePolicy && shapePolicy.addLayers;
+    if (add && add.length) {
+      for (var a = 0; a < add.length; a++) if (req.indexOf(add[a]) === -1) req.push(add[a]);
+    }
+  }
+  return { req: req, anyOf: base.anyOf || [] };
 }
 
 // SUGGEST catalog entries matching a band × activity + strategy — the SAME
 // lookup the optimizer cells and pack gap-fill consume. `strategies` keeps a
-// no-cook entry out of Recommended; suggestionPicks makes the mode replacement
-// explicit and fixture-backed. Returns a fresh array.
-function suggestFor(catKey, tempKey, actKey, mode) {
+// no-cook entry out of Recommended; `shapes` keeps an entry that only a NIGHT
+// out needs out of a day trip (both are additive filters; neither is required).
+// suggestionPicks makes the mode replacement explicit and fixture-backed.
+// Returns a fresh array.
+function suggestMatchesShape(item, shape) {
+  if (!item || !item.shapes || !item.shapes.length) return true;
+  return item.shapes.indexOf(normTripShape(shape)) !== -1;
+}
+
+// Weather-scoped catalog entries stay out of ordinary temperature/activity
+// projections. A caller that does not know the weather therefore keeps the
+// historical catalog, while a live plan can ask for the exact condition pick.
+function suggestMatchesWeather(item, weather) {
+  if (!item || !item.weather || !item.weather.length) return true;
+  if (weather == null || weather === '') return false;
+  return item.weather.indexOf(normWeather(weather)) !== -1;
+}
+
+function suggestFor(catKey, tempKey, actKey, mode, shape, weather) {
   var list = SUGGEST[catKey] || [];
   var normalizedMode = String(mode || '').toLowerCase().trim();
   var policy = strategyCategoryPolicy(normalizedMode, catKey);
+  var weatherToken = weather == null || weather === '' ? '' : normWeather(weather);
   var out = [];
   for (var i = 0; i < list.length; i++) {
     var item = list[i];
     if (item.strategies && item.strategies.indexOf(normalizedMode) === -1) continue;
+    // An omitted shape is 'day' (normTripShape's documented default), NOT
+    // "apply no shape filter": skipping the check entirely let an
+    // overnight-only entry (Light Fleece) into day projections and silently
+    // added an item to every day-shaped surface.
+    if (!suggestMatchesShape(item, shape)) continue;
+    if (!suggestMatchesWeather(item, weather)) continue;
+    // In wind, do not offer a generic rain shell beside the wind-specific
+    // answer. The shell role is still satisfied by the user's own shell or by
+    // the single wind-preferred catalog entry.
+    if (weatherToken === 'wind' && item.layer === 'shell' && !item.preferWind) continue;
     if (policy) {
       if (policy.excludeLayers && policy.excludeLayers.indexOf(item.layer) !== -1) continue;
       var picks = policy.suggestionPicks && policy.suggestionPicks[item.layer];
@@ -671,20 +748,22 @@ function strategyPlan(mode, opts) {
   var tempKey = normTempKey(opts.tempKey != null ? opts.tempKey
     : bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 18)));
   var actKey = normActivityId(opts.activity || 'any');
+  var shapeKey = normTripShape(opts.shape != null ? opts.shape : opts.tripStyle);
   var weather = normWeather(opts.weather != null ? opts.weather : (opts.rain != null ? opts.rain : ''), tempLow);
   var categories = {};
   var categoryKeys = ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
   for (var ci = 0; ci < categoryKeys.length; ci++) {
     var category = categoryKeys[ci];
     categories[category] = {
-      required: requiredLayersForMode(category, tempKey, weather, m),
-      suggestions: suggestFor(category, tempKey, actKey, m)
+      required: requiredLayersForMode(category, tempKey, weather, m, shapeKey),
+      suggestions: suggestFor(category, tempKey, actKey, m, shapeKey, weather)
     };
   }
   return {
     mode: m,
     bandKey: tempKey,
     actKey: actKey,
+    shapeKey: shapeKey,
     weatherToken: weather,
     // Backward-compatible Clothing projections plus the complete category
     // plan used by cross-surface audits and future non-Clothing consumers.
@@ -852,11 +931,22 @@ var SUGGEST = {
     // cycling windbreaker mild-hot, softshell deep cold (cycling)
     { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], must: true },
     { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Cycling Windbreaker',  icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['cycling'] },
+    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true },
+    // `preferWind` (not `weather`) on the CYCLING windbreaker on purpose: it is
+    // a long-standing catalog pick that must stay visible in an ordinary
+    // weather-blind lookup — scoping it to wind deleted it from the
+    // optimizer's clear-weather rail projection. `weather` means "only in
+    // this weather"; `preferWind` means "this is the answer in wind".
+    { name: 'Cycling Windbreaker',  icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['cycling'], preferWind: true },
     { name: 'Cycling Softshell',    icon: '🧥', layer: 'shell',  wt: '300 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'], must: true },
-    // static — down parka deep cold, fleece mild (activity-agnostic)
+    // static — down parka deep cold, fleece mild (activity-agnostic). The
+    // mild/warm bands have NO static entry of their own: a day hike needs
+    // none, and a column the ladder never asked for should stay empty. The
+    // layer an OVERNIGHT plan carries at those bands is the shape-gated entry
+    // below, so a night out can NAME the layer its requirement adds.
     { name: 'Down Parka',           icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
-    { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
+    { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
+    { name: 'Light Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], strategies: ['recommended'], shapes: ['overnight'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
     // deep cold (thermal gloves are the only must); cycling gloves follow
     // the same tiers
     { name: 'Light Gloves / Liners', icon: '🧤', layer: 'gloves', wt: '35 g',  temp: ['range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'] },
@@ -953,6 +1043,8 @@ var GearKit = {
   STRATEGY_CATEGORY_POLICY: STRATEGY_CATEGORY_POLICY,
   suggestFor: suggestFor,
   strategyPlan: strategyPlan,
+  normTripShape: normTripShape,
+  suggestMatchesShape: suggestMatchesShape,
   ACT_BASE_ICONS: ACT_BASE_ICONS,
   ACT_BASE_CLS: ACT_BASE_CLS,
   ACT_ID_LABELS: ACT_ID_LABELS,
