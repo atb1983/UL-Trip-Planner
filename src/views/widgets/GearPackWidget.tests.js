@@ -54,6 +54,7 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackWidget.mjs'), 'utf
 // GearKit / GearItemDetail injection above).
 const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
 const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
+const editModalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mjs'), 'utf8');
 // Canonical taxonomy source — injected into each sandbox so the widget's
 // `window.GearTaxonomy` bridge resolves to the REAL enum (the production
 // shell loads it in the module block before the widget mounts).
@@ -226,10 +227,15 @@ function makeFakeEl(tag) {
         if (html.indexOf(sel.slice(1, -1)) !== -1) this._els[sel] = makeFakeEl('div');
       });
       // Modal foot (class-only selector) — the horizontal pack progress card,
-      // rendered by _renderEditModalFoot.
+      // rendered by the dedicated Edit Pack modal footer renderer.
       if (html.indexOf('gp-em-foot') !== -1 && !this._els['.gp-em-foot']) {
         this._els['.gp-em-foot'] = makeFakeEl('footer');
       }
+      // The real footer is a child of the modal host; keep the parsed test
+      // nodes connected so modal-owned row discovery sees the same tree.
+      ['[data-gp-em-main]', '.gp-em-foot'].forEach((sel) => {
+        if (this._els[sel]) this._els[sel].parentNode = this;
+      });
       // Segmented control buttons (EDIT PACK / DEAD WEIGHT / SUMMARY) parsed
       // from the header so tests can drive mode switching. aria-selected
       // mirrors the real header markup (edit is active by default).
@@ -492,6 +498,7 @@ function buildSandbox(opts) {
   // run AFTER taxonomy/gearKit/gid so the core's bridge reads resolve.
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* render is best-effort in tests */ }
+  try { vm.runInContext(stripEsm(editModalSrc), sb); } catch (e) { /* modal session is best-effort in tests */ }
   // EffortGrade first: HydrationScenario's calculateScenario grades the trip
   // through it, and the module's own bridge (`window.EffortGrade`) is what the
   // include-pipeline consumers read. Installing it here is what makes the
@@ -526,8 +533,20 @@ async function runTests() {
       'imports GearPackRender from /js/widgets');
     t.assert(/import \{ FocusTrap \} from '\/js\/focus-trap\.mjs'/.test(mjsSrc),
       'imports the canonical FocusTrap for modal keyboard containment');
+    t.assert(/import \{[^}]*createGearPackEditModalController[^}]*injectGearPackEditModalStyles[^}]*renderGearPackDeadWeight[^}]*renderGearPackEditFooter[^}]*\} from '\/js\/widgets\/GearPackEditModal\.mjs'/.test(mjsSrc),
+      'imports the dedicated Edit Pack host, styles, dead-weight renderer, and footer renderer');
     t.assert(/import \{[^}]*_normGearName[^}]*_packedKeySet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
       'imports the normalized name and packed-key seams used by the modal footer');
+    t.assert(/import \{[^}]*gearPackChecklistMutation[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc)
+      && !/\b_writeChecklist\s*\(/.test(mjsSrc),
+      'all checklist mutations route through Core; the widget has no private checklist writer');
+    t.assert(/import \{[^}]*_getUsedState[^}]*_setUsedState[^}]*_toggleUsedState[^}]*_setWornState[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc)
+      && !/function _readUsedState\b/.test(mjsSrc)
+      && !/function _writeUsedState\b/.test(mjsSrc)
+      && !/td_gear_worn_state['"]\s*,\s*JSON\.stringify/.test(mjsSrc),
+      'used/worn-state mutations route through Core; the widget has no private state writer');
+    t.assert(!/function _buildItems\b/.test(mjsSrc),
+      'checklist row rendering stays in GearPackRender, not the mount/event module');
     t.assert(/window\.mountGearPackWidget\s*=/.test(mjsSrc),
       'mount function attached to window.mountGearPackWidget');
     t.assert(/WidgetRegistry\.register\('GearPack'/.test(mjsSrc),
@@ -599,6 +618,8 @@ async function runTests() {
       'missing rows animate with ghostPulse');
     t.assert(/function _safeUrl/.test(coreSrc),
       'product URL protocol guard helper exists in GearPackCore (_safeUrl)');
+    t.assert(/import \{[^}]*_safeUrl[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(renderSrc),
+      'GearPackRender imports the canonical _safeUrl before rendering item photos');
     t.assert(/function _tagChips/.test(coreSrc),
       'real tag chip renderer exists in GearPackCore (_tagChips)');
     // Backpack-as-gear (docs/backpack-gear-feature.md §4.1): the widget
@@ -611,7 +632,7 @@ async function runTests() {
     t.assert(/\[data-gp-em-advisory\]/.test(mjsSrc)
       && /bpEl\.innerHTML = _buildBackpackAdvisory\(/.test(mjsSrc),
       'Edit Pack modal side paints the advisory into [data-gp-em-advisory]');
-    t.assert(/'<div data-gp-em-advisory><\/div>'/.test(mjsSrc),
+    t.assert(/<div data-gp-em-advisory><\/div>/.test(editModalSrc),
       'modal side ships the bare advisory slot between weight + category');
     t.assert(/class="gc-card gp-bp-advisory"/.test(renderSrc),
       'advisory root is an own gc-card (side-panel chrome)');
@@ -1548,11 +1569,11 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('gp-em-update') === -1
       && mjsSrc.indexOf('data-gp-em-update') === -1,
       'no Update Pack button/CSS remains');
-    t.assert(/\.gp-em-foot \.gw-progress-card\{[^}]*flex-direction:row/.test(mjsSrc),
+    t.assert(/\.gp-em-foot \.gw-progress-card\{[^}]*flex-direction:row/.test(editModalSrc),
       'foot progress card is horizontal (flex-direction:row)');
-    t.assert(/\.gp-em-foot \.gw-pp-col\{[^}]*flex-direction:column/.test(mjsSrc),
+    t.assert(/\.gp-em-foot \.gw-pp-col\{[^}]*flex-direction:column/.test(editModalSrc),
       'left cell stacks gw-pp-top / track / actions as a column');
-    t.assert(/\.gp-em-foot \.gw-confirm-wrap\{[^}]*flex:0 0 auto/.test(mjsSrc),
+    t.assert(/\.gp-em-foot \.gw-confirm-wrap\{[^}]*flex:0 0 auto/.test(editModalSrc),
       'Confirm CTA sits far right (flex:0 0 auto on gw-confirm-wrap)');
     t.assert(/\.gp-main-left \{ display:none; \}/.test(mjsSrc),
       'the Gear Pack title block (gp-main-left) is hidden');
@@ -1788,7 +1809,7 @@ async function runTests() {
       'overnight Recommended Shelter renders the primary system and all support roles');
   });
 
-  await tester.group('Recommended mode carries the summary Shelter recommendation into the interactive checklist', (t) => {
+  await tester.group('Recommended mode applies the shared shelter projection (no hot-weather Bivy alternative)', (t) => {
     const sb = buildSandbox({
       gear: [
         { name: 'Light Sleeping Pad', category: 'Sleep', weight: 300 },
@@ -1806,18 +1827,13 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('data-gp-missing="Bivy Sack"') !== -1,
-      'the 19°C Recommended shelter pick appears as a missing interactive row');
-    t.assert(groupHtml(html, 'Sleep').indexOf('data-gp-missing="Bivy Sack"') !== -1,
-      'Bivy is rendered in the Sleep group with the other overnight recommendations');
-    t.assert(groupHtml(html, 'Sleep').indexOf('data-gp-sub="Bag"') !== -1
-      && groupHtml(html, 'Sleep').indexOf('>Bivy Sack<') !== -1
-      && groupHtml(html, 'Sleep').indexOf('>Bivy<') === -1,
-      'Sleep-displayed Bivy is in the canonical Bag section, not a made-up Bivy subcategory');
-    t.assert(groupHtml(html, 'Shelter').indexOf('Bivy Sack') === -1,
-      'Bivy is not duplicated in the canonical Shelter group');
-    t.assert(html.indexOf('data-gp-missing="Bivy Sack" data-gp-missing-cat="Shelter"') !== -1,
-      'the Bivy row retains its canonical Shelter category for persistence');
+    t.assert(html.indexOf('data-gp-missing="Bivy Sack"') === -1,
+      'Recommended does not add the hot-weather Bivy alternative to the blank-slate list');
+    t.assert(groupHtml(html, 'Sleep').indexOf('data-gp-missing="Bivy Sack"') === -1
+      && groupHtml(html, 'Shelter').indexOf('Bivy Sack') === -1,
+      'the non-selected shelter alternative is absent from both display groups');
+    t.assert(html.indexOf('data-gp-item="Light Sleeping Pad"') !== -1,
+      'the condition-appropriate Sleep recommendation remains visible as the owned row');
   });
 
   await tester.group('an owned bag hidden by the auto-list filter cannot suppress its missing recommendation', (t) => {
@@ -8103,22 +8119,26 @@ async function runTests() {
     // columns are plain flow inside it, so the checklist and the breakdown can
     // never drift apart under the pointer. Measured on the served app by
     // .freebuff/gp-em-single-scroll.cjs (14/14, desktop + 420px).
-    t.assert(/\.gp-em-body\{[^}]*overflow:\s*auto/.test(mjsSrc),
+    t.assert(/\.gp-em-body\{[^}]*overflow:\s*auto/.test(editModalSrc),
       'the modal body is the ONE scroll container (overflow:auto)');
-    t.assert(/\.gp-em-main\{[^}]*\}/.test(mjsSrc) && !/\.gp-em-main\{[^}]*overflow:\s*(auto|scroll)/.test(mjsSrc),
+    t.assert(/\.gp-em-main\{[^}]*\}/.test(editModalSrc) && !/\.gp-em-main\{[^}]*overflow:\s*(auto|scroll)/.test(editModalSrc),
       'the main checklist column does NOT scroll');
-    t.assert(/\.gp-em-side\{[^}]*\}/.test(mjsSrc) && !/\.gp-em-side\{[^}]*overflow:\s*(auto|scroll)/.test(mjsSrc),
+    t.assert(/\.gp-em-side\{[^}]*\}/.test(editModalSrc) && !/\.gp-em-side\{[^}]*overflow:\s*(auto|scroll)/.test(editModalSrc),
       'the sidebar column does NOT scroll');
     // `min-height:0` on a column is what pinned the single grid ROW to the
     // viewport: each card's border/background ended after one screen while its
     // rows kept painting (measured: main 721px tall with 3,674px of rows).
-    t.assert(!/\.gp-em-main\{[^}]*min-height:\s*0/.test(mjsSrc)
-      && !/\.gp-em-side\{[^}]*min-height:\s*0/.test(mjsSrc),
+    t.assert(!/\.gp-em-main\{[^}]*min-height:\s*0/.test(editModalSrc)
+      && !/\.gp-em-side\{[^}]*min-height:\s*0/.test(editModalSrc),
       'neither column re-declares min-height:0 (it pins the grid row to the viewport)');
-    t.assert(/\.gp-em-body\{[^}]*align-content:\s*start/.test(mjsSrc),
+    t.assert(/\.gp-em-body\{[^}]*align-content:\s*start/.test(editModalSrc),
       'the grid row is content-sized so both cards wrap ALL of their rows');
-    t.assert(/@media \(max-width:900px\)\{[^\n]*\.gp-em-body\{grid-template-columns:1fr;/.test(mjsSrc),
+    t.assert(/@media \(max-width:900px\)\{[^\n]*\.gp-em-body\{grid-template-columns:1fr;/.test(editModalSrc),
       'the narrow layout collapses to one column without adding a second scroller');
+    t.assert(!/gp-edit-modal-styles|\.gp-em-body\{/.test(mjsSrc)
+      && /function injectGearPackEditModalStyles/.test(editModalSrc)
+      && /function renderGearPackDeadWeight/.test(editModalSrc),
+      'modal CSS and dead-weight markup live in GearPackEditModal, not the widget');
   });
 
   await tester.group('Edit Pack modal is keyboard-modal, scroll-locked, and narrow-layout safe', (t) => {
@@ -8182,10 +8202,10 @@ async function runTests() {
     t.assert(traps[0].active === false && opener._focused === true,
       'closing deactivates the trap and restores focus to the opener');
 
-    t.assert(/min-height:44px/.test(mjsSrc) && /min-width:44px/.test(mjsSrc),
+    t.assert(/min-height:44px/.test(editModalSrc) && /min-width:44px/.test(editModalSrc),
       'modal touch controls keep a 44px minimum target');
-    t.assert(/overscroll-behavior:contain/.test(mjsSrc)
-      && /@media \(max-width:600px\)\{[^\n]*\.gp-em-foot\{flex-direction:column/.test(mjsSrc),
+    t.assert(/overscroll-behavior:contain/.test(editModalSrc)
+      && /@media \(max-width:600px\)\{[^\n]*\.gp-em-foot\{flex-direction:column/.test(editModalSrc),
       'the modal contains overscroll and stacks its footer on narrow screens');
   });
 
@@ -8261,7 +8281,8 @@ async function runTests() {
     //    `svg*` LITERALS rather than the call sites: the dead-weight state picks
     //    svgX/svgCheck and the segments pick through a map, so a call-site
     //    regex would miss exactly the keys that are easy to typo.
-    const keys = [...new Set((mjsSrc.match(/'svg[A-Za-z0-9_]+'/g) || []).map((k) => k.slice(1, -1)))];
+    const modalIconSrc = mjsSrc + '\n' + editModalSrc;
+    const keys = [...new Set((modalIconSrc.match(/'svg[A-Za-z0-9_]+'/g) || []).map((k) => k.slice(1, -1)))];
     const missing = keys.filter((k) => !UL_ICONS[k]);
     t.assert(keys.length >= 9 && missing.length === 0,
       'every icon key the modal requests exists in the real UL_ICONS registry (referenced '
@@ -8319,6 +8340,11 @@ async function runTests() {
       && live.footHtml.indexOf('data-gw-unpack-all') !== -1
       && live.footHtml.indexOf('data-gw-summary') !== -1,
       'the footer status and each bulk action carry their own icon span');
+    t.assert(/\.gp-em-foot \.gw-pack-btn\[data-gw-pack-all\] \.gp-em-foot-ico\{color:var\(--accent/.test(editModalSrc)
+      && /\.gp-em-foot \.gw-pack-btn\[data-gw-unpack-all\] \.gp-em-foot-ico\{color:var\(--accent-purple/.test(editModalSrc)
+      && /\.gp-em-foot \.gw-pack-btn\[data-gw-summary\] \.gp-em-foot-ico\{color:var\(--success/.test(editModalSrc)
+      && /\.gp-em-foot \.gw-pack-btn:disabled \.gp-em-foot-ico\{color:var\(--text-tertiary/.test(editModalSrc),
+      'the inline-SVG footer icons retain semantic colors instead of inheriting the muted button text');
     const footBtns = buttonsIn(live.footHtml);
     t.assert(footBtns.length > 0 && footBtns.every((b) => !EMOJI.test(b)),
       'no footer button carries an emoji control glyph any more (got: '
@@ -8517,11 +8543,15 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('data-gp-confirm') !== -1,
       'the pack widget body still carries its confirm gate');
 
-    // No orphaned bridge: the foot builds its HTML locally from GearPackCore.
+    // No orphaned bridge: the dedicated Edit Pack modal owns the footer markup
+    // and its event wiring; the widget only supplies canonical engine seams.
     t.assert(mjsSrc.indexOf('window._gwBuildProgressCardHtml') === -1,
       'the modal does not source a progress card from GearWeightWidget');
-    t.assert(mjsSrc.indexOf('_buildEditModalFootHtml') !== -1,
-      'the foot builds its progress-card HTML through the local helper');
+    t.assert(editModalSrc.indexOf('renderGearPackEditFooter') !== -1
+      && editModalSrc.indexOf('discoverVisiblePackNames') !== -1
+      && mjsSrc.indexOf('renderGearPackEditFooter') !== -1
+      && mjsSrc.indexOf('_editModalVisiblePackNames') === -1,
+      'the modal owns footer rendering and visible-row discovery; the widget supplies only callbacks');
   });
 
   await tester.group('Gear Pack v2 status card (proposal/gear-pack-v2.html) — AT gear slot only (phase-independent)', (t) => {
@@ -8859,6 +8889,116 @@ async function runTests() {
     // variant is reused rather than creating a second checklist entry.
     t.assert(sb.sandbox._checklistKeyFor({ 'Puffy Jacket 🧥': true }, 'puffy jacket') === 'Puffy Jacket 🧥',
       'the mounted widget can resolve a decorated checklist key for a future toggle');
+  });
+
+  await tester.group('Pack summary: Print / PDF and Copy Checklist are in the shared footer', (t) => {
+    // The shared builder owns the footer actions, so the Active Trip checklist
+    // summary, the Gear Weight summary and (through the same builder) every
+    // other caller get them from ONE place (user report: the Active Trip
+    // summary offered only "Done" — no way to take the pack list off-device).
+    const sb = buildSandbox();
+    const items = [
+      { _name: 'Trail Sandals', name: 'Trail Sandals', category: 'Footwear', weight: 420, weightType: 'carry' },
+      { _name: 'Puffy Jacket', name: 'Puffy Jacket', category: 'Clothing', weight: 310, weightType: 'wear' },
+    ];
+    const packed = { 'Trail Sandals': true, 'Puffy Jacket': true };
+    const html = sb.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
+
+    t.assert(html.indexOf('data-gp-summary-print') !== -1,
+      'the shared summary footer carries a Print / PDF control');
+    t.assert(html.indexOf('data-gp-summary-copy') !== -1,
+      'the shared summary footer carries a Copy Checklist control');
+    // The button glyphs are part of the label. A hand-written surrogate escape
+    // is easy to get wrong — \uD83D\uDEA8 is the SIREN (U+1F6A8), not the
+    // printer (U+1F5A8) — and it ships a wrong icon rather than failing loudly,
+    // so the exact codepoints are pinned here.
+    t.assert(/🖨️/.test(html) && html.indexOf('🚨') === -1,
+      'the Print control shows the printer glyph, not a mistyped escape');
+    t.assert(/<div class="summary-modal-footer"><div style="display:flex; gap:8px;">/.test(html),
+      'the actions sit in the footer\'s left action group, not after Done');
+    t.assert(html.indexOf('gop-mcp-btn--primary') !== -1 && html.indexOf('>Done</button>') !== -1,
+      'Done is still the primary footer action');
+    // The print document must never carry the app chrome it is generated from.
+    const printDoc = sb.sandbox._packSummaryPrintDocumentHtml(html, 'Packed Items Summary');
+    t.assert(printDoc.indexOf('<!DOCTYPE html>') === 0 && printDoc.indexOf('@page') !== -1,
+      'the print builder returns a standalone paginated document');
+    t.assert(/\.summary-modal-footer,\.gop-mcp-close\{display:none!important\}/.test(printDoc),
+      'the footer and close button are excluded from the PDF (no Print button inside a print)');
+
+    // The copy text is projected from the SAME model the modal renders, so the
+    // clipboard can never state something the visible summary doesn't.
+    const text = sb.sandbox._packSummaryText(sb.sandbox._packSummaryModel(items, packed), 'Packed Items Summary');
+    t.assert(text.indexOf('Trail Sandals') !== -1 && text.indexOf('Puffy Jacket') !== -1,
+      'the copy payload names every packed item');
+    t.assert(text.indexOf('730') !== -1, 'the copy payload states the same total the modal shows');
+
+    // Wiring: a click on either control acts, and NEITHER closes the dialog
+    // (they are siblings of the close attribute, not carriers of it).
+    // The print action requires a real `window.print` — without one it is a
+    // documented no-op rather than a half-open dialog.
+    sb.sandbox.window.print = function () { sb._printed = (sb._printed || 0) + 1; };
+    const printed = [];
+    sb.sandbox.window.open = function () {
+      return {
+        document: {
+          open() {}, close() {},
+          write(d) { printed.push(d); },
+        },
+        focus() {}, print() {}, close() {},
+      };
+    };
+    const bound = [];
+    const fakeModal = {
+      outerHTML: html,
+      hasAttribute: () => false,
+      removeAttribute() {}, setAttribute() {},
+      querySelector: () => ({ textContent: '\uD83C\uDF92 Packed Items Summary' }),
+      querySelectorAll: () => [],
+    };
+    const fakeRoot = {
+      addEventListener(type, fn) { bound.push([type, fn]); },
+      querySelector: () => fakeModal,
+    };
+    sb.sandbox._wirePackSummaryActions(fakeRoot, { title: 'Packed Items Summary' });
+    t.assert(bound.length === 1 && bound[0][0] === 'click',
+      'the actions are bound by ONE delegated click listener on the overlay');
+
+    const handler = bound[0][1];
+    handler({ target: { closest: (sel) => (sel === '[data-gp-summary-print]' ? {} : null) }, preventDefault() {} });
+    t.assert(printed.length === 1 && printed[0].indexOf('Trail Sandals') !== -1,
+      'clicking Print opens a document containing the rendered summary');
+
+    // The caller's model projection is the copy payload, so the clipboard text
+    // is the model the modal rendered — not a re-scrape that could disagree.
+    let copied = null;
+    const toasts = [];
+    sb.sandbox.navigator = { clipboard: { writeText: (v) => { copied = v; return Promise.resolve(); } } };
+    sb.sandbox.window.globalShowToast = (m) => toasts.push(m);
+    sb.sandbox._wirePackSummaryActions(fakeRoot, {
+      title: 'Packed Items Summary',
+      getText: () => text,
+    });
+    const handler2 = bound[bound.length - 1][1];
+    handler2({ target: { closest: (sel) => (sel === '[data-gp-summary-copy]' ? {} : null) }, preventDefault() {} });
+    t.assert(copied !== null && copied.indexOf('Trail Sandals') !== -1 && copied.indexOf('730') !== -1,
+      'clicking Copy writes the model projection (items + total) to the clipboard');
+    return Promise.resolve().then(function () {
+      t.assert(toasts.length === 1 && toasts[0].indexOf('copied') !== -1,
+        'a successful copy confirms with a toast');
+      // Neither action may double as a close — the dialog stays open.
+      t.assert(html.indexOf('data-gp-summary-print') < html.indexOf('gop-mcp-btn--primary')
+        && html.indexOf('data-gp-summary-copy') < html.indexOf('gop-mcp-btn--primary'),
+        'Print and Copy are siblings of Done, not carriers of its close attribute');
+      // The widget must actually bind the shared actions, or the buttons render
+      // and do nothing.
+      t.assert(/import \{[^}]*_wirePackSummaryActions[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+        'the widget imports the shared actions wiring');
+      t.assert(/_wirePackSummaryActions\(gpSumOv/.test(mjsSrc),
+        'the widget binds the actions on the summary overlay (which teleports to <body>)');
+      const gwSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
+      t.assert(/_wirePackSummaryActions\(ov/.test(gwSrc),
+        'the gear-weight summary binds the same shared actions');
+    });
   });
 
   return tester.report();
