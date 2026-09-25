@@ -11,7 +11,7 @@
  *   - Trip draft:   window.atReadTripDraft()
  *   - Gear list:    window.appDataStore.getGearList()
  *   - Score:        window.atComputeWeatherScore(draft)
- *   - Checklist:    localStorage 'td_gear_checklist'
+ *   - Checklist:    GearPackCore._getPackedState() (the td_gear_checklist owner)
  *
  * Mount contract:
  *   window.mountSummaryFull(slotEl, props) → fills slot.innerHTML
@@ -19,6 +19,20 @@
  */
 
   'use strict';
+
+  // The gear checklist AND used-state (which packed items were actually used on
+  // the trail) are owned by GearPackCore. This panel's Gear Performance card
+  // and its "tag low-utilization" action read the SAME maps the Gear Pack card,
+  // the Gear Weight dead-weight list and the Active Trip panel write — so they
+  // read them through the one seam instead of private readers that can disagree
+  // with them about what you carried. The private `td_gear_checklist` read this
+  // replaced had two defects the seam fixes: it did not heal a legacy
+  // ARRAY-shaped checklist (a JSON array passes its `typeof === 'object'`
+  // guard and every `checklist[name]` then missed), and its raw key lookups
+  // reported a ticked item as unpacked whenever the stored key differed from
+  // the item's own name. Real ESM: index-shell.html loads this widget in the
+  // same import block as GearCategoryFullWidget (which already imports Core).
+  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName } from '/js/widgets/GearPackCore.mjs';
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -182,30 +196,33 @@
     return null;
   }
 
+  // The canonical checklist read. Kept as a local name because the Gear
+  // Performance card asks for it in two places, but it is no longer a private
+  // `localStorage` access: the key, the array healing and the
+  // plan-snapshot precedence all live in GearPackCore now, so this panel
+  // cannot fall out of step with the pack that writes the map.
   function _getChecklist() {
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var raw = window.localStorage.getItem('td_gear_checklist');
-        if (raw) {
-          var data = JSON.parse(raw);
-          return (data && typeof data === 'object') ? data : {};
-        }
-      }
+      return _getPackedState() || {};
     } catch (_) {}
     return {};
   }
 
-  function _getUsedState() {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var raw = window.localStorage.getItem('td_gear_used_state');
-        if (raw) {
-          var data = JSON.parse(raw);
-          return (data && typeof data === 'object') ? data : {};
-        }
-      }
-    } catch (_) {}
-    return {};
+  // Normalized-name → ORIGINAL value. The two Core key-set seams cannot serve
+  // the used-state map: `_packedKeySet` keeps only `true` and
+  // `_checklistPresentSet` rewrites every present key to `true`, while in this
+  // map `false` is the answer we are looking for ("packed but never used").
+  // The NAME normalization still comes from Core's one `_normGearName`, so the
+  // two maps cannot disagree about which item a key refers to.
+  function _flagMapByName(map) {
+    var out = {};
+    if (!map) return out;
+    for (var k in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+      var key = _normGearName(k);
+      if (key) out[key] = map[k];
+    }
+    return out;
   }
 
   function _getScore(draft) {
@@ -659,6 +676,21 @@
     var gearRows = '';
     var unusedItems = [];
     var usedState = _getUsedState();
+    // NORMALIZED lookups for both maps. The raw `checklist[name] === true`
+    // read reported a ticked item as unpacked whenever the stored checklist
+    // key differed from the item's own name (an emoji suffix, a case
+    // variant), so the card counted dead weight against items the user had
+    // actually packed. `isUnused(name)` is the one rule both the dead-weight
+    // sum and the row tags below use, so the headline number and the rows
+    // cannot disagree either.
+    var packedKeys = _packedKeySet(checklist);
+    var usedByName = _flagMapByName(usedState);
+    var isUnused = function (name) {
+      return _packedKeyHas(packedKeys, name) && usedByName[_normGearName(name)] === false;
+    };
+    var isPackedItem = function (item) {
+      return _packedKeyHas(packedKeys, (item && (item.name || item.item)) || '') || (item && item.packed === true);
+    };
     var usedCount = 0;
 
     // Calculate dead weight across the complete pack before limiting the
@@ -667,7 +699,7 @@
       var dwItem = gearList[dw];
       if (!dwItem) continue;
       var dwName = dwItem.name || dwItem.item || '';
-      if (checklist[dwName] === true && usedState[dwName] === false) deadWt += Number(dwItem.weight || 0);
+      if (isUnused(dwName)) deadWt += Number(dwItem.weight || 0);
     }
 
     // Group by category and show a few key items
@@ -690,15 +722,15 @@
       for (var ii = 0; ii < items.length && shown < 7; ii++) {
         var item = items[ii];
         if (!item) continue;
-        var isPacked = checklist[item.name] === true || item.packed === true;
-        var isUnused = isPacked && usedState[item.name] === false;
-        if (isPacked && !isUnused) usedCount++;
-        if (isUnused) unusedItems.push(item.name);
+        var isPacked = isPackedItem(item);
+        var itemUnused = isPacked && isUnused(item.name);
+        if (isPacked && !itemUnused) usedCount++;
+        if (itemUnused) unusedItems.push(item.name);
 
         var tagClass = 'sf-tag-amber';
         var tagText = _t('widget.tripStats.notPacked', 'Not packed');
-        if (isPacked && !isUnused) { tagClass = 'sf-tag-green'; tagText = '✓ ' + _t('widget.tripStats.used', 'Used'); }
-        else if (isUnused) { tagClass = 'sf-tag-amber'; tagText = '✗ ' + _t('widget.tripStats.unused', 'Unused'); }
+        if (isPacked && !itemUnused) { tagClass = 'sf-tag-green'; tagText = '✓ ' + _t('widget.tripStats.used', 'Used'); }
+        else if (itemUnused) { tagClass = 'sf-tag-amber'; tagText = '✗ ' + _t('widget.tripStats.unused', 'Unused'); }
 
         gearRows += '<div class="sf-row">' +
           '<span class="k">' + _getItemIcon(cn) + ' ' + _esc(item.name.substring(0, 22)) + '</span>' +
@@ -716,8 +748,8 @@
         for (var ri = 0; ri < remaining.length && shown < 7; ri++) {
           var rItem = remaining[ri];
           if (!rItem) continue;
-          var rPacked = checklist[rItem.name] === true || rItem.packed === true;
-          var rUnused = rPacked && usedState[rItem.name] === false;
+          var rPacked = isPackedItem(rItem);
+          var rUnused = rPacked && isUnused(rItem.name);
           if (rPacked && !rUnused) usedCount++;
           if (rUnused) unusedItems.push(rItem.name);
           var rTag = rUnused ? '<span class="sf-tag sf-tag-amber">✗ ' + _t('widget.tripStats.unused', 'Unused') + '</span>' : (rPacked ? '<span class="sf-tag sf-tag-green">✓ ' + _t('widget.tripStats.used', 'Used') + '</span>' : '<span class="sf-tag sf-tag-amber">' + _t('widget.tripStats.notPacked', 'Not packed') + '</span>');
@@ -951,13 +983,14 @@
       tagBtn.addEventListener('click', function () {
         try {
           var usedState = _getUsedState();
+          var usedByName = _flagMapByName(_getUsedState());
           var closet = _getGearList() || [];
           var flaggedCount = 0;
           for (var c = 0; c < closet.length; c++) {
             var item = closet[c];
             if (!item) continue;
             var iName = item.name || item.item || '';
-            if (usedState[iName] === false) {
+            if (usedByName[_normGearName(iName)] === false) {
               if (!Array.isArray(item.tags)) item.tags = [];
               if (item.tags.indexOf('low-utilization') === -1 && item.tags.indexOf('low trail utilization') === -1) {
                 item.tags.push('low-utilization');

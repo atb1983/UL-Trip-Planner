@@ -48,6 +48,11 @@ function stripEsm(src) {
 }
 
 const mjsSrc = fs.readFileSync(path.join(__dirname, 'SummaryFullWidget.mjs'), 'utf8');
+// GearPackCore owns the checklist AND the used-state map beside it. The widget
+// imports its used-state seam as real ESM; stripEsm drops that import, so the
+// sandbox gets the REAL core first (the GearCategoryFullWidget /
+// HydrationTrackerWidget harness pattern) instead of a hand-written stand-in.
+const gearPackCoreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -62,11 +67,15 @@ function buildMockSlot() {
 
 function buildSandbox(opts) {
   opts = opts || {};
+  // A real (in-memory) localStorage. It used to answer null for every key,
+  // which made the checklist/used-state paths untestable here; an empty map
+  // preserves that behaviour for every existing case.
+  const storage = opts.storage || {};
   const win = {
     localStorage: {
-      getItem() { return null; },
-      setItem() {},
-      removeItem() {},
+      getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+      setItem(k, v) { storage[k] = String(v); },
+      removeItem(k) { delete storage[k]; },
     },
     atReadTripDraft: opts.draft !== undefined ? function () { return opts.draft; } : function () { return null; },
     atDeriveTripState: opts.state ? function () { return opts.state; } : function () { return 'pre-deploy'; },
@@ -85,16 +94,34 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  vm.runInContext(stripEsm(gearPackCoreSrc), sb, { filename: 'GearPackCore.mjs' });
+  // The core's used-state seam as it stands BEFORE the widget source runs. A
+  // private copy in the panel would REBIND this name while evaluating, so
+  // identity after the load is a behavioural (not regex) proof that the panel
+  // consumes the seam instead of shadowing it.
+  const coreUsedState = sb._getUsedState;
   vm.runInContext(stripEsm(mjsSrc), sb);
-  return { sandbox: sb, window: win };
+  return { sandbox: sb, window: win, storage: storage, coreUsedState: coreUsedState };
 }
 
 async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('SummaryFullWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'has NO `import ...;` statements (legacy include pipeline)');
+    // Used-state has ONE owner. The Gear Performance card used to keep a
+    // private reader for `td_gear_used_state` — the same key the Gear Pack
+    // card, its dead-weight modal and the Active Trip panel write — which is
+    // how the summary ends up disagreeing with the pack about what you
+    // carried. It now imports the canonical seam (the widget is a real ESM
+    // module: index-shell.html loads it in the same import block as
+    // GearCategoryFullWidget; the stale "legacy include pipeline" note never
+    // described a real include directive).
+    t.assert(/import \{[^}]*_getUsedState[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      "imports the canonical used-state reader from '/js/widgets/GearPackCore.mjs'");
+    t.assert(!/function _getUsedState\b/.test(mjsSrc),
+      'the private used-state reader copy is gone');
+    t.assert(mjsSrc.indexOf("'td_gear_used_state'") === -1,
+      'the panel no longer names the used-state storage key itself (GearPackCore owns it)');
     t.assert(/window\.mountSummaryFull\s*=/.test(mjsSrc)
       && /window\.unmountSummaryFull\s*=/.test(mjsSrc),
       'mount + unmount attached to window');
@@ -434,6 +461,95 @@ async function runTests() {
     // (it is the anchor), but no fabricated chips appear.
     t.assert(html.indexOf('Bad Photo Trip') !== -1, 'name renders');
     t.assert(html.indexOf('sf-hero-chip') === -1, 'no fabricated header chips when data is absent');
+  });
+
+  // The Gear Performance card is the post-trip audit of the SAME used-state
+  // map the pack writes: the dead-weight total, the per-item Used/Unused tag
+  // and the closet-tagging action must all describe one source of truth.
+  await tester.group('Gear Performance: dead weight + Used/Unused read the canonical used-state map', (t) => {
+    const CLOSET = [
+      { name: 'Tent', category: 'Shelter', weight: 1800 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+    ];
+    const gearCtx = (usedState) => buildSandbox({
+      draft: { title: 'Ridge Trek', activity: 'hike', durationDays: 2, distance: 24 },
+      state: 'complete',
+      score: 82,
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true, 'Puffy Jacket': true }),
+        'td_gear_used_state': JSON.stringify(usedState),
+      },
+    });
+    // Everything packed and used → no dead weight, no Unused tag.
+    const allUsed = gearCtx({ Tent: true, 'Puffy Jacket': true });
+    allUsed.window.appDataStore = { getGearList: function () { return CLOSET.slice(); } };
+    const s1 = buildMockSlot();
+    allUsed.window.mountSummaryFull(s1, {});
+    const h1 = s1._innerHTML;
+    t.assert(h1.indexOf('Puffy Jacket') !== -1, 'the gear performance card lists closet items');
+    t.assert(h1.indexOf('Unused') === -1,
+      'an all-used pack states no Unused item (and no dead-weight tip)');
+    t.assert(/Dead weight<\/span><span class="v">None</.test(h1),
+      'an all-used pack reports Dead weight: None');
+
+    // One packed item marked unused → 450 g of dead weight and an Unused tag.
+    const oneUnused = gearCtx({ 'Puffy Jacket': false });
+    oneUnused.window.appDataStore = { getGearList: function () { return CLOSET.slice(); } };
+    const s2 = buildMockSlot();
+    oneUnused.window.mountSummaryFull(s2, {});
+    const h2 = s2._innerHTML;
+    t.assert(/Dead weight<\/span><span class="v">450 g</.test(h2),
+      'the Dead weight row is the unused PACKED item weight (450 g), not a row weight');
+    t.assert(h2.indexOf('Unused') !== -1, 'the unused packed item is tagged Unused');
+    t.assert(h2.indexOf('sf-tag-unused-closet') !== -1,
+      'the low-utilization tip (and its closet-tagging action) appears');
+    // The seam is CONSUMED, not shadowed: the widget did not rebind it.
+    t.assert(oneUnused.sandbox._getUsedState === oneUnused.coreUsedState,
+      'the panel did not rebind GearPackCore\'s used-state seam while loading '
+        + '(a private reader would shadow it with a different function)');
+
+    // The twin-key regression this migration exists to prevent: the checklist
+    // stores the key the item was packed under, the closet row carries its own
+    // name. A raw `checklist[name] === true` read reports a ticked item as
+    // unpacked, so the card called dead-weight "None" while the Gear Pack showed
+    // the item packed. The normalized seam must agree across the two spellings.
+    const twin = buildSandbox({
+      draft: { title: 'Ridge Trek', activity: 'hike', durationDays: 2, distance: 24 },
+      state: 'complete',
+      score: 82,
+      storage: {
+        // packed under a decorated key; the closet row has no suffix
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket 🧥': true, Tent: true }),
+        'td_gear_used_state': JSON.stringify({ 'Puffy Jacket 🧥': false, Tent: true }),
+      },
+    });
+    twin.window.appDataStore = { getGearList: function () { return CLOSET.slice(); } };
+    const sTwin = buildMockSlot();
+    twin.window.mountSummaryFull(sTwin, {});
+    const hTwin = sTwin._innerHTML;
+    t.assert(/Dead weight<\/span><span class="v">450 g</.test(hTwin),
+      'a twin-spelled packed item still counts as packed (and its dead weight is real)');
+    t.assert(hTwin.indexOf('Puffy Jacket') !== -1 && hTwin.indexOf('Unused') !== -1,
+      'the unused twin-keyed item is tagged Unused, not "Not packed"');
+
+    // A legacy ARRAY-shaped checklist heals through the seam. The retired
+    // private reader passed it through (`typeof [] === 'object'`), so every
+    // name lookup missed and the card reported nothing packed.
+    const legacy = buildSandbox({
+      draft: { title: 'Ridge Trek', activity: 'hike', durationDays: 2, distance: 24 },
+      state: 'complete',
+      score: 82,
+      storage: {
+        'td_gear_checklist': JSON.stringify(['Tent', 'Puffy Jacket']),
+        'td_gear_used_state': JSON.stringify({ Tent: true, 'Puffy Jacket': false }),
+      },
+    });
+    legacy.window.appDataStore = { getGearList: function () { return CLOSET.slice(); } };
+    const sLegacy = buildMockSlot();
+    legacy.window.mountSummaryFull(sLegacy, {});
+    const hLegacy = sLegacy._innerHTML;
+    t.assert(/Dead weight<\/span><span class="v">450 g</.test(hLegacy),
+      'a legacy array checklist is healed by the seam, so packed items still count');
   });
 
   const ok = tester.report();

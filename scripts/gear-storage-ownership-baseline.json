@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "updated": "2026-09-25T15:03:30.924Z",
+  "owner": "src/views/widgets/GearPackCore.mjs",
+  "note": "Known non-owner accesses to the gear storage keys. Regenerate with `node scripts/audit-gear-storage-ownership.mjs --update` after migrating one. The growth gate fails on any NEW file or any NEW key in a listed file.",
+  "files": {
+    "js/views/trip-designer/triggers.mjs": [
+      "td_gear_checklist"
+    ],
+    "js/views/trip-designer/wiring.mjs": [
+      "td_gear_checklist",
+      "td_gear_used_state"
+    ],
+    "src/components/TripDialerCompanionCard.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/panels/BriefingPanel.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/panels/PitchGuidePanel.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/shell/chrome/RailMounts.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/views/ActiveTripView.mjs": [
+      "td_gear_checklist",
+      "td_gear_packed_missing",
+      "td_gear_used_state",
+      "td_gear_worn_state"
+    ],
+    "src/views/widgets/ActiveTripFullWidget.mjs": [
+      "td_gear_checklist",
+      "td_gear_worn_state"
+    ],
+    "src/views/widgets/GearCategoryFullWidget.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/views/widgets/GearCategoryWidget.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/views/widgets/GearPackWidget.mjs": [
+      "td_gear_pack_strategy"
+    ],
+    "src/views/widgets/GearWeightFullWidget.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/views/widgets/GearWeightWidget.mjs": [
+      "td_gear_checklist",
+      "td_gear_worn_state"
+    ],
+    "src/views/widgets/HydrationTrackerFullWidget.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/views/widgets/PackWeightSummaryFullWidget.mjs": [
+      "td_gear_checklist",
+      "td_gear_packed_missing"
+    ],
+    "src/views/widgets/PackWeightSummaryWidget.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/views/widgets/SummaryFullWidget.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/views/widgets/TripDialerFullWidget.mjs": [
+      "td_gear_checklist"
+    ],
+    "src/views/widgets/TripDialerWidget.mjs": [
+      "td_gear_checklist"
+    ]
+  }
+}
