@@ -1850,18 +1850,45 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   function _renderEditModalDeadWeight(ov, mainEl, props) {
     if (!mainEl) return;
     var packed = _getPackedState();
+    var packedKeys = _packedKeySet(packed);
     var used = _readUsedState();
+    var usedKeys = {};
+    for (var uk in used) {
+      if (Object.prototype.hasOwnProperty.call(used, uk)) usedKeys[_normGearName(uk)] = used[uk];
+    }
     var live = _gpTripPhase() !== 'pre-deploy';
-    var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-      ? window.lastApiResult.totalList : [];
+    // The Active Trip deliberately has no lastApiResult plan cache. The audit
+    // therefore reads the SAME canonical pack list as the checklist / weight
+    // surfaces (plan ∪ owned closet), then adds ghost-packed rows. Reading the
+    // plan alone made the default Dead Weight view claim "Nothing packed yet"
+    // while the pack was full. Packed and used lookups use the normalized name
+    // index too, so an emoji-suffixed closet item is the same row as its
+    // checklist key.
+    var list = _getGearItems() || [];
+    var ghostRows = _getGhostPacked() || {};
+    var listed = {};
+    for (var li = 0; li < list.length; li++) {
+      var listedItem = list[li] || {};
+      var listedName = listedItem.name || listedItem.item || listedItem._name || '';
+      var listedKey = _normGearName(listedName);
+      if (listedKey) listed[listedKey] = true;
+    }
+    for (var ghostName in ghostRows) {
+      if (!Object.prototype.hasOwnProperty.call(ghostRows, ghostName) || !ghostRows[ghostName]) continue;
+      var ghostKey = _normGearName(ghostName);
+      if (!ghostKey || listed[ghostKey]) continue;
+      listed[ghostKey] = true;
+      list.push({ name: ghostName, item: ghostName, weight: (ghostRows[ghostName] && Number(ghostRows[ghostName].wt)) || 0, category: ghostRows[ghostName] && ghostRows[ghostName].cat });
+    }
     var rows = '';
     var deadG = 0;
     var unusedCount = 0;
     for (var i = 0; i < list.length; i++) {
       var item = list[i] || {};
       var name = item.name || item.item || item._name || '';
-      if (!name || packed[name] !== true) continue;
-      var isUnused = used[name] === false;
+      if (!name || !_packedKeyHas(packedKeys, name)) continue;
+      var nameKey = _normGearName(name);
+      var isUnused = nameKey && Object.prototype.hasOwnProperty.call(usedKeys, nameKey) && usedKeys[nameKey] === false;
       var wt = Number(item.weight || item.weightG) || 0;
       if (isUnused) { deadG += wt; unusedCount++; }
       var cat = _catOfItem(item);
@@ -1970,6 +1997,28 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     _renderEditModalFoot(ov);
   }
 
+  // Names of the REAL rows currently painted by the Edit Pack segment. The
+  // modal footer is a sibling of that canvas, so it must act on the rows the
+  // user can actually see rather than rebuilding a private closet list. In
+  // Manual mode this stays empty until items are added; Recommended may expose
+  // its selected owned rows. The caller only asks in Edit Pack mode.
+  function _editModalVisiblePackNames(ov) {
+    var names = [];
+    var seen = {};
+    try {
+      var mainEl = ov && ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
+      var rows = mainEl && mainEl.querySelectorAll ? mainEl.querySelectorAll('[data-gp-item]') : [];
+      for (var i = 0; i < rows.length; i++) {
+        var name = rows[i] && rows[i].getAttribute ? (rows[i].getAttribute('data-gp-item') || '') : '';
+        var key = _normGearName(name);
+        if (!name || !key || seen[key]) continue;
+        seen[key] = true;
+        names.push(name);
+      }
+    } catch (_) {}
+    return names;
+  }
+
   // ── Edit Pack modal: foot ─────────────────────────────────────────────
   // HORIZONTAL pack progress card (user request): left column stacks
   // gw-pp-top / gw-pp-track / gw-pp-actions; the Confirm CTA sits far right
@@ -1977,24 +2026,36 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // written live by each row toggle, and the card's own actions are the
   // foot's controls. Built here from GearPackCore seams (no window bridge):
   // gearPackChecklistProgress + _readConfirmState + _writeChecklist.
-  function _buildEditModalFootHtml() {
+  function _buildEditModalFootHtml(visibleNames) {
     var progress = gearPackChecklistProgress();
     var packedCount = progress.packed;
     var totalCount = progress.total;
     var pctPacked = progress.pct;
     var hasChecklist = totalCount > 0;
+    var visible = Array.isArray(visibleNames) ? visibleNames : [];
+    var packedKeys = _packedKeySet(_getPackedState());
+    var visiblePacked = 0;
+    for (var vi = 0; vi < visible.length; vi++) {
+      if (_packedKeyHas(packedKeys, visible[vi])) visiblePacked++;
+    }
+    var toPackN = visible.length ? Math.max(0, visible.length - visiblePacked) : Math.max(0, totalCount - packedCount);
+    var toUnpackN = packedCount;
+    // A fresh recommended/manual canvas can show real, tickable rows before
+    // any checklist key exists. Pack All must remain actionable for those
+    // visible rows; Unpack All and Summary still require an actual checklist
+    // entry, so each control's availability answers its own action.
+    var packDisabled = !hasChecklist && visible.length === 0;
+    var unpackDisabled = packedCount <= 0;
+    var summaryDisabled = !hasChecklist;
+    var actionsDisabled = packDisabled && unpackDisabled && summaryDisabled;
     var progressStatus = hasChecklist
       ? '&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
       : '&#127890; ' + _tGp('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
-    var actionsDisabled = !hasChecklist;
-    var actionAttrs = actionsDisabled
-      ? ' disabled aria-disabled="true" title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"'
-      : '';
-    // Badge counters on Pack All / Unpack All only; Summary sits LAST (user
-    // request) and is a viewer — no counter. Counts come from the same
-    // gearPackChecklistProgress pair the status row states.
-    var toPackN = Math.max(0, totalCount - packedCount);
-    var toUnpackN = packedCount;
+    var disabledAttrs = function (disabled) {
+      return disabled
+        ? ' disabled aria-disabled="true" title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"'
+        : '';
+    };
     var packBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span>';
     var unpackBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span>';
     var emptyPack = packedCount === 0;
@@ -2018,9 +2079,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           (actionsDisabled ? ' title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
           // Order + badges (user request): Pack All → Unpack All → Summary
           // (last). Pack/Unpack carry count badges; Summary has none.
-          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>&#9989; Pack All ' + packBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>&#128260; Unpack All ' + unpackBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>&#128203; Summary</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>&#9989; Pack All ' + packBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>&#128260; Unpack All ' + unpackBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + disabledAttrs(summaryDisabled) + (summaryDisabled ? '' : ' title="View pack summary"') + '>&#128203; Summary</button>' +
         '</div>' +
       '</div>' +
       '<div class="gw-confirm-wrap">' +
@@ -2037,8 +2098,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     if (!ov || !ov.querySelector) return;
     var foot = ov.querySelector('.gp-em-foot');
     if (!foot) return;
-    foot.innerHTML = _buildEditModalFootHtml();
-    _wireEditModalFoot(ov, foot);
+    var visibleNames = _gpEditModalMode === 'edit' ? _editModalVisiblePackNames(ov) : [];
+    foot.innerHTML = _buildEditModalFootHtml(visibleNames);
+    _wireEditModalFoot(ov, foot, visibleNames);
   }
 
   // Pack All / Unpack All / Summary / Confirm for the foot card. Mutations
@@ -2054,8 +2116,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     }
   }
 
-  function _wireEditModalFoot(ov, foot) {
+  function _wireEditModalFoot(ov, foot, visibleNames) {
     if (!foot || !foot.querySelector) return;
+    var visible = Array.isArray(visibleNames) ? visibleNames : [];
     var summaryBtn = foot.querySelector('[data-gw-summary]');
     if (summaryBtn && summaryBtn.addEventListener) {
       summaryBtn.addEventListener('click', function (e) {
@@ -2079,20 +2142,30 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         for (k in packed) {
           if (Object.prototype.hasOwnProperty.call(packed, k)) all[k] = true;
         }
-        try {
-          var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-            ? window.lastApiResult.totalList : [];
-          for (var pi = 0; pi < plan.length; pi++) {
-            var pn = plan[pi] && (plan[pi].name || plan[pi].item);
-            if (pn) all[pn] = true;
-          }
-        } catch (_) {}
-        try {
-          var ghosts = _getGhostPacked() || {};
-          for (var gk in ghosts) {
-            if (Object.prototype.hasOwnProperty.call(ghosts, gk) && ghosts[gk]) all[gk] = true;
-          }
-        } catch (_) {}
+        // In Edit Pack mode, the action's universe is exactly the rows painted
+        // in the modal. This is what makes Pack All work on a fresh Active Trip
+        // whose plan cache is null but whose closet supplies the visible rows.
+        // Outside Edit Pack (Dead Weight / Summary) retain the canonical
+        // checklist + plan + ghost fallback below.
+        for (var vpi = 0; vpi < visible.length; vpi++) {
+          if (visible[vpi]) all[visible[vpi]] = true;
+        }
+        if (!visible.length) {
+          try {
+            var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+              ? window.lastApiResult.totalList : [];
+            for (var pi = 0; pi < plan.length; pi++) {
+              var pn = plan[pi] && (plan[pi].name || plan[pi].item);
+              if (pn) all[pn] = true;
+            }
+          } catch (_) {}
+          try {
+            var ghosts = _getGhostPacked() || {};
+            for (var gk in ghosts) {
+              if (Object.prototype.hasOwnProperty.call(ghosts, gk) && ghosts[gk]) all[gk] = true;
+            }
+          } catch (_) {}
+        }
         var count = 0;
         for (k in all) {
           if (Object.prototype.hasOwnProperty.call(all, k)) count++;

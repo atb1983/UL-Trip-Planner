@@ -256,6 +256,33 @@ function makeFakeEl(tag) {
         const v = this._els[sel];
         return Array.isArray(v) ? v.slice() : [v];
       }
+      // The modal footer acts on the REAL rows painted by the Edit Pack
+      // segment. Parse those row tags (and dead-weight toggles) into the
+      // smallest nodes the delegated code reads, so the test exercises the
+      // same visible-row seam as the browser instead of asserting source.
+      if (sel === '[data-gp-item]') {
+        const out = [];
+        const re = /<div[^>]*class="[^"]*\bgp-item\b[^"]*"[^>]*data-gp-item="([^"]*)"[^>]*>/g;
+        let match;
+        while ((match = re.exec(this._innerHTML)) !== null) {
+          const row = makeFakeEl('div');
+          row.setAttribute('data-gp-item', match[1]);
+          out.push(row);
+        }
+        return out;
+      }
+      if (sel === '[data-gp-dw-toggle]') {
+        const out = [];
+        const re = /<button[^>]*data-gp-dw-toggle="1"[^>]*data-gp-dw-name="([^"]*)"[^>]*>/g;
+        let match;
+        while ((match = re.exec(this._innerHTML)) !== null) {
+          const btn = makeFakeEl('button');
+          btn.setAttribute('data-gp-dw-toggle', '1');
+          btn.setAttribute('data-gp-dw-name', match[1]);
+          out.push(btn);
+        }
+        return out;
+      }
       const out = [];
       for (let i = 0; i < this._children.length; i++) {
         if (this._children[i].querySelectorAll) out.push(...this._children[i].querySelectorAll(sel));
@@ -1383,6 +1410,87 @@ async function runTests() {
       { storage: { 'mission_deployed_at': '1700000000000' } });
     t.assert(segMarkup(legacyLive.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1,
       'a legacy LIVE trip (no phase key, deploy stamp only) keeps Dead Weight as its default');
+  });
+
+  await tester.group('Edit Pack modal: Pack All acts on the rows actually visible', (t) => {
+    // The Active Trip nulls lastApiResult, so the canonical checklist progress
+    // is legitimately 0/0 until a row is added. The Edit Pack canvas can still
+    // show real closet rows. Its Pack All control used to be disabled and its
+    // handler only walked the empty checklist + missing plan cache, making the
+    // visible rows impossible to pack together.
+    const closet = [
+      { name: 'Tent', category: 'Shelter', weight: 900 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+    ];
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_closet': JSON.stringify(closet),
+        'td_gear_checklist': '{}',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15 }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    t.assert(sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true }) === true,
+      'the checklist modal opens without a plan cache');
+
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    const foot = ov.querySelector('.gp-em-foot');
+    t.assert(mainEl.innerHTML.indexOf('data-gp-item="Tent"') !== -1
+      && mainEl.innerHTML.indexOf('data-gp-item="Puffy Jacket"') !== -1,
+      'precondition: both visible closet rows are on the checklist canvas');
+    t.assert(/data-gw-pack-all(?![\s\S]{0,80}\bdisabled\b)/.test(foot.innerHTML),
+      'Pack All stays enabled while the checklist is empty but real rows are visible');
+
+    foot.querySelector('[data-gw-pack-all]').fire('click', { stopPropagation() {} });
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist.Tent === true && checklist['Puffy Jacket'] === true,
+      'Pack All persists every row visible in the modal, not a private empty list');
+  });
+
+  await tester.group('Edit Pack modal: active Dead Weight reads the canonical closet pack', (t) => {
+    // Dead Weight is the default segment once a trip starts. It used to read
+    // only lastApiResult.totalList, which the Active Trip deliberately clears,
+    // so a fully packed closet rendered "Nothing packed yet". It also compared
+    // raw names, dropping an emoji-suffixed item whose checklist key was the
+    // normalized base name.
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Puffy Jacket 🧥', category: 'Clothing', weight: 450 },
+          { name: 'Tent', category: 'Shelter', weight: 900 },
+        ]),
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': false }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    t.assert(mainEl.innerHTML.indexOf('gp-em-dw') !== -1,
+      'precondition: an active trip opens on Dead Weight');
+    t.assert(mainEl.innerHTML.indexOf('Puffy Jacket 🧥') !== -1,
+      'the packed closet row appears without a plan cache');
+    t.assert(mainEl.innerHTML.indexOf('450 g') !== -1 && mainEl.innerHTML.indexOf('✗ unused') !== -1,
+      'normalized checklist/used keys resolve the emoji-suffixed row and its dead weight');
+    t.assert(mainEl.innerHTML.indexOf('Nothing packed yet') === -1
+      && mainEl.innerHTML.indexOf('Tent') === -1,
+      'the audit shows only packed canonical rows, not an empty or whole-closet list');
   });
 
   await tester.group('Edit Pack modal: close / Escape re-mount the slot (no Update Pack CTA)', (t) => {
@@ -6728,6 +6836,22 @@ async function runTests() {
       'freezing Active Trip recommendation still contains exactly one stove');
     t.assert((fuelHtml.match(/data-gp-item="Winter Gas Mix"/g) || []).length === 1,
       'legacy Stove-subcategory fuel is listed once as its own winter-fuel role');
+
+    const sbNoCook = buildSandbox({
+      gear: [],
+      storage: {
+        'td_gear_pack_strategy': 'ultralight',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 8, tempLow: 1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNoCook.sandbox);
+    const noCookSlot = buildMockSlot();
+    sbNoCook.sandbox.window.mountGearPackWidget(noCookSlot);
+    const noCookHtml = noCookSlot._innerHTML;
+    t.assert(noCookHtml.indexOf('Ultralight Cold Soak Container (500ml)') !== -1
+      && noCookHtml.indexOf('UL Canister Stove') === -1
+      && noCookHtml.indexOf('Winter Gas Mix') === -1,
+      'freezing Active Trip Ultralight uses the same no-cook suggestion as the Optimizer');
   });
 
   await tester.group('Missing-mandatory is band-scaled (shared requiredLayers; shoes+socks always)', async (t) => {

@@ -13,8 +13,8 @@
 {
   _meta: {
     name: "Gear Optimizer Recommendation Engine & Weather Triggers Specification",
-    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization. UV and insect advisories do not silently become required layers.",
-    schemaVersion: "2.2.0",
+    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, mode-specific category policy, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier + strategyCategoryPolicy are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization. UV and insect advisories do not silently become required layers.",
+    schemaVersion: "2.3.0",
     consumedBy: [
       "src/services/GearKit.mjs",
       "src/panels/GearOptimizerPanel.mjs",
@@ -262,6 +262,21 @@
     },
     Other: {
       Other: ["other", "misc", "miscellaneous", "wallet", "keys", "id", "trekking poles", "camera"],
+    },
+  },
+
+  // ── STRATEGY CATEGORY POLICY (Mode-specific coverage + suggestions) ───────
+  // Ultralight cooking is deliberately no-cook: drop stove + winter fuel from
+  // required coverage and replace the cookware suggestion with one lightweight
+  // cold-soak container. Recommended keeps the full cooking system.
+  strategyCategoryPolicy: {
+    ultralight: {
+      "Cook & Hydration": {
+        excludeLayers: ["stove", "winter-fuel"],
+        suggestionPicks: {
+          cookware: ["suggest-cold-soak-jar"],
+        },
+      },
     },
   },
 
@@ -1731,10 +1746,11 @@
         layer: "cookware",
         weightGrams: 40,
         weightDisplay: "40 g",
-        tempBands: ["range12_15", "range15_18", "gt18"],
+        tempBands: ["any"],
         activities: ["any"],
-        isMust: false,
-        description: "Leak-proof screw-top jar for stoveless ultralight meal preparation.",
+        strategies: ["ultralight"],
+        isMust: true,
+        description: "Leak-proof screw-top jar for no-cook ultralight meal preparation.",
       },
       {
         id: "suggest-water-filter",

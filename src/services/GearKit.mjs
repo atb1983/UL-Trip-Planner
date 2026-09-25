@@ -511,6 +511,18 @@ var LAYER_SELECTION_POLICY = {
   ]
 };
 
+// Mode-specific category policy mirrored from strategyCategoryPolicy in the
+// canonical fixture. Ultralight cooking is no-cook: stove + winter fuel leave
+// coverage, and the cookware role resolves to one cold-soak container.
+var STRATEGY_CATEGORY_POLICY = {
+  ultralight: {
+    'Cook & Hydration': {
+      excludeLayers: ['stove', 'winter-fuel'],
+      suggestionPicks: { cookware: ['suggest-cold-soak-jar'] }
+    }
+  }
+};
+
 function layerSelectionPolicy(catKey, layer) {
   var group = null;
   for (var i = 0; i < LAYER_SELECTION_POLICY.alternativeGroups.length; i++) {
@@ -602,14 +614,42 @@ function requiredLayersForBand(catKey, tempKey, weather) {
   return { req: req, anyOf: base.anyOf || [] };
 }
 
-// SUGGEST catalog entries matching a band × activity — the SAME lookup the
-// optimizer's matrix cells and the pack's gap-fill rows consume (previously
-// each surface re-implemented the filter loop). Returns a fresh array.
-function suggestFor(catKey, tempKey, actKey) {
+function strategyCategoryPolicy(mode, catKey) {
+  var byMode = STRATEGY_CATEGORY_POLICY[String(mode || '').toLowerCase().trim()];
+  return (byMode && byMode[catKey]) || null;
+}
+
+// Coverage projection for a strategy. The base weather-adjusted requirements
+// stay canonical; a mode may remove roles it explicitly replaces (Ultralight
+// replaces stove/fuel with cold-soak cookware).
+function requiredLayersForMode(catKey, tempKey, weather, mode) {
+  var base = requiredLayersForBand(catKey, tempKey, weather);
+  var policy = strategyCategoryPolicy(mode, catKey);
+  if (!policy || !policy.excludeLayers || !policy.excludeLayers.length) return base;
+  return {
+    req: base.req.filter(function (layer) { return policy.excludeLayers.indexOf(layer) === -1; }),
+    anyOf: base.anyOf || []
+  };
+}
+
+// SUGGEST catalog entries matching a band × activity + strategy — the SAME
+// lookup the optimizer cells and pack gap-fill consume. `strategies` keeps a
+// no-cook entry out of Recommended; suggestionPicks makes the mode replacement
+// explicit and fixture-backed. Returns a fresh array.
+function suggestFor(catKey, tempKey, actKey, mode) {
   var list = SUGGEST[catKey] || [];
+  var normalizedMode = String(mode || '').toLowerCase().trim();
+  var policy = strategyCategoryPolicy(normalizedMode, catKey);
   var out = [];
   for (var i = 0; i < list.length; i++) {
-    if (matchForBandActivity(list[i], tempKey, actKey)) out.push(list[i]);
+    var item = list[i];
+    if (item.strategies && item.strategies.indexOf(normalizedMode) === -1) continue;
+    if (policy) {
+      if (policy.excludeLayers && policy.excludeLayers.indexOf(item.layer) !== -1) continue;
+      var picks = policy.suggestionPicks && policy.suggestionPicks[item.layer];
+      if (picks && picks.indexOf(item.id) === -1) continue;
+    }
+    if (matchForBandActivity(item, tempKey, actKey)) out.push(item);
   }
   return out;
 }
@@ -637,8 +677,8 @@ function strategyPlan(mode, opts) {
   for (var ci = 0; ci < categoryKeys.length; ci++) {
     var category = categoryKeys[ci];
     categories[category] = {
-      required: requiredLayersForBand(category, tempKey, weather),
-      suggestions: suggestFor(category, tempKey, actKey)
+      required: requiredLayersForMode(category, tempKey, weather, m),
+      suggestions: suggestFor(category, tempKey, actKey, m)
     };
   }
   return {
@@ -833,8 +873,9 @@ var SUGGEST = {
     { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
   ],
   'Cook & Hydration': [
-    { name: 'UL Canister Stove',  icon: '🔥', layer: 'stove', wt: '180 g', temp: ['any'], act: ['any'] },
-    { name: 'Winter Gas Mix',     icon: '⛽', layer: 'winter-fuel', wt: '230 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true, cold: true },
+    { id: 'suggest-ul-stove', name: 'UL Canister Stove', icon: '🔥', layer: 'stove', wt: '180 g', temp: ['any'], act: ['any'] },
+    { id: 'suggest-winter-gas', name: 'Winter Gas Mix', icon: '⛽', layer: 'winter-fuel', wt: '230 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true, cold: true },
+    { id: 'suggest-cold-soak-jar', name: 'Ultralight Cold Soak Container (500ml)', icon: '🥣', layer: 'cookware', wt: '40 g', temp: ['any'], act: ['any'], strategies: ['ultralight'], must: true },
     { name: 'UL Cook Pot + Pan',  icon: '🍲', layer: 'cookware', wt: '130 g', temp: ['any'], act: ['any'] },
     { name: 'Water Filter',       icon: '💧', layer: 'filter', wt: '90 g', temp: ['any'], act: ['any'] },
     { name: 'Collapsible Bottle', icon: '🧴', layer: 'bottle', wt: '60 g', temp: ['any'], act: ['any'] },
@@ -908,6 +949,8 @@ var GearKit = {
   tempColorForDisplay: tempColorForDisplay,
   normWeather: normWeather,
   requiredLayersForBand: requiredLayersForBand,
+  requiredLayersForMode: requiredLayersForMode,
+  STRATEGY_CATEGORY_POLICY: STRATEGY_CATEGORY_POLICY,
   suggestFor: suggestFor,
   strategyPlan: strategyPlan,
   ACT_BASE_ICONS: ACT_BASE_ICONS,
@@ -935,6 +978,7 @@ var GearKit = {
   LAYER_SETS: LAYER_SETS,
   LAYER_SELECTION_POLICY: LAYER_SELECTION_POLICY,
   layerSelectionPolicy: layerSelectionPolicy,
+  strategyCategoryPolicy: strategyCategoryPolicy,
   requiredLayers: requiredLayers,
   splitMulti: splitMulti,
   matchForBandActivity: matchForBandActivity,

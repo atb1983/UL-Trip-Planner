@@ -9220,8 +9220,8 @@ async function runTests() {
     const cool = shelterHtml(5);
     t.assert(cool.indexOf('UL Trekking Pole Tent') !== -1 && cool.indexOf('Flat Tarp') === -1 && cool.indexOf('Bivy Sack') === -1,
       'cooler conditions recommend a tent, not a tarp or bivy');
-    t.assert(/GK\.suggestFor\(catKey, kitBand, kitAct\)/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'))),
-      'the kit view resolves suggestions through the shared condition-aware GearKit lookup');
+    t.assert(/GK\.suggestFor\(catKey, simFiltersActive \? kitBand : 'any', kitAct, _mode\)/.test(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'))),
+      'the kit view resolves suggestions through the shared condition- and mode-aware GearKit lookup');
 
     // With the Live Simulator off, the kit is the full catalog rather than a
     // one-system projection inherited from the last simulator temperature.
@@ -9269,6 +9269,44 @@ async function runTests() {
       && ownedHotUltralight.indexOf('Flat Tarp') === -1
       && ownedHotUltralight.indexOf('UL Trekking Pole Tent') === -1,
       'Ultralight alone selects the hot-condition Bivy');
+  });
+
+  await tester.group('GearOptimizerPanel: Ultralight cooking is no-cook', (t) => {
+    const cookHtml = (mode, temp) => {
+      const state = {
+        'td_gop_cat': 'Cook & Hydration',
+        'td_gop_mode': mode,
+        'td_gop_view': 'compact',
+        'td_gop_sim': '1',
+        'td_gop_temp': String(temp),
+        'td_gop_act': 'hiking',
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: {
+          getItem: (key) => (key in state ? state[key] : null),
+          setItem() {}, removeItem() {},
+        },
+        cachedGearItems: [],
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot.innerHTML;
+    };
+
+    const recommended = cookHtml('recommended', 15);
+    t.assert(recommended.indexOf('UL Canister Stove') !== -1
+      && recommended.indexOf('Ultralight Cold Soak Container (500ml)') === -1,
+      'Recommended keeps the stove suggestion and does not show the no-cook replacement');
+    const ultralight = cookHtml('ultralight', 15);
+    t.assert(ultralight.indexOf('Ultralight Cold Soak Container (500ml)') !== -1
+      && ultralight.indexOf('UL Canister Stove') === -1,
+      'Ultralight suggests the cold-soak container instead of a stove');
+    const ultralightCold = cookHtml('ultralight', 1);
+    t.assert(ultralightCold.indexOf('Ultralight Cold Soak Container (500ml)') !== -1
+      && ultralightCold.indexOf('Winter Gas Mix') === -1,
+      'freezing Ultralight still uses no-cook gear without winter fuel');
   });
 
   await tester.group('GearOptimizerPanel: matrix column badge counts visible items only', (t) => {

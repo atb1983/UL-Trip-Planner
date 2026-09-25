@@ -649,6 +649,9 @@
     // requiredLayersForBand with the same normalized weather token), so
     // both surfaces flag the SAME required layers. Previously each surface
     // hand-rolled its own override with subtly different triggers.
+    if (GK && typeof GK.requiredLayersForMode === 'function') {
+      return GK.requiredLayersForMode(catKey, tempKey, _simWeather, _mode);
+    }
     if (GK && typeof GK.requiredLayersForBand === 'function') {
       return GK.requiredLayersForBand(catKey, tempKey, _simWeather);
     }
@@ -706,7 +709,7 @@
     }
     if (_mode !== 'recommended' && _mode !== 'ultralight') return false;
     var sugs = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, tempKey, actKey)
+      ? GK.suggestFor(catKey, tempKey, actKey, _mode)
       : (SUGGEST[catKey] || []);
     for (var s = 0; s < sugs.length; s++) {
       if (sugs[s].layer === layerKey && _matchesSug(sugs[s], tempKey, actKey)) return true;
@@ -1182,7 +1185,7 @@
     // recommend the SAME suggestions. The any-temp row fetches the
     // any-temp subset (all activities — matches the pre-shared behavior).
     var sugs = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, anyOnly ? 'any' : tempKey, anyOnly ? 'any' : actKey)
+      ? GK.suggestFor(catKey, anyOnly ? 'any' : tempKey, anyOnly ? 'any' : actKey, _mode)
       : SUGGEST[catKey] || [];
     for (var s = 0; s < sugs.length; s++) {
       if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
@@ -1539,7 +1542,7 @@
           if (bestCell) addCounted(bestCell);
           else {
             var cellSugs = (GK && typeof GK.suggestFor === 'function')
-              ? GK.suggestFor(_activeCat, cell.anyOnly ? 'any' : cell.tempKey, cell.anyOnly ? 'any' : cell.actKey)
+              ? GK.suggestFor(_activeCat, cell.anyOnly ? 'any' : cell.tempKey, cell.anyOnly ? 'any' : cell.actKey, _mode)
               : (SUGGEST[_activeCat] || []);
             for (var cs = 0; cs < cellSugs.length; cs++) {
               if (cellSugs[cs].layer === col.key
@@ -1679,9 +1682,12 @@
     // kit cards resolve through the same condition-aware GearKit lookup the
     // table and compact rows use.
     var kitAct = _activeAct === 'all' ? 'any' : _activeAct;
-    var ss = (simFiltersActive && GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, kitBand, kitAct)
+    var ss = (GK && typeof GK.suggestFor === 'function')
+      ? GK.suggestFor(catKey, simFiltersActive ? kitBand : 'any', kitAct, _mode)
       : (SUGGEST[catKey] || []);
+    // With the simulator off, shelter deliberately shows every owned system;
+    // other kit categories still use the active strategy's suggestion policy.
+    if (!simFiltersActive && catKey === 'Shelter') ss = SUGGEST[catKey] || [];
     for (var s = 0; s < ss.length; s++) if (ss[s].layer === layer && _searchOk(ss[s])) suggs.push(ss[s]);
     if (!items.length && (_mode === 'manual' || !suggs.length)) return null;
     if (_mode !== 'manual' && GK && typeof GK.selectStrategyItems === 'function') {
@@ -2892,7 +2898,7 @@
       // Suggestions (canonical GearKit catalog, same as the cells).
       var sugArr = [];
       var sugs = (GK && typeof GK.suggestFor === 'function')
-        ? GK.suggestFor(catKey, tempKey, actKey)
+        ? GK.suggestFor(catKey, tempKey, actKey, _mode)
         : (SUGGEST[catKey] || []);
       for (var s = 0; s < sugs.length; s++) {
         if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
