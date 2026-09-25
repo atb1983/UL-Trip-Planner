@@ -84,6 +84,36 @@ const effortGradeSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'EffortGrade.mjs'
 // Shared HydrationScenario service (single source of truth for the derived
 // Water/Food/Electrolytes rows) — injected alongside core/render.
 const hydrationScenarioSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'HydrationScenario.mjs'), 'utf8');
+// Shared chrome icon registry (src/utils/UiKit.html). The Edit Pack modal draws
+// its controls from `window.UL_ICONS` inline SVG (AGENTS §8: chrome icons are
+// inline SVG, never text glyphs, so no font stack can substitute a box). The
+// production shell defines that registry through a classic include BEFORE the
+// module block, so the sandbox installs the REAL values — a hand-written stub
+// would let the icon assertions pass while production markup differed.
+const uiKitSrc = fs.readFileSync(path.join(WG_DIR, 'UiKit.html'), 'utf8');
+const UL_ICONS = (function () {
+  // The brace to slice from is the icon LITERAL's — `Object.assign({}, …)`
+  // opens an empty target object first, and anchoring on the first `{` after
+  // the call silently extracted `{}`. Anchor on the full marker instead.
+  const marker = 'window.UL_ICONS = Object.assign({}, window.UL_ICONS, {';
+  const at = uiKitSrc.indexOf(marker);
+  if (at === -1) throw new Error('UiKit.html: UL_ICONS assignment not found');
+  const open = at + marker.length - 1;
+  let depth = 0;
+  let end = -1;
+  for (let i = open; i < uiKitSrc.length; i++) {
+    if (uiKitSrc[i] === '{') depth++;
+    else if (uiKitSrc[i] === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
+  }
+  if (end === -1) throw new Error('UiKit.html: UL_ICONS object is unterminated');
+  const icons = vm.runInNewContext('(' + uiKitSrc.slice(open, end) + ')');
+  // Fail loudly rather than degrade: an empty registry makes every icon
+  // assertion vacuously true (the modal renders no icons at all).
+  if (!icons || !icons.svgTrash || !icons.svgBackpack) {
+    throw new Error('UiKit.html: UL_ICONS extraction produced no usable icons');
+  }
+  return icons;
+})();
 
 /** Returns the HTML of one category group (`data-gp-cat="X"`) from a
  *  rendered widget string. Group HTML is a flat sequence of `<div
@@ -305,6 +335,7 @@ function buildModalDoc(ids) {
   const documentMock = {
     body: {
       children: bodyChildren,
+      style: { overflow: '' },
       appendChild(el) { bodyChildren.push(el); el.parentNode = this; },
       removeChild(el) {
         const i = bodyChildren.indexOf(el);
@@ -313,6 +344,7 @@ function buildModalDoc(ids) {
       },
     },
     head: { appendChild() {} },
+    documentElement: { style: { overflow: '' } },
     createElement(tag) { return makeFakeEl(tag); },
     getElementById(id) { return (ids && Object.prototype.hasOwnProperty.call(ids, id)) ? ids[id] : null; },
     addEventListener(type, fn) { if (type === 'keydown') captured.keydown = fn; },
@@ -418,6 +450,9 @@ function buildSandbox(opts) {
     },
     console: console,
   };
+  // The shared chrome icon registry. `noUiIcons` models the pre-boot fallback
+  // (_gpModalIcon degrades to plain text) so both branches stay covered.
+  if (!opts.noUiIcons) win.UL_ICONS = UL_ICONS;
   // Document-level listeners (the hydration sync/hover bridge binds on
   // document) are captured here so tests can emit td:hydration-* events.
   const docListeners = {};
@@ -489,6 +524,8 @@ async function runTests() {
       'imports GearPackCore from /js/widgets');
     t.assert(/import \{[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
       'imports GearPackRender from /js/widgets');
+    t.assert(/import \{ FocusTrap \} from '\/js\/focus-trap\.mjs'/.test(mjsSrc),
+      'imports the canonical FocusTrap for modal keyboard containment');
     t.assert(/import \{[^}]*_normGearName[^}]*_packedKeySet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
       'imports the normalized name and packed-key seams used by the modal footer');
     t.assert(/window\.mountGearPackWidget\s*=/.test(mjsSrc),
@@ -1327,7 +1364,10 @@ async function runTests() {
       'started: the modal opens on the dead-weight audit');
     t.assert(live.mainEl._innerHTML.indexOf('Dead weight:') !== -1, 'dead-weight total renders');
     t.assert(live.mainEl._innerHTML.indexOf('Puffy Jacket') !== -1, 'packed item listed in the dead-weight audit');
-    t.assert(live.mainEl._innerHTML.indexOf('✗ unused') !== -1, 'unused flag renders for the packed-but-unused item');
+    t.assert(/data-gp-dw-toggle="1"[^>]*aria-pressed="false"/.test(live.mainEl._innerHTML)
+      && live.mainEl._innerHTML.indexOf('gp-em-dw-state-ico') !== -1
+      && live.mainEl._innerHTML.indexOf('Unused') !== -1,
+    'unused flag renders as the shared SVG icon + "Unused" label (not the retired ✗ glyph)');
     t.assert(live.mainEl._innerHTML.indexOf('data-gp-dw-toggle') !== -1, 'live trip renders used/unused toggles');
     live.clickSeg(0);
     const liveEditMount = live.mainMounts();
@@ -1492,7 +1532,9 @@ async function runTests() {
       'precondition: an active trip opens on Dead Weight');
     t.assert(mainEl.innerHTML.indexOf('Puffy Jacket 🧥') !== -1,
       'the packed closet row appears without a plan cache');
-    t.assert(mainEl.innerHTML.indexOf('450 g') !== -1 && mainEl.innerHTML.indexOf('✗ unused') !== -1,
+    t.assert(mainEl.innerHTML.indexOf('450 g') !== -1
+      && /data-gp-dw-toggle="1"[^>]*aria-pressed="false"/.test(mainEl.innerHTML)
+      && mainEl.innerHTML.indexOf('gp-em-dw-state-ico') !== -1,
       'normalized checklist/used keys resolve the emoji-suffixed row and its dead weight');
     t.assert(mainEl.innerHTML.indexOf('Nothing packed yet') === -1
       && mainEl.innerHTML.indexOf('Tent') === -1,
@@ -2139,6 +2181,131 @@ async function runTests() {
       'the already-packed rows keep their tick');
     t.assert(JSON.parse(sb.storage['td_gear_checklist'])['Sun Hoody'] === true,
       'the existing checkbox state is not rewritten by the add');
+  });
+
+  await tester.group('keyboard focus survives the pack\'s own re-mount', (t) => {
+    // Every pack action (tick, add, unpack, quick-add) ends by re-mounting the
+    // card, and that replaces slotEl.innerHTML — so the control the user just
+    // activated was destroyed and focus fell to <body>, forcing a keyboard
+    // user to Tab back from the top after every change. The card's controls
+    // carry stable data-* identities, so the focus target is captured before
+    // the rewrite and its rebuilt twin is re-focused after.
+    //
+    // This is what the "flashing" complaint is made of: the card's data was
+    // always consistent, it just threw the viewport (and focus) away each time.
+    t.assert(/_gpCaptureFocusKey/.test(mjsSrc) && /_gpRestoreFocusKey/.test(mjsSrc),
+      'the card captures and restores a focus key across a re-mount');
+    // Identity is matched by VALUE, never interpolated into a selector —
+    // item names are user data and a quoted selector is an injection seam.
+    t.assert(/_gpCaptureFocusKey[\s\S]{0,2000}?querySelectorAll/.test(mjsSrc)
+      && /\[ \+ attr \+ \]|\[' \+ attr \+ '\]/.test(mjsSrc),
+      'focus identity is resolved by attribute VALUE, not a built selector string');
+
+    const sb = buildSandbox({
+      gear: [{ name: 'Tent', category: 'Shelter', weight: 1200 }],
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_checklist': JSON.stringify({ Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const focused = [];
+    // The row + checkbox twins the rebuilt card would contain.
+    const rowHost = { getAttribute: (a) => (a === 'data-gp-item' ? 'Tent' : null) };
+    const cbTwin = {
+      getAttribute: (a) => (a === 'data-gp-cb' ? '' : null),
+      closest: (s) => (s === '[data-gp-item]' ? rowHost : (s === '.at-card' ? {} : null)),
+      focus() { focused.push('cb'); },
+    };
+    slot.querySelectorAll = (sel) => (sel === '[data-gp-cb]' ? [cbTwin] : []);
+    // First mount: nothing focused (the real first paint).
+    sb.sandbox.window.mountGearPackWidget(slot, {});
+    focused.length = 0;
+    // Now simulate the user tabbing to the Tent tick, then a re-mount.
+    sb.sandbox.document.activeElement = {
+      getAttribute: (a) => (a === 'data-gp-cb' ? '' : null),
+      closest: (s) => (s === '[data-gp-item]' ? rowHost : (s === '.at-card' ? {} : null)),
+    };
+    sb.sandbox.window.mountGearPackWidget(slot, {});
+    t.assert(focused.length === 1,
+      'the re-mount re-focuses the rebuilt tick control (got ' + focused.length + ' focus calls)');
+
+    // A DIFFERENT row's twin must not be focused: identity is the row name,
+    // so two rows' checkboxes can never cross-focus.
+    focused.length = 0;
+    slot.querySelectorAll = () => [];
+    sb.sandbox.window.mountGearPackWidget(slot, {});
+    t.assert(focused.length === 0,
+      'no focus is invented when the focused control no longer exists');
+
+    // The regression this could cause: a re-mount fires on background events
+    // too (hydration sync, checklist progress), so a naive "always re-focus"
+    // would yank the caret out of the quick-add box mid-search. An element with
+    // no data-* identity is NOT captured, so focus is left where it is.
+    focused.length = 0;
+    // Put the tick twin back FIRST: with an empty selector map the restore
+    // could never focus anything, so the assertion below would pass for the
+    // wrong reason and prove nothing.
+    slot.querySelectorAll = (sel) => (sel === '[data-gp-cb]' ? [cbTwin] : []);
+    sb.sandbox.document.activeElement = {
+      // The quick-add input: a real control, but carrying no data-gp-* identity.
+      getAttribute: function () { return null; },
+      closest: function (s) { return s === '.at-card' ? {} : null; },
+    };
+    sb.sandbox.window.mountGearPackWidget(slot, {});
+    t.assert(focused.length === 0,
+      'a re-mount never steals focus from the quick-add input while typing '
+      + '(a focusable tick twin IS present — got ' + focused.length + ' focus calls)');
+  });
+
+  await tester.group('quick add search: the CANONICAL category name finds its items', (t) => {
+    // The search matched the RAW stored `category` only, while everything the
+    // user reads on the pack is the resolved one. So typing the category they
+    // SEE — "Cook & Hydration" — found nothing for a closet row still stored
+    // in the pre-reclassification form ("Cook"): the dropdown said "no matching
+    // items" about items sitting in the group the user was looking at. The
+    // same class as the category-order bug, in the search box.
+    function search(term) {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': '{"origin":"Sierra"}',
+          // The search reads the whole closet (_getAllClosetItems), so the
+          // fixture lives in td_gear_closet.
+          'td_gear_closet': JSON.stringify([
+            { name: 'Stove', category: 'Cook', weight: 320 },
+            { name: 'Pot', category: 'Cook & Hydration', weight: 180 },
+            { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+          ]),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const handlers = {};
+      const qaInput = {
+        value: term, focused: false,
+        addEventListener(t, fn) { handlers[t] = fn; },
+        focus() { this.focused = true; },
+      };
+      const qaResults = { hidden: true, innerHTML: '' };
+      slot._els['.gp-qa-input'] = qaInput;
+      slot._els['.gp-qa-results'] = qaResults;
+      slot._els['.gp-qa-clear'] = { hidden: true };
+      sb.sandbox.window.mountGearPackWidget(slot);
+      if (handlers.input) handlers.input({ target: qaInput });
+      return qaResults.innerHTML;
+    }
+
+    // NOTE: the typed term is RAW text — only the rendered RESULTS are HTML.
+    t.assert(search('Cook & Hydration').indexOf('Stove') !== -1,
+      'the canonical "Cook & Hydration" finds a row stored as "Cook"');
+    t.assert(search('Cook & Hydration').indexOf('Pot') !== -1,
+      '…and still finds a row already stored canonically');
+    t.assert(search('Cook & Hydration').indexOf('Sun Hoody') === -1,
+      'the canonical category search does not drag in unrelated categories');
+    t.assert(search('Cook').indexOf('Stove') !== -1,
+      'the raw stored form still matches (the fix widens the set, it does not replace it)');
+    t.assert(search('Stove').indexOf('Stove') !== -1, 'name search is unaffected');
   });
 
   await tester.group('quick add: ＋ Add never packs, the Pack CTA still does (user request)', (t) => {
@@ -7950,8 +8117,238 @@ async function runTests() {
       'neither column re-declares min-height:0 (it pins the grid row to the viewport)');
     t.assert(/\.gp-em-body\{[^}]*align-content:\s*start/.test(mjsSrc),
       'the grid row is content-sized so both cards wrap ALL of their rows');
-    t.assert(/@media \(max-width:900px\)\{\.gp-em-body\{grid-template-columns:1fr;\}/.test(mjsSrc),
+    t.assert(/@media \(max-width:900px\)\{[^\n]*\.gp-em-body\{grid-template-columns:1fr;/.test(mjsSrc),
       'the narrow layout collapses to one column without adding a second scroller');
+  });
+
+  await tester.group('Edit Pack modal is keyboard-modal, scroll-locked, and narrow-layout safe', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        td_locale: 'en',
+        td_shell_designer_draft: '{"origin":"Sierra"}',
+        td_active_trip_confirm_state: JSON.stringify({ tripState: 'active', packedComplete: true })
+      }
+    });
+    const traps = [];
+    sb.sandbox.window.FocusTrap = class {
+      constructor(el) { this.el = el; this.active = false; traps.push(this); }
+      activate() { this.active = true; }
+      deactivate() { this.active = false; }
+    };
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const background = makeFakeEl('main');
+    md.bodyChildren.push(background);
+    const opener = makeFakeEl('button');
+    const slot = buildMockSlot();
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true }, opener);
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+
+    t.assert(ov && ov.getAttribute('role') === 'dialog' && ov.getAttribute('aria-modal') === 'true',
+      'the overlay exposes its modal dialog contract');
+    t.assert(background.inert === true && background.getAttribute('aria-hidden') === 'true',
+      'background content is inert and hidden from assistive technology while open');
+    t.assert(md.document.body.style.overflow === 'hidden' && md.document.documentElement.style.overflow === 'hidden',
+      'opening locks both document scrolling roots');
+    t.assert(traps.length === 1 && traps[0].active === true,
+      'the canonical FocusTrap is activated for the modal');
+
+    const tabs = ov.querySelectorAll('[data-gp-em-mode]');
+    const deadweightTab = tabs.find((tab) => tab.getAttribute('data-gp-em-mode') === 'deadweight');
+    let prevented = false;
+    ov.fire('keydown', {
+      key: 'ArrowLeft',
+      target: { closest: function () { return deadweightTab; } },
+      preventDefault: function () { prevented = true; }
+    });
+    t.assert(prevented && deadweightTab.getAttribute('aria-selected') === 'false'
+      && tabs[0].getAttribute('aria-selected') === 'true',
+      'arrow keys move between enabled tabs and update the selected panel');
+    const panel = ov.querySelector('[data-gp-em-main]');
+    t.assert(panel.getAttribute('role') === 'tabpanel'
+      && panel.getAttribute('aria-labelledby') === 'gp-em-tab-edit',
+      'the active tab labels the shared tabpanel');
+
+    md.getKeydownHandler()({ key: 'Escape', stopPropagation: function () {} });
+    t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
+      'Escape removes the modal');
+    t.assert(background.inert === false && background.getAttribute('inert') === null
+      && background.getAttribute('aria-hidden') === null,
+      'closing restores the background interaction state');
+    t.assert(md.document.body.style.overflow === '' && md.document.documentElement.style.overflow === '',
+      'closing restores both document scrolling roots');
+    t.assert(traps[0].active === false && opener._focused === true,
+      'closing deactivates the trap and restores focus to the opener');
+
+    t.assert(/min-height:44px/.test(mjsSrc) && /min-width:44px/.test(mjsSrc),
+      'modal touch controls keep a 44px minimum target');
+    t.assert(/overscroll-behavior:contain/.test(mjsSrc)
+      && /@media \(max-width:600px\)\{[^\n]*\.gp-em-foot\{flex-direction:column/.test(mjsSrc),
+      'the modal contains overscroll and stacks its footer on narrow screens');
+  });
+
+  await tester.group('Edit Pack modal recovers from a stale no-op mount bridge', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // Reproduce the early/legacy boot shape: the public bridge exists but is
+    // stale and paints nothing. The module-owned mount must still populate the
+    // canvas rather than leaving [data-gp-em-main] blank.
+    sb.sandbox.window.mountGearPackWidget = function () {};
+    const slot = buildMockSlot();
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const main = ov.querySelector('[data-gp-em-main]');
+    t.assert(main && main._innerHTML.indexOf('data-gp-cb') !== -1,
+      'a stale no-op bridge cannot leave the Edit Pack canvas blank');
+  });
+
+  await tester.group('Edit Pack modal copy follows the active locale', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        td_locale: 'es',
+        td_shell_designer_draft: '{"origin":"Sierra"}',
+        td_active_trip_confirm_state: JSON.stringify({ tripState: 'active', packedComplete: true })
+      }
+    });
+    sb.sandbox.window.i18nDict = {
+      'widget.gearpack.modal.title': { en: 'Gear Checklist', es: 'Lista de equipo' },
+      'widget.gearpack.modal.note': { en: 'Toggles save to your pack instantly.', es: 'Los cambios se guardan al instante en tu mochila.' },
+      'widget.gearpack.modal.close': { en: 'Close edit pack', es: 'Cerrar edición de mochila' },
+      'widget.gearpack.modal.breakdown': { en: 'Pack breakdown', es: 'Desglose de la mochila' },
+      'widget.gearpack.seg.aria': { en: 'Pack view', es: 'Vista de la mochila' },
+      'widget.gearpack.seg.edit': { en: '✏️ Edit Pack', es: '✏️ Editar mochila' },
+      'widget.gearpack.seg.deadweight': { en: '⚖️ Dead Weight', es: '⚖️ Peso muerto' },
+      'widget.gearpack.modal.deadweight.total': { en: '⚖️ Dead weight: {wt}', es: '⚖️ Peso muerto: {wt}' }
+    };
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const main = ov.querySelector('[data-gp-em-main]');
+    t.assert(ov._innerHTML.indexOf('Lista de equipo') !== -1
+      && ov._innerHTML.indexOf('Cerrar edición de mochila') !== -1
+      && ov._innerHTML.indexOf('Los cambios se guardan') !== -1,
+      'modal title, description, and close label resolve in Spanish');
+    t.assert(ov._innerHTML.indexOf('Vista de la mochila') !== -1
+      && ov._innerHTML.indexOf('Editar mochila') !== -1,
+      'segmented-control labels resolve in Spanish');
+    t.assert(main._innerHTML.indexOf('Peso muerto:') !== -1,
+      'dead-weight content resolves in Spanish');
+  });
+
+  await tester.group('Edit Pack modal: controls draw the shared inline-SVG icons, never emoji glyphs', (t) => {
+    // AGENTS §8: chrome icons are inline SVG (`UL_ICONS.svg*` → .ul-ico-svg),
+    // not text glyphs — a glyph has no font guarantee and the platform answers
+    // with a boxed hex code. The modal's own chrome (title, the three
+    // segments, the dead-weight state tags/toggles and the whole footer) is
+    // therefore drawn from the REAL registry, sized by font-size so the swap
+    // is layout-neutral (UiKit's authoring rule: 1em, inside the control).
+    //
+    // The two halves that matter: a wrong key renders NOTHING (a silently
+    // dropped affordance, not a visible error), and the pre-boot path where
+    // UiKit has not loaded must degrade to plain localized text rather than
+    // to empty icon spans.
+    const EMOJI = /\p{Extended_Pictographic}|\p{Emoji_Presentation}/u;
+    const buttonsIn = (html) => html.match(/<button[\s\S]*?<\/button>/g) || [];
+
+    // 1. Every key the modal asks for resolves in the real registry. Scan the
+    //    `svg*` LITERALS rather than the call sites: the dead-weight state picks
+    //    svgX/svgCheck and the segments pick through a map, so a call-site
+    //    regex would miss exactly the keys that are easy to typo.
+    const keys = [...new Set((mjsSrc.match(/'svg[A-Za-z0-9_]+'/g) || []).map((k) => k.slice(1, -1)))];
+    const missing = keys.filter((k) => !UL_ICONS[k]);
+    t.assert(keys.length >= 9 && missing.length === 0,
+      'every icon key the modal requests exists in the real UL_ICONS registry (referenced '
+        + keys.length + ', missing: ' + (missing.join(',') || 'none') + ')');
+
+    function setup(sandboxOpts) {
+      const sb = buildSandbox(Object.assign({
+        storage: {
+          'td_shell_designer_draft': '{"origin":"Sierra"}',
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+          'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Quilt': true }),
+          'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': false, 'Quilt': true }),
+        },
+      }, sandboxOpts || {}));
+      const md = buildModalDoc();
+      sb.sandbox.document = md.document;
+      sb.sandbox.window.mountGearWeightWidget = function (el) { el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
+      sb.sandbox.window.mountGearCategoryWidget = function (el) { el.innerHTML = '<div class="gc-card">Categories</div>'; };
+      sb.sandbox.window.lastApiResult = { totalList: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ] };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+      sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+      const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+      const foot = ov.querySelector('.gp-em-foot');
+      const mainEl = ov.querySelector('[data-gp-em-main]');
+      const head = String(ov._innerHTML).slice(0, String(ov._innerHTML).indexOf('<div class="gp-em-main"'));
+      return { sb, md, ov, foot, mainEl, head, footHtml: String(foot._innerHTML !== undefined ? foot._innerHTML : foot.innerHTML) };
+    }
+
+    // 2. Head chrome: the title + all three segments are SVG, not glyphs.
+    const live = setup();
+    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 4,
+      'the modal title and all three segments draw a shared .ul-ico-svg each (got '
+        + (live.head.match(/ul-ico-svg/g) || []).length + ')');
+    t.assert(!EMOJI.test(live.head),
+      'no emoji glyph survives in the modal head/segment chrome (got: '
+        + (live.head.match(new RegExp(EMOJI.source, 'gu')) || []).join(' ') + ')');
+    ['edit', 'deadweight', 'summary'].forEach(function (mode) {
+      const at = live.head.indexOf('data-gp-em-mode="' + mode + '"');
+      const btn = at === -1 ? '' : live.head.slice(live.head.lastIndexOf('<button', at), live.head.indexOf('</button>', at));
+      t.assert(btn.indexOf('ul-ico-svg') !== -1 && !EMOJI.test(btn),
+        'the ' + mode + ' segment draws an icon and keeps its localized text label');
+    });
+
+    // 3. Footer: status + Pack All + Unpack All + Summary + the confirm CTA.
+    t.assert((live.footHtml.match(/ul-ico-svg/g) || []).length >= 5,
+      'the footer status, the three bulk buttons and the confirm CTA all draw .ul-ico-svg (got '
+        + (live.footHtml.match(/ul-ico-svg/g) || []).length + ')');
+    t.assert(live.footHtml.indexOf('gp-em-foot-status-ico') !== -1
+      && live.footHtml.indexOf('data-gw-pack-all') !== -1
+      && live.footHtml.indexOf('data-gw-unpack-all') !== -1
+      && live.footHtml.indexOf('data-gw-summary') !== -1,
+      'the footer status and each bulk action carry their own icon span');
+    const footBtns = buttonsIn(live.footHtml);
+    t.assert(footBtns.length > 0 && footBtns.every((b) => !EMOJI.test(b)),
+      'no footer button carries an emoji control glyph any more (got: '
+        + (footBtns.join(' ').match(new RegExp(EMOJI.source, 'gu')) || []).join(' ') + ')');
+
+    // 4. Dead-weight rows: the used/unused state is an icon + a word.
+    const dw = String(live.mainEl.innerHTML);
+    t.assert(dw.indexOf('gp-em-dw-total-ico') !== -1 && dw.indexOf('gp-em-dw-state-ico') !== -1,
+      'the dead-weight total and each used/unused state draw a shared icon');
+    t.assert(!/['"]\s*[\u2713\u2714\u2717\u2718\u274C\u2705]/u.test(dw) && dw.indexOf('Unused') !== -1 && dw.indexOf('Used') !== -1,
+      'the used/unused state reads as a word, not a ✓/✗ glyph');
+
+    // 5. Accessibility: the icon is decorative, the control keeps its name.
+    const iconSpans = live.footHtml.match(/<span class="gp-em-[^"]*-ico"[^>]*>/g) || [];
+    t.assert(iconSpans.length > 0 && iconSpans.every((s) => s.indexOf('aria-hidden="true"') !== -1),
+      'every footer icon span is aria-hidden, so the control name is its text label alone');
+    t.assert(footBtns.every((b) => /<svg[\s\S]*<\/svg>[\s\S]*[A-Za-z0-9À-ÿ]/.test(b)),
+      'no icon-bearing footer control is icon-only (each keeps a readable label)');
+
+    // 6. Pre-boot fallback: no registry → plain text, no orphan icon spans.
+    const bare = setup({ noUiIcons: true });
+    t.assert(bare.footHtml.indexOf('ul-ico-svg') === -1
+      && bare.footHtml.indexOf('data-gw-pack-all') !== -1
+      && bare.footHtml.indexOf('data-gw-summary') !== -1,
+      'without the registry the footer keeps every control and simply drops the icons');
+    t.assert(bare.footHtml.indexOf('class="gp-em-foot-ico"') === -1
+      && bare.head.indexOf('class="gp-em-seg-ico"') === -1,
+      'the missing-registry path emits no empty icon spans (an aria-hidden box with no content)');
+    t.assert(bare.head.indexOf('Dead Weight') !== -1 || bare.head.indexOf('Edit Pack') !== -1,
+      'the fallback still states the segmented labels as readable text');
   });
 
   await tester.group('Edit Pack modal belongs to the surface that opened it', (t) => {

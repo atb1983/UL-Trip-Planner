@@ -21,7 +21,7 @@
 // gearPackChecklistProgress counts; _packedKeySet / _packedKeyHas are the
 // canonical packed lookup (an item packed under its emoji/case twin must read
 // packed here too).
-import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, _catOfItem, _catOrder, _catKey, _catColor } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -51,14 +51,16 @@ import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _p
     return universe;
   }
 
-  // Canonical taxonomy (src/services/GearTaxonomy.mjs) via the window bridge.
+  // The category SEAMS come from GearPackCore (imported above), the same ones
+  // the pack canvas groups by. They used to be re-derived here from a private
+  // `tx.resolveCategory` + a private `ord.indexOf` sort — the same duplication
+  // the compact Category Distribution card had, with the same two symptoms:
+  // the pack's LEADING category ('Backpack 🎒' is not a taxonomy member) fell
+  // into the unknown tail and sorted last, and `tx.color` has no Backpack
+  // entry, so it painted the neutral grey Other uses. Sharing the seam makes
+  // this panel, the compact card and the pack agree by construction.
   function _tax() {
     try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
-  }
-  function _catOfItem(item) {
-    var tx = _tax();
-    if (tx) return tx.resolveCategory(item);
-    return String((item && item.category) || '').trim() || 'Other';
   }
 
   // ── i18n helpers (mirrors SupportFull/SupportWidget) ─────────────────
@@ -211,12 +213,15 @@ import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _p
       });
     }
 
+    // ONE ordering rule, shared with the compact card and the pack:
+    // _catOrder()'s ranks (Backpack seeded to -1 so the pack leads, the
+    // canonical GearTaxonomy ORDER next, unknown keys last), looked up
+    // through _catKey so a label-form key still resolves.
+    var listOrder = _catOrder();
     var catNames = Object.keys(cats).sort(function (a, b) {
-      var tx = _tax();
-      var ord = (tx && tx.ORDER) ? tx.ORDER : [];
-      var ia = ord.indexOf(a);
-      var ib = ord.indexOf(b);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      var ak = _catKey(a);
+      var bk = _catKey(b);
+      return (listOrder[ak] != null ? listOrder[ak] : 99) - (listOrder[bk] != null ? listOrder[bk] : 99);
     });
 
     // Overall progress = the CANONICAL checklist pair (GearPackCore.
@@ -249,7 +254,7 @@ import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _p
       var pct = c.total > 0 ? Math.round((c.packed / c.total) * 100) : 0;
       var tx = _tax();
       var icon = tx ? tx.icon(cn) : '📦';
-      var color = tx ? tx.color(cn) : '#94a3b8';
+      var color = _catColor(cn);
       var done = c.packed === c.total && c.total > 0;
 
       // Item list (collapsed by default)

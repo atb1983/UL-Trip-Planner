@@ -58,6 +58,13 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearCategoryWidget.mjs'), 
 // shared with the Gear Pack widget + Weight Breakdown card); the sandbox
 // injects the stripped source so the widget's import resolves in tests.
 const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
+// GearTaxonomy.mjs is the canonical category enum + ORDER. The category seams
+// this card now shares with the pack (_catOrder / _catKey / _catColor /
+// _catLabel) all read it through the `window.GearTaxonomy` bridge, so the
+// sandbox MUST install it — without it every seam degrades to a raw-label
+// pass-through and the ORDER assertions would measure nothing (AGENTS §8:
+// install the module, not just the reader).
+const taxonomySrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'GearTaxonomy.mjs'), 'utf8');
 
 function buildMockSlot() {
   return {
@@ -97,6 +104,7 @@ function buildSandbox(opts) {
   vm.createContext(sb);
   // Inject the canonical GearPackCore source before the widget so the
   // widget's `import { _getGhostPacked }` resolves in the sandbox.
+  try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* taxonomy is best-effort in tests */ }
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort in tests */ }
   return { sandbox: sb };
 }
@@ -157,6 +165,76 @@ async function runTests() {
     t.assert(!threw, 'mount completes without throwing');
   });
 
+  await tester.group('row ORDER and category keys are the Gear Pack\'s own (one rule)', (t) => {
+    // User report: "the order of categories is not the same as the order we
+    // got in the gear pack". The card used to re-derive both the key and the
+    // rank from a private `tx.resolveCategory` + `ord.indexOf` sort. That made
+    // TWO divergences, both visible in one row:
+    //   1. ORDER — `Backpack 🎒` is not a taxonomy member, so it fell through
+    //      to the "unknown → 99" tail and the pack's own LEADING category
+    //      sorted LAST (Backpack and Other both painted the same grey).
+    //   2. KEY — the raw 'Backpack 🎒' key never equalled the pack group's
+    //      `data-gp-cat="Backpack"`, so the row-to-group click only resolved
+    //      through the fuzzy `^=` fallback.
+    // Both are fixed by consuming the pack's own seams (_catOfItem /
+    // _catOrder / _catKey / _catColor), so agreement is by construction.
+    t.assert(/_catOfItem/.test(mjsSrc) && /_catOrder\(\)/.test(mjsSrc) && /_catColor/.test(mjsSrc),
+      'the card consumes the pack\'s canonical category seams');
+    // Strip comments first: the file DOCUMENTS the old sort by name, and a
+    // static check that matches its own prose proves nothing.
+    const codeOnly = mjsSrc
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    t.assert(/ord\.indexOf/.test(codeOnly) === false,
+      'the private ord.indexOf sort is gone (no second ordering rule)');
+    t.assert(/function _catOfItem/.test(codeOnly) === false,
+      'the card does NOT re-implement _catOfItem locally');
+
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          { name: 'Clothing 1', category: 'Clothing', weight: 100 },
+          { name: 'Other 1', category: 'Other', weight: 100 },
+          { name: 'Shelter 1', category: 'Shelter', weight: 100 },
+          { name: 'Essentials 1', category: 'Essentials', weight: 100 },
+          { name: 'Cook 1', category: 'Cook', weight: 100 },
+          { name: 'Kestrel 28', category: 'Backpack 🎒', weight: 100 },
+        ],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({
+        'Clothing 1': true, 'Other 1': true, 'Shelter 1': true,
+        'Essentials 1': true, 'Cook 1': true, 'Kestrel 28': true,
+      }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    const html = String(slot._innerHTML);
+
+    // The row order, read back off the rendered data-gc-cat attributes.
+    const order = (html.match(/data-gc-cat="([^"]*)"/g) || [])
+      .map((m) => m.replace(/data-gc-cat="/, '').replace(/"$/, '').replace(/&amp;/g, '&'));
+    t.assert(order.length === 6, 'every category renders a row (got ' + order.length + ')');
+    t.assert(order[0] === 'Backpack',
+      'Backpack LEADS the card, as it leads the pack (got "' + order[0] + '" of ' + order.join(' > ') + ')');
+    t.assert(order.join(' > ') === 'Backpack > Clothing > Shelter > Cook & Hydration > Essentials > Other',
+      'the full row order matches the pack\'s canonical _catOrder (got: ' + order.join(' > ') + ')');
+    t.assert(order.indexOf('Backpack') < order.indexOf('Other'),
+      'Backpack no longer sorts into the unknown tail behind Other');
+
+    // The key is the pack's group key, so the highlight seam matches exactly.
+    t.assert(html.indexOf('data-gc-cat="Backpack"') !== -1 && html.indexOf('data-gc-cat="Backpack 🎒"') === -1,
+      'the Backpack row carries the pack\'s own key (data-gc-cat="Backpack")');
+    t.assert(/<span class="gcd-name">Backpack<\/span>/.test(html),
+      'the row is labelled "Backpack" — the same word the pack\'s group header uses');
+
+    // And it no longer collides with Other in the bar.
+    const bpColor = (html.match(/data-gc-cat="Backpack" style="--gc-c:([^;"]*)/) || [])[1];
+    const otherColor = (html.match(/data-gc-cat="Other" style="--gc-c:([^;"]*)/) || [])[1];
+    t.assert(bpColor === '#2dd4bf' && otherColor !== bpColor,
+      'Backpack paints the pack\'s teal (#2dd4bf) instead of Other\'s neutral grey');
+  });
+
   await tester.group('mount renders the mockup v2 anatomy (seg bar + dot/name/count/wt/pct rows)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {
@@ -177,13 +255,20 @@ async function runTests() {
     t.assert(html.indexOf('gc-card') !== -1, 'renders the gc-card wrapper');
     t.assert(html.indexOf('gc-segbar') !== -1, 'renders the multi-segment bar');
     t.assert(html.indexOf('Sleep') !== -1 && html.indexOf('Cook') !== -1, 'renders category rows');
-    // Total weight = 1200 + 580 + 450 + 300 = 2530; Sleep = 1780 → 70%.
+    // Total weight = 1200 + 580 + 450 + 300 = 2530. The card now resolves
+    // categories through the SAME seam the pack canvas groups by, so a Tent
+    // files under Shelter (its sleep→shelter reclassification) while the Quilt
+    // stays Sleep. The two used to merge into one "Sleep 1780g / 2 items" row
+    // that matched neither the pack's groups nor its order.
     t.assert(html.indexOf('>4 items</span>') !== -1, 'head total reads "4 items"');
-    t.assert(html.indexOf('Sleep') !== -1 && html.indexOf('width:70%') !== -1,
-      'Sleep slice = 70% of total weight (1780/2530)');
-    t.assert(html.indexOf('data-gc-cat="Sleep"') !== -1, 'Sleep row keeps data-gc-cat');
-    t.assert(html.indexOf('1,780g') !== -1, 'Sleep row shows 1,780g');
-    t.assert(html.indexOf('>2</span>') !== -1, 'Sleep row count = 2 items');
+    t.assert(html.indexOf('data-gc-cat="Shelter"') !== -1 && html.indexOf('1,200g') !== -1,
+      'the Tent files under Shelter (1,200g), exactly where the pack groups it');
+    t.assert(html.indexOf('data-gc-cat="Sleep"') !== -1 && html.indexOf('580g') !== -1,
+      'the Quilt stays under Sleep (580g), not folded into Shelter');
+    t.assert(html.indexOf('width:47%') !== -1, 'Shelter slice = 47% of total weight (1200/2530)');
+    t.assert(html.indexOf('width:23%') !== -1, 'Sleep slice = 23% of total weight (580/2530)');
+    t.assert(html.indexOf('<span class="gcd-count">1</span>') !== -1,
+      'each resolved row counts its own single item');
     t.assert(html.indexOf('450g') !== -1, 'Clothing row shows 450g');
     t.assert(html.indexOf('300g') !== -1, 'Cook row shows 300g');
   });

@@ -59,6 +59,12 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearCategoryFullWidget.mjs
 // the sandbox strips the import and injects the REAL module source so the same
 // names resolve as sandbox globals.
 const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
+// GearTaxonomy.mjs is the canonical category enum + ORDER; the shared category
+// seams (_catOrder / _catKey / _catColor) read it through the
+// `window.GearTaxonomy` bridge, so the sandbox MUST install it — without it
+// every seam degrades to a raw-label pass-through and the ORDER assertions
+// would measure nothing (AGENTS §8: install the module, not just the reader).
+const taxonomySrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'GearTaxonomy.mjs'), 'utf8');
 
 /** Slot mock: captures the rendered markup. `.at-insp-cat-list` resolves to
  *  null, so the panel skips its expand/collapse wiring (not under test here). */
@@ -96,6 +102,7 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort */ }
   return { sandbox: sb, storage: storage };
 }
@@ -132,6 +139,51 @@ async function runTests() {
       'the raw packed-name lookup is gone');
   });
 
+  await tester.group('row ORDER and category keys are the Gear Pack\'s own (one rule)', (t) => {
+    // The compact Category Distribution card had this same duplication, and so
+    // did this panel: a private `tx.resolveCategory` + a private
+    // `ord.indexOf` sort. Because 'Backpack 🎒' is not a taxonomy member it fell
+    // into the unknown tail and the pack's own LEADING category sorted LAST,
+    // while `tx.color` (no Backpack entry) painted it the same grey as Other.
+    // Both now consume the pack's seams, so panel + compact card + pack agree.
+    const codeOnly = mjsSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    t.assert(/_catOrder\(\)/.test(codeOnly) && /_catColor/.test(codeOnly) && /_catOfItem/.test(codeOnly),
+      'the panel consumes the pack\'s canonical category seams');
+    t.assert(/ord\.indexOf/.test(codeOnly) === false,
+      'the private ord.indexOf sort is gone (no second ordering rule)');
+    t.assert(/function _catOfItem/.test(codeOnly) === false,
+      'the panel does NOT re-implement _catOfItem locally');
+
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Clothing 1', category: 'Clothing', weight: 100 },
+          { name: 'Other 1', category: 'Other', weight: 100 },
+          { name: 'Shelter 1', category: 'Shelter', weight: 100 },
+          { name: 'Essentials 1', category: 'Essentials', weight: 100 },
+          { name: 'Kestrel 28', category: 'Backpack 🎒', weight: 100 },
+        ]),
+        'td_gear_checklist': JSON.stringify({
+          'Clothing 1': false, 'Other 1': false, 'Shelter 1': false,
+          'Essentials 1': false, 'Kestrel 28': false,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryFull(slot);
+    const html = String(slot._innerHTML);
+
+    const order = (html.match(/data-cat="([^"]*)"/g) || [])
+      .map((m) => m.replace(/data-cat="/, '').replace(/"$/, '').replace(/&amp;/g, '&'));
+    t.assert(order[0] === 'Backpack',
+      'Backpack LEADS the panel, as it leads the pack (got "' + order[0] + '" of ' + order.join(' > ') + ')');
+    t.assert(order.join(' > ') === 'Backpack > Clothing > Shelter > Essentials > Other',
+      'the full row order matches the pack\'s canonical _catOrder (got: ' + order.join(' > ') + ')');
+    t.assert(html.indexOf('data-cat="Backpack 🎒"') === -1,
+      'no raw "Backpack 🎒" key survives (the pack\'s key is "Backpack")');
+  });
+
   await tester.group('rows: the checklist universe, not the closet', (t) => {
     // No plan cache (the Active Trip) + a 4-row closet with ONE checklist row.
     const sb = buildSandbox({
@@ -147,8 +199,9 @@ async function runTests() {
 
     t.assert(html.indexOf('No gear data') === -1,
       'a closet-only plan cache no longer renders the empty state');
-    t.assert(html.indexOf('data-cat="Cook"') !== -1,
-      'the checklist row\'s category is listed');
+    t.assert(html.indexOf('data-cat="Cook &amp; Hydration"') !== -1,
+      'the checklist row\'s category is listed under its canonical key '
+      + '("Cook" resolves to Cook & Hydration, as it does in the pack)');
     t.assert(html.indexOf('data-cat="Shelter"') === -1 && html.indexOf('data-cat="Sleep"') === -1
       && html.indexOf('data-cat="Clothing"') === -1,
       'closet-only categories are not listed');
