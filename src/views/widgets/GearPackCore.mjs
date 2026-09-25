@@ -1655,7 +1655,30 @@
 
   function _setUsedState(state) {
     _writeGearMap('td_gear_used_state', state || {});
+    _announceUsedStateChange();
     return state || {};
+  }
+
+  // Same-tab announcement for the used-state map, mirroring the
+  // `td:gear-closet-changed` signal `_writeChecklist` fires for the checklist.
+  //
+  // Why the OWNER announces rather than each caller: the Trip Summary's
+  // dead-weight card and the Gear Pack's dead-weight modal are two readers of
+  // one map. When the modal toggled an item it re-rendered itself and the
+  // Summary kept its old dead-weight total until a full remount, so the two
+  // surfaces stated different numbers about the same pack. Announcing from the
+  // single writer means ANY surface that flips an item syncs every reader,
+  // including a future one, without each having to know the others exist.
+  //
+  // Listeners are idempotent re-reads, so a duplicate dispatch is harmless —
+  // and a caller that ALSO announces (the Pack All path) costs nothing.
+  function _announceUsedStateChange() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' &&
+          typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('td:gear-used-changed'));
+      }
+    } catch (_) { /* sandbox without window events — readers re-read on mount */ }
   }
 
   function _toggleUsedState(name) {
