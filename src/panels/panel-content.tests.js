@@ -8890,6 +8890,147 @@ async function runTests() {
       t.assert(owned.indexOf('gop-cell-empty" data-heat="0" data-gop-cell="gt18|any|acc"') !== -1,
         'the Accessories cell for a normal band is left as an honest empty slot, not a false purchase');
     }
+    // 10c-2. THE FIVE SURFACES AGREE. Every surface that states coverage for a
+    //        (layer × band × activity) cell now reads ONE resolver
+    //        (`_resolveCell`), so they cannot state different things about the
+    //        same cell. This is the pin for that contract.
+    //
+    //        The reported symptom it exists to prevent: a wildcard sock
+    //        (Cycling Socks, temp=any) satisfied the socks layer, so the row
+    //        badge read "covered — 5/5 layers (…, socks, …)" while the cell
+    //        painted "Required layer — no gear assigned", because the CELL
+    //        refused to redraw a wildcard (its pinned Any row already shows
+    //        it) and then read that refusal as "nothing covers this". Drawing
+    //        and covering are DIFFERENT questions; only the second drives a
+    //        badge. Collapsing them is what let the two disagree.
+    //
+    //        The assertion is the row-level INVARIANT, not a per-cell
+    //        expectation: for one activity, no row may simultaneously claim a
+    //        layer is covered AND paint that layer's cell as unassigned. That
+    //        holds whatever the cell chose to draw, and it is exactly the
+    //        shape the bug took.
+    {
+      const W = (name, layer, temp, act, wt) => ({
+        name: name, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>' + layer,
+        bestForTemp: temp, bestForActivity: act, weight: wt,
+      });
+      // A wildcard sock (covers every band) plus a lighter band-specific sock
+      // for another activity — the fixture from the report.
+      const CLOSET_W = [
+        W('Cycling Socks', 'Socks', 'any', 'cycling', 40),
+        W('Ankle Liner Socks', 'Socks', 'range15_18', 'hiking', 30),
+        W('Cycling Jersey', 'Active Layer', 'range15_18', 'cycling', 150),
+        W('Cycling Shoes', 'Shoes', 'range15_18', 'cycling', 750),
+      ];
+      // One matrix row for (band × activity), from its state badge to its close.
+      const rowHtml = (html, temp, act) => {
+        const anchor = 'data-open-anatomy-temp="' + temp + '" data-open-anatomy-act="' + act + '"';
+        const at = html.indexOf(anchor);
+        if (at === -1) return '';
+        const start = html.lastIndexOf('<tr', at);
+        const end = html.indexOf('</tr>', at);
+        return (start === -1 || end === -1) ? '' : html.slice(start, end);
+      };
+      const tableRow = (mode, temp, act) => {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ td_gop_cat: 'Clothing', td_gop_view: 'table', td_gop_mode: mode, td_gop_act: act }),
+          cachedGearItems: CLOSET_W,
+        }));
+        return rowHtml(win.GearOptimizerPanel.getContent({}), temp, act);
+      };
+      // The invariant, stated once and applied to every surface that claims.
+      const noSelfContradiction = (row, where) => {
+        // "covered" AND naming socks in the covered-layer list…
+        const claimsCovered = /gop-row-state--covered"[^>]*title="[^"]*\bsocks\b/.test(row);
+        // …while some cell in the same row says the required slot is empty.
+        const callsItMissing = row.indexOf('cell-req-missing-slot') !== -1
+          || row.indexOf('Required layer — no gear assigned') !== -1;
+        if (claimsCovered) {
+          t.assert(!callsItMissing,
+            where + ': a row that counts a layer as covered never also paints that layer unassigned');
+        }
+        return claimsCovered;
+      };
+      // 1. The reported contradiction, across the modes that count a wildcard.
+      for (const mode of ['recommended', 'ultralight']) {
+        const row = tableRow(mode, 'range15_18', 'cycling');
+        t.assert(row !== '', mode + ': the 15–18°C cycling row renders (precondition)');
+        noSelfContradiction(row, mode + ' matrix row');
+      }
+      // 2. The compact card reads the SAME resolver for its gap claim. Note
+      //    what this does and does not prove: the compact card is an
+      //    ACTIVITY-axis projection (its chips deliberately ignore the band,
+      //    because the card states a temperature RANGE), so it tends to
+      //    OVER-report coverage rather than under-report it — the reported
+      //    "no gear assigned" contradiction is a matrix-cell shape. What is
+      //    pinned here is that the compact gap line is derived from the shared
+      //    verdict at all, so it cannot drift onto a private rule later.
+      for (const mode of ['recommended', 'ultralight']) {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ td_gop_cat: 'Clothing', td_gop_view: 'compact', td_gop_mode: mode, td_gop_act: 'cycling' }),
+          cachedGearItems: CLOSET_W,
+        }));
+        const compact = win.GearOptimizerPanel.getContent({});
+        const at = compact.search(/data-gop-cell="[^"]*cycling\|socks"/);
+        t.assert(at !== -1, mode + ': the compact socks row is present (precondition)');
+        const row = at === -1 ? '' : compact.slice(Math.max(0, at - 300), compact.indexOf('</div>', at) + 6);
+        t.assert(row.indexOf('gop-compact-missing') === -1,
+          mode + ': the compact socks row does not report "Missing gear" while the matrix row counts socks covered');
+      }
+      // 3. The hero "next up" line is built from the same resolver, so it can
+      //    never name a layer the matrix counts as covered.
+      {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ td_gop_cat: 'Clothing', td_gop_view: 'table', td_gop_mode: 'recommended', td_gop_act: 'cycling' }),
+          cachedGearItems: CLOSET_W,
+        }));
+        const html = win.GearOptimizerPanel.getContent({});
+        const hero = html.match(/gop-hero-next[\s\S]{0,600}?<\/div>/);
+        if (hero && tableRow('recommended', 'range15_18', 'cycling').indexOf('cell-req-missing-slot') === -1) {
+          t.assert(hero[0].indexOf('Socks') === -1,
+            'the hero "next up" line does not name Socks as missing while the matrix counts it covered');
+        }
+      }
+      // 4. The structural guarantee: one resolver, and every surface routes
+      //    through it — so a future surface cannot quietly reintroduce a
+      //    private copy of the hit rule and start disagreeing again.
+      {
+        const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+        t.assert(/function _resolveCell\(/.test(src), 'the one cell resolver exists');
+        // A `hits.push(` outside the resolver is a surface re-deriving the hit
+        // rule for itself — the duplication this refactor removed. Scoped to
+        // the resolver's own body so it does not police itself.
+        const startAt = src.indexOf('function _resolveCell(');
+        const body = src.slice(startAt);
+        const endAt = body.indexOf('\n  }\n');
+        const inResolver = body.slice(0, endAt);
+        const outside = src.slice(0, startAt) + body.slice(endAt);
+        t.assert((inResolver.match(/hits\.push\(/g) || []).length > 0,
+          '...and the resolver is the one place that collects hits');
+        t.assert((outside.match(/hits\.push\(/g) || []).length === 0,
+          'no surface collects its own hits any more (' + (outside.match(/hits\.push\(/g) || []).length + ' left)');
+        t.assert((src.match(/function _resolveCell\(/g) || []).length === 1,
+          'there is exactly ONE resolver, not one per surface');
+        // The duplication that actually caused the reported bug was
+        // `_layerCoverage` re-scanning the pool with its own hit rule. Pin it
+        // as a THIN READ: a pool scan inside it is the regression.
+        const covBody = src.slice(src.indexOf('function _layerCoverage('),
+          src.indexOf('function _layerHasItem('));
+        t.assert(covBody.indexOf('_resolveCell(') !== -1,
+          '_layerCoverage reads the resolver');
+        t.assert(!/for\s*\([^)]*\.length[^)]*\)/.test(covBody),
+          '_layerCoverage no longer re-scans the closet with a private hit rule '
+          + '(it must be a thin read of the resolver)');
+        for (const [name, probe] of [
+          ['matrix cell', /var resolved = _resolveCell\(catKey, layer, tempKey, actKey/],
+          ['coverage count (row badge / readiness / hero)', /_resolveCell\(catKey, layerKey, tempKey, actKey/],
+          ['compact row', /var compactCell = _resolveCell\(_activeCat, col\.key/],
+          ['category rail / pack summary', /var cellR = _resolveCell\(catKey, layer, tempKey, actKey/],
+        ]) {
+          t.assert(probe.test(src), 'the ' + name + ' reads the shared cell resolver');
+        }
+      }
+    }
 
     // 10d. Trip SHAPE reaches the strategy. A warm DAY hike is the five-item
     //      kit (cap + hoody + pants + socks + sandals) and stops there; the
