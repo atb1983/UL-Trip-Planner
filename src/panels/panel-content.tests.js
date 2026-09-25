@@ -8223,6 +8223,10 @@ async function runTests() {
         && gopCss.indexOf('.gop-overflow-popover[hidden]') !== -1
         && gopCss.indexOf('.gop-filter-menu[hidden]') !== -1,
         'other gop-* overlays keep their own [hidden] rules');
+      const heatRule = gopCss.match(/\n\.gop-heat-seg \{[^}]*\}/);
+      t.assert(!!heatRule && /cursor:\s*default/.test(heatRule[0])
+        && !gopCss.includes('.gop-heat-seg:hover'),
+        'the informational heatstrip does not look clickable');
     }
     const CLOSET_ITEMS = [
       { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
@@ -8249,7 +8253,7 @@ async function runTests() {
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
 
     // 1b. The legend is scoped to the active view: an empty manual matrix
-    //     explains its required gap and assign action, but does not advertise
+    //     explains its required gap and item interaction, but does not advertise
     //     suggestions, any-temperature chips, or reuse that are not present.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
@@ -8261,6 +8265,9 @@ async function runTests() {
         && legend.indexOf('gop-bl-rec') === -1 && legend.indexOf('gop-bl-any') === -1
         && legend.indexOf('gop-bl-missing') === -1,
         'the empty manual matrix does not advertise absent suggestion/any/reuse meanings');
+      t.assert(legend.indexOf('assigns') === -1 && legend.indexOf('removes') === -1
+        && legend.indexOf('swaps') === -1 && legend.indexOf('select an item to edit or inspect it') !== -1,
+        'the legend describes the current item interaction instead of retired inline actions');
       const footStart = html.indexOf('gop-foot-note');
       const legendStart = html.indexOf('gop-badge-legend');
       t.assert(footStart !== -1 && legendStart > footStart
@@ -8770,17 +8777,22 @@ async function runTests() {
       const html = win.GearOptimizerPanel.getContent({});
       t.assert(html.indexOf('gop-chip-sug') !== -1 && html.indexOf('gop-chip-reuse') === -1,
         'recommended mode adds suggestion chips without reuse chips');
-      t.assert(html.indexOf('gop-ov-hint--recommended') !== -1
+      t.assert(html.indexOf('gop-primary-controls') !== -1
+        && html.indexOf('gop-mode-switch') !== -1
+        && html.indexOf('gop-view-switch') !== -1
+        && html.indexOf('gop-sim-toggle') !== -1,
+        'mode, view, and simulator controls are visible in the primary toolbar');
+      t.assert(html.indexOf('gop-ov-hint--recommended') === -1
         && html.indexOf('gop-ov-hint--manual') === -1 && html.indexOf('gop-ov-hint--ultralight') === -1,
-        'overflow hint renders ONLY the recommended-mode description');
-      t.assert(html.indexOf('your closet only · Recommended') === -1,
-        'old three-mode hint text is gone');
+        'the overflow menu no longer duplicates the mode explanation');
     }
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'manual' }) }));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('gop-ov-hint--manual') !== -1 && html.indexOf('gop-ov-hint--recommended') === -1,
-        'manual mode shows only its own hint');
+      t.assert(html.indexOf('gop-mode-now') !== -1
+        && html.indexOf('data-mode="manual"') !== -1
+        && html.indexOf('gop-sim-primary--locked') !== -1,
+        'manual mode shows a visible selected mode control and a contextual locked simulator control');
     }
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'ultralight' }) }));
@@ -9516,10 +9528,9 @@ async function runTests() {
       return slot;
     };
 
-    // 1. ⋯ mode switching: Manual → Recommended (suggestions appear) →
+    // 1. Primary mode switching: Manual → Recommended (suggestions appear) →
     //    Ultralight (feather + no any-temp group + mode note) → Manual.
-    //    The hero's #gop-mode-now badge (left of ⋯) tracks every switch —
-    //    user request: the current mode is readable WITHOUT opening the menu.
+    //    Mode is a visible three-button control; ⋯ only owns secondary tools.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls() }));
       const slot = mount(win);
@@ -9528,8 +9539,10 @@ async function runTests() {
         return b ? String(b.textContent || '') : '';
       };
       t.assert(slot.querySelector('#gop-mode-now') !== null
+        && slot.querySelector('#gop-mode-now').tagName === 'BUTTON'
+        && slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
         && badgeTxt().indexOf('Manual') !== -1,
-        'hero ships the mode badge left of ⋯ showing the default Manual');
+        'the visible primary mode control shows the default Manual mode');
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'initial mode is manual (no suggestion chips)');
       const ovBtn = slot.querySelector('#gop-overflow-btn');
@@ -9538,20 +9551,22 @@ async function runTests() {
       t.assert(ovPop !== null && !ovPop.hasAttribute('hidden'),
         '⋯ opens the overflow popover');
       const recBtn = slot.querySelector('[data-mode="recommended"]');
-      t.assert(recBtn !== null, 'popover ships the Recommended mode button');
+      t.assert(recBtn !== null, 'primary toolbar ships the Recommended mode button');
       recBtn.dispatchEvent(evt('click', { target: recBtn }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length > 0,
         'Recommended re-renders with suggestion chips');
-      t.assert(badgeTxt().indexOf('Recommended') !== -1,
-        'mode badge follows the switch to Recommended (got "' + badgeTxt() + '")');
+      t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'recommended'
+        && badgeTxt().indexOf('Recommended') !== -1,
+        'primary mode control follows the switch to Recommended (got "' + badgeTxt() + '")');
       t.assert(slot.querySelector('#gop-overflow-popover').hasAttribute('hidden'),
         '⋯ popover closes after mode select');
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
       slot.querySelector('[data-mode="ultralight"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="ultralight"]') }));
       t.assert(slot.querySelector('.gop-b-feather') !== null,
         'Ultralight marks the lightest pick with a feather badge');
-      t.assert(badgeTxt().indexOf('Ultralight') !== -1,
-        'mode badge follows the switch to Ultralight (got "' + badgeTxt() + '")');
+      t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'ultralight'
+        && badgeTxt().indexOf('Ultralight') !== -1,
+        'primary mode control follows the switch to Ultralight (got "' + badgeTxt() + '")');
       t.assert(slot.querySelectorAll('.gop-tg-any').length === 0,
         'Ultralight hides the pinned any-temp group');
       const modeNote = slot.querySelector('#gop-mode-note');
@@ -9561,8 +9576,9 @@ async function runTests() {
       slot.querySelector('[data-mode="manual"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="manual"]') }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'back to Manual removes suggestion chips');
-      t.assert(badgeTxt().indexOf('Manual') !== -1,
-        'mode badge follows the switch back to Manual (got "' + badgeTxt() + '")');
+      t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
+        && badgeTxt().indexOf('Manual') !== -1,
+        'primary mode control follows the switch back to Manual (got "' + badgeTxt() + '")');
       const collectTxt = (el) => { let s = el.textContent || ''; (el.children || []).forEach((c) => { s += ' ' + collectTxt(c); }); return s; };
       const manualNote = slot.querySelector('#gop-mode-note');
       t.assert(manualNote !== null && !manualNote.hasAttribute('hidden') && collectTxt(manualNote).indexOf('Manual') !== -1,
@@ -9603,8 +9619,8 @@ async function runTests() {
         'back to All restores 32 rows + 8 group headers');
     }
 
-    // 4. Table ⇄ Compact view toggle round-trips (via the ⋯ overflow — the
-    //    hero view-seg was removed; the overflow menu is the only switcher).
+    // 4. Table ⇄ Compact view toggle round-trips through the visible primary
+    //    view switch; ⋯ remains reserved for secondary analysis tools.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls() }));
       const slot = mount(win);
@@ -10660,22 +10676,19 @@ async function runTests() {
         'simulator drawer renders hidden by default');
       // Manual mode: locked row, no toggle button.
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
-      const locked = slot.querySelector('.gop-ov-chk--locked');
+      const locked = slot.querySelector('.gop-sim-primary--locked');
       t.assert(locked !== null && /🔒/.test(locked.textContent || '')
         && /Recommended or 🪶 Ultralight/.test(locked.getAttribute('title') || ''),
-        'Manual mode shows the 🔒 locked sim row with the mode tooltip');
+        'Manual mode shows the 🔒 locked simulator control with the mode tooltip');
       t.assert(slot.querySelector('#gop-sim-toggle') === null,
-        'Manual mode hides the sim toggle entirely');
-      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
-      // Recommended mode: toggle appears and reveals the drawer.
+        'Manual mode hides the simulator toggle entirely');
       setMode(slot, 'recommended');
-      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
-      t.assert(slot.querySelector('#gop-sim-toggle') !== null && slot.querySelector('.gop-ov-chk--locked') === null,
-        'Recommended mode swaps the locked row for the live toggle');
+      t.assert(slot.querySelector('#gop-sim-toggle') !== null && slot.querySelector('.gop-sim-primary--locked') === null,
+        'Recommended mode swaps the locked control for the live simulator toggle');
       slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
       t.assert(slot.querySelector('#trip-simulator-drawer') !== null
         && !slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
-        'overflow toggle reveals the simulator drawer');
+        'primary simulator control reveals the simulator drawer');
       t.assert(slot.querySelector('#radial-gauge-val') !== null
         && (slot.querySelector('#radial-gauge-val').textContent || '').indexOf('%') !== -1,
         'drawer renders the coverage score gauge');

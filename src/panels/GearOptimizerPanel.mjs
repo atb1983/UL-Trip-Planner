@@ -3279,7 +3279,7 @@
     if (hasCovered) parts.push('<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> ' + _t('panel.gearOptimizer.covered', 'covered') + '</span>');
     if (hasPartial) parts.push('<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> ' + _t('panel.gearOptimizer.partial', 'partial') + '</span>');
     if (hasGap) parts.push('<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> ' + _t('panel.gearOptimizer.gap', 'gap') + '</span>');
-    if (hasActions) parts.push('<span class="gop-lg">➕ ' + _t('panel.gearOptimizer.lgActions', 'assigns · ✕ removes · 🔄 swaps') + '</span>');
+    if (hasActions) parts.push('<span class="gop-lg">➕ ' + _t('panel.gearOptimizer.lgActions', 'select an item to edit or inspect it') + '</span>');
     if (hasLightest) parts.push('<span class="gop-lg">🪶 ' + _t('panel.gearOptimizer.lgLightest', 'lightest pick') + '</span>');
     if (!parts.length) return '';
 
@@ -3302,74 +3302,63 @@
       actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + '</button>';
     }
 
-    // Current optimization mode, left of the ⋯ view-options menu (user
-    // request: "to the left of #gop-overflow-wrap we need to show the
-    // current optimization mode") — it used to be readable only by OPENING
-    // that menu. Same icon + label vocabulary as the menu's radio chips
-    // (dict values carry no glyph, so markup prepends it); the menu stays
-    // the way to CHANGE it, and _softRefreshAll rebuilds this badge.
-    var modeNowIco = _mode === 'recommended' ? '✨ ' : _mode === 'ultralight' ? '🪶 ' : '🖐️ ';
-    var modeNowName = _mode === 'recommended'
-      ? _t('panel.gearOptimizer.modeRecommended', 'Recommended')
-      : _mode === 'ultralight'
-        ? _t('panel.gearOptimizer.modeUltralight', 'Ultralight')
-        : _t('panel.gearOptimizer.modeManual', 'Manual');
-    var modeNowHtml = '<span class="gop-mode-now gop-mode-now--' + _mode + '" id="gop-mode-now"' +
-      ' title="' + _t('panel.gearOptimizer.optMode', 'Optimization Mode') + '">' +
-      modeNowIco + modeNowName + '</span>';
+    // Primary controls are intentionally visible. The old mode badge only
+    // reported state while the actual setter lived in ⋯; the active mode is
+    // now one of three real buttons, with the selected button carrying the
+    // existing #gop-mode-now id for compatibility with the panel's state
+    // readers. _softRefreshAll rebuilds the controls after every change.
+    var modeButtonsHtml = '';
+    var modeOptions = [
+      { key: 'manual', icon: '🖐️', label: _t('panel.gearOptimizer.modeManual', 'Manual') },
+      { key: 'recommended', icon: '✨', label: _t('panel.gearOptimizer.modeRecommended', 'Recommended') },
+      { key: 'ultralight', icon: '🪶', label: _t('panel.gearOptimizer.modeUltralight', 'Ultralight') },
+    ];
+    for (var mo = 0; mo < modeOptions.length; mo++) {
+      var modeOption = modeOptions[mo];
+      var modeActive = _mode === modeOption.key;
+      modeButtonsHtml += '<button type="button" class="gop-mode-btn gop-mode-now gop-mode-now--' + modeOption.key + (modeActive ? ' active' : '') + '"' +
+        (modeActive ? ' id="gop-mode-now" aria-pressed="true"' : ' aria-pressed="false"') +
+        ' data-mode="' + modeOption.key + '">' + modeOption.icon + ' ' + _esc(modeOption.label) + '</button>';
+    }
+
+    var viewControlsHtml = kit ? '' :
+      '<div class="gop-control-block gop-view-controls" id="gop-view-controls">' +
+        '<div class="gop-control-label">' + _t('panel.gearOptimizer.viewLayout', 'View Layout') + '</div>' +
+        '<div class="gop-segmented" id="gop-view-switch">' +
+          '<button type="button" class="gop-segment' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" aria-pressed="' + (_viewMode === 'table') + '">📋 ' + _t('panel.gearOptimizer.viewFullMatrix', 'Full Matrix') + '</button>' +
+          '<button type="button" class="gop-segment' + (_viewMode === 'compact' ? ' active' : '') + '" data-view="compact" aria-pressed="' + (_viewMode === 'compact') + '">📏 ' + _t('panel.gearOptimizer.viewCompact', 'Compact Spans') + '</button>' +
+        '</div>' +
+      '</div>';
+
+    var simControlHtml = '<div class="gop-control-block gop-sim-control">' +
+      '<div class="gop-control-label">' + _t('panel.gearOptimizer.tripSim', 'Trip Simulation') + '</div>' +
+      (_mode === 'manual'
+        ? '<span class="gop-sim-primary gop-sim-primary--locked" title="' + _t('panel.gearOptimizer.simLocked', 'Trip Simulation needs ✨ Recommended or 🪶 Ultralight mode — switch modes to enable it.') + '">🔒 ' + _t('panel.gearOptimizer.liveSim', 'Live Simulator') + '</span>'
+        : '<button type="button" class="gop-sim-primary' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">' +
+          '<span>🎯 ' + _t('panel.gearOptimizer.liveSim', 'Live Simulator') + '</span>' +
+          '<span class="gop-control-state">' + (_simEnabled ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + '</span>' +
+        '</button>') +
+    '</div>';
+
+    var primaryControlsHtml = '<div class="gop-primary-controls" id="gop-primary-controls">' +
+      '<div class="gop-control-block gop-mode-controls">' +
+        '<div class="gop-control-label">' + _t('panel.gearOptimizer.optMode', 'Optimization Mode') + '</div>' +
+        '<div class="gop-segmented" id="gop-mode-switch">' + modeButtonsHtml + '</div>' +
+      '</div>' + viewControlsHtml + simControlHtml +
+    '</div>';
 
     var overflowHtml = '<div class="gop-overflow-wrap" id="gop-overflow-wrap">' +
       '<button type="button" class="gop-overflow-btn" id="gop-overflow-btn" aria-haspopup="true" aria-expanded="false" title="' + _t('panel.gearOptimizer.viewOptions', 'View options') + '" aria-label="' + _t('panel.gearOptimizer.viewOptions', 'View options') + '">⋯</button>' +
       '<div class="gop-overflow-popover" id="gop-overflow-popover" role="menu" hidden>' +
+        '<div class="gop-overflow-title">' + _t('panel.gearOptimizer.viewOptions', 'View options') + '</div>' +
+        // Secondary tools share one intent: understand what the closet is
+        // missing before changing the matrix. The primary toolbar owns mode,
+        // view, and simulator; this menu only owns analysis/closet tools.
         '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.optMode', 'Optimization Mode') + '</div>' +
-          '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk' + (_mode === 'manual' ? ' active' : '') + '" data-mode="manual" role="menuitemradio" aria-checked="' + (_mode === 'manual') + '">🖐️ ' + _t('panel.gearOptimizer.modeManual', 'Manual') + '</button>' +
-            '<button type="button" class="gop-ov-chk' + (_mode === 'recommended' ? ' active' : '') + '" data-mode="recommended" role="menuitemradio" aria-checked="' + (_mode === 'recommended') + '">✨ ' + _t('panel.gearOptimizer.modeRecommended', 'Recommended') + '</button>' +
-            '<button type="button" class="gop-ov-chk' + (_mode === 'ultralight' ? ' active' : '') + '" data-mode="ultralight" role="menuitemradio" aria-checked="' + (_mode === 'ultralight') + '">🪶 ' + _t('panel.gearOptimizer.modeUltralight', 'Ultralight') + '</button>' +
-          '</div>' +
-          // Only the SELECTED mode's hint shows (user request) — the other
-          // modes' descriptions were a wall of text; the mode buttons already
-          // carry the mode name + icon, so the hint explains just the active
-          // behaviour under the radio group.
-          '<div class="gop-ov-hint gop-ov-hint--' + _mode + '">' +
-            (_mode === 'ultralight'
-              ? _t('panel.gearOptimizer.hintUltralight', '🪶 One lightest pick per layer — the feather marks it. Any-temp items repeat across every temperature row.')
-              : _mode === 'recommended'
-                ? _t('panel.gearOptimizer.hintRecommended', '✨ Your closet plus suggested gear for this trip — suggestions are purple and marked NOT IN CLOSET.')
-                : _t('panel.gearOptimizer.hintManual', '🖐️ Your closet only — no suggestions, no reuse picks. Every cell shows exactly what you own.')) +
-          '</div>' +
-        '</div>' +
-        '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.viewLayout', 'View Layout') + '</div>' +
-          '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 ' + _t('panel.gearOptimizer.viewFullMatrix', 'Full Matrix') + '</button>' +
-            '<button type="button" class="gop-ov-chk' + (_viewMode === 'compact' ? ' active' : '') + '" data-view="compact">📏 ' + _t('panel.gearOptimizer.viewCompact', 'Compact Spans') + '</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.tripSim', 'Trip Simulation') + '</div>' +
-          '<div class="gop-ov-row">' +
-            (_mode === 'manual'
-              // Trip Simulation is a Recommended/Ultralight feature — in
-              // Manual mode the option is locked (no toggle) with a tooltip
-              // explaining why (user request).
-              ? '<span class="gop-ov-chk gop-ov-chk--locked" title="' + _t('panel.gearOptimizer.simLocked', 'Trip Simulation needs ✨ Recommended or 🪶 Ultralight mode — switch modes to enable it.') + '">🔒 ' + _t('panel.gearOptimizer.liveSim', 'Live Simulator') + '</span>'
-              : '<button type="button" class="gop-ov-chk' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">🎯 ' + _t('panel.gearOptimizer.liveSim', 'Live Simulator') + ' (' + (_simEnabled ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>') +
-          '</div>' +
-        '</div>' +
-        '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.matrixGuides', 'Matrix Guides') + '</div>' +
+          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.closetInsights', 'Closet Insights') + '</div>' +
           '<div class="gop-ov-row">' +
             '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">' + ((window.UL_ICONS || {}).svgEye || '') + ' ' + _t('panel.gearOptimizer.showGaps', 'Show Gaps') + ' (' + (_showGaps ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>' +
           '</div>' +
-        '</div>' +
-        // Closet Insights — opens the SHARED Trip Dialer Recommendations modal
-        // (the same share view the Gear Closet's ⋯ menu opens; the digest is
-        // computed by the GearClosetPanel module and reused here — one
-        // implementation, no duplicated coverage/gaps/duplicates engine).
-        '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.closetInsights', 'Closet Insights') + '</div>' +
           '<div class="gop-ov-row">' +
             '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="' + _t('panel.gearOptimizer.recoTitle', 'Open the shared Trip Dialer Recommendations digest — coverage, gaps, duplicates &amp; things to sell') + '">📊 ' + _t('panel.gearOptimizer.closetRecs', 'Closet Recommendations') + '</button>' +
           '</div>' +
@@ -3389,7 +3378,6 @@
           '</div>' +
           '<div class="gop-hero-actions">' +
             '<button type="button" class="gop-closet-switch" id="gop-closet-switch" title="' + _t('panel.gearOptimizer.openCloset', 'Open the Gear Closet') + '">📦 ' + _t('panel.gearOptimizer.closet', 'Closet') + '</button>' +
-            modeNowHtml +
             overflowHtml +
           '</div>' +
         '</div>' +
@@ -3403,6 +3391,7 @@
       '</div>' +
     '</div>';
 
+    html += primaryControlsHtml;
     html += _renderSimulatorDrawer();
 
     html += '<div class="gop-act-row">' +
@@ -4652,6 +4641,13 @@
           _viewMode = btn.getAttribute('data-view') === 'compact' ? 'compact' : 'table';
           if (_viewMode !== 'compact') _compactAll = false;
           _saveState();
+          // A visible view control can be activated while the secondary
+          // options popover is open. Close that popover so the two surfaces
+          // never appear to be active at once.
+          var openPop = container.querySelector('#gop-overflow-popover');
+          var openPopBtn = container.querySelector('#gop-overflow-btn');
+          if (openPop) openPop.setAttribute('hidden', '');
+          if (openPopBtn) openPopBtn.setAttribute('aria-expanded', 'false');
           _softRefreshAll();
         });
       })(viewBtns[vb]);
@@ -4666,7 +4662,9 @@
         if (hidden) ovPop.removeAttribute('hidden'); else ovPop.setAttribute('hidden', '');
         ovBtn.setAttribute('aria-expanded', hidden ? 'true' : 'false');
       });
-      var modeBtns = ovPop.querySelectorAll('[data-mode]');
+      // Mode buttons are rendered in the visible primary toolbar, not in
+      // this popover. The popover remains for lower-frequency analysis tools.
+      var modeBtns = container.querySelectorAll('[data-mode]');
       for (var mb = 0; mb < modeBtns.length; mb++) {
         (function (btn) {
           btn.addEventListener('click', function () {
@@ -4679,7 +4677,10 @@
           });
         })(modeBtns[mb]);
       }
-      var simToggleBtn = ovPop.querySelector('#gop-sim-toggle');
+      // The simulator entry point is visible in the primary toolbar. Keeping
+      // the lookup on the container also means the old id remains a stable
+      // seam for the simulator's existing state readers.
+      var simToggleBtn = container.querySelector('#gop-sim-toggle');
       if (simToggleBtn) {
         simToggleBtn.addEventListener('click', function () {
           // Defense in depth: the toggle is never rendered in Manual mode
