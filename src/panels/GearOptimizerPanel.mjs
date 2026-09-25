@@ -193,11 +193,18 @@
 
   // ═══ Escaping ════════════════════════════════════════════════════════════
   function _esc(s) {
-    // Shared escape (GearKit) — trivial pass-through degrade when absent.
-    return GK ? GK.esc(s) : String(s == null ? '' : s);
+    // Shared escape (GearKit), with the same safe degradation as _escAttr so
+    // an early-boot/test environment cannot emit raw item-controlled markup.
+    if (GK && typeof GK.esc === 'function') return GK.esc(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function _escAttr(s) {
-    return GK ? GK.escAttr(s) : String(s == null ? '' : s);
+    if (GK && typeof GK.escAttr === 'function') return GK.escAttr(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   // i18n — the established classic-include pattern (GearClosetPanel /
@@ -535,6 +542,25 @@
     return _idByName[name];
   }
 
+  function _safeGearImageUrl(raw) {
+    var value = raw && (raw.imgUrl || raw.imageUrl || raw.photoUrl || raw.image || raw.photo);
+    if (typeof value !== 'string') return '';
+    value = value.trim();
+    return /^https?:\/\//i.test(value) ? value : '';
+  }
+
+  function _detectedGearEmoji(raw) {
+    if (!raw) return '';
+    if (raw.emoji) return String(raw.emoji);
+    if (raw.icon) return String(raw.icon);
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalGetGearIcon === 'function') {
+        return String(window.globalGetGearIcon(raw.name || raw.item || raw.displayName || '', raw.category || '') || '');
+      }
+    } catch (_) { }
+    return '';
+  }
+
   // Map the real closet into the mockup item model per category.
   function _mapCloset() {
     for (var c = 0; c < TAXONOMY.ORDER.length; c++) CATS[TAXONOMY.ORDER[c]].items = [];
@@ -561,6 +587,8 @@
         temp: temps,
         act: acts,
         icon: (LAYER_COLS[layer] || NO_ENTRY).ico || '',
+        photo: _safeGearImageUrl(raw),
+        emoji: _detectedGearEmoji(raw),
         brand: String(raw.brand || ''),
         cold: false,
         isBackpack: raw.isBackpack === true,
@@ -1028,9 +1056,16 @@
   }
 
   // ═══ Chip renderers ═════════════════════════════════════════════════════
+  function _itemVisual(item, fallbackIco) {
+    var fallback = _esc((item && item.emoji) || (item && item.icon) || fallbackIco || '📦');
+    if (item && item.photo) {
+      return '<img class="gop-c-img" src="' + _escAttr(item.photo) + '" data-gop-visual-fallback="' + _escAttr(fallback) + '" alt="" loading="lazy" />';
+    }
+    return fallback;
+  }
+
   function _chipHtml(item, tempKey, actKey, fallbackIco) {
     var isAny = item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1;
-    var ico = item.icon || fallbackIco || '📦';
     var barCls = _tempBarStyle(item.temp);
     // Chips are keyboard-operable: tabindex + role=button + Enter/Space in
     // _bindEvents opens the same item popover the mouse click does. There is
@@ -1040,7 +1075,7 @@
     return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + _esc(item.name) + ' ' + _t('panel.gearOptimizer.hoverForOptions', '· hover for item options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
-      '<span class="gop-c-ico">' + ico + '</span>' +
+      '<span class="gop-c-ico">' + _itemVisual(item, fallbackIco) + '</span>' +
       // gop-c-main: icon left, vertically centred; name on top, weight as
       // the sublabel below (user request — chip text no longer runs flat).
       '<span class="gop-c-main">' +
@@ -1087,7 +1122,7 @@
     return '<span class="gop-chip gop-chip-reuse" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + title + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       '<span class="gop-c-badge gop-b-reuse">' + (crossCat ? '🛌 ' + _t('panel.gearOptimizer.sleepBadge', 'sleep') : _t('panel.gearOptimizer.reuseBadge', 'reuse')) + '</span>' +
-      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-ico">' + _itemVisual(item, catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
         '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
@@ -1100,7 +1135,7 @@
     var barCls = _tempBarStyle(item.temp);
     return '<span class="gop-chip" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + _esc(item.name) + ' · hover for item options">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
-      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-ico">' + _itemVisual(item, catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
         '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
@@ -1129,7 +1164,7 @@
       // matrix suggestion chips).
       (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' : '') +
       (risk ? '<span class="gop-c-badge gop-b-ico gop-b-risk" title="' + _t('panel.gearOptimizer.riskTitle', 'Rated for warmer temps — lightest may underperform in the cold') + '">&#9888;&#65039;</span>' : '') +
-      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-ico">' + _itemVisual(item, catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
         '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
@@ -1143,7 +1178,7 @@
     return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" title="' + _esc(item.name) + (isAny ? ' · ' + _anyLabel(item) + ' — counts everywhere · hover for options' : ' · hover for item options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
-      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-ico">' + _itemVisual(item, catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
         '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
@@ -4467,6 +4502,21 @@
   }
 
   function _bindEvents(container, props) {
+    // A remote closet photo can disappear after it was saved. Keep the table
+    // useful in that case by revealing the same item emoji/subcategory icon
+    // that photo rendering replaced. `error` does not bubble, so this is a
+    // capture-phase listener and no inline onerror handler is introduced.
+    container.addEventListener('error', function (ev) {
+      var img = ev && ev.target;
+      if (!img || !img.getAttribute || img.getAttribute('data-gop-visual-fallback') == null) return;
+      var fallback = img.getAttribute('data-gop-visual-fallback') || '📦';
+      var host = img.parentNode;
+      if (!host) return;
+      if (typeof img.remove === 'function') img.remove();
+      else if (typeof host.removeChild === 'function') host.removeChild(img);
+      host.textContent = fallback;
+    }, true);
+
     var openFullBtn = container.querySelector('#gop-open-full');
     if (openFullBtn) {
       openFullBtn.addEventListener('click', function () {

@@ -8401,6 +8401,59 @@ async function runTests() {
         'no matrix chip ships an inline ✕ (data-m-x is gone)');
     }
 
+    // 2a. Optimizer-owned chips use the item's own visual, not the generic
+    //     layer glyph: a safe http(s) photo wins, then a selected/detected
+    //     emoji, then the existing layer fallback. Unsafe image schemes are
+    //     refused and the emoji/fallback remains visible.
+    {
+      const visualItems = [
+        { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any', imgUrl: 'https://img.example.com/tshirt.jpg' },
+        { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking', icon: '🥾' },
+        { name: 'Long Sleeve', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
+        { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any', imgUrl: 'javascript:alert(1)', icon: '🛌' },
+      ];
+      const tableWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        cachedGearItems: visualItems,
+        globalGetGearIcon: (name) => (name === 'Long Sleeve' ? '🧣' : '📦'),
+      }));
+      const tableHtml = tableWin.GearOptimizerPanel.getContent({});
+      t.assert(tableHtml.indexOf('data-chip-id="1" data-chip-layer="active"') !== -1
+        && tableHtml.indexOf('class="gop-c-img" src="https://img.example.com/tshirt.jpg"') !== -1,
+        'table chips render the item photo when the closet item has an http(s) imgUrl');
+      t.assert(tableHtml.indexOf('data-chip-id="2" data-chip-layer="static"') !== -1
+        && tableHtml.indexOf('<span class="gop-c-ico">🥾</span>') !== -1,
+        'table chips prefer an item-selected emoji over the generic static-layer icon');
+      t.assert(tableHtml.indexOf('data-chip-id="3" data-chip-layer="active"') !== -1
+        && tableHtml.indexOf('<span class="gop-c-ico">🧣</span>') !== -1,
+        'table chips use the canonical item-name emoji resolver when no item emoji is stored');
+
+      const compactWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_view': 'compact' }),
+        cachedGearItems: visualItems,
+      }));
+      const compactHtml = compactWin.GearOptimizerPanel.getContent({});
+      t.assert(compactHtml.indexOf('class="gop-c-img" src="https://img.example.com/tshirt.jpg"') !== -1
+        && compactHtml.indexOf('<span class="gop-c-ico">🥾</span>') !== -1,
+        'compact cards use the same item photo/emoji visual chain as table chips');
+
+      const kitWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_cat': 'Shelter' }),
+        cachedGearItems: [{ name: 'Zpacks Duplex', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent', bestForTemp: 'any', bestForActivity: 'any', imgUrl: 'http://img.example.com/tent.jpg' }],
+      }));
+      const kitHtml = kitWin.GearOptimizerPanel.getContent({});
+      t.assert(kitHtml.indexOf('class="gop-c-img" src="http://img.example.com/tent.jpg"') !== -1,
+        'kit checklist chips also render the owned item photo');
+
+      const sleepWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_cat': 'Sleep' }),
+        cachedGearItems: visualItems,
+      }));
+      const sleepHtml = sleepWin.GearOptimizerPanel.getContent({});
+      t.assert(sleepHtml.indexOf('class="gop-c-img" src="javascript:alert(1)"') === -1
+        && sleepHtml.indexOf('<span class="gop-c-ico">🛌</span>') !== -1,
+        'unsafe non-http image URLs are refused and the item emoji fallback remains visible');
+    }
+
     // 2b. Required-slot gap highlight: with Show Gaps ON, cells for
     //     essential (required) layers with no gear get the gold
     //     cell-req-missing-slot treatment (matches the --partial row-state

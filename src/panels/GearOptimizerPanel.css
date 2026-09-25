@@ -738,6 +738,10 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .gop-chip .gop-c-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gop-chip .gop-c-ico { font-size: 11px; flex-shrink: 0; }
+.gop-chip .gop-c-img {
+  display: block; width: 18px; height: 18px; object-fit: cover;
+  border-radius: 4px; background: rgba(255,255,255,0.06);
+}
 .gop-chip .gop-c-wt { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Sora', sans-serif); font-weight: 750; white-space: nowrap; }
 .gop-chip.gop-chip-any { border-style: dashed; border-color: rgba(96,165,250,0.4); background: rgba(96,165,250,0.10); }
 .gop-chip.gop-chip-any .gop-any-tag {
