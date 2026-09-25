@@ -11620,7 +11620,11 @@ async function runTests() {
         return s;
       };
       const win = loadPanel('GearOptimizerPanel.mjs', base({
-        localStorage: ls({ 'td_gop_mode': 'recommended' }),
+        // The sim is ON for this one: it asserts the summary spans Shelter and
+        // Sleep, which is an overnight-pack claim. A temperature preset does
+        // NOT enable the simulator (it only sets the temp), so without this the
+        // run is sim-off — a Day Fastpack — and correctly drops both.
+        localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_sim': '1' }),
       }));
       const slot = mount(win);
       slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
@@ -12017,6 +12021,81 @@ async function runTests() {
   // User: "make the summary modal body shareable and the Print/PDF button
   // too — so I can call it from other places." The SAME builders the modal
   // uses; the print action injects a temporary overlay when the panel is
+  // 3c. SIM-OFF IS A DAY FASTPACK. The trip-style control lives inside the
+  //     simulator drawer, so with the simulator OFF there is no trip to
+  //     simulate and no way to change it: the effective style is a Day
+  //     Fastpack. The stored preference defaults to 'overnight', and reading
+  //     it directly made ONE trip answer two ways — `_simShape()` said 'day'
+  //     (so the matrix asked for no static layer and no sleep catalog) while
+  //     the capacity estimate, the pack summary, the weight totals and the
+  //     checklist export all said 'overnight' and pulled Shelter + Sleep into
+  //     a pack the matrix had already decided needed neither.
+  //     Every pack-deriving surface must read the EFFECTIVE style.
+  await tester.group('GearOptimizerPanel: trip style follows the simulator being on', async (t) => {
+    // Same closet either way — one item per category, all any-temp/any-act so
+    // they match at any band. ONLY the sim flag differs between the two runs.
+    const TRIP_CLOSET = [
+      { id: '1', name: 'T-Shirt', weight: 200, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '2', name: 'Zpacks Duplex', weight: 1200, category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '3', name: 'Quilt', weight: 500, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
+    ];
+    const summaryBody = (extra) => {
+      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing',
+        'td_gop_mode': 'recommended', 'td_gop_temp': '-2' }, extra || {});
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: TRIP_CLOSET,
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      // The body builder returns an HTML STRING, so it is asserted on directly
+      // (walking it as an element would silently yield '').
+      return win.GearOptimizerPanel.getPackSummaryBodyHtml();
+    };
+    const simOff = summaryBody();                       // no td_gop_sim
+    const simOnOvernight = summaryBody({ 'td_gop_sim': '1' });
+    // Preconditions: the two runs really do differ, so the assertions below
+    // are about a real contrast rather than a fixture that renders nothing.
+    t.assert(simOff.indexOf('T-Shirt') !== -1 && simOnOvernight.indexOf('T-Shirt') !== -1,
+      'both runs render the Clothing pack (precondition)');
+    t.assert(simOnOvernight.indexOf('Quilt') !== -1,
+      'sim-on (overnight) includes the Sleep Quilt in the pack (precondition)');
+    // The actual contract: the sleep/shelter half of an overnight pack is not
+    // part of a Day Fastpack, and with the sim off that is what this is.
+    t.assert(simOff.indexOf('Quilt') === -1,
+      'sim-off is a Day Fastpack: the pack summary carries no Sleep gear');
+    t.assert(simOff.indexOf('Shelter') === -1 && simOff.indexOf('Duplex') === -1,
+      'sim-off is a Day Fastpack: the pack summary carries no Shelter gear');
+    // And the control: turning the sim on must bring them back, so the fix is
+    // not "never include Shelter/Sleep".
+    t.assert(simOnOvernight.indexOf('Quilt') !== -1,
+      'sim-on restores the overnight pack — the exclusion is scoped to sim-off');
+    // The structural half: every pack-deriving read goes through the one
+    // accessor, so a future surface cannot pick up the raw stored value again.
+    const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+    t.assert(/function _tripStyle\(\)\s*\{\s*return _simEnabled \? _simTripStyle : 'day';/.test(src),
+      'there is one effective trip-style accessor that folds in the sim-off case');
+    // The reads that used to bypass it — the capacity estimate, the two
+    // Shelter/Sleep skips, and the exported conditions line. The DRAWER's own
+    // style buttons are exempt: that control is what SETS the style, and it
+    // only renders while the sim is on.
+    const shapeAt = src.indexOf('function _simShape(');
+    const tripAt = src.indexOf('function _tripStyle(');
+    const drawerAt = src.indexOf('data-style-opt="day"');
+    const drawerEnd = src.indexOf('\n', src.indexOf('data-style-opt="multi"'));
+    // Everything EXCEPT the two accessors (which own the raw read by design)
+    // and the drawer's style buttons (which SET the style).
+    const rawOutside = [src.slice(0, shapeAt), src.slice(tripAt, drawerAt), src.slice(drawerEnd)]
+      .reduce((n, chunk) => n + (chunk.match(/_simTripStyle === 'day'/g) || []).length, 0);
+    t.assert(rawOutside === 0,
+      'no pack-deriving path compares the RAW stored style any more (' + rawOutside
+      + ' left outside the two accessors and the drawer control)');
+    t.assert((src.match(/_tripStyle\(\) === 'day'/g) || []).length >= 3,
+      'the capacity estimate, the weight totals, the pack summary and the checklist export all read the effective style');
+  });
+
   // not mounted (the @media print sheet only reveals the overlay class).
   await tester.group('GearOptimizerPanel: shareable pack summary body + Print/PDF', async (t) => {
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
@@ -12024,7 +12103,10 @@ async function runTests() {
       { id: '1', name: 'Quilt', brand: 'Enlightened Equipment', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range_lt0', bestForActivity: 'any', photo: 'https://example.com/quilt.jpg', emoji: '🛌' },
       { id: '2', name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
     ];
-    const lsMap = { 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_temp': '-2' };
+    // The sim is ON, so the stored default trip style ('overnight') is the
+    // EFFECTIVE one and the Sleep Quilt belongs in the pack. Sim-off is a Day
+    // Fastpack and correctly drops it — see the trip-style test below.
+    const lsMap = { 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_temp': '-2', 'td_gop_sim': '1' };
     const listeners = {};
     const printCalls = { n: 0 };
     const win = loadPanel('GearOptimizerPanel.mjs', {

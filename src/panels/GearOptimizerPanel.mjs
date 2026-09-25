@@ -744,6 +744,25 @@
   // entry (the static layer a night out carries) is invisible to a day trip.
   // Canonical rule lives in GearKit; mirrored here only for the degraded
   // no-GearKit path and for the surfaces that read the raw SUGGEST table.
+  // The trip style the panel is actually REASONING ABOUT — the raw
+  // `_simTripStyle` is only a stored preference, and the control that sets it
+  // lives inside the simulator drawer. With the simulator OFF there is no trip
+  // being simulated and no way to change it, so the effective style is a DAY
+  // FASTPACK. Reading the stored value directly (whose default is 'overnight')
+  // meant the requirement path said 'day' (see `_simShape`) while the capacity
+  // estimate, the pack summary, the weight totals and the checklist export all
+  // said 'overnight' — one trip, two answers, with Shelter and Sleep
+  // appearing in a pack the matrix had already decided needed neither.
+  // Every surface that DERIVES a pack reads this; only the drawer control that
+  // SETS the style reads the raw one.
+  function _tripStyle() {
+    return _simEnabled ? _simTripStyle : 'day';
+  }
+
+  // Does this catalog entry belong to the simulated trip at all? A `shapes`
+  // entry (the static layer a night out carries) is invisible to a day trip.
+  // Canonical rule lives in GearKit; mirrored here only for the degraded
+  // no-GearKit path and for the surfaces that read the raw SUGGEST table.
   function _shapeOk(sug) {
     if (GK && typeof GK.suggestMatchesShape === 'function') return GK.suggestMatchesShape(sug, _simShape());
     if (!sug || !sug.shapes || !sug.shapes.length) return true;
@@ -2564,7 +2583,8 @@
       if (d && d.durationDays) tripDays = Math.max(1, Number(d.durationDays));
     } catch (_) { }
     var multiDays = Math.max(2, tripDays > 1 ? tripDays : 4);
-    return _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? (multiDays * 800) : 1200;
+    var style = _tripStyle();
+    return style === 'day' ? 500 : style === 'multi' ? (multiDays * 800) : 1200;
   }
 
   // Project the live simulator's total skin-out weight for one strategy.
@@ -2583,7 +2603,7 @@
     var seen = {};
     for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
       var catKey = TAXONOMY.ORDER[k];
-      if (_simTripStyle === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
+      if (_tripStyle() === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
       var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
       var catItems = _tablePackItems(catKey, matchedTemp.key, catAct, seen, null, strategyMode);
       for (var i = 0; i < catItems.length; i++) {
@@ -3360,7 +3380,7 @@
     var packSeen = {};
     for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
       var catKey = TAXONOMY.ORDER[k];
-      if (_simTripStyle === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
+      if (_tripStyle() === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
       var cat = CATS[catKey];
       // Everything the table would show for the simulated conditions gets
       // packed (user request) — closet hits, reuse AND suggestions, deduped
@@ -3551,7 +3571,8 @@
   function _renderPackSummaryModal() {
     // The pack list follows the LIVE simulator temperature, not the anatomy
     // band — otherwise the badge (simTemp) and the listed items disagree.
-    var styleDesc = _simTripStyle === 'day' ? _t('panel.gearOptimizer.styleDay', 'Day Fastpack') : _simTripStyle === 'multi' ? _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek') : _t('panel.gearOptimizer.styleOvernight', 'Overnight');
+    var effStyle = _tripStyle();
+    var styleDesc = effStyle === 'day' ? _t('panel.gearOptimizer.styleDay', 'Day Fastpack') : effStyle === 'multi' ? _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek') : _t('panel.gearOptimizer.styleOvernight', 'Overnight');
     var weatherLabel = _simWeather.toUpperCase();
     var strategyIcon = _mode === 'manual' ? '🖐️' : _mode === 'recommended' ? '✨' : '🪶';
     var strategyModeKey = 'panel.gearOptimizer.mode' + _mode.charAt(0).toUpperCase() + _mode.slice(1);
@@ -3576,7 +3597,7 @@
       }
       if (dLbl && dLbl.durationDays) multiDays = Math.max(2, Number(dLbl.durationDays));
     } catch (_) { }
-    var consLabel = _simTripStyle === 'multi' ? '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables') + ' (' + multiDays + 'd)' : '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables');
+    var consLabel = effStyle === 'multi' ? '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables') + ' (' + multiDays + 'd)' : '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables');
     var totalWt = packedWt + wornWt + consWt;
 
     return '<div class="gop-pack-summary-overlay" id="pack-summary-modal" hidden>' +
@@ -5432,13 +5453,13 @@
     if (copyChecklistBtn) {
       copyChecklistBtn.addEventListener('click', function () {
         var lines = [_t('panel.gearOptimizer.packListHeader', '--- UL TRIP PLANNER PACK LIST ---')];
-        lines.push(_t('panel.gearOptimizer.conditions', 'Conditions:') + ' ' + _simTemp + '°C · ' + _simWeather + ' · ' + _simTripStyle);
+        lines.push(_t('panel.gearOptimizer.conditions', 'Conditions:') + ' ' + _simTemp + '°C · ' + _simWeather + ' · ' + _tripStyle());
         var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
         var targetAct = !_activitiesPluginEnabled() ? 'any'
           : (_activeAct === 'all' ? 'hiking' : _activeAct);
         for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
           var cKey = TAXONOMY.ORDER[k];
-          if (_simTripStyle === 'day' && (cKey === 'Shelter' || cKey === 'Sleep')) continue;
+          if (_tripStyle() === 'day' && (cKey === 'Shelter' || cKey === 'Sleep')) continue;
           var catAct = _categoryHasActivities(cKey) ? targetAct : 'any';
           var catItems = _tablePackItems(cKey, matchedTemp.key, catAct);
           if (catItems.length) {
