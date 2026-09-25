@@ -27,7 +27,7 @@
  * core/render sources so the same names resolve (MapWidget pattern).
  */
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
@@ -202,7 +202,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   function _findOwnedClosetItem(name) {
     var owned = _getOwnedClosetItems();
     for (var i = 0; i < owned.length; i++) {
-      if ((owned[i].name || owned[i].item || '') === name) return owned[i];
+      if ((owned[i].name || owned[i].item || '') && _normGearName(owned[i].name || owned[i].item) === _normGearName(name)) return owned[i];
     }
     return null;
   }
@@ -350,11 +350,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     if (!slotEl || !slotEl.querySelectorAll || typeof document === 'undefined' || !document.createElement) return;
     var live = confirmState && (confirmState.tripState === 'active' || confirmState.tripState === 'complete');
     var used = _readUsedState();
+    var packedKeys = _packedKeySet(packed);
     var rows = slotEl.querySelectorAll('[data-gp-item]');
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       var name = row.getAttribute('data-gp-item') || '';
-      if (!name || packed[name] !== true || !live || row.querySelector('.gp-used-toggle')) continue;
+      if (!name || !_packedKeyHas(packedKeys, name) || !live || row.querySelector('.gp-used-toggle')) continue;
       if (used[name] === undefined) used[name] = true;
       var button = document.createElement('button');
       button.type = 'button';
@@ -400,7 +401,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var found = false;
       for (var di = 0; di < window.lastApiResult.totalList.length; di++) {
         var dix = window.lastApiResult.totalList[di];
-        if (dix && (dix.name || dix.item || '') === name) {
+        if (dix && _normGearName(dix.name || dix.item || '') === _normGearName(name)) {
           found = true;
           // An add is never a pack/unpack instruction: leave the existing
           // row exactly as the user left it.
@@ -424,9 +425,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // Presence is what puts a row in the checklist; `false` is added-but-not-
       // packed, which is exactly the 0-tick state the quick add now lands in.
       if (asUnpacked) {
-        if (curPackState[name] === undefined) curPackState[name] = false;
+        if (curPackState[_checklistKeyFor(curPackState, name)] === undefined) {
+          curPackState[_checklistKeyFor(curPackState, name)] = false;
+        }
       } else {
-        curPackState[name] = true;
+        curPackState[_checklistKeyFor(curPackState, name)] = true;
       }
       _writeChecklist(curPackState);
     } catch (_) {}
@@ -454,7 +457,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var found = false;
       for (var dgi = 0; dgi < window.lastApiResult.totalList.length; dgi++) {
         var dgx = window.lastApiResult.totalList[dgi];
-        if (dgx && (dgx.name || dgx.item || '') === name) {
+        if (dgx && _normGearName(dgx.name || dgx.item || '') === _normGearName(name)) {
           found = true;
           if (dgx.packed !== true) {
             dgx.packed = true;
@@ -477,7 +480,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     } catch (_) {}
     try {
       var curPackState = _getPackedState();
-      curPackState[name] = true;
+      curPackState[_checklistKeyFor(curPackState, name)] = true;
       _writeChecklist(curPackState);
     } catch (_) {}
     try {
@@ -530,7 +533,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     if (!includePacked) {
       try {
         var _packedExcl = _getPackedState();
-        for (var pk in _packedExcl) { if (_packedExcl[pk]) exclude[pk] = true; }
+        for (var pk in _packedExcl) { if (_packedExcl[pk]) exclude[_normGearName(pk)] = true; }
       } catch (_) {}
     }
     var sameSub = [];
@@ -539,7 +542,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     for (var i = 0; i < closet.length; i++) {
       var c = closet[i];
       var cName = c.name || c.item || '';
-      if (!cName || cName === srcName || exclude[cName]) continue;
+      if (!cName || _normGearName(cName) === _normGearName(srcName) || exclude[_normGearName(cName)]) continue;
       var cCat = (c.category || '').toLowerCase();
       var cSub = _subCaption(c) || (c.subcategory ? String(c.subcategory) : '');
       var cSubLower = cSub.toLowerCase().trim();
@@ -738,7 +741,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var out = [];
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
-      if (o.name === curName) continue;
+      if (o.name && _normGearName(o.name) === _normGearName(curName)) continue;
       var oSub = String(o.subcategory || '').toLowerCase().trim();
       var srcSub = String(_gpSourceSub || '').toLowerCase().trim();
       if (_gpChipSub && srcSub && oSub && srcSub.indexOf(oSub) < 0 && oSub.indexOf(srcSub) < 0) continue;
@@ -746,7 +749,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var srcCat = String(_gpSourceCat || '').toLowerCase().trim();
       if (_gpChipCat && srcCat && oCat && oCat.indexOf(srcCat) < 0 && srcCat.indexOf(oCat) < 0) continue;
       var inPack = false;
-      try { inPack = _getPackedState()[o.name] === true; } catch (_) {}
+      try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), o.name); } catch (_) {}
       if (!_gpChipPacked && inPack) continue;
       if (q && (String(o.name) + ' ' + String(o.brand || '') + ' ' + String(o.category || '') + ' ' + String(o.subcategory || '')).toLowerCase().indexOf(q) < 0) continue;
       out.push(o);
@@ -813,7 +816,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var warnPill = _gpTempWarn(it) ? '<span class="gp-temp-warn" title="Not rated for the trip\u2019s low temp">\u26A0\uFE0F ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
       var micros = '';
       var inPack = false;
-      try { inPack = _getPackedState()[it.name] === true; } catch (_) {}
+      try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), it.name); } catch (_) {}
       if (inPack) micros += '<span class="gp-micro packed">IN PACK</span>';
       if (it === lightest) micros += '<span class="gp-micro best">\uD83E\uDEB6 LIGHTEST</span>';
       var picked = !!( _gpPicked && _gpPicked.name === it.name);
@@ -1481,7 +1484,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var it = allItems[i];
       if (!it) continue;
       var wt = Number(it.weight || it.weightG) || 0;
-      var isPk = !!packed[it._name || it.name || it.item];
+      var isPk = _packedKeyHas(_packedKeySet(packed), it._name || it.name || it.item);
       var isWorn = (wornState[it._name || it.name || it.item] === true) || it.weightType === 'worn' || Number(it.weightType) === 1;
       var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
       if (isPk) {
@@ -2036,12 +2039,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var toPackN = visible.length ? Math.max(0, visible.length - visiblePacked) : Math.max(0, totalCount - packedCount);
     var toUnpackN = packedCount;
     // A fresh recommended/manual canvas can show real, tickable rows before
-    // any checklist key exists. Pack All must remain actionable for those
-    // visible rows; Unpack All and Summary still require an actual checklist
-    // entry, so each control's availability answers its own action.
+    // any checklist key exists. Pack All and Summary must remain actionable
+    // for those visible rows; Summary opens the shared viewer and honestly
+    // shows its empty state until the user packs something. Unpack All still
+    // requires an actual packed checklist entry because it has no visible
+    // unpackable subject before then.
     var packDisabled = !hasChecklist && visible.length === 0;
     var unpackDisabled = packedCount <= 0;
-    var summaryDisabled = !hasChecklist;
+    var summaryDisabled = !hasChecklist && visible.length === 0;
     var actionsDisabled = packDisabled && unpackDisabled && summaryDisabled;
     var progressStatus = hasChecklist
       ? '&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
@@ -2435,6 +2440,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     for (var ri = 0; ri < allRows.length; ri++) {
       if (allRows[ri] && allRows[ri].classList) allRows[ri].classList.remove('popover-open');
     }
+    if (wasOpen) {
+      if (pop) pop.hidden = true;
+      _syncGpPopCardClass(slotEl);
+      return true;
+    }
     // Click ownership: the popover stays open until its close control, an
     // action, or an outside click closes it.
     if (!wasOpen && pop) {
@@ -2682,7 +2692,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     for (var pm = 0; pm < missingItems.length; pm++) {
       var mm = missingItems[pm];
       var match = mm._closetMatch;
-      if (match && packed[(match.name || match.item || '')] === true) {
+      if (match && _packedKeyHas(_packedKeySet(packed), match.name || match.item || '')) {
         var mcName = match.name || match.item || '';
         var alreadyInList = false;
         for (var ali = 0; ali < allItems.length; ali++) {
@@ -2698,7 +2708,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     }
     missingItems = missingItems.filter(function (m) {
       var mt = m._closetMatch;
-      return !(mt && packed[(mt.name || mt.item || '')] === true);
+      return !(mt && _packedKeyHas(_packedKeySet(packed), mt.name || mt.item || ''));
     });
     _currentMissing = missingItems;
 
@@ -2709,7 +2719,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (!item) continue;
       var name = item.name || item.item || '';
       if (!name) continue;
-      var cat = _catOfItem(item);
+      if (_isAnyTempSleepAccessory(item)) item._displayCategory = 'Sleep';
+      var cat = item._displayCategory || _catOfItem(item);
       if (!_isCategoryAllowed(cat, draft)) continue;
       item._name = name;
       item._badge = _tagItem(item, wxCtx);
@@ -2778,6 +2789,17 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         }
         var _carryRecommended = false;
         var _presentCarry = false;
+        var _selectedBackpack = false;
+        for (var sbi = 0; sbi < filtered.length; sbi++) {
+          var sbIt = filtered[sbi];
+          if (sbIt && sbIt._badge === 'auto' && _sharedSelected &&
+              _sharedSelected[sbIt._name || sbIt.name || sbIt.item || ''] &&
+              _catOfItem(sbIt) === 'Backpack') {
+            _selectedBackpack = true;
+            break;
+          }
+        }
+        var _backpackFallbackShown = false;
         for (var pli = 0; pli < filtered.length; pli++) {
           var pIt = filtered[pli];
           if (pIt && _layer(pIt).cls === 'carry'
@@ -2791,6 +2813,15 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           if (!lIt) continue;
           var lName = lIt._name || lIt.name || lIt.item || '';
           var lPresent = _packedKeyHas(_listPresent, lName);
+          var lIsBackpack = _catOfItem(lIt) === 'Backpack';
+          // Backpack is a first-class carry role, not an optional temperature-
+          // rated clothing pick. If its stored bestFor metadata does not match
+          // the current band, keep one owned Backpack row visible instead of
+          // turning the always-rendered Backpack shell into "0 item".
+          if (lIsBackpack && !lIt._badge && !lPresent) {
+            if (_selectedBackpack || _backpackFallbackShown) continue;
+            _backpackFallbackShown = true;
+          }
           // Presence is the user's explicit list choice and wins over the
           // automatic one-per-layer recommendation. Without this guard, an
           // unticked compatible alternative could not remain beside the pick
@@ -2800,9 +2831,20 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
             if (_presentCarry || _carryRecommended) continue;
             _carryRecommended = true;
           }
-          if (lIt._badge || lPresent) _listRows.push(lIt);
+          if (lIt._badge || lPresent || lIsBackpack) _listRows.push(lIt);
         }
         filtered = _listRows;
+
+        // Coverage and visibility must be based on the SAME list. Before this,
+        // the missing scan ran against the full allItems universe and treated
+        // an owned quilt/bag as coverage, while the auto-list rule below then
+        // withheld that same item because its bestFor rating did not fit the
+        // current band. The result was no owned bag row AND no missing bag
+        // recommendation — a required Sleep role disappeared entirely.
+        if (currentStrategy !== 'manual') {
+          missingItems = _detectMissingMandatory(filtered, wxCtx, draft);
+          _currentMissing = missingItems;
+        }
       }
     }
 
@@ -2812,7 +2854,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var categorized = {};
     for (var fi = 0; fi < filtered.length; fi++) {
       var f = filtered[fi];
-      var cat = _catOfItem(f);
+      var cat = f._displayCategory || _catOfItem(f);
       if (!categorized[cat]) categorized[cat] = [];
       categorized[cat].push(f);
     }
@@ -2925,8 +2967,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
     var totalItems = filtered.length;
     var packedCount = 0;
+    var packedKeys = _packedKeySet(packed);
     for (var pi = 0; pi < filtered.length; pi++) {
-      if (packed[filtered[pi]._name] === true) packedCount++;
+      if (_packedKeyHas(packedKeys, filtered[pi]._name)) packedCount++;
     }
     var pct = totalItems > 0 ? Math.round((packedCount / totalItems) * 100) : 0;
     // The interactive card's own completion statements (mini preview, mobile
@@ -2942,9 +2985,9 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     var carryWt = 0;
     for (var iw = 0; iw < filtered.length; iw++) {
       var itw = filtered[iw];
-      if (!itw || packed[itw._name] !== true) continue;
+      if (!itw || !_packedKeyHas(packedKeys, itw._name)) continue;
       var itwType = _wtType(itw);
-      if ((wornState[itw._name] === true) || itwType === 'worn') continue;
+      if ((wornState[_checklistKeyFor(wornState, itw._name)] === true) || itwType === 'worn') continue;
       carryWt += Number(itw.weight || 0);
     }
     // Activity badge and subtitle profile chips (Mockup V2 Parity). Computed
@@ -3268,8 +3311,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
       // Close any open detail popover when clicking elsewhere in the card.
       // A row click is excluded because its later branch owns the toggle.
-      if (e.target.closest && !e.target.closest('.gp-detail-pop')
-          && !e.target.closest('[data-gp-detail]') && !e.target.closest('.gp-item')) {
+      if (e.target.closest && !e.target.closest('.gp-detail-pop') && !e.target.closest('.gp-item')) {
         var popList = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
         for (var pci = 0; pci < popList.length; pci++) {
           if (popList[pci] && !popList[pci].hidden) popList[pci].hidden = true;
@@ -3701,33 +3743,36 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         // is the user's choice, so they fall through to the normal persist
         // path (nothing is auto-packed).
         var state = _getPackedState();
-        state[itemName] = !(state[itemName] === true);
+        var itemKey = _checklistKeyFor(state, itemName);
+        state[itemKey] = !(state[itemKey] === true);
         _writeChecklist(state);
         try {
           var usageState = _readUsedState();
-          if (state[itemName] === true && usageState[itemName] === undefined) usageState[itemName] = true;
-          if (state[itemName] !== true) delete usageState[itemName];
+          if (state[itemKey] === true && usageState[itemName] === undefined) usageState[itemName] = true;
+          if (state[itemKey] !== true) delete usageState[itemName];
           _writeUsedState(usageState);
         } catch (_) {}
         // Unpacking a ghost (packed-not-in-closet item) removes it from the
         // ghost map too, or it would re-merge as an unchecked row on every
         // reload until deleted (reviewer nit).
-        if (state[itemName] !== true) {
+        if (state[itemKey] !== true) {
           try {
             var gm2 = _getGhostPacked();
             if (gm2[itemName]) { delete gm2[itemName]; _setGhostPacked(gm2); }
+            var ghostKey = _checklistKeyFor(gm2, itemName);
+            if (ghostKey !== itemName && gm2[ghostKey]) { delete gm2[ghostKey]; _setGhostPacked(gm2); }
           } catch (_) {}
         }
         // Packing a NOT-IN-CLOSET recommendation (no closet match): ghost-pack
         // it so the row survives reloads, surfaces a warning toast, and renders
         // as a real packed row. Owned-match rows (item IS in the closet) just
         // write the checklist entry — no ghost, no warning.
-        if (recCb && state[itemName] === true) {
+        if (recCb && state[itemKey] === true) {
           try {
             var _closetItems = _getOwnedClosetItems();
             var _inCloset = false;
             for (var ci = 0; ci < _closetItems.length; ci++) {
-              if ((_closetItems[ci].name || _closetItems[ci].item || '') === itemName) { _inCloset = true; break; }
+              if (_normGearName(_closetItems[ci].name || _closetItems[ci].item || '') === _normGearName(itemName)) { _inCloset = true; break; }
             }
             if (!_inCloset) {
               var _gm = _getGhostPacked();
@@ -3769,8 +3814,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           if (window.lastApiResult && window.lastApiResult.totalList) {
             for (var ui = 0; ui < window.lastApiResult.totalList.length; ui++) {
               var uiName = (window.lastApiResult.totalList[ui].name || window.lastApiResult.totalList[ui].item || '');
-              if (uiName === itemName) {
-                window.lastApiResult.totalList[ui].packed = state[itemName];
+              if (uiName && _normGearName(uiName) === _normGearName(itemName)) {
+                window.lastApiResult.totalList[ui].packed = state[itemKey];
               }
             }
           }
@@ -3792,13 +3837,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // not no-op by repacking everything.
       var packCatBtn = e.target.closest('.gp-pack-btn[data-gp-pack-cat]');
       if (packCatBtn) {
-        var packCat = packCatBtn.getAttribute('data-gp-pack-cat');
-        if (packCat) {
+        var packCat = packCatBtn.getAttribute('data-gp-pack-cat');          if (packCat) {
           var pState = _getPackedState();
+          var pKeys = _packedKeySet(pState);
           var pItems = categorized[packCat] || [];
           var pAnyUnpacked = false;
           for (var pi2 = 0; pi2 < pItems.length; pi2++) {
-            if (pItems[pi2] && pItems[pi2]._name && !(pState[pItems[pi2]._name] === true)) {
+            if (pItems[pi2] && pItems[pi2]._name && !_packedKeyHas(pKeys, pItems[pi2]._name)) {
               pAnyUnpacked = true;
               break;
             }
@@ -3808,14 +3853,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
               // Every row is user-toggleable (nothing auto-packed) — Pack all
               // marks derived hydration rows too.
               if (pItems[pi3] && pItems[pi3]._name) {
-                pState[pItems[pi3]._name] = true;
+                pState[_checklistKeyFor(pState, pItems[pi3]._name)] = true;
                 if (pItems[pi3].packed !== undefined) pItems[pi3].packed = true;
               }
             }
           } else {
             for (var pi4 = 0; pi4 < pItems.length; pi4++) {
               if (pItems[pi4] && pItems[pi4]._name) {
-                delete pState[pItems[pi4]._name];
+                delete pState[_checklistKeyFor(pState, pItems[pi4]._name)];
                 if (pItems[pi4].packed !== undefined) pItems[pi4].packed = false;
               }
             }
@@ -3896,7 +3941,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           // save, not on the next drift check).
           var missingName = missingRow.getAttribute('data-gp-missing') || missingRow.getAttribute('data-gp-item') || '';
           var groupEl = missingRow.closest ? missingRow.closest('.gp-group') : null;
-          var missingCat = groupEl ? groupEl.getAttribute('data-gp-cat') : '';
+          // Bivy is displayed in the Sleep checklist group but remains
+          // canonically Shelter. The row carries its real category so Add to
+          // Closet does not create a Shelter system as Sleep clothing.
+          var missingCat = missingRow.getAttribute('data-gp-missing-cat')
+            || (groupEl ? groupEl.getAttribute('data-gp-cat') : '');
           // globalShowAddGearModalWithPrefilledItem opens the Add Gear dialog
           // in CREATE mode with the name + category pre-filled (_forceCreate
           // keeps the "➕ Create New Gear Item" chrome + add RPC even though a
@@ -3943,7 +3992,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
                 // add-to-closet now packs too).
                 try {
                   var pkState = _getPackedState();
-                  pkState[missingName] = true;
+                  pkState[_checklistKeyFor(pkState, missingName)] = true;
                   _writeChecklist(pkState);
                 } catch (_) {}
                 // Ghost reconciliation (user review): creating the closet item
@@ -3987,7 +4036,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
                 // the spot, not on the next drift check).
                 try {
                   var pkState2 = _getPackedState();
-                  pkState2[missingName] = true;
+                  pkState2[_checklistKeyFor(pkState2, missingName)] = true;
                   _writeChecklist(pkState2);
                 } catch (_) {}
                 try {
@@ -4290,16 +4339,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var delBtn = e.target.closest('[data-gp-delete]');
       if (delBtn) {
         _deleteItemFromPack(slotEl, props, delBtn.getAttribute('data-gp-delete'));
-        return;
-      }
-
-      // Detail popover toggle (⋯ button) — the item row is also an explicit
-      // click target. No hover path opens this view.
-      var detBtn = e.target.closest('[data-gp-detail]');
-      if (detBtn) {
-        if (e.stopPropagation) e.stopPropagation();
-        var detRow = detBtn.closest ? (detBtn.closest('.gp-item') || detBtn.closest('[data-gp-item]')) : null;
-        _openRowDetailPop(slotEl, detRow);
         return;
       }
 
@@ -4669,9 +4708,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         // `_gpActBadgesHtml` (GearKit.actBadgeLabel) — never a private label.
         var tempI = _gpTempInfo(m);
         // Badges sit INLINE to the right of name + cat (row layout on
-        // .gp-qa-info); the far-right ⋯ opens the SAME item-details
-        // popover the pack rows use (_buildQaDetailHtml → _detailPopover),
-        // wired by the existing data-gp-detail handler on the card.
+        // .gp-qa-info); clicking the result row opens the same item-details
+        // popover the pack rows use (_buildQaDetailHtml → _detailPopover).
         rHtml += '<div class="gp-item gp-qa-result">' +
           '<span class="gp-qa-ico">' + _thumb(m) + '</span>' +
           '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span>' +
@@ -4681,7 +4719,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           '</span></div>' +
           '<span class="gp-qa-wt">' + _fmtWt(mWt) + '</span>' +
           actionBtns +
-          '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(mName) + '" title="More options" aria-label="More options for ' + _esc(mName) + '">&#8943;</button>' +
           _buildQaDetailHtml(m, { name: mName, cat: mCat, sub: mSub, wt: mWt, collision: collisionItem && collisionItem._name !== mName ? collisionItem : null }) +
         '</div>';
       });
@@ -5361,14 +5398,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
       '.gp-weight { width:48px; font-family:var(--font-display,Sora,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
       '.gp-weight:hover { color:var(--text-primary,#f8fafc); } ' +
-      '.row-more, .gp-row-more, .gp-ra { width:26px; height:26px; border-radius:7px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.10); color:var(--text-tertiary,#64748b); font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s; padding:0; margin:0; flex-shrink:0; } ' +
-      // User request: on touch devices (mobile) show the more button always;
-      // on desktop (hover-capable) hide it until the row is hovered.
-      '@media (hover: hover) and (pointer: fine) { .row-more, .gp-row-more { opacity:0; } .gp-item:hover .row-more, .gp-item:hover .gp-row-more, .gp-item .row-more:focus-visible, .gp-item .gp-row-more:focus-visible { opacity:1; color:var(--text-secondary,#94a3b8); border-color:rgba(255,255,255,0.22); } } ' +
-      '@media (hover: none), (pointer: coarse) { .row-more, .gp-row-more { opacity:1; } } ' +
-      '.gp-item .row-more:hover, .gp-item .gp-row-more:hover { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.30); } ' +
-      '.gp-item.popover-open .row-more, .gp-item.popover-open .gp-row-more { opacity:1; background:rgba(6,182,212,0.16); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.4); } ' +
-      '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { min-width:50px; width:auto; } .gp-weight { width:42px; } .row-more, .gp-row-more { width:24px; height:24px; } } ' +
+      '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { min-width:50px; width:auto; } .gp-weight { width:42px; } } ' +
       '.gp-item-must { background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.3); border-radius:10px; } ' +
       '.gp-item-must:hover { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.55); } ' +
       '.gp-item-rec { background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.3); border-radius:10px; } ' +
