@@ -11119,8 +11119,8 @@ async function runTests() {
         'manual rail stays closet-only: 7 items / 250 g (got ' + manual.cnt + ', ' + manual.wt + ')');
       t.assert(recommended.cnt === 30 && recommended.wt === '5.62 kg',
         'recommended rail projects one shared-policy pick per layer across all bands: 30 / 5.62 kg (got ' + recommended.cnt + ', ' + recommended.wt + ')');
-      t.assert(ultralight.cnt === 14 && ultralight.wt === '3.53 kg',
-        'ultralight rail projects one shared-policy pick per layer across all bands: 14 / 3.53 kg (got ' + ultralight.cnt + ', ' + ultralight.wt + ')');
+      t.assert(ultralight.cnt === 18 && ultralight.wt === '3.78 kg',
+        'ultralight rail keeps every visible one-per-layer pick across all bands: 18 / 3.78 kg (got ' + ultralight.cnt + ', ' + ultralight.wt + ')');
       // A live mode switch rebuilds the rail through _softRefreshAll.
       {
         const win = loadPanel('GearOptimizerPanel.mjs', base());
@@ -11137,8 +11137,8 @@ async function runTests() {
         t.assert(cntOf() === 30,
           'switching to Recommended updates the rail badge in place (7 → ' + cntOf() + ', expected 30)');
         setMode(slot, 'ultralight');
-        t.assert(cntOf() === 14,
-          'switching to Ultralight updates the rail badge in place (→ ' + cntOf() + ', expected 14)');
+        t.assert(cntOf() === 18,
+          'switching to Ultralight updates the rail badge in place (→ ' + cntOf() + ', expected 18)');
       }
     }
 
@@ -11198,6 +11198,69 @@ async function runTests() {
       const rows = slot.querySelectorAll('.summary-item-row').length;
       t.assert(rows > 4,
         'recommended summary lists more than the manual closet rows (got ' + rows + ')');
+    }
+
+    // 3b2. Ultralight Pack Summary preserves the exact one-per-layer matrix
+    //      projection, including wrong-activity reuse and warmer-rated risk
+    //      picks. A second match pass used to discard four visible clothing
+    //      chips at 15–18°C Hiking (gloves, active, static and bottoms).
+    {
+      const UL_ITEMS = [
+        { name: 'Cycling Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', weight: 30, bestForTemp: 'any', bestForActivity: 'cycling' },
+        { name: 'Light Gloves / Liners', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Gloves', weight: 35, bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+        { name: 'Windshirtj', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', weight: 56, bestForTemp: 'range5_8', bestForActivity: 'hiking' },
+        { name: 'Fleece / Grid Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', weight: 250, bestForTemp: 'range2_5', bestForActivity: 'hiking' },
+        { name: 'Cycling Windbreaker', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', weight: 180, bestForTemp: 'any', bestForActivity: 'cycling' },
+        { name: 'Insulated Pants', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', weight: 120, bestForTemp: 'lt0', bestForActivity: 'hiking' },
+        { name: 'Ankle Liner Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', weight: 30, bestForTemp: 'range15_18', bestForActivity: 'hiking' },
+        { name: 'Trail Sandals', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', weight: 420, bestForTemp: 'range15_18', bestForActivity: 'hiking' },
+      ];
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({
+          'td_gop_mode': 'ultralight', 'td_gop_sim': '1', 'td_gop_temp': '17', 'td_gop_act': 'hiking',
+        }),
+        cachedGearItems: UL_ITEMS,
+      }));
+      const slot = mount(win);
+      const matrixRow = Array.from(slot.querySelectorAll('.gop-rule-row')).find((row) => {
+        const trigger = row.querySelector('[data-open-anatomy-temp]');
+        return trigger
+          && trigger.getAttribute('data-open-anatomy-temp') === 'range15_18'
+          && trigger.getAttribute('data-open-anatomy-act') === 'hiking';
+      });
+      const matrixNames = matrixRow
+        ? Array.from(matrixRow.querySelectorAll('.gop-c-name')).map((el) => el.textContent || '')
+        : [];
+      const expectedNames = UL_ITEMS.map((item) => item.name).sort();
+      t.assert(matrixNames.length === 8
+        && matrixNames.slice().sort().join('|') === expectedNames.join('|'),
+        '15–18°C Hiking Ultralight matrix shows all eight Clothing picks (got ' + matrixNames.join(', ') + ')');
+
+      slot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-pack') }));
+      const summaryStart = slot.innerHTML.indexOf('<div class="gop-pack-summary-overlay"');
+      const summaryEnd = slot.innerHTML.indexOf('<div class="gop-score-modal-overlay"', summaryStart);
+      const summaryHtml = summaryStart === -1 ? '' : slot.innerHTML.slice(summaryStart, summaryEnd === -1 ? undefined : summaryEnd);
+      t.assert(expectedNames.every((name) => summaryHtml.indexOf(name) !== -1),
+        'Simulated Trip Pack Summary keeps every visible Clothing pick, including Ultralight reuse/risk items (missing: '
+        + expectedNames.filter((name) => summaryHtml.indexOf(name) === -1).join(', ') + ')');
+
+      // Print/PDF uses a standalone document rather than the viewport-bound
+      // modal, and must carry the same complete item set into print HTML.
+      let printDocument = '';
+      let printCalls = 0;
+      win.print = () => {};
+      win.open = () => ({
+        document: {
+          open() {},
+          write(html) { printDocument = html; },
+          close() {},
+        },
+        focus() {},
+        print() { printCalls++; },
+      });
+      win.GearOptimizerPanel.printPackSummary();
+      t.assert(printCalls === 1 && expectedNames.every((name) => printDocument.indexOf(name) !== -1),
+        'Print/PDF exports every visible Clothing pick into its standalone document');
     }
 
     // 3c. The modal body is the FLEX SCROLL REGION: the shared shell is
