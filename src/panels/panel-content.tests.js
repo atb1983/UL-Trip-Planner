@@ -6493,7 +6493,7 @@ async function runTests() {
   // Closet full (mountPanel unmounts the current panel; opts.fullscreen
   // keeps the sheet full). designingContext only when actually designing.
   await tester.group('GearOptimizerPanel: Closet switch closes the optimizer full panel and opens the closet full', (t) => {
-    const ls = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+    const ls = () => ({ getItem: (k) => k === 'td_gop_view' ? 'table' : null, setItem() {}, removeItem() {} });
     const base = (extra) => Object.assign({
       localStorage: ls(),
       cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
@@ -8653,8 +8653,8 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'recommended' }) }));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('gop-chip-sug') !== -1 && html.indexOf('gop-chip-reuse') !== -1,
-        'recommended mode adds suggestion + reuse chips');
+      t.assert(html.indexOf('gop-chip-sug') !== -1 && html.indexOf('gop-chip-reuse') === -1,
+        'recommended mode adds suggestion chips without reuse chips');
       t.assert(html.indexOf('gop-ov-hint--recommended') !== -1
         && html.indexOf('gop-ov-hint--manual') === -1 && html.indexOf('gop-ov-hint--ultralight') === -1,
         'overflow hint renders ONLY the recommended-mode description');
@@ -8730,8 +8730,8 @@ async function runTests() {
           'recommended table: one closet chip per cell (got max ' + maxChips + ', stacked=' + stacked + ')');
         t.assert(!hitAndReuse,
           'recommended table: a cell never stacks a hit beside a reuse of the same layer');
-        t.assert(html.indexOf('gop-chip-reuse') !== -1 && html.indexOf('gop-chip-sug') !== -1,
-          'recommended table still offers reuse (no-hit cells) + suggestion chips');
+        t.assert(html.indexOf('gop-chip-reuse') === -1 && html.indexOf('gop-chip-sug') !== -1,
+          'recommended table uses suggestions only and never reuses wrong-activity items');
       }
       {
         const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
@@ -9023,7 +9023,7 @@ async function runTests() {
   // subcategory) bucket into it instead of falling through to Other or
   // being dropped by the layer classifier.
   await tester.group('GearOptimizerPanel: Backpack category leads the rail (before Clothing)', (t) => {
-    const ls = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+    const ls = () => ({ getItem: (k) => k === 'td_gop_view' ? 'table' : null, setItem() {}, removeItem() {} });
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const win = loadPanel('GearOptimizerPanel.mjs', {
       localStorage: ls(),
@@ -9068,11 +9068,35 @@ async function runTests() {
       'non-backpack items stay out of the Backpack matrix');
   });
 
+  await tester.group('GearOptimizerPanel: compact view has an ALL category projection', (t) => {
+    const state = {
+      'td_gop_view': 'compact',
+      'td_gop_cat': 'Clothing',
+      'td_gop_mode': 'recommended',
+    };
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: (key) => state[key] || null, setItem() {}, removeItem() {} },
+      cachedGearItems: [],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const allTab = slot.querySelector('[data-gop-cat="all"]');
+    t.assert(allTab !== null, 'compact view puts ALL first in the category rail');
+    t.assert(slot.querySelector('[data-gop-cat="Backpack"]') !== null,
+      'compact view retains the canonical category tabs behind ALL');
+    allTab.dispatchEvent({ type: 'click', target: allTab, preventDefault() {}, stopPropagation() {} });
+    t.assert(slot.querySelectorAll('.gop-compact-card').length > 8
+      && ['Backpack', 'Clothing', 'Sleep', 'Shelter'].every((cat) => slot.innerHTML.indexOf('>' + cat + '<') !== -1),
+      'ALL shows every category in compact view');
+  });
+
   await tester.group('GearOptimizerPanel: lighter reuse suppresses any-temperature socks', (t) => {
     const state = {
       'td_gop_cat': 'Clothing',
       'td_gop_view': 'table',
-      'td_gop_mode': 'recommended',
+      'td_gop_mode': 'ultralight',
       'td_gop_sim': '1',
       'td_gop_temp': '25',
       'td_gop_act': 'cycling',
@@ -9109,7 +9133,7 @@ async function runTests() {
     const coldState = {
       'td_gop_cat': 'Clothing',
       'td_gop_view': 'table',
-      'td_gop_mode': 'recommended',
+      'td_gop_mode': 'ultralight',
       'td_gop_sim': '1',
       'td_gop_temp': '-5',
       'td_gop_act': 'cycling',
@@ -9145,7 +9169,7 @@ async function runTests() {
     const reuseWinsState = {
       'td_gop_cat': 'Clothing',
       'td_gop_view': 'table',
-      'td_gop_mode': 'recommended',
+      'td_gop_mode': 'ultralight',
       'td_gop_sim': '1',
       'td_gop_temp': '5',
       'td_gop_act': 'cycling',
@@ -10364,10 +10388,10 @@ async function runTests() {
       return out;
     };
 
-    // 1. Recommended + Sleep, no Sleep items → the pants + base shirt show
+    // 1. Ultralight + Sleep, no Sleep items → the pants + base shirt show
     //    as 🛌 sleep reuse chips (Bottom + Top cells); the shell never does.
     {
-      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls({ 'td_gop_mode': 'recommended' }) }));
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls({ 'td_gop_mode': 'ultralight' }) }));
       const html = win.GearOptimizerPanel.getContent({});
       t.assert(html.indexOf('🛌 sleep') !== -1,
         'cross-category reuse chips carry the 🛌 sleep badge');
@@ -10383,7 +10407,7 @@ async function runTests() {
     //    too (a neck buff is offered as sleep insulation, same as the tops).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', base({
-        localStorage: ls({ 'td_gop_mode': 'recommended' }),
+        localStorage: ls({ 'td_gop_mode': 'ultralight' }),
         cachedGearItems: [PANTS, SHIRT, SHELL,
           { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'hiking' }],
       }));
@@ -10424,7 +10448,7 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls({ 'td_gop_mode': 'ultralight' }) }));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('Hiking Pants') !== -1 && html.indexOf('sleep in these') !== -1,
+      t.assert(html.indexOf('Hiking Pants') !== -1 && html.indexOf('wear these to sleep') !== -1,
         'ultralight picks the lightest cross-category sleep reuse (title explains)');
     }
 
@@ -10609,9 +10633,11 @@ async function runTests() {
       const notice = slot.querySelector('.gop-ultralight-savings');
       const text = collectText(notice);
       t.assert(notice !== null && notice.getAttribute('role') === 'status'
-        && text.indexOf('Weight saved vs Recommended') !== -1
+        && text.indexOf('Weight comparison') !== -1
         && text.indexOf('Total skin-out:') !== -1
-        && /\d+\.\d{2} kg/.test(text),
+        && /\d+\.\d{2} kg vs \d+\.\d{2} kg/.test(text)
+        && (text.indexOf('Weight saved vs Recommended') !== -1
+          || text.indexOf('Ultralight is') !== -1),
         'Ultralight states the live saving versus Recommended, including both totals');
       const savingsCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'));
       const savingsStart = savingsCss.indexOf('.gop-ultralight-savings {');
@@ -10630,7 +10656,10 @@ async function runTests() {
         ],
       }));
       const notice = mount(win).querySelector('.gop-ultralight-savings');
-      t.assert(notice !== null && collectTextForTest(notice).indexOf('Weight saved vs Recommended') !== -1,
+      const noticeText = notice && collectTextForTest(notice);
+      t.assert(notice !== null && noticeText.indexOf('Weight comparison') !== -1
+        && (noticeText.indexOf('Weight saved vs Recommended') !== -1
+          || noticeText.indexOf('Ultralight is') !== -1),
         'the Ultralight comparison remains visible when Live Simulator is off');
     }
     {
@@ -10712,7 +10741,7 @@ async function runTests() {
         { name: 'Cold Static', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
       ];
       const reuseWin = loadPanel('GearOptimizerPanel.mjs', base({
-        localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_sim': '1', 'td_gop_temp': '5', 'td_gop_act': 'cycling' }),
+        localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_sim': '1', 'td_gop_temp': '5', 'td_gop_act': 'cycling' }),
         cachedGearItems: reusableCyclingItems,
       }));
       const reuseSlot = mount(reuseWin);

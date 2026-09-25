@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
+import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
 
   // Layer class → icon for the item-details subcategory badge (the LAYERS
   // entries in GearPackCore carry cls/label/color but no icon; this map
@@ -35,15 +35,18 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
   function _buildPackSummaryHtml(filtered, packed) {
     var wornState = _getWornState();
     var wo = _getWeightOverrides();
+    var packedKeys = _packedKeySet(packed);
     var byCat = {};
     var packedWt = 0, wornWt = 0, consWt = 0, count = 0;
     for (var i = 0; i < filtered.length; i++) {
       var it = filtered[i];
-      if (!it || !it._name || packed[it._name] !== true) continue;
+      if (!it || !it._name || !_packedKeyHas(packedKeys, it._name)) continue;
       var wt = Number(it.weight || 0);
-      if (wo && wo[it._name] != null) wt = Number(wo[it._name]) || 0;
+      var weightKey = _checklistKeyFor(wo, it._name);
+      if (wo && wo[weightKey] != null) wt = Number(wo[weightKey]) || 0;
+      var stateKey = _checklistKeyFor(wornState, it._name);
       var role = 'packed';
-      if (wornState[it._name] === true || _wtType(it) === 'worn') role = 'worn';
+      if (wornState[stateKey] === true || _wtType(it) === 'worn') role = 'worn';
       else if (_wtType(it) === 'consumable') role = 'consumable';
       if (role === 'worn') wornWt += wt;
       else if (role === 'consumable') consWt += wt;
@@ -158,7 +161,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
   }
 
   /**
-   * Quick-add result row → hidden item-details popover (the far-right ⋯).
+   * Quick-add result row → hidden item-details popover.
    * Same _detailPopover body as the pack rows so the QA row opens the
    * EXISTING details view — never a second markup source. Actions land the
    * candidate through the shared data-gp-qa-add / data-gp-qa-swap handlers
@@ -166,7 +169,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
    * reuses data-gp-detail-full.
    * @param {object} item closet candidate (name/category/weight/bestFor*)
    * @param {{name:string, cat:string, sub:string, wt:number, collision?:object}} opts
-   * @returns {string} hidden `.gp-detail-pop` shell (revealed by data-gp-detail)
+   * @returns {string} hidden `.gp-detail-pop` shell (revealed by a row click)
    */
   function _buildQaDetailHtml(item, opts) {
     opts = opts || {};
@@ -254,9 +257,9 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
       var it = filtered[i];
       if (!it) continue;
       var nm = it._name || it.name || it.item || '';
-      if (!packed || packed[nm] !== true) continue;
+      if (!packed || !_packedKeyHas(_packedKeySet(packed), nm)) continue;
       var itType = _wtType(it);
-      if ((wornState[nm] === true) || itType === 'worn') continue; // worn — not in the pack
+      if ((wornState[_checklistKeyFor(wornState, nm)] === true) || itType === 'worn') continue; // worn — not in the pack
       var wt = Number(it.weight || 0);
       if (wt <= 0) continue;
       // Identify the backpack via the shared _isCarryItem (explicit flag or
@@ -318,6 +321,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
   }
 
   function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual, activeFilter) {
+    var packedKeys = _packedKeySet(packed);
     var wornState = _getWornState();
     var html = '';
     var listOrder = _catOrder();
@@ -331,7 +335,13 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
       var cn = catNames[ci];
       if (!_isCategoryAllowed(cn, draft)) continue;
       var items = categorized[cn] || [];
-      var catMissing = (missingItems || []).filter(function(m) { return _catOfItem(m) === cn; });
+      // A few recommendations have a deliberate checklist display category
+      // (Bivy is canonically Shelter but belongs beside the sleep system in
+      // this view). The item's `category` remains canonical for persistence;
+      // `_displayCategory` is presentation-only and prevents a duplicate row.
+      var catMissing = (missingItems || []).filter(function(m) {
+        return (m._displayCategory || _catOfItem(m)) === cn;
+      });
       var isCatVisible = !activeFilter || activeFilter === 'all' || activeFilter === cn || _catKey(activeFilter) === _catKey(cn);
       // ALWAYS render every main category header — even a category with zero
       // items shows its header so the user can see the full category set
@@ -343,13 +353,13 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
       for (var cii = 0; cii < items.length; cii++) {
         // Nothing is auto-packed (user rule): derived hydration rows count
         // toward the category total only when the user actually packed them.
-        if (packed[items[cii]._name] === true) catPacked++;
+        if (_packedKeyHas(packedKeys, items[cii]._name)) catPacked++;
         else if (items[cii]._badge === 'must' || items[cii]._must === true) reqUnpacked++;
       }
       // Required-but-unentered: missing mandatory recommendations for this
       // category that aren't packed yet (an owned closet match can be packed).
       for (var cmi = 0; cmi < catMissing.length; cmi++) {
-        if (!(packed[catMissing[cmi]._name] === true)) reqUnpacked++;
+        if (!_packedKeyHas(packedKeys, catMissing[cmi]._name)) reqUnpacked++;
       }
       var allDone = items.length > 0 && catPacked === items.length;
       var totalDisplayCount = items.length + catMissing.length;
@@ -438,20 +448,28 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
          // it properly.
          // The row carries a dedicated checkbox (data-gp-cb-pack) for packing;
         // tapping the row itself does NOT pack/unpack — only the checkbox does.
-         var mSubTxt = _subCaption(match || m) || (m._layer && m._layer.label) || '';
+        // A Bivy recommendation is displayed in Sleep as part of the
+        // canonical Bag section. Its canonical category/layer remains Shelter
+        // (so Add to Closet and persistence stay correct); only this row's
+        // checklist placement uses the Sleep taxonomy.
+        var mSubTxt = m._displayCategory === 'Sleep' && m._layer && m._layer.cls === 'bivy'
+          ? 'Bag'
+          : (_subCaption(match || m) || (m._layer && m._layer.label) || '');
         // Tier row class is exclusive: owned recs tint red (gp-item-must),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
-        var mSub = _rowSub(match || m, true, canonSubs);
+        var mSub = m._displayCategory === 'Sleep' && m._layer && m._layer.cls === 'bivy'
+          ? 'Bag'
+          : _rowSub(match || m, true, canonSubs);
         // Popover category chrome (user: item details lacked badges/icons/
         // color grading): the recommendation's OWN category icon + label in
         // the canonical category color, and the subcategory caption in the
         // layer color (same palette as the row's layer strip).
-        var mCatKey = _catOfItem(match || m);
+        var mCatKey = m._displayCategory || _catOfItem(match || m);
         var mCatLbl = _catLabel(mCatKey);
         var mCatIco = _catIcon(mCatKey);
         var mCatClr = _catColor(mCatKey);
-        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-must' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" title="' + _esc(mTitle) + '">' +
+        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-must' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '">' +
           '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
           '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
           // Uniform pack checkbox (mockup): white box that turns green + ✓
@@ -465,7 +483,6 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
           '</div>' +
           '<span class="gp-worn-toggle' + (mIsWorn ? ' is-worn' : '') + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="Counts As: ' + (mIsWorn ? 'Worn' : (_wtType(match || m) === 'consumable' ? 'Consumed' : 'Carried in pack')) + ' \u2014 click to change">' + (mIsWorn ? '&#128085; Worn' : (_wtType(match || m) === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry')) + '</span>' +
            '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
-          '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(match ? (match.name || match.item) : m._name) + '" title="More options" aria-label="More options for ' + _esc(match ? (match.name || match.item) : m._name) + '">&#8943;</button>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
               name: match ? (match.name || match.item) : m._name,
@@ -521,7 +538,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
         // the HydrationScenario service (cyan AUTO badge = plan-calculated
         // amounts), but packed state is USER-controlled like every other row
         // — nothing is auto-packed (user rule).
-        var isPacked = packed[g._name] === true;
+        var isPacked = _packedKeyHas(packedKeys, g._name);
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
@@ -566,7 +583,8 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
         // _wtType maps the numeric forms (1 → worn) matching the Gear Closet
         // and never crashes on a non-string flag (seen: WidgetRegistry
         // mountProfile threw on (1).toLowerCase).
-        var isWorn = (wornState[g._name] === true) || (_wtType(g) === 'worn');
+        var wornKey = _checklistKeyFor(wornState, g._name);
+        var isWorn = (wornState[wornKey] === true) || (_wtType(g) === 'worn');
 
         // Counts-as pill (user request): EVERY item shows how it counts
         // toward the pack — Carry (🎒 backpack), Worn (👕), Consumed (🍵) —
@@ -604,7 +622,6 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
           '</div>' +
           wornBtnHtml +
           '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>' +
-          '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(g._name) + '" title="More options" aria-label="More options for ' + _esc(g._name) + '">&#8943;</button>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
               name: g._name,
@@ -664,19 +681,17 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
 
       // Render the canonical subcategory sections in taxonomy order. Missing
       // rows render before owned rows inside each section (the pack's
-      // recommendation-first flow), and the "+ Add gear" chip row renders at
-      // the BOTTOM of EVERY group (user request: always shown) so a
-      // manual-mode user sees every slot the trip's category offers and can
-      // add gear to any of them — filled subs keep their chip too, because
-      // you can always add more gear to a slot. Rows that matched no
-      // canonical sub (legacy/uncategorized) stay flat below the sections,
+      // recommendation-first flow). The "+ Add gear" chip row renders at
+      // the BOTTOM of the group and only for canonical subcategories that
+      // have no rows yet; a populated subcategory is already represented by
+      // its section, so repeating it as a chip is noise. Rows that matched
+      // no canonical sub (legacy/uncategorized) stay flat below the sections,
       // exactly as before.
       if (canonSubs.length) {
         // Non-empty subs render as sections (header + rows). They are NOT
         // stacked with duplicate sub-header rows (user: "we don't need the
         // gp-sub-h"): every row already carries its subcategory caption, so
-        // the header was duplicate chrome pushing the list down. The section
-        // wrapper (dashed separator) still groups the rows. Empty subs
+        // the header was duplicate chrome pushing the list down. Empty subs
         // collapse into the ONE compact horizontal chip row at the bottom of
         // the category — each chip is the "+ Add gear to this sub"
         // affordance itself, so there is no duplicate header+row pair and no
@@ -689,11 +704,12 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
             html += '<div class="gp-sub-sec" data-gp-sub="' + _esc(sLabel) + '">' +
               bucket.missing + bucket.items +
             '</div>';
+          } else {
+            // Only empty subcategories need an add chip. Populated ones are
+            // already visible above, so listing them again makes the row
+            // look like a duplicate category index.
+            addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="Add gear to ' + _esc(sLabel) + '" aria-label="Add gear to ' + _esc(sLabel) + '">&#10010; ' + _esc(sLabel) + '</button>';
           }
-          // EVERY canonical sub gets a chip in the always-present bottom row
-          // (user request) — filled or empty, the row is the group's
-          // persistent "+ Add gear" bar.
-          addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="Add gear to ' + _esc(sLabel) + '" aria-label="Add gear to ' + _esc(sLabel) + '">&#10010; ' + _esc(sLabel) + '</button>';
         }
         // The row is ALSO a jump-to-quick-add target (user: tapping the
         // empty-sub row should scroll to and focus the quick add from gear
@@ -703,9 +719,10 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
         // search input.
         // Appended to flatRows so the chip bar is the LAST element of the
         // group — sections first, then any legacy/uncategorized flat rows,
-        // THEN the always-present "+ Add gear" row (user request: "always
-        // shown at the bottom of the group").
-        flatRows += '<div class="gp-sub-empty-row" data-gp-qa-jump>' + addChips + '</div>';
+        // THEN the compact "+ Add gear" row, when at least one sub is empty.
+        if (addChips) {
+          flatRows += '<div class="gp-sub-empty-row" data-gp-qa-jump>' + addChips + '</div>';
+        }
       }
       html += flatRows;
       html += '</div></div>';
@@ -860,6 +877,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
 
     var baseG = 0, wornG = 0, consG = 0;
     var totalCount = 0, packedCount = 0;
+    var packedKeys = _packedKeySet(packed);
     var packedRows = [], wornRows = [], consRows = [];
 
     for (var i = 0; i < allItems.length; i++) {
@@ -870,10 +888,10 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
       // Counts mirror v1 exactly (truthy lookup, every item totals) so the v2
       // status badge can never disagree with the mini preview beside it.
       totalCount++;
-      if (!packed[nm]) continue;
+      if (!_packedKeyHas(packedKeys, nm)) continue;
       packedCount++;
       var row = { name: nm, icon: it._thumb || _thumb(it), wt: wt, tag: '' };
-      var isWorn = wornState[nm] === true || it.weightType === 'worn' || Number(it.weightType) === 1;
+      var isWorn = wornState[_checklistKeyFor(wornState, nm)] === true || it.weightType === 'worn' || Number(it.weightType) === 1;
       var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
       if (isWorn) { wornG += wt; row.tag = 'worn'; wornRows.push(row); }
       else if (isCons) { consG += wt; row.tag = 'cons'; consRows.push(row); }

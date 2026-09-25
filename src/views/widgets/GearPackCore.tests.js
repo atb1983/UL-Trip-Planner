@@ -153,6 +153,12 @@ async function runTests() {
     t.assert(api._packedKeyHas(set, 'Fuel Canister') === false
       && api._packedKeyHas(present, 'Fuel Canister') === true,
       'packed-state and presence answer different questions about one entry');
+    t.assert(api._checklistKeyFor({ 'Puffy Jacket 🧥': true }, 'puffy jacket') === 'Puffy Jacket 🧥',
+      'checklist mutations reuse an existing normalized key instead of creating a spelling duplicate');
+    t.assert(api._checklistKeyFor({}, 'Puffy Jacket') === 'Puffy Jacket',
+      'a new item keeps its display name as the checklist key');
+    t.assert(api._checklistKeyFor({ 'Fuel Canister': false }, 'fuel-canister') === 'Fuel Canister',
+      'existing unticked entries are still reused for a later pack toggle');
 
     // The weight surfaces read packed state through GearLogicCore, so its key
     // rule must be the SAME rule — otherwise one surface counts an item the
@@ -430,6 +436,52 @@ async function runTests() {
       'sub-freezing trip requires headwear (acc)');
     t.assert(cold.some((m) => m.category === 'Sleep'),
       'overnight trip includes Sleep recommendations');
+  });
+
+  await tester.group('_detectMissingMandatory: Sleep and Shelter use the shared recommendation catalog', (t) => {
+    const { api: win } = buildCore();
+    const baseItems = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    const context = { tempHigh: 20, tempLow: 10, rain: 0, precip: '0%', tripTempKnown: true };
+    const overnight = { isOvernight: true, nights: 1, activity: 'hiking' };
+    const missing = win._detectMissingMandatory(baseItems, context, overnight);
+    const names = missing.map((m) => m.name || m._name);
+    const sleep = missing.filter((m) => m.category === 'Sleep');
+    const shelter = missing.filter((m) => m.category === 'Shelter');
+
+    t.assert(sleep.some((m) => (m.name || m._name) === 'Light Sleeping Pad'),
+      'Sleep recommends the shared Light Sleeping Pad for a mild overnight');
+    t.assert(sleep.some((m) => (m.name || m._name) === 'Summer Quilt'),
+      'Sleep recommends the shared Summer Quilt for a mild overnight');
+    t.assert(sleep.some((m) => (m.name || m._name) === 'Sleep Mask / Earplugs'),
+      'Sleep recommends the shared Sleep Mask / Earplugs accessories row');
+    t.assert(shelter.some((m) => (m.name || m._name) === 'UL Trekking Pole Tent'),
+      'Shelter recommends the shared UL Trekking Pole Tent for a cool/mild overnight');
+    t.assert(shelter.some((m) => (m.name || m._name) === 'Groundsheet'),
+      'Shelter recommends the shared Groundsheet');
+    t.assert(shelter.some((m) => (m.name || m._name) === 'Tent Footprint'),
+      'Shelter recommends the shared Tent Footprint');
+    t.assert(shelter.some((m) => (m.name || m._name) === 'Titanium Stakes'),
+      'Shelter recommends the shared Titanium Stakes');
+
+    // A Clothing accessory is not a Sleep accessory. Category-agnostic layer
+    // matching must not hide the Sleep Mask recommendation.
+    const withClothingAccessory = baseItems.concat({ name: 'Sun Hat / Cap', category: 'Clothing' });
+    const withAccessory = win._detectMissingMandatory(withClothingAccessory, context, overnight);
+    t.assert(withAccessory.some((m) => m.category === 'Sleep' && (m.name || m._name) === 'Sleep Mask / Earplugs'),
+      'a Clothing headwear item does not suppress Sleep accessories');
+    const withAnyTempMask = baseItems.concat({
+      name: 'Sleep Mask', category: 'Accessory', bestForTemp: 'any', weight: 25,
+    });
+    const withOwnedMask = win._detectMissingMandatory(withAnyTempMask, context, overnight);
+    t.assert(!withOwnedMask.some((m) => m.category === 'Sleep' && (m.name || m._name) === 'Sleep Mask / Earplugs'),
+      'an owned Any-temperature Sleep Mask satisfies the Sleep accessory recommendation');
+    t.assert(names.indexOf('Light Sleeping Pad') !== -1 && names.indexOf('UL Trekking Pole Tent') !== -1,
+      'the recommendation catalog rows remain visible together in one scan');
   });
 
   await tester.group('winter fuel is a separate cook role', (t) => {

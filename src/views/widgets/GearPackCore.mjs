@@ -475,6 +475,20 @@
     return !!key && !!packedKeys && packedKeys[key] === true;
   }
 
+  // Return the checklist's existing key for a name, or the display name when
+  // the item is not present yet. Checklist writes must use this instead of
+  // writing a second raw spelling (case/punctuation/emoji variants) beside
+  // the canonical row.
+  function _checklistKeyFor(map, name) {
+    var wanted = _normGearName(name);
+    if (!wanted) return name || '';
+    var candidate = map || {};
+    for (var k in candidate) {
+      if (Object.prototype.hasOwnProperty.call(candidate, k) && _normGearName(k) === wanted) return k;
+    }
+    return name || '';
+  }
+
   // PRESENCE in the checklist, ticked or not — the normalized twin of
   // _packedKeySet. A checklist entry is an item the user ADDED to the pack, and
   // `false` only means it is not in the bag yet; the manual pack list is "the
@@ -510,20 +524,23 @@
     } catch (_) {}
 
     var closet = _getOwnedClosetItems();
-    if (tripItems.length) {
-      var seen = {};
-      for (var i = 0; i < tripItems.length; i++) seen[_normGearName(tripItems[i].name || tripItems[i].item)] = 1;
-      for (var ci = 0; ci < closet.length; ci++) {
-        var key = _normGearName(closet[ci].name || closet[ci].item);
-        if (!key || seen[key]) continue;
-        seen[key] = 1;
-        tripItems.push(closet[ci]);
-      }
-      return tripItems;
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < tripItems.length; i++) {
+      var item = tripItems[i] || {};
+      var itemName = item.name || item.item || item._name || '';
+      var itemKey = _normGearName(itemName);
+      if (!itemKey || seen[itemKey]) continue;
+      seen[itemKey] = true;
+      out.push(item);
     }
-
-    if (closet.length) return closet;
-    return tripItems;
+    for (var ci = 0; ci < closet.length; ci++) {
+      var key = _normGearName(closet[ci].name || closet[ci].item);
+      if (!key || seen[key]) continue;
+      seen[key] = true;
+      out.push(closet[ci]);
+    }
+    return out;
   }
 
   // Ghost-packed items: recommendations the user packed DIRECTLY without
@@ -1342,9 +1359,25 @@
   // (sun cap / buff / beanie), so a warm-band "Sun Hat / Cap" requirement is
   // satisfied by an owned Running Cap. When no band is passed (the closet-
   // drift snapshot scans), the strict warm-hat match is kept as the
-  // conservative default.
-  function _satisfiesLayer(it, cls, band) {
+  // conservative default. `category` is used by the recommendation gap scan:
+  // layer names are scoped to their owning category, so a Clothing cap cannot
+  // satisfy Sleep accessories and a Shelter footprint cannot satisfy the
+  // primary shelter system. The optional argument keeps the generic drift /
+  // compatibility callers unchanged.
+  function _isAnyTempSleepAccessory(it) {
     if (!it) return false;
+    var name = String(it.name || it.item || '').toLowerCase();
+    if (!/sleep mask|earplug|eye mask/.test(name)) return false;
+    return _itemTempKeys(it).indexOf('any') !== -1;
+  }
+
+  function _satisfiesLayer(it, cls, band, category) {
+    if (!it) return false;
+    if (category != null && cls !== 'carry') {
+      var wantedCat = _catKey(category);
+      var actualCat = _catKey(_catOfItem(it));
+      if (wantedCat !== actualCat) return false;
+    }
     var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
     var lyr = _layer(it);
     // NOTE: stricter than the flag loop's heuristics on purpose — this match
@@ -1360,7 +1393,15 @@
     if (cls === 'shell') return lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0;
     if (cls === 'pad') return lyr.cls === 'pad' || nm.indexOf('pad') >= 0 || nm.indexOf('mat') >= 0 || nm.indexOf('xlite') >= 0 || nm.indexOf('xtherm') >= 0;
     if (cls === 'bag') return lyr.cls === 'bag' || nm.indexOf('quilt') >= 0 || nm.indexOf('sleeping bag') >= 0;
-    if (cls === 'tent') return lyr.cls === 'tent' || nm.indexOf('tent') >= 0 || nm.indexOf('tarp') >= 0 || nm.indexOf('bivy') >= 0 || nm.indexOf('shelter') >= 0;
+    if (cls === 'tent') {
+      // Shelter has three alternative SYSTEM layers, not one broad
+      // "anything with tent in the name" role. Footprint/groundsheet/stakes
+      // must not suppress the primary shelter recommendation.
+      if (nm.indexOf('footprint') >= 0 || nm.indexOf('foot print') >= 0 ||
+          nm.indexOf('groundsheet') >= 0 || nm.indexOf('ground sheet') >= 0 ||
+          nm.indexOf('stake') >= 0) return false;
+      return lyr.cls === 'tent' || nm.indexOf('tent') >= 0 || nm.indexOf('tarp') >= 0 || nm.indexOf('bivy') >= 0 || nm.indexOf('shelter') >= 0;
+    }
     // Kit-category layers (Companion / Shelter extras / Cook & Hydration /
     // Essentials / Other) — same name matching as _layer, so an owned stove
     // satisfies the stove recommendation, an owned dog harness satisfies dog
@@ -1436,9 +1477,17 @@
   // details, show the temperature range for that item").
   function _itemTempKeys(item) {
     var gk = _gk();
-    var raw = item && (item.bestForTemp != null ? item.bestForTemp : (item.temp != null ? item.temp : ''));
+    // Accept the raw closet shape and the normalized optimizer shape. The
+    // extra `temperature*` aliases are defensive only for older imported
+    // records; `bestForTemp` remains the canonical source when present.
+    var raw = item && (item.bestForTemp != null ? item.bestForTemp
+      : (item.temp != null ? item.temp
+        : (item.temperature != null ? item.temperature
+          : (item.temperatureRange != null ? item.temperatureRange
+            : (item.tempRange != null ? item.tempRange : '')))));
     var parts = [];
-    if (gk && typeof gk.splitMulti === 'function') parts = gk.splitMulti(raw);
+    if (Array.isArray(raw)) parts = raw.slice();
+    else if (gk && typeof gk.splitMulti === 'function') parts = gk.splitMulti(raw);
     else if (raw != null && String(raw).trim()) parts = String(raw).trim().split(/[;|]/);
     if (!parts.length) return ['any'];
     var out = [];
@@ -2426,7 +2475,8 @@
           // keep their own base checks below where relevant.)
           var covered = false;
           for (var cov = 0; cov < allItems.length; cov++) {
-            if (allItems[cov] && _satisfiesLayer(allItems[cov], layerObj.cls, rank)) { covered = true; break; }
+            if (allItems[cov] && (_satisfiesLayer(allItems[cov], layerObj.cls, rank, kc.cat)
+              || (kc.cat === 'Sleep' && kl === 'acc' && _isAnyTempSleepAccessory(allItems[cov])))) { covered = true; break; }
           }
           if (covered) continue;
           missing.push({
@@ -2439,7 +2489,12 @@
             // truth with the optimizer's MUST badge).
             _must: !!pick.must,
             _thumb: pick.icon || '📦',
-            _layer: layerObj
+            _layer: layerObj,
+            // Bivy is canonically Shelter, but the checklist's sleep-system
+            // view presents it with the other overnight sleep recommendations
+            // (user request). Keep `category` canonical for persistence and
+            // closet creation; `_displayCategory` only controls this pack UI.
+            _displayCategory: kc.cat === 'Shelter' && kl === 'bivy' ? 'Sleep' : undefined
           });
         }
       }
@@ -2463,7 +2518,8 @@
         if (!oname || inTrip[oname]) continue;
         // Band-aware accessory match: the same band rank that decided the
         // acc requirement (warm hat vs any headwear) decides what satisfies it.
-        if (_satisfiesLayer(oit, mm._layer.cls, rank)) { mm._closetMatch = oit; break; }
+        if (_satisfiesLayer(oit, mm._layer.cls, rank, mm.category)
+          || (mm.category === 'Sleep' && mm._layer.cls === 'accessory' && _isAnyTempSleepAccessory(oit))) { mm._closetMatch = oit; break; }
       }
     }
 
@@ -2696,4 +2752,4 @@ try {
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeTempColor, _gradeRainColor, _gradeWindColor, _gradeStyle };
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeTempColor, _gradeRainColor, _gradeWindColor, _gradeStyle };

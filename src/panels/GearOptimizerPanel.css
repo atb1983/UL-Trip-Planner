@@ -368,13 +368,6 @@
 .gop-compact-layer-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .gop-compact-layer-chips .gop-cell-chips { flex-wrap: wrap; overflow: visible; }
 .gop-compact-missing { font-size: 11px; color: var(--gop-red); font-weight: 700; }
-.gop-compact-x {
-  /* 20px hit area — documented dense-row exception: the compact pick row is
-     the primary target and a full-height button would inflate every row. */
-  width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 4px; color: var(--text-tertiary, #64748b); font-size: 9px; cursor: pointer; flex-shrink: 0;
-}
-.gop-compact-x:hover { background: var(--gop-red-soft); color: var(--gop-red); }
 .gop-compact-pick-title { font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary, #64748b); }
 .gop-compact-pick {
   display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 650;
