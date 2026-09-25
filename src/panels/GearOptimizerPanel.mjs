@@ -3040,11 +3040,18 @@
     // strategy, not only Shelter. The matrix already chose visible cells, while
     // this pass makes the Pack Summary consume the same one-item-per-role
     // projection as the kit cards and Active Trip list.
+    //
+    // The table projection is authoritative here. In particular, Ultralight
+    // deliberately keeps its lightest wrong-activity reuse and warmer-rated
+    // risk picks (the cell warns that they may underperform). Re-applying
+    // GearKit's normal band/activity match would silently remove exactly those
+    // visible picks, so this final policy pass only enforces cardinality.
     if (mode !== 'manual' && GK && typeof GK.selectStrategyItems === 'function') {
       out = GK.selectStrategyItems({
         mode: mode,
         tempKey: tempKey,
         actKey: actKey,
+        matchBand: false,
         closetItems: out.map(function (item) { return Object.assign({}, item, { category: catKey }); })
       });
     }
@@ -3145,14 +3152,57 @@
       _t('panel.gearOptimizer.printPdf', 'Print / PDF') + '</button>';
   }
 
-  // The print action itself, callable from anywhere. The @media print sheet
-  // only reveals `.gop-pack-summary-overlay`, so a caller with no panel
-  // mounted gets a temporary overlay injected from the CURRENT model,
-  // printed, then removed (or re-hidden when the real modal was already in
-  // the DOM). One-shot cleanup: afterprint when available, else the moment
-  // print() returns.
+  // Build a standalone print document from the CURRENT model. Printing the
+  // live app overlay is fragile: the modal is intentionally viewport-bound
+  // and scrollable, so print engines can capture only the visible slice of a
+  // long pack. A dedicated document removes that layout constraint and makes
+  // the PDF contain the same complete projection as the summary body.
+  function _packSummaryPrintDocumentHtml() {
+    var overlay = _renderPackSummaryModal().replace(' id="pack-summary-modal" hidden>', ' id="pack-summary-modal">');
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<title>Simulated Trip Pack Summary</title>' +
+      '<style>' +
+      'html,body{margin:0;padding:0;background:#fff;color:#111}' +
+      'body{font-family:Inter,system-ui,-apple-system,sans-serif}' +
+      '.gop-pack-summary-overlay{position:static!important;display:block!important;inset:auto!important;padding:0!important;background:#fff!important;backdrop-filter:none!important;animation:none!important}' +
+      '.pack-summary-modal{display:block!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#111!important;animation:none!important}' +
+      '.summary-modal-header{padding:16px 20px!important;background:#fff!important;border-bottom:1px solid #ccc!important;display:block!important}' +
+      '.summary-modal-title{color:#111!important;font-size:16px!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important}' +
+      '.summary-condition-badge,.summary-strategy-badge{color:#333!important;background:#fff!important;border:1px solid #bbb!important}' +
+      '.summary-metrics-ribbon{padding:10px 20px!important;background:#fff!important;border-bottom:1px solid #ccc!important;display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:8px!important}' +
+      '.summary-metric-box{background:#fff!important;border:1px solid #ccc!important;padding:7px 10px!important}' +
+      '.sum-metric-lbl{color:#555!important}.sum-metric-val{color:#111!important}' +
+      '.summary-modal-body{display:block!important;padding:14px 20px!important;overflow:visible!important;max-height:none!important;color:#111!important}' +
+      '.summary-cat-section{background:#fff!important;border:1px solid #ccc!important;break-inside:avoid;page-break-inside:avoid;margin:0 0 12px!important}' +
+      '.summary-cat-head{padding:8px 12px!important;background:#f4f4f4!important;border-bottom:1px solid #ccc!important;color:#111!important}' +
+      '.summary-cat-items{padding:6px 12px!important}.summary-item-row{break-inside:avoid;page-break-inside:avoid;color:#111!important}' +
+      '.summary-item-row>div:last-child{color:#111!important}.summary-item-row span[style*="color:#fff"]{color:#111!important}' +
+      '.summary-modal-footer{display:none!important}' +
+      '</style></head><body>' + overlay + '</body></html>';
+  }
+
+  // The print action itself, callable from anywhere. Prefer a standalone
+  // print document so the full pack is never clipped by the live modal's
+  // viewport/scroll layout. If pop-ups are blocked, fall back to the live
+  // overlay + the app print stylesheet.
   function _printPackSummary() {
     if (typeof window === 'undefined' || typeof window.print !== 'function') return;
+    var printWindow = null;
+    if (typeof window.open === 'function') {
+      try { printWindow = window.open('', '_blank', 'width=900,height=1200'); } catch (_) { printWindow = null; }
+    }
+    if (printWindow && printWindow.document && typeof printWindow.document.write === 'function') {
+      try {
+        printWindow.document.open();
+        printWindow.document.write(_packSummaryPrintDocumentHtml());
+        printWindow.document.close();
+        if (typeof printWindow.focus === 'function') printWindow.focus();
+        printWindow.print();
+        return;
+      } catch (_) {
+        try { if (printWindow.close) printWindow.close(); } catch (_) {}
+      }
+    }
     var doc = window.document;
     var overlay = doc && typeof doc.getElementById === 'function' ? doc.getElementById('pack-summary-modal') : null;
     var injected = false;
