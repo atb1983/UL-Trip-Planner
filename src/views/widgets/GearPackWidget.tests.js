@@ -2398,7 +2398,7 @@ async function runTests() {
     // in-bag / worn / consumed / total metrics.
     const sb = buildSandbox({
       gear: [
-        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180, photo: 'https://example.com/sun-hoody.jpg', emoji: '🧥' },
         { name: 'Quilt', category: 'Sleep', weight: 540 },
         { name: 'Trail Snacks', category: 'Nutrition', weight: 300, weightType: 'consumable' },
         { name: 'Headlamp', category: 'Essentials', weight: 90 },
@@ -2430,8 +2430,14 @@ async function runTests() {
     // The summary CONTENT is static markup built at render time (packed
     // items + metrics), so assert it lives in the rendered HTML.
     t.assert(html.indexOf('Packed Items Summary') !== -1
+      && html.indexOf('pack-summary-modal') !== -1
+      && html.indexOf('summary-cat-section') !== -1
+      && html.indexOf('summary-item-visual') !== -1
+      && html.indexOf('gop-c-img') !== -1
+      && html.indexOf('sun-hoody.jpg') !== -1
+      && html.indexOf('gp-summary-modal') === -1
       && html.indexOf('Sun Hoody') !== -1 && html.indexOf('Quilt') !== -1,
-      'modal lists the packed items (Sun Hoody + Quilt)');
+      'the checklist uses the canonical pack-summary modal view and lists packed items');
     t.assert(html.indexOf('540 g') !== -1 && html.indexOf('180 g') !== -1,
       'modal shows each packed item weight');
     t.assert(html.indexOf('In Bag') !== -1 && html.indexOf('Worn') !== -1

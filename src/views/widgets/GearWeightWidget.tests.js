@@ -60,8 +60,8 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'u
 // widget's import resolves in tests.
 const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
 // GearPackRender.mjs — the weight card's 🎒 Summary button opens its modal
-// with the SAME canonical _buildPackSummaryHtml the Gear Pack uses, so the
-// sandbox must inject the render source too (it imports core, stripped).
+// with the SAME canonical _buildPackSummaryModalHtml the Gear Pack uses, so
+// the sandbox must inject the render source too (it imports core, stripped).
 const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
 // GearLogicCore service — the card's UL base-pack target (UL_BASE_TARGET_GRAMS)
 // is read from the canonical constants rather than a local 4500 literal, so the
@@ -135,7 +135,7 @@ function buildSandbox(opts) {
   // Inject the canonical GearPackCore source before the widget so the
   // widget's `import { _getGhostPacked, ... }` resolves in the sandbox.
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort in tests */ }
-  // GearPackRender (canonical _buildPackSummaryHtml for the Summary modal).
+  // GearPackRender (canonical _buildPackSummaryModalHtml for the Summary modal).
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* best-effort in tests */ }
   // GearLogicCore (canonical UL targets). The widget imports GearLogicCore
   // directly, so stripEsm leaves the name unresolved and the real source must
@@ -197,8 +197,8 @@ async function runTests() {
       'confirm CTA label renders uppercase (user request)');
     // Summary button (user: "summary button doesn't work") — the old chain
     // called non-existent globals; it now opens the shared pack summary.
-    t.assert(/import \{[^}]*_buildPackSummaryHtml[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
-      'imports the canonical _buildPackSummaryHtml from GearPackRender');
+    t.assert(/import \{[^}]*_buildPackSummaryModalHtml[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'imports the canonical _buildPackSummaryModalHtml from GearPackRender');
     t.assert(!/globalOpenPackSummaryModal/.test(mjsSrc) && !/globalShowPackSummary/.test(mjsSrc) && !/td:pack-summary/.test(mjsSrc),
       'the dead global-open summary chain is gone');
     // Reskin (user request): hover-reactive styles + reduced-motion guard.
@@ -924,7 +924,11 @@ async function runTests() {
     t.assert(summaryBtn && typeof summaryBtn._handlers.click === 'function', 'Summary button wired');
     summaryBtn._handlers.click();
     t.assert(bodyNode._children.length === 1, 'summary modal mounts on <body>');
-    t.assert(ov.innerHTML.indexOf('Packed Items Summary') !== -1, 'modal header = Packed Items Summary');
+    t.assert(ov.innerHTML.indexOf('Packed Items Summary') !== -1
+      && ov.innerHTML.indexOf('pack-summary-modal') !== -1
+      && ov.innerHTML.indexOf('summary-cat-section') !== -1
+      && ov.innerHTML.indexOf('gw-summary-modal') === -1,
+      'the weight card uses the same canonical pack-summary modal view');
     t.assert(ov.innerHTML.indexOf('In Bag') !== -1 && ov.innerHTML.indexOf('Worn') !== -1
       && ov.innerHTML.indexOf('Consumed') !== -1 && ov.innerHTML.indexOf('Total') !== -1,
       'modal shows the shared weight metrics (In Bag / Worn / Consumed / Total)');
