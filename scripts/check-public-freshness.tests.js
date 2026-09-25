@@ -22,21 +22,30 @@
  *    compared, and a stale bundle would pass.
  * 3. STALENESS IS DETECTED — a source file's mtime is moved forward, the gate is
  *    run, the pair must be reported STALE and the exit code must be 1; the mtime
- *    is restored in a `finally`, so the repo is left exactly as it was found.
+ *    is put back, so the repo is left exactly as it was found.
  *    `--report-only` is proven to report the same finding while exiting 0.
  * 4. THE REPO IS CURRENTLY FRESH — the gate passes on the tree as it stands, and
  *    no baseline entry has gone stale (so the baseline cannot quietly rot).
  *
- * The gate is a read-only checker: this suite never builds and never writes into
- * `public/`. The one mutation it makes (an mtime bump on a source file) is
- * restored, and the restore is asserted.
+ * The gate is a read-only checker: this suite never BUILDS, but it does edit
+ * bytes on both sides of the comparison on purpose — group 3b edits a bundle
+ * INPUT, group 3c edits the SERVED COPY `public/import-dialog.html` to prove an
+ * artifact-edited finding. So the repo is left exactly as found by the restore
+ * machinery below, not by luck: every probe's snapshot is registered as PENDING
+ * the moment it is taken, and a process-exit hook (plus SIGINT/SIGTERM) flushes
+ * whatever is still outstanding. A `try/finally` alone is not enough — the
+ * failure that matters is the one where the suite is KILLED between the edit and
+ * its undo (a Ctrl-C, a runner timeout, an OOM), and then `public/import-dialog.html`
+ * keeps a stray byte. Because `public/` is untracked build output, nothing in git
+ * shows that damage; it just reappears as a permanent `artifact-edited` STALE in
+ * `npm run check:public-freshness` on a tree nobody edited.
  */
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   ROOT,
@@ -192,7 +201,7 @@ ok(expandRule({ from: 'src/utils', to: 'public/src/utils', mode: 'flat', exts: [
 // clone stamps every source after every served copy, so an mtime rule would
 // fail a repo nobody has edited. Each failing probe therefore edits BYTES, and
 // the one probe that only touches TIMESTAMPS must NOT fail.
-const abs = (rel) => path.join(ROOT, rel);
+const abs = (rel) => (path.isAbsolute(rel) ? rel : path.join(ROOT, rel));
 const snapshot = (rel) => ({
   bytes: fs.readFileSync(abs(rel)),
   atime: fs.statSync(abs(rel)).atime,
@@ -202,10 +211,54 @@ const restore = (rel, snap) => {
   fs.writeFileSync(abs(rel), snap.bytes);
   fs.utimesSync(abs(rel), snap.atime, snap.mtime);
 };
-/** Run a probe, then put every file it touched back exactly as it was. */
+
+// Snapshots taken but not yet put back, newest last. A stack, not a map: if two
+// probes ever overlapped on one file, unwinding in reverse is the only order
+// that reproduces the original bytes.
+const pendingRestores = [];
+const takeSnapshot = (rel) => {
+  const snap = snapshot(rel);
+  pendingRestores.push([rel, snap]);
+  return snap;
+};
+/**
+ * Put back everything still owed. Never throws: it runs from an `exit` handler,
+ * where a throw is swallowed and the file stays mutated, and it must finish the
+ * remaining entries even if one of them fails (a single un-restorable file must
+ * not strand the others).
+ */
+function flushPendingRestores() {
+  let restored = 0;
+  while (pendingRestores.length) {
+    const [rel, snap] = pendingRestores.pop();
+    try {
+      restore(rel, snap);
+      restored++;
+    } catch (e) {
+      fail('could not restore ' + rel + ': ' + (e && e.message));
+    }
+  }
+  return restored;
+}
+process.on('exit', flushPendingRestores);
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => {
+    flushPendingRestores();
+    process.exit(130);
+  });
+}
+/**
+ * Run a probe, then put every file it touched back exactly as it was.
+ *
+ * Registering the snapshot BEFORE the probe runs is the whole point: the undo
+ * is then owed even if the probe never returns. The happy path flushes here; if
+ * the process dies first, the exit hook flushes instead. Probes here are
+ * sequential (never nested), so flushing the whole stack is exactly this
+ * probe's snapshot set.
+ */
 function withRestore(rels, fn) {
-  const snaps = rels.map((rel) => [rel, snapshot(rel)]);
-  try { return fn(); } finally { for (const [rel, snap] of snaps) restore(rel, snap); }
+  rels.map(takeSnapshot);
+  try { return fn(); } finally { flushPendingRestores(); }
 }
 
 /**
@@ -279,6 +332,133 @@ withRestore([BUNDLE_DEST], () => {
     '...as artifact-edited, not as an input change (reason: ' + (row && row.reason) + ')');
 });
 ok(fs.readFileSync(abs(BUNDLE_DEST)).equals(bundleDestBefore.bytes), 'the served copy is restored');
+ok(pendingRestores.length === 0,
+  'no probe is still owed a restore once its own has been undone (' + pendingRestores.length + ' pending)');
+
+group('3c2. A probe killed before its undo still gets the file back');
+// The failure the try/finally cannot cover: the suite dies (Ctrl-C, a runner
+// timeout, an OOM) between the edit and the undo. `public/` is untracked build
+// output, so a leaked byte there is invisible in `git status` and comes back
+// later as a permanent `artifact-edited` STALE on a tree nobody edited.
+//
+// The child below is the REAL scenario, not a simulation of it: it edits the
+// actual `public/import-dialog.html` and never completes its probe, so the undo
+// exists only as an entry on the pending stack and only a process hook can
+// discharge it. Two shapes are pinned — a clean `process.exit()` from inside the
+// probe, and a SIGINT delivered while the probe is still parked (Ctrl-C).
+// (The branch sits HERE, before any other group, so the child does the one
+// thing it exists for instead of replaying the whole suite.)
+const CRASH_CHILD = 'TD_FRESHNESS_CRASH_CHILD';
+const CRASH_DEST = 'public/import-dialog.html';
+if (process.env[CRASH_CHILD]) {
+  if (process.env[CRASH_CHILD] === 'sigint') {
+    // A probe that registers its undo, edits, and then never completes: no
+    // `withRestore`, therefore no `finally` that could run. The only thing that
+    // can put the file back is the hook. It then parks on a live timer so the
+    // process is still alive, mid-probe, when the parent's SIGINT lands.
+    takeSnapshot(CRASH_DEST);
+    fs.appendFileSync(abs(CRASH_DEST), '\n<!-- killed mid-probe -->\n');
+    fs.writeFileSync(process.env[CRASH_CHILD + '_READY'], 'ready');
+    // Park here. The 30s timer is the backstop that keeps the process ALIVE
+    // until the parent's SIGINT arrives — it must not be reached by falling
+    // out of this branch, so the `process.exit(0)` below is in the `else`.
+    setTimeout(() => process.exit(0), 30_000);
+    await new Promise(() => {}); // never settles: this probe never completes
+  } else {
+    withRestore([CRASH_DEST], () => {
+      fs.appendFileSync(abs(CRASH_DEST), '\n<!-- killed mid-probe -->\n');
+      process.exit(0); // the `finally` below is dead code from here on
+    });
+  }
+  process.exit(0);
+}
+const crashBefore = fs.readFileSync(abs(CRASH_DEST));
+const crash = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+  cwd: ROOT, encoding: 'utf8', env: { ...process.env, [CRASH_CHILD]: '1' },
+});
+ok(crash.status === 0, 'the killed-mid-probe child ran to completion');
+ok(fs.readFileSync(abs(CRASH_DEST)).equals(crashBefore),
+  'the process-exit hook restores ' + CRASH_DEST + ' even though the probe\'s finally never ran');
+ok(!fs.readFileSync(abs(CRASH_DEST)).toString().includes('killed mid-probe'),
+  '...with no trace of the killed probe left in the served copy');
+
+// The same hazard by signal — the shape a Ctrl-C on `npm test` actually takes.
+const sigintBefore = fs.readFileSync(abs(CRASH_DEST));
+const readyFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'td-freshness-sigint-')), 'ready');
+let sigintStatus = null;
+try {
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+    cwd: ROOT, env: { ...process.env, [CRASH_CHILD]: 'sigint', [CRASH_CHILD + '_READY']: readyFile },
+    stdio: 'ignore',
+  });
+  sigintStatus = await new Promise((resolve) => {
+    // The exit listener is attached FIRST: a listener added after `kill` can
+    // miss the event entirely, which would hang this promise forever.
+    const exited = new Promise((r) => child.on('exit', (code, signal) => r(code ?? signal)));
+    const giveUp = setTimeout(() => { child.kill('SIGKILL'); resolve('timeout'); }, 20_000);
+    const poll = setInterval(() => {
+      if (!fs.existsSync(readyFile)) return;
+      clearInterval(poll); clearTimeout(giveUp);
+      child.kill('SIGINT'); // the probe is parked with its `finally` still pending
+    }, 20);
+    exited.then((code) => { clearInterval(poll); clearTimeout(giveUp); resolve(code); });
+  });
+  ok(sigintStatus === 130, 'the SIGINT child is stopped mid-probe (status ' + sigintStatus + ')');
+  ok(fs.readFileSync(abs(CRASH_DEST)).equals(sigintBefore),
+    'the signal hook restores ' + CRASH_DEST + ' on Ctrl-C, not just on a clean exit');
+} finally {
+  fs.rmSync(path.dirname(readyFile), { recursive: true, force: true });
+}
+
+const killProbe = fs.mkdtempSync(path.join(os.tmpdir(), 'td-freshness-kill-'));
+try {
+  const victim = path.join(killProbe, 'served-copy.html');
+  const original = Buffer.from('<html>the built artifact</html>\n');
+  fs.writeFileSync(victim, original);
+  // Register the undo, then mutate, then "die": no `withRestore`, no `finally`.
+  // This is exactly the state a SIGINT mid-probe leaves on disk.
+  takeSnapshot(victim);
+  fs.appendFileSync(victim, '\nstray byte from a killed probe');
+  ok(pendingRestores.length === 1, 'the interrupted probe left one restore owed');
+  const flushed = flushPendingRestores();
+  ok(flushed === 1, 'the exit hook puts the interrupted probe\'s file back');
+  ok(fs.readFileSync(victim).equals(original), '...byte for byte, with no stray byte left behind');
+  ok(pendingRestores.length === 0, '...and nothing stays owed afterwards');
+} finally {
+  fs.rmSync(killProbe, { recursive: true, force: true });
+}
+ok(!fs.existsSync(killProbe), 'the interrupted-probe fixture directory is cleaned up');
+
+// A second owed restore must not be stranded by a first that cannot be written.
+// The failing entry has to fail for a REAL reason, or this asserts nothing:
+// `writeFileSync` happily recreates a deleted file, so the target is removed
+// with its DIRECTORY still up.
+const strandedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-freshness-strand-'));
+try {
+  const goneDir = path.join(strandedDir, 'gone');
+  const gone = path.join(goneDir, 'vanished');
+  const survivor = path.join(strandedDir, 'survivor');
+  const survivorBytes = Buffer.from('still mine\n');
+  fs.mkdirSync(goneDir);
+  fs.writeFileSync(gone, 'about to vanish\n');
+  fs.writeFileSync(survivor, survivorBytes);
+  // Push order matters: the stack unwinds newest-first, so the entry that CANNOT
+  // be restored is registered LAST and is therefore hit FIRST — the only
+  // ordering in which a flush that gives up early would strand `survivor`.
+  takeSnapshot(survivor);
+  takeSnapshot(gone);          // its directory is removed below, so restoring throws
+  fs.rmSync(goneDir, { recursive: true, force: true });
+  const before = failed;
+  flushPendingRestores();      // `gone` throws; `survivor` must still be restored
+  ok(failed > before,
+    'an entry that cannot be restored is reported rather than thrown away silently');
+  ok(fs.readFileSync(survivor).equals(survivorBytes),
+    'one unrestorable entry does not strand the rest of the owed restores');
+  ok(pendingRestores.length === 0, '...and the stack still empties completely');
+  failed = before;             // the deliberate failure above is not a suite failure
+} finally {
+  fs.rmSync(strandedDir, { recursive: true, force: true });
+}
 
 group('3d. A checkout\u2019s timestamps cannot fail the gate (the fresh-clone guarantee)');
 const indexPair = pairs.find((p) => p.dest === 'public/index.html');
