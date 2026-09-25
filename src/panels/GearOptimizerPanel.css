@@ -204,7 +204,7 @@
 .gop-mode-note {
   display: flex; align-items: center; gap: 10px; margin: 14px 20px 16px;
   background: var(--gop-cyan-soft); border: 1px dashed rgba(34,211,238,0.4); border-radius: var(--radius, 14px);
-  padding: 10px 14px; font-size: 11.5px; color: var(--text-secondary, #9aa7b8);
+  padding: 10px 14px; font-size: 12px; color: var(--text-secondary, #9aa7b8);
 }
 .gop-mode-note[hidden] { display: none; }
 .gop-mode-note strong { color: var(--text-primary, #f8fafc); }
@@ -222,7 +222,7 @@
    Optimizer switch): closes the optimizer full panel and opens the Gear
    Closet full. Compact button matching the ⋯ overflow-btn geometry. */
 .gop-closet-switch {
-  height: 36px; padding: 0 12px; border-radius: 8px;
+  min-height: 44px; padding: 0 13px; border-radius: 8px;
   border: 1px solid var(--gop-border-strong);
   background: var(--gop-bg-surface); color: var(--text-secondary, #9aa7b8);
   font-size: 11.5px; font-weight: 800; letter-spacing: 0.3px; font-family: inherit;
@@ -233,30 +233,74 @@
 .gop-closet-switch:hover { border-color: var(--accent, #22d3ee); color: var(--text-primary, #f8fafc); background: var(--gop-cyan-soft); }
 .gop-closet-switch:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 
-/* Current optimization mode — sits LEFT of the ⋯ view-options menu so the
-   active mode is readable without opening it (user request). Status badge,
-   not a button: the menu remains the way to change it. Mode tints match the
-   menu hints (purple = recommended, green = ultralight, neutral = manual). */
-.gop-mode-now {
-  display: inline-flex; align-items: center; gap: 5px;
-  height: 30px; padding: 0 10px; border-radius: 8px; box-sizing: border-box;
-  border: 1px solid var(--gop-border-strong);
-  background: var(--gop-bg-surface); color: var(--text-secondary, #9aa7b8);
-  font-size: 11px; font-weight: 800; letter-spacing: 0.3px; font-family: inherit;
-  white-space: nowrap; flex-shrink: 0; user-select: none;
+/* Primary controls — mode, view, and simulator are intentionally visible.
+   The old mode badge only reported state while its setter lived in ⋯. */
+.gop-primary-controls {
+  display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 14px; padding: 12px 14px;
+  background: rgba(20, 27, 38, 0.72); border: 1px solid var(--gop-border);
+  border-radius: var(--radius, 14px);
 }
-.gop-mode-now--recommended {
-  color: #c4b5fd; border-color: rgba(167, 139, 250, 0.40); background: rgba(167, 139, 250, 0.10);
+.gop-control-block { min-width: 0; }
+.gop-control-label {
+  margin: 0 0 6px 2px; color: var(--text-tertiary, #64748b);
+  font-size: 10px; font-weight: 800; letter-spacing: 0.7px;
+  text-transform: uppercase; white-space: nowrap;
 }
-.gop-mode-now--ultralight {
-  color: #6ee7b7; border-color: rgba(52, 211, 153, 0.40); background: rgba(52, 211, 153, 0.10);
+.gop-segmented {
+  display: inline-flex; align-items: stretch; gap: 4px; padding: 3px;
+  background: var(--gop-bg-deep); border: 1px solid var(--gop-border);
+  border-radius: 10px;
 }
-.gop-mode-now--manual { color: var(--text-secondary, #9aa7b8); }
+.gop-segment, .gop-mode-btn {
+  min-height: 38px; padding: 7px 12px; border: 1px solid transparent;
+  border-radius: 7px; background: transparent; color: var(--text-secondary, #9aa7b8);
+  font: inherit; font-size: 11px; font-weight: 750; white-space: nowrap;
+  cursor: pointer; transition: background .14s ease, border-color .14s ease, color .14s ease;
+  margin: 0; width: auto;
+}
+.gop-segment:hover, .gop-mode-btn:hover {
+  border-color: var(--gop-border-strong); color: var(--text-primary, #f8fafc);
+  background: rgba(255,255,255,0.05);
+}
+.gop-segment.active, .gop-mode-btn.active {
+  border-color: rgba(34,211,238,0.42); background: var(--gop-cyan-soft);
+  color: var(--accent, #22d3ee);
+}
+.gop-mode-now { cursor: pointer; }
+.gop-mode-now--recommended.active {
+  border-color: rgba(167, 139, 250, 0.48); background: rgba(167, 139, 250, 0.14); color: #c4b5fd;
+}
+.gop-mode-now--ultralight.active {
+  border-color: rgba(52, 211, 153, 0.48); background: rgba(52, 211, 153, 0.14); color: #6ee7b7;
+}
+.gop-mode-now--manual.active {
+  border-color: rgba(34,211,238,0.42); background: var(--gop-cyan-soft); color: var(--accent, #22d3ee);
+}
+.gop-sim-primary {
+  min-height: 44px; padding: 8px 13px; border-radius: 9px;
+  border: 1px solid var(--gop-border-strong); background: var(--gop-bg-surface);
+  color: var(--text-secondary, #9aa7b8); font: inherit; font-size: 11px; font-weight: 750;
+  display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+  transition: all .14s ease; margin: 0; width: auto;
+}
+.gop-sim-primary:hover, .gop-sim-primary.active {
+  border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft);
+}
+.gop-sim-primary--locked {
+  cursor: not-allowed; opacity: .62; border-style: dashed;
+}
+.gop-sim-primary--locked:hover { border-color: var(--gop-border-strong); color: var(--text-secondary, #9aa7b8); background: var(--gop-bg-surface); }
+.gop-control-state {
+  padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,0.07);
+  color: var(--text-tertiary, #64748b); font-size: 9px; font-weight: 850;
+}
+.gop-sim-primary.active .gop-control-state { color: var(--accent, #22d3ee); background: rgba(34,211,238,0.12); }
 
-/* ⋯ overflow menu (canonical popover) */
+/* ⋯ overflow menu — secondary analysis and closet tools only. */
 .gop-overflow-wrap { position: relative; flex-shrink: 0; align-self: center; }
 .gop-overflow-btn {
-  width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--gop-border-strong);
+  width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--gop-border-strong);
   background: var(--gop-bg-surface); color: var(--text-secondary, #9aa7b8); font-size: 16px; letter-spacing: 2px;
   font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
   transition: all 0.14s; font-family: inherit;
@@ -264,8 +308,12 @@
 }
 .gop-overflow-btn:hover { border-color: var(--accent, #22d3ee); color: var(--text-primary, #f8fafc); background: var(--gop-cyan-soft); }
 .gop-overflow-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
+.gop-overflow-title {
+  padding: 6px 10px 5px; color: var(--text-primary, #f8fafc);
+  font-size: 11px; font-weight: 850; letter-spacing: .2px;
+}
 .gop-overflow-popover {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 214px;
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 240px;
   background: var(--gop-bg-card); border: 1px solid var(--gop-border-strong); border-radius: 12px;
   box-shadow: 0 12px 30px rgba(0,0,0,0.45); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   padding: 6px;
@@ -288,18 +336,8 @@
 .gop-ov-chk:hover { border-color: var(--gop-border-strong); color: var(--text-primary, #f8fafc); }
 .gop-ov-chk.active { background: var(--gop-cyan-soft); border-color: rgba(34,211,238,0.35); color: var(--accent, #22d3ee); }
 .gop-ov-chk:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
-/* Locked variant — Trip Simulation in Manual mode: a non-interactive span
-   (no toggle) with a dashed border + tooltip explaining why it is locked. */
-.gop-ov-chk--locked {
-  cursor: not-allowed; opacity: 0.55; border-style: dashed;
-  background: var(--gop-chip-bg, rgba(255,255,255,0.04));
-  color: var(--text-tertiary, #94a3b8);
-}
-.gop-ov-chk--locked:hover {
-  border-color: var(--gop-border); color: var(--text-tertiary, #94a3b8);
-  background: var(--gop-chip-bg, rgba(255,255,255,0.04));
-}
-.gop-ov-hint { font-size: 9px; line-height: 1.55; color: var(--text-tertiary, #64748b); margin-top: 6px; }
+/* The simulator's locked state is styled by .gop-sim-primary--locked in the
+   primary toolbar; the overflow menu has no mode-specific controls. */
 
 /* ── Kit checklist view (Shelter / Cook / Essentials / Other) ── */
 .gop-kit-view { margin-top: 12px; }
@@ -384,11 +422,10 @@
 .gop-compact-pick--create:hover { border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
 .gop-compact-pick .gop-c-create-hint { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Sora', sans-serif); font-weight: 700; flex-shrink: 0; }
 
-/* ── Badge legend (unified badge palette) — lives INSIDE the footer note
-   (user: "move this to the footer, embed it with the keyboard footer"). */
+/* ── Badge legend (unified badge palette) — lives inside the footer note. */
 .gop-badge-legend {
-  display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: center;
-  padding: 0; font-size: 8.5px; font-weight: 750; letter-spacing: 0.3px;
+  display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center;
+  padding: 0; font-size: 10px; font-weight: 750; letter-spacing: 0.2px;
   color: var(--text-secondary, #9aa7b8);
 }
 .gop-bl-item {
@@ -452,10 +489,9 @@
 .gop-heat-seg {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 3px 6px; border-radius: 6px; min-width: 38px;
-  font-size: 8px; font-weight: 800; cursor: pointer; transition: all 0.15s ease;
+  font-size: 9px; font-weight: 800; cursor: default; transition: none;
   border: 1px solid transparent;
 }
-.gop-heat-seg:hover { transform: scale(1.08); }
 .gop-heat-seg-lbl { white-space: nowrap; }
 .gop-heat-seg-mark { font-size: 9px; font-family: var(--font-mono, monospace); font-weight: 800; }
 .gop-heat-seg--covered { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.45); color: var(--success, #10b981); }
@@ -477,9 +513,9 @@
 .gop-act-chips[hidden] { display: none; }
 .gop-act-row .gop-lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-tertiary, #64748b); margin-right: 4px; }
 /* Visible view toggle — Table ⇄ Compact (kit categories hide it) */
-.gop-search-wrap { position: relative; flex: 1 1 240px; min-width: 120px; max-width: 460px; margin-left: auto; height: 36px; }
+.gop-search-wrap { position: relative; flex: 1 1 240px; min-width: 120px; max-width: 460px; margin-left: auto; min-height: 44px; }
 .gop-search {
-  width: 100%; height: 36px; box-sizing: border-box; border: 1px solid var(--gop-border); background: var(--gop-bg-surface); color: var(--text-primary, #f8fafc);
+  width: 100%; min-height: 44px; height: 44px; box-sizing: border-box; border: 1px solid var(--gop-border); background: var(--gop-bg-surface); color: var(--text-primary, #f8fafc);
   border-radius: 99px; padding: 7px 32px 7px 14px; font-size: 11.5px; font-family: inherit;
   outline: none; transition: border-color 0.14s;
   margin-top: 0; /* reset legacy unscoped input margin-top leak */
@@ -502,7 +538,7 @@
 .gop-filter-wrap { position: relative; flex-shrink: 0; }
 .gop-filter-pill {
   cursor: pointer; border: 1px solid var(--gop-border); background: var(--gop-bg-surface); color: var(--text-secondary, #9aa7b8);
-  border-radius: 99px; padding: 5px 13px; font-size: 11.5px; font-weight: 700; transition: all 0.14s;
+  border-radius: 99px; min-height: 44px; padding: 7px 14px; font-size: 11.5px; font-weight: 700; transition: all 0.14s;
   font-family: inherit; display: inline-flex; align-items: center; gap: 6px;
   width: auto; margin: 0; /* reset legacy unscoped button width/margin leaks */
 }
@@ -531,7 +567,7 @@
 .gop-filter-item.active .gop-filter-chk { color: #fbbf24; }
 .gop-act-chip {
   cursor: pointer; border: 1px solid var(--gop-border); background: var(--gop-bg-surface); color: var(--text-secondary, #9aa7b8);
-  border-radius: 99px; padding: 5px 13px; font-size: 11.5px; font-weight: 700; transition: all 0.14s;
+  border-radius: 99px; min-height: 40px; padding: 7px 13px; font-size: 11.5px; font-weight: 700; transition: all 0.14s;
   font-family: inherit; width: auto; margin: 0; /* reset legacy unscoped button width/margin leaks */
   position: relative; overflow: hidden; /* bottom accent bar clips to the pill radius */
   /* --act-c drives the bottom activity line below; the chip border stays
@@ -1318,7 +1354,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .btn-row-preview {
   background: rgba(255, 255, 255, 0.04); border: 1px solid var(--gop-border); color: var(--text-secondary, #94a3b8);
   border-radius: 8px; padding: 0; font-size: 12px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: all 0.15s ease; width: 30px; height: 30px; flex-shrink: 0;
+  cursor: pointer; transition: all 0.15s ease; width: 44px; height: 44px; flex-shrink: 0;
   margin: 0; /* reset legacy unscoped button margin leaks */
 }
 .btn-row-preview:hover { border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
@@ -1630,9 +1666,20 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 /* 8. Mobile & Print Styles */
 @media (max-width: 768px) {
+  .gop-primary-controls { align-items: stretch; padding: 12px; }
+  .gop-control-block { flex: 1 1 100%; }
+  .gop-segmented { width: 100%; }
+  .gop-segment, .gop-mode-btn { flex: 1 1 0; min-height: 44px; padding-left: 8px; padding-right: 8px; }
+  .gop-sim-primary { width: 100%; justify-content: space-between; }
   .anatomy-modal, .pack-summary-modal {
     height: 85vh; max-height: 85vh; border-radius: 20px 20px 0 0; position: fixed; bottom: 0; left: 0; right: 0; max-width: 100%;
   }
+}
+
+@media (pointer: coarse) {
+  .gop-segment, .gop-mode-btn, .gop-sim-primary, .gop-ov-chk,
+  .gop-note-dismiss, .gop-search-clear, .gop-filter-item { min-height: 44px; }
+  .gop-search-clear { width: 44px; }
 }
 
 /* 9. Reduced motion — the sim pulse, pop-in animations and hover
