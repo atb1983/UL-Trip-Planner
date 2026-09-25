@@ -1042,7 +1042,14 @@ async function runTests() {
   // on the route's record, so it leaves with Import and the GPS-trail tooling;
   // the record's own Download / "💾 Cached" control is Saved Routes' detail
   // CTA, which is the surface that owns the saved route in the first place.
-  t.assert(/_readOnlyMode \? '' :\r?\n\s*'<div class="mp-popover-item" data-action="download-map"/.test(dlSrc)
+  // The guard has picked up a second clause since this was written: the item is
+  // withheld when the panel is read-only OR offline support is off. The pin is
+  // the BEHAVIOUR (a viewer is offered no Download map), so it matches the
+  // read-only clause inside whatever the guard is today rather than freezing
+  // the exact condition — the previous shape (`_readOnlyMode ? '' :`) no longer
+  // appears in the source and had made this assertion fail for a tree nobody
+  // had broken. `_readOnlyMode` must still be the clause that withholds it.
+  t.assert(/\(\(_readOnlyMode\s*\|\|[\s\S]{0,240}?\)\s*\?\s*''\s*:\s*\r?\n\s*'<div class="mp-popover-item" data-action="download-map"/.test(dlSrc)
     && /data-action="import-route"/.test(dlSrc)
     && /isDevUser && !_readOnlyMode/.test(dlSrc),
     'the viewer is offered no Download map, Import or GPS-trail entry');
