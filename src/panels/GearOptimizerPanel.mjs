@@ -1515,6 +1515,24 @@
     // contradict what the cells show, so hide them (search = pure lookup).
     var showState = !_searchQ;
     var nCols = cat.cols.length + (showAct ? 2 : 1);
+    // Project the pinned Any group through the same activity axis as its
+    // cells. An any-temperature item for another activity must not create a
+    // synthetic header/row full of empty create buttons.
+    var anyItems = [];
+    var simBandKey = curSimBandKey || '';
+    for (var anyItemIdx = 0; anyItemIdx < viewItems.length; anyItemIdx++) {
+      var anyItem = viewItems[anyItemIdx];
+      if (!anyItem || anyItem.temp.indexOf('any') === -1) continue;
+      var visibleForAct = false;
+      for (var anyActIdx = 0; anyActIdx < acts.length; anyActIdx++) {
+        if (_activeAct !== 'all' && acts[anyActIdx].key !== _activeAct) continue;
+        if (_isPromotedAnySocks(anyItem, simBandKey, acts[anyActIdx].key, viewItems)) continue;
+        if (!_matches(anyItem, 'any', acts[anyActIdx].key)) continue;
+        visibleForAct = true;
+        break;
+      }
+      if (visibleForAct) anyItems.push(anyItem);
+    }
     // Row-sort controls live on the headers: Temperature toggles
     // coldest-first ⇄ warmest-first (▲/▼), Activity cycles canonical order
     // → A–Z → Z–A. Only row EMISSION is affected — coverage math stays on
@@ -1543,15 +1561,7 @@
       // the cell collapses that pool to one best chip, so the header must do
       // the same instead of counting every hidden alternative.
       var countCells = [];
-      var anyRow = false;
-      if (_mode !== 'ultralight') {
-        for (var ai = 0; ai < viewItems.length; ai++) {
-          if (viewItems[ai].temp.indexOf('any') !== -1
-              && !_isPromotedAnySocks(viewItems[ai], curSimBandKey || '', _activeAct, viewItems)) {
-            anyRow = true; break;
-          }
-        }
-      }
+      var anyRow = _mode !== 'ultralight' && anyItems.length > 0;
       if (anyRow) {
         for (var ac = 0; ac < acts.length; ac++) {
           if (_activeAct !== 'all' && acts[ac].key !== _activeAct) continue;
@@ -1613,12 +1623,6 @@
 
     // Pinned "Any temperature" group — wildcard items apply to every temp,
     // so render them once instead of repeating them in all 8 temp rows.
-    var anyItems = [];
-    for (var i2 = 0; i2 < viewItems.length; i2++) {
-      if (viewItems[i2].temp.indexOf('any') === -1) continue;
-      if (_isPromotedAnySocks(viewItems[i2], curSimBandKey || '', _activeAct, viewItems)) continue;
-      anyItems.push(viewItems[i2]);
-    }
     // In ultralight the lightest pick already surfaces any-temp items in every
     // row, so the pinned wildcard group is redundant — hide it.
     if (anyItems.length && _mode !== 'ultralight') {
