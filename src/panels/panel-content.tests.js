@@ -8248,32 +8248,94 @@ async function runTests() {
     };
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
 
-    // 1b. The badge legend explains the unified badge palette (user request)
-    //     — all five color meanings render in the header.
+    // 1b. The legend is scoped to the active view: an empty manual matrix
+    //     explains its required gap and assign action, but does not advertise
+    //     suggestions, any-temperature chips, or reuse that are not present.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
       const html = win.GearOptimizerPanel.getContent({});
-      // Single unified legend: the badge palette (5 chips) + the
-      // covered/partial/gap state swatches + action glyphs — EMBEDDED in the
-      // footer note with the keyboard shortcuts (user: "move this to the
-      // footer, embed it with the keyboard footer — we only need 1"). The ❄️
-      // cold-relevant chip was removed (user: "we don't use it"), so the
-      // legend is the 5 remaining meanings: REQUIRED / rec / any /
-      // not-in-closet / reuse.
-      t.assert(html.indexOf('gop-badge-legend') !== -1 && (html.match(/gop-bl-item/g) || []).length === 5,
-        'legend carries all 5 color meanings (got ' + (html.match(/gop-bl-item/g) || []).length + ')');
-      // The keyboard-shortcut paragraph under the legend was removed (user
-      // request) — the footer note is the legend alone now.
-      t.assert(/gop-foot-note[\s\S]*gop-badge-legend/.test(html)
+      const legend = html.slice(html.indexOf('gop-badge-legend'), html.indexOf('</div>', html.indexOf('gop-badge-legend')) + 6);
+      t.assert(html.indexOf('gop-badge-legend') !== -1 && (legend.match(/gop-bl-item/g) || []).length === 1,
+        'an empty manual matrix shows only its relevant required badge meaning');
+      t.assert(legend.indexOf('gop-bl-must') !== -1 && legend.indexOf('gop-bl-reuse') === -1
+        && legend.indexOf('gop-bl-rec') === -1 && legend.indexOf('gop-bl-any') === -1
+        && legend.indexOf('gop-bl-missing') === -1,
+        'the empty manual matrix does not advertise absent suggestion/any/reuse meanings');
+      const footStart = html.indexOf('gop-foot-note');
+      const legendStart = html.indexOf('gop-badge-legend');
+      t.assert(footStart !== -1 && legendStart > footStart
         && html.indexOf('gop-shortcuts') === -1 && html.indexOf('gop-kbd') === -1,
-        'legend is the whole footer note — the keyboard-shortcut row is gone');
-      t.assert(html.indexOf('gop-cat-rail') !== -1 && html.indexOf('gop-cat-rail') < html.indexOf('gop-badge-legend'),
+        'the scoped legend remains in the footer note without the retired keyboard row');
+      t.assert(html.indexOf('gop-cat-rail') !== -1 && html.indexOf('gop-cat-rail') < legendStart,
         'legend is no longer in the header — it renders after the category rail');
-      t.assert(html.indexOf('REQUIRED') !== -1 && html.indexOf('not in closet') !== -1
-        && html.indexOf('cold-relevant') === -1 && html.indexOf('reuse') !== -1,
-        'legend covers REQUIRED / RECOMMENDED / any / not-in-closet / reuse (no cold-relevant)');
       t.assert(html.indexOf('gop-legend') === -1 && html.indexOf('gop-lg-sw') === -1,
         'the old bottom legend block (gop-legend / gop-lg-sw chips) is removed');
+    }
+
+    // 1b-2. A compact manual card with no reuse chip must not advertise reuse.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_view': 'compact', 'td_gop_mode': 'manual' }),
+      }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('gop-compact-card') !== -1
+        && html.indexOf('gop-bl-reuse') === -1 && html.indexOf('gop-bl-missing') === -1
+        && html.indexOf('gop-bl-rec') === -1 && html.indexOf('lgLightest') === -1,
+        'compact legend hides reuse, suggestions, and not-in-closet when its cards contain none');
+    }
+
+    // 1b-3. Compact legends follow the active optimization mode.
+    {
+      const compactHtml = (mode) => loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_view': 'compact', 'td_gop_mode': mode }),
+      })).GearOptimizerPanel.getContent({});
+      const manual = compactHtml('manual');
+      const recommended = compactHtml('recommended');
+      const ultralight = compactHtml('ultralight');
+      t.assert(manual.indexOf('gop-badge-legend') !== -1
+        && manual.indexOf('gop-bl-reuse') === -1 && manual.indexOf('gop-bl-rec') === -1,
+        'compact manual legend shows only meanings present in manual cards');
+      t.assert(recommended.indexOf('gop-bl-rec') !== -1
+        && recommended.indexOf('gop-bl-missing') !== -1
+        && recommended.indexOf('gop-bl-reuse') === -1,
+        'compact recommended legend shows suggestions/not-in-closet but no reuse');
+      t.assert(ultralight.indexOf('gop-bl-reuse') !== -1
+        && ultralight.indexOf('gop-lg') !== -1
+        && ultralight.indexOf('lightest pick') !== -1,
+        'compact ultralight legend shows reuse and lightest-pick meanings when rendered');
+    }
+
+    // 1b-4. Search and the live simulator narrow the same active view used by
+    //       the legend; hidden any-temperature chips must not keep their legend.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_view': 'table', 'td_gop_mode': 'manual' }),
+      }));
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      const legendText = () => {
+        const legend = slot.querySelector('#gop-badge-legend');
+        if (!legend) return '';
+        let text = legend.textContent || '';
+        (legend.children || []).forEach((child) => { text += ' ' + (child.textContent || ''); });
+        return text;
+      };
+      t.assert(legendText().indexOf('any') !== -1,
+        'unfiltered table legend includes its any-temperature meaning');
+      const input = slot.querySelector('#gop-search');
+      input.value = 'Puffy';
+      input.dispatchEvent(evt('input', { target: input }));
+      t.assert(legendText().indexOf('any') === -1,
+        'searching to a non-any item removes the any-temperature legend meaning');
+
+      const simWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_view': 'table', 'td_gop_mode': 'recommended', 'td_gop_sim': '1', 'td_gop_temp': '25' }),
+      }));
+      const simSlot = createMockElement('div');
+      simWin.GearOptimizerPanel.mount(simSlot, {});
+      t.assert(simSlot.querySelectorAll('.gop-rule-row').length === 4
+        && simSlot.querySelector('[data-chip-id="2"]') === null,
+        'the live simulator renders only its selected temperature band before the legend is derived');
     }
 
     // 1c. Clothing columns follow the body-part order the user asked for:
@@ -11054,6 +11116,33 @@ async function runTests() {
       const prevs = slot.querySelectorAll('[data-open-anatomy-temp]');
       t.assert(prevs.length === 4 && Array.from(prevs).every((b) => b.getAttribute('data-open-anatomy-temp') === 'gt18'),
         'compact anatomy buttons use the sim band gt18 (got ' + Array.from(prevs).map((b) => b.getAttribute('data-open-anatomy-temp')).join(',') + ')');
+      const compactCategory = slot.querySelector('.gop-compact-cat-id');
+      t.assert(compactCategory !== null && (compactCategory.textContent || '').indexOf('Clothing') !== -1,
+        'compact cards identify their gear category alongside the activity system');
+
+      // Backpack has no required system layers, but an any-temperature pack
+      // still has a real full-span coverage claim in compact view.
+      {
+        const anyWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ 'td_gop_cat': 'Backpack' }),
+          cachedGearItems: [{
+            name: 'my backpack', category: 'Backpack', subcategory: 'Backpack 🎒>Pack',
+            weight: 801, bestForTemp: 'any', bestForActivity: 'hiking',
+          }],
+        }));
+        const anySlot = mount(anyWin);
+        anySlot.querySelector('[data-view="compact"]').dispatchEvent(evt('click', { target: anySlot.querySelector('[data-view="compact"]') }));
+        const spanText = (el) => {
+          let s = el.textContent || '';
+          (el.children || []).forEach((child) => { s += ' ' + spanText(child); });
+          return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+        };
+        const anySpan = anySlot.querySelector('.compact-span-badge');
+        t.assert(anySpan !== null && spanText(anySpan).indexOf('<0°C') !== -1
+          && spanText(anySpan).indexOf('>18°C') !== -1
+          && spanText(anySpan).indexOf('no coverage') === -1,
+          'an any-temperature Backpack item reports the full compact span instead of no coverage');
+      }
     }
 
     // 6. Layering Anatomy opens from the simulator header with the live
@@ -12525,8 +12614,8 @@ async function runTests() {
       'the Coldest label exists in both locales');
     t.assert(optHtml.indexOf('gop-shortcuts') === -1 && optHtml.indexOf('gop-foot-divider') === -1,
       'the footer note no longer renders the keyboard-shortcut row');
-    t.assert(optHtml.indexOf('gop-badge-legend') !== -1,
-      'the legend itself stays in the footer note');
+    t.assert(optHtml.indexOf('gop-badge-legend') === -1,
+      'an empty compact view omits the legend because none of its meanings are present');
 
     // 7b. Trip Style: when the closet owns backpacks, a separator lists them
     //     after the three styles (capacityL / comfortWeightG shown). With no

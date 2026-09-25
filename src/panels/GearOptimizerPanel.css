@@ -333,6 +333,7 @@
 }
 .gop-compact-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .gop-compact-act-id { display: flex; align-items: center; gap: 8px; }
+.gop-compact-cat-id { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary, #cbd5e1); font-size: 12.5px; font-weight: 800; white-space: nowrap; }
 .gop-act-badge.gop-ab-lg { font-size: 12.5px; padding: 5px 12px; width: auto; }
 /* Span badge (mockup compact): gradient track with the covered min → max */
 .compact-span-badge {

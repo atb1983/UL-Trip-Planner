@@ -923,6 +923,19 @@
     return { min: min, max: max };
   }
 
+  // A category with no required layers (notably Backpack) can still have a
+  // visible any-temperature item. That item is valid across the complete
+  // compact span; do not let the absence of a system requirement turn its
+  // real coverage into the misleading "no coverage" state.
+  function _hasAnyTemperatureItem(items, actKey) {
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || item.temp.indexOf('any') === -1) continue;
+      if (actKey === 'any' || item.act.indexOf('any') !== -1 || item.act.indexOf(actKey) !== -1) return true;
+    }
+    return false;
+  }
+
   function _countFilled(catKey, actKey) {
     var cat = CATS[catKey];
     var n = 0;
@@ -1806,6 +1819,9 @@
       var ar = _ACTS[a];
       if (_activeAct !== 'all' && ar.key !== _activeAct) continue;
       var span = _spanFor(_activeCat, ar.key);
+      if (!span.min && _hasAnyTemperatureItem(viewItems, ar.key)) {
+        span = { min: TEMPS[0], max: TEMPS[TEMPS.length - 1] };
+      }
       var spanLabel;
       if (span.min && span.max) {
         if (span.min === span.max) {
@@ -1819,6 +1835,7 @@
       html += '<div class="gop-compact-card">' +
         '<div class="gop-compact-head">' +
           '<div class="gop-compact-act-id">' +
+            '<span class="gop-compact-cat-id"><span aria-hidden="true">' + cat.icon + '</span> ' + _esc(_activeCat) + '</span>' +
             '<span class="gop-act-badge gop-ab-lg gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + ' ' + _t('panel.gearOptimizer.system', 'System') + '</span>' +
             '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + simBand + '" data-open-anatomy-act="' + ar.key + '" title="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(ar.label) + '" aria-label="' + _t('panel.gearOptimizer.previewAnatomy', 'Preview Layering Anatomy for') + ' ' + _esc(ar.label) + '"><span aria-hidden="true">🥼</span></button>' +
           '</div>' +
@@ -3202,6 +3219,38 @@
     '</div>';
   }
 
+  function _legendHtml(viewHtml) {
+    viewHtml = String(viewHtml || '');
+    var hasMust = viewHtml.indexOf('gop-b-must') !== -1 || viewHtml.indexOf('req-missing') !== -1;
+    var hasRecommended = viewHtml.indexOf('gop-b-rec') !== -1 || viewHtml.indexOf('data-chip-sug=') !== -1;
+    var hasAny = viewHtml.indexOf('gop-any-tag') !== -1 || viewHtml.indexOf('gop-row-state--any') !== -1;
+    var hasMissing = viewHtml.indexOf('gop-b-missing') !== -1;
+    var hasReuse = viewHtml.indexOf('gop-chip-reuse') !== -1 || viewHtml.indexOf('gop-b-reuse') !== -1;
+    var hasCovered = viewHtml.indexOf('gop-row-state--covered') !== -1;
+    var hasPartial = viewHtml.indexOf('gop-row-state--partial') !== -1;
+    var hasGap = viewHtml.indexOf('gop-row-state--gap') !== -1;
+    var hasActions = viewHtml.indexOf('data-m-add=') !== -1
+      || viewHtml.indexOf('data-chip-id=') !== -1
+      || viewHtml.indexOf('data-chip-sug=') !== -1
+      || viewHtml.indexOf('gop-compact-pick') !== -1;
+    var hasLightest = viewHtml.indexOf('gop-b-feather') !== -1;
+    var parts = [];
+
+    if (hasMust) parts.push('<span class="gop-bl-item gop-bl-must">&#9888; ' + _t('panel.gearOptimizer.lgRequired', 'REQUIRED — essential') + '</span>');
+    if (hasRecommended) parts.push('<span class="gop-bl-item gop-bl-rec">&#10022; ' + _t('panel.gearOptimizer.lgRecommended', 'RECOMMENDED — suggested') + '</span>');
+    if (hasAny) parts.push('<span class="gop-bl-item gop-bl-any">🔵 ' + _t('panel.gearOptimizer.lgAny', 'any — counts everywhere') + '</span>');
+    if (hasMissing) parts.push('<span class="gop-bl-item gop-bl-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> ' + _t('panel.gearOptimizer.lgNotInCloset', 'not in closet') + '</span>');
+    if (hasReuse) parts.push('<span class="gop-bl-item gop-bl-reuse">🟢 ' + _t('panel.gearOptimizer.lgReuse', 'reuse — in closet, works here') + '</span>');
+    if (hasCovered) parts.push('<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> ' + _t('panel.gearOptimizer.covered', 'covered') + '</span>');
+    if (hasPartial) parts.push('<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> ' + _t('panel.gearOptimizer.partial', 'partial') + '</span>');
+    if (hasGap) parts.push('<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> ' + _t('panel.gearOptimizer.gap', 'gap') + '</span>');
+    if (hasActions) parts.push('<span class="gop-lg">➕ ' + _t('panel.gearOptimizer.lgActions', 'assigns · ✕ removes · 🔄 swaps') + '</span>');
+    if (hasLightest) parts.push('<span class="gop-lg">🪶 ' + _t('panel.gearOptimizer.lgLightest', 'lightest pick') + '</span>');
+    if (!parts.length) return '';
+
+    return '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="' + _t('panel.gearOptimizer.legend', 'Legend') + '">' + parts.join('') + '</div>';
+  }
+
   function _fullHtml() {
     var kit = _isKit(_activeCat);
     var filtered = _activeAct !== 'all';
@@ -3391,43 +3440,30 @@
     // itself is inside a hidden matrix wrapper.
     html += ultralightSavingsHtml;
 
+    var activeViewHtml = '';
     if (kit) {
-      html += '<div class="gop-kit-view" id="gop-kit-view">' + _kitHtml() + '</div>' +
+      activeViewHtml = '<div class="gop-kit-view" id="gop-kit-view">' + _kitHtml() + '</div>' +
         '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden>' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix"></table></div>' +
         '<div class="gop-compact" id="gop-compact-view" hidden></div>';
     } else if (_viewMode === 'compact') {
-      html += '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden>' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix"></table></div>' +
+      activeViewHtml = '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden>' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix"></table></div>' +
         '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
         '<div class="gop-compact" id="gop-compact-view">' + _compactHtml() + '</div>';
     } else {
-      html += '<div class="gop-matrix-wrap" id="gop-matrix-view">' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix">' + _matrixHtml() + '</table></div>' +
+      activeViewHtml = '<div class="gop-matrix-wrap" id="gop-matrix-view">' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix">' + _matrixHtml() + '</table></div>' +
         '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
         '<div class="gop-compact" id="gop-compact-view" hidden></div>';
     }
+    html += activeViewHtml;
 
     html += _renderAnatomyModal();
     html += _renderPackSummaryModal();
 
-    // Footer: the unified legend — one strip at the bottom (user request:
-    // "move this to the footer ... we only need 1"). The badge palette chips
-    // (REQUIRED/rec/any/not-in-closet/reuse), the covered/partial/gap row
-    // states and the action glyphs. The keyboard-shortcut paragraph that used
-    // to sit below a hairline here was removed (user request) — the controls
-    // carry their own titles/aria, so the hint row was pure noise.
-    html += '<div class="gop-foot-note">' +
-      '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="' + _t('panel.gearOptimizer.legend', 'Legend') + '">' +
-        '<span class="gop-bl-item gop-bl-must">&#9888; ' + _t('panel.gearOptimizer.lgRequired', 'REQUIRED — essential') + '</span>' +
-        '<span class="gop-bl-item gop-bl-rec">&#10022; ' + _t('panel.gearOptimizer.lgRecommended', 'RECOMMENDED — suggested') + '</span>' +
-        '<span class="gop-bl-item gop-bl-any">🔵 ' + _t('panel.gearOptimizer.lgAny', 'any — counts everywhere') + '</span>' +
-        '<span class="gop-bl-item gop-bl-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> ' + _t('panel.gearOptimizer.lgNotInCloset', 'not in closet') + '</span>' +
-        '<span class="gop-bl-item gop-bl-reuse">🟢 ' + _t('panel.gearOptimizer.lgReuse', 'reuse — in closet, works here') + '</span>' +
-        '<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> ' + _t('panel.gearOptimizer.covered', 'covered') + '</span>' +
-        '<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> ' + _t('panel.gearOptimizer.partial', 'partial') + '</span>' +
-        '<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> ' + _t('panel.gearOptimizer.gap', 'gap') + '</span>' +
-        '<span class="gop-lg">➕ ' + _t('panel.gearOptimizer.lgActions', 'assigns · ✕ removes · 🔄 swaps') + '</span>' +
-        '<span class="gop-lg">🪶 ' + _t('panel.gearOptimizer.lgLightest', 'lightest pick') + '</span>' +
-      '</div>' +
-    '</div>';
+    // Footer: explain only the badge meanings represented by the active view.
+    // A compact card without a reuse chip must not advertise reuse, and a
+    // matrix without suggestions must not advertise suggestions/not-in-closet.
+    var legendHtml = _legendHtml(activeViewHtml);
+    if (legendHtml) html += '<div class="gop-foot-note">' + legendHtml + '</div>';
     return html;
   }
 
