@@ -859,40 +859,189 @@
     return { risk: coldest > cellIdx };
   }
 
+  // ═══ THE cell resolver ═══════════════════════════════════════════════
+  // ONE function answers "what covers this (category × layer × band ×
+  // activity) cell, and how?" — and EVERY surface reads that one answer:
+  // the matrix cell, the compact card, the category rail, the readiness
+  // score and the hero line. They cannot disagree about a cell because
+  // there is only one cell answer to disagree with.
+  //
+  // WHY this exists: the decision was previously re-implemented FOUR times,
+  // each with its own idea of what a "hit" is —
+  //   • the matrix cell   — a direct hit must match the band, and an
+  //                        any-temperature item is EXCLUDED (it lives in the
+  //                        pinned Any row) unless the socks rule promotes it;
+  //   • `_layerCoverage`  — any hit at all, so an any-temperature item
+  //                        counted as covering the band;
+  //   • the compact card  — activity only, ignoring the band entirely;
+  //   • the rail / pack   — any-temperature items matched against 'any'.
+  // Those four answers are why a cell could paint "Required layer — no gear
+  // assigned" while the row badge beside it read "covered 7/7": the cell
+  // withheld a wildcard sock the coverage count had already credited.
+  //
+  // The contract, in one place:
+  //   • `hits`   — direct, condition-appropriate closet gear. An
+  //                any-temperature item IS a hit for every band (that is
+  //                what "any" means), so it is included here.
+  //   • `reuse`  — gear that covers the layer only by stretching (same
+  //                category, wrong band or wrong activity), per `_reuseInfo`.
+  //   • `xReuse` — cross-category (Sleep borrowing Clothing).
+  //   • `sugs`   — the curated catalog, for a genuine gap.
+  //   • `covered`— the ONE boolean every surface states. A cell that renders
+  //                no chip still reports covered when a wildcard or a reuse
+  //                satisfies the layer, so the badge can never contradict
+  //                the row.
+  // `renderInCell` says whether a given hit is one the CELL should draw.
+  // That is a presentation decision (don't duplicate a wildcard that already
+  // has a pinned row) and it is deliberately SEPARATE from `covered` — which
+  // is precisely the distinction the four old implementations conflated.
+  function _resolveCell(catKey, layer, tempKey, actKey, opts) {
+    opts = opts || {};
+    var anyOnly = !!opts.anyOnly;
+    var cat = CATS[catKey] || NO_ENTRY;
+    var pool = opts.pool || _searchFiltered(cat.items);
+    var hits = [];
+    var reuse = [];
+    var reuseRisky = false;
+    var anyCovered = false;     // a wildcard satisfied this layer
+    var promotedSocks = null;  // the ONE wildcard sock the cell may draw
+    var suppressedWildcard = null; // a wildcard covered but NOT drawn here
+    for (var i = 0; i < pool.length; i++) {
+      var it = pool[i];
+      if (!it || it.layer !== layer) continue;
+      var isAnyTemp = it.temp.indexOf('any') !== -1;
+      if (anyOnly) {
+        if (isAnyTemp && _matches(it, 'any', actKey)) hits.push(it);
+        continue;
+      }
+      if (_matches(it, tempKey, actKey)) {
+        // A wildcard IS a hit at every band — that is its meaning, so it
+        // counts as coverage here. Whether the CELL draws it is a separate,
+        // presentational question answered by `renderInCell` below.
+        hits.push(it);
+        if (isAnyTemp) {
+          anyCovered = true;
+          // The socks exception: a wildcard sock competes with a same-band
+          // lighter sock, and only the lighter one is promoted into the cell.
+          if (_isPromotedAnySocks(it, tempKey, actKey, pool)) promotedSocks = it;
+          else suppressedWildcard = it;
+        }
+        continue;
+      }
+      var info = _reuseInfo(it, tempKey, actKey, false);
+      if (info) {
+        reuse.push(it);
+        if (info.risk) reuseRisky = true;
+      }
+    }
+    // ONE best reuse per layer (same subcategory, don't stack two Walk tees).
+    var bestReuse = _bestItem(reuse);
+    reuse = bestReuse ? [bestReuse] : [];
+    // Cross-category reuse: Ultralight-only, and only when the layer has
+    // nothing of its own.
+    var xReuse = [];
+    if (catKey === 'Sleep' && _mode === 'ultralight' && !hits.length) {
+      xReuse = _bestItem(_sleepReuseCandidates(catKey, layer, tempKey,
+        _searchFiltered(CATS['Clothing'] ? CATS['Clothing'].items : []))) || [];
+      xReuse = xReuse ? [xReuse] : [];
+    }
+    // Curated suggestions for a genuine gap — the same gates the cells apply,
+    // so a suggestion the cell would NOT render is not coverage either.
+    var sugs = [];
+    if (_mode === 'recommended' || _mode === 'ultralight') {
+      var catalog = (GK && typeof GK.suggestFor === 'function')
+        ? GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeather)
+        : (SUGGEST[catKey] || []);
+      for (var s = 0; s < catalog.length; s++) {
+        if (catalog[s].layer !== layer) continue;
+        if (!_searchOk(catalog[s])) continue;
+        if (_ownedNames(catKey)[_nameKey(catalog[s].name)] === true) continue;
+        if (anyOnly ? catalog[s].temp.indexOf('any') !== -1 : !_matchesSug(catalog[s], tempKey, actKey)) continue;
+        sugs.push(catalog[s]);
+      }
+    }
+    // A risky reuse is still real gear, so it covers; a SAFE one may also
+    // suppress the suggestion (it is the better answer). Two gates, on
+    // purpose — collapsing them is how a warm-rated shell used to hide the
+    // windbreaker advice.
+    var blockingReuse = reuse.length > 0 && !reuseRisky;
+    var isReq = !anyOnly && _requiredLayers(catKey, tempKey).req.indexOf(layer) !== -1;
+    // ULTRALIGHT candidates — the band-AGNOSTIC pick pool. Ultralight is
+    // explicitly a weight-first strategy: it takes the lightest compatible
+    // layer even when that layer is rated for a different band, and the cell
+    // then WARNS about the mismatch rather than hiding the option. So this is
+    // deliberately a wider question than "does this hit the band" and it is
+    // answered here, once, for both the cells and the rail/pack projection.
+    // Folding it into `hits` would quietly change which items Ultralight
+    // picks — the rail totals and the pack summary are pinned on it.
+    var ultraCands = [];
+    // The CELL's Ultralight pool is subtly different from the rail's, and has
+    // been since before this resolver: the cell gates on the ACTIVITY axis
+    // (or a temp wildcard in the pinned Any row), the rail also admits any
+    // temp wildcard. Both are band-agnostic on purpose. They are two named
+    // projections of one question, computed here rather than inlined at each
+    // call site — a third copy is what let them drift.
+    var cellCands = [];
+    for (var cc0 = 0; cc0 < pool.length; cc0++) {
+      var cci = pool[cc0];
+      if (!cci || cci.layer !== layer) continue;
+      if (anyOnly ? cci.temp.indexOf('any') !== -1
+          : (cci.act.indexOf('any') !== -1 || cci.act.indexOf(actKey) !== -1)) cellCands.push(cci);
+    }
+    if (!anyOnly) {
+      for (var uc = 0; uc < pool.length; uc++) {
+        var uci = pool[uc];
+        if (!uci || uci.layer !== layer) continue;
+        if (uci.temp.indexOf('any') !== -1 || uci.act.indexOf('any') !== -1
+            || uci.act.indexOf(actKey) !== -1) ultraCands.push(uci);
+      }
+    }
+    // COVERED: a direct hit, a reuse, a cross-category reuse, or a suggestion
+    // the cell will actually draw. A wildcard the cell declines to redraw
+    // still counts (that was the reported bug).
+    var covered = hits.length > 0 || reuse.length > 0 || xReuse.length > 0 || sugs.length > 0;
+    return {
+      catKey: catKey, layer: layer, tempKey: anyOnly ? 'any' : tempKey,
+      actKey: actKey, anyOnly: anyOnly,
+      hits: hits, reuse: reuse, xReuse: xReuse, sugs: sugs,
+      ultraCands: ultraCands, cellCands: cellCands,
+      reuseRisky: reuseRisky, blockingReuse: blockingReuse,
+      anyCovered: anyCovered, promotedSocks: promotedSocks,
+      suppressedWildcard: suppressedWildcard,
+      isReq: isReq, covered: covered,
+      // The chips THIS cell DRAWS. Unchanged from the pre-resolver rule, and
+      // deliberately NOT the same question as `covered`: an any-temperature
+      // item lives in the pinned Any row, so a normal band does not redraw it
+      // — except the one wildcard sock that wins the lighter-sock contest.
+      // It still COUNTS as coverage either way; conflating the two is what
+      // produced "no gear assigned" beside a "covered 7/7" row badge.
+      renderInCell: function (item) {
+        if (!anyOnly && item.temp.indexOf('any') !== -1) return item === promotedSocks;
+        return true;
+      },
+    };
+  }
+
   // ONE verdict per layer: is it covered, and was that coverage a reuse?
   // The cell, the row badge and the readiness score all read this, so they
   // cannot disagree about the same cell again.
+  //
+  // A thin READ over `_resolveCell` — the resolver owns the decision, this
+  // only projects it into the { ok, reuse, risk } shape the badges and the
+  // score consume. It used to re-scan the pool with its own hit rule, which
+  // is how the row badge came to credit a wildcard sock the cell refused to
+  // draw: the cell said "no gear assigned" and this said "covered".
   function _layerCoverage(catKey, layerKey, tempKey, actKey) {
     var NONE = { ok: false, reuse: false, risk: false };
-    var cat = CATS[catKey];
-    if (!cat) return NONE;
-    // Scan the SAME search-filtered pool the cells render from (the table
-    // passes `viewItems` = `_searchFiltered(cat.items)` into `_cellHtml`).
-    // Scanning the unfiltered list let a hidden-by-search item satisfy a
-    // layer the cell rendered empty.
-    var pool = _searchFiltered(cat.items);
-    var reuseHit = null;
-    for (var i = 0; i < pool.length; i++) {
-      var item = pool[i];
-      if (item.layer !== layerKey) continue;
-      if (_matches(item, tempKey, actKey)) return { ok: true, reuse: false, risk: false };
-      var info = _reuseInfo(item, tempKey, actKey, false);
-      if (info && !reuseHit) reuseHit = info;
+    if (!CATS[catKey]) return NONE;
+    // Same search-filtered pool the cells render from (the table passes
+    // `viewItems` = `_searchFiltered(cat.items)` into `_cellHtml`).
+    var cell = _resolveCell(catKey, layerKey, tempKey, actKey, { anyOnly: false });
+    if (cell.hits.length) return { ok: true, reuse: false, risk: false };
+    if (cell.reuse.length || cell.xReuse.length) {
+      return { ok: true, reuse: true, risk: cell.reuseRisky };
     }
-    if (reuseHit) return { ok: true, reuse: true, risk: reuseHit.risk };
-    if (_mode !== 'recommended' && _mode !== 'ultralight') return NONE;
-    var sugs = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, tempKey, actKey, _mode, undefined, _simWeather)
-      : (SUGGEST[catKey] || []);
-    for (var s = 0; s < sugs.length; s++) {
-      if (sugs[s].layer !== layerKey || !_matchesSug(sugs[s], tempKey, actKey)) continue;
-      // Same two gates the cells apply, for the same reason: a suggestion
-      // the cell would NOT render (filtered out by the active search, or
-      // already answered for by a closet item the user owns) is not coverage.
-      if (!_searchOk(sugs[s])) continue;
-      if (_ownedNames(catKey)[_nameKey(sugs[s].name)] === true) continue;
-      return { ok: true, reuse: false, risk: false };
-    }
+    if (cell.sugs.length) return { ok: true, reuse: false, risk: false };
     return NONE;
   }
 
@@ -1357,19 +1506,26 @@
     var cat = CATS[catKey] || NO_ENTRY;
     var cellKey = (anyOnly ? 'any' : tempKey) + '|' + actKey + '|' + layer;
     var cellCtx = { layer: layer, tempKey: anyOnly ? 'any' : tempKey, actKey: actKey, cellKey: cellKey };
-    var isReq = _requiredLayers(catKey, tempKey).req.indexOf(layer) !== -1;
+    // THE resolver answers this cell once; everything below is presentation
+    // of its verdict. `items` is the caller's already-search-filtered pool,
+    // so the cell and the coverage count read the same list.
+    var resolved = _resolveCell(catKey, layer, tempKey, actKey, { anyOnly: anyOnly, pool: items });
+    var isReq = resolved.isReq;
     function empty() {
       var mIdx = _matrixCtx.length;
       _matrixCtx.push(cellCtx);
-      // A cell is a "missing required slot" when the layer is essential at
-      // this temperature but nothing is assigned. The gold cell highlight is
-      // driven by the Show Gaps toggle (gap info visible); the ⚠️ REQ badge
-      // stays behind the separate Required Slot Badges toggle.
-      var missingReq = _showGaps && isReq && !anyOnly;
+      // A cell is a "missing required slot" ONLY when the layer is essential
+      // here AND the resolver says nothing covers it. It used to key off
+      // "this cell drew no chip" alone, which is not the same question: a
+      // wildcard sock the cell declines to redraw (its pinned Any row already
+      // shows it) left an empty cell claiming "Required layer — no gear
+      // assigned" directly beside a row badge reading "covered — 7/7". The
+      // verdict is the single answer, so the two cannot diverge.
+      var missingReq = _showGaps && isReq && !anyOnly && !resolved.covered;
       // Required-slot indicators follow the SINGLE Show Gaps toggle (the
       // old separate "Required Slot Badges" option is retired — user
       // request). Gold wash + ⚠️ badge appear/clear together.
-      var reqBadge = (_showGaps && isReq && !anyOnly)
+      var reqBadge = (_showGaps && isReq && !anyOnly && !resolved.covered)
         ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqMissing', 'Required layer — missing') + '">\u26A0\uFE0F</span>'
         : '';
       return '<div class="gop-cell gop-cell-empty' + (missingReq ? ' cell-req-missing-slot' : '') + '"' + (missingReq ? ' title="' + _t('panel.gearOptimizer.reqNoGear', 'Required layer — no gear assigned') + '"' : '') + ' data-heat="0" data-gop-cell="' + _escAttr(cellKey) + '">' +
@@ -1378,90 +1534,27 @@
         '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
         '</button></div>';
     }
-    // Closet items that fit this cell (any-temp items live in the pinned row).
-    var hits = [];
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (it.layer !== layer) continue;
-      if (anyOnly) {
-        if (it.temp.indexOf('any') !== -1 && _matches(it, 'any', actKey)) hits.push(it);
-      } else if ((it.temp.indexOf('any') === -1 || _isPromotedAnySocks(it, tempKey, actKey, items))
-          && _matches(it, tempKey, actKey)) {
-        hits.push(it);
-      }
-    }
-    var sugArr = [];
-    // Canonical SUGGEST lookup (GearKit suggestFor) — the SAME band ×
-    // activity filter the Gear Pack's gap-fill uses, so both surfaces
-    // recommend the SAME suggestions. The any-temp row fetches the
-    // any-temp subset (all activities — matches the pre-shared behavior).
-    var sugs = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, anyOnly ? 'any' : tempKey, anyOnly ? 'any' : actKey, _mode, _simShape(), _simWeather)
-      : SUGGEST[catKey] || [];
-    for (var s = 0; s < sugs.length; s++) {
-      if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
-      if (anyOnly ? sugs[s].temp.indexOf('any') !== -1 : _matchesSug(sugs[s], tempKey, actKey)) sugArr.push(sugs[s]);
-    }
-    // Never recommend, as NOT IN CLOSET, a product this category already owns.
-    sugArr = _dropOwnedSugs(catKey, sugArr);
-      // Reuse is an Ultralight-only behavior. Recommended follows the
-      // condition-appropriate direct hit and otherwise the curated suggestion;
-      // it must not turn a wrong-activity item into a comfortable-looking
-      // recommendation just because it is already owned.
-      var reuse = [];
-      var reuseRisky = false;
-      for (var r = 0; r < items.length; r++) {
-        var ri = items[r];
-        if (ri.layer !== layer) continue;
-        var rInfo = _reuseInfo(ri, tempKey, actKey, anyOnly);
-        if (!rInfo) continue;
-        reuse.push(ri);
-        if (rInfo.risk) reuseRisky = true;
-      }
-      // One best reuse chip too — same subcategory, don't stack two Walk tees.
-      var bestReuse = _bestItem(reuse);
-      reuse = bestReuse ? [bestReuse] : [];
-      if (reuse.length && !_reuseInfo(reuse[0], tempKey, actKey, anyOnly)) {
-        // The best pick was not itself reuse-eligible (Ultralight mixes free
-        // and reuse candidates) — take the risk flag from the one we show.
-        for (var rq = 0; rq < reuse.length; rq++) {
-          var rqInfo = _reuseInfo(reuse[rq], tempKey, actKey, anyOnly);
-          if (rqInfo && rqInfo.risk) { reuseRisky = true; break; }
-        }
-      }
-    // Cross-category reuse is Ultralight-only. Recommended keeps the
-    // category's own condition-appropriate pick/suggestion instead of
-    // borrowing another category's clothing.
-    var xReuse = [];
-    if (catKey === 'Sleep' && _mode === 'ultralight') {
-      var sleepHasLayer = false;
-      for (var sl = 0; sl < items.length; sl++) {
-        if (items[sl].layer === layer) { sleepHasLayer = true; break; }
-      }
-      if (!sleepHasLayer) {
-        xReuse = _sleepReuseCandidates(catKey, layer, anyOnly ? 'any' : tempKey,
-          _searchFiltered(CATS['Clothing'] ? CATS['Clothing'].items : []));
-        // One best sleep-reuse chip too — otherwise two Active-layer shirts
-        // both qualify as "the hiking clothes you sleep in" and the cell
-        // stacks them (same _bestItem rule as hits/reuse).
-        if (_mode === 'ultralight') {
-          var bestX = _bestItem(xReuse);
-          xReuse = bestX ? [bestX] : [];
-        }
-      }
-    }
+    // The chips this cell DRAWS — `renderInCell` keeps the pre-resolver rule
+    // (a wildcard lives in the pinned Any row, except the promoted sock),
+    // while `resolved.covered` still counts it. Drawing and covering are
+    // separate questions, and the badge below now asks the covering one.
+    var hits = resolved.hits.filter(resolved.renderInCell);
+    // Suggestions + reuse + cross-category reuse all come from the resolver,
+    // under the SAME gates the coverage count applies (owned-name drop,
+    // search filter, band × activity match) — so a suggestion that is not
+    // coverage can no longer be drawn as if it were.
+    var sugArr = resolved.sugs;
+    var reuse = resolved.reuse;
+    var reuseRisky = resolved.reuseRisky;
+    // Cross-category reuse (Ultralight-only) is the resolver's call too.
+    var xReuse = resolved.xReuse;
 
     if (_mode === 'ultralight') {
       // One pick per column — the lightest closet item for this layer, even if
       // it's rated for warmer temps; a cross-category sleep reuse (hiking
       // clothes you sleep in) beats a purchase suggestion; suggestions only
       // fill layers with nothing.
-      var closetCands = [];
-      for (var u = 0; u < items.length; u++) {
-        var ui = items[u];
-        if (ui.layer !== layer) continue;
-        if (anyOnly ? ui.temp.indexOf('any') !== -1 : (ui.act.indexOf('any') !== -1 || ui.act.indexOf(actKey) !== -1)) closetCands.push(ui);
-      }
+      var closetCands = resolved.cellCands;
       var reuseCands = reuse.slice();
       var best = _lightestOf(closetCands.concat(reuseCands)) || _lightestOf(xReuse) || _lightestOf(sugArr);
       if (!best) return empty();
@@ -2120,6 +2213,14 @@
         }
         // Compact rows are a table projection — same owned-name contract.
         suggs = _dropOwnedSugs(_activeCat, suggs);
+        // The row's COVERAGE claim comes from the resolver, not from "did this
+        // row happen to draw a chip". The compact card is a SPAN projection
+        // (its chips deliberately ignore the band, because the card states a
+        // temperature range), so its chips can be empty while a wildcard item
+        // still covers the layer — which is exactly when a "Missing gear for
+        // …" line used to appear beside a matrix cell reading the same layer
+        // as equipped. Ask the one resolver; state what it says.
+        var compactCell = _resolveCell(_activeCat, col.key, simBand, ar.key, { pool: viewItems });
         var chipsHtml = '';
         var rowRisk = false;
         if (_mode === 'ultralight') {
@@ -2167,7 +2268,10 @@
         // compact view no longer renders a per-row create button.
         var cellKey = simBand + '|' + ar.key + '|' + col.key;
         // Show Gaps off → no red missing tint and no ⚠️ label (gap info hidden).
-        var rowStyle = (!_showGaps || items.length) ? '' : ' style="--row-color:var(--gop-red)"';
+        // Gap styling keys off the RESOLVER's verdict, not off this row's own
+        // chip list — the two were different questions, which is how a compact
+        // row could wash red for a layer the matrix counted as covered.
+        var rowStyle = (!_showGaps || compactCell.covered) ? '' : ' style="--row-color:var(--gop-red)"';
         var rowTitle = rowRisk && _mode === 'recommended'
           ? _t('panel.gearOptimizer.reuseRiskCell', 'Reuse — this layer is covered by gear rated for warmer temperatures than this trip, so it may underperform here')
           : (rowRisk ? _t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here') : '');
@@ -2175,7 +2279,7 @@
           '<div class="gop-compact-layer-lead"><span class="gop-layer-ico">' + col.ico + '</span><span>' + _esc(col.label) + '</span></div>' +
           '<div class="gop-compact-layer-chips">' +
             (chipsHtml ? '<span class="gop-cell-chips">' + chipsHtml + '</span>' : '') +
-            (_showGaps && !chipsHtml ? '<span class="gop-compact-missing">⚠️ ' + _t('panel.gearOptimizer.missingGearFor', 'Missing gear for') + ' ' + _esc(col.label) + '</span>' : '') +
+            (_showGaps && !compactCell.covered ? '<span class="gop-compact-missing">⚠️ ' + _t('panel.gearOptimizer.missingGearFor', 'Missing gear for') + ' ' + _esc(col.label) + '</span>' : '') +
           '</div>' +
         '</div>';
       }
@@ -3178,19 +3282,16 @@
     function add(it) { if (it && !seen[it.name]) { seen[it.name] = true; out.push(it); } }
     for (var c = 0; c < cat.cols.length; c++) {
       var layer = cat.cols[c].key;
-      // Closet hits — any-temp items count at every band (same as the table).
-      var hits = [];
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        if (it.layer !== layer) continue;
-        if (it.temp.indexOf('any') !== -1) {
-          // Any-temperature items still need to match the selected activity;
-          // a hiking-only wildcard is not shown in the Cycling matrix.
-          if (_matches(it, 'any', actKey)) hits.push(it);
-        } else if (_matches(it, tempKey, actKey)) {
-          hits.push(it);
-        }
-      }
+      // THE resolver, same as the matrix cell / compact row / coverage count.
+      // This loop used to be a FOURTH copy of the hit rule (any-temp matched
+      // against 'any', reuse rebuilt from scratch, xReuse re-derived), which
+      // is how the rail's weight and the pack summary could total a different
+      // set of items than the table displayed.
+      var cellR = _resolveCell(catKey, layer, tempKey, actKey, { pool: items });
+      var hits = cellR.hits;
+      var reuse = cellR.reuse;
+      var xReuse = cellR.xReuse;
+      var sugArr = cellR.sugs;
       // Recommended: ONE closet item per layer (same _bestItem + collapse
       // as the matrix cells / compact rows — pack summary must not stack a
       // hit beside a reuse of the same layer, nor double-count two shirts).
@@ -3198,73 +3299,16 @@
       if (mode === 'recommended') {
         var bestHitP = _bestItem(hits);
         hits = bestHitP ? [bestHitP] : [];
-      }
-      // Suggestions (canonical GearKit catalog, same as the cells).
-      var sugArr = [];
-      var sugs = (GK && typeof GK.suggestFor === 'function')
-        ? GK.suggestFor(catKey, tempKey, actKey, _mode, undefined, _simWeather)
-        : (SUGGEST[catKey] || []);
-      for (var s = 0; s < sugs.length; s++) {
-        if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
-        if (sugs[s].temp.indexOf('any') !== -1 || _matchesSug(sugs[s], tempKey, actKey)) sugArr.push(sugs[s]);
-      }
-      // The pack summary counts what the table shows, so it drops the same
-      // catalog entries the closet already answers for.
-      sugArr = _dropOwnedSugs(catKey, sugArr);
-      // Reuse is Ultralight-only; Recommended follows direct hits and the
-      // curated suggestion catalog without borrowing another role.
-      var reuse = [];
-      if (mode === 'ultralight') {
-        for (var r = 0; r < items.length; r++) {
-          var ri = items[r];
-          if (ri.layer !== layer) continue;
-          var tCompatible = ri.temp.indexOf('any') !== -1 || ri.temp.indexOf(tempKey) !== -1;
-          if (tCompatible && ri.act.indexOf('any') === -1 && ri.act.indexOf(actKey) === -1) reuse.push(ri);
-        }
-        // One best reuse item too (same _bestItem rule as the cells).
-        var bestReuseP = _bestItem(reuse);
-        reuse = bestReuseP ? [bestReuseP] : [];
-      }
-      // Cross-category reuse is Ultralight-only. Recommended keeps the
-      // category's own condition-appropriate pick/suggestion instead of
-      // borrowing another category's clothing.
-      var xReuse = [];
-      if (catKey === 'Sleep' && mode === 'ultralight') {
-        var sleepHasLayer = false;
-        for (var sl2 = 0; sl2 < items.length; sl2++) {
-          if (items[sl2].layer === layer) { sleepHasLayer = true; break; }
-        }
-        if (!sleepHasLayer) {
-          xReuse = _sleepReuseCandidates(catKey, layer, tempKey,
-            CATS['Clothing'] ? CATS['Clothing'].items : []);
-          // One best sleep-reuse pick (same _bestItem rule as hits/reuse) —
-          // two Active-layer shirts must not both land in the pack as
-          // "the clothes you sleep in".
-          if (mode === 'ultralight') {
-            var bestXP = _bestItem(xReuse);
-            xReuse = bestXP ? [bestXP] : [];
-          }
-        }
-      }
-      // Recommended is a direct-hit + suggestion projection; it never adds a
-      // same-category or cross-category reuse. Ultralight owns reuse.
-      if (mode === 'recommended') {
-        var bestHitOnly = _bestItem(hits);
-        hits = bestHitOnly ? [bestHitOnly] : [];
+        // Recommended is a direct-hit + suggestion projection; it never adds
+        // a same-category or cross-category reuse. Ultralight owns reuse.
         reuse = [];
         xReuse = [];
       }
       if (mode === 'ultralight') {
-        // One lightest pick per layer — closet candidate first, then a
-        // cross-category sleep reuse, suggestion only when the layer has
-        // nothing (mirrors the ultralight cell logic).
-        var cands = [];
-        for (var u = 0; u < items.length; u++) {
-          var ui = items[u];
-          if (ui.layer !== layer) continue;
-          if (ui.temp.indexOf('any') !== -1 || ui.act.indexOf('any') !== -1 || ui.act.indexOf(actKey) !== -1) cands.push(ui);
-        }
-        cands = cands.concat(reuse);
+        // One lightest pick per layer — the resolver's band-agnostic candidate
+        // pool first, then a same-category reuse, a cross-category sleep
+        // reuse, and a suggestion only when the layer has nothing.
+        var cands = cellR.ultraCands.concat(reuse);
         add(_lightestOf(cands) || _lightestOf(xReuse) || _lightestOf(sugArr));
       } else {
         for (var h = 0; h < hits.length; h++) add(hits[h]);
