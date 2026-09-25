@@ -9032,6 +9032,292 @@ async function runTests() {
       }
     }
 
+    // 10c-3. AN OPTIONAL COLUMN IS NOT A SLOT TO FILL. In Recommended, the
+    //        off-band REUSE fill is offered only for a layer the scenario
+    //        REQUIRES.
+    //
+    //        The report: a 30 °C clear-sky DAY walk still showed Light
+    //        Gloves, a Fleece and a Softshell as "reuse" chips while the row
+    //        badge beside them read "covered — 5/5 layers (active, bottom,
+    //        shoes, socks, acc)" — three honest reuse answers to a question
+    //        nobody asked. `_reuseInfo` only ever asked "same activity, wrong
+    //        band"; nothing asked whether the trip needed the layer at all,
+    //        so every column with a cold-rated item got padded.
+    //
+    //        Weather is part of the requirement spec, not a separate check,
+    //        so 30 °C in the WIND still requires a shell and keeps its chip —
+    //        pinned below, and it doubles as the proof that this fixture's
+    //        cold items really are reuse-capable (an assertion that only
+    //        means something if reuse is demonstrably alive for them).
+    {
+      const W = (name, layer, temp, wt) => ({
+        name: name, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>' + layer,
+        bestForTemp: temp, bestForActivity: 'walk;hiking', weight: wt,
+      });
+      // The reported closet, warm half only: three cold-rated pieces that can
+      // ONLY ever be reuse above 18 °C, plus the five that band really needs.
+      const WARM_CLOSET = [
+        W('Light Gloves / Liners', 'Gloves', 'range5_8;range8_12;range12_15', 35),
+        W('Fleece / Grid Jacket', 'Camp Layer', 'range2_5;range5_8;range8_12', 250),
+        W('Softshell', 'Shell', 'lt0;range0_2;range2_5', 210),
+        W('Sun Hat / Cap', 'Accessories', 'range12_15;range15_18;gt18', 45),
+        W('Sun Hoody', 'Active Layer', 'range8_12;range12_15;range15_18;gt18', 180),
+        W('Trail Pants / Shorts', 'Bottoms', 'range12_15;range15_18;gt18', 220),
+        W('Ankle Liner Socks', 'Socks', 'range8_12;range12_15;range15_18;gt18', 30),
+        W('Trail Sandals', 'Shoes', 'range15_18;gt18', 420),
+      ];
+      const warmHtml = (extra, items) => {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls(Object.assign({
+            td_gop_cat: 'Clothing', td_gop_view: 'table', td_gop_mode: 'recommended',
+            td_gop_sim: '1', td_gop_temp: '30', td_gop_weather: 'clear',
+            td_gop_style: 'day', td_gop_act: 'walk',
+          }, extra || {})),
+          cachedGearItems: items || WARM_CLOSET,
+        }));
+        return win.GearOptimizerPanel.getContent({});
+      };
+      // Cells are sliced by COLUMN POSITION, not by `data-gop-cell` — that
+      // anchor is only emitted on an EMPTY cell, so searching for it would
+      // report "no chips here" for a column that is actually full and read as
+      // a passing precondition. <td> 0 is always the state/preview cell; the
+      // Activity column is a separate <td> ONLY when the activity axis is
+      // rendered (a single-activity filter makes it redundant and the table
+      // drops it), so the layer columns start after whichever is present.
+      const rowAt = (html, temp, act) => {
+        const anchor = 'data-open-anatomy-temp="' + temp + '" data-open-anatomy-act="' + act + '"';
+        const at = html.indexOf(anchor);
+        if (at === -1) return '';
+        const start = html.lastIndexOf('<tr', at);
+        const end = html.indexOf('</tr>', at);
+        return (start === -1 || end === -1) ? '' : html.slice(start, end);
+      };
+      const LAYER_ORDER = ['acc', 'gloves', 'active', 'static', 'shell', 'bottom', 'socks', 'shoes'];
+      const LAYER_LABEL = ['Accessories', 'Gloves', 'Active', 'Static/Carry', 'Shell', 'Bottom', 'Socks', 'Shoes'];
+      const layerOffset = (row) => (/gop-cell-combo--act/.test(row.split('</td>')[1] || '') ? 2 : 1);
+      const layerTd = (row, layer) => {
+        const i = LAYER_ORDER.indexOf(layer);
+        return i === -1 ? '' : (row.split('</td>')[i + layerOffset(row)] || '');
+      };
+      // The column order the row was sliced with, read back off the rendered
+      // header. A taxonomy reorder must fail here rather than silently shift
+      // every assertion onto the wrong column.
+      const headerOrder = (html) => {
+        const head = html.slice(html.indexOf('<thead'), html.indexOf('</thead>'));
+        const out = [];
+        head.replace(/<\/span>([^<]*)<span class="gop-col-count"/g, (m, label) => { out.push(label.trim()); return m; });
+        return out;
+      };
+      const cold = ['Light Gloves / Liners', 'Fleece / Grid Jacket', 'Softshell'];
+
+      // 1. The 30 °C clear-sky day walk: the three optional columns stay
+      //    empty instead of being padded, and the five required ones still
+      //    carry their own band-appropriate gear.
+      const warmTable = warmHtml();
+      t.assert(headerOrder(warmTable).join('|') === LAYER_LABEL.join('|'),
+        'Clothing column order is the one the row slices assume (got: ' + headerOrder(warmTable).join(', ') + ')');
+      const warmRow = rowAt(warmTable, 'gt18', 'walk');
+      t.assert(warmRow !== '' && warmRow.split('</td>').length === LAYER_ORDER.length + layerOffset(warmRow) + 1,
+        'the >18 °C Walk row renders with one <td> per layer (precondition, got ' + warmRow.split('</td>').length + ')');
+      for (const [layer, label] of [['gloves', 'Gloves'], ['static', 'Static/Carry'], ['shell', 'Shell']]) {
+        const cell = layerTd(warmRow, layer);
+        t.assert(cell !== '', label + ': the >18 °C Walk cell is sliced out of the row (precondition)');
+        t.assert(cell.indexOf('gop-chip-reuse') === -1,
+          'a 30 °C clear day walk offers no reuse chip for the optional ' + label + ' layer');
+        for (const name of cold) {
+          t.assert(cell.indexOf(name) === -1,
+            label + ': the cold-rated "' + name + '" is not painted into the 30 °C ' + label + ' cell');
+        }
+      }
+      for (const [layer, name] of [['acc', 'Sun Hat / Cap'], ['active', 'Sun Hoody'],
+        ['bottom', 'Trail Pants / Shorts'], ['socks', 'Ankle Liner Socks'], ['shoes', 'Trail Sandals']]) {
+        t.assert(layerTd(warmRow, layer).indexOf(name) !== -1,
+          'a REQUIRED layer still shows the gear you own for it (' + name + ')');
+      }
+      const warmBadge = (warmRow.match(/gop-row-state[^"]*"[^>]*title="([^"]*)"/) || [])[1] || '';
+      t.assert(/5\/5/.test(warmBadge) && !/gloves|static|shell/i.test(warmBadge),
+        'the row badge still reads 5/5 required layers and names none of the optional ones (got: "' + warmBadge + '")');
+
+      // 2. The weather exception, in the same closet and the same band: wind
+      //    makes the shell REQUIRED at 30 °C, so the reuse chip comes back.
+      //    This is also the precondition that makes assertion 1 mean
+      //    something — it proves the three cold items ARE reuse for this
+      //    activity and would be drawn if the layer were required.
+      const windRow = rowAt(warmHtml({ td_gop_weather: 'wind' }), 'gt18', 'walk');
+      const windShell = layerTd(windRow, 'shell');
+      t.assert(windShell !== '' && windShell.indexOf('gop-chip-reuse') !== -1 && windShell.indexOf('Softshell') !== -1,
+        '30 °C in the WIND still needs a shell, so the reuse chip is offered there');
+      t.assert(layerTd(windRow, 'gloves').indexOf('gop-chip-reuse') === -1,
+        'wind makes the SHELL required, not the gloves — gloves stay unfilled at 30 °C');
+
+      // 3. The scope is Recommended. Ultralight is weight-first, draws one
+      //    pick per column and warns on an off-band pick, so it keeps the
+      //    lightest option there (flagged, not hidden).
+      const ultraShell = layerTd(rowAt(warmHtml({ td_gop_mode: 'ultralight' }), 'gt18', 'walk'), 'shell');
+      t.assert(ultraShell.indexOf('Softshell') !== -1 && ultraShell.indexOf('gop-cell-risk') !== -1,
+        'Ultralight still picks its lightest shell at 30 °C and flags it as a risk');
+
+      // 4. Gap language obeys the same rule, in BOTH directions. The compact
+      //    card lists every column, so "⚠️ Missing gear for Gloves" at 30 °C
+      //    would be this bug's mirror image.
+      //
+      //    Getting a genuinely-uncovered REQUIRED layer needs three things at
+      //    once: no band hit, no reuse (which needs the SAME activity — a
+      //    wrong-activity item is never a reuse in Recommended) and no
+      //    catalog suggestion (which the owned-name drop removes). So the cap
+      //    is owned but cold-rated AND cycling-rated: for a walk at 30 °C it
+      //    is none of those three, and Accessories is honestly empty.
+      const NO_COVER = {
+        name: 'Sun Hat / Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories',
+        bestForTemp: 'lt0;range0_2', bestForActivity: 'cycling', weight: 45,
+      };
+      const gapCloset = WARM_CLOSET.map((it) => (it.name === 'Sun Hat / Cap' ? NO_COVER : it));
+      const gapTable = warmHtml({}, gapCloset);
+      const gapRow = rowAt(gapTable, 'gt18', 'walk');
+      t.assert(layerTd(gapRow, 'acc').indexOf('cell-req-missing-slot') !== -1,
+        'a REQUIRED layer nothing covers is still reported as an unassigned slot');
+      t.assert(layerTd(gapRow, 'gloves').indexOf('cell-req-missing-slot') === -1,
+        'an OPTIONAL layer nothing covers is left as an honest empty cell, not a gap warning');
+      // …and the same rule in the compact card's own wording.
+      const compactRow = (html, key) => {
+        const at = html.indexOf('data-gop-cell="' + key + '"');
+        if (at === -1) return '';
+        const rest = html.slice(at);
+        const next = rest.indexOf('data-gop-cell="', 1);
+        return next === -1 ? rest : rest.slice(0, next);
+      };
+      const compact = warmHtml({ td_gop_view: 'compact' }, gapCloset);
+      const compactAcc = compactRow(compact, 'gt18|walk|acc');
+      const compactGloves = compactRow(compact, 'gt18|walk|gloves');
+      t.assert(compactAcc !== '' && compactGloves !== '', 'both compact layer rows render (precondition)');
+      t.assert(compactAcc.indexOf('gop-compact-missing') !== -1 && /Accessories/.test(compactAcc),
+        'the compact card still says the uncovered REQUIRED layer is missing gear');
+      t.assert(compactGloves.indexOf('gop-compact-missing') === -1 && compactGloves.indexOf('--row-color:var(--gop-red)') === -1,
+        'the compact card never calls the optional Gloves row missing gear at 30 °C');
+    }
+
+    // 10c-4. The ⋯ menu's "Reuse items where possible" toggle — the user's
+    //        escape hatch from the requirement scope, and the only way to get
+    //        the wider fill back. It is a STRATEGY control, so it belongs to
+    //        Recommended + Ultralight and must not appear in Manual (which
+    //        never reuses and would carry a switch that does nothing).
+    //
+    //        The fixture is the same warm closet as 10c-3, and the assertion
+    //        is the SAME cell: the toggle has to visibly change it, or it is
+    //        a switch that writes storage and does nothing.
+    {
+      const W = (name, layer, temp, wt) => ({
+        name: name, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>' + layer,
+        bestForTemp: temp, bestForActivity: 'walk;hiking', weight: wt,
+      });
+      const WARM_CLOSET = [
+        W('Light Gloves / Liners', 'Gloves', 'range5_8;range8_12;range12_15', 35),
+        W('Fleece / Grid Jacket', 'Camp Layer', 'range2_5;range5_8;range8_12', 250),
+        W('Softshell', 'Shell', 'lt0;range0_2;range2_5', 210),
+        W('Sun Hat / Cap', 'Accessories', 'range12_15;range15_18;gt18', 45),
+        W('Sun Hoody', 'Active Layer', 'range8_12;range12_15;range15_18;gt18', 180),
+        W('Trail Pants / Shorts', 'Bottoms', 'range12_15;range15_18;gt18', 220),
+        W('Ankle Liner Socks', 'Socks', 'range8_12;range12_15;range15_18;gt18', 30),
+        W('Trail Sandals', 'Shoes', 'range15_18;gt18', 420),
+      ];
+      const saved = {};
+      const toasts = [];
+      // A localStorage stub that RECORDS writes, so the persisted preference
+      // is asserted as a real key/value rather than "it did not throw".
+      const warmStore = (extra) => {
+        const map = Object.assign({
+          td_gop_cat: 'Clothing', td_gop_view: 'table', td_gop_mode: 'recommended',
+          td_gop_sim: '1', td_gop_temp: '30', td_gop_weather: 'clear',
+          td_gop_style: 'day', td_gop_act: 'walk',
+        }, extra || {});
+        return {
+          getItem: (k) => (k in map ? map[k] : null),
+          setItem: (k, v) => { saved[k] = v; },
+          removeItem: (k) => { delete map[k]; },
+        };
+      };
+      const warmPanel = (extra) => loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: warmStore(extra),
+        cachedGearItems: WARM_CLOSET,
+        globalShowToast: (msg) => { toasts.push(msg); },
+      }));
+      const glovesCellHtml = (html) => {
+        const at = html.indexOf('data-open-anatomy-temp="gt18" data-open-anatomy-act="walk"');
+        if (at === -1) return '';
+        const row = html.slice(html.lastIndexOf('<tr', at), html.indexOf('</tr>', at));
+        const cells = row.split('</td>');
+        return cells[(/gop-cell-combo--act/.test(cells[1] || '') ? 2 : 1) + 1] || '';
+      };
+      const openOverflow = (slot) => {
+        const btn = slot.querySelector('#gop-overflow-btn');
+        btn.dispatchEvent(evt('click', { target: btn }));
+        return slot.querySelector('#gop-overflow-popover');
+      };
+
+      // 1. The default is OFF and the switch is there, in both strategies.
+      for (const mode of ['recommended', 'ultralight']) {
+        const slot = createMockElement('div');
+        warmPanel({ td_gop_mode: mode }).GearOptimizerPanel.mount(slot, {});
+        const pop = openOverflow(slot);
+        t.assert(pop !== null && !pop.hasAttribute('hidden'), mode + ': the ⋯ popover opens (precondition)');
+        const btn = pop.querySelector('#gop-reuse-toggle');
+        t.assert(btn !== null, mode + ': ⋯ offers "Reuse items where possible"');
+        t.assert(btn !== null && /OFF/.test(btn.textContent),
+          mode + ': it reads OFF by default (got "' + (btn ? btn.textContent : 'no button') + '")');
+      }
+      // 2. Manual never reuses, so the control is not offered there at all.
+      {
+        const slot = createMockElement('div');
+        warmPanel({ td_gop_mode: 'manual' }).GearOptimizerPanel.mount(slot, {});
+        const pop = openOverflow(slot);
+        t.assert(pop !== null && pop.querySelector('#gop-gaps-toggle') !== null,
+          'the ⋯ popover still has its other rows in Manual (precondition)');
+        t.assert(pop.querySelector('#gop-reuse-toggle') === null,
+          'Manual mode does not offer the reuse toggle — it never reuses, so the switch would do nothing');
+      }
+      // 3. The behaviour: OFF (default) leaves the optional cell empty; ON
+      //    brings the off-band gloves back. Same closet, same band, same cell.
+      {
+        const offSlot = createMockElement('div');
+        warmPanel().GearOptimizerPanel.mount(offSlot, {});
+        const offCell = glovesCellHtml(String(offSlot.innerHTML));
+        t.assert(offCell !== '', 'the >18 °C Walk gloves cell is sliced out of the row (precondition)');
+        t.assert(offCell.indexOf('gop-chip-reuse') === -1, 'reuse OFF: no reuse chip for the optional Gloves cell');
+      }
+      {
+        const slot = createMockElement('div');
+        warmPanel({ td_gop_reuse: '1' }).GearOptimizerPanel.mount(slot, {});
+        const pop = openOverflow(slot);
+        const btn = pop.querySelector('#gop-reuse-toggle');
+        t.assert(btn !== null && /ON/.test(btn.textContent),
+          'the stored preference restores the toggle to ON (got "' + (btn ? btn.textContent : 'no button') + '")');
+        const cell = glovesCellHtml(String(slot.innerHTML));
+        t.assert(cell.indexOf('gop-chip-reuse') !== -1 && cell.indexOf('Light Gloves / Liners') !== -1,
+          'reuse ON: the wider fill is back — off-band gloves are offered again for the optional cell');
+      }
+      // 4. Clicking it flips the state, persists it and says what changed.
+      {
+        for (const k of Object.keys(saved)) delete saved[k];
+        toasts.length = 0;
+        const slot = createMockElement('div');
+        warmPanel().GearOptimizerPanel.mount(slot, {});
+        const pop = openOverflow(slot);
+        const reuseBtn = pop.querySelector('#gop-reuse-toggle');
+        t.assert(reuseBtn !== null, 'the reuse toggle is clickable (precondition)');
+        reuseBtn.dispatchEvent(evt('click', { target: reuseBtn }));
+        t.assert(saved['td_gop_reuse'] === '1',
+          'toggling persists td_gop_reuse = 1 (got ' + JSON.stringify(saved['td_gop_reuse']) + ')');
+        t.assert(/Reuse on/.test(String(toasts[0] || '')),
+          'and it toasts what the user will now see (got ' + JSON.stringify(toasts) + ')');
+        // …and the re-render reflects it without a reload.
+        const after = glovesCellHtml(String(slot.innerHTML));
+        t.assert(after.indexOf('gop-chip-reuse') !== -1,
+          'the matrix re-renders with the wider fill immediately after the toggle (no reload)');
+        t.assert(slot.querySelector('#gop-overflow-popover').hasAttribute('hidden'),
+          'the popover closes behind the toggle, like the other ⋯ rows');
+      }
+    }
+
     // 10d. Trip SHAPE reaches the strategy. A warm DAY hike is the five-item
     //      kit (cap + hoody + pants + socks + sandals) and stops there; the
     //      simulator's OVERNIGHT / MULTI-DAY style adds the one static layer a
