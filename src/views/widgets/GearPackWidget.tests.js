@@ -4941,79 +4941,43 @@ async function runTests() {
     t.assert(popMock.hidden === true, '✕ close hides the popover');
   });
 
-  await tester.group('hovering .gp-info opens the SAME detail popover as the ⋯ button (user request)', (t) => {
+  await tester.group('item details open only on an explicit row or ⋯ click (user request)', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
-    t.assert(typeof card._handlers.mouseover === 'function',
-      'card wires a delegated mouseover handler (row-info hover)');
-    // The document mouseout wiring is guarded + wired once per load (Gear
-    // Optimizer cell-hover parity: hover-open popovers auto-close 180ms
-    // after the pointer leaves row + popover).
-    t.assert(/document\.addEventListener\('mouseout', _gpDetailDocMouseout\)/.test(mjsSrc)
-      && /function _gpDetailDocMouseout/.test(mjsSrc),
-      'document mouseout wires the hover-close handler once');
+    t.assert(typeof card._handlers.mouseover !== 'function',
+      'the card has no hover-open handler');
+    t.assert(mjsSrc.indexOf('mouseout') === -1
+      && mjsSrc.indexOf('_gpDetailDocMouseout') === -1
+      && !/function _openRowDetailPop\([^)]*byHover/.test(mjsSrc),
+      'no hover ownership or document-level hover-close path remains');
 
     const pop = { hidden: true, style: {} };
     const itemRow = {
       _open: false,
       classList: { add(c) { if (c === 'popover-open') this._open = true; }, remove() {} },
       querySelector(sel) { return sel === '.gp-detail-pop' ? pop : null; },
-      // Row box: left edge at viewport x=100, width 500 (so the pointer at
-      // clientX 200 lands 100px inside the row; 264px-wide popover clamps to
-      // the row's right edge at maxLeft 236).
       getBoundingClientRect() { return { bottom: 400, left: 100, width: 500 }; },
     };
-    const infoTarget = {
-      closest(sel) {
-        // e.target is the name span inside .gp-info; closest walks up.
-        if (sel === '.gp-info') return { closest(s2) { return s2 === '.gp-item' ? itemRow : null; } };
-        return null;
-      },
-    };
-    // Pointer at clientX 200 → row-relative 100 → left = 100-24 = 76px.
-    // Give the slot mock a realistic querySelectorAll so close-all acts on
-    // the real open popover (the real DOM always finds it).
     slot.querySelectorAll = function (sel) { return sel === '.gp-detail-pop' ? [pop] : []; };
-    card.fire('mouseover', { target: infoTarget, clientX: 200 });
-    t.assert(pop.hidden === false, 'hovering the row info reveals the detail popover');
-    t.assert(itemRow.classList._open === true, 'hover marks the row popover-open');
-    t.assert(pop.style.top === 'calc(100% + 4px)', 'hover positions the popover below the row');
-    t.assert(pop.style.left === '76px' && pop.style.right === 'auto',
-      'hover anchors the popover NEAR THE POINTER (not at the ⋯ right edge)');
+    const rowTarget = { closest(sel) { return sel === '.gp-item' ? itemRow : null; } };
 
-    // Re-hovering the SAME row keeps it open (no flicker) AND does not
-    // re-anchor it: the hover guard returns early on an already-open row.
-    card.fire('mouseover', { target: infoTarget, clientX: 300 });
-    t.assert(pop.hidden === false && itemRow.classList._open === true && pop.style.left === '76px',
-      're-hovering the open row does not flicker or jump (stays anchored)');
+    card.fire('mouseover', { target: rowTarget });
+    t.assert(pop.hidden === true, 'hovering an item row does not reveal details');
+    card.fire('click', { target: rowTarget });
+    t.assert(pop.hidden === false && itemRow.classList._open === true,
+      'clicking the item row opens its details');
+    t.assert(pop.style.left === 'auto' && pop.style.right === '4px',
+      'click-open keeps the row-right anchor');
 
-    // ⋯ click on a hover-open row toggles it closed (parity with click-open).
-    const detBtn = {
-      closest(sel) {
-        if (sel === '[data-gp-item]') return itemRow;
-        return null;
-      },
-    };
+    card.fire('click', { target: rowTarget });
+    t.assert(pop.hidden === true, 'clicking the open item row closes its details');
+
+    const detBtn = { closest(sel) { return sel === '.gp-item' ? itemRow : null; } };
     card.fire('click', { target: { closest(sel) { return sel === '[data-gp-detail]' ? detBtn : null; } } });
-    t.assert(pop.hidden === true, '⋯ click on a hover-open row closes the popover (toggle parity)');
-
-    // Fresh hover near the row's right edge (clientX 390 → row-relative 290)
-    // clamps the popover inside the row box (maxLeft = 500-264 = 236) instead
-    // of overflowing past it.
-    card.fire('mouseover', { target: infoTarget, clientX: 390 });
-    t.assert(pop.hidden === false && pop.style.left === '236px' && pop.style.right === 'auto',
-      'hover near the right edge clamps the popover inside the row box');
-
-    // ⋯ click again (toggles closed), then a click-OPEN keeps the row's
-    // RIGHT-edge anchor (the CSS default) — pointer anchoring is hover-only.
-    card.fire('click', { target: { closest(sel) { return sel === '[data-gp-detail]' ? detBtn : null; } } });
-    t.assert(pop.hidden === true, '⋯ click closes the clamped hover popover');
-    card.fire('click', { target: { closest(sel) { return sel === '[data-gp-detail]' ? detBtn : null; } } });
-    t.assert(pop.hidden === false && pop.style.left === 'auto' && pop.style.right === '4px',
-      '⋯ click-open keeps the right-anchored default (hover-only pointer anchor)');
+    t.assert(pop.hidden === false, 'the existing ⋯ click still opens details');
   });
 
   await tester.group('item details: category/subcategory chrome + NO repeated subcategory (user)', (t) => {

@@ -106,7 +106,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // Hydration sync bridge — the pack listens for the planner's canonical
   // scenario announcements (td:hydration-changed → re-derive the AUTO rows)
   // and the side card's hover (td:hydration-hover → highlight the rows).
-  // Bound once per load (like _gpDetailDocWired); the handlers fan out to
+  // Bound once per load; the handlers fan out to
   // EVERY live mount, so two pack surfaces never disagree about the plan.
   var _gpHydDocWired = false;
   // The planner's latest announced result — the planner keeps its scenario in
@@ -196,13 +196,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // the user already answered in this page session (per-mount would re-ask on
   // every pack mutation, which re-mounts the widget).
   var _closetSyncPrompted = {};
-  // Detail-popover hover state (user: hovering .gp-info shows the SAME
-  // popover as the ⋯ button — Gear Optimizer cell-hover parity). Hover-open
-  // popovers auto-close 180ms after the pointer leaves both the row and the
-  // popover; click-open (⋯) popovers stay until ✕ / outside click.
-  var _gpPopByHover = false;
-  var _gpPopHideTimer = null;
-  var _gpDetailDocWired = false;
+  // Detail popovers are click-owned: the item row and its ⋯ control open
+  // them explicitly, and no pointer-hover path may reveal item details.
 
   function _findOwnedClosetItem(name) {
     var owned = _getOwnedClosetItems();
@@ -2342,13 +2337,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   }
 
   // Open a row's detail popover — the SAME popover the ⋯ button toggles.
-  // Shared by the ⋯ click and the .gp-info hover (user: hovering the row
-  // info shows the same item details as the ⋯ button). byHover marks the
-  // open as hover-driven so the document mouseout can auto-close it;
-  // clicking ⋯ on an already-hover-open popover closes it (toggle parity).
-  // hoverX (clientX of the mouseover) anchors a HOVER-open popover near the
-  // pointer instead of the row's right edge where the ⋯ button sits (user:
-  // the popover appeared at the ⋯ button, not at the cursor).
+  // Clicking the item row or its ⋯ control is the only trigger; the popover
+  // stays open until its close control, an action, or an outside click.
   // Item 29: keep EVERY shell that could clip or stacking-context the pack in
   // sync with whether any detail popover is currently open — the card itself
   // (.at-card widget gp-card), the Edit-Pack modal's scroll containers
@@ -2433,14 +2423,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     return null;
   }
 
-  function _openRowDetailPop(slotEl, rowEl, byHover, hoverX) {
+  function _openRowDetailPop(slotEl, rowEl) {
     if (!slotEl || !rowEl) return false;
     var pop = rowEl.querySelector ? rowEl.querySelector('.gp-detail-pop') : null;
     var wasOpen = pop && !pop.hidden;
-    // Hover over an ALREADY-open row (pointer gliding between name/sub/worn
-    // spans fires repeated mouseover) must NOT flicker-close it — only a
-    // fresh hover opens, and only the ⋯ click toggles a hover-open popover.
-    if (byHover && wasOpen) return true;
     var allPops = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
     for (var ppi = 0; ppi < allPops.length; ppi++) {
       if (allPops[ppi] && !allPops[ppi].hidden) allPops[ppi].hidden = true;
@@ -2449,9 +2435,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     for (var ri = 0; ri < allRows.length; ri++) {
       if (allRows[ri] && allRows[ri].classList) allRows[ri].classList.remove('popover-open');
     }
-    // Only a FRESH hover open is hover-owned — re-hovering an already-open
-    // (click-pinned) popover must not make it auto-close on mouseout.
-    _gpPopByHover = !!(byHover && !wasOpen);
+    // Click ownership: the popover stays open until its close control, an
+    // action, or an outside click closes it.
     if (!wasOpen && pop) {
       // Reveal first so the popover can be MEASURED (its display:block comes
       // from the row's .popover-open, and a display:none box reports 0 height);
@@ -2480,19 +2465,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
             pop.style.bottom = 'calc(100% + 4px)';
           }
           pop.style.visibility = '';
-          // Horizontal: the CSS default anchors the popover to the row's
-          // RIGHT edge (right:4px — where the ⋯ button lives). Hover opens
-          // shift it to the pointer X instead (clamped to the row box so it
-          // never overflows); click-open keeps the right-anchored default.
-          if (byHover && hoverX != null && rowRect.left != null) {
-            var relX = hoverX - rowRect.left;
-            var maxLeft = Math.max(0, (rowRect.width || 260) - 264);
-            pop.style.left = Math.min(Math.max(relX - 24, 0), maxLeft) + 'px';
-            pop.style.right = 'auto';
-          } else {
-            pop.style.left = 'auto';
-            pop.style.right = '4px';
-          }
+          // Click-open keeps the popover anchored to the row's right edge,
+          // next to the ⋯ control that also opens it.
+          pop.style.left = 'auto';
+          pop.style.right = '4px';
         }
       } catch (_) { try { pop.style.visibility = ''; } catch (_e) {} }
       _syncGpPopCardClass(slotEl);
@@ -2512,47 +2488,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     for (var rj = 0; rj < rows.length; rj++) {
       if (rows[rj] && rows[rj].classList) rows[rj].classList.remove('popover-open');
     }
-    _gpPopByHover = false;
-    clearTimeout(_gpPopHideTimer);
     _syncGpPopCardClass(slotEl);
-  }
-
-  // Document-level mouseout: closes a HOVER-open detail popover 180ms after
-  // the pointer leaves both the row and the popover (Gear Optimizer cell-hover
-  // parity — the delay lets the cursor cross from the row into the popover).
-  // Wired once per load; click-open popovers are untouched (flag is false).
-  function _gpDetailDocMouseout(ev) {
-    if (!_gpPopByHover) return;
-    var to = ev && ev.relatedTarget;
-    var intoPop = to && to.closest && to.closest('.gp-detail-pop');
-    var intoRow = to && to.closest && to.closest('.gp-item');
-    if (intoPop || intoRow) { clearTimeout(_gpPopHideTimer); return; }
-    clearTimeout(_gpPopHideTimer);
-    _gpPopHideTimer = setTimeout(function () {
-      if (!_gpPopByHover) return;
-      _gpPopByHover = false;
-      if (typeof document !== 'undefined' && document.querySelectorAll) {
-        var pops = document.querySelectorAll('.gp-detail-pop');
-        for (var i = 0; i < pops.length; i++) {
-          if (pops[i] && !pops[i].hidden) pops[i].hidden = true;
-        }
-        var rows = document.querySelectorAll('.popover-open');
-        for (var j = 0; j < rows.length; j++) {
-          if (rows[j] && rows[j].classList) rows[j].classList.remove('popover-open');
-        }
-        if (typeof document !== 'undefined' && document.querySelectorAll) {
-          var cards = document.querySelectorAll('.gp-card');
-          for (var c = 0; c < cards.length; c++) {
-            var shells = _gpPopShells(cards[c]);
-            for (var sc = 0; sc < shells.length; sc++) {
-              if (shells[sc] && shells[sc].classList) {
-                try { shells[sc].classList.remove('gp-pop-open'); } catch (_) {}
-              }
-            }
-          }
-        }
-      }
-    }, 180);
   }
 
   function mountGearPackWidget(slotEl, props) {
@@ -3330,8 +3266,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         return;
       }
 
-      // Close any open detail popover when clicking elsewhere in the card
-      if (e.target.closest && !e.target.closest('.gp-detail-pop') && !e.target.closest('[data-gp-detail]')) {
+      // Close any open detail popover when clicking elsewhere in the card.
+      // A row click is excluded because its later branch owns the toggle.
+      if (e.target.closest && !e.target.closest('.gp-detail-pop')
+          && !e.target.closest('[data-gp-detail]') && !e.target.closest('.gp-item')) {
         var popList = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
         for (var pci = 0; pci < popList.length; pci++) {
           if (popList[pci] && !popList[pci].hidden) popList[pci].hidden = true;
@@ -3340,10 +3278,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         for (var rli = 0; rli < rowList.length; rli++) {
           if (rowList[rli] && rowList[rli].classList) rowList[rli].classList.remove('popover-open');
         }
-        // Outside click also closes a HOVER-open popover — drop the hover
-        // ownership so a stale mouseout timer can't act later.
-        _gpPopByHover = false;
-        clearTimeout(_gpPopHideTimer);
         _syncGpPopCardClass(slotEl);
       }
 
@@ -4200,9 +4134,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
           var pPop = pRow.querySelector('.gp-detail-pop');
           if (pPop) pPop.hidden = true;
         }
-        // ✕ close of a hover-open popover: drop hover ownership + timer.
-        _gpPopByHover = false;
-        clearTimeout(_gpPopHideTimer);
         _syncGpPopCardClass(slotEl);
         return;
       }
@@ -4362,15 +4293,22 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         return;
       }
 
-      // Detail popover toggle (⋯ button) — shared open/close logic with the
-      // .gp-info hover (_openRowDetailPop). A click on the SAME row's ⋯ when
-      // a hover already opened it closes it (toggle parity); click-open
-      // popovers are NOT hover-owned, so they stay until ✕ / outside click.
+      // Detail popover toggle (⋯ button) — the item row is also an explicit
+      // click target. No hover path opens this view.
       var detBtn = e.target.closest('[data-gp-detail]');
       if (detBtn) {
         if (e.stopPropagation) e.stopPropagation();
         var detRow = detBtn.closest ? (detBtn.closest('.gp-item') || detBtn.closest('[data-gp-item]')) : null;
-        _openRowDetailPop(slotEl, detRow, false);
+        _openRowDetailPop(slotEl, detRow);
+        return;
+      }
+
+      // Clicking the item row itself opens its details. Interactive controls
+      // above (checkbox, worn toggle, weight, and action buttons) return
+      // before reaching this branch, so their behavior stays independent.
+      var itemRow = e.target.closest && e.target.closest('.gp-item');
+      if (itemRow) {
+        _openRowDetailPop(slotEl, itemRow);
         return;
       }
 
@@ -4486,24 +4424,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (e.stopPropagation) e.stopPropagation();
       _openGearPackDemoDialog();
     });
-    // Hover over the row info column (.gp-info) shows the SAME detail
-    // popover as the ⋯ button (user request) — delegated mouseover, Gear
-    // Optimizer cell-hover parity. Hover-open popovers auto-close via the
-    // document mouseout (_gpDetailDocMouseout); the ⋯ click still toggles.
-    card.addEventListener('mouseover', function (e) {
-      var infoEl = e.target && e.target.closest ? e.target.closest('.gp-info') : null;
-      if (!infoEl) return;
-      var rowEl = infoEl.closest ? infoEl.closest('.gp-item') : null;
-      // Pass clientX so the hover-open popover anchors near the pointer (not
-      // at the row's right edge where the ⋯ button sits — user request).
-      if (rowEl) _openRowDetailPop(slotEl, rowEl, true, e && e.clientX);
-    });
-    // Wire the document-level hover-close listener ONCE per load (the widget
-    // re-mounts on every pack change; the listener is mount-agnostic).
-    if (typeof document !== 'undefined' && document.addEventListener && !_gpDetailDocWired) {
-      _gpDetailDocWired = true;
-      document.addEventListener('mouseout', _gpDetailDocMouseout);
-    }
     // Hydration sync bridge — the once-bound document listeners fan out to
     // every live mount (registered above), and are bound on first mount.
     if (typeof document !== 'undefined' && document.addEventListener && !_gpHydDocWired) {
