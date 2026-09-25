@@ -85,6 +85,14 @@
   // AND the ✓/⚠️ required-slot cell indicators — the old separate
   // "Required Slot Badges" option (td_gop_req) is retired.
   var _showGaps = true;
+  // "Reuse items where possible" — the user's escape hatch from the
+  // requirement-scoped reuse fill. OFF (the default) offers your off-band
+  // gear only for a layer the trip REQUIRES, so a 30 °C clear day walk no
+  // longer offers a shell, a fleece and gloves it does not need. ON restores
+  // the wider "reuse it anywhere it could plausibly work" fill. Recommended
+  // and Ultralight only: Manual never reuses at all, so the control is not
+  // even offered there.
+  var _reuseAnywhere = false;
   var _anatomyTemp = 'range5_8';
   var _anatomyAct = 'hiking';
   var _activeFilters = { lightweight: false, heavy: false, cold: false };
@@ -154,6 +162,8 @@
       }
       var gp = ls.getItem(STORAGE_PREFIX + 'gaps');
       if (gp === '0' || gp === 'false') _showGaps = false;
+      var ru = ls.getItem(STORAGE_PREFIX + 'reuse');
+      if (ru === '1' || ru === 'true') _reuseAnywhere = true;
       var nd = ls.getItem(STORAGE_PREFIX + 'noted');
       if (nd === '1' || nd === 'true') _modeNoteDismissed = true;
       var st = ls.getItem(STORAGE_PREFIX + 'sorttemp');
@@ -183,6 +193,7 @@
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
       ls.setItem(STORAGE_PREFIX + 'pack', _simPackId == null ? '' : String(_simPackId));
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
+      ls.setItem(STORAGE_PREFIX + 'reuse', _reuseAnywhere ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'noted', _modeNoteDismissed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'filters', JSON.stringify(_activeFilters));
       ls.setItem(STORAGE_PREFIX + 'all_temps', _simShowAllTemps ? '1' : '0');
@@ -740,10 +751,6 @@
     return _simTripStyle === 'day' ? 'day' : 'overnight';
   }
 
-  // Does this catalog entry belong to the simulated trip at all? A `shapes`
-  // entry (the static layer a night out carries) is invisible to a day trip.
-  // Canonical rule lives in GearKit; mirrored here only for the degraded
-  // no-GearKit path and for the surfaces that read the raw SUGGEST table.
   // The trip style the panel is actually REASONING ABOUT — the raw
   // `_simTripStyle` is only a stored preference, and the control that sets it
   // lives inside the simulator drawer. With the simulator OFF there is no trip
@@ -906,6 +913,16 @@
   //                category, wrong band or wrong activity), per `_reuseInfo`.
   //   • `xReuse` — cross-category (Sleep borrowing Clothing).
   //   • `sugs`   — the curated catalog, for a genuine gap.
+  //                `reuse` and `sugs` are the two OFF-CLOSET answers. In
+  //                Recommended, `reuse` is scoped to a layer the scenario
+  //                REQUIRES (`gateReuse`) so an optional column is left
+  //                alone rather than padded; `sugs` is not, because the
+  //                catalog is curated wider than the requirement spec.
+  //                `isReq` says which layers the scenario wants. (An
+  //                alternative-group role — Shelter's tent/tarp/bivy — is not
+  //                `req`, but Shelter is a KIT category rendered by `_kitHtml`
+  //                and never reaches a matrix column or a compact row, so
+  //                nothing here has to speak for it.)
   //   • `covered`— the ONE boolean every surface states. A cell that renders
   //                no chip still reports covered when a wildcard or a reuse
   //                satisfies the layer, so the badge can never contradict
@@ -919,6 +936,39 @@
     var anyOnly = !!opts.anyOnly;
     var cat = CATS[catKey] || NO_ENTRY;
     var pool = opts.pool || _searchFiltered(cat.items);
+    // WHAT THE SCENARIO ASKS FOR — decided before any gear is looked at, so
+    // it can scope what kind of help a cell is even allowed to offer. Weather
+    // is folded into this spec (rain/snow force the shell, wind forces it at
+    // every band, an overnight adds the static layer), so "required" already
+    // means "required for THIS trip", not "required when it is cold".
+    var spec = anyOnly ? { req: [], anyOf: [] } : _requiredLayers(catKey, tempKey);
+    var isReq = !anyOnly && spec.req.indexOf(layer) !== -1;
+    // REUSE IS SCOPED TO THE SCENARIO. A Recommended cell answers "what does
+    // this trip need", so the STRETCH answer — your own off-band gear, drawn
+    // as a dashed "reuse" chip — is offered only for a layer this scenario
+    // actually REQUIRES. Offering it for every column is what painted Light
+    // Gloves, a Fleece and a Softshell into a 30 °C clear-sky day walk (user
+    // report: "we are still recommending gloves, fleece, even a softshell")
+    // — three honest reuse answers to a question nobody asked. The ⋯ menu's
+    // "Reuse items where possible" toggle re-opens the wider fill on request.
+    //
+    // Direct hits are untouched: your own band-appropriate gear is inventory,
+    // not a recommendation, so the cells keep showing it. 30 °C in the RAIN
+    // still requires a shell, so it keeps its chip — weather is part of the
+    // spec above, not a separate check here.
+    //
+    // Purchase SUGGESTIONS are deliberately NOT gated: the catalog is band-
+    // curated and the required-layer spec is narrower than the advice in
+    // places (Sleep's `top`/`bottom` are only required below 2–5 °C, yet the
+    // user asked for sleep clothing to be recommended at every band, and the
+    // catalog ships Light Sleep Tee / Sleep Shorts for exactly those warm
+    // bands). Gating those would delete advice somebody explicitly asked
+    // for, so the scenario scope applies to the reuse fill only.
+    //
+    // Ultralight is deliberately EXEMPT here too: it is weight-first by
+    // definition, it draws one pick per column and it already warns (⚠) on
+    // an off-band pick, which is the honest way to offer one.
+    var gateReuse = !anyOnly && _mode === 'recommended' && !isReq && !_reuseAnywhere;
     var hits = [];
     var reuse = [];
     var reuseRisky = false;
@@ -947,7 +997,7 @@
         }
         continue;
       }
-      var info = _reuseInfo(it, tempKey, actKey, false);
+      var info = gateReuse ? null : _reuseInfo(it, tempKey, actKey, false);
       if (info) {
         reuse.push(it);
         if (info.risk) reuseRisky = true;
@@ -984,7 +1034,6 @@
     // purpose — collapsing them is how a warm-rated shell used to hide the
     // windbreaker advice.
     var blockingReuse = reuse.length > 0 && !reuseRisky;
-    var isReq = !anyOnly && _requiredLayers(catKey, tempKey).req.indexOf(layer) !== -1;
     // ULTRALIGHT candidates — the band-AGNOSTIC pick pool. Ultralight is
     // explicitly a weight-first strategy: it takes the lightest compatible
     // layer even when that layer is rated for a different band, and the cell
@@ -2273,9 +2322,9 @@
             // curated suggestion, and it does not claim a green ✓ either.
             if (showReuse.length) {
               for (var rc = 0; rc < showReuse.length; rc++) chipsHtml += _reuseChipHtml(showReuse[rc], cat.icon);
-              if (reuseRisky) rowRisk = true;
+              if (compactCell.reuseRisky) rowRisk = true;
             }
-            if (!showItems.length && !(showReuse.length && !reuseRisky) && !showXReuse.length) {
+            if (!showItems.length && !(showReuse.length && !compactCell.reuseRisky) && !showXReuse.length) {
               for (var s2 = 0; s2 < suggs.length; s2++) chipsHtml += _sugChipHtml(suggs[s2], cat.icon);
             }
           } else {
@@ -2290,7 +2339,15 @@
         // Gap styling keys off the RESOLVER's verdict, not off this row's own
         // chip list — the two were different questions, which is how a compact
         // row could wash red for a layer the matrix counted as covered.
-        var rowStyle = (!_showGaps || compactCell.covered) ? '' : ' style="--row-color:var(--gop-red)"';
+        //
+        // AND it keys off whether the scenario NEEDS the layer at all. The
+        // card lists every column of the category, so warning about one the
+        // trip does not need is the same mistake as recommending it: at
+        // 30 °C clear the gloves column is optional, and "⚠️ Missing gear for
+        // Gloves" is not a gap, it is noise (user: "it is not a missing
+        // layer. right?"). Same `isReq` the cells draw their ✓/⚠️ from.
+        var needsLayer = compactCell.isReq;
+        var rowStyle = (!_showGaps || !needsLayer || compactCell.covered) ? '' : ' style="--row-color:var(--gop-red)"';
         var rowTitle = rowRisk && _mode === 'recommended'
           ? _t('panel.gearOptimizer.reuseRiskCell', 'Reuse — this layer is covered by gear rated for warmer temperatures than this trip, so it may underperform here')
           : (rowRisk ? _t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here') : '');
@@ -2298,7 +2355,7 @@
           '<div class="gop-compact-layer-lead"><span class="gop-layer-ico">' + col.ico + '</span><span>' + _esc(col.label) + '</span></div>' +
           '<div class="gop-compact-layer-chips">' +
             (chipsHtml ? '<span class="gop-cell-chips">' + chipsHtml + '</span>' : '') +
-            (_showGaps && !compactCell.covered ? '<span class="gop-compact-missing">⚠️ ' + _t('panel.gearOptimizer.missingGearFor', 'Missing gear for') + ' ' + _esc(col.label) + '</span>' : '') +
+            (_showGaps && needsLayer && !compactCell.covered ? '<span class="gop-compact-missing">⚠️ ' + _t('panel.gearOptimizer.missingGearFor', 'Missing gear for') + ' ' + _esc(col.label) + '</span>' : '') +
           '</div>' +
         '</div>';
       }
@@ -3736,6 +3793,16 @@
           '<div class="gop-ov-row">' +
             '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="' + _t('panel.gearOptimizer.recoTitle', 'Open the shared Trip Dialer Recommendations digest — coverage, gaps, duplicates &amp; things to sell') + '">📊 ' + _t('panel.gearOptimizer.closetRecs', 'Closet Recommendations') + '</button>' +
           '</div>' +
+          // Reuse-anywhere is a STRATEGY control (Recommended / Ultralight
+          // both reuse), so it is not offered in Manual — which never reuses
+          // and would carry a switch that does nothing.
+          (_mode === 'manual' ? '' :
+            '<div class="gop-ov-row">' +
+              '<button type="button" class="gop-ov-chk' + (_reuseAnywhere ? ' active' : '') + '" id="gop-reuse-toggle" aria-pressed="' + (_reuseAnywhere ? 'true' : 'false') + '" title="' + _t('panel.gearOptimizer.reuseAnywhereTitle', 'Also offer gear you already own for layers this trip does not need — e.g. a shell at 30 °C. Off means reuse is offered only where the scenario calls for that layer.') + '">' +
+                ((window.UL_ICONS || {}).svgPackage || '') + ' ' + _t('panel.gearOptimizer.reuseAnywhere', 'Reuse items where possible') +
+                ' (' + (_reuseAnywhere ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')' +
+              '</button>' +
+            '</div>') +
         '</div>' +
       '</div>' +
     '</div>';
@@ -5079,6 +5146,21 @@
             window.globalShowToast(_showGaps
               ? _t('panel.gearOptimizer.toastGapsOn', '👁️ Gap indicators shown — coverage bar, gap states, missing-gear labels and the ✓/⚠️ required-slot badges are visible again.')
               : _t('panel.gearOptimizer.toastGapsOff', '👁️ Gap indicators hidden — the optimizer now shows only what you have.'));
+          }
+          _saveState();
+          ovPop.setAttribute('hidden', '');
+          ovBtn.setAttribute('aria-expanded', 'false');
+          _softRefreshAll();
+        });
+      }
+      var reuseToggleBtn = ovPop.querySelector('#gop-reuse-toggle');
+      if (reuseToggleBtn) {
+        reuseToggleBtn.addEventListener('click', function () {
+          _reuseAnywhere = !_reuseAnywhere;
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_reuseAnywhere
+              ? _t('panel.gearOptimizer.toastReuseOn', '♻️ Reuse on — your own gear is now offered wherever it could work, including layers this trip does not need.')
+              : _t('panel.gearOptimizer.toastReuseOff', '♻️ Reuse off — gear you own is only offered for the layers this trip actually needs.'));
           }
           _saveState();
           ovPop.setAttribute('hidden', '');
