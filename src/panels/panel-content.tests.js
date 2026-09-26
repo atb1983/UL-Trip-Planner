@@ -475,7 +475,10 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
   // Inject the canonical GearKit bridge (src/services/GearKit.mjs) whenever
   // the loaded module consumes it — mirrors the production shell module-block
   // side-effect import, so `window.GearKit` resolves to the REAL vocabulary.
-  if (src.indexOf('window.GearKit') !== -1) {
+  // `__omitGearKit: true` on the mock window opts a single run OUT of the
+  // injection, which is the ONLY way to reach a module's no-engine branch
+  // (the panel captures GK at module scope, so it cannot be removed later).
+  if (src.indexOf('window.GearKit') !== -1 && !(mockWindow && mockWindow.__omitGearKit)) {
     const gearKitSrc = readSrc(path.join(__dirname, '..', 'services', 'GearKit.mjs'), 'utf8');
     vm.runInContext(stripEsm(gearKitSrc), sandbox, { filename: 'GearKit.mjs' });
   }
@@ -8315,10 +8318,17 @@ async function runTests() {
         && recommended.indexOf('gop-bl-missing') !== -1
         && recommended.indexOf('gop-bl-reuse') === -1,
         'compact recommended legend shows suggestions/not-in-closet but no reuse');
-      t.assert(ultralight.indexOf('gop-bl-reuse') !== -1
-        && ultralight.indexOf('gop-lg') !== -1
+      t.assert(ultralight.indexOf('gop-lg') !== -1
         && ultralight.indexOf('lightest pick') !== -1,
-        'compact ultralight legend shows reuse and lightest-pick meanings when rendered');
+        'compact ultralight legend shows the lightest-pick meaning when rendered');
+      // Reuse is requirement-scoped (10c-3), so whether the default closet
+      // produces a stretch chip at all is a property of the scenario, not a
+      // constant. The honest pin is the equivalence: the legend explains the
+      // meanings the view USES, and never a meaning it does not.
+      t.assert((ultralight.indexOf('gop-bl-reuse') !== -1)
+        === (ultralight.indexOf('gop-chip-reuse') !== -1),
+        'the reuse legend item appears exactly when a compact card draws a reuse chip (chips present: '
+        + (ultralight.indexOf('gop-chip-reuse') !== -1) + ')');
     }
 
     // 1b-4. Search and the live simulator narrow the same active view used by
@@ -9110,52 +9120,73 @@ async function runTests() {
       };
       const cold = ['Light Gloves / Liners', 'Fleece / Grid Jacket', 'Softshell'];
 
-      // 1. The 30 °C clear-sky day walk: the three optional columns stay
-      //    empty instead of being padded, and the five required ones still
-      //    carry their own band-appropriate gear.
+      // 1. The 30 °C clear-sky day walk: the five REQUIRED columns carry their
+      //    own band-appropriate gear and the three OPTIONAL ones are left
+      //    honestly EMPTY. Reuse is a gap filler for a question the trip
+      //    actually asks, so the cold-rated pieces you own are not offered for
+      //    a layer a 30 °C clear day never requires (user rule: "reusable
+      //    items can be only used if the user has a required gap cell"). The
+      //    evidence that the fill is alive rather than deleted is section 2:
+      //    the very same Softshell IS offered the moment the wind makes the
+      //    shell required.
       const warmTable = warmHtml();
       t.assert(headerOrder(warmTable).join('|') === LAYER_LABEL.join('|'),
         'Clothing column order is the one the row slices assume (got: ' + headerOrder(warmTable).join(', ') + ')');
       const warmRow = rowAt(warmTable, 'gt18', 'walk');
       t.assert(warmRow !== '' && warmRow.split('</td>').length === LAYER_ORDER.length + layerOffset(warmRow) + 1,
         'the >18 °C Walk row renders with one <td> per layer (precondition, got ' + warmRow.split('</td>').length + ')');
-      for (const [layer, label] of [['gloves', 'Gloves'], ['static', 'Static/Carry'], ['shell', 'Shell']]) {
+      // The three optional columns name neither their own stretch nor any
+      // other column's — a cold-rated item must not leak sideways into a
+      // neighbour either.
+      for (const [layer, label, name] of [['gloves', 'Gloves', 'Light Gloves / Liners'],
+        ['static', 'Static/Carry', 'Fleece / Grid Jacket'], ['shell', 'Shell', 'Softshell']]) {
         const cell = layerTd(warmRow, layer);
         t.assert(cell !== '', label + ': the >18 °C Walk cell is sliced out of the row (precondition)');
-        t.assert(cell.indexOf('gop-chip-reuse') === -1,
-          'a 30 °C clear day walk offers no reuse chip for the optional ' + label + ' layer');
-        for (const name of cold) {
-          t.assert(cell.indexOf(name) === -1,
-            label + ': the cold-rated "' + name + '" is not painted into the 30 °C ' + label + ' cell');
-        }
+        t.assert(cell.indexOf('gop-chip-reuse') === -1 && cell.indexOf(name) === -1,
+          'an OPTIONAL 30 °C column is left empty — no reuse chip and no "' + name + '"');
       }
+      for (const name of cold) {
+        t.assert(warmRow.indexOf(name) === -1,
+          'the cold-rated "' + name + '" appears nowhere in the >18 °C Walk row');
+      }
+      // …and the five required layers still show their own band gear: the
+      // scope narrows the ANSWER, it never displaces a direct hit.
       for (const [layer, name] of [['acc', 'Sun Hat / Cap'], ['active', 'Sun Hoody'],
         ['bottom', 'Trail Pants / Shorts'], ['socks', 'Ankle Liner Socks'], ['shoes', 'Trail Sandals']]) {
         t.assert(layerTd(warmRow, layer).indexOf(name) !== -1,
           'a REQUIRED layer still shows the gear you own for it (' + name + ')');
+        t.assert(layerTd(warmRow, layer).indexOf('gop-chip-reuse') === -1,
+          'and a band-appropriate direct hit is never dressed as a reuse (' + name + ')');
       }
-      const warmBadge = (warmRow.match(/gop-row-state[^"]*"[^>]*title="([^"]*)"/) || [])[1] || '';
+      // The row badge still counts the five required layers and still names
+      // none of the optional ones, so the scope cannot quietly change what
+      // the matrix claims about coverage.
+      const warmBadge = (warmRow.match(/gop-row-state[^\"]*\"[^>]*title=\"([^\"]*)\"/) || [])[1] || '';
       t.assert(/5\/5/.test(warmBadge) && !/gloves|static|shell/i.test(warmBadge),
         'the row badge still reads 5/5 required layers and names none of the optional ones (got: "' + warmBadge + '")');
 
-      // 2. The weather exception, in the same closet and the same band: wind
-      //    makes the shell REQUIRED at 30 °C, so the reuse chip comes back.
-      //    This is also the precondition that makes assertion 1 mean
-      //    something — it proves the three cold items ARE reuse for this
-      //    activity and would be drawn if the layer were required.
+      // 2. The scope is the REQUIREMENT, and weather is part of it: 30 °C in
+      //    the WIND requires a shell, so that cell is a real gap and the very
+      //    cold-rated Softshell IS offered there as a dashed, ⚠-flagged reuse
+      //    chip. The gloves cell, which the wind does not require, stays
+      //    empty — the same rule, one cell over. This pair is also what proves
+      //    the fill is alive and not silently deleted: the same closet answers
+      //    in one cell and stays quiet in the other.
       const windRow = rowAt(warmHtml({ td_gop_weather: 'wind' }), 'gt18', 'walk');
       const windShell = layerTd(windRow, 'shell');
       t.assert(windShell !== '' && windShell.indexOf('gop-chip-reuse') !== -1 && windShell.indexOf('Softshell') !== -1,
         '30 °C in the WIND still needs a shell, so the reuse chip is offered there');
       t.assert(layerTd(windRow, 'gloves').indexOf('gop-chip-reuse') === -1,
-        'wind makes the SHELL required, not the gloves — gloves stay unfilled at 30 °C');
+        'and the gloves cell the wind does not require stays empty');
 
-      // 3. The scope is Recommended. Ultralight is weight-first, draws one
-      //    pick per column and warns on an off-band pick, so it keeps the
-      //    lightest option there (flagged, not hidden).
+      // 3. The scope is MODE-INDEPENDENT. Ultralight's band-agnostic pick is
+      //    its stated trade, so it is admitted for a REQUIRED layer — but an
+      //    optional column is inventory, not a risk, and is left to the
+      //    catalog. The off-band Softshell is therefore not its pick either.
       const ultraShell = layerTd(rowAt(warmHtml({ td_gop_mode: 'ultralight' }), 'gt18', 'walk'), 'shell');
-      t.assert(ultraShell.indexOf('Softshell') !== -1 && ultraShell.indexOf('gop-cell-risk') !== -1,
-        'Ultralight still picks its lightest shell at 30 °C and flags it as a risk');
+      t.assert(ultraShell !== '' && ultraShell.indexOf('Softshell') === -1
+        && ultraShell.indexOf('gop-chip-reuse') === -1,
+        'Ultralight does not take the off-band Softshell for an optional 30 °C shell column either');
 
       // 4. Gap language obeys the same rule, in BOTH directions. The compact
       //    card lists every column, so "⚠️ Missing gear for Gloves" at 30 °C
@@ -9196,15 +9227,116 @@ async function runTests() {
         'the compact card never calls the optional Gloves row missing gear at 30 °C');
     }
 
-    // 10c-4. The ⋯ menu's "Reuse items where possible" toggle — the user's
-    //        escape hatch from the requirement scope, and the only way to get
-    //        the wider fill back. It is a STRATEGY control, so it belongs to
-    //        Recommended + Ultralight and must not appear in Manual (which
-    //        never reuses and would carry a switch that does nothing).
+    // 10c-5. An ALTERNATIVE-GROUP role in a compact row: the gap line asks
+    //        the GROUP, not the member.
     //
-    //        The fixture is the same warm closet as 10c-3, and the assertion
-    //        is the SAME cell: the toggle has to visibly change it, or it is
-    //        a switch that writes storage and does nothing.
+    //        `anyOf` says "one of these will do". The compact row's gap line
+    //        used to ask only `isReq` — and a group member is never `req` — so
+    //        a category with a group could never warn about it at all: a
+    //        closet with nothing for either alternative read as complete.
+    //        Shelter's tent/tarp/bivy is the only group in the model today and
+    //        Shelter is a KIT category (rendered by `_kitHtml`, never a
+    //        compact row), so this pins the contract for the FIRST non-kit
+    //        category that grows one.
+    {
+      const W = (name, layer, temp, wt) => ({
+        name: name, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>' + layer,
+        bestForTemp: temp, bestForActivity: 'walk;hiking', weight: wt,
+      });
+      // A torso group: a static jacket OR a shell is acceptable outerwear.
+      // Both are real Clothing columns; at 30 °C in clear weather neither is
+      // a required layer, and neither has a catalog entry for the band — so
+      // an unsatisfied group is honest, visible emptiness rather than a
+      // suggestion the row could have filled itself.
+      const GROUP = ['static', 'shell'];
+      const CLOSET_BASE = [
+        W('Sun Hat / Cap', 'Accessories', 'range12_15;range15_18;gt18', 45),
+        W('Sun Hoody', 'Active Layer', 'range8_12;range12_15;range15_18;gt18', 180),
+        W('Trail Pants / Shorts', 'Bottoms', 'range12_15;range15_18;gt18', 220),
+        W('Ankle Liner Socks', 'Socks', 'range8_12;range12_15;range15_18;gt18', 30),
+        W('Trail Sandals', 'Shoes', 'range15_18;gt18', 420),
+      ];
+      const STORM_SHELL = W('Storm Shell', 'Shell', 'gt18', 320);
+      const compactHtml = (items) => {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({
+            td_gop_cat: 'Clothing', td_gop_view: 'compact', td_gop_mode: 'recommended',
+            td_gop_sim: '1', td_gop_temp: '30', td_gop_weather: 'clear',
+            td_gop_style: 'day', td_gop_act: 'walk',
+          }),
+          cachedGearItems: items,
+        }));
+        // Give Clothing the alternative group the fixture does not have yet.
+        // The panel's spec seam is `requiredLayersForMode` (with
+        // `requiredLayersForBand` and `requiredLayers` behind it), so the
+        // group is added at all three and the real engine still answers for
+        // every other category untouched.
+        const withGroup = (fn) => (cat, ...rest) => {
+          const spec = fn(cat, ...rest);
+          if (cat !== 'Clothing') return spec;
+          return { req: spec.req, anyOf: (spec.anyOf || []).concat([GROUP]) };
+        };
+        for (const seam of ['requiredLayers', 'requiredLayersForBand', 'requiredLayersForMode']) {
+          const real = win.GearKit[seam];
+          if (typeof real === 'function') win.GearKit[seam] = withGroup(real);
+        }
+        return win.GearOptimizerPanel.getContent({});
+      };
+      const compactRow = (html, key) => {
+        const at = html.indexOf('data-gop-cell="' + key + '"');
+        if (at === -1) return '';
+        const rest = html.slice(at);
+        const next = rest.indexOf('data-gop-cell="', 1);
+        return next === -1 ? rest : rest.slice(0, next);
+      };
+      const warns = (row) => row.indexOf('gop-compact-missing') !== -1;
+
+      // 1. The group is SATISFIED by one member. The other member is not
+      //    `req`, so it is not a gap and must stay silent — warning about a
+      //    shell you do not need to own, when a shell covers the group, is
+      //    the same mistake as warning about an optional column.
+      const satisfied = compactHtml(CLOSET_BASE.concat([STORM_SHELL]));
+      const satShell = compactRow(satisfied, 'gt18|walk|shell');
+      const satStatic = compactRow(satisfied, 'gt18|walk|static');
+      t.assert(satShell !== '' && satStatic !== '', 'both group-member rows render (precondition)');
+      t.assert(satShell.indexOf('Storm Shell') !== -1, 'the owned shell is painted into its own row (precondition)');
+      t.assert(!warns(satShell), 'the member that covers the group is not reported missing');
+      t.assert(!warns(satStatic) && satStatic.indexOf('--row-color:var(--gop-red)') === -1,
+        'a group member with nothing of its own is NOT called missing while a sibling alternative covers the group');
+
+      // 2. The group is UNSATISFIED. Exactly ONE row speaks for it, and it
+      //    names every alternative rather than blaming the first one for the
+      //    whole requirement.
+      const unsatisfied = compactHtml(CLOSET_BASE);
+      const unStatic = compactRow(unsatisfied, 'gt18|walk|static');
+      const unShell = compactRow(unsatisfied, 'gt18|walk|shell');
+      t.assert(warns(unStatic), 'an alternative group nothing covers IS reported as a gap');
+      t.assert(/Static\/Carry \/ Shell/.test(unStatic),
+        'the warning names the whole group, not just the first member (got: ' +
+        (unStatic.match(/gop-compact-missing[^<]*/) || [''])[0] + ')');
+      t.assert(!warns(unShell),
+        'only ONE row speaks for the group — a second warning would blame the sibling for the same missing role');
+      // The weather scope, on the surface that used to drop it. This card
+      // walked the raw SUGGEST array with its own band/activity/shape filter
+      // and no weather filter at all, so a clear 30 °C day was offered a
+      // wind-only Windbreaker — and, once the storm shell existed, a
+      // rain-only Full Technical Shell. Every other surface (the resolver,
+      // the matrix, the kit view) asks GK.suggestFor; this one now does too.
+      t.assert(unShell.indexOf('Windbreaker') === -1 && unShell.indexOf('Full Technical Shell') === -1,
+        'a CLEAR day offers no weather-scoped shell in the compact card (the gap is honest emptiness)');
+    }
+
+    // 10c-4. The ⋯ menu's "Reuse items where possible" toggle is RETIRED.
+    //        It used to be the user's escape hatch from the requirement
+    //        scope: a switch that wrote storage and, when set, widened the
+    //        reuse fill to every column. The scope is now the requirement's
+    //        own and there is nothing to hold, so the control must be gone
+    //        from every strategy and the key must be inert in both
+    //        directions — a stored '1' cannot resurrect the wide fill.
+    //
+    //        The fixture is the same warm closet as 10c-3 and the assertion is
+    //        the SAME cell, so the two groups cannot disagree about what a
+    //        30 °C clear day does with off-band gloves.
     {
       const W = (name, layer, temp, wt) => ({
         name: name, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>' + layer,
@@ -9254,67 +9386,121 @@ async function runTests() {
         return slot.querySelector('#gop-overflow-popover');
       };
 
-      // 1. The default is OFF and the switch is there, in both strategies.
-      for (const mode of ['recommended', 'ultralight']) {
+      // 1. The switch is GONE in every strategy. Reuse is not a preference
+      //    any more — it is how the matrix always answers — so there is nothing
+      //    for a control to hold. Pin the absence so neither the retired row
+      //    nor its stored preference can creep back.
+      for (const mode of ['recommended', 'ultralight', 'manual']) {
         const slot = createMockElement('div');
         warmPanel({ td_gop_mode: mode }).GearOptimizerPanel.mount(slot, {});
         const pop = openOverflow(slot);
         t.assert(pop !== null && !pop.hasAttribute('hidden'), mode + ': the ⋯ popover opens (precondition)');
-        const btn = pop.querySelector('#gop-reuse-toggle');
-        t.assert(btn !== null, mode + ': ⋯ offers "Reuse items where possible"');
-        t.assert(btn !== null && /OFF/.test(btn.textContent),
-          mode + ': it reads OFF by default (got "' + (btn ? btn.textContent : 'no button') + '")');
-      }
-      // 2. Manual never reuses, so the control is not offered there at all.
-      {
-        const slot = createMockElement('div');
-        warmPanel({ td_gop_mode: 'manual' }).GearOptimizerPanel.mount(slot, {});
-        const pop = openOverflow(slot);
-        t.assert(pop !== null && pop.querySelector('#gop-gaps-toggle') !== null,
-          'the ⋯ popover still has its other rows in Manual (precondition)');
+        t.assert(pop.querySelector('#gop-gaps-toggle') !== null,
+          mode + ': ⋯ still carries its other rows (precondition)');
         t.assert(pop.querySelector('#gop-reuse-toggle') === null,
-          'Manual mode does not offer the reuse toggle — it never reuses, so the switch would do nothing');
+          mode + ': ⋯ offers no reuse switch — there is no preference left to set');
       }
-      // 3. The behaviour: OFF (default) leaves the optional cell empty; ON
-      //    brings the off-band gloves back. Same closet, same band, same cell.
+      // 2. With nothing stored the scope is the requirement's: the optional
+      //    >18 °C Walk gloves cell is EMPTY. There is no ON default to
+      //    recover here, because there is no switch left to hold one.
       {
-        const offSlot = createMockElement('div');
-        warmPanel().GearOptimizerPanel.mount(offSlot, {});
-        const offCell = glovesCellHtml(String(offSlot.innerHTML));
-        t.assert(offCell !== '', 'the >18 °C Walk gloves cell is sliced out of the row (precondition)');
-        t.assert(offCell.indexOf('gop-chip-reuse') === -1, 'reuse OFF: no reuse chip for the optional Gloves cell');
-      }
-      {
-        const slot = createMockElement('div');
-        warmPanel({ td_gop_reuse: '1' }).GearOptimizerPanel.mount(slot, {});
-        const pop = openOverflow(slot);
-        const btn = pop.querySelector('#gop-reuse-toggle');
-        t.assert(btn !== null && /ON/.test(btn.textContent),
-          'the stored preference restores the toggle to ON (got "' + (btn ? btn.textContent : 'no button') + '")');
-        const cell = glovesCellHtml(String(slot.innerHTML));
-        t.assert(cell.indexOf('gop-chip-reuse') !== -1 && cell.indexOf('Light Gloves / Liners') !== -1,
-          'reuse ON: the wider fill is back — off-band gloves are offered again for the optional cell');
-      }
-      // 4. Clicking it flips the state, persists it and says what changed.
-      {
-        for (const k of Object.keys(saved)) delete saved[k];
-        toasts.length = 0;
         const slot = createMockElement('div');
         warmPanel().GearOptimizerPanel.mount(slot, {});
+        const cell = glovesCellHtml(String(slot.innerHTML));
+        t.assert(cell !== '', 'the >18 °C Walk gloves cell is sliced out of the row (precondition)');
+        t.assert(cell.indexOf('gop-chip-reuse') === -1
+          && cell.indexOf('Light Gloves / Liners') === -1,
+          'with no stored preference the optional cell is still empty — there is no wider fill to restore');
+      }
+      // 3. A STALE stored preference cannot widen the fill. The retired key is
+      //    never read, so '1' — the old escape hatch — buys nothing, and '0'
+      //    has nothing to narrow.
+      for (const stale of ['1', '0']) {
+        const slot = createMockElement('div');
+        warmPanel({ td_gop_reuse: stale }).GearOptimizerPanel.mount(slot, {});
+        const cell = glovesCellHtml(String(slot.innerHTML));
+        t.assert(cell.indexOf('gop-chip-reuse') === -1
+          && cell.indexOf('Light Gloves / Liners') === -1,
+          'a stored td_gop_reuse=' + stale + ' is ignored — the scope is the requirement, not a preference');
+      }
+      // 4. The retired key is neither read nor written. A ⋯ row is clicked so
+      //    `_saveState` really runs: an empty `saved` would make the write
+      //    half of this assertion vacuously true.
+      {
+        for (const k of Object.keys(saved)) delete saved[k];
+        const reads = [];
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: {
+            getItem: (k) => { reads.push(k); return k === 'td_gop_sim' ? '1' : null; },
+            setItem: (k, v) => { saved[k] = v; },
+            removeItem: () => {},
+          },
+          cachedGearItems: WARM_CLOSET,
+        }));
+        const slot = createMockElement('div');
+        win.GearOptimizerPanel.mount(slot, {});
         const pop = openOverflow(slot);
-        const reuseBtn = pop.querySelector('#gop-reuse-toggle');
-        t.assert(reuseBtn !== null, 'the reuse toggle is clickable (precondition)');
-        reuseBtn.dispatchEvent(evt('click', { target: reuseBtn }));
-        t.assert(saved['td_gop_reuse'] === '1',
-          'toggling persists td_gop_reuse = 1 (got ' + JSON.stringify(saved['td_gop_reuse']) + ')');
-        t.assert(/Reuse on/.test(String(toasts[0] || '')),
-          'and it toasts what the user will now see (got ' + JSON.stringify(toasts) + ')');
-        // …and the re-render reflects it without a reload.
-        const after = glovesCellHtml(String(slot.innerHTML));
-        t.assert(after.indexOf('gop-chip-reuse') !== -1,
-          'the matrix re-renders with the wider fill immediately after the toggle (no reload)');
-        t.assert(slot.querySelector('#gop-overflow-popover').hasAttribute('hidden'),
-          'the popover closes behind the toggle, like the other ⋯ rows');
+        const gaps = pop.querySelector('#gop-gaps-toggle');
+        t.assert(gaps !== null, 'the Show Gaps row is there to trigger a save (precondition)');
+        gaps.dispatchEvent(evt('click', { target: gaps }));
+        t.assert(Object.keys(saved).length > 0,
+          'a ⋯ interaction really persists state (precondition, got ' + JSON.stringify(saved) + ')');
+        t.assert(!reads.some((k) => /reuse/.test(k)),
+          'the retired td_gop_reuse key is never read');
+        t.assert(!Object.keys(saved).some((k) => /reuse/.test(k)),
+          'and never written (got ' + JSON.stringify(Object.keys(saved).filter((k) => /reuse/.test(k))) + ')');
+
+      // 5. Compact Spans states COVERAGE per card (user: "we need some
+      //    indicator to the cell or row that we are fully or partially
+      //    covered. otherwise the user doesn't know"). It reuses the matrix's
+      //    own vocabulary and classes — `_coverageState` + STATE_MARK + the
+      //    `gop-row-state--*` rules — so the two views cannot disagree, and the
+      //    hero coverage figures (which count those classes) now work in this
+      //    view instead of being structurally empty.
+      {
+        const twoOfEight = [
+          { id: 'g1', name: 'Sun Hoody', category: 'Clothing \ud83e\uddba', weight: 200, bestForTemp: 'lt5', bestForActivity: 'any' },
+          { id: 'g2', name: 'Trail Socks', category: 'Clothing \ud83e\uddba', weight: 60, bestForTemp: 'lt5', bestForActivity: 'any' },
+        ];
+        const full = [
+          { id: 'g1', name: 'Sun Hoody', category: 'Clothing \ud83e\uddba', weight: 200, bestForTemp: 'lt5', bestForActivity: 'any' },
+          { id: 'g2', name: 'Trail Socks', category: 'Clothing \ud83e\uddba', weight: 60, bestForTemp: 'lt5', bestForActivity: 'any' },
+          { id: 'g3', name: 'Rain Shell', category: 'Clothing \ud83e\uddba', weight: 300, bestForTemp: 'lt5', bestForActivity: 'any' },
+          { id: 'g4', name: 'Wool Socks', category: 'Clothing \ud83e\uddba', weight: 70, bestForTemp: 'lt5', bestForActivity: 'any' },
+          { id: 'g5', name: 'Trail Pants', category: 'Clothing \ud83e\uddba', weight: 250, bestForTemp: 'lt5', bestForActivity: 'any' },
+          { id: 'g6', name: 'Sun Hat', category: 'Clothing \ud83e\uddba', weight: 60, bestForTemp: 'lt5', bestForActivity: 'any' },
+          { id: 'g7', name: 'Insulated Jacket', category: 'Clothing \ud83e\uddba', weight: 400, bestForTemp: 'lt5', bestForActivity: 'any' },
+          { id: 'g8', name: 'Gloves', category: 'Clothing \ud83e\uddba', weight: 90, bestForTemp: 'lt5', bestForActivity: 'any' },
+        ];
+        const compact = (closet, gaps, extra) => loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls(Object.assign({ td_gop_cat: 'Clothing', td_gop_view: 'compact', td_gop_mode: 'recommended',
+            td_gop_sim: '1', td_gop_temp: '0', td_gop_weather: 'clear', td_gop_style: 'overnight',
+            td_gop_gaps: gaps ? '1' : '0' }, extra || {})),
+          cachedGearItems: closet,
+        })).GearOptimizerPanel.getContent({});
+        const states = (h) => (h.match(/gop-row-state--(covered|partial|gap)/g) || []);
+        t.assert(compact(twoOfEight, true).indexOf('gop-compact-card') !== -1,
+          'a compact card renders (precondition)');
+        t.assert(states(compact(full, true)).indexOf('gop-row-state--covered') !== -1,
+          'a fully covered compact card states \u2713 covered');
+        t.assert(states(compact(twoOfEight, true)).indexOf('gop-row-state--partial') !== -1,
+          'an activity whose required layers are only partly met states ~ partial');
+        t.assert(states(compact(twoOfEight, true)).every((s) => s !== 'gop-row-state--gap'),
+          'and a card holding SOME of its required layers is partial, never a gap');
+        // Coverage is per ACTIVITY, so one closet legitimately yields a mix:
+        // the mark is a statement about this card, not about the closet.
+        t.assert(states(compact(twoOfEight, true)).indexOf('gop-row-state--covered') !== -1,
+          'the same closet covers a lighter activity fully \u2014 that card says covered, not partial');
+        t.assert(/title="partial \u2014 \d+\/\d+ layers/.test(compact(twoOfEight, true)),
+          'the mark states the fraction it means (partial \u2014 n/N layers)');
+        t.assert(states(compact(full, false)).length === 0 && states(compact(twoOfEight, false)).length === 0,
+          'Show Gaps off drops every coverage mark \u2014 the covered \u2713 is a gap indicator too');
+        t.assert(/title="(covered|partial|no gear) \u2014/.test(compact(full, true)),
+          'the title uses the same three canonical words as the matrix row badge');
+        // The matrix must keep its own badge: one vocabulary, two views.
+        t.assert(compact(full, true, { td_gop_view: 'table' }).indexOf('gop-row-state--covered') !== -1,
+          'the matrix still states coverage with the same mark (one vocabulary, both views)');
+      }
       }
     }
 
@@ -9385,11 +9571,25 @@ async function runTests() {
       t.assert(reuseChips.length === reuseBadges.length,
         'every recommended reuse chip carries exactly one explicit reuse badge ('
           + reuseChips.length + ' chips, ' + reuseBadges.length + ' badges)');
-      t.assert(html.indexOf('gop-primary-controls') !== -1
-        && html.indexOf('gop-mode-switch') !== -1
-        && html.indexOf('gop-view-switch') !== -1
-        && html.indexOf('gop-sim-toggle') !== -1,
-        'mode, view, and simulator controls are visible in the primary toolbar');
+      // Mode, view layout and the simulator moved INTO the "View options"
+      // popover (user request: the panel states a lot; keep the visible chrome
+      // clean and accept the discovery cost). The controls keep their ids, so
+      // the assertion is WHERE they are, not whether they exist.
+      const popAt = html.indexOf('id="gop-overflow-popover"');
+      t.assert(html.indexOf('gop-primary-controls') === -1,
+        'the visible primary toolbar is gone (no empty chrome box left behind)');
+      t.assert(popAt !== -1
+        && html.indexOf('gop-mode-switch') > popAt
+        && html.indexOf('gop-view-switch') > popAt
+        && html.indexOf('gop-sim-toggle') > popAt,
+        'mode, view and simulator controls live inside the View options popover');
+      // The popover is a GROUP of controls now, not a list of menu items, so
+      // role=menu (and the trigger's aria-haspopup) would promise the wrong
+      // thing to a screen reader.
+      t.assert(/id="gop-overflow-popover" role="group"/.test(html)
+        && /id="gop-overflow-btn" aria-expanded="false"/.test(html),
+        'the options popover is a labelled group, and the trigger is a plain disclosure '
+        + '(no aria-haspopup="menu" it no longer is)');
       t.assert(html.indexOf('gop-ov-hint--recommended') === -1
         && html.indexOf('gop-ov-hint--manual') === -1 && html.indexOf('gop-ov-hint--ultralight') === -1,
         'the overflow menu no longer duplicates the mode explanation');
@@ -10172,7 +10372,7 @@ async function runTests() {
         && slot.querySelector('#gop-mode-now').tagName === 'BUTTON'
         && slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
         && badgeTxt().indexOf('Manual') !== -1,
-        'the visible primary mode control shows the default Manual mode');
+        'the mode note banner names the default Manual mode (the mode STATE stays visible even though its switch moved into the options popover)');
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'initial mode is manual (no suggestion chips)');
       const ovBtn = slot.querySelector('#gop-overflow-btn');
@@ -10181,13 +10381,13 @@ async function runTests() {
       t.assert(ovPop !== null && !ovPop.hasAttribute('hidden'),
         '⋯ opens the overflow popover');
       const recBtn = slot.querySelector('[data-mode="recommended"]');
-      t.assert(recBtn !== null, 'primary toolbar ships the Recommended mode button');
+      t.assert(recBtn !== null, 'the options popover ships the Recommended mode button');
       recBtn.dispatchEvent(evt('click', { target: recBtn }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length > 0,
         'Recommended re-renders with suggestion chips');
       t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'recommended'
         && badgeTxt().indexOf('Recommended') !== -1,
-        'primary mode control follows the switch to Recommended (got "' + badgeTxt() + '")');
+        'the mode control follows the switch to Recommended (got "' + badgeTxt() + '")');
       t.assert(slot.querySelector('#gop-overflow-popover').hasAttribute('hidden'),
         '⋯ popover closes after mode select');
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
@@ -10196,7 +10396,7 @@ async function runTests() {
         'Ultralight marks the lightest pick with a feather badge');
       t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'ultralight'
         && badgeTxt().indexOf('Ultralight') !== -1,
-        'primary mode control follows the switch to Ultralight (got "' + badgeTxt() + '")');
+        'the mode control follows the switch to Ultralight (got "' + badgeTxt() + '")');
       t.assert(slot.querySelectorAll('.gop-tg-any').length === 0,
         'Ultralight hides the pinned any-temp group');
       const modeNote = slot.querySelector('#gop-mode-note');
@@ -11322,6 +11522,25 @@ async function runTests() {
       t.assert(slot.querySelector('#radial-gauge-val') !== null
         && (slot.querySelector('#radial-gauge-val').textContent || '').indexOf('%') !== -1,
         'drawer renders the coverage score gauge');
+
+      // The drawer states its INPUTS (temp / weather / style / activity) as
+      // pills, and the answer it produces is the requirement ladder itself —
+      // so the trigger-badge strip is REDUNDANT here: it restated the same
+      // thresholds the inputs already show, and it was the only reason this
+      // surface owned a second copy of `GearKit.triggerBadges`' CSS. The badge
+      // owner stays with the Gear Pack forecast strip (`gp-fc`); this panel
+      // must never grow it back.
+      t.assert(slot.querySelector('.gop-fc-strip') === null,
+        'the simulator drawer renders no trigger-badge strip');
+      t.assert(slot.querySelector('#trip-simulator-drawer .gop-fc-pill') === null,
+        'no orphan trigger pills survive inside the drawer');
+      {
+        const gopSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+        t.assert(gopSrc.indexOf('SIM_WEATHER_READING') === -1
+          && gopSrc.indexOf('gop-fc-strip') === -1
+          && gopSrc.indexOf('triggerBadgesHtml') === -1,
+          'the panel source keeps no private badge renderer or weather-read projection');
+      }
       t.assert(slot.querySelector('#sim-pack-weight') !== null
         && (slot.querySelector('#sim-pack-weight').textContent || '').indexOf('kg') !== -1,
         'drawer renders the active pack weight');
@@ -11821,6 +12040,14 @@ async function runTests() {
     //     suggestion chips), not the raw filtered closet. Bands are
     //     unioned (no sim-band / activity-chip narrowing). Manual stays
     //     closet-only; Recommended/Ultralight widen with suggestions.
+    //
+    //     Ultralight sits ONE item / 30 g above its pre-scope projection (18 /
+    //     3.78 kg): the optional gloves column no longer offers the owned
+    //     off-band Thermal Gloves, so the band-curated catalog answers it
+    //     instead and its "Light Gloves / Liners" joins this "everything on
+    //     the table" union — the same suggestion the matrix cell draws for
+    //     that column (10c-3). The rail mirrors the row; it does not invent a
+    //     second pick.
     {
       const clothCntWt = (mode) => {
         const win = loadPanel('GearOptimizerPanel.mjs', base({
@@ -11843,8 +12070,8 @@ async function runTests() {
         'manual rail stays closet-only: 7 items / 250 g (got ' + manual.cnt + ', ' + manual.wt + ')');
       t.assert(recommended.cnt === 30 && recommended.wt === '5.62 kg',
         'recommended rail projects one shared-policy pick per layer across all bands: 30 / 5.62 kg (got ' + recommended.cnt + ', ' + recommended.wt + ')');
-      t.assert(ultralight.cnt === 18 && ultralight.wt === '3.78 kg',
-        'ultralight rail keeps every visible one-per-layer pick across all bands: 18 / 3.78 kg (got ' + ultralight.cnt + ', ' + ultralight.wt + ')');
+      t.assert(ultralight.cnt === 19 && ultralight.wt === '3.81 kg',
+        'ultralight rail keeps every visible one-per-layer pick across all bands: 19 / 3.81 kg (got ' + ultralight.cnt + ', ' + ultralight.wt + ')');
       // A live mode switch rebuilds the rail through _softRefreshAll.
       {
         const win = loadPanel('GearOptimizerPanel.mjs', base());
@@ -11861,8 +12088,8 @@ async function runTests() {
         t.assert(cntOf() === 30,
           'switching to Recommended updates the rail badge in place (7 → ' + cntOf() + ', expected 30)');
         setMode(slot, 'ultralight');
-        t.assert(cntOf() === 18,
-          'switching to Ultralight updates the rail badge in place (→ ' + cntOf() + ', expected 18)');
+        t.assert(cntOf() === 19,
+          'switching to Ultralight updates the rail badge in place (→ ' + cntOf() + ', expected 19)');
       }
     }
 
@@ -11892,6 +12119,18 @@ async function runTests() {
         'pack list excludes 0–2°C items at 25°C (band follows the sim temp, not the anatomy band)');
       t.assert(slot.querySelectorAll('.summary-item-row').length === 4,
         'pack list has exactly the 4 warm/any items (got ' + slot.querySelectorAll('.summary-item-row').length + ')');
+      // The role badge names what the item IS on this trip, not the checkbox
+      // state it no longer answers: the summary says CARRIED (shared with the
+      // checklist summary's `panel.gearOptimizer.rolePacked` key), while the
+      // `role-*` class id stays the one the colour rules and the weight split
+      // are keyed on.
+      const roleBadges = slot.querySelectorAll('.sum-role-badge').map((b) => (b.textContent || '').trim().toLowerCase());
+      t.assert(roleBadges.length === 4 && roleBadges.indexOf('carried') !== -1
+        && roleBadges.indexOf('packed') === -1,
+        'every summary row states its role with "carried", never "packed" (got ' + JSON.stringify(roleBadges) + ')');
+      t.assert(slot.querySelectorAll('.sum-role-badge.role-carried').length === 0
+        && roleBadges.length === slot.querySelectorAll('.summary-item-row').length,
+        'the DOM class stays one of the three role ids — only the word changed');
     }
 
     // 3b. Pack Summary assumes EVERYTHING ON THE TABLE is packed (user
@@ -11928,10 +12167,14 @@ async function runTests() {
         'recommended summary lists more than the manual closet rows (got ' + rows + ')');
     }
 
-    // 3b2. Ultralight Pack Summary preserves the exact one-per-layer matrix
-    //      projection, including wrong-activity reuse and warmer-rated risk
-    //      picks. A second match pass used to discard four visible clothing
-    //      chips at 15–18°C Hiking (gloves, active, static and bottoms).
+    // 3b2. Ultralight Pack Summary preserves the EXACT one-per-layer matrix
+    //      projection — the five picks the row draws, and not one more. A
+    //      second match pass used to discard four visible clothing chips at
+    //      15–18°C Hiking (gloves, active, static and bottoms), and the
+    //      requirement scope (10c-3) then narrowed the other end: at 15–18°C
+    //      the gloves / static / shell columns are OPTIONAL, so their
+    //      off-band pieces are not picked at all. The summary and the print
+    //      export must follow the row in BOTH directions.
     {
       const UL_ITEMS = [
         { name: 'Cycling Cap', brand: 'Rapha', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', weight: 30, bestForTemp: 'any', bestForActivity: 'cycling' },
@@ -11959,18 +12202,29 @@ async function runTests() {
       const matrixNames = matrixRow
         ? Array.from(matrixRow.querySelectorAll('.gop-c-name')).map((el) => el.textContent || '')
         : [];
-      const expectedNames = UL_ITEMS.map((item) => item.name).sort();
-      t.assert(matrixNames.length === 8
-        && matrixNames.slice().sort().join('|') === expectedNames.join('|'),
-        '15–18°C Hiking Ultralight matrix shows all eight Clothing picks (got ' + matrixNames.join(', ') + ')');
+      // The five REQUIRED layers at 15–18°C (acc / active / bottom / socks /
+      // shoes) each contribute their one pick; the three optional ones do not.
+      const expectedNames = ['Cycling Cap', 'Windshirtj', 'Insulated Pants',
+        'Ankle Liner Socks', 'Trail Sandals'];
+      const optionalNames = ['Light Gloves / Liners', 'Fleece / Grid Jacket', 'Cycling Windbreaker'];
+      t.assert(matrixNames.length === expectedNames.length
+        && matrixNames.slice().sort().join('|') === expectedNames.slice().sort().join('|'),
+        '15–18°C Hiking Ultralight matrix shows the five required Clothing picks and no optional stretch (got ' + matrixNames.join(', ') + ')');
+      for (const name of optionalNames) {
+        t.assert(matrixNames.indexOf(name) === -1,
+          'the off-band "' + name + '" is not painted into the 15–18°C row — an optional column is not a slot to fill');
+      }
 
       slot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-pack') }));
       const summaryStart = slot.innerHTML.indexOf('<div class="gop-pack-summary-overlay"');
       const summaryEnd = slot.innerHTML.indexOf('<div class="gop-score-modal-overlay"', summaryStart);
       const summaryHtml = summaryStart === -1 ? '' : slot.innerHTML.slice(summaryStart, summaryEnd === -1 ? undefined : summaryEnd);
       t.assert(expectedNames.every((name) => summaryHtml.indexOf(name) !== -1),
-        'Simulated Trip Pack Summary keeps every visible Clothing pick, including Ultralight reuse/risk items (missing: '
+        'Simulated Trip Pack Summary keeps every visible Clothing pick (missing: '
         + expectedNames.filter((name) => summaryHtml.indexOf(name) === -1).join(', ') + ')');
+      t.assert(optionalNames.every((name) => summaryHtml.indexOf(name) === -1),
+        'and adds none the matrix never drew (unexpected: '
+        + optionalNames.filter((name) => summaryHtml.indexOf(name) !== -1).join(', ') + ')');
 
       // Print/PDF uses a standalone document rather than the viewport-bound
       // modal, and must carry the same complete item set into print HTML.
@@ -11989,6 +12243,8 @@ async function runTests() {
       win.GearOptimizerPanel.printPackSummary();
       t.assert(printCalls === 1 && expectedNames.every((name) => printDocument.indexOf(name) !== -1),
         'Print/PDF exports every visible Clothing pick into its standalone document');
+      t.assert(optionalNames.every((name) => printDocument.indexOf(name) === -1),
+        'and exports no optional-column stretch the matrix never showed');
       t.assert(printDocument.indexOf('Rapha') !== -1 && printDocument.indexOf('summary-item-brand') !== -1,
         'Print/PDF keeps item brands in the export');
     }
@@ -13643,6 +13899,14 @@ async function runTests() {
       globalShowAddGearModalWithPrefilledItem() {}, API: null,
     });
     const optHtml = optWin.GearOptimizerPanel.getContent({});
+    // Same closet, Show Gaps OFF — the one configuration that uses no coverage
+    // mark at all, and therefore needs no legend.
+    const optWin2 = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: (k) => (k === 'td_gop_gaps' ? '0' : null), setItem: () => {}, removeItem: () => {} },
+      cachedGearItems: [],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
     t.assert(optHtml.indexOf('🔍 🔍') === -1 && optHtml.indexOf('🎯 🎯') === -1,
       'no rendered control repeats its leading glyph');
     const stylePos = (k) => optHtml.indexOf('data-style-opt="' + k + '"');
@@ -13658,84 +13922,273 @@ async function runTests() {
       'the Coldest label exists in both locales');
     t.assert(optHtml.indexOf('gop-shortcuts') === -1 && optHtml.indexOf('gop-foot-divider') === -1,
       'the footer note no longer renders the keyboard-shortcut row');
-    t.assert(optHtml.indexOf('gop-badge-legend') === -1,
-      'an empty compact view omits the legend because none of its meanings are present');
+    // The legend is driven by which MEANINGS the rendered view actually uses.
+    // A compact card now carries a coverage mark, so an empty closet DOES have
+    // a meaning to explain ("no gear"); the omit-it rule still holds for a view
+    // that uses none — which is what Show Gaps off produces.
+    t.assert(optHtml.indexOf('gop-row-state--gap') !== -1
+      && optHtml.indexOf('gop-badge-legend') !== -1,
+      'an empty compact view states "no gear" per card and keeps the legend that explains the mark');
+    {
+      const gapsOffHtml = optWin2.GearOptimizerPanel.getContent({});
+      t.assert(gapsOffHtml.indexOf('gop-row-state--') === -1
+        && gapsOffHtml.indexOf('gop-badge-legend') === -1,
+        'with Show Gaps off there are no coverage marks and therefore no legend to explain them');
+    }
 
-    // 7b. Trip Style: when the closet owns backpacks, a separator lists them
-    //     after the three styles (capacityL / comfortWeightG shown). With no
-    //     packs there is no separator. Selecting a pack sets the pill and the
-    //     over-capacity warning when load exceeds capacityL / comfort.
-    const packOptWin = loadPanel('GearOptimizerPanel.mjs', {
-      localStorage: {
-        getItem: (k) => k === 'td_gop_sim' ? '1' : null,
-        setItem: () => {}, removeItem: () => {},
-      },
-      cachedGearItems: [
-        { id: 'bp1', name: 'Osprey Atmos 65', category: 'Backpack 🎒', weight: 1800, isBackpack: true, capacityL: 65, comfortWeightG: 12000 },
-        { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', bestForTemp: 'any', bestForActivity: 'any' },
-        { id: '2', name: 'Tent', weight: 2200, category: 'Shelter ⛺', bestForTemp: 'any', bestForActivity: 'any' },
-      ],
-      globalShowToast() {}, globalShowConfirmDialogV2() {},
-      globalShowAddGearModalWithPrefilledItem() {}, API: null,
-    });
-    const packHtml = packOptWin.GearOptimizerPanel.getContent({});
-    t.assert(packHtml.indexOf('sim-pop-sep') !== -1
-      && packHtml.indexOf('Your backpacks') !== -1,
-      'Trip Style popover separates a Your backpacks section when packs exist');
-    t.assert(packHtml.indexOf('data-pack-opt=') !== -1
-      && packHtml.indexOf('data-pack-label="Osprey Atmos 65"') !== -1,
-      'user backpacks render as selectable pack options');
-    t.assert(packHtml.indexOf('65 L') !== -1 && packHtml.indexOf('12.0 kg comfort') !== -1,
-      'pack option description states capacityL + comfortWeightG');
-    t.assert(stylePosOrderOk(packHtml),
-      'the three trip styles still precede the backpack separator');
-    // No packs → no separator.
-    const noPackWin = loadPanel('GearOptimizerPanel.mjs', {
-      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-      cachedGearItems: [{ id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥' }],
-      globalShowToast() {}, globalShowConfirmDialogV2() {},
-      globalShowAddGearModalWithPrefilledItem() {}, API: null,
-    });
-    t.assert(noPackWin.GearOptimizerPanel.getContent({}).indexOf('sim-pop-sep') === -1,
-      'no separator when the closet owns no backpacks');
-    // Selected pack (td_gop_pack) drives pill + over-capacity warning.
-    // Load: Rain Shell packed 260 + Tent 2200 + consumables ≥ ~2500g vs
-    // capacityL 65 → est ~25–40 L (under) but force over via comfort 12kg?
-    // Use a tiny comfort pack so the warning must fire.
-    const overPackWin = loadPanel('GearOptimizerPanel.mjs', {
-      localStorage: {
+    // 7b. Trip Style: the picker's ONLY rows are the three styles. The
+    //     "Your backpacks" section is retired (user request) — the capacity
+    //     reference is now DERIVED from the closet and the load the scenario
+    //     produces (`_simRecommendedPack`), so there is no backpack state left
+    //     to select, persist or clear, and the same information is still given.
+    function bp(id, name, capacityL, comfortWeightG) {
+      return { id, name, category: 'Backpack 🎒', weight: 900, isBackpack: true, capacityL, comfortWeightG };
+    }
+    // Recommended mode + a deliberately heavy closet, so the load is well past
+    // every small pack used below (the old Tiny Daypack fixture proved it
+    // exceeds 5 kg, which is what makes the ordering assertions below
+    // deterministic rather than load-dependent).
+    function simWin(closetPacks, store) {
+      return loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: store || {
+          getItem: (k) => (k === 'td_gop_sim' ? '1' : k === 'td_gop_mode' ? 'recommended' : null),
+          setItem: () => {}, removeItem: () => {},
+        },
+        cachedGearItems: (closetPacks || []).concat([
+          { id: 't1', name: 'Heavy Tent', weight: 4500, category: 'Shelter ⛺', bestForTemp: 'any', bestForActivity: 'any' },
+          { id: 't2', name: 'Sleep Bag', weight: 1200, category: 'Sleep 🛏️', bestForTemp: 'any', bestForActivity: 'any' },
+        ]),
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+    }
+    function stylePosOrderOk(html) {
+      const p = (k) => html.indexOf('data-style-opt="' + k + '"');
+      return p('day') !== -1 && p('day') < p('overnight') && p('overnight') < p('multi');
+    }
+
+    // The popover is styles-only, even with packs in the closet.
+    const pickHtml = simWin([bp('bp1', 'Osprey Atmos 65', 65, 12000), bp('bp2', 'Tiny Daypack', 8, 5000)])
+      .GearOptimizerPanel.getContent({});
+    t.assert(pickHtml.indexOf('sim-pop-sep') === -1
+      && pickHtml.indexOf('Your backpacks') === -1
+      && pickHtml.indexOf('data-pack-opt=') === -1,
+      'the Trip Style popover holds only the three styles — no "Your backpacks" section');
+    t.assert(stylePosOrderOk(pickHtml),
+      'the three trip styles keep their time-on-trail order');
+    t.assert(/id="pill-style-val"[^>]*>Overnight</.test(pickHtml),
+      'the Trip Style pill states the TRIP STYLE (got ' +
+        JSON.stringify((pickHtml.match(/id="pill-style-val"[^<]*</) || [''])[0]) + ')');
+    t.assert(pickHtml.indexOf('sim-pack-chip') === -1
+      && pickHtml.indexOf('data-sim-clear-pack') === -1
+      && pickHtml.indexOf('Tiny Daypack') === -1,
+      'a fitting pack is named nowhere: no chip, no clear control, no warning');
+
+    // No pack to measure against → no warning (a constraint needs a subject).
+    t.assert(simWin([]).GearOptimizerPanel.getContent({}).indexOf('sim-cap-warn') === -1,
+      'a closet with no backpack raises no capacity warning (nothing to measure)');
+    // A backpack declaring neither bound can never constrain anything, so it is
+    // not a candidate. Paired with a pack that IS over, this is load-bearing:
+    // if the unbounded bag were allowed to win, the real overflow would go
+    // unreported and the drawer would claim a comfortable load.
+    const unboundedHtml = simWin([
+      { id: 'bp9', name: 'Mystery Bag', category: 'Backpack 🎒', weight: 900, isBackpack: true },
+      bp('a', 'Micro Pack', 5, 1000),
+    ]).GearOptimizerPanel.getContent({});
+    t.assert(unboundedHtml.indexOf('sim-cap-warn') !== -1
+      && unboundedHtml.indexOf('vs Micro Pack') !== -1
+      && unboundedHtml.indexOf('vs Mystery Bag') === -1,
+      'a backpack with no capacityL and no comfortWeightG is never the reference, and never hides a real overflow');
+
+    // The rule: a pack that FITS wins, and a smaller pack that does not fit is
+    // skipped rather than warned about. Reversing the closet must not change
+    // the answer — that is what separates "recommends" from "takes the first".
+    const mixedHtml = simWin([bp('s', 'Small Daypack', 5, 1000), bp('h', 'Expedition Hauler', 500, 200000)])
+      .GearOptimizerPanel.getContent({});
+    t.assert(mixedHtml.indexOf('sim-cap-warn') === -1,
+      'a pack that fits the load is the reference, so a smaller non-fitting pack raises no warning');
+    const mixedRevHtml = simWin([bp('h', 'Expedition Hauler', 500, 200000), bp('s', 'Small Daypack', 5, 1000)])
+      .GearOptimizerPanel.getContent({});
+    t.assert(mixedRevHtml.indexOf('sim-cap-warn') === -1,
+      'the recommendation ignores closet order — reversing the packs changes nothing');
+
+    // When NOTHING fits, the LEAST-over pack is the one named: the warning
+    // states the mildest true thing instead of the worst case in the closet.
+    const allTooSmallHtml = simWin([bp('a', 'Micro Pack', 5, 1000), bp('b', 'Small Daypack', 15, 3000)])
+      .GearOptimizerPanel.getContent({});
+    t.assert(allTooSmallHtml.indexOf('sim-cap-warn') !== -1
+      && allTooSmallHtml.indexOf('Over pack capacity') !== -1
+      && allTooSmallHtml.indexOf('vs Small Daypack') !== -1
+      && allTooSmallHtml.indexOf('vs Micro Pack') === -1,
+      'when nothing fits, the warning names the least-over pack, not the worst one');
+    t.assert(/id="pill-style-val"[^>]*>Overnight</.test(allTooSmallHtml)
+      && !/id="pill-style-val"[^>]*>Small Daypack</.test(allTooSmallHtml),
+      'even when the warning names a pack, the Trip Style pill still states the style');
+
+    // Storage contract: the reference is derived, so there is nothing to store.
+    const seen = [];
+    simWin([bp('bp1', 'Osprey Atmos 65', 65, 12000)], {
+      getItem: (k) => { seen.push(k); return k === 'td_gop_sim' ? '1' : null; },
+      setItem: () => {}, removeItem: () => {},
+    }).GearOptimizerPanel.getContent({});
+    t.assert(!seen.some((k) => /pack/.test(k)),
+      'the retired td_gop_pack key is never read (no backpack state survives in storage)');
+    t.assert(readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8').indexOf("STORAGE_PREFIX + 'pack'") === -1,
+      'the retired td_gop_pack key is never written either');
+    // 7c. CONSUMABLES are water + food scaled by how LONG the trip is, and
+    //     they are never counted twice. The engine owns the rates
+    //     (`consumableLoad`); this panel supplies the length and applies the
+    //     "greater of requirement and what you own" rule.
+    {
+      const food = (id, name, w) => ({
+        id, name, category: 'Cook & Hydration 🍳', weight: w,
+        subcategory: 'Food', bestForTemp: 'any', bestForActivity: 'any',
+      });
+      const baseGear = [
+        { id: 't1', name: 'Heavy Tent', category: 'Shelter ⛺', weight: 4500, subcategory: 'Tent', bestForTemp: 'any', bestForActivity: 'any' },
+        { id: 't2', name: 'Sleep Bag', category: 'Sleep 🛏️', weight: 1200, subcategory: 'Bag', bestForTemp: 'any', bestForActivity: 'any' },
+      ];
+      // Total skin-out, in grams, straight off the simulator's own readout.
+      const totalG = (closet, state) => {
+        const map = Object.assign({
+          td_gop_cat: 'Cook & Hydration', td_gop_view: 'table', td_gop_mode: 'recommended',
+          td_gop_sim: '1', td_gop_weather: 'clear',
+        }, state || {});
+        const html = loadPanel('GearOptimizerPanel.mjs', {
+          localStorage: {
+            getItem: (k) => (k in map ? map[k] : null),
+            setItem: () => {}, removeItem: () => {},
+          },
+          cachedGearItems: baseGear.concat(closet || []),
+          globalShowToast() {}, globalShowConfirmDialogV2() {},
+          globalShowAddGearModalWithPrefilledItem() {}, API: null,
+        }).GearOptimizerPanel.getContent({});
+        const m = html.match(/id="sim-pack-weight"[^>]*>([\d.]+) kg/);
+        if (!m) return NaN;
+        return Math.round(Number(m[1]) * 1000);
+      };
+      t.assert(!isNaN(totalG([])), 'the simulator states a total skin-out weight (precondition)');
+
+      // 1. Trip LENGTH moves it. The old model gave a 1-night and a 6-night
+      //    trip the same flat lump, so these two were equal.
+      const oneNight = totalG([], { td_gop_style: 'overnight', td_gop_temp: '10' });
+      const dayTrip = totalG([], { td_gop_style: 'day', td_gop_temp: '10' });
+      t.assert(dayTrip < oneNight,
+        `an overnight carries two days of water and food, a day trip one (${dayTrip} g vs ${oneNight} g)`);
+      t.assert(oneNight - dayTrip > 0 && isFinite(oneNight),
+        'and the overnight total is a real number, not a zero');
+
+      // 2. NO DOUBLE COUNT. Two 120 g meals must not cost more than one: the
+      //    day requirement (800 g) already exceeds both, so the food you own
+      //    only ever RAISES the figure toward the requirement, never adds to it.
+      const oneMeal = totalG([food('f1', 'Freeze-Dried Meal', 120)], { td_gop_style: 'day', td_gop_temp: '10' });
+      const twoMeals = totalG([food('f1', 'Freeze-Dried Meal', 120), food('f2', 'Freeze-Dried Meal', 120)],
+        { td_gop_style: 'day', td_gop_temp: '10' });
+      t.assert(twoMeals === oneMeal,
+        `a second meal does not add 120 g to a day already carrying its food requirement (${oneMeal} vs ${twoMeals})`);
+
+      // 3. …and the other half of the rule is live: food you own that OUTWEIGHS
+      //    the requirement does raise the total. A 3 kg food bag is 3 kg on your
+      //    back whatever the arithmetic says, so a requirement-only model (which
+      //    would ignore it) fails here.
+      const bigRation = totalG([food('f3', 'Three-Day Ration', 3000)], { td_gop_style: 'day', td_gop_temp: '10' });
+      t.assert(bigRation > oneMeal + 1500,
+        `a 3 kg food bag is carried on top of the requirement (${bigRation} vs ${oneMeal})`);
+
+      // 4. A BOTTLE is a vessel, not a consumable: it is carried as gear and the
+      //    water it would hold is the requirement, so the two never overlap.
+      //    The delta is measured between two OWNED bottles rather than against
+      //    an empty closet, because owning one also DISPLACES the catalog's
+      //    60 g collapsible bottle from the same layer — measuring against zero
+      //    would report 30 g and pin the wrong number.
+      const bottle = (w) => ({
+        id: 'b1', name: '1 L Bottle', category: 'Cook & Hydration 🍳', weight: w,
+        subcategory: 'Bottle', bestForTemp: 'any', bestForActivity: 'any',
+      });
+      const lightBottle = totalG([bottle(90)], { td_gop_style: 'day', td_gop_temp: '10' });
+      const heavyBottle = totalG([bottle(990)], { td_gop_style: 'day', td_gop_temp: '10' });
+      t.assert(heavyBottle - lightBottle === 900,
+        `a bottle is carried at its own weight, as gear (${lightBottle} g vs ${heavyBottle} g)`);
+      // …and it never touches the water/food figure: the requirement is the
+      // same whatever the closet holds, which is the no-double-count rule seen
+      // from the vessel's side.
+      const consOf = (closet) => {
+        const map = {
+          td_gop_cat: 'Cook & Hydration', td_gop_view: 'table', td_gop_mode: 'recommended',
+          td_gop_sim: '1', td_gop_weather: 'clear', td_gop_style: 'day', td_gop_temp: '10',
+        };
+        const html = loadPanel('GearOptimizerPanel.mjs', {
+          localStorage: {
+            getItem: (k) => (k in map ? map[k] : null),
+            setItem: () => {}, removeItem: () => {},
+          },
+          cachedGearItems: baseGear.concat(closet),
+          globalShowToast() {}, globalShowConfirmDialogV2() {},
+          globalShowAddGearModalWithPrefilledItem() {}, API: null,
+        }).GearOptimizerPanel.getContent({});
+        return (html.match(/Consumables: ([0-9.]+)kg/) || [])[1] || '';
+      };
+      t.assert(consOf([bottle(990)]) === consOf([]) && consOf([]) !== '',
+        `a bottle changes the carried gear, never the water and food requirement (${consOf([])} kg either way)`);
+    }
+
+    // 7d. The pack NAMES ITSELF. The user asked whether the engine recommends
+    //     the bigger pack when the load needs one; it never recommends a pack
+    //     (Backpack is not one of the seven planned categories), so the answer
+    //     has to be STATED: the pack that suits this load, with the numbers it
+    //     was chosen on, and the overflow case kept as the exception.
+    {
+      const withPack = (packs) => simWin(packs, {
         getItem: (k) => {
           if (k === 'td_gop_sim') return '1';
-          if (k === 'td_gop_pack') return 'bp1';
           if (k === 'td_gop_mode') return 'recommended';
           return null;
         },
         setItem: () => {}, removeItem: () => {},
-      },
-      cachedGearItems: [
-        { id: 'bp1', name: 'Tiny Daypack', category: 'Backpack 🎒', weight: 400, isBackpack: true, capacityL: 8, comfortWeightG: 5000 },
-        { id: '1', name: 'Heavy Tent', weight: 4500, category: 'Shelter ⛺', bestForTemp: 'any', bestForActivity: 'any' },
-        { id: '2', name: 'Sleep Bag', weight: 1200, category: 'Sleep 🛏️', bestForTemp: 'any', bestForActivity: 'any' },
-      ],
-      globalShowToast() {}, globalShowConfirmDialogV2() {},
-      globalShowAddGearModalWithPrefilledItem() {}, API: null,
-    });
-    const overHtml = overPackWin.GearOptimizerPanel.getContent({});
-    t.assert(/id="pill-style-val"[^>]*>Tiny Daypack</.test(overHtml)
-      || /pill-style-val">Tiny Daypack/.test(overHtml),
-      'selected pack name paints the Trip Style pill');
-    t.assert(overHtml.indexOf('sim-cap-warn') !== -1
-      && overHtml.indexOf('Over pack capacity') !== -1,
-      'over-capacity warning renders when load exceeds the selected pack');
-    t.assert(overHtml.indexOf('data-pack-opt=') !== -1
-      && /class="sim-opt-card active"[^>]*data-pack-opt=/.test(overHtml),
-      'the selected pack option is active in the picker');
+      }).GearOptimizerPanel.getContent({});
 
-    function stylePosOrderOk(html) {
-      const p = (k) => html.indexOf('data-style-opt="' + k + '"');
-      const sep = html.indexOf('sim-pop-sep');
-      return p('day') !== -1 && p('day') < p('overnight')
-        && p('overnight') < p('multi') && p('multi') < sep;
+      const fitting = withPack([bp('h', 'Expedition Hauler', 500, 200000)]);
+      t.assert(fitting.indexOf('sim-cap-ok') !== -1
+        && fitting.indexOf('Pack for this trip') !== -1
+        && fitting.indexOf('Expedition Hauler') !== -1,
+        'a load that FITS its pack names that pack and the load it was measured against');
+      t.assert(fitting.indexOf('sim-cap-warn') === -1,
+        'and it is not dressed as a warning — the good case says so plainly');
+      t.assert(/Pack for this trip: Expedition Hauler — [\d.]+ kg · ~\d+ L of 500 L/.test(fitting),
+        'the statement carries the measured load, its volume estimate and the pack\'s own bounds');
+
+      const overflowing = withPack([bp('a', 'Micro Pack', 5, 1000), bp('b', 'Small Daypack', 15, 3000)]);
+      t.assert(overflowing.indexOf('sim-cap-warn') !== -1
+        && overflowing.indexOf('sim-cap-ok') === -1,
+        'when nothing fits, the line is the over-capacity warning and never the green one');
+      t.assert(overflowing.indexOf('vs Small Daypack') !== -1,
+        'and it names the least-over pack, the one this load is closest to');
+
+      // The smaller pack wins whenever it fits: least overkill IS the
+      // recommendation. Its bounds are read off the load the panel just
+      // stated, so the case is a real "fits by a little" rather than a
+      // hard-coded capacity that stopped fitting when the consumable model
+      // moved the load.
+      const stated = fitting.match(/Pack for this trip: Expedition Hauler — ([0-9.]+) kg · ~([0-9]+) L/);
+      t.assert(stated !== null, 'the statement states its own load, so a fitted pack can be sized against it');
+      const loadKg = parseFloat(stated[1]);
+      const loadL = parseInt(stated[2], 10);
+      const rightSized = bp('s', 'Right-Sized', Math.ceil(loadL) + 5, Math.ceil(loadKg * 1000) + 1000);
+      const smallFits = withPack([rightSized, bp('h', 'Expedition Hauler', 500, 200000)]);
+      t.assert(smallFits.indexOf('vs Right-Sized') === -1
+        && smallFits.indexOf('Pack for this trip') !== -1,
+        'the SMALLEST pack that fits is the one named, not the biggest in the closet');
+      t.assert(/Pack for this trip: Right-Sized/.test(smallFits),
+        'and it is that pack by name (got ' + JSON.stringify((smallFits.match(/Pack for this trip: [^—]*/) || [''])[0]) + ')');
+      // Reversing the closet must not change the answer, or this is "takes the
+      // first" wearing a recommendation's clothes.
+      const smallFitsRev = withPack([bp('h', 'Expedition Hauler', 500, 200000), rightSized]);
+      t.assert(/Pack for this trip: Right-Sized/.test(smallFitsRev),
+        'the named pack does not depend on closet order');
+
+      const noPacks = withPack([]);
+      t.assert(noPacks.indexOf('sim-cap-ok') === -1 && noPacks.indexOf('sim-cap-warn') === -1,
+        'no pack in the closet → no pack line: the answer would be about the closet, not the trip');
     }
 
     // 8. The chip's inline ✕ is retired: removal lives in the item popover,
@@ -13747,6 +14200,40 @@ async function runTests() {
     t.assert(optCss.indexOf('.gop-shortcuts') === -1 && optCss.indexOf('.gop-kbd') === -1
       && optCss.indexOf('.gop-foot-divider') === -1,
       'the removed shortcut row left no dead CSS behind');
+  });
+
+  await tester.group('Gear Optimizer: the requirement spec comes from the engine, never a panel mirror', (t) => {
+    // §12 of docs/gear-optimizer-engine.md: `_requiredLayers` used to carry a
+    // no-GearKit fallback that re-derived the fixture's WEATHER + SHAPE tables
+    // locally. The panel captures GK at module scope, so no harness could
+    // remove it — the branch was unreachable, unpinned, and free to drift from
+    // the engine it claimed to mirror. The mirror is gone: the engine owns the
+    // answer, and a missing engine states ignorance instead of a ladder.
+    const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+    t.assert(src.indexOf('SHAPE_FALLBACK') === -1
+      && !/req\.push\('(shell|gloves|acc|static|ground|top|bottom)'/.test(src),
+      'no panel-local requirement table survives — the engine owns every weather/shape add');
+    t.assert(/GK\.requiredLayersForMode\(catKey, tempKey, _simWeather, _mode, _simShape\(\)\)/.test(src),
+      'the panel delegates the whole spec to GK.requiredLayersForMode');
+    t.assert(/return \{ req: \[\], anyOf: \[\] \};/.test(src),
+      'a missing engine yields an EMPTY spec (ignorance), not a mirrored ladder');
+
+    // The branch must also not be a MODULE-SCOPE landmine: the panel loads
+    // with no GearKit on the window (a broken engine load degrades the
+    // surface, it does not throw before the shell can paint). A full render is
+    // deliberately NOT asserted here — the taxonomy this panel renders (CATS /
+    // TEMPS) IS GearKit, so a no-engine render has nothing to render. That is
+    // exactly why the contract above is enforced statically: the empty-spec
+    // answer is a guard for a broken load, not a supported mode.
+    const noKitWin = loadPanel('GearOptimizerPanel.mjs', {
+      __omitGearKit: true,
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      cachedGearItems: [{ id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥' }],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    t.assert(noKitWin.GearOptimizerPanel && typeof noKitWin.GearOptimizerPanel.getContent === 'function',
+      'the panel still loads with no GearKit on the window (no module-scope throw)');
   });
 
   const ok = tester.report();

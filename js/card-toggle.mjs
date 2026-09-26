@@ -1,0 +1,134 @@
+// js/card-toggle.mjs
+// =====================================================================
+// The canonical collapsible-card toggle — ONE owner for the ▾/▸ switch.
+//
+// This control was already "canonical" by name (`.br-card-toggle`, the
+// Briefing summary-card switch) but it had no owner: BriefingPanel carried
+// `_wireBrCardToggle`, ActiveTripFullWidget carried a near-identical
+// `_wireAtfCardToggle`, and the two differed only in which head class they
+// spared. A third and fourth copy is what a new card surface always ends up
+// writing, so the logic lives here and every surface imports it.
+//
+// The contract, unchanged from the two implementations it replaces:
+//   • the button sits in the card's HEAD and hides every other direct child;
+//   • `aria-expanded` tracks the state and the glyph flips ▾ (expanded) / ▸
+//     (collapsed);
+//   • state persists per card under its own storage key, and a MISSING key
+//     means EXPANDED — a first-time visitor never opens onto a collapsed card;
+//   • the click stops propagation, because these cards are also tap targets
+//     that navigate to their full panel;
+//   • storage is best-effort: an unavailable localStorage still applies the
+//     state in memory.
+//
+// The `br-` class prefix is historical (it shipped on the Briefing card first)
+// and is deliberately kept: it is the selector the existing stylesheet and
+// every existing emitter already use, and renaming it would touch four
+// surfaces for no behaviour.
+//
+// ONE owner, one rule set. The stylesheet rule for this control lives in
+// src/styles/styles/_panel-primitives.css — it used to live only in
+// src/panels/BriefingPanel.css, which meant the Active Trip cards shipped the
+// class with no styles at all on any surface that never loads that panel.
+//
+// KNOWN SECOND COPY: src/panels/BriefingPanel.mjs keeps an inline
+// `_wireBrCardToggle`. That file is a classic GAS include whose header forbids
+// `import` statements outright, so it cannot reach this module without adding a
+// `window.*` bridge and a load-order dependency — a worse trade than the
+// duplication, which is why it is documented rather than deleted. When
+// BriefingPanel ever becomes an ES module, delete that function and import
+// `wireCardToggle` here; there is nothing else to change.
+// =====================================================================
+
+// A deliberately tiny escaper: the toggle's only interpolated values are its
+// two attribute strings, and each surface has its own (differently named)
+// escaper, so this module escapes its own rather than trusting five call
+// sites to remember. A missing label renders an empty attribute, never
+// unescaped markup.
+function _attr(value) {
+  if (value == null) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * The toggle's markup. Emitted into the card's head by the card's own
+ * renderer; `wireCardToggle` then finds it.
+ *
+ * @param {{ariaLabel?: string, title?: string, className?: string}} [opts]
+ * @returns {string} the <button>, or '' when there is nothing to label (an
+ *   unlabelled control would be an a11y regression, so callers should always
+ *   pass both strings).
+ */
+export function cardToggleButtonHtml(opts) {
+  opts = opts || {};
+  var cls = 'br-card-toggle' + (opts.className ? ' ' + opts.className : '');
+  return '<button type="button" class="' + _attr(cls) + '" aria-expanded="true"'
+    + ' aria-label="' + _attr(opts.ariaLabel) + '"'
+    + ' title="' + _attr(opts.title) + '">▾</button>';
+}
+
+/**
+ * Wire one card's toggle: read the persisted state, apply it, and bind the
+ * click.
+ *
+ * @param {Element|Document} root      the subtree to search
+ * @param {object} opts
+ * @param {string|Element} opts.card   card selector, or the card element
+ * @param {string} opts.key            storage key for this card's state
+ * @param {string} [opts.keep]         selector matching the direct children
+ *   that stay visible while collapsed — the head (and any separator). Every
+ *   other direct child is hidden. Defaults to the Briefing head pair.
+ * @param {string} [opts.btn]          selector for the toggle itself
+ * @returns {boolean} true when a card + button were found and wired.
+ */
+export function wireCardToggle(root, opts) {
+  opts = opts || {};
+  try {
+    if (!root || typeof root.querySelector !== 'function') return false;
+    var card = typeof opts.card === 'string' ? root.querySelector(opts.card) : opts.card;
+    if (!card) return false;
+    var btn = typeof opts.btn === 'string' ? card.querySelector(opts.btn) : opts.btn;
+    if (!btn && typeof card.querySelector === 'function') btn = card.querySelector('.br-card-toggle');
+    if (!card || !btn) return false;
+    var keep = opts.keep || '.br-card-head, .br-card-sep';
+    var key = opts.key;
+    var expanded = true;
+    try {
+      if (key && typeof window !== 'undefined' && window.localStorage) {
+        var stored = window.localStorage.getItem(key);
+        if (stored !== null) expanded = stored !== '0';
+      }
+    } catch (_) { /* storage unavailable — default to expanded */ }
+    var apply = function (exp) {
+      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
+      btn.textContent = exp ? '▾' : '▸';
+      var children = card.children;
+      for (var i = 0; i < children.length; i++) {
+        var child = children[i];
+        if (child === btn || child.contains && child.contains(btn)) continue;
+        if (typeof child.matches === 'function' && child.matches(keep)) continue;
+        if (child.style) child.style.display = exp ? '' : 'none';
+      }
+    };
+    apply(expanded);
+    if (typeof btn.addEventListener === 'function') {
+      btn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        expanded = !expanded;
+        try {
+          if (key && typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(key, expanded ? '1' : '0');
+          }
+        } catch (_) { /* storage unavailable — state still applies in-memory */ }
+        apply(expanded);
+      });
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
+

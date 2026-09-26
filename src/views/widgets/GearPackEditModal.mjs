@@ -1,0 +1,629 @@
+/**
+ * GearPackEditModal.mjs — page-level Edit Pack modal host.
+ * =============================================================================
+ * The modal is a singleton surface shared by every Gear Pack entry point. This
+ * module owns its DOM and lifecycle; GearPackWidget remains the one checklist,
+ * strategy, recommendation, and persistence engine behind the injected view
+ * adapter. Keeping that direction of dependency prevents the card and the
+ * right inspector from growing independent checklist implementations.
+ *
+ * Source-slot ownership is explicit: only `close({ slot })` from the slot that
+ * opened the session may tear it down. A normal close re-mounts that source;
+ * an owner unmount uses `remount: false` so teardown cannot resurrect a slot
+ * that is being removed.
+ */
+
+var _stylesInjected = false;
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function injectGearPackEditModalStyles(doc) {
+  doc = doc || (typeof document !== 'undefined' ? document : null);
+  if (_stylesInjected || !doc || !doc.head || !doc.createElement) return false;
+  _stylesInjected = true;
+  var style = doc.createElement('style');
+  style.id = 'gp-edit-modal-styles';
+  style.textContent =
+    '.gp-em{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(10,16,30,0.985),rgba(8,12,24,0.995));color:var(--text-primary,#f8fafc);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:gp-em-in 0.18s ease;}@keyframes gp-em-in{from{opacity:0}to{opacity:1}} ' +
+    '.gp-em-head{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
+    '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
+    '.gp-em-ico,.gp-em-seg-ico,.gp-em-dw-total-ico,.gp-em-dw-state-ico,.gp-em-foot-status-ico,.gp-em-foot-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1;} ' +
+    '.gp-em-ico{font-size:20px;color:#7dd3fc;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
+    '.gp-em-seg-ico{font-size:13px;margin-right:6px;} .gp-em-dw-total-ico{font-size:14px;margin-right:5px;color:#fbbf24;} .gp-em-dw-state-ico{font-size:12px;margin-right:4px;} .gp-em-foot-status-ico{font-size:14px;margin-right:5px;color:var(--accent,#06b6d4);} .gp-em-foot-ico{font-size:13px;margin-right:5px;} ' +
+    '.gp-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
+    '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
+    '.gp-em-seg-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.06);} .gp-em-seg-btn.active{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.4);color:#7dd3fc;} .gp-em-seg-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '.gp-em-seg-btn:disabled{opacity:0.4;cursor:not-allowed;} .gp-em-seg-btn:disabled:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
+    '.gp-em-close{margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
+    '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} .gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
+    '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} .gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
+    '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
+    '.gp-em-foot{display:flex;align-items:stretch;justify-content:stretch;gap:14px;padding:12px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+    '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;flex-direction:row;align-items:center;gap:16px;padding:10px 14px;} ' +
+    '.gp-em-foot .gw-pp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:200px;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:nowrap;padding:11px 18px;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
+    '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
+    '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
+    '.gp-em-dw-toggle{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:all 0.15s ease;} .gp-em-dw-toggle.unused{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;} .gp-em-dw-toggle:hover{filter:brightness(1.15);} .gp-em-dw-tag{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 8px;border-radius:99px;} .gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} .gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} .gp-em-dw-tag{display:inline-flex;align-items:center;gap:4px;} .gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
+    '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
+    '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;}.gp-em-foot .gw-pack-btn{flex:1 1 auto;}} ';
+  try { doc.head.appendChild(style); } catch (_) {}
+  return true;
+}
+
+function renderGearPackDeadWeight(mainEl, context) {
+  if (!mainEl || !context) return;
+  var vm = typeof context.viewModel === 'function' ? context.viewModel() : context;
+  vm = vm || {};
+  var items = Array.isArray(vm.items) ? vm.items.slice() : [];
+  var packedKeys = vm.packedKeys || {};
+  var usedKeys = vm.usedKeys || {};
+  var live = vm.live === true;
+  var esc = context.esc || escapeHtml;
+  var fmtWt = context.fmtWt || function (value) { return String(value || 0) + ' g'; };
+  var catIcon = context.catIcon || function () { return ''; };
+  var catOfItem = context.catOfItem || function (item) { return item && item.category || ''; };
+  var norm = context.norm || function (value) { return String(value || '').toLowerCase(); };
+  var packedHas = context.packedHas || function (keys, name) { return !!(keys && keys[norm(name)]); };
+  var t = context.t || function (_key, fallback) { return fallback; };
+  var tFormat = context.tFormat || function (key, fallback, vars) {
+    var value = t(key, fallback);
+    Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  };
+  var icon = context.icon || function () { return ''; };
+  var rows = '';
+  var deadG = 0;
+  var unusedCount = 0;
+  for (var i = 0; i < items.length; i++) {
+    var item = items[i] || {};
+    var name = item.name || item.item || item._name || '';
+    if (!name || !packedHas(packedKeys, name)) continue;
+    var nameKey = norm(name);
+    var isUnused = nameKey && Object.prototype.hasOwnProperty.call(usedKeys, nameKey) && usedKeys[nameKey] === false;
+    var wt = Number(item.weight || item.weightG) || 0;
+    if (isUnused) { deadG += wt; unusedCount++; }
+    var label = isUnused ? t('widget.gearpack.modal.deadweight.unused', 'Unused') : t('widget.gearpack.modal.deadweight.used', 'Used');
+    var stateIcon = icon(isUnused ? 'svgX' : 'svgCheck', 'gp-em-dw-state-ico');
+    var title = isUnused ? t('widget.gearpack.modal.deadweight.markUsed', 'Mark as used') : t('widget.gearpack.modal.deadweight.markUnused', 'Mark as unused');
+    var toggle = live
+      ? '<button type="button" class="gp-em-dw-toggle' + (isUnused ? ' unused' : '') + '" data-gp-dw-toggle="1" data-gp-dw-name="' + esc(name) + '" aria-pressed="' + (isUnused ? 'false' : 'true') + '" title="' + esc(title) + '">' + stateIcon + esc(label) + '</button>'
+      : '<span class="gp-em-dw-tag ' + (isUnused ? 'unused' : 'used') + '">' + stateIcon + esc(label) + '</span>';
+    rows += '<div class="gp-em-dw-row"><span class="gp-em-dw-ico" aria-hidden="true">' + catIcon(catOfItem(item)) + '</span><span class="gp-em-dw-name">' + esc(name) + '</span><span class="gp-em-dw-wt">' + fmtWt(wt) + '</span>' + toggle + '</div>';
+  }
+  var html = '<div class="gp-em-dw"><div class="gp-em-dw-sum"><span class="gp-em-dw-total">' + icon('svgScale', 'gp-em-dw-total-ico') + esc(tFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadG > 0 ? fmtWt(deadG) : t('widget.gearpack.modal.deadweight.none', 'None') })) + '</span><span class="gp-em-dw-count">' + esc(tFormat(unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany', unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: unusedCount })) + '</span></div><div class="gp-em-dw-scope">' + esc(live ? t('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.') : t('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>' + (rows || '<div class="gp-em-dw-empty">' + esc(t('widget.gearpack.modal.deadweight.empty', 'Nothing packed yet — pack items in Edit Pack mode to track dead weight.')) + '</div>') + '</div>';
+  mainEl.innerHTML = html;
+  if (live && mainEl.querySelectorAll && typeof context.onToggle === 'function') {
+    var buttons = mainEl.querySelectorAll('[data-gp-dw-toggle]') || [];
+    for (var bi = 0; bi < buttons.length; bi++) {
+      (function (button) {
+        button.addEventListener('click', function (event) {
+          if (event && event.stopPropagation) event.stopPropagation();
+          var name = button.getAttribute('data-gp-dw-name') || '';
+          context.onToggle(name, mainEl);
+        });
+      }(buttons[bi]));
+    }
+  }
+}
+
+function discoverVisiblePackNames(footEl, norm) {
+  var names = [];
+  var seen = {};
+  try {
+    var host = footEl && footEl.parentNode;
+    var main = host && host.querySelector ? host.querySelector('[data-gp-em-main]') : null;
+    var rows = main && main.querySelectorAll ? main.querySelectorAll('[data-gp-item]') : [];
+    for (var i = 0; i < rows.length; i++) {
+      var name = rows[i] && rows[i].getAttribute ? (rows[i].getAttribute('data-gp-item') || '') : '';
+      var key = norm(name);
+      if (!name || !key || seen[key]) continue;
+      seen[key] = true;
+      names.push(name);
+    }
+  } catch (_) {}
+  return names;
+}
+
+function renderGearPackEditFooter(footEl, context) {
+  if (!footEl || !context) return false;
+  context = context || {};
+  var progress = typeof context.progress === 'function' ? (context.progress() || {}) : (context.progress || {});
+  var packedCount = Number(progress.packed) || 0;
+  var totalCount = Number(progress.total) || 0;
+  // `progress.pct` is deliberately NOT read: the percentage is recomputed from
+  // the numbers the footer actually displays below, so it cannot drift from
+  // them.
+  var hasChecklist = totalCount > 0;
+  var packedKeys = typeof context.packedKeys === 'function' ? (context.packedKeys() || {}) : (context.packedKeys || {});
+  var norm = context.norm || function (value) { return String(value == null ? '' : value).toLowerCase(); };
+  var packedHas = context.packedHas || function (keys, name) {
+    var key = norm(name);
+    return !!(keys && key && keys[key]);
+  };
+  var visibleNames = discoverVisiblePackNames(footEl, norm);
+  var visiblePacked = 0;
+  for (var vi = 0; vi < visibleNames.length; vi++) {
+    if (packedHas(packedKeys, visibleNames[vi])) visiblePacked++;
+  }
+  // ── The footer is a CAPTION for the list it sits under, so it counts that
+  // list. ────────────────────────────────────────────────────────────────────
+  // `progress` is the gear UNIVERSE (the plan ∪ the closet ∪ ghost-packed), and
+  // the universe is legitimately bigger than the checklist on screen: a user
+  // with 67 items owns far more than any one trip packs. So the fraction was
+  // stating a fact about the closet while sitting directly under a list that
+  // read "everything here is packed" — the footer contradicted itself, with
+  // "Pack All 0" beside "19 of 67 Packed (28%)" and a bar stuck at 28%
+  // (user report: "it is counting the whole gear closet. no, it needs to
+  // count the gear checklist elements displayed there").
+  //
+  // `visibleNames` is already discovered here for Pack All, which is why that
+  // badge was the one telling the truth. The fraction now uses the same set,
+  // so every number in the footer describes the same collection. When nothing
+  // is rendered (an empty or not-yet-mounted list) it falls back to the
+  // universe rather than claiming "0 of 0".
+  var listScoped = visibleNames.length > 0;
+  var shownPacked = listScoped ? visiblePacked : packedCount;
+  var shownTotal = listScoped ? visibleNames.length : totalCount;
+  var shownPct = shownTotal > 0 ? Math.round((shownPacked / shownTotal) * 100) : 0;
+  var toPackN = listScoped
+    ? Math.max(0, visibleNames.length - visiblePacked)
+    : Math.max(0, totalCount - packedCount);
+  // Unpack All stays on the CHECKLIST's packed count, deliberately: its action
+  // is `state = {}` — it clears the whole pack, including rows a filter is
+  // currently hiding. Badging it with the visible count would understate what
+  // the button is about to do, which is the same class of lie in the other
+  // direction.
+  var toUnpackN = packedCount;
+  var packDisabled = !hasChecklist && visibleNames.length === 0;
+  var unpackDisabled = packedCount <= 0;
+  var summaryDisabled = !hasChecklist && visibleNames.length === 0;
+  var actionsDisabled = packDisabled && unpackDisabled && summaryDisabled;
+  var esc = context.esc || escapeHtml;
+  var t = context.t || function (_key, fallback) { return fallback; };
+  var tFormat = context.tFormat || function (key, fallback, vars) {
+    var value = t(key, fallback);
+    Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  };
+  // The footer's controls speak in EMOJI, not the UL_ICONS stroke set (user
+  // request). The glyphs are named constants rather than inline literals so the
+  // SET is one list, and the list is a set: each control names its own action
+  // and no two adjacent controls share a glyph. 🎒 is not a new vocabulary
+  // here — it is the Backpack icon `_catIcon` already uses across the closet,
+  // the pack and the optimizer rail.
+  var ICO_STATUS = '🎒';    // the pack itself
+  var ICO_PACK = '📥';    // put everything in
+  var ICO_UNPACK = '📤';    // take everything out
+  var ICO_SUMMARY = '📊';   // the numbers
+  var ICO_WARN = '⚠️';  // U+26A0 + FE0F — see the note below
+  var ICO_OK = '✅';
+  var ICO_LOCK = '🔒';
+  // Every footer glyph gets the SAME wrapper, so the sizing class, the colour
+  // and the decorative hiding are one decision rather than five. `aria-hidden`
+  // because the label beside it already says what the control does; a glyph
+  // read out as "backpack" in front of "Pack All" is noise, not a name.
+  var footIco = function (glyph) {
+    return '<span class="gp-em-foot-ico" aria-hidden="true">' + glyph + '</span>';
+  };
+  // ⚠ (U+26A0) is TEXT-DEFAULT: bare, the engine is asked for a text glyph that
+  // no ordinary text font carries and the platform answers with the boxed hex
+  // code users report as "a weird icon". The U+FE0F after it is what makes the
+  // request an emoji, and `npm run audit:emoji-presentation` fails on the bare
+  // form. Every other glyph here is Emoji_Presentation by default and owes no
+  // selector.
+  var progressStatus = '<span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + (hasChecklist
+    ? esc(tFormat('widget.gearpack.modal.progress', '{packed} of {total} Packed ({pct}%)', { packed: shownPacked, total: shownTotal, pct: shownPct }))
+    : esc(t('widget.gearWeight.emptyChecklist', 'No items in your checklist yet')));
+  var emptyHint = t('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first');
+  var disabledAttrs = function (disabled) {
+    return disabled
+      ? ' disabled aria-disabled="true" title="' + esc(emptyHint) + '"'
+      : '';
+  };
+  var confirmState = typeof context.confirmState === 'function'
+    ? (context.confirmState() || {})
+    : (context.confirmState || {});
+  var packedComplete = !!confirmState.packedComplete;
+  var ctaIco, ctaLbl, ctaCls;
+  if (packedComplete && packedCount > 0) {
+    ctaIco = ICO_LOCK;
+    ctaLbl = t('widget.gearpack.modal.confirmed', 'Gear Confirmed');
+    ctaCls = ' dialed';
+  } else if (!hasChecklist) {
+    ctaIco = ICO_WARN;
+    ctaLbl = t('widget.gearWeight.confirmBare', 'Confirm gear packed');
+    ctaCls = ' warning';
+  } else if (shownPacked === 0) {
+    ctaIco = ICO_WARN;
+    ctaLbl = tFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: 0, total: shownTotal });
+    ctaCls = ' warning';
+  } else {
+    ctaIco = ICO_OK;
+    ctaLbl = tFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: shownPacked, total: shownTotal });
+    ctaCls = ' dialed';
+  }
+  footEl.innerHTML = '<div class="gw-progress-card">' +
+    '<div class="gw-pp-col">' +
+      '<div class="gw-pp-top"><span class="gw-pp-status">' + progressStatus + '</span></div>' +
+      '<div class="gw-pp-track"><div class="gw-pp-fill' + (shownPacked === 0 ? ' warn' : '') + '" style="width:' + shownPct + '%;"></div></div>' +
+      '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"' +
+        (actionsDisabled ? ' title="' + esc(emptyHint) + '"' : '') + '>' +
+        '<button type="button" class="gw-pack-btn" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + ' <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></button>' +
+        '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + ' <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></button>' +
+        '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + disabledAttrs(summaryDisabled) + (summaryDisabled ? '' : ' title="' + esc(t('widget.gearpack.modal.summaryTitle', 'View pack summary')) + '"') + '>' + footIco(ICO_SUMMARY) + esc(t('widget.gearpack.modal.summary', 'Summary')) + '</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="gw-confirm-wrap">' +
+      '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
+        '<span class="gw-confirm-ico">' + footIco(ctaIco) + '</span>' +
+        '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
+      '</button>' +
+      '<div class="gw-confirm-subtext">' + esc(t('widget.gearpack.modal.confirmHint', 'Locks in your checklist and unlocks 🚀 Start Trip.')) + '</div>' +
+    '</div>' +
+  '</div>';
+  if (!footEl.querySelector) return true;
+  function bind(selector, handler) {
+    var button = footEl.querySelector(selector);
+    if (!button || !button.addEventListener) return;
+    button.addEventListener('click', function (event) {
+      if (event && event.stopPropagation) event.stopPropagation();
+      try { handler(); } catch (_) {}
+    });
+  }
+  function refresh() {
+    if (typeof context.refresh === 'function') {
+      try { context.refresh(); } catch (_) {}
+    }
+  }
+  bind('[data-gw-summary]', function () {
+    if (typeof context.onSummary === 'function') context.onSummary();
+  });
+  bind('[data-gw-pack-all]', function () {
+    if (typeof context.onPackAll === 'function') context.onPackAll(visibleNames.slice());
+    refresh();
+  });
+  bind('[data-gw-unpack-all]', function () {
+    if (typeof context.onUnpackAll === 'function') context.onUnpackAll();
+    refresh();
+  });
+  bind('[data-gw-confirm]', function () {
+    if (packedCount <= 0) {
+      if (typeof context.onConfirmEmpty === 'function') context.onConfirmEmpty();
+      return;
+    }
+    if (typeof context.onConfirm === 'function') context.onConfirm();
+    refresh();
+  });
+  return true;
+}
+
+function createGearPackEditModalController(adapter) {
+  adapter = adapter || {};
+  var session = null;
+  var host = null;
+  var main = null;
+  var mode = 'edit';
+  var focusTrap = null;
+  var escHandler = null;
+  var backgroundState = null;
+  var scrollState = null;
+
+  function call(name, args, fallback) {
+    if (typeof adapter[name] !== 'function') return fallback;
+    try { return adapter[name].apply(null, args || []); } catch (_) { return fallback; }
+  }
+
+  function inertBackground() {
+    if (typeof document === 'undefined' || !document.body) return;
+    var children = document.body.children || [];
+    var states = [];
+    for (var i = 0; i < children.length; i++) {
+      var node = children[i];
+      if (!node || node === host || !node.setAttribute) continue;
+      var hadInert = !!(node.getAttribute && node.getAttribute('inert') !== null);
+      var hadAria = !!(node.getAttribute && node.getAttribute('aria-hidden') !== null);
+      states.push({
+        node: node,
+        inert: !!(node.inert || hadInert),
+        inertValue: hadInert ? node.getAttribute('inert') : '',
+        ariaHidden: hadAria,
+        ariaHiddenValue: hadAria ? node.getAttribute('aria-hidden') : ''
+      });
+      try {
+        node.inert = true;
+        node.setAttribute('inert', '');
+        node.setAttribute('aria-hidden', 'true');
+      } catch (_) {}
+    }
+    backgroundState = states;
+  }
+
+  function restoreBackground() {
+    var states = backgroundState || [];
+    for (var i = 0; i < states.length; i++) {
+      var state = states[i];
+      var node = state && state.node;
+      if (!node) continue;
+      try {
+        if (state.inert) {
+          node.inert = true;
+          node.setAttribute('inert', state.inertValue || '');
+        } else {
+          node.inert = false;
+          if (node.removeAttribute) node.removeAttribute('inert');
+        }
+        if (state.ariaHidden) node.setAttribute('aria-hidden', state.ariaHiddenValue || '');
+        else if (node.removeAttribute) node.removeAttribute('aria-hidden');
+      } catch (_) {}
+    }
+    backgroundState = null;
+  }
+
+  function lockScroll() {
+    if (typeof document === 'undefined' || !document.body) return;
+    var bodyStyle = document.body.style;
+    var root = document.documentElement;
+    var rootStyle = root && root.style;
+    scrollState = {
+      body: bodyStyle || null,
+      bodyOverflow: bodyStyle ? bodyStyle.overflow : null,
+      root: rootStyle || null,
+      rootOverflow: rootStyle ? rootStyle.overflow : null
+    };
+    try { if (bodyStyle) bodyStyle.overflow = 'hidden'; } catch (_) {}
+    try { if (rootStyle) rootStyle.overflow = 'hidden'; } catch (_) {}
+  }
+
+  function restoreScroll() {
+    var state = scrollState;
+    if (!state) return;
+    try { if (state.body) state.body.overflow = state.bodyOverflow || ''; } catch (_) {}
+    try { if (state.root) state.root.overflow = state.rootOverflow || ''; } catch (_) {}
+    scrollState = null;
+  }
+
+  function view() {
+    return {
+      setMode: setMode,
+      refresh: refresh,
+      close: close,
+      element: function () { return host; },
+      main: function () { return main; },
+      mode: function () { return mode; }
+    };
+  }
+
+  function updateTabs(state) {
+    if (!host || !host.querySelectorAll) return;
+    var tabs = host.querySelectorAll('[data-gp-em-mode]') || [];
+    for (var i = 0; i < tabs.length; i++) {
+      var tab = tabs[i];
+      var tabMode = tab.getAttribute && tab.getAttribute('data-gp-em-mode');
+      var available = !!(state && state[tabMode] === true);
+      var selected = tabMode === mode;
+      if (tab.classList) {
+        if (selected) tab.classList.add('active');
+        else tab.classList.remove('active');
+      }
+      if (tab.setAttribute) {
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+        tab.setAttribute('tabindex', selected ? '0' : '-1');
+        tab.setAttribute('aria-disabled', available ? 'false' : 'true');
+      }
+      if (available) {
+        if (tab.removeAttribute) tab.removeAttribute('title');
+      } else {
+        var locked = call('lockedTitle', [tabMode], '');
+        if (tab.setAttribute && locked) tab.setAttribute('title', locked);
+      }
+      tab.disabled = !available;
+    }
+    if (main && main.setAttribute) {
+      main.setAttribute('id', 'gp-em-panel');
+      main.setAttribute('role', 'tabpanel');
+      main.setAttribute('aria-labelledby', 'gp-em-tab-' + mode);
+    }
+  }
+
+  function refresh() {
+    if (!session || !host) return;
+    call('onContentChange', [session, view()], null);
+  }
+
+  function setMode(requested) {
+    if (!session || !host) return false;
+    var current = mode;
+    var next = call('normalizeMode', [requested, current], requested || current);
+    var state = call('modeState', [], null);
+    if (!state || state[next] !== true) {
+      next = state && state[current] === true ? current : (state && state.def) || next;
+    }
+    if (!state || state[next] !== true) return false;
+    mode = next;
+    updateTabs(state);
+    call('renderMode', [session, mode, main, view()], null);
+    refresh();
+    return true;
+  }
+
+  function onHostClick(e) {
+    if (!e || !e.target) return;
+    var seg = e.target.closest ? e.target.closest('[data-gp-em-mode]') : null;
+    if (seg && !seg.disabled) {
+      if (e.stopPropagation) e.stopPropagation();
+      setMode(seg.getAttribute('data-gp-em-mode') || 'edit');
+      return;
+    }
+    if (e.target.closest && e.target.closest('[data-gp-em-close]')) {
+      if (e.stopPropagation) e.stopPropagation();
+      close();
+      return;
+    }
+    if (e.target.classList && e.target.classList.contains('gp-em')) close();
+  }
+
+  function onHostKeydown(e) {
+    if (!e || !host || !host.querySelectorAll) return;
+    var target = e.target && e.target.closest ? e.target.closest('[data-gp-em-mode]') : null;
+    if (!target) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+    var tabs = host.querySelectorAll('[data-gp-em-mode]') || [];
+    var enabled = [];
+    for (var i = 0; i < tabs.length; i++) if (!tabs[i].disabled) enabled.push(tabs[i]);
+    if (!enabled.length) return;
+    var current = enabled.indexOf(target);
+    if (current === -1) current = 0;
+    var next = current;
+    if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = enabled.length - 1;
+    else if (e.key === 'ArrowRight') next = (current + 1) % enabled.length;
+    else next = (current - 1 + enabled.length) % enabled.length;
+    if (e.preventDefault) e.preventDefault();
+    var nextTab = enabled[next];
+    if (nextTab && setMode(nextTab.getAttribute('data-gp-em-mode')) && nextTab.focus) {
+      try { nextTab.focus(); } catch (_) {}
+    }
+  }
+
+  function mount(current) {
+    if (typeof document === 'undefined' || !document.body || !document.createElement) return false;
+    call('beforeMount', [current], null);
+    var copy = call('header', [current], {});
+    copy = copy || {};
+    var element = document.createElement('div');
+    element.className = 'gp-em';
+    element.setAttribute('role', 'dialog');
+    element.setAttribute('aria-modal', 'true');
+    element.setAttribute('aria-label', copy.title || 'Gear Checklist');
+    element.setAttribute('aria-describedby', 'gp-em-help');
+    element.innerHTML =
+      '<div class="gp-em-head">' +
+        '<div class="gp-em-title">' + (copy.titleHtml || '') + '</div>' +
+        (copy.segmentsHtml || '') +
+        '<div class="gp-em-head-note" id="gp-em-help">' + (copy.noteHtml || '') + '</div>' +
+        '<button type="button" class="gp-em-close" data-gp-em-close aria-label="' + (copy.closeLabel || 'Close edit pack') + '">✕</button>' +
+      '</div>' +
+      '<div class="gp-em-body">' +
+        '<div class="gp-em-main" data-gp-em-main></div>' +
+        '<aside class="gp-em-side" aria-label="' + (copy.breakdownLabel || 'Pack breakdown') + '">' +
+          '<div data-gp-em-weight></div><div data-gp-em-advisory></div><div data-gp-em-category></div>' +
+        '</aside>' +
+      '</div>' +
+      '<footer class="gp-em-foot"></footer>';
+    try { document.body.appendChild(element); } catch (_) { return false; }
+    host = element;
+    main = element.querySelector ? element.querySelector('[data-gp-em-main]') : null;
+    var state = call('modeState', [], null);
+    mode = state && state.def ? state.def : 'edit';
+    lockScroll();
+    inertBackground();
+    focusTrap = call('createFocusTrap', [element], null);
+    if (focusTrap && typeof focusTrap.activate === 'function') {
+      try { focusTrap.activate(); } catch (_) {}
+    }
+    if (element.addEventListener) {
+      element.addEventListener('click', onHostClick);
+      element.addEventListener('keydown', onHostKeydown);
+    }
+    if (main && main.addEventListener) main.addEventListener('click', function () { refresh(); });
+    escHandler = function (e) {
+      if (session && e && e.key === 'Escape') {
+        if (e.stopPropagation) e.stopPropagation();
+        close();
+      }
+    };
+    try { document.addEventListener('keydown', escHandler, true); } catch (_) {}
+    setMode(mode);
+    var closeButton = element.querySelector ? element.querySelector('[data-gp-em-close]') : null;
+    if (closeButton && closeButton.focus) {
+      try { closeButton.focus(); } catch (_) {}
+    }
+    call('afterMount', [current, view()], null);
+    return true;
+  }
+
+  function open(next) {
+    next = next || {};
+    if (!next.slot) return false;
+    if (session) {
+      if (next.slot === main && mode === 'summary') return setMode('edit');
+      return call('reroute', [session, next], true) !== false;
+    }
+    session = {
+      slot: next.slot,
+      props: next.props || {},
+      opener: next.opener || null
+    };
+    if (!mount(session)) {
+      session = null;
+      return false;
+    }
+    return true;
+  }
+
+  function teardown(current, options) {
+    call('beforeClose', [current, view(), options], null);
+    if (escHandler && typeof document !== 'undefined') {
+      try { document.removeEventListener('keydown', escHandler, true); } catch (_) {}
+    }
+    escHandler = null;
+    if (focusTrap && typeof focusTrap.deactivate === 'function') {
+      try { focusTrap.deactivate(); } catch (_) {}
+    }
+    focusTrap = null;
+    if (host && host.parentNode) {
+      try { host.parentNode.removeChild(host); } catch (_) {}
+    }
+    host = null;
+    main = null;
+    mode = 'edit';
+    restoreBackground();
+    restoreScroll();
+    call('afterClose', [current, options], null);
+    if (!options || options.remount !== false) {
+      var target = current && (current.opener || (current.props && current.props.opener));
+      if (target && target.focus && target.isConnected !== false) {
+        try { target.focus(); } catch (_) {}
+      }
+    }
+  }
+
+  function close(options) {
+    var current = session;
+    if (!current) return false;
+    if (options && options.slot && options.slot !== current.slot) return false;
+    session = null;
+    teardown(current, options || {});
+    return true;
+  }
+
+  function clear() {
+    session = null;
+  }
+
+  return {
+    open: open,
+    close: close,
+    clear: clear,
+    isOpen: function () { return !!session; },
+    session: function () { return session; },
+    element: function () { return host; },
+    main: function () { return main; },
+    mode: function () { return mode; },
+    ownsSlot: function (slot) { return !!session && session.slot === slot; },
+    setMode: setMode,
+    refresh: refresh
+  };
+}
+
+export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackEditFooter };

@@ -13,7 +13,7 @@
 {
   _meta: {
     name: "Gear Optimizer Recommendation Engine & Weather Triggers Specification",
-    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, mode-specific category policy, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier + strategyCategoryPolicy are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization. UV and insect advisories do not silently become required layers.",
+    description: "Comprehensive single source of truth for the Gear Optimizer recommendation engine: 8-band temperature grading, multi-sport activity vocabulary, hierarchical coverage model, layer classifier, mode-specific category policy, primary recommendation rules matrix, real-time forecast weather triggers (rain, wind, UV, insects, thermal overrides), and complete gap-fill recommendation catalog for all outdoor systems. coverageModel + layerClassifier + strategyCategoryPolicy + strategyShapePolicy are the strategy contract mirrored by GearKit and guarded by drift tests; weatherTriggers is the advisory forecast contract consumed by WeatherProcessingService/MissionPlanner, with its rain/wind thresholds also feeding GearKit weather normalization. UV and insect advisories do not silently become required layers. weatherTriggers.triggerDispositions declares, per threshold, whether it feeds the required-layer ladder, the suggestion catalog, or the advisory surface alone; GearKit.tests.js enforces that every threshold and every recommendation trigger is declared, and behaviour-verifies the declared effect.",
     schemaVersion: "2.3.0",
     consumedBy: [
       "src/services/GearKit.mjs",
@@ -280,6 +280,114 @@
     },
   },
 
+  // ── TRIP SHAPE POLICY (what a NIGHT out adds to a DAY out) ─────────────────
+  // The third strategy axis, and until now the only one with no spec at all:
+  // the whole thing lived as a one-line hardcoded table in GearKit.mjs. The
+  // weather triggers learned this lesson the hard way (see
+  // weatherTriggers.triggerDispositions) — a rule nobody declared is a rule
+  // nobody can check — so the shape policy is declared here and drift-pinned
+  // exactly like strategyCategoryPolicy beside it.
+  //
+  // `addLayers` are added ONLY to a non-day shape, and ONLY outside
+  // Ultralight. Both exclusions are deliberate:
+  //   • Ultralight is weight-first and makes its trades on purpose. A
+  //     bivy tripper who sleeps in their base layer is answering the same
+  //     question well, and the optimizer already offers that answer
+  //     explicitly (the Sleep → Clothing cross-category "sleep in your
+  //     hiking clothes" reuse). Making a sleep top REQUIRED in Ultralight
+  //     would contradict a feature the product ships on purpose.
+  //   • A day trip is a different question, not a smaller one.
+  //
+  // Why each role is here — all three are "the night is colder, longer and
+  // closer to the ground than the day", and the band already tracks the NIGHT
+  // because it is derived from the trip's low, not its high:
+  //   Clothing static — the insulation you are not wearing while you walk.
+  //   Sleep top/bottom/acc — something clean to sleep in (a bag insulates, it
+  //     does not clean the layer you sweated in), and the eye mask that every
+  //     night out needs. Before this, an overnight asked for `pad, bag` at
+  //     every warm band WHILE the catalog simultaneously recommended a sleep
+  //     tee, sleep shorts and a mask: the required set and the advice
+  //     disagreed about the same trip.
+  //   Shelter ground — a night out is on the ground, under EVERY shelter in
+  //     this category. Unconditional rather than "only under a tarp or a
+  //     bivy", and deliberately NOT a group-conditional rule: the shelter
+  //     anyOf group (tent/tarp/bivy) picks a WEATHER SYSTEM, and the ground is
+  //     not a member of it. A tarp and a bivy have no floor at all, and a
+  //     trekking-pole single-wall tent's floor is a thin silnylon bathtub that
+  //     stops wind and rain but passes cold soil straight through — so the
+  //     conductive-chill problem the `ground` role answers exists under a tent
+  //     exactly as it does under a tarp. Groundsheet is already catalogued at
+  //     every band, so the role has an answer either way. (An earlier version
+  //     of this note justified it by claiming the tent was floorless; it is
+  //     not, and the rule does not depend on that being true.)
+  //
+  // The shape also decides which CATEGORIES the trip has at all. A day out has
+  // no Sleep plan and no Shelter plan — a day trip genuinely does not need a
+  // tent or a bag — declared as `exclude` so the whole shape axis stays one
+  // table. Both surfaces used to implement this gate themselves (the pack with
+  // a literal category list, the optimizer inside its weight loops), which is
+  // how the two could disagree about the same trip. `exclude` is not an
+  // `addLayers` sibling: an excluded category is not planned at all, whereas
+  // addLayers extends the requirement ladder of a category that IS planned.
+  strategyShapePolicy: {
+    day: {
+      "Sleep": { exclude: true },
+      "Shelter": { exclude: true },
+    },
+    overnight: {
+      "Clothing": { addLayers: ["static"] },
+      "Sleep": { addLayers: ["top", "bottom", "acc"] },
+      "Shelter": { addLayers: ["ground"] },
+    },
+  },
+
+  // ── CONSUMABLE LOAD (water + food, as carried mass) ───────────────────────
+  // The requirement ladder answers "what do I WEAR and CARRY". It says nothing
+  // about what you EAT or DRINK, because neither is a closet item you can own
+  // per temperature band — a "3 days of food" recommendation is not a thing
+  // you can tick off. The simulator therefore derives them from the only axis
+  // that moves them, the trip's LENGTH, plus the band for water.
+  //
+  // This block replaces a flat lump — 500 g for a day trip, a hard-coded
+  // 1200 g for ANY overnight regardless of nights, 800 g/day for multi — that
+  // ignored trip length for two of the three shapes. It was also added ON TOP
+  // of the weight of the food and bottle items already in your closet, so a
+  // single Freeze-Dried Meal was counted twice and every pack total, pack
+  // capacity warning and Ultralight comparison ran on an inflated load. The
+  // rule that replaced it lives with the consumer: you carry the GREATER of
+  // (a) what the trip needs and (b) the food you actually own. Never both.
+  consumableModel: {
+    // Litres of water per day, by the canonical 8-band grading. Cold air means
+    // little sweat; heat means carrying more because you drink it all and dry
+    // faster than a cold band depletes it.
+    waterLitresPerDay: {
+      lt0: 2,
+      range0_2: 2,
+      range2_5: 2.5,
+      range5_8: 3,
+      range8_12: 3,
+      range12_15: 3.5,
+      range15_18: 3.5,
+      gt18: 4,
+    },
+    // Used when a band key is absent or unrecognised, so an unknown band still
+    // yields a stated number rather than NaN or a silent zero.
+    defaultWaterLitresPerDay: 3,
+    // Grams of trail food per day, DRY weight — this is the mass the pack
+    // actually carries and it excludes the water above, so the two never
+    // overlap.
+    foodGramsPerDay: 800,
+    // Minimum trip length in DAYS that each shape implies, whatever the draft
+    // says. A night out is two days of eating (day one, plus the morning you
+    // wake); a day trip is one. Without this an overnight with no draft detail
+    // silently carried a single day's food.
+    minDaysByShape: {
+      day: 1,
+      overnight: 2,
+      multi: 2,
+    },
+  },
+
   // ── WEATHER TRIGGERS & REAL-TIME FORECAST ADVISORIES ───────────────────────
   weatherTriggers: {
     thresholds: {
@@ -308,6 +416,65 @@
           tempMinC: 4,
           months: [2, 3, 4, 5, 6, 7, 8, 9],
         },
+      },
+    },
+
+    // ── Where each threshold is allowed to act ────────────────────────────
+    // Every threshold above must appear here exactly once, and every
+    // `recommendations[].triggers` path must resolve to a declared entry.
+    // GearKit.tests.js enforces BOTH directions of that contract, and then
+    // verifies the declared effect against the engine: a `ladder`/`catalog`
+    // entry must be observable, and an `advisory` entry is verified by
+    // proving that crossing it changes NOTHING. The point is that a trigger
+    // can never be added, renamed or re-pointed and quietly become dead
+    // config — the "which of these actually do anything" question is an
+    // assertion, not a note in a doc someone has to re-read by hand.
+    //
+    // `feeds` values:
+    //   "ladder"    — crosses a REQUIRED layer in the coverage model.
+    //   "catalog"   — changes which SUGGEST entries the gap-fill offers.
+    //   "advisory"  — forecast/advice surface only; the gear ladder never
+    //                 sees it. Deliberate, and proven by a negative test.
+    triggerDispositions: {
+      "rain.advisoryMinPercent": {
+        feeds: "ladder",
+        why: "20%+ rain forces the shell requirement (the cold + light-rain rule is the pack's own refinement, folded into GearKit.normWeather).",
+      },
+      "rain.criticalMinPercent": {
+        feeds: "catalog",
+        why: "40%+ rain does NOT add a layer the advisory rule already required; it PROMOTES the shell answer from the Rain Shell to the Full Technical Shell that rain.critical.shell names. The required roles are identical at 25% and 60%.",
+      },
+      "wind.advisoryMinKmh": {
+        feeds: "ladder",
+        why: "15+ km/h forces the shell at every band, including the hot ones — a warm exposed ridge needs a windbreaker as much as a cold valley.",
+      },
+      "wind.criticalMinKmh": {
+        feeds: "catalog",
+        why: "30+ km/h promotes the wind answer from the Windbreaker to the Full Technical Shell (wind.advisory.shell's pickNameBy). No extra role.",
+      },
+      "thermal.advisoryLowFeelC": {
+        feeds: "advisory",
+        why: "Feels-like temperature never reaches the ladder: the ladder is banded on the raw temperature, and a wind-chilled afternoon is still an afternoon. It drives the cold.advisory.* advice items and the highlight rules instead.",
+      },
+      "thermal.criticalLowFeelC": {
+        feeds: "advisory",
+        why: "The <=0C feel escalation picks the heavier end of the cold.advisory.* advice (Down over Fleece, insulated over thermal). It deliberately does not move a required layer: the raw band already asked for every cold role it is going to get.",
+      },
+      "thermal.hotTempC": {
+        feeds: "advisory",
+        why: "Heat needs no extra gear, and 30C is already covered: Sun Protection is an unconditional Essentials base role at EVERY band, the Sun Hoody is the gt18-range12_15 catalog pick for the active layer, and the headwear role already resolves to a sun hat. A heat 'requirement' could only ever be a second copy of what the band already asks for.",
+      },
+      "uv.sunscreenMinUvi": {
+        feeds: "advisory",
+        why: "UVI 6+ reinforces the sunscreen advice. The sunscreen ROLE is unconditional (Essentials base), so a UV trigger cannot change coverage.",
+      },
+      "insects.bugs.tempMinC": {
+        feeds: "advisory",
+        why: "Seasonal repellent advice only; no layer is temperature-triggered by insects.",
+      },
+      "insects.ticks.tempMinC": {
+        feeds: "advisory",
+        why: "Seasonal tick advice only; no layer is temperature-triggered by ticks.",
       },
     },
     keywords: {

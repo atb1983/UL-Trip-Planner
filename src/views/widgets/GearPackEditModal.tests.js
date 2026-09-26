@@ -1,0 +1,298 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const source = fs.readFileSync(path.join(__dirname, 'GearPackEditModal.mjs'), 'utf8')
+  .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+  .replace(/^\s*export\s+/gm, '');
+
+let passed = 0;
+let failed = 0;
+function assert(condition, message) {
+  if (condition) passed++;
+  else { failed++; console.log('  ✗ ' + message); }
+}
+
+function makeNode(tag, withChildren) {
+  const node = {
+    tagName: String(tag || 'div').toUpperCase(), children: [], attrs: {}, style: {},
+    parentNode: null, isConnected: true, innerHTML: '',
+    classList: { _set: new Set(), add(c) { this._set.add(c); }, remove(c) { this._set.delete(c); }, contains(c) { return this._set.has(c); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] === undefined ? null : this.attrs[k]; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+    removeChild(child) { this.children = this.children.filter((item) => item !== child); child.parentNode = null; child.isConnected = false; },
+    addEventListener(type, fn) { this._events = this._events || {}; (this._events[type] = this._events[type] || []).push(fn); },
+    focus() { this.focused = true; },
+    querySelector(selector) {
+      if (selector === '[data-gp-em-main]') return this.main;
+      if (selector === '[data-gp-em-close]') return this.close;
+      if (selector === '.gp-em-foot') return this.foot;
+      return null;
+    },
+    querySelectorAll() { return this.tabs || []; },
+  };
+  if (withChildren !== false) {
+    node.main = makeNode('div', false); node.main.isConnected = true;
+    node.close = makeNode('button', false); node.foot = makeNode('footer', false);
+    node.appendChild(node.main); node.appendChild(node.foot); node.appendChild(node.close);
+  }
+  return node;
+}
+
+const body = makeNode('body', false);
+body.ownerDocument = null;
+const document = {
+  body, documentElement: makeNode('html', false), head: makeNode('head', false),
+  createElement(tag) { return makeNode(tag); },
+  addEventListener() {}, removeEventListener() {},
+};
+body.ownerDocument = document;
+
+const context = { document, console };
+vm.createContext(context);
+vm.runInContext(source, context);
+
+const opens = [];
+const renders = [];
+const closes = [];
+const controller = context.createGearPackEditModalController({
+  header() { return { title: 'Gear Checklist', titleHtml: 'Gear Checklist', noteHtml: '', closeLabel: 'Close', breakdownLabel: 'Breakdown', segmentsHtml: '' }; },
+  modeState() { return { edit: true, deadweight: true, summary: true, def: 'edit' }; },
+  renderMode(session, mode, main) { renders.push({ mode, main }); },
+  onContentChange() { renders.push({ refreshed: true }); },
+  afterClose(session) { closes.push(session); },
+  reroute(current, next) { opens.push({ rerouted: true, current, next }); return true; },
+});
+
+assert(controller.open({ slot: { id: 'card' }, props: { mode: 'checklist' }, opener: { id: 'open' } }) === true,
+  'opens a modal session and mounts its host');
+assert(controller.isOpen() === true && controller.session().slot.id === 'card',
+  'records the active session and owner slot');
+assert(controller.open({ slot: { id: 'other' } }) === true && opens.length === 1 && opens[0].rerouted === true,
+  'routes a second open through the existing session instead of stacking modals');
+assert(controller.close() === true && controller.isOpen() === false && closes.length === 1,
+  'closes and clears the session through the adapter');
+assert(controller.close() === false,
+  'closing an already-closed session is a no-op');
+assert(controller.open({ slot: { id: 'reopened' } }) === true && opens.length === 1,
+  'a cleared session can open again');
+assert(controller.clear() === undefined && controller.isOpen() === false,
+  'clear forgets a session without invoking the close adapter');
+
+const ownerSlot = { id: 'owner' };
+assert(controller.open({ slot: ownerSlot }) === true
+  && controller.close({ slot: { id: 'other' } }) === false
+  && controller.isOpen() === true,
+  'a different slot cannot tear down the open modal session');
+assert(controller.close({ slot: ownerSlot }) === true && controller.isOpen() === false,
+  'the source slot can tear down its modal session');
+
+const styleNode = makeNode('style', false);
+const styleDoc = { head: { appendChild(node) { styleNode.id = node.id; styleNode.textContent = node.textContent; } }, createElement() { return makeNode('style', false); } };
+assert(context.injectGearPackEditModalStyles(styleDoc) === true
+  && styleNode.id === 'gp-edit-modal-styles'
+  && styleNode.textContent.indexOf('.gp-em-dw-row') !== -1,
+  'injects the modal stylesheet, including Dead Weight layout rules');
+
+function makeFooterNode(rowNames) {
+  const controls = {
+    '[data-gw-summary]': { addEventListener(type, fn) { this.fn = fn; } },
+    '[data-gw-pack-all]': { addEventListener(type, fn) { this.fn = fn; } },
+    '[data-gw-unpack-all]': { addEventListener(type, fn) { this.fn = fn; } },
+    '[data-gw-confirm]': { addEventListener(type, fn) { this.fn = fn; } },
+  };
+  const rows = (rowNames || []).map((name) => ({
+    getAttribute() { return name; },
+  }));
+  const main = {
+    querySelectorAll(selector) { return selector === '[data-gp-item]' ? rows : []; },
+  };
+  return {
+    innerHTML: '',
+    parentNode: { querySelector(selector) { return selector === '[data-gp-em-main]' ? main : null; } },
+    querySelector(selector) { return controls[selector] || null; },
+    controls,
+  };
+}
+const footer = makeFooterNode(['Tent', 'tent', 'Stove']);
+let packedNames = null;
+let refreshes = 0;
+let summaryOpened = 0;
+let confirmed = 0;
+context.renderGearPackEditFooter(footer, {
+  progress() { return { packed: 1, total: 2, pct: 50 }; },
+  packedKeys() { return { tent: true }; },
+  packedHas(keys, name) { return String(name).toLowerCase() === 'tent'; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return { packedComplete: false }; },
+  t(key, fallback) { return key === 'widget.gearpack.modal.packAll' ? '<Pack All>' : fallback; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll(names) { packedNames = names; },
+  onSummary() { summaryOpened++; },
+  onConfirm() { confirmed++; },
+  refresh() { refreshes++; },
+});
+assert(footer.innerHTML.indexOf('gw-progress-card') !== -1
+  && footer.innerHTML.indexOf('Pack All') !== -1
+  && footer.innerHTML.indexOf('&lt;Pack All&gt;') !== -1
+  && footer.innerHTML.indexOf('data-gw-confirm') !== -1,
+  'renders the horizontal footer structure and escapes localized labels');
+footer.controls['[data-gw-pack-all]'].fn({ stopPropagation() {} });
+footer.controls['[data-gw-unpack-all]'].fn({ stopPropagation() {} });
+footer.controls['[data-gw-summary]'].fn({ stopPropagation() {} });
+footer.controls['[data-gw-confirm]'].fn({ stopPropagation() {} });
+assert(packedNames && packedNames.length === 2 && packedNames[0] === 'Tent' && packedNames[1] === 'Stove',
+  'Pack All delegates the deduplicated visible-row universe to the canonical adapter');
+assert(summaryOpened === 1 && confirmed === 1 && refreshes === 3,
+  'footer actions delegate mutations and refresh the modal after pack, unpack, and confirm');
+
+const emptyFooter = makeFooterNode([]);
+let emptyConfirm = 0;
+context.renderGearPackEditFooter(emptyFooter, {
+  progress() { return { packed: 0, total: 0, pct: 0 }; },
+  confirmState() { return {}; },
+  onConfirmEmpty() { emptyConfirm++; },
+  onConfirm() { emptyConfirm += 10; },
+});
+emptyFooter.controls['[data-gw-confirm]'].fn({ stopPropagation() {} });
+assert(emptyConfirm === 1,
+  'Confirm with an empty checklist delegates the empty-state message and does not confirm');
+
+// The footer counts the LIST, not the closet. Reproduces the reported state
+// exactly: a user who owns 67 items has a checklist on screen whose rows are
+// all packed, and the footer used to read "19 of 67 Packed (28%)" with a 28%
+// bar and "Pack All 0" directly beneath it — the list said 100% and the
+// number said 28%, in the same three lines.
+const listFooter = makeFooterNode(['Tent', 'Stove', 'Quilt']);
+listFooter.querySelector = makeFooterNode([]).querySelector;
+let listPackedNames = null;
+context.renderGearPackEditFooter(listFooter, {
+  progress() { return { packed: 19, total: 67, pct: 28 }; },
+  packedKeys() { return { tent: true, stove: true, quilt: true }; },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return { packedComplete: false }; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll(names) { listPackedNames = names; },
+  onConfirm() {},
+  refresh() {},
+});
+const listHtml = listFooter.innerHTML;
+assert(/3 of 3 Packed \(100%\)/.test(listHtml),
+  'the status line counts the checklist rows on screen, not the 67-item closet (got: '
+    + (listHtml.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
+assert(/Confirm gear packed \(3\/3\)/.test(listHtml),
+  'the confirm CTA states the same list fraction as the status line above it');
+assert(/width:100%/.test(listHtml),
+  'the progress bar fills to the list fraction, not the universe 28%');
+assert(listHtml.indexOf('19 of 67') === -1 && listHtml.indexOf('width:28%') === -1,
+  'the closet-wide universe never reaches the footer while rows are rendered');
+// Nothing packed yet in the list: still the LIST that is reported, and the
+// warning state keys off it.
+const emptyListFooter = makeFooterNode(['Tent', 'Stove']);
+emptyListFooter.querySelector = makeFooterNode([]).querySelector;
+context.renderGearPackEditFooter(emptyListFooter, {
+  progress() { return { packed: 19, total: 67, pct: 28 }; },
+  packedKeys() { return {}; },
+  packedHas() { return false; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return {}; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll() {},
+  onConfirm() {},
+  refresh() {},
+});
+assert(/0 of 2 Packed \(0%\)/.test(emptyListFooter.innerHTML),
+  'an unpacked list reports 0 of ITS rows, not the closet total');
+assert(/Confirm gear packed \(0\/2\)/.test(emptyListFooter.innerHTML),
+  'the confirm CTA follows the list into its empty state');
+assert(/gw-pp-fill warn/.test(emptyListFooter.innerHTML),
+  'the warning fill keys off the list, so an all-unpacked list still warns');
+// With nothing rendered there is no list to describe, so the footer falls back
+// to the universe rather than claiming "0 of 0".
+const unrenderedFooter = makeFooterNode([]);
+unrenderedFooter.querySelector = makeFooterNode([]).querySelector;
+context.renderGearPackEditFooter(unrenderedFooter, {
+  progress() { return { packed: 19, total: 67, pct: 28 }; },
+  packedKeys() { return {}; },
+  packedHas() { return false; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return {}; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll() {},
+  onConfirm() {},
+  refresh() {},
+});
+assert(/19 of 67 Packed/.test(unrenderedFooter.innerHTML),
+  'with no rows rendered the footer still falls back to the checklist universe');
+
+let toggled = '';
+const deadweightButton = {
+  attrs: { 'data-gp-dw-name': 'Puffy <Jacket>' },
+  getAttribute(name) { return this.attrs[name] || null; },
+  addEventListener(type, fn) { this._type = type; this._fn = fn; },
+};
+let deadweightMain = {
+  innerHTML: '',
+  querySelectorAll(selector) {
+    return selector === '[data-gp-dw-toggle]' ? [deadweightButton] : [];
+  },
+};
+context.renderGearPackDeadWeight(deadweightMain, {
+  viewModel() {
+    return {
+      items: [{ name: 'Puffy <Jacket>', category: 'Clothing', weight: 450 }],
+      packedKeys: { 'puffy <jacket>': true },
+      usedKeys: { 'puffy <jacket>': false },
+      live: true,
+    };
+  },
+  esc(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); },
+  fmtWt(value) { return value + ' g'; },
+  catIcon() { return 'C'; }, catOfItem(item) { return item.category; },
+  norm(value) { return String(value).toLowerCase(); },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  onToggle(name) { toggled = name; },
+});
+if (typeof deadweightButton._fn === 'function') deadweightButton._fn({ stopPropagation() {} });
+assert(deadweightMain.innerHTML.indexOf('Dead weight: 450 g') !== -1
+  && deadweightMain.innerHTML.indexOf('1 item unused') !== -1
+  && deadweightMain.innerHTML.indexOf('Puffy &lt;Jacket&gt;') !== -1,
+  'renders escaped Dead Weight rows, total, and count in the modal module');
+assert(toggled === 'Puffy <Jacket>' && deadweightButton._type === 'click',
+  'Dead Weight toggles delegate the canonical mutation through the adapter');
+
+const failedController = context.createGearPackEditModalController({});
+const failedSlot = { id: 'card' };
+const oldDocument = context.document;
+context.document = { body: null, createElement() { return makeNode('div', false); } };
+assert(failedController.open({ slot: failedSlot }) === false && failedController.isOpen() === false,
+  'rolls back the session when the host cannot be mounted');
+context.document = oldDocument;
+
+console.log(`GearPackEditModal.tests.js: ${passed} passed, ${failed} failed`);
+process.exitCode = failed ? 1 : 0;
