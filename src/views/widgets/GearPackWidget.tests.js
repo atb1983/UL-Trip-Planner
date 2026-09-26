@@ -54,6 +54,8 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackWidget.mjs'), 'utf
 // GearKit / GearItemDetail injection above).
 const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
 const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
+// The canonical collapsible-card switch (one owner — see js/card-toggle.mjs).
+const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'card-toggle.mjs'), 'utf8');
 const editModalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mjs'), 'utf8');
 // Canonical taxonomy source — injected into each sandbox so the widget's
 // `window.GearTaxonomy` bridge resolves to the REAL enum (the production
@@ -497,6 +499,12 @@ function buildSandbox(opts) {
   // sources define the same names as sandbox globals (decomposition). Must
   // run AFTER taxonomy/gearKit/gid so the core's bridge reads resolve.
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
+  // card-toggle.mjs — the ONE owner of the collapsible-card switch. It must
+  // load BEFORE GearPackRender, whose backpack-advisory caption calls
+  // `cardToggleButtonHtml`. Without it the render throws and the advisory's
+  // try/catch in the widget silently paints an EMPTY card, so this injection
+  // is what lets the advisory test below fail loudly instead.
+  try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* toggle is best-effort in tests */ }
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* render is best-effort in tests */ }
   try { vm.runInContext(stripEsm(editModalSrc), sb); } catch (e) { /* modal session is best-effort in tests */ }
   // EffortGrade first: HydrationScenario's calculateScenario grades the trip
@@ -660,6 +668,93 @@ async function runTests() {
       'empty pack shows a neutral how-it-works chip (no premature comfy/over-load verdict)');
   });
 
+  await tester.group('backpack advisory + weight card collapse on the CANONICAL toggle (one owner)', async (t) => {
+    // The advisory's own coverage above is all static-regex on the source, so
+    // a RUNTIME break in its builder (an unresolved helper) was invisible:
+    // the widget wraps the paint in try/catch and silently emits an empty
+    // slot. These assertions call the real builder, so that hole is closed.
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // A 30 L pack plus one 2.37 kg item — the "consider a smaller pack" case.
+    const list = [
+      { name: 'Big Pack', weight: 900, capacityL: 30, comfortWeightG: 9000, category: 'Shelter' },
+      { name: 'Quilt', weight: 1470, category: 'Sleep' },
+    ];
+    const html = sb.sandbox._buildBackpackAdvisory(list, { 'Big Pack': true, Quilt: true });
+
+    t.assert(html.indexOf('data-gp-bp-advisory="1"') !== -1,
+      'the advisory really renders (not swallowed by the widget try/catch)');
+    t.assert(html.indexOf('Consider a smaller pack') !== -1,
+      'the 2.37 kg / 30 L case still produces its chip');
+    t.assert(html.indexOf('class="br-card-toggle"') !== -1,
+      'the caption carries the CANONICAL .br-card-toggle, not a second pattern');
+    t.assert(html.indexOf('aria-expanded="true"') !== -1,
+      'the toggle ships expanded (the stored state is applied by the wirer)');
+    const label = /aria-label="([^"]*)"/.exec(html);
+    t.assert(!!label && label[1].length > 0,
+      'the toggle has a non-empty accessible name (an icon-only control is an a11y regression)');
+    t.assert(html.indexOf('class="br-card-toggle"') > html.indexOf('class="gp-bp-cap"')
+      && html.indexOf('class="br-card-toggle"') < html.indexOf('gp-bp-chip'),
+      'the toggle sits INSIDE the caption, before the chips it collapses');
+
+    // The wirer names the caption as the thing that stays visible — a wrong
+    // `keep` collapses the caption too and the card becomes unopenable.
+    t.assert(/wireCardToggle\(bpEl, \{/.test(mjsSrc)
+      && /key: 'td_gp_backpack_advisory_expanded'/.test(mjsSrc)
+      && /keep: '\.gp-bp-cap'/.test(mjsSrc),
+      'the widget wires the advisory toggle under its OWN key, sparing .gp-bp-cap');
+    t.assert(/import \{[^}]*wireCardToggle[^}]*\} from '\/js\/card-toggle\.mjs'/.test(mjsSrc),
+      'the widget imports the shared toggle owner rather than inlining a wirer');
+    // Two collapsible cards sit in the SAME modal column. Sharing a storage key
+    // would mean collapsing the pack advice also collapses the weight
+    // breakdown, so the two keys are pinned distinct across the two files.
+    const weightWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
+    t.assert(/key: 'td_gw_weight_card_expanded'/.test(weightWidgetSrc)
+      && !/key: 'td_gp_backpack_advisory_expanded'/.test(weightWidgetSrc),
+      'the weight card keeps its own key — the two toggles never share a state');
+
+    // Behavioural: the real owner hides the chips, keeps the caption, and
+    // persists. Built by hand because the harness has no DOM.
+    function fakeCard(classes) {
+      const btn = { textContent: '', _attrs: {}, _handlers: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(t, fn) { this._handlers[t] = fn; } };
+      const mk = (cls) => ({
+        classList: { contains: (c) => cls.indexOf(c) !== -1 },
+        matches: (sel) => String(sel).split(',').some((p) => cls.indexOf(p.trim().replace(/^\./, '')) !== -1),
+        style: {}
+      });
+      const children = [mk('gp-bp-cap'), mk('gp-bp-chip'), mk('gp-bp-chip')];
+      return { children: children, btn: btn, card: { children: children, querySelector: (s) => (s === '.br-card-toggle' ? btn : null) } };
+    }
+
+    const f = fakeCard();
+    sb.sandbox.wireCardToggle(f.card, { card: f.card, key: 'td_gp_backpack_advisory_expanded', keep: '.gp-bp-cap' });
+    t.assert(f.btn.textContent === '▾' && f.btn.getAttribute('aria-expanded') === 'true',
+      'a MISSING key means expanded — nobody opens onto a collapsed card');
+    f.btn._handlers.click({ stopPropagation() {} });
+    t.assert(f.btn.textContent === '▸' && f.btn.getAttribute('aria-expanded') === 'false',
+      'clicking ▾ collapses (▸)');
+    t.assert(!f.children[0].style.display
+      && f.children[1].style.display === 'none'
+      && f.children[2].style.display === 'none',
+      'collapsing hides the chips and KEEPS the caption reachable (never written)');
+    t.assert(sb.storage['td_gp_backpack_advisory_expanded'] === '0',
+      'the collapsed advisory persists under its own key');
+    t.assert(Object.keys(sb.storage).indexOf('td_gw_weight_card_expanded') === -1,
+      'the advisory and the weight card never share a state key');
+
+    // …and a fresh paint re-applies it, which is the whole reason the wirer
+    // runs on every repaint rather than once at mount.
+    sb.storage['td_gp_backpack_advisory_expanded'] = '0';
+    const f2 = fakeCard();
+    sb.sandbox.wireCardToggle(f2.card, { card: f2.card, key: 'td_gp_backpack_advisory_expanded', keep: '.gp-bp-cap' });
+    t.assert(f2.btn.getAttribute('aria-expanded') === 'false' && f2.children[1].style.display === 'none',
+      'a re-painted advisory stays collapsed while its numbers update');
+  });
+
   await tester.group('mount renders the weather-driven card markup', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -791,7 +886,7 @@ async function runTests() {
     // Very cold + hot: -12°C low → 🧊 Very Cold; 28°C high → ☀️ Hot with
     // WeatherGrades.tempColor (mid-band white) + UV.
     const sbH = buildSandbox({
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 28, tempLow: -12 }) },
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 32, tempLow: -12 }) },
     });
     vm.runInContext(stripEsm(mjsSrc), sbH.sandbox);
     const slotH = buildMockSlot();
@@ -799,9 +894,11 @@ async function runTests() {
     const htmlH = slotH._innerHTML;
     t.assert(/&#129482;/.test(htmlH) && htmlH.indexOf('>Very Cold<') !== -1 && htmlH.indexOf('-12°C') !== -1 && htmlH.indexOf('#93c5fd') !== -1,
       '-12°C low triggers the 🧊 Very Cold pill with WeatherGrades.tempColor');
-    t.assert(/&#9728;&#65039;/.test(htmlH) && htmlH.indexOf('>Hot<') !== -1 && htmlH.indexOf('28°C') !== -1
-      && htmlH.indexOf('color:#ffffff') !== -1,
-      '28°C high triggers the ☀️ Hot pill with WeatherGrades.tempColor (mid-band white)');
+    // 32 °C, not the 28 this used to assert: the badges read the ENGINE's
+    // threshold (weatherTriggers.thresholds.thermal.hotTempC = 30) so a badge
+    // can never claim a heat rule the matrix did not apply.
+    t.assert(/&#9728;&#65039;/.test(htmlH) && htmlH.indexOf('>Hot<') !== -1 && htmlH.indexOf('32°C') !== -1,
+      '32°C high triggers the ☀️ Hot pill');
     t.assert(htmlH.indexOf('>Max Temp<') === -1,
       'hot trip never shows Max Temp beside Hot (same high stated once)');
     t.assert(htmlH.indexOf('>UV<') !== -1,
@@ -1184,9 +1281,19 @@ async function runTests() {
     // canonical pack mutation). The delegated canvas listener then runs as
     // the real click bubbles, which is where the progress footer refreshes.
     const foot = ov.querySelector('.gp-em-foot');
-    t.assert(foot && foot.innerHTML.indexOf('2 of 3 Packed (67%)') !== -1,
-      'progress footer starts from the persisted checklist');
-    const itemEl = { getAttribute: function (n) { return n === 'data-gp-item' ? 'Quilt' : null; } };
+    // The footer counts the ROWS IT SITS UNDER. This modal paints five of them
+    // — the two packed closet pieces plus three derived hydration rows — and
+    // the footer used to report "2 of 3", because its denominator was the gear
+    // UNIVERSE (plan ∪ closet ∪ ghosts) and the universe never listed the
+    // derived rows. So the same disagreement the user reported from the other
+    // direction (67 closet items under a 3-item list) was also hiding here as
+    // an inflated 67%. One rule, both ways: the denominator is the list.
+    t.assert(foot && foot.innerHTML.indexOf('2 of 5 Packed (40%)') !== -1,
+      'progress footer starts from the persisted checklist, counting the five rows on screen');
+    // Pack one of the rows that is actually on screen (the old fixture packed
+    // a "Quilt" that the modal never renders, so the footer could not move).
+    const PACKED_ROW = 'Water Carry 1.0L';
+    const itemEl = { getAttribute: function (n) { return n === 'data-gp-item' ? PACKED_ROW : null; } };
     const cbEl = { closest: function (sel) { return sel === '[data-gp-item]' ? itemEl : null; } };
     const card = mainEl.querySelector('.at-card');
     card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-cb]' ? cbEl : null; } } });
@@ -1196,9 +1303,9 @@ async function runTests() {
     t.assert(cs && cs.packedComplete === false,
       'pack change clears packedComplete (must confirm again)');
     const checklist = JSON.parse(sb.storage['td_gear_checklist']);
-    t.assert(checklist && checklist.Quilt === true,
+    t.assert(checklist && checklist[PACKED_ROW] === true,
       'the pack change itself persisted');
-    t.assert(foot.innerHTML.indexOf('3 of 3 Packed (100%)') !== -1,
+    t.assert(foot.innerHTML.indexOf('3 of 5 Packed (60%)') !== -1,
       'progress footer updates immediately after a checklist row is packed');
     t.assert(tripUICalls.length === 1,
       'invalidation re-syncs the AT chrome via globalUpdateTripUI');
@@ -1513,6 +1620,55 @@ async function runTests() {
     t.assert(/data-gw-summary(?![\s\S]{0,80}\bdisabled\b)/.test(foot.innerHTML),
       'Summary stays enabled while the checklist is empty but real rows are visible');
 
+    // The footer's three actions and its status line must not share a glyph.
+    // Pack All used to carry the SAME backpack as the progress status directly
+    // above it — two adjacent controls, one glyph, and neither said "pack
+    // everything". The footer now speaks in EMOJI rather than the UL_ICONS
+    // stroke set (user request), so the assertion follows the glyph: each
+    // control must render one, and no two may be the same. The mutation to
+    // watch for is still the original one — putting the status line's 🎒 back
+    // on Pack All, which is what this block was written to catch.
+    const footerIcons = {};
+    // Each marker is the anchor the control's own markup carries: the status
+    // line is a `gw-pp-status` class, the three buttons are `data-gw-*`
+    // attributes. Slice from there so the FIRST glyph after the anchor is
+    // that control's own — never a neighbour's, and never one the control
+    // further along the row already claimed.
+    for (const [key, marker] of [['status', 'class="gw-pp-status"'], ['packAll', 'data-gw-pack-all'],
+      ['unpackAll', 'data-gw-unpack-all'], ['summary', 'data-gw-summary']]) {
+      const at = foot.innerHTML.indexOf(marker);
+      const slice = at === -1 ? '' : foot.innerHTML.slice(at, at + 400);
+      // The glyph sits inside `gp-em-foot-ico` (status uses
+      // `gp-em-foot-status-ico`), so read the wrapper's own content rather
+      // than any character — the surrounding markup is a control's, not a
+      // glyph's.
+      const match = slice.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>([^<]+)<\/span>/);
+      footerIcons[key] = match ? match[1].trim() : '';
+      t.assert(footerIcons[key] !== '',
+        'the footer ' + key + ' control renders a real glyph (an empty wrapper would render as a blank gap)');
+    }
+    // The swap is to emoji, not to no icon: an <svg> coming back here means
+    // the footer reverted to the stroke set.
+    t.assert(foot.innerHTML.indexOf('<svg') === -1,
+      'the footer carries no <svg> — its five controls are emoji');
+    t.assert(footerIcons.status === '🎒',
+      'the status line is the pack itself, the 🎒 the closet and rail already use (got ' + footerIcons.status + ')');
+    t.assert(footerIcons.packAll !== footerIcons.status,
+      'Pack All does not reuse the status line\'s backpack — it names the ACTION');
+    t.assert(footerIcons.packAll !== footerIcons.unpackAll,
+      'Pack All and Unpack All stay visually distinct');
+    t.assert(footerIcons.packAll !== footerIcons.summary,
+      'Pack All and Summary stay visually distinct');
+    // ⚠ is text-default without its variation selector: bare, the platform is
+    // asked for a text glyph no ordinary font carries and answers with the
+    // boxed hex code. The confirm CTA is the only place this footer uses it,
+    // and EVERY occurrence must be followed by U+FE0F — one bare copy is
+    // enough to render the boxed hex code on that device.
+    const warnCount = (foot.innerHTML.match(/\u26A0/gu) || []).length;
+    const bareWarn = /\u26A0(?!\uFE0F)/u.test(foot.innerHTML);
+    t.assert(warnCount > 0 && !bareWarn,
+      'the warning state carries U+26A0 WITH U+FE0F — ' + warnCount + ' occurrence(s), bare: ' + bareWarn);
+
     foot.querySelector('[data-gw-summary]').fire('click', { stopPropagation() {} });
     t.assert(summaryOpen === 1, 'Summary opens the shared summary while the checklist is empty but rows are visible');
     foot.querySelector('[data-gw-pack-all]').fire('click', { stopPropagation() {} });
@@ -1780,6 +1936,61 @@ async function runTests() {
     t.assert(slot2._innerHTML.indexOf('data-gp-cat="Cook &amp; Hydration"') !== -1
       && slot2._innerHTML.indexOf('data-gp-missing="First Aid Kit"') !== -1,
       'kit categories still recommend their gear (optimizer parity)');
+  });
+
+  await tester.group('filter tabs count the rows the list actually renders', (t) => {
+    // The tab strip used to count `filtered` (owned rows only) while the body
+    // also drew the gap-fill/recommendation rows and the derived hydration
+    // rows. On the reported trip that produced "All Categories 18" above 24
+    // rendered rows, and Clothing's own tab read 5 beside its own group header
+    // "0 packed · 6 left" — one number, two collections. These assertions
+    // state the invariant rather than a fixture's numbers, so they hold for
+    // any closet.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Sun Hoody', category: 'Clothing', subcategory: 'Active Layer', weight: 180, bestForTemp: 'any', bestForActivity: 'hiking' },
+        { name: 'Trail Pants / Shorts', category: 'Clothing', subcategory: 'Bottoms', weight: 220, bestForTemp: 'any', bestForActivity: 'hiking' },
+        { name: 'Headlamp', category: 'Essentials', subcategory: 'Headlamp', weight: 60, bestForTemp: 'any', bestForActivity: 'hiking' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 18, tempHigh: 34 }),
+        'td_weather_current': JSON.stringify({ temp: 30, feels_like: 30, weather: [{ main: 'Clear' }], wind: { speed: 2 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 18, max: 34 } }], hourly: [] }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+
+    // Both row shapes the body draws: an owned checklist row and a
+    // recommendation / gap-fill row.
+    const rowCount = (html.match(/data-gp-item="/g) || []).length
+      + (html.match(/data-gp-missing="/g) || []).length;
+    const allM = /id="countAll">(\d+)</.exec(html);
+    t.assert(!!allM, 'the All Categories tab renders a count');
+    const total = allM ? Number(allM[1]) : -1;
+    t.assert(total === rowCount,
+      `"All Categories" (${total}) equals the rows the body renders (${rowCount})`);
+
+    // Per category: the tab and the group's own "N packed · M left" are two
+    // statements of the same list, so they must agree.
+    const tabCounts = {};
+    for (const m of html.matchAll(/data-gp-filter-cat="([^"]*)"[^>]*>[^<]*<span class="tab-count">(\d+)<\/span>/g)) {
+      tabCounts[m[1]] = Number(m[2]);
+    }
+    for (const m of html.matchAll(/data-gp-cat="([^"]*)"[\s\S]*?<span class="gp-gcount[^"]*">(\d+) packed · (\d+) left</g)) {
+      const cat = m[1];
+      const left = Number(m[3]);
+      t.assert(tabCounts[cat] === left,
+        `${cat}: tab (${tabCounts[cat]}) equals the group header's "left" (${left})`);
+    }
+    const tabSum = Object.keys(tabCounts).reduce((a, k) => a + tabCounts[k], 0);
+    t.assert(tabSum === total,
+      `the per-category tabs sum to the "All Categories" total (${tabSum} vs ${total})`);
+    t.assert(Object.keys(tabCounts).length > 1 && total > 0,
+      'the fixture actually produced owned + recommendation rows (the test is not vacuous)');
   });
 
   await tester.group('overnight Sleep and Shelter render the shared catalog rows', (t) => {
@@ -8262,18 +8473,29 @@ async function runTests() {
       'dead-weight content resolves in Spanish');
   });
 
-  await tester.group('Edit Pack modal: controls draw the shared inline-SVG icons, never emoji glyphs', (t) => {
+  await tester.group('Edit Pack modal: chrome icons are inline SVG — except the FOOTER, which the user asked to be emoji', (t) => {
     // AGENTS §8: chrome icons are inline SVG (`UL_ICONS.svg*` → .ul-ico-svg),
     // not text glyphs — a glyph has no font guarantee and the platform answers
     // with a boxed hex code. The modal's own chrome (title, the three
-    // segments, the dead-weight state tags/toggles and the whole footer) is
-    // therefore drawn from the REAL registry, sized by font-size so the swap
-    // is layout-neutral (UiKit's authoring rule: 1em, inside the control).
+    // segments, the dead-weight state tags/toggles) is therefore drawn from the
+    // REAL registry, sized by font-size so the swap is layout-neutral (UiKit's
+    // authoring rule: 1em, inside the control).
     //
-    // The two halves that matter: a wrong key renders NOTHING (a silently
-    // dropped affordance, not a visible error), and the pre-boot path where
-    // UiKit has not loaded must degrade to plain localized text rather than
-    // to empty icon spans.
+    // THE FOOTER IS THE EXCEPTION, by explicit user request: its five controls
+    // (status line, Pack All, Unpack All, Summary, confirm CTA) now speak in
+    // emoji. Everything that made the stroke set worth choosing still holds
+    // there — one glyph per control, no two adjacent controls sharing one, and
+    // the glyph never standing in for the control's name. What the swap DOES
+    // give up is the per-button `color:` coding (a colour emoji does not
+    // inherit `color:`), so the three bulk actions are now told apart BY GLYPH,
+    // and the CSS that could no longer do that job is gone rather than left
+    // behind as a no-op. What it does NOT give up: the U+FE0F variation
+    // selector on ⚠, which is the whole reason that glyph needed care.
+    //
+    // The two halves that still matter for the chrome: a wrong key renders
+    // NOTHING (a silently dropped affordance, not a visible error), and the
+    // pre-boot path where UiKit has not loaded must degrade to plain localized
+    // text rather than to empty icon spans.
     const EMOJI = /\p{Extended_Pictographic}|\p{Emoji_Presentation}/u;
     const buttonsIn = (html) => html.match(/<button[\s\S]*?<\/button>/g) || [];
 
@@ -8284,7 +8506,7 @@ async function runTests() {
     const modalIconSrc = mjsSrc + '\n' + editModalSrc;
     const keys = [...new Set((modalIconSrc.match(/'svg[A-Za-z0-9_]+'/g) || []).map((k) => k.slice(1, -1)))];
     const missing = keys.filter((k) => !UL_ICONS[k]);
-    t.assert(keys.length >= 9 && missing.length === 0,
+    t.assert(keys.length >= 6 && missing.length === 0,
       'every icon key the modal requests exists in the real UL_ICONS registry (referenced '
         + keys.length + ', missing: ' + (missing.join(',') || 'none') + ')');
 
@@ -8331,24 +8553,35 @@ async function runTests() {
         'the ' + mode + ' segment draws an icon and keeps its localized text label');
     });
 
-    // 3. Footer: status + Pack All + Unpack All + Summary + the confirm CTA.
-    t.assert((live.footHtml.match(/ul-ico-svg/g) || []).length >= 5,
-      'the footer status, the three bulk buttons and the confirm CTA all draw .ul-ico-svg (got '
-        + (live.footHtml.match(/ul-ico-svg/g) || []).length + ')');
+    // 3. FOOTER — the emoji exception: status + Pack All + Unpack All +
+    //    Summary + the confirm CTA, one glyph each and no <svg> at all.
+    t.assert(live.footHtml.indexOf('ul-ico-svg') === -1,
+      'the footer draws no .ul-ico-svg — its five controls are emoji');
+    t.assert((live.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"/g) || []).length === 5,
+      'the footer status, the three bulk buttons and the confirm CTA each draw exactly one glyph (got '
+        + (live.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"/g) || []).length + ')');
     t.assert(live.footHtml.indexOf('gp-em-foot-status-ico') !== -1
       && live.footHtml.indexOf('data-gw-pack-all') !== -1
       && live.footHtml.indexOf('data-gw-unpack-all') !== -1
       && live.footHtml.indexOf('data-gw-summary') !== -1,
-      'the footer status and each bulk action carry their own icon span');
-    t.assert(/\.gp-em-foot \.gw-pack-btn\[data-gw-pack-all\] \.gp-em-foot-ico\{color:var\(--accent/.test(editModalSrc)
-      && /\.gp-em-foot \.gw-pack-btn\[data-gw-unpack-all\] \.gp-em-foot-ico\{color:var\(--accent-purple/.test(editModalSrc)
-      && /\.gp-em-foot \.gw-pack-btn\[data-gw-summary\] \.gp-em-foot-ico\{color:var\(--success/.test(editModalSrc)
-      && /\.gp-em-foot \.gw-pack-btn:disabled \.gp-em-foot-ico\{color:var\(--text-tertiary/.test(editModalSrc),
-      'the inline-SVG footer icons retain semantic colors instead of inheriting the muted button text');
+      'the footer status and each bulk action carry their own glyph span');
+    // A colour emoji does not inherit `color:`, so the per-button semantic
+    // colour rules are dead weight here. They are REMOVED, not left as a no-op,
+    // and the three bulk actions are told apart by their glyph instead.
+    t.assert(editModalSrc.indexOf('.gp-em-foot .gw-pack-btn[data-gw-pack-all] .gp-em-foot-ico{color:') === -1
+      && editModalSrc.indexOf('.gp-em-foot .gw-pack-btn:disabled .gp-em-foot-ico{color:') === -1,
+      'the footer icon colour rules are gone — a colour emoji ignores them, so they could only mislead');
+    t.assert(!/\.gp-em-foot-ico\{[^}]*color:/.test(editModalSrc),
+      'and no other colour rule hangs off the footer glyph class either');
     const footBtns = buttonsIn(live.footHtml);
-    t.assert(footBtns.length > 0 && footBtns.every((b) => !EMOJI.test(b)),
-      'no footer button carries an emoji control glyph any more (got: '
-        + (footBtns.join(' ').match(new RegExp(EMOJI.source, 'gu')) || []).join(' ') + ')');
+    const glyphOf = (b) => (b.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>([^<]+)<\/span>/) || [])[1] || '';
+    t.assert(footBtns.length > 0 && footBtns.every((b) => glyphOf(b) !== ''),
+      'every footer button carries its own emoji glyph (got: '
+        + footBtns.map(glyphOf).join(' ') + ')');
+    const glyphs = footBtns.map(glyphOf);
+    t.assert(new Set(glyphs).size === glyphs.length,
+      'and no two footer buttons share a glyph — they are told apart BY the glyph now that color: is gone (got: '
+        + glyphs.join(' ') + ')');
 
     // 4. Dead-weight rows: the used/unused state is an icon + a word.
     const dw = String(live.mainEl.innerHTML);
@@ -8361,18 +8594,23 @@ async function runTests() {
     const iconSpans = live.footHtml.match(/<span class="gp-em-[^"]*-ico"[^>]*>/g) || [];
     t.assert(iconSpans.length > 0 && iconSpans.every((s) => s.indexOf('aria-hidden="true"') !== -1),
       'every footer icon span is aria-hidden, so the control name is its text label alone');
-    t.assert(footBtns.every((b) => /<svg[\s\S]*<\/svg>[\s\S]*[A-Za-z0-9À-ÿ]/.test(b)),
+    t.assert(footBtns.every((b) => /<span class="gp-em-foot-ico"[^>]*>[^<]+<\/span>[\s\S]*[A-Za-z0-9À-ÿ]/.test(b)),
       'no icon-bearing footer control is icon-only (each keeps a readable label)');
 
     // 6. Pre-boot fallback: no registry → plain text, no orphan icon spans.
+    //    The FOOTER no longer consults the registry at all (its glyphs are
+    //    inline constants), so it is unchanged by the pre-boot path — which is
+    //    the point: there is no name to mistype and therefore no "renders
+    //    nothing" failure mode left down there. The head still has both.
     const bare = setup({ noUiIcons: true });
     t.assert(bare.footHtml.indexOf('ul-ico-svg') === -1
       && bare.footHtml.indexOf('data-gw-pack-all') !== -1
       && bare.footHtml.indexOf('data-gw-summary') !== -1,
-      'without the registry the footer keeps every control and simply drops the icons');
-    t.assert(bare.footHtml.indexOf('class="gp-em-foot-ico"') === -1
-      && bare.head.indexOf('class="gp-em-seg-ico"') === -1,
-      'the missing-registry path emits no empty icon spans (an aria-hidden box with no content)');
+      'without the registry the footer keeps every control and its emoji glyph');
+    t.assert((bare.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>[^<]+<\/span>/g) || []).length === 5,
+      'the footer\'s glyphs are inline, so pre-boot cannot drop one of them');
+    t.assert(bare.head.indexOf('class="gp-em-seg-ico"') === -1,
+      'the missing-registry path emits no empty icon spans in the head chrome');
     t.assert(bare.head.indexOf('Dead Weight') !== -1 || bare.head.indexOf('Edit Pack') !== -1,
       'the fallback still states the segmented labels as readable text');
   });
@@ -8999,6 +9237,68 @@ async function runTests() {
       t.assert(/_wirePackSummaryActions\(ov/.test(gwSrc),
         'the gear-weight summary binds the same shared actions');
     });
+  });
+
+  await tester.group('The pack role badge says CARRIED, and the dict owns that wording', (t) => {
+    // User report: the summary row badge read "packed", which reads as a
+    // checkbox state ("is it in the bag?") rather than what the item IS on this
+    // trip. The badge is a ROLE, so it says carried — and the i18n dict owns
+    // that word for BOTH summaries (the checklist modal here and the
+    // optimizer's), so the two can never disagree (AGENTS.md §5.5).
+    const items = [
+      { _name: 'Trail Sandals', name: 'Trail Sandals', category: 'Footwear', weight: 420, weightType: 'carry' },
+      { _name: 'Puffy Jacket', name: 'Puffy Jacket', category: 'Clothing', weight: 310, weightType: 'worn' },
+      { _name: 'Trail Mix', name: 'Trail Mix', category: 'Food', weight: 180, weightType: 'consumable' },
+    ];
+    const packed = { 'Trail Sandals': true, 'Puffy Jacket': true, 'Trail Mix': true };
+
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const html = sb.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
+    t.assert(html.indexOf('<span class="sum-role-badge role-packed">carried</span>') !== -1,
+      'the carried role renders as "carried", not "packed" (got ' +
+        JSON.stringify((html.match(/<span class="sum-role-badge[^<]*<\/span>/) || [''])[0]) + ')');
+    // The DOM id is NOT the word: it stays `packed` because the weight sums,
+    // the `role-*` colour rules and the group split are keyed on it. Renaming
+    // the class would silently repaint the badge and break the three buckets.
+    t.assert(/class="sum-role-badge role-(packed|worn|consumable)"/.test(html)
+      && html.indexOf('role-carried') === -1,
+      'the badge keeps its role-* class id (blue/green/amber) — only the word changes');
+    t.assert(html.indexOf('role-worn">worn<') !== -1 && html.indexOf('role-consumable">consumable<') !== -1,
+      'the other two roles are untouched');
+    t.assert(html.indexOf('>packed<') === -1,
+      'no bare "packed" label survives anywhere in the summary modal');
+
+    // The label is TRANSLATED, not hardcoded: the Spanish locale renders the
+    // dict's ES value, and the copy-to-clipboard payload says the same word as
+    // the visible row (it is the same model).
+    const sbEs = buildSandbox({ storage: { td_locale: 'es' } });
+    sbEs.sandbox.window.i18nDict = {
+      'panel.gearOptimizer.rolePacked': { en: 'carried', es: 'llevado' },
+      'panel.gearOptimizer.roleWorn': { en: 'worn', es: 'usado' },
+      'panel.gearOptimizer.roleConsumable': { en: 'consumable', es: 'consumible' },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbEs.sandbox);
+    const htmlEs = sbEs.sandbox._buildPackSummaryModalHtml(items, packed, { title: 'Packed Items Summary' });
+    t.assert(htmlEs.indexOf('role-packed">llevado<') !== -1,
+      'the carried role resolves in Spanish');
+    const textEs = sbEs.sandbox._packSummaryText(sbEs.sandbox._packSummaryModel(items, packed), 'Packed Items Summary');
+    t.assert(textEs.indexOf('(llevado,') !== -1 && textEs.indexOf('(packed,') === -1,
+      'the copied checklist names the role the badge shows (got ' +
+        JSON.stringify(textEs.split('\n').filter((l) => l.indexOf('[x]') === 0)) + ')');
+
+    // The dict is the ONE owner: the real i18n file states both locales (flat
+    // per-locale string entries, reshaped to {en, es} for window.i18nDict by
+    // the shell), and the optimizer's summary reads the same key rather than a
+    // second literal.
+    const dictSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const hits = (needle) => dictSrc.split(needle).length - 1;
+    t.assert(hits("'panel.gearOptimizer.rolePacked': 'carried',") === 1
+      && hits("'panel.gearOptimizer.rolePacked': 'llevado',") === 1,
+      'the shared dict carries EN "carried" + ES "llevado" for the carried role (once each)');
+    const gopSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'panels', 'GearOptimizerPanel.mjs'), 'utf8');
+    t.assert(/panel\.gearOptimizer\.role' \+/.test(gopSrc),
+      'the optimizer summary resolves the same role key, so both summaries share one vocabulary');
   });
 
   return tester.report();
