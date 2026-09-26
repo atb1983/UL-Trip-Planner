@@ -2919,8 +2919,10 @@
   // Rule: the SMALLEST pack that FITS the load wins — least overkill is what a
   // pack recommendation means, and it is the answer a user expects ("tell me
   // the pack for this trip", not "tell me my biggest pack"). It fits when the
-  // load stays inside every bound it declares: loadG <= comfortWeightG and the
-  // ~100 g/L volume estimate <= capacityL.
+  // load stays inside every bound it declares: loadG ≤ comfortWeightG and the
+  // ~100 g/L volume estimate ≤ capacityL. (U+2264 rather than the ASCII
+  // two-character less-than/equals spelling, which is a hit for
+  // audit:parse5-fragile whenever it appears in a comment.)
   //
   // When NOTHING fits, the pack that is LEAST over is the reference, so the
   // warning states the mildest true thing rather than the worst case. Overload
@@ -4336,6 +4338,12 @@
       'body{font-family:Inter,system-ui,-apple-system,sans-serif;padding:0}' +
       '.gop-pack-summary-overlay{position:static!important;display:block!important;inset:auto!important;padding:0!important;background:#eef3f8!important;backdrop-filter:none!important;animation:none!important}' +
       '.pack-summary-modal{display:block!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:0 10px 30px rgba(15,39,66,.12)!important;background:#fff!important;color:#172033!important;animation:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      // The `[hidden]` guard the print document owes its own display rule
+      // (audit:hidden-display pairs this selector with the live page's
+      // `#pack-summary-modal` hide by token; the print window strips the
+      // attribute deliberately, so this is inert there — and honest if it is
+      // ever left on). Same remedy the gate's own message prescribes.
+      '.pack-summary-modal[hidden]{display:none!important}' +
       '.summary-modal-header{padding:26px 34px!important;background:linear-gradient(135deg,#102a43,#164e63)!important;border:0!important;display:flex!important;align-items:flex-start!important}' +
       '.summary-modal-title{color:#fff!important;font-size:21px!important;line-height:1.25!important;display:flex!important;flex-direction:column!important;gap:12px!important}' +
       '.summary-modal-title>span:first-child{font-family:Sora,Inter,system-ui,sans-serif;font-size:22px!important;font-weight:900!important;letter-spacing:-.02em!important}' +
@@ -5035,7 +5043,15 @@
     if (!cur) { _chipPopClose(); return; }
     var isSug = !cur.raw;
     var name = cur.name;
-    var ico = cur.icon || cat.icon;
+    // The photo well carries the ITEM'S OWN visual, through the SAME seam the
+    // matrix chips use (`_itemVisual`): the saved photo when the closet has
+    // one, else the emoji detected for the item, else the layer icon, else the
+    // category icon. It used to be the bare layer/category glyph, so a closet
+    // item WITH a photo opened its popover showing a generic layer emoji while
+    // the chip beside it showed the real photo — the same item wore two faces
+    // in one view (user report: "item detail is not loading the image (or
+    // emoji) of the item if available").
+    var visual = _itemVisual(cur, cat.icon);
     // Taxonomy badges (user: "the ACTIVE could be a badge with an icon
     // (subcategory) we need the category (clothing) as well before the
     // active"): category icon + label in the canonical category color, then
@@ -5127,7 +5143,7 @@
           name: name,
           badgeHtml: badgeHtml,
           closeHtml: closeHtml,
-          photoHtml: ico,
+          photoHtml: visual,
           url: cur.raw ? (cur.raw.url || cur.raw.imgUrl || '') : '',
           tagsHtml: tagsHtml,
           tempHtml: _tempChipHtml(isSug ? ['any'] : cur.temp),
@@ -5137,7 +5153,7 @@
         })
       : // Fallback (shared module absent — test sandbox): compact summary.
         '<div class="gop-mcp-head">' +
-          '<span class="gop-mcp-title"><span class="gop-mcp-ico">' + ico + '</span><span class="gop-mcp-name">' + _esc(name) + '</span></span>' +
+          '<span class="gop-mcp-title"><span class="gop-mcp-ico">' + visual + '</span><span class="gop-mcp-name">' + _esc(name) + '</span></span>' +
           closeHtml +
         '</div>' +
         '<div class="gop-mcp-tags">' + badgeHtml + '</div>' +

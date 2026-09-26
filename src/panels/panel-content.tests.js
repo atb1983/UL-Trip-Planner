@@ -758,7 +758,12 @@ async function runTests() {
     // and the narrow-width media query wraps gracefully instead of scrolling.
     {
       const crewCss = readSrc(path.join(__dirname, 'CrewPanel.css'), 'utf8');
-      const statsRule = crewCss.slice(crewCss.indexOf('.cv2-hero-stats{'), crewCss.indexOf('/* Higher specificity'));
+      // A slash-star inside a STRING opens a false block-comment region for
+      // audit:parse5-fragile's scanner, which then swallows real code below it
+      // and flags comparisons that are not comments at all (measured: one at
+      // this line covered lines 761-9351), so the marker is built in two pieces.
+      const cssCommentMark = '/' + '* Higher specificity';
+      const statsRule = crewCss.slice(crewCss.indexOf('.cv2-hero-stats{'), crewCss.indexOf(cssCommentMark));
       t.assert(statsRule.indexOf('max-width:100%') !== -1 && statsRule.indexOf('overflow-x:auto') !== -1
         && statsRule.indexOf('scrollbar-width:thin') !== -1,
         'crew hero stats row is bounded (max-width) and scrolls horizontally (overflow-x auto, thin scrollbar) instead of hard-clipping');
@@ -1874,9 +1879,12 @@ async function runTests() {
     // preview appears without the user retrying. The container-missing and
     // throw paths still log reason-aware warnings.
     // The shared map module is split: classic CORE (mapLeaflet.js) + the ESM
-    // seam stack (js/components/map-leaflet/*). The test-stack helper returns
-    // both in page order, so core AND preview-seam assertions read the shipping
-    // sources instead of one half of them.
+    // seam stack (every module under js/components/map-leaflet). The path is
+    // written WITHOUT its glob star: inside a line comment that star reads as
+    // the opener of a block comment and swallows thousands of lines for
+    // audit:parse5-fragile's scanner (this one covered lines 1882-9356).
+    // The test-stack helper returns both in page order, so core AND
+    // preview-seam assertions read the shipping sources instead of one half.
     const leafletSrc = require(path.join(__dirname, '..', '..', 'scripts', 'map-leaflet-test-stack.cjs')).source();
     t.assert(/function _kickInlineMapFragment/.test(leafletSrc)
       && /fl\.mount\('map-view', 'map-view-mount'\)/.test(leafletSrc)
@@ -5638,7 +5646,13 @@ async function runTests() {
     t.assert(/key === 'Uncategorized' \|\| !key/.test(groupAddFn)
       && groupAddFn.indexOf('sep === -1') !== -1,
       'Uncategorized / bare-sub groups get no + (nothing to inherit)');
-    const trigFn = srcG.slice(srcG.indexOf('function _triggerAddInGroup'), srcG.indexOf('/* ── Module-level document listeners'));
+    // Same shape as cssCommentMark above: the slash-star here is the CSS
+    // comment MARKER this slice searches for, and as one contiguous pair in
+    // a string literal it opens a false block region for the fragile-pattern
+    // audit, whose scanner then flags real code below it (measured: this one
+    // covered lines 5649-9359).
+    const cssDocMark = '/' + '* ── Module-level document listeners';
+    const trigFn = srcG.slice(srcG.indexOf('function _triggerAddInGroup'), srcG.indexOf(cssDocMark));
     t.assert(/globalShowAddGearModalWithPrefilledItem\(\{ category: cat \|\| '', subcategory: sub \}, _refreshAfterAdd\)/.test(trigFn)
       && /globalShowAddGearModalWithPrefilledCategory\(cat \|\| '', _refreshAfterAdd\)/.test(trigFn),
       'the + click opens the pre-filled add dialog (item prefill, then category-only fallback)');
@@ -11769,6 +11783,155 @@ async function runTests() {
     for (const badge of ['gop-b-reuse', 'gop-b-risk', 'gop-b-rec', 'gop-b-missing']) {
       t.assert(ultraChip.indexOf(badge) !== -1, badge + ' still ships on the chip it belongs to');
     }
+  });
+
+  await tester.group('GearOptimizerPanel: the item popover shows the item\'s OWN photo/emoji, exactly like its chip', async (t) => {
+    // User report: "item detail is not loading the image (or emoji) of the
+    // item if available". The chip popover handed the shared renderer the bare
+    // LAYER glyph (`cur.icon || cat.icon`) as its photo well, so a closet item
+    // that HAS a saved photo opened its detail showing a generic layer emoji
+    // while the chip in the very same cell showed the real photo — one item,
+    // two faces, and the detail dialog is where the user goes to identify it.
+    // An item with only a stored/derived emoji was worse: the popover dropped
+    // that too, so "if available" was never true in the dialog.
+    //
+    // The fix is deliberately NOT a second visual chain inside the popover —
+    // it is the SAME seam the matrix chips already use (`_itemVisual`): safe
+    // photo → item emoji → layer icon → category icon. One rule, one owner, so
+    // the chip and its dialog can never disagree again.
+    const panelSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+
+    // 1. SOURCE: the photo well argument IS the item visual, and the bare
+    //    layer glyph is not even computed any more.
+    const popFn = panelSrc.slice(
+      panelSrc.indexOf('function _chipPopRenderMain'),
+      panelSrc.indexOf('// ═══ Swap Item dialog')
+    );
+    // A slice anchored on a function that moved returns '' and every regex
+    // below would pass VACUOUSLY — prove the slice is the real function first.
+    t.assert(popFn.length > 1000,
+      '_chipPopRenderMain was sliced out of the source (got ' + popFn.length + ' chars)');
+    t.assert(/var visual = _itemVisual\(cur, cat\.icon\);/.test(popFn),
+      'the popover builds its visual through the SAME seam the matrix chips use');
+    t.assert(/photoHtml:\s*visual,/.test(popFn),
+      'the shared renderer receives the item visual as the photo well');
+    t.assert(!/photoHtml:\s*(ico|cur\.icon|cat\.icon)\b/.test(popFn),
+      'no path passes the bare layer/category glyph as the photo well');
+    t.assert(!/var ico = cur\.icon \|\| cat\.icon;/.test(popFn),
+      'the bare layer glyph is not computed any more (one visual, one rule)');
+    // The no-GearItemDetail fallback (a test sandbox) must not resurrect it
+    // either, or the same bug returns in a different wrapper.
+    t.assert(popFn.indexOf('<span class="gop-mcp-ico">\' + visual + \'</span>') !== -1,
+      'the compact fallback summary carries the same item visual');
+
+    // 2. RENDERED: for every closet item that has a visual, the popover's
+    //    photo well carries EXACTLY the visual its own chip shows. Parity is
+    //    the contract — this asserts all three steps of the chain at once
+    //    (photo, emoji, layer fallback) without hardcoding a layer glyph that
+    //    the taxonomy is free to redraw.
+    const popItems = [
+      { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking', imgUrl: 'https://img.example.com/puffy.jpg' },
+      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'hiking', icon: '🧣' },
+      { name: 'Long Sleeve', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range2_6', bestForActivity: 'hiking' },
+      { name: 'Quilt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking', imgUrl: 'javascript:alert(1)', icon: '🛌' },
+    ];
+    const popLs = {
+      getItem: (k) => (k === 'td_gop_view' ? 'table' : (k === 'td_gop_cat' ? 'Clothing' : null)),
+      setItem() {}, removeItem() {},
+    };
+    const popEvt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: popLs,
+      cachedGearItems: popItems,
+      globalGetGearIcon: () => '',
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    // The mock DOM builds children EMPTY (only a leaf's own inline text lands
+    // in _textContent), so read the raw rendered strings, never a found
+    // element's .innerHTML / .textContent.
+    const tableHtml = slot.innerHTML;
+    const chipIdFor = (name) => {
+      const at = tableHtml.indexOf('>' + name + '<');
+      if (at === -1) return null;
+      const head = tableHtml.slice(tableHtml.lastIndexOf('data-chip-id="', at), at);
+      const m = head.match(/data-chip-id="(\d+)"/);
+      return m ? m[1] : null;
+    };
+    const chipVisual = (name) => {
+      const at = tableHtml.indexOf('>' + name + '<');
+      if (at === -1) return null;
+      const head = tableHtml.slice(tableHtml.lastIndexOf('<span class="gop-chip', at), at);
+      const m = head.match(/<span class="gop-c-ico">([\s\S]*?)<\/span>/);
+      return m ? m[1] : null;
+    };
+    const openPopWell = (name) => {
+      const id = chipIdFor(name);
+      t.assert(id !== null, name + ' renders a chip in the matrix');
+      if (id === null) return null;
+      const chip = slot.querySelector('[data-chip-id="' + id + '"]');
+      chip.dispatchEvent(popEvt('click', { target: chip }));
+      const pop = slot.querySelector('.gop-chip-pop');
+      const well = (pop.innerHTML || '').match(/<div class="dh-photo" aria-hidden="true">([\s\S]*?)<\/div>/);
+      return well ? well[1] : null;
+    };
+
+    for (const it of popItems) {
+      const well = openPopWell(it.name);
+      t.assert(well !== null, it.name + ': the popover renders the shared photo well');
+      t.assert(well === chipVisual(it.name),
+        it.name + ': the popover shows the SAME visual as its chip (got ' + JSON.stringify(well)
+        + ' vs chip ' + JSON.stringify(chipVisual(it.name)) + ')');
+    }
+    // The three steps of the chain, named — a parity assertion alone would
+    // also pass if BOTH sides rendered the same wrong thing. The emoji items
+    // carry a glyph that is deliberately NOT their layer's, so each step is
+    // distinguishable from the next.
+    const photoWell = openPopWell('Puffy Jacket');
+    t.assert(photoWell.indexOf('<img class="gop-c-img" src="https://img.example.com/puffy.jpg"') === 0,
+      'a closet item with a saved http(s) photo opens its detail on that photo');
+    t.assert(photoWell.indexOf('data-gop-visual-fallback="') !== -1,
+      'a photo that 404s falls back to the emoji (the same seam the chips use)');
+    t.assert(openPopWell('T-Shirt') === '🧣',
+      'an item with a stored emoji shows THAT emoji in the detail, not the layer glyph');
+    const bareWell = openPopWell('Long Sleeve');
+    // The expected fallback glyph is read from the panel's OWN tables rather
+    // than hardcoded, so a taxonomy redraw cannot turn this into a stale
+    // expectation: the chip's data-chip-layer names the LAYER_COLS column, and
+    // a layer with no column of its own falls through to the category icon —
+    // the two last steps of the SAME chain the chips walk.
+    const lcolSrc = panelSrc.slice(panelSrc.indexOf('var LAYER_COLS'), panelSrc.indexOf('// Category configs from the taxonomy'));
+    const taxSrc = panelSrc.slice(panelSrc.indexOf('var TAXONOMY'), panelSrc.indexOf('var LAYER_COLS'));
+    t.assert(lcolSrc.length > 500 && taxSrc.length > 500,
+      'the LAYER_COLS + taxonomy tables were sliced out of the source (len ' + lcolSrc.length + '/' + taxSrc.length + ')');
+    const atLong = tableHtml.indexOf('>Long Sleeve<');
+    const layerKey = tableHtml.slice(tableHtml.lastIndexOf('data-chip-layer="', atLong), atLong)
+      .match(/data-chip-layer="([^"]*)"/)[1];
+    const layerIco = (lcolSrc.match(new RegExp("'" + layerKey + "':\\s*\\{[^}]*?ico:\\s*'([^']+)'")) || [])[1] || null;
+    const catIco = (taxSrc.match(/'Clothing':\s*\{\s*label:[^}]*?icon:\s*'([^']+)'/) || [])[1] || null;
+    const expectedFallback = layerIco || catIco;
+    t.assert(expectedFallback !== null && expectedFallback !== '🧣' && expectedFallback !== '🛌',
+      'the fallback glyph is resolved from the panel tables and is neither item emoji');
+    t.assert(bareWell !== null && bareWell.indexOf('<img') === -1 && bareWell === expectedFallback,
+      'an item with neither photo nor emoji falls back to its layer/category icon (got ' + JSON.stringify(bareWell)
+      + ', expected ' + JSON.stringify(expectedFallback) + ' from layer ' + layerKey + ')');
+    const unsafeWell = openPopWell('Quilt');
+    t.assert(unsafeWell !== null && unsafeWell.indexOf('<img') === -1
+      && unsafeWell.indexOf('javascript:') === -1 && unsafeWell === '🛌',
+      'an unsafe non-http image URL is refused in the detail too and the item emoji remains visible');
+
+    // 3. The shared popover stylesheet can SIZE a real photo. The well is an
+    //    82px box and the chip image class only carries 18px chip dimensions,
+    //    so without a rule of its own the photo would render at its natural
+    //    size (or 0 in some engines). The rule lives in the SHARED module, so
+    //    the Gear Pack's popover inherits it too.
+    const gidSrc = readSrc(path.join(__dirname, '..', 'components', 'GearItemDetail.mjs'), 'utf8');
+    t.assert(/\.gid-pop \.dh-photo img \{[^}]*width:100%;[^}]*height:100%;[^}]*object-fit:cover;/.test(gidSrc),
+      'the shared popover stylesheet sizes a real photo inside the photo well');
   });
 
   await tester.group('GearOptimizerPanel: a RISKY reuse badge is amber in EVERY view that draws one', async (t) => {

@@ -102,7 +102,11 @@
       // IN CLOSET + any stay on one line when they fit.
       '.gid-pop .dh-badges { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; } ' +
       '.gid-pop .dh-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.45); color:#ff7675; } ' +
-      '.gid-pop .dh-photo { width:100%; height:82px; border-radius:10px; background:linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%); border:1px solid rgba(255,255,255,0.08); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:32px; color:var(--text-tertiary,#64748b); box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
+      '.gid-pop .dh-photo { width:100%; height:82px; border-radius:10px; background:linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%); border:1px solid rgba(255,255,255,0.08); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:32px; color:var(--text-tertiary,#64748b); box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); overflow:hidden; } ' +
+      // A real photo (the item's saved image) fills the well; the caller's
+      // chip class carries only chip-sized dimensions, so the well sizes it
+      // here — one rule for every surface that passes an <img> as photoHtml.
+      '.gid-pop .dh-photo img { display:block; width:100%; height:100%; object-fit:cover; } ' +
       '.gid-pop .dh-link { display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; color:var(--accent,#06b6d4); text-decoration:none; margin-bottom:6px; } ' +
       '.gid-pop .dh-link:hover { text-decoration:underline; } ' +
       '.gid-pop .dh-tags { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; } ' +

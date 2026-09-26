@@ -142,7 +142,7 @@ function bandForTemp(temp) {
   var t = Number(temp);
   // A BLANK temperature is missing data, not zero degrees. `Number('')`,
   // `Number('   ')` and `Number(null)` are all 0 and all passed the isNaN
-  // test, so an empty form field fell straight through to `t <= 2` and
+  // test, so an empty form field fell straight through to `t ≤ 2` and
   // answered `range0_2` — a full deep-winter requirement set (gloves, shell
   // and static) for a trip whose temperature nobody had entered. The two
   // other "no data" spellings (`undefined`, a non-numeric string) already
