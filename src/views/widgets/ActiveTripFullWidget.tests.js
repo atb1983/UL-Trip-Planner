@@ -50,6 +50,28 @@ function stripEsm(src) {
     .replace(/^\s*export\s+/gm, '');
 }
 
+/**
+ * A card child for the collapse mocks.
+ *
+ * The real DOM child answers BOTH `classList.contains(c)` and
+ * `matches(selectorList)`, and the shared collapse owner
+ * (js/card-toggle.mjs) asks the second: one `keep` selector list
+ * ('.atf-card-head, .br-card-sep') is how that one owner serves both the
+ * Active Trip head and the Briefing head without a second implementation.
+ * A mock answering only `contains` cannot express a selector list, so it
+ * would silently fail to spare the head and the card would collapse whole —
+ * a failure in the mock, not in the code. Implement both, as the DOM does.
+ */
+function mockCardChild() {
+  const classes = Array.prototype.slice.call(arguments);
+  return {
+    classList: { contains: (c) => classes.indexOf(c) !== -1 },
+    matches: (sel) => String(sel).split(',').some(
+      (part) => classes.indexOf(part.trim().replace(/^\./, '')) !== -1),
+    style: {}
+  };
+}
+
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ActiveTripFullWidget.mjs'), 'utf8');
 // Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the widget in
@@ -61,6 +83,16 @@ const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 
 // service rather than letting the widget fall back to a made-up denominator.
 const journalServiceSrc = fs.readFileSync(
   path.join(WIDGET_DIR, '..', '..', 'services', 'JournalService.mjs'), 'utf8');
+// GearPackCore owns the checklist AND the used-state map beside it. The widget
+// imports its used-state seams as real ESM; stripEsm drops that import, so the
+// sandbox gets the REAL core first (same pattern as HydrationTrackerWidget's
+// harness) instead of a hand-written stand-in.
+const gearPackCoreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
+// The collapsible-card switch has ONE owner (js/card-toggle.mjs), and the
+// widget's `_wireAtfCardToggle` is a three-line delegation to it. The harness
+// loads the real module — not a hand-written stand-in — so these tests
+// exercise the shared collapse logic itself.
+const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'card-toggle.mjs'), 'utf8');
 
 /** Slot mock: captures innerHTML + a card with addEventListener/fire. */
 function buildMockSlot() {
@@ -145,15 +177,35 @@ function buildSandbox(opts) {
   vm.createContext(sb);
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
   vm.runInContext(stripEsm(journalServiceSrc), sb);
-  return { sandbox: sb, deployCalls: deployCalls, panelCalls: panelCalls, panelProps: panelProps, storage: storage };
+  vm.runInContext(stripEsm(gearPackCoreSrc), sb, { filename: 'GearPackCore.mjs' });
+  vm.runInContext(stripEsm(cardToggleSrc), sb, { filename: 'card-toggle.mjs' });
+  return {
+    sandbox: sb, deployCalls: deployCalls, panelCalls: panelCalls, panelProps: panelProps, storage: storage,
+    // The core's used-state seam as it stands BEFORE the widget source is
+    // evaluated. If the panel carries a private reader/writer/toggle it
+    // REBINDS this name while evaluating, so identity after the load is a
+    // behavioural (not regex) proof that the panel consumes the seam instead
+    // of shadowing it.
+    coreUsedToggle: sb._toggleUsedState,
+  };
 }
 
 async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('ActiveTripFullWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'has NO `import ...;` statements');
+    // Used-state has ONE owner. The panel used to keep a private
+    // reader/writer/toggle for `td_gear_used_state` — the same key the Gear
+    // Pack and the dead-weight list write — which is how a surface starts
+    // disagreeing with the pack about what you carried. It now imports the
+    // canonical seams (the widget is a real ESM module: index-shell.html loads
+    // it in the same import block as GearCategoryFullWidget).
+    t.assert(/import \{[^}]*_getUsedState[^}]*_toggleUsedState[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      "imports the canonical used-state read + toggle from '/js/widgets/GearPackCore.mjs'");
+    t.assert(!/function _readUsedState\b/.test(mjsSrc) && !/function _writeUsedState\b/.test(mjsSrc),
+      'the private used-state reader/writer copy is gone');
+    t.assert(mjsSrc.indexOf("'td_gear_used_state'") === -1,
+      'the panel no longer names the used-state storage key itself (GearPackCore owns it)');
     t.assert(/window\.mountActiveTripFull\s*=/.test(mjsSrc),
       'mount function attached to window.mountActiveTripFull');
     t.assert(/WidgetRegistry\.register\('ActiveTripFull'/.test(mjsSrc),
@@ -1806,6 +1858,42 @@ async function runTests() {
     t.assert(html.indexOf('gp2-actions') !== -1, 'gear tab renders action buttons');
     t.assert(html.indexOf('atf-pack-all') !== -1 && html.indexOf('atf-reset-pack') !== -1,
       'gear tab keeps Pack All and Reset buttons');
+    // The READ half of the seam: the pane's dead weight is the canonical
+    // `td_gear_used_state` map (one Puffy Jacket marked unused = 450 g), not a
+    // private copy that could disagree with the Gear Pack's own audit.
+    t.assert(html.indexOf('id="atf-g-dead">450 g<') !== -1,
+      'dead-weight tile reads the canonical used-state map (got: '
+        + (html.match(/id="atf-g-dead">[^<]*/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('450 g (1 unused)') !== -1,
+      'the dead-weight status line states the same canonical figure');
+
+    // The MUTATION half: clicking a row toggle must flip the same map through
+    // GearPackCore's transition, so the Gear Pack's dead-weight list sees it.
+    const btnCls = new Set(['used']);
+    const btn = {
+      _name: 'Tent', textContent: '', title: '',
+      classList: {
+        toggle(c, on) { if (on) btnCls.add(c); else btnCls.delete(c); },
+        contains(c) { return btnCls.has(c); },
+      },
+      getAttribute(k) { return k === 'data-atf-dw-name' ? this._name : ''; },
+      addEventListener(type, fn) { this._h = this._h || {}; this._h[type] = fn; },
+      closest() { return null; },
+    };
+    slot._all['[data-atf-dw-toggle]'] = [btn];
+    t.assert(sb.sandbox._toggleUsedState === sb.coreUsedToggle,
+      'the widget did not rebind GearPackCore\'s used-state seam while loading '
+        + '(a private copy would shadow it with a different function)');
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    t.assert(!!btn._h && !!btn._h.click, 'the dead-weight toggle is wired');
+    btn._h.click({ stopPropagation() {} });
+    const used = JSON.parse(sb.storage['td_gear_used_state']);
+    t.assert(used.Tent === false,
+      'clicking the toggle writes the canonical used-state map (got ' + JSON.stringify(used) + ')');
+    t.assert(used['Puffy Jacket'] === false,
+      'and leaves the other entries alone — a targeted flip, not a rewrite');
+    t.assert(btn.textContent === '✗ unused' && btnCls.has('unused'),
+      "the row repaints from the seam's answer");
   });
 
   // ── 2026-09 audit pass: correctness + briefing-parity additions ──────────
@@ -2668,9 +2756,9 @@ async function runTests() {
       addEventListener: function (type, fn) { toggleHandlers[type] = fn; },
     };
     const cardChildren = [
-      { classList: { contains: function (c) { return c === 'br-card-head'; } }, style: {} },
-      { classList: { contains: function (c) { return c === 'br-card-sep'; } }, style: {} },
-      { classList: { contains: function () { return false; } }, style: {} },
+      mockCardChild('br-card-head'),
+      mockCardChild('br-card-sep'),
+      mockCardChild(),
     ];
     const card = {
       children: cardChildren,
@@ -2763,8 +2851,8 @@ async function runTests() {
         addEventListener(type, fn) { handlers[type] = fn; },
       };
       const children = [
-        { classList: { contains: (c) => c === 'atf-card-head' }, style: {} },
-        { classList: { contains: () => false }, style: {} },
+        mockCardChild('atf-card-head'),
+        mockCardChild(),
       ];
       const card = {
         children: children,
@@ -2860,9 +2948,9 @@ async function runTests() {
       };
       const classes = {};
       const children = [
-        { classList: { contains: (c) => c === 'atf-card-head' }, style: {} },
-        { classList: { contains: () => false }, style: {} },
-        { classList: { contains: () => false }, style: {} },
+        mockCardChild('atf-card-head'),
+        mockCardChild(),
+        mockCardChild(),
       ];
       return {
         more: more, chev: chev, cardToggle: cardToggle, handlers: handlers,
@@ -3015,9 +3103,9 @@ async function runTests() {
         addEventListener(type, fn) { handlers[type] = fn; },
       };
       const children = [
-        { classList: { contains: (c) => c === 'atf-card-head' }, style: {} },
-        { classList: { contains: () => false }, style: {} },
-        { classList: { contains: () => false }, style: {} },
+        mockCardChild('atf-card-head'),
+        mockCardChild(),
+        mockCardChild(),
       ];
       return {
         toggle: toggle, children: children, handlers: handlers,

@@ -36,6 +36,17 @@
 /* ── Compact-drawer footer: "Open full pitch guide" CTA ── */
 .pg-open-full-cta-row {
   display: flex;
+  /* The two CTAs are SEPARATE controls, and the separation is load-bearing.
+     This row had no gap at all: two `flex: 1` bordered buttons met edge to
+     edge, so the pair read as ONE control split by a 2px seam — which is
+     exactly the "no separation" report. The gap is what tells a reader the
+     left button ends there; the borders alone cannot, because both buttons
+     carry the same border, the same fill and the same weight.
+     `flex-wrap` keeps that honest when the labels stop fitting side by side:
+     the pair drops to full-width rows with the SAME gap between them, rather
+     than the gap being the first thing to give. */
+  gap: 10px;
+  flex-wrap: wrap;
   justify-content: stretch;
   margin-top: 14px;
   padding-top: 12px;
@@ -47,7 +58,12 @@
   margin: 0;
   padding: 10px 14px;
   min-height: 44px; /* touch target (§5.2) */
-  flex: 1;
+  /* A 160px basis, not `flex: 1`: the pair wraps before the long label
+     ("Open full pitch guide") is squeezed into an unreadable column, and
+     `min-width: 0` lets the button shrink rather than overflow its own text. */
+  flex: 1 1 160px;
+  min-width: 0;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -113,7 +129,10 @@
 
 .pg-timeline-ribbon {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  /* 210px, not 150px: a card carries four graded pills on the camp row plus
+     two secondary rows, and at 150px every pill wrapped onto its own line —
+     the ribbon read as a wall of one-word chips instead of a comparison. */
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 8px;
 }
 
@@ -132,6 +151,21 @@
   color: inherit;
   width: 100%;
   margin: 0;
+  /* The score rail. --gs is the ONE score colour for this card (set once on
+     the button), so the rail, the chip text and the chip tint can never
+     disagree — the pill used to hardcode an emerald background under graded
+     text. overflow:hidden clips the rail to the card's radius. */
+  overflow: hidden;
+  --gs: var(--accent, #06b6d4);
+}
+
+.pg-day-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--gs);
+  opacity: 0.85;
 }
 
 .pg-day-card:focus-visible {
@@ -150,6 +184,13 @@
   box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
 }
 
+/* The active card's rail is the accent, not the score: selection and severity
+   are different facts and must not be painted the same way. */
+.pg-day-card.active::before {
+  background: var(--accent, #06b6d4);
+  opacity: 1;
+}
+
 .pg-day-head {
   display: flex;
   align-items: center;
@@ -157,16 +198,39 @@
   gap: 6px;
   font-size: 11px;
   font-weight: 800;
-  color: var(--accent, #06b6d4);
+  color: var(--text-primary, #f8fafc);
+}
+
+/* Day label vs date: the label names the card, the date qualifies it. */
+.pg-day-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pg-day-date {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-tertiary, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pg-day-score {
   font-size: 10px;
   font-family: var(--font-mono, monospace);
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
   white-space: nowrap;
+  color: var(--gs);
+  /* Tint from the SAME colour as the text (the old hardcoded
+     rgba(16,185,129,0.12) was emerald whatever the score). Flat colour first
+     as the no-color-mix fallback. */
+  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--gs) 16%, transparent);
 }
 
 .pg-day-meta {
@@ -194,20 +258,38 @@
   gap: 4px;
 }
 
+/* Rows after the camp row are context (overnight low, moon, dawn), not the
+   headline: a hairline separates them so the eye lands on the camp hour
+   first, which is the row the card is actually about. */
+.pg-night-row + .pg-night-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 5px;
+}
+
 .pg-night-tag {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
-  color: var(--accent, #06b6d4);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
   white-space: nowrap;
+}
+
+/* The camp-hour row keeps the accent tag: it is the row the score is about. */
+.pg-night-tag--primary {
+  color: var(--accent, #06b6d4);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 10px;
 }
 
 .pg-night-chip {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   font-size: 9px;
   line-height: 1.25;
   font-weight: 600;
@@ -217,6 +299,21 @@
   border-radius: 6px;
   padding: 2px 6px;
   white-space: nowrap;
+}
+
+/* A graded chip: the VALUE takes the WeatherGrades colour (--gx, set by the
+   panel) and the border picks up a whisper of the same, so a hot temp or a
+   strong wind is visible without the label shouting. No --gx → the chip keeps
+   the neutral surface (the metric was unremarkable or absent). */
+.pg-night-val {
+  color: var(--gx, inherit);
+  font-weight: 700;
+}
+
+.pg-night-chip--wind[style*="--gx"],
+.pg-night-chip--temp[style*="--gx"],
+.pg-night-chip--rain[style*="--gx"] {
+  border-color: color-mix(in srgb, var(--gx) 30%, rgba(255, 255, 255, 0.07));
 }
 
 .pg-night-chip--moon {
@@ -235,9 +332,12 @@
   font-style: italic;
 }
 
-/* Overnight low chip — cold/frost tint distinct from the camp-hour chips. */
+/* Overnight low chip — cold/frost tint distinct from the camp-hour chips. Its
+   whole content IS the value (no label), so the grade paints the chip text
+   directly: a hard frost reads colder than a mild night, and the chip keeps
+   its own frost surface either way. */
 .pg-night-chip--low {
-  color: #bae6fd;
+  color: var(--gx, #bae6fd);
   background: rgba(56, 189, 248, 0.08);
   border-color: rgba(56, 189, 248, 0.22);
 }
@@ -315,53 +415,27 @@
   gap: 12px;
 }
 
-/* Title + subtitle stack INSIDE the disclosure button (the icon is the
-   button's own first child now, so this group is the text column only). */
+/* ── Blueprint head: icon leads, texts beside it ──
+   ONE row: the 20px compass icon on the left, the title + subtitle stacked to
+   its right (user request: "place the icon to the left and then the 2 texts to
+   the right of the icon … we could save some height here"). The group was
+   `flex-direction: column`, so the icon sat on its OWN line above the two
+   texts and cost a whole line of head height for nothing — measured 54px for a
+   34px text stack, on a head the user has to scroll past.
+
+   The texts keep their own vertical stack, so only the ICON moved.
+
+   The dead `.pg-sim-title-btn` block that used to sit here is gone: it styled
+   a disclosure BUTTON wrapping this group, which no longer exists (the head
+   cannot be the button — it holds the pickers — so the affordance moved to
+   #pgBtnSimToggle at the end of the row, already covered by the
+   `.pg-sim-toggle .pg-caret` rule above). */
 .pg-sim-title-group {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  min-width: 0;
-}
-
-/* ── Collapsible simulator head ──
-   The same disclosure the accordions use: a native button head carrying
-   aria-expanded/aria-controls, a `.collapsed` state on the container, and the
-   shared caret rotating while open. No inline styles: the panel's own
-   stylesheet owns both states so a re-render cannot half-apply them. */
-.pg-sim-container .pg-sim-title-btn {
-  display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 10px;
-  flex: 1 1 auto;
+  gap: 8px;
   min-width: 0;
-  cursor: pointer;
-  user-select: none;
-  /* Native-button reset (AGENTS.md §5.2) */
-  width: auto;
-  margin: 0;
-  padding: 0;
-  font-family: inherit;
-  font-size: inherit;
-  color: inherit;
-  text-align: left;
-  background: transparent;
-  border: none;
-}
-
-.pg-sim-container .pg-sim-title-btn:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-
-.pg-sim-container .pg-sim-title-btn:hover .pg-sim-title {
-  color: var(--accent, #06b6d4);
-}
-
-.pg-sim-container:not(.collapsed) .pg-sim-title-btn .pg-caret {
-  transform: rotate(180deg);
 }
 
 .pg-sim-container.collapsed .pg-sim-body {
@@ -499,11 +573,11 @@
      leak, AGENTS.md §5.2) — without these the pickers blow up to 48px
      full-width boxes pushed down the row. */
   margin: 0;
-  padding: 0;
+  padding: 0 6px;
   width: auto;
   max-width: 200px;
   height: auto;
-  min-height: 0;
+  min-height: 32px; /* 32px hit target — this measured 15px (AGENTS.md §5.2) */
   line-height: normal;
   display: inline-block;
   background: transparent;
@@ -517,6 +591,12 @@
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
+  border-radius: 8px;
+}
+
+.pg-picker select:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
 }
 
 /* Owned shelter names are longer than a generic model label ('Zpacks Duplex ·
@@ -530,32 +610,16 @@
   color: var(--text-primary, #f8fafc);
 }
 
-/* Packed badge on the shelter picker: the user's OWN shelter (Gear Closet) is
-   the one this trip carries. Same chip vocabulary as the panel's other badges. */
-.pg-shelter-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--success, #10b981);
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  border-radius: 999px;
-  padding: 2px 7px;
-  white-space: nowrap;
-}
-
 .pg-picker select:focus-visible {
   outline: 2px solid var(--accent, #06b6d4);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-/* Status badge for the ACTIVE shelter when it is the user's own (a native
-   <select> can only carry text, so the badge rides beside it). */
+/* ONE badge rule for the shelter picker: a native <select> can only carry
+   text, so the status of the user's OWN shelter (Gear Closet) rides beside it
+   — "Owned" neutral, "In pack" the success tone, since packed is the state
+   that decides which shelter is the trip's default. */
 .pg-shelter-badge {
   display: inline-flex;
   align-items: center;
@@ -949,15 +1013,35 @@
   font-family: var(--font-mono, monospace);
 }
 
-/* Compact one-row heading strip (modal) — the Auto-Align / Presets
-   buttons wrapped off the slider's line in narrower viewports. Keep the
-   whole strip on ONE horizontal row: no wrap, label fixed, slider can
-   shrink, buttons never collapse. Scoped to the simulator container —
-   the drawer keeps its own spacing. */
+/* Heading strip: the SLIDER owns the free width (user request: "use the
+   available width").
+
+   It did not. The range was `flex: 0 1 150px; max-width: 220px` and
+   #pgBtnAutoAlign carried `margin-left: auto`, so on a wide strip the auto
+   margin absorbed every spare pixel: measured in the built app, a 150px slider
+   sat in an 858px strip with a 297px hole between it and the button. The label
+   and the two tools are FIXED-width facts, so the only member that can usefully
+   absorb slack is the heading control itself — that is what now grows, and the
+   auto margin is gone because with the slider growing there is nothing left for
+   it to take (it was the reason the buttons were pinned away from the slider).
+
+   The strip may WRAP as its last resort. With nowrap the fixed members
+   (label 111 + Auto-Align 179 + Presets 87) leave the range 61px on a 478px
+   tablet inspector — a 360° control in 61px. Wrapping keeps one row wherever
+   the row genuinely fits (down to ~615px) and otherwise drops the tools to a
+   second line with a full-width slider, which is the smaller loss. */
 .pg-sim-container .pg-slider-strip {
-  flex-wrap: nowrap;
   gap: 6px;
   padding: 6px 10px;
+}
+
+/* Auto-Align takes the slack on a WRAPPED line only. On the single row the
+   slider has already absorbed the free width, so the auto margin measures 0 —
+   which is exactly why the 297px hole disappeared. When the tools drop to their
+   own line it is what keeps them against the strip's right edge instead of
+   stranded at the left (measured: 195px of dead space beside them). */
+.pg-sim-container .pg-slider-strip #pgBtnAutoAlign {
+  margin-left: auto;
 }
 
 .pg-sim-container .pg-slider-strip .pg-slider-label {
@@ -966,9 +1050,8 @@
 }
 
 .pg-sim-container .pg-slider-strip .orient-range {
-  flex: 0 1 150px;
-  min-width: 56px;
-  max-width: 220px;
+  flex: 1 1 200px;
+  min-width: 200px;
 }
 
 .pg-sim-container .pg-slider-strip .pg-tool-btn,
@@ -978,14 +1061,6 @@
 
 .pg-sim-container .pg-slider-strip .pg-tool-btn {
   white-space: nowrap;
-}
-
-/* The two tools are justified RIGHT (user request): the label + slider keep the
-   left, and the auto margin takes the free space so Auto-Align (and the
-   presets menu after it) land against the strip's right edge whatever the
-   slider's measured width is. */
-.pg-sim-container .pg-slider-strip #pgBtnAutoAlign {
-  margin-left: auto;
 }
 
 /* ── Accordions ── */

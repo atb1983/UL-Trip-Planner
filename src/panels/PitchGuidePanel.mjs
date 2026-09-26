@@ -341,26 +341,80 @@ function _pgActiveLocation(draft, listHint) {
   return list[0] || { label: '', query: 'Current Location' };
 }
 
-// ── Wind severity grading (canonical WeatherGrades palette) ────────
+// ── Weather severity grading (canonical WeatherGrades palette) ─────
 // This module is include-pipeline (no ESM imports), so it reads the shared
 // window.WeatherGrades bridge with an inline mirror of its thresholds as the
 // pre-boot fallback — the same contract PitchWidget / PitchFullWidget / the
-// designer env card use.
-function _pgWindColor(speed) {
-  if (typeof speed !== 'number' || !isFinite(speed)) return null;
+// designer env card use. The bridge is the SINGLE grading for the app: wind,
+// gusts, temperature and rain all resolve through it, so a 30 °C camp hour
+// reads the same amber here as it does on the Conditions card.
+function _pgWeatherColor(kind, value) {
+  if (typeof value !== 'number' || !isFinite(value)) return null;
   var WG = (typeof window !== 'undefined' && window.WeatherGrades) || null;
-  var fn = (WG && typeof WG.windColor === 'function') ? WG.windColor : null;
+  var name = kind + 'Color';
+  var fn = (WG && typeof WG[name] === 'function') ? WG[name] : null;
   if (fn) {
     try {
-      var graded = fn(speed);
+      var graded = fn(value);
       if (graded) return graded;
-    } catch (_) { /* a throwing grader falls through to the mirror below */ }
+    } catch (_) { /* a throwing grader falls through to the mirrors below */ }
   }
-  if (speed < 12) return '#6ee7b7';   // green  — calm
-  if (speed < 25) return '#fcd34d';   // amber  — moderate
-  if (speed < 40) return '#fb923c';   // orange — strong
-  return '#f87171';                    // red    — extreme
+  // Mirrors of WeatherGrades' thresholds, for the pre-boot window.
+  if (kind === 'wind') {
+    if (value < 12) return '#6ee7b7';   // green  — calm
+    if (value < 25) return '#fcd34d';   // amber  — moderate
+    if (value < 40) return '#fb923c';   // orange — strong
+    return '#f87171';                    // red    — extreme
+  }
+  if (kind === 'rain') {
+    if (value <= 10) return '#93c5fd';  // light blue — low chance
+    if (value < 30) return '#60a5fa';   // blue       — possible
+    if (value < 60) return '#38bdf8';   // sky blue   — likely
+    return '#2563eb';                    // deep blue  — heavy
+  }
+  if (kind === 'temp') {
+    if (value <= 0) return '#93c5fd';
+    if (value <= 8) return '#67e8f9';
+    if (value < 15) return '#6ee7b7';
+    if (value <= 30) return '#e2e8f0';  // the band's own text colour: a "fine"
+    if (value <= 34) return '#facc15';  // night is not a heat warning
+    if (value <= 36) return '#fb923c';
+    if (value <= 38) return '#ef4444';
+    return '#dc2626';
+  }
+  return null;
 }
+
+// The grade's CLASS name too (wx-calm / wx-hot / wx-heavy …), read from the
+// same bridge. Consumers own the matching CSS, so the class is vocabulary, not
+// a second palette: an empty string when the metric is unremarkable.
+function _pgWeatherGradeClass(kind, value) {
+  if (typeof value !== 'number' || !isFinite(value)) return '';
+  var WG = (typeof window !== 'undefined' && window.WeatherGrades) || null;
+  var name = kind + 'Grade';
+  var fn = (WG && typeof WG[name] === 'function') ? WG[name] : null;
+  if (fn) {
+    try {
+      var g = fn(value);
+      if (g) return String(g);
+    } catch (_) { /* fall through to the mirror below */ }
+  }
+  if (kind === 'wind') {
+    if (value < 12) return 'wx-calm';
+    if (value < 25) return 'wx-moderate';
+    if (value < 40) return 'wx-strong';
+    return 'wx-extreme';
+  }
+  if (kind === 'rain') {
+    if (value <= 10) return 'wx-low';
+    if (value < 30) return 'wx-possible';
+    if (value < 60) return 'wx-likely';
+    return 'wx-heavy';
+  }
+  return '';
+}
+
+function _pgWindColor(speed) { return _pgWeatherColor('wind', speed); }
 
 // Wind the user is actually looking at: the ACTIVE day's own hourly row
 // nearest the selected time, so the HUD follows the day/time the simulator
@@ -477,6 +531,30 @@ function _pgPackedNameSet() {
   return packed;
 }
 
+// A Shelter GROUP member is not automatically something you can PITCH.
+// GearTaxonomy deliberately groups groundsheet / footprint / stakes with the
+// tent (they live with it in the closet), and this picker used to read that
+// grouping as "is a shelter" — so 'Titanium Stakes' and 'Groundsheet' sat in
+// the Shelter dropdown next to real tents (user request: "only add the user's
+// truly tent, bivy or tarps … titanium stakes are not really a shelter").
+//
+// The rule is a VETO, not a whitelist: the closet's own Shelter group is the
+// evidence that an item is a shelter, and the accessory list takes it away. A
+// whitelist would hide unfamiliar-but-real tents ('Hilleberg Nallo 2', 'Home
+// Sweet Home') behind a keyword list, which is the worse failure.
+// NB the tokens are specific on purpose: a bare `poles?` would veto 'Trekking
+// Pole Tent' and a bare `sacks?` would veto 'Bivy Sack' — hiding a real tent is
+// the worse failure, so the accessory words must be the accessory phrase.
+var _PG_SHELTER_ACCESSORY_RE = /\b(groundsheets?|ground\s?sheets?|footprints?|stakes?|pegs?|guylines?|guy\s?lines?|spares?|repair|patch|hammock|sleeping\s?(bag|pad|mat)|mattress|liner|stuff\s?sacks?|dry\s?bags?|storage\s?bags?|bug\s?nets?|mesh|mosquito\s?nets?|rain\s?flies|tarps?\s?footprint)\b/i;
+
+// Can this closet item be pitched? (a Shelter group member that is not one of
+// the accessories that merely ride along with a tent)
+function _pgIsPitchableShelter(item) {
+  if (!_pgIsShelterItem(item)) return false;
+  var name = String((item && (item.name || item.item)) || '');
+  return !_PG_SHELTER_ACCESSORY_RE.test(name);
+}
+
 // The user's shelters: { key, name, grams, packed }, packed first.
 function _pgOwnedShelters() {
   var items = _pgClosetItems();
@@ -485,7 +563,7 @@ function _pgOwnedShelters() {
   var seen = {};
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
-    if (!_pgIsShelterItem(it)) continue;
+    if (!_pgIsPitchableShelter(it)) continue;
     var name = String((it && (it.name || it.item)) || '').trim();
     var key = _pgNormName(name);
     if (!name || !key || seen[key]) continue;
@@ -1646,10 +1724,25 @@ function _pgOvernightLow(wd, nextW, day) {
   return { temp: Math.round(bestTemp), atMin: bestMin };
 }
 
+// One graded metric pill. The severity travels as a CSS custom property
+// (--gx) plus the shared wx-* grade class — the SAME contract the wind HUD
+// uses — so this module states no colours of its own and the stylesheet owns
+// every paint decision. The VALUE sits in its own span because the label
+// ("Temp") must not turn amber with the number.
+function _pgMetricChip(ico, label, value, kind, metric) {
+  var color = _pgWeatherColor(kind, metric);
+  var grade = _pgWeatherGradeClass(kind, metric);
+  return '<span class="pg-night-chip pg-night-chip--' + kind + (grade ? ' ' + grade : '') + '"'
+    + (color ? ' style="--gx:' + color + ';"' : '') + '>'
+    + ico + ' ' + label + ' <span class="pg-night-val">' + value + '</span></span>';
+}
+
 // Night forecast block for a timeline day card — labeled pills that say
 // WHAT each value is (wind / gusts / temp / rain), WHEN it applies (the
 // camp hour, i.e. sunset + 30 min), plus the night's moon illumination,
-// the overnight low, and the next-morning (sunrise) outlook.
+// the overnight low, and the next-morning (sunrise) outlook. Every value is
+// graded through the canonical WeatherGrades palette, so a hot camp hour, a
+// strong wind and a likely rain are legible at a glance across the ribbon.
 function _pgNightHtml(d) {
   var windW = _pgEsc(_pgT('widget.pitch.night.wind', 'Wind'));
   var gustW = _pgEsc(_pgT('widget.pitch.night.gusts', 'Gusts'));
@@ -1661,11 +1754,11 @@ function _pgNightHtml(d) {
 
   var row = '<div class="pg-night">' +
     '<div class="pg-night-row">' +
-      '<span class="pg-night-tag">🏕️ ' + _pgEsc(campTag) + '</span>' +
-      '<span class="pg-night-chip">💨 ' + windW + ' ' + d.windSpeed + ' km/h' + (d.windDir ? ' ' + _pgEsc(d.windDir) : '') + '</span>' +
-      (d.gust != null ? '<span class="pg-night-chip">🌬️ ' + gustW + ' ' + d.gust + ' km/h</span>' : '') +
-      '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.temp + '°C</span>' +
-      '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + d.rain + '%</span>' +
+      '<span class="pg-night-tag pg-night-tag--primary">🏕️ ' + _pgEsc(campTag) + '</span>' +
+      _pgMetricChip('💨', windW, d.windSpeed + ' km/h' + (d.windDir ? ' ' + _pgEsc(d.windDir) : ''), 'wind', d.windSpeed) +
+      (d.gust != null ? _pgMetricChip('🌬️', gustW, d.gust + ' km/h', 'wind', d.gust) : '') +
+      _pgMetricChip('🌡️', tempW, d.temp + '°C', 'temp', d.temp) +
+      _pgMetricChip('🌧️', rainW, d.rain + '%', 'rain', d.rain) +
     '</div>';
 
   // ── The same FIELDS on every day card (user report: "if multiple days, we
@@ -1677,7 +1770,9 @@ function _pgNightHtml(d) {
   row += '<div class="pg-night-row">' +
     '<span class="pg-night-tag">❄️ ' + _pgEsc(_pgT('widget.pitch.night.lowTag', 'Overnight low')) + '</span>' +
     ((d.lowTemp != null && d.lowAtMin != null)
-      ? '<span class="pg-night-chip pg-night-chip--low">' + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>'
+      ? '<span class="pg-night-chip pg-night-chip--low pg-night-chip--temp"'
+        + (_pgWeatherColor('temp', d.lowTemp) ? ' style="--gx:' + _pgWeatherColor('temp', d.lowTemp) + ';"' : '') + '>'
+        + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>'
       : '<span class="pg-night-chip pg-night-chip--none">' + _pgEsc(_pgT('widget.pitch.night.noData', 'No hourly forecast')) + '</span>') +
   '</div>';
 
@@ -1693,9 +1788,9 @@ function _pgNightHtml(d) {
       ? _pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })
       : _pgT('widget.pitch.night.morningNext', 'Next morning')) + '</span>' +
     ((d.amWind != null && d.amTemp != null)
-      ? '<span class="pg-night-chip">💨 ' + windW + ' ' + d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : '') + '</span>' +
-        '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.amTemp + '°C</span>' +
-        '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + (d.amRain != null ? d.amRain : 0) + '%</span>'
+      ? _pgMetricChip('💨', windW, d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : ''), 'wind', d.amWind) +
+        _pgMetricChip('🌡️', tempW, d.amTemp + '°C', 'temp', d.amTemp) +
+        _pgMetricChip('🌧️', rainW, (d.amRain != null ? d.amRain : 0) + '%', 'rain', d.amRain != null ? d.amRain : 0)
       : '<span class="pg-night-chip pg-night-chip--none">' +
         _pgEsc(d.nextDayExists
           ? _pgT('widget.pitch.night.noData', 'No hourly forecast')
@@ -1740,10 +1835,14 @@ function _pgBuildHtml(dayRows) {
     var d = days[di];
     var activeClass = di === _activeDayIndex ? ' active' : '';
     timelineHtml += '' +
-      '<button type="button" class="pg-day-card' + activeClass + '" data-pg-day="' + di + '" aria-pressed="' + (di === _activeDayIndex ? 'true' : 'false') + '">' +
+      // ONE score colour for the whole card: the rail, the chip's text and the
+      // chip's tint all read --gs. The pill used to hardcode an emerald
+      // background while the text took the graded colour, so a 58/100 card
+      // rendered red type on a green pill.
+      '<button type="button" class="pg-day-card' + activeClass + '" data-pg-day="' + di + '" aria-pressed="' + (di === _activeDayIndex ? 'true' : 'false') + '" style="--gs:' + _pgScoreColor(d.score) + ';">' +
         '<div class="pg-day-head">' +
-          '<span>' + _pgEsc(d.label) + ' · ' + _pgEsc(d.dateLabel) + '</span>' +
-          '<span class="pg-day-score" style="background:rgba(16,185,129,0.12);color:' + _pgScoreColor(d.score) + ';">' + d.score + '/100</span>' +
+          '<span class="pg-day-label">' + _pgEsc(d.label) + ' <span class="pg-day-date">' + _pgEsc(d.dateLabel) + '</span></span>' +
+          '<span class="pg-day-score">' + d.score + '/100</span>' +
         '</div>' +
         _pgNightHtml(d) +
       '</button>';
@@ -1880,11 +1979,22 @@ function _pgBuildHtml(dayRows) {
     shelterOpts += '<option value="' + _pgEsc(os.key) + '"' + (_activeShelter === os.key ? ' selected' : '') + '>' +
       '⛺ ' + _pgEsc(os.name) + ' · ' + _pgEsc(shelterStatusLabel(os.packed)) + '</option>';
   }
-  shelterOpts += '' +
+  // Two OPTGROUPs, so the native control draws the separation itself: the
+  // user's own shelters above, the trip-ready models below (user request: "add
+  // a horizontal separation between own and our shelters"). The own group is
+  // emitted only when it has rows — an empty optgroup renders as a stray
+  // header with nothing under it.
+  var ownGroupLabel = _pgT('widget.pitch.shelterBadgeTitle', 'From your gear closet');
+  if (shelterOpts) {
+    shelterOpts = '<optgroup label="' + _pgEsc(ownGroupLabel) + '">' + shelterOpts + '</optgroup>';
+  }
+  shelterOpts += '<optgroup label="' +
+    _pgEsc(_pgT('widget.pitch.shelterGroupModels', 'Trip-ready models')) + '">' +
     '<option value="bivy"' + (_activeShelter === 'bivy' ? ' selected' : '') + '>🛌 ' + _pgT('widget.pitch.optShelter.bivy', 'Bivy · 420g') + '</option>' +
     '<option value="tarp"' + (_activeShelter === 'tarp' ? ' selected' : '') + '>🌲 ' + _pgT('widget.pitch.optShelter.tarp', 'Tarp · 280g') + '</option>' +
     '<option value="normal"' + (_activeShelter === 'normal' ? ' selected' : '') + '>⛺ ' + _pgT('widget.pitch.optShelter.normal', 'Normal Tent (Lanshan 1 Pro) · 740g') + '</option>' +
-    '<option value="big"' + (_activeShelter === 'big' ? ' selected' : '') + '>🏕️ ' + _pgT('widget.pitch.optShelter.big', 'Big Dome · 2,400g') + '</option>';
+    '<option value="big"' + (_activeShelter === 'big' ? ' selected' : '') + '>🏕️ ' + _pgT('widget.pitch.optShelter.big', 'Big Dome · 2,400g') + '</option>' +
+  '</optgroup>';
   // A native <select> can only carry text, so the badge for the ACTIVE
   // selection rides beside the control (the closet's own status, stated).
   var shelterBadge = ownActive

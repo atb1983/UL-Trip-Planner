@@ -45,6 +45,7 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     globalThis.tdAutoNameDisabled = false;
     // Fresh mount: any preview-day selection belongs to a previous trip.
     globalThis._tdEnvPreviewDay = null;
+    globalThis._tdEnvPreviewNow = false;
     // Fresh mount: the APPLIED ROUTE belongs to a previous trip too, and it lives
     // on the canvas ELEMENT (`#shell-canvas` is one node for the whole session,
     // so the shell's innerHTML wipe does not clear it). A route loaded in one

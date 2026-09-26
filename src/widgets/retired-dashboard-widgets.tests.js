@@ -27,6 +27,8 @@ const widgetCatalogue = read('src/widgets/widget-catalogue.mjs');
 const registryCatalogue = read('src/views/widgets/WidgetCatalogue.mjs');
 const widgetsPanelSource = read('src/components/WidgetsPanel.html');
 const activeTrip = read('src/views/ActiveTripView.mjs');
+const i18nDict = read('js/i18n-dict.mjs');
+const canonicalIds = read('src/widgets/ids.mjs');
 
 for (const source of [fixture, generatedCatalog, dashboard, shell, widgetCatalogue, registryCatalogue]) {
   absent(source, 'slot-favourites-rotor', 'dashboard source');
@@ -58,6 +60,56 @@ if (/\{ slot: 'slot-waypoint-at'/.test(fixture)) {
 present(widgetCatalogue, "id: 'slot-trip-route-at'", 'AT-only gallery entry uses the Active Trip slot id');
 present(widgetCatalogue, "tripSlot: 'slot-trip-route-at'", 'AT-only gallery entry maps to the Active Trip slot');
 present(activeTrip, 'id="slot-trip-route-at" data-widget="TripRoute"', 'Active Trip still mounts the Trip Route card (the one check-in surface)');
+//
+// Trip Route is MAP-OWNED (user request 2026-09: "Trip Route should be map
+// owned"). Four sources record ownership and they used to disagree three
+// ways, which is not a cosmetic problem:
+//
+//   registry meta  pluginId: 'map', tier: 'pro'   (WidgetCatalogue.mjs, keyed 'TripRoute')
+//   full panel     pluginId: 'map', tier: 'pro'   (TripRouteFullWidget.mjs, 'TripRouteFull')
+//   fixture        declared under the `system` plugin, comment said map
+//   gallery entry  pluginId: 'system', NO tier    (widget-catalogue.mjs)
+//
+// Because _pluginEnabled('system') is always true, the gallery never locked
+// the card and its Active Trip switch stayed live — while the registry's
+// _pluginUnavailable gate cleared the same slot whenever Map was off. The
+// gallery was offering a switch over a card that could never mount, and
+// painting System Core's brand icon + credit badge for a Leaflet route map.
+//
+// audit:widget-plugins check 2 ties the GALLERY to the FIXTURE (which is the
+// authority) and check 5 only proves a registry meta pluginId EXISTS. Neither
+// compares the gallery against the REGISTRY, so the divergence had no gate.
+// These pins close that. Values are read back out of the sources rather than
+// restated, so a rename moves the pin with the code.
+const _gTripRoute = widgetCatalogue.match(/\{ id: 'slot-trip-route-at'[^}]*\}/);
+if (!_gTripRoute) throw new Error('Trip Route gallery entry not found in widget-catalogue.mjs');
+if (_gTripRoute[0].indexOf("pluginId: 'map'") === -1) {
+  throw new Error('Trip Route gallery entry is not map-owned: ' + _gTripRoute[0]);
+}
+if (_gTripRoute[0].indexOf("tier: 'pro'") === -1) {
+  throw new Error('Trip Route gallery entry dropped the pro tier its registry meta carries: ' + _gTripRoute[0]);
+}
+// The registry meta is keyed by the WIDGET name, so assert it separately —
+// this file covers the whole chain rather than trusting one source.
+const _rTripRoute = registryCatalogue.match(/registerMeta\('TripRoute', \{[\s\S]*?\n  \}\);/);
+if (!_rTripRoute) throw new Error('registerMeta(\'TripRoute\') not found in WidgetCatalogue.mjs');
+if (_rTripRoute[0].indexOf("pluginId: 'map'") === -1) {
+  throw new Error('Trip Route registry meta is not map-owned: ' + _rTripRoute[0]);
+}
+if (_rTripRoute[0].indexOf("tier: 'pro'") === -1) {
+  throw new Error('Trip Route registry meta dropped its pro tier: ' + _rTripRoute[0]);
+}
+// The fixture is the surfaces authority, so the slot must be declared under
+// the map plugin — NOT under system, and not left unsurfaced (check 4).
+const _fxMap = fixture.match(/id: 'map',[\s\S]*?\n  \},\n/);
+if (!_fxMap) throw new Error("the map plugin block is missing from plugin-surfaces.json5");
+if (_fxMap[0].indexOf("slot: 'slot-trip-route-at'") === -1) {
+  throw new Error('plugin-surfaces.json5 no longer declares slot-trip-route-at under the map plugin');
+}
+const _fxSystem = fixture.match(/id: 'system',[\s\S]*?\n  \},\n/);
+if (_fxSystem && _fxSystem[0].indexOf("slot: 'slot-trip-route-at'") !== -1) {
+  throw new Error("plugin-surfaces.json5 declares slot-trip-route-at under 'system' again — the fixture is the ownership authority, so this reinstates the lying-switch gate");
+}
 // The widget module itself is gone.
 const removedWidgetFiles = ['src/views/widgets/WaypointCheckInWidget.mjs', 'src/views/widgets/WaypointCheckInWidget.tests.js'];
 for (const rel of removedWidgetFiles) {
@@ -641,4 +693,83 @@ const locationsEntry = generatedCatalog.match(/\{ id: "locations"[\s\S]*?\n/);
 if (!locationsEntry || !/surfaces:\s*\{[\s\S]*?"widget":\[\]/.test(locationsEntry[0])) {
   throw new Error('generated locations plugin does not have an empty widget surface');
 }
+
+
+
+// -- The Gear Checklist widget never existed, and its card said otherwise --
+// The gallery offered a Gear Checklist card whose DASHBOARD scope switch read
+// "on", while the Active Trip scope correctly read n/a. There was no
+// GearChecklist widget implementation anywhere, and the dashboard template
+// never emitted a #slot-gear-checklist element -- so the switch persisted
+// td_widget_visibility for a key nothing read, for a slot that could never
+// render, and toggling it did nothing at all (user report: "I do not think
+// this is true. we do not have this widget shown in the dashboard").
+//
+// The gear checklist DATA is untouched: TripDialer, the Hydration widget and
+// the Active Trip gear panel all still read td_gear_checklist. Only the
+// standalone widget -- which was never built -- is gone.
+for (const source of [fixture, generatedCatalog, dashboard, widgetsPanelSource, i18nDict]) {
+  absent(source, 'slot-gear-checklist', 'retired Gear Checklist slot id');
+}
+// The catalogue carries an explanatory comment naming the removed slot on
+// purpose (so the next reader knows why it is gone), so this check runs against
+// the source with WHOLE-LINE comments blanked. Checking the commented source
+// with two code-form markers was tried first and let a bare stray string
+// through; this one form catches every shape at once - a re-added entry, a
+// leftover map key, or a dangling literal.
+//
+// Only a // that BEGINS a line is stripped (this file has no block comments,
+// and its string values carry no URLs), so a comment marker inside a quoted
+// value can never be mistaken for a comment.
+const catalogueCode = widgetCatalogue
+  .split('\n')
+  .map((line) => (/^\s*\/\//.test(line) ? '' : line))
+  .join('\n');
+absent(catalogueCode, 'slot-gear-checklist', 'Gear Checklist id anywhere in the catalogue code');
+// …while the GENERIC guard below still covers the catalogue wholesale, in the
+// same code-form way, so a phantom entry cannot return under another spelling.
+absent(dashboard, "'GearChecklist'", 'dashboard slot->widget name map');
+if (/\{ slot: 'slot-gear-checklist'/.test(fixture)) {
+  throw new Error('plugin-surfaces.json5 still declares the Gear Checklist widget surface');
+}
+// No module was ever written for it, and none may appear: a catalogue entry
+// with no implementation is exactly what produced the lying switch.
+for (const rel of ['src/views/widgets/GearChecklistWidget.mjs', 'src/widgets/GearChecklistWidget.mjs']) {
+  if (fs.existsSync(path.join(ROOT, rel))) throw new Error(rel + ' exists -- the catalogue entry must come back with it');
+}
+// ...but the ACTIVE TRIP gear surface is a different, real thing and stays:
+// the gearManager plugin deployed sidebar tab is the AT gear panel.
+present(generatedCatalog, '"mode":"deployed","tab":"gear","label":"Gear Checklist"', 'the real Active Trip gear tab is untouched');
+// CANONICAL_IDS decides whether WidgetPersistence.save() PRESERVES a stale
+// key. An id left in the list is a widget the app still believes in, so the
+// retirement is incomplete while it is there.
+absent(canonicalIds, 'slot-gear-checklist', 'canonical widget id list');
+
+
+// -- The class-level guard: a catalogue entry may only claim a dashboard
+//    slot the dashboard can actually render --
+// This is the bug SHAPE, not this instance. A catalogue entry without an
+// explicit "dashboardSlot: null" makes the gallery offer a Dashboard switch,
+// and _surfaceKeys() in widget-persistence.mjs treats that as "available".
+// With no matching <div id="slot-..."> in the dashboard template the switch
+// is a control over a slot that will never mount, so it can only lie.
+//
+// Zero mismatches today. Any future entry added to the catalogue without
+// adding its slot element to DashboardView.mjs fails here, naming the id.
+const catalogueEntries = [...widgetCatalogue.matchAll(/\{ id: '(slot-[a-z0-9-]+)'([^}]*)\}/g)]
+  .map((m) => ({ id: m[1], rest: m[2] }));
+const dashboardSlotEls = new Set([...dashboard.matchAll(/<div id="(slot-[a-z0-9-]+)"/g)].map((m) => m[1]));
+const phantomSlots = catalogueEntries
+  .filter((e) => e.rest.indexOf('dashboardSlot: null') === -1)
+  .filter((e) => !dashboardSlotEls.has(e.id))
+  .map((e) => e.id);
+if (phantomSlots.length) {
+  throw new Error(
+    'widget-catalogue.mjs declares a DASHBOARD scope for ' + phantomSlots.length
+    + ' slot(s) the dashboard template never renders: ' + phantomSlots.join(', ')
+    + '. The gallery would offer a switch that persists a visibility key for a slot that can never mount.'
+    + ' Either add the <div id="..."> to DashboardView.mjs, or declare the entry Active-Trip-only with dashboardSlot: null.'
+  );
+}
+
 console.log('retired-dashboard-widgets.tests.js: catalogue and retirement checks passed');

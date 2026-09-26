@@ -972,10 +972,12 @@ var AT_HERO_TEMPLATE = `
     <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || ''}️</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
     <!-- Gear packed chip: packed/total from the live checklist — the SAME
-         read as the sc-gear tool chip (Review gear first when nothing is
-         packed). 🧰 keeps the row icon-unique (🎒 belongs to the BPW chip;
-         the row never shares a glyph). Hidden when the gearManager plugin
-         is off. Hydrated by atHydrateHeroGearPacked. -->
+         read as the sc-gear tool chip, but only once there IS a count: with
+         nothing packed the status is the "Review gear first" nudge, which the
+         tool chip already carries, so this chip stays hidden rather than
+         repeating it (user request). 🧰 keeps the row icon-unique (🎒 belongs
+         to the BPW chip; the row never shares a glyph). Hidden when the
+         gearManager plugin is off. Hydrated by atHydrateHeroGearPacked. -->
     <span class="trip-chip ha-stat" data-stat="gear" hidden><span class="trip-chip-ico" aria-hidden="true">🧰</span><span class="trip-chip-txt" data-bind="at-hero-gear-packed"></span></span>
     <!-- Emergency SOS chip: the contact set in the User Profile full panel
          (td_user_profile → emergencyName/emergencyPhone). Red SOS pill,
@@ -1467,6 +1469,15 @@ var AT_CANVAS_TEMPLATE =
   // .ul-cta button + globalOpenDashboardCustomize popover the dashboard
   // uses (generalized to resolve the ov-* grids when deployed). Wiring in
   // atWireCanvasHead; arrangement applied by globalArrangeActiveTripWidgets.
+  // Canvas zone wrapper (parity with .dashboard-canvas-zone): one element
+  // around the whole Active Trip canvas so the auto-hide left padding has a
+  // SINGLE owner. Before this the four canvas blocks each carried their own
+  // inset (head 4px, hero 14px margin, filter bar 20px, grid 14px) and all
+  // four started inside the 22px auto-hide peek strip, so the revealed
+  // sidebar covered them — the dashboard already solved this with its own
+  // zone wrapper, and the AT had no equivalent. See
+  // src/views/ActiveTripView.html (.at-canvas-zone) for the rules.
+  '<div class="at-canvas-zone">' +
   '<div class="at-canvas-head">' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>' +
@@ -1563,6 +1574,7 @@ var AT_CANVAS_TEMPLATE =
       '</div>' +
     '</div>' +
     '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" aria-label="Expand sidebar" title="Expand sidebar" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> Briefing</button>' +
+  '</div>' +
   '</div>';
 
 function atSetBind(canvas, key, value) {
@@ -11021,7 +11033,16 @@ function atHydrateHeroGearPacked(canvas) {
   if (atIsPluginEnabled('gearManager')) {
     try {
       var st = atGearToolStatus();
-      text = st ? st.text : '';
+      // The hero row is a row of STATS, and with nothing packed this chip has
+      // no stat to state — atGearToolStatus() returns the "Review gear first"
+      // NUDGE instead of a count (the same prompt the #sc-gear tool chip and
+      // the pre-deploy footer pill already carry, and which atHydrateHeroTools
+      // already stands this chip down for so two identical nudges never share
+      // a screen). A second copy in the hero is duplication, not information,
+      // so the chip stays hidden until there is a count to report
+      // (user request). Keyed on packed, never on the English nudge string, so
+      // a translation cannot change when the chip appears.
+      text = st && st.packed > 0 ? st.text : '';
     } catch (_) {}
   }
   atHydrateHeroStat(canvas, 'gear', text);

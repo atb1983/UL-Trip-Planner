@@ -1278,4 +1278,5 @@ globalThis.tdAutoNameDisabled = false;
 globalThis.TD_ENV_DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 globalThis.TD_ENV_MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 globalThis._tdEnvPreviewDay = null;
+globalThis._tdEnvPreviewNow = false;
 globalThis.RESET_CONFIRM_WINDOW_MS = 4000;

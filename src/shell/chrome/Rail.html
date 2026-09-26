@@ -117,7 +117,6 @@
     width: 34px;
     min-height: 34px;
     height: 34px;
-    padding-bottom: 5px;
     border: 1px solid rgba(148, 163, 184, .14);
     border-radius: 11px;
     background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035));
@@ -398,13 +397,20 @@
   /* Disabled sidebar button → lock badge (user request): a locked rail tab
      shows a small 🔒 on the icon tile (mirrors the ✓ done marker) so the
      disabled state reads as locked, not just dimmed. Keys off the semantic
-     aria-disabled marker too, so any disabled rail tab gets the badge. */
+     aria-disabled marker too, so any disabled rail tab gets the badge.
+
+     The corner marker sits INSIDE the tile (top/right 0). It used to hang
+     off the corner by 5px, and the compact rail is only 45px wide, so the
+     badge plus its 2px ring landed 0.5px from this rail's own overflow:hidden
+     clip edge — the lock was visibly sliced. Measured in a real browser
+     (.freebuff/rail-lock-sweep.cjs): clearance 0.5px -> 5.5px. The done tick
+     carries the same offsets so the two markers stay one visual family. */
   #shell-rail .rail-tab.rail-locked .rail-icon-wrap::after,
   #shell-rail .rail-tab[aria-disabled="true"] .rail-icon-wrap::after {
     content: '🔒';
     position: absolute;
-    top: -5px;
-    right: -5px;
+    top: 0px;
+    right: 0px;
     width: 14px;
     height: 14px;
     border-radius: 50%;
@@ -429,8 +435,8 @@
   #shell-rail .rail-tab.rail-done .rail-icon-wrap::after {
     content: '✓';
     position: absolute;
-    top: -5px;
-    right: -5px;
+    top: 0px;
+    right: 0px;
     width: 14px;
     height: 14px;
     border-radius: 50%;
@@ -931,8 +937,8 @@
   #shell.sidebar-labels #shell-rail .rail-tab.rail-done .rail-icon-wrap > [aria-hidden="true"]::after {
     content: '✓';
     position: absolute;
-    top: -4px;
-    right: -4px;
+    top: 0px;
+    right: 0px;
     width: 12px;
     height: 12px;
     border-radius: 50%;
@@ -952,8 +958,8 @@
   #shell.sidebar-labels #shell-rail .rail-tab[aria-disabled="true"] .rail-icon-wrap > [aria-hidden="true"]::after {
     content: '🔒';
     position: absolute;
-    top: -4px;
-    right: -4px;
+    top: 0px;
+    right: 0px;
     width: 12px;
     height: 12px;
     border-radius: 50%;
@@ -1595,12 +1601,19 @@
     align-items: center;
     justify-content: center;
     margin: 0;
-    /* Bottom padding lives HERE, not in the earlier #shell-rail
-       .rail-ctx-trigger block: this rule comes later in the cascade and
-       previously reset padding to 0, silently cancelling the first
-       block's padding-bottom (the dots sat flush against the Dashboard
-       pill below). */
-    padding: 0 0 5px;
+    /* padding: 0 is an explicit RESET — it cancels any inherited or UA
+       button padding, and it wins over the first .rail-ctx-trigger block
+       by sitting later in the cascade. It is NOT spacing: the trigger
+       has a FIXED height (34px, 44px on mobile) with border-box sizing,
+       so a bottom padding here never opened a gap to the Dashboard pill
+       — it was consumed inside the button's own box and only shifted the
+       content. Because align-items: center centres in the CONTENT box,
+       a bottom padding costs exactly half its value in centring, which
+       left the three dots 2.5px high in every rail mode.
+       Measured with the shipping stylesheet (.freebuff/rail-ctx-dots.cjs):
+       dots 2.5px off-centre -> 0, gap to the pill below unchanged at 8px.
+       To change that gap, use the margin — not padding. */
+    padding: 0;
     color: var(--text-tertiary, #64748b);
     font-family: inherit;
     line-height: 1;

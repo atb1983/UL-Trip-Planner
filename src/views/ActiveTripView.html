@@ -4627,6 +4627,31 @@
      ═══════════════════════════════════════════════════════════════ */
   /* ── Canvas head — "Active Trip" title above the hero (matches the
      Trip Designer / Dashboard .canvas-title pattern) ─────────────── */
+  /* Canvas zone — auto-hide parity with the dashboard.
+     The dashboard wraps its canvas in .dashboard-canvas-zone precisely so
+     ONE rule can reserve room for the auto-hide peek tab; the Active Trip
+     had no wrapper, so each of its four canvas blocks carried its own inset
+     (canvas head 4px, hero 14px margin, filter bar 20px, canvas grid 14px) and
+     ALL FOUR started inside the 22px peek strip — the revealed sidebar then
+     covered the head and hero. AT_CANVAS_TEMPLATE now renders the same
+     .at-canvas-zone wrapper (src/views/ActiveTripView.mjs) and these are the
+     dashboard's rules applied to it, verbatim in value:
+       auto-hide  -> 28px (22px peek tab + 6px breathing room)
+       fixed rail -> 0, because the rail is a real grid column already, so
+                    extra padding would just drift the canvas right.
+     The dashboard also trims its hero/filters/grid in labels mode to stop it
+     drifting away from a 284px rail; the AT is NOT trimmed the same way
+     because its own insets are already rail-relative.
+     AT-only + auto-hide only — no other view, no other sidebar mode. */
+  .at-canvas-zone {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #shell.sidebar-auto-hide .at-canvas-zone { padding-left: 28px; }
+  #shell.sidebar-labels:not(.sidebar-auto-hide) .at-canvas-zone { padding-left: 0; }
+
   .at-canvas-head {
     display: flex;
     align-items: center;

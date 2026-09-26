@@ -290,6 +290,7 @@ globalThis.tdClearForm = function tdClearForm(canvasEl) {
   // A cleared form invalidates any preview-day selection (the new trip has
   // its own days); the Conditions Preview follows the new start date.
   globalThis._tdEnvPreviewDay = null;
+  globalThis._tdEnvPreviewNow = false;
   // Reset state.
   const state = tdGetState();
   state.origin = '';

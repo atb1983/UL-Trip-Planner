@@ -16,6 +16,9 @@ const panelPath = path.join(__dirname, 'PitchGuidePanel.mjs');
 const cssPath = path.join(__dirname, 'PitchGuidePanel.css');
 const panelSrc = fs.readFileSync(panelPath, 'utf8');
 const cssSrc = fs.readFileSync(cssPath, 'utf8');
+// Comment-stripped CSS: a rule assertion must read the RULE, not prose that names
+// the property (this file's comments discuss exactly these values).
+const cssBody = cssSrc.replace(/\/\*[\s\S]*?\*\//g, function (c) { return c.replace(/[^*]/g, ' '); });
 
 function stripEsm(src) {
   return src.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
@@ -77,6 +80,41 @@ assert.match(cssSrc, /\.pg-hud-br/, 'staking HUD class defined in CSS');
 assert.match(cssSrc, /\.pg-env-grid/, 'env grid class defined in CSS');
 assert.match(cssSrc, /data-pg-surface/, 'surface scenario tints defined in CSS');
 
+// The compact-drawer footer carries TWO CTAs, and they are separate controls:
+// "Camp Checklist" and "Open full pitch guide" both render `.pg-open-full-cta`
+// with the same border, fill and weight. The row had no `gap` at all, so the
+// pair met edge to edge and read as ONE control split by a 2px seam (reported
+// as "no separation"). The gap is therefore load-bearing rather than
+// decoration — it is the only thing telling a reader where the left button
+// ends — and `flex-wrap` is what keeps it when the labels stop fitting side by
+// side, instead of the gap being the first property to give.
+//
+// The rule bodies are extracted rather than matched inline because a
+// `[^}]*` scan cannot cross the CTA rule's own comment, which quotes a CSS
+// declaration containing braces (`button { margin-top: 25px }`). Terminating on
+// a newline-closing brace sidesteps that, and an empty capture means the rule
+// is gone — which fails these assertions rather than passing them silently.
+//
+// The captured bodies are then COMMENT-STRIPPED, and that is not tidiness: each
+// of these rules carries a comment explaining the property it is about, in
+// prose that names the property. Asserted raw, `/min-width: 0/` was matching
+// the sentence `min-width: 0 lets the button shrink…` inside the comment, so
+// deleting the declaration left the pin green — a test that cannot fail. Every
+// assertion below is about a DECLARATION, so it must not see prose.
+const ctaDecls = (selector) => ((cssSrc.match(new RegExp(selector + '\\s*\\{([\\s\\S]*?)\\n\\}')) || [])[1] || '')
+  .replace(/\/\*[\s\S]*?\*\//g, '');
+const ctaRowRule = ctaDecls('\\.pg-open-full-cta-row');
+const ctaRule = ctaDecls('\\.pg-open-full-cta');
+assert.ok(ctaRowRule !== '' && ctaRule !== '', 'the CTA row and CTA rules exist');
+assert.match(ctaRowRule, /gap:\s*10px/,
+  'the CTA row separates its two buttons with a real gap (borders alone cannot: both buttons share one style)');
+assert.match(ctaRowRule, /flex-wrap:\s*wrap/,
+  'and the row wraps to full-width buttons rather than squeezing the pair together');
+assert.match(ctaRule, /flex:\s*1 1 160px/,
+  'each CTA has a wrapping basis, so the long label is not crushed at narrow widths');
+assert.match(ctaRule, /min-width:\s*0/,
+  'a CTA can shrink below its content width instead of overflowing its own label');
+
 // Canonical components (AGENTS.md §5.1/§5.2):
 // - toolbar buttons reuse the canonical .ul-cta CTA primitive
 // - range sliders are panel-scoped with a proper track/thumb + flex:1
@@ -95,8 +133,64 @@ assert.match(cssSrc, /\.pg-aero-badge/, 'aero badge class (no inline styles)');
 assert.match(cssSrc, /\.pg-hud-value\[data-grad="wind"\] \{[\s\S]{0,80}color: var\(--gx/, 'wind value graded through --gx');
 assert.match(cssSrc, /\.pg-sim-collapsed \.pg-sim-body \{[\s\S]{0,60}display: none/, 'collapsed blueprint hides its body by class (one owner)');
 assert.match(cssSrc, /\.pg-slider-strip #pgBtnAutoAlign \{[\s\S]{0,80}margin-left: auto/, 'Auto-Align + Presets hug the right edge of the heading strip');
+
+// The heading SLIDER owns the strip's free width (user request: "use the
+// available width"). It did not: the range was capped at max-width 220px while
+// the auto margin above absorbed the slack, so the built app showed a 150px
+// slider in an 858px strip with a 297px hole beside it, and a 61px slider
+// (a 360° control) on a narrow inspector.
+const stripOrient = /\.pg-sim-container \.pg-slider-strip \.orient-range \{([^}]*)\}/.exec(cssBody);
+assert.ok(!!stripOrient, 'the heading range has a strip-scoped rule');
+assert.match(stripOrient[1], /flex:\s*1 1 200px/,
+  'the heading slider GROWS to fill the strip (it is the only member that can absorb slack)');
+assert.doesNotMatch(stripOrient[1], /max-width/,
+  'the heading slider carries no max-width cap (the 220px cap is what stranded the free width)');
+// nowrap is what crushed it to 61px on a tablet inspector: the fixed members
+// (label + two tools) then leave the range whatever is left over.
+const stripRule = /\.pg-sim-container \.pg-slider-strip \{([^}]*)\}/.exec(cssBody);
+assert.ok(!!stripRule, 'the heading strip has a simulator-scoped rule');
+assert.doesNotMatch(stripRule[1], /flex-wrap:\s*nowrap/,
+  'the heading strip may wrap — nowrap crushed the slider to 61px on a narrow panel');
+// …and the auto margin is kept on purpose: it measures 0 on the single row
+// (the slider already took the slack) and is what right-justifies the tools
+// when they wrap onto a line of their own.
+assert.match(cssBody, /#pgBtnAutoAlign \{[^}]*margin-left: auto/,
+  'Auto-Align keeps the auto margin: it right-justifies the tools on a wrapped line');
 assert.match(cssSrc, /\.pg-shelter-badge \{/, 'owned/packed shelter badge styled');
+// ONE owner for the badge: a second \.pg-shelter-badge rule silently wins on
+// every shared property (two rules had already accumulated — one green/pill,
+// one blue/square — so the intended style depended on file order).
+assert.equal((cssSrc.match(/^\.pg-shelter-badge \{/gm) || []).length, 1,
+  'the shelter badge has exactly one rule (no second owner to win on order)');
+assert.equal((cssSrc.match(/^\.pg-shelter-badge--packed \{/gm) || []).length, 1,
+  'the packed modifier has exactly one rule');
 assert.match(cssSrc, /\.pg-sim-toggle:focus-visible/, 'blueprint toggle has a visible focus ring');
+
+
+// The blueprint head is ONE row: the 20px compass icon leads, the title +
+// subtitle stack beside it (user request: "we could save some height here …
+// place the icon to the left and then the 2 texts to the right of the icon").
+// The group was flex-direction: column, so the icon sat on its OWN line and
+// the group measured 54px for a 34px text stack (head 154px; 134px after).
+const simTitleGroup = /\.pg-sim-title-group \{([^}]*)\}/.exec(cssBody);
+assert.ok(!!simTitleGroup, 'the blueprint title group has a rule');
+assert.match(simTitleGroup[1], /flex-direction:\s*row/,
+  'the icon and the texts are on ONE row (a column gave the icon its own line)');
+assert.match(simTitleGroup[1], /align-items:\s*center/,
+  'the icon is centred against the text stack, not top-aligned with the title');
+assert.doesNotMatch(simTitleGroup[1], /flex-direction:\s*column/,
+  'the title group is not a column (that is the line the saving came from)');
+// The icon must actually LEAD in the markup, or the row reads title-then-icon.
+assert.ok(panelSrc.indexOf('pg-sim-ico') < panelSrc.indexOf('pg-sim-title"'),
+  'the icon is the group\'s FIRST child, so it leads the row');
+// The dead .pg-sim-title-btn rules are gone: they styled a disclosure button
+// wrapping this group, which no longer exists (the head holds the pickers, so
+// the affordance is #pgBtnSimToggle, whose caret already has its own rule).
+// A returned rule would be a silent second owner of the head layout + hover.
+assert.doesNotMatch(cssSrc, /\.pg-sim-title-btn\s*[{,:]/,
+  'no dead .pg-sim-title-btn rule came back (it has no element to style)');
+assert.ok(!panelSrc.includes('pg-sim-title-btn'),
+  'nothing emits .pg-sim-title-btn either');
 assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.pg-sim-toggle,/, 'reduced-motion kills the blueprint toggle transition');
 assert.ok(!/\.pg-day-title/.test(cssSrc) && !panelSrc.includes('pg-day-title'),
   'the per-card location title is retired (the ribbon states the location once)');
@@ -123,8 +217,14 @@ assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.pg-day-card,/, 'red
 // in Styles.html push every un-reset control down / blow it up. The panel
 // controls must self-neutralize.
 // The selector-to-body gap may carry a comment, so tolerate it with [\s\S].
-assert.match(cssSrc, /\.pg-picker select \{[\s\S]{0,400}margin: 0;[\s\S]{0,400}padding: 0;[\s\S]{0,400}width: auto;[\s\S]{0,400}height: auto;[\s\S]{0,400}line-height: normal;/, 'picker select neutralizes the 48px/full-width/padding leak');
+assert.match(cssSrc, /\.pg-picker select \{[\s\S]{0,400}margin: 0;[\s\S]{0,400}padding: 0(?:\s+[0-9a-z%]+)?;[\s\S]{0,400}width: auto;[\s\S]{0,400}height: auto;[\s\S]{0,400}line-height: normal;/, 'picker select neutralizes the 48px/full-width/padding leak');
 assert.match(cssSrc, /appearance: none;/, 'picker select strips native arrow so it sits in the pill');
+// The select is a tap target: it measured 15px tall (the legacy 48px-height
+// neutralizer had taken the height with it). Comment-stripped, so the rule body
+// is what answers and the note beside it cannot.
+assert.match(cssBody, /\.pg-picker select \{[\s\S]{0,700}min-height: 32px;/,
+  'the picker select keeps a 32px hit target (measured 15px)');
+assert.match(cssBody, /\.pg-picker select:focus-visible \{/, 'the picker select has a visible focus ring');
 assert.match(cssSrc, /\.time-slider,\s*\.orient-range \{[\s\S]{0,400}padding: 0;[\s\S]{0,400}border: none;[\s\S]{0,400}width: auto;/, 'sliders neutralize the padding/border/width leak (stay 6px)');
 assert.match(cssSrc, /\.pg-time-overflow \.pg-tool-btn \{[\s\S]{0,300}margin: 0;/, 'time menu trigger neutralizes the button margin-top leak');
 assert.match(cssSrc, /\.pg-sim-container \.pg-slider-strip \{[\s\S]{0,200}padding: 6px 10px;/, 'modal heading strip compacted for a single row');
@@ -587,12 +687,12 @@ function slotWithDom() {
   return slot;
 }
 
-function buildSelectionSandbox(prefs, draft) {
+function buildSelectionSandbox(prefs, draft, closet) {
   var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
   var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
   var store = {
     'td_pitch_guide_prefs': JSON.stringify(prefs),
-    'td_gear_closet': JSON.stringify([
+    'td_gear_closet': JSON.stringify(closet || [
       { name: 'Zpacks Duplex', category: 'Shelter', weight: 560, weightType: 'carry' },
       { name: 'Copper Spur 2', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Tent', weight: 1400 }
     ]),
@@ -675,6 +775,63 @@ assert.ok(htmlA.includes('id="pgSimContainer"') && htmlA.includes('pg-sim-collap
 assert.ok(/id="pgTimeSlider"[^>]*value="21"/.test(htmlA), 'selected hour restored');
 assert.ok(htmlA.includes('value="100"') && htmlA.includes('100° (E)'), 'manual heading restored');
 assert.ok(htmlA.includes('class="pg-day-card active"'), 'the persisted day is the active one');
+
+// ── The shelter dropdown offers SHELTERS, and separates the user's own from
+// the trip-ready models (user request: "only add the user's truly tent, bivy
+// or tarps … titanium stakes are not really a shelter", "add a horizontal
+// separation between own and our shelters").
+// GearTaxonomy groups groundsheet / footprint / stakes WITH the tent, so the
+// Shelter dropdown used to list them as shelters.
+const MIXED_CLOSET = [
+  { name: 'Zpacks Duplex', category: 'Shelter', weight: 560 },
+  { name: 'Bivy Sack', category: 'Shelter', weight: 420 },
+  { name: 'UL Trekking Pole Tent', category: 'Shelter', weight: 980 },
+  { name: 'Flat Tarp', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Tarp', weight: 280 },
+  // Accessories that live in the Shelter group but are not shelters:
+  { name: 'Titanium Stakes', category: 'Shelter', subcategory: 'Shelter > Accessories', weight: 110 },
+  { name: 'Groundsheet', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Groundsheet', weight: 190 },
+  { name: 'Tent Footprint', category: 'Shelter', subcategory: 'Shelter > Footprint', weight: 210 },
+  { name: 'Sleeping Bag', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', weight: 750 },
+  { name: 'Guyline Kit', category: 'Shelter', subcategory: 'Shelter > Accessories', weight: 60 },
+  // Not a shelter at all — never a candidate:
+  { name: 'Stove', category: 'Cook & Hydration', weight: 320 }
+];
+const mixedSb = buildSelectionSandbox(SAVED_PREFS, TRIP_A, MIXED_CLOSET);
+const mixedSlot = slotWithDom();
+mixedSb.sb.window.PitchGuidePanel.mount(mixedSlot);
+const mixedHtml = mixedSlot.innerHTML;
+['Titanium Stakes', 'Groundsheet', 'Tent Footprint', 'Sleeping Bag', 'Guyline Kit', 'Stove'].forEach(function (name) {
+  assert.ok(!mixedHtml.includes('own:' + name), '"' + name + '" is not offered as a shelter');
+});
+['Zpacks Duplex', 'Bivy Sack', 'UL Trekking Pole Tent', 'Flat Tarp'].forEach(function (name) {
+  assert.ok(mixedHtml.includes('value="own:' + name + '"'), '"' + name + '" is still offered (it is a shelter)');
+});
+// The separation: two OPTGROUPs, own first, models second, and the own group
+// is closed before the models group starts (a native control draws the line).
+const ownGroup = /<optgroup label="From your gear closet">([\s\S]*?)<\/optgroup>/.exec(mixedHtml);
+const modelGroup = /<optgroup label="Trip-ready models">([\s\S]*?)<\/optgroup>/.exec(mixedHtml);
+assert.ok(!!ownGroup && !!modelGroup, 'the picker groups own shelters and trip-ready models separately');
+assert.ok(!!ownGroup && ownGroup[1].indexOf('own:Zpacks Duplex') !== -1 && ownGroup[1].indexOf('Lanshan') === -1,
+  'the own group holds only the closet shelters');
+assert.ok(!!modelGroup && modelGroup[1].indexOf('value="bivy"') !== -1 && modelGroup[1].indexOf('own:') === -1,
+  'the models group holds only the four trip-ready models');
+assert.ok(!!ownGroup && !!modelGroup && mixedHtml.indexOf('<optgroup label="From your gear closet">')
+  < mixedHtml.indexOf('<optgroup label="Trip-ready models">'), 'own shelters come first');
+// A closet with no pitchable shelter must not leave a stray empty group header.
+const bareSb = buildSelectionSandbox(SAVED_PREFS, TRIP_A, [{ name: 'Titanium Stakes', category: 'Shelter' }]);
+const bareSlot = slotWithDom();
+bareSb.sb.window.PitchGuidePanel.mount(bareSlot);
+assert.ok(!bareSlot.innerHTML.includes('From your gear closet'),
+  'no own group is emitted when the user owns no pitchable shelter');
+assert.ok(bareSlot.innerHTML.includes('<optgroup label="Trip-ready models">'),
+  'the models group still stands alone');
+// And an unfamiliar real tent is NOT hidden by the accessory veto (a whitelist
+// would have dropped it).
+const oddSb = buildSelectionSandbox(SAVED_PREFS, TRIP_A, [{ name: 'Hilleberg Nallo 2', category: 'Shelter', weight: 2200 }]);
+const oddSlot = slotWithDom();
+oddSb.sb.window.PitchGuidePanel.mount(oddSlot);
+assert.ok(oddSlot.innerHTML.includes('value="own:Hilleberg Nallo 2"'),
+  'an unfamiliar but real tent is still offered (the rule is a veto, not a whitelist)');
 assert.ok(htmlA.includes('style="--gx:#f87171;"'), 'initial HUD wind carries the graded color');
 
 // The HUD follows the SELECTED hour of the active day — day 0 at 21:00 is the
@@ -774,6 +931,110 @@ assert.equal((ribbonHtml.match(/Overnight low/g) || []).length, 2, 'both cards l
 assert.equal((ribbonHtml.match(/Dawn /g) || []).length, 2, 'both cards carry the next-morning outlook');
 assert.ok(ribbonHtml.includes('3°C') && ribbonHtml.includes('-1°C'),
   'each low is the coldest pre-dawn hour of ITS OWN night');
+
+// ── Unified weather grading on the day cards (user request: "use color
+// grading (our unified one) for temperatures or strong wind or rain").
+// ONE grading (window.WeatherGrades) for the app, so a 30 °C camp hour or a
+// 45 km/h wind reads the same here as on the Conditions card. The grade
+// travels as --gx + the shared wx-* class; this module states no colours.
+assert.match(cssBody, /\.pg-night-val \{[\s\S]{0,60}color: var\(--gx/, 'the metric value is painted from --gx');
+assert.match(cssBody, /\.pg-day-score \{[\s\S]{0,200}color: var\(--gs\)/, 'the score pill is painted from --gs');
+// Scope to the rule BODY: emerald is used legitimately elsewhere in this
+// stylesheet (advice chips), and a whole-file grep would false-positive on
+// those while a comment-stripped body cannot be fooled by prose.
+const pgScoreRule = (/(\.pg-day-score\s*\{[^}]*\})/.exec(cssBody) || [])[1] || '';
+assert.ok(pgScoreRule && !/rgba\(16,\s*185,\s*129/.test(pgScoreRule),
+  'the score pill states no hardcoded emerald tint (got "' + pgScoreRule.replace(/\s+/g, ' ').slice(0, 90) + '")');
+assert.ok(!/pg-day-score[^>]*style=/.test(panelSrc),
+  'the score chip is never emitted with an inline style (one --gs source on the card)');
+assert.match(cssBody, /\.pg-day-card::before \{[\s\S]{0,160}var\(--gs\)/, 'the score rail reads the same --gs');
+
+// The chip markup: a graded value inside its own span, so the LABEL keeps the
+// chip's neutral text colour.
+assert.ok(/class="pg-night-chip pg-night-chip--temp[^"]*" style="--gx:#[0-9a-f]{6};"[^>]*>🌡️ Temp <span class="pg-night-val">/.test(ribbonHtml)
+  || /pg-night-chip--temp[^>]*--gx:[0-9a-f]{6}[^>]*>.*?<span class="pg-night-val">/.test(ribbonHtml),
+  'a temperature chip carries its grade and a value span (got ' +
+  (ribbonHtml.match(/<span class="pg-night-chip pg-night-chip--temp[^>]*>[^<]*<span class="pg-night-val">[^<]*/) || ['(none)'])[0] + ')');
+assert.ok(/pg-night-chip--wind[^>]*--gx:/.test(ribbonHtml), 'a wind chip carries its grade too');
+// A 10 km/h camp hour is the calm band: graded, but calm.
+assert.ok(/wx-calm/.test(ribbonHtml), 'a calm wind carries the shared wx-calm class');
+assert.ok(/pg-day-card[^>]*style="--gs:#[0-9a-f]{6};/.test(ribbonHtml), 'each card states its score colour once');
+assert.ok(/class="pg-day-score"[^>]*>\d+\/100</.test(ribbonHtml),
+  'the score chip carries no inline style of its own (got ' +
+  (ribbonHtml.match(/<span class="pg-day-score"[^>]*>[^<]*/) || ['(none)'])[0] + ')');
+
+// Extreme values grade up, and the mirrors cover the pre-boot window (no
+// WeatherGrades bridge) so a card is never ungraded.
+function buildGradedSandbox(bridge) {
+  var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
+  var svc = {
+    getWeatherData: function () {
+      var day = function (idx) {
+        return {
+          current: { wind: 45, windDeg: 200, gust: 62, temp: 37, rain: 70 },
+          sunrise: '06:00', sunset: '20:00',
+          hourly: [
+            { dt: h(idx, 20), temp: 37, wind: 45, gust: 62, windDeg: 200, rain: 70 },
+            { dt: h(idx, 23), temp: 35, wind: 44, gust: 60, windDeg: 200, rain: 70 },
+            { dt: h(idx + 1, 5), temp: -4, wind: 10, gust: 14, windDeg: 200, rain: 5 }
+          ]
+        };
+      };
+      return { current: day(0).current, days: [day(0), day(1)] };
+    }
+  };
+  var win = {
+    atReadTripDraft: function () {
+      return { origin: 'Trailhead', originName: 'Trailhead', startDate: '2026-08-22T12:00', durationDays: 2 };
+    },
+    atWxService: function () { return svc; },
+    atTripWindowDays: function (days) { return days.slice(0, 2); },
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+    globalRightInspector: { registerPanel: function () {} }
+  };
+  if (bridge) win.WeatherGrades = bridge;
+  var sb = { window: win, console: console, document: {}, Date: Date };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+}
+
+const gradedHtml = buildGradedSandbox(null);
+// The contract is not "this colour" but "the unified grading's colour for this
+// value" — so assert the pairing per chip against the WeatherGrades mirrors.
+const mirror = {
+  wind: function (v) { return v < 12 ? '#6ee7b7' : v < 25 ? '#fcd34d' : v < 40 ? '#fb923c' : '#f87171'; },
+  rain: function (v) { return v <= 10 ? '#93c5fd' : v < 30 ? '#60a5fa' : v < 60 ? '#38bdf8' : '#2563eb'; },
+  temp: function (v) { return v <= 0 ? '#93c5fd' : v <= 8 ? '#67e8f9' : v < 15 ? '#6ee7b7' : v <= 30 ? '#e2e8f0' : v <= 34 ? '#facc15' : v <= 36 ? '#fb923c' : v <= 38 ? '#ef4444' : '#dc2626'; }
+};
+const chipRe = /<span class="pg-night-chip pg-night-chip--(wind|temp|rain)(?: (wx-[a-z]+))?" style="--gx:(#[0-9a-f]{6});">[^<]*<span class="pg-night-val">(-?[\d.]+)(?:°C| ?km\/h|%)/g;
+let chip = null; let checkedChips = 0;
+while ((chip = chipRe.exec(gradedHtml)) !== null) {
+  const [, kind, grade, color, valueRaw] = chip;
+  const value = parseFloat(valueRaw);
+  assert.equal(color, mirror[kind](value),
+    kind + ' ' + valueRaw + ' takes the unified grade colour (got ' + color + ', class ' + (grade || 'none') + ')');
+  checkedChips++;
+}
+assert.ok(checkedChips >= 7, 'every camp-hour + dawn metric chip is graded (' + checkedChips + ' checked)');
+assert.ok(/pg-night-chip--wind wx-extreme/.test(gradedHtml), 'a 45 km/h wind is wx-extreme');
+assert.ok(/pg-night-chip--rain wx-heavy/.test(gradedHtml), '70% rain is wx-heavy');
+assert.ok(/pg-night-chip--low[^>]*--gx:#93c5fd/.test(gradedHtml), 'a -4 °C overnight low grades icy blue');
+
+// The bridge WINS over the mirror when it is loaded (one grading for the app).
+const bridgeHtml = buildGradedSandbox({
+  windColor: function () { return '#abcdef'; }, windGrade: function () { return 'wx-bridge'; },
+  rainColor: function () { return '#123456'; }, rainGrade: function () { return ''; },
+  tempColor: function () { return '#fedcba'; }, tempGrade: function () { return ''; }
+});
+assert.ok(/pg-night-chip--wind wx-bridge[^>]*--gx:#abcdef/.test(bridgeHtml),
+  'WeatherGrades.windColor/Grade are the source when loaded (got ' +
+  (bridgeHtml.match(/<span class="pg-night-chip pg-night-chip--wind[^>]*>/) || ['(none)'])[0] + ')');
+assert.ok(/pg-night-chip--rain[^>]*--gx:#123456/.test(bridgeHtml), 'and rain reads the bridge too');
+assert.ok(/pg-night-chip--temp[^>]*--gx:#fedcba/.test(bridgeHtml), 'and temperature reads the bridge too');
+assert.ok(!/--gx:#f87171/.test(bridgeHtml),
+  'the mirrors stand down entirely once the bridge is loaded (one grading for the app)');
 
 // ── Regression: the DEFAULT shelter is the user's OWN (user request — "the
 // user's shelter is the one shown as default … if the user has packed a

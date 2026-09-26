@@ -223,6 +223,10 @@
         else if (typeof draft.nights === 'number' && draft.nights > 0) dayCount = Math.max(1, draft.nights);
         else if (draft.tripType === 'overnight') dayCount = 2;
       }
+      // Same ceiling as the full drawer (CC_DAY_TAB_CAP there): the tabs are
+      // rendered synchronously, so a nonsense durationDays would hang the
+      // click instead of opening the dialog.
+      dayCount = Math.min(31, Math.max(1, dayCount));
       var modalHtml = _renderCampChecklistModal(dayCount);
       // One dialog at a time: a second open (widget button + drawer CTA, or a
       // double-tap before the first settles) used to stack a second
@@ -321,8 +325,19 @@
       }
     });
     } catch (err) {
+      // Same contract as the full drawer's _openCampChecklist: a container
+      // appended before the throw would strand a full-screen fixed backdrop
+      // over the page with no working controls, so drop it and say so.
+      try {
+        if (typeof container !== 'undefined' && container && container.parentNode) {
+          container.parentNode.removeChild(container);
+        }
+      } catch (_) { /* nothing left to clean up */ }
       if (typeof console !== 'undefined' && console.error) {
         console.error('[PitchWidget] _openCampChecklist failed:', err);
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast(_t('widget.pitch.campChecklistFailed', 'Camp Checklist could not be opened. Please try again.'), 'error'); } catch (_) {}
       }
     }
   }
@@ -532,12 +547,35 @@
     return days;
   }
 
+  // A place as a NAME, never a bare coordinate pair (user request: "if we have
+  // the location name, it is better if we try to show it"). Same rule as the
+  // full drawer: the designer's name candidates first (originName →
+  // cityInput → origin), formatted through the canonical tdFormatLocation seam
+  // (home coords → "My location", raw pair → 2 decimals). Seam absent
+  // (standalone) → the raw value, which is what this module always did.
+  function _pwPlaceLabel(draft, fallback) {
+    var fb = fallback || 'Current Location';
+    var candidates = draft ? [draft.originName, draft.cityInput, draft.origin] : [];
+    for (var i = 0; i < candidates.length; i++) {
+      var raw = candidates[i] == null ? '' : String(candidates[i]).trim();
+      if (!raw) continue;
+      if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
+        try {
+          var out = window.tdFormatLocation(raw);
+          if (out) return String(out);
+        } catch (_) { /* keep the raw value */ }
+      }
+      return raw;
+    }
+    return fb;
+  }
+
   function _fetchPitchData(dayIndex) {
     var fetched = _fetchPitchWeather();
     var draft = fetched.draft;
     var wx = fetched.weather;
     var current = _pitchConditionsFromCurrent(wx && wx.current);
-    var locName = (draft && draft.origin) || 'Current Location';
+    var locName = _pwPlaceLabel(draft);
 
     // Single source of truth: atActiveTripOverdue() derives from the
     // planned window (startDate + durationDays) + 60-min grace in
@@ -898,6 +936,98 @@
     _openApiKeys();
   }
 
+  // ─── Card actions: ONE delegated owner per SLOT ─────────────────
+  // Every render path rewrites the card markup, which destroys listeners
+  // attached to the nodes inside it: a re-render left the Camp Checklist
+  // button VISIBLE, focusable and completely inert ("this is not working";
+  // measured in the served app — a real click after a markup rewrite
+  // appended nothing). The SLOT element is the node the shell owns and never
+  // rebuilds, so a listener on it cannot be orphaned: whatever markup
+  // currently sits in the card answers the click. Same contract as the full
+  // drawer's _bindFullGuideCta. `slotEl._pwProps` carries the latest props so
+  // a re-mount cannot leave a stale closure behind, and the bind flag keeps
+  // re-mounts from stacking handlers.
+  function _openPitchDrawer() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.openWidgetSubPanel === 'function') {
+      window.openWidgetSubPanel('pitch', {
+        title: _t('widget.title.pitchGuide', 'Pitch Guide'),
+        icon: '🏕️',
+        mount: window.mountPitchSubPanel,
+        unmount: window.unmountPitchSubPanel
+      });
+    } else if (typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('pitch');
+    }
+  }
+
+  function _openPitchFullGuide() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('pitch-guide');
+    } else {
+      _openPitchDrawer();
+    }
+  }
+
+  function _bindPitchCardActions(slotEl, props, opts) {
+    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+    slotEl._pwProps = props || {};
+    slotEl._pwCardClick = !(opts && opts.cardClick === false);
+    // The card-level affordance advertises itself, and the flag above is the
+    // only thing that decides it — so the cursor follows every mount, not
+    // just the one that first bound the listener.
+    try {
+      var pwCardEl = slotEl.querySelector('.widget');
+      if (pwCardEl) pwCardEl.style.cursor = slotEl._pwCardClick ? 'pointer' : '';
+    } catch (_) { /* non-fatal */ }
+    if (slotEl._pwClickBound) return;
+    slotEl._pwClickBound = true;
+    slotEl.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      if (!t || typeof t.closest !== 'function') return;
+      var stop = function () {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      };
+      if (t.closest('#pwBtnCampChecklist')) { stop(); _openCampChecklist(); return; }
+      if (t.closest('#pwBtnFullGuide')) { stop(); _openPitchFullGuide(); return; }
+      var dayBtn = t.closest('[data-wt-day]');
+      if (dayBtn) {
+        stop();
+        _pwActiveDay = (parseInt(dayBtn.getAttribute('data-wt-day'), 10) || 1) - 1;
+        mountPitchWidget(slotEl, slotEl._pwProps);
+        // The re-render replaced the buttons, so the day to keep in view is
+        // the freshly rendered one (the clicked node is detached by now).
+        var current = slotEl.querySelector('[data-wt-day="' + (_pwActiveDay + 1) + '"]');
+        if (current && typeof current.scrollIntoView === 'function') {
+          current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        return;
+      }
+      // The Demo badge is an action only when it carries role="button" (the
+      // API-key CTA); the plain badge stays inert.
+      if (t.closest('[data-bind="pw-demo-cta"][role="button"]')) { stop(); _openDemoDialog(); return; }
+      // Card-level affordance: a click anywhere in THIS card opens the guide
+      // drawer. The owner is the slot, which can outlive the widget it holds,
+      // so the click has to prove it landed in the pitch card.
+      if (!slotEl._pwCardClick) return;
+      if (!t.closest('.pitch-widget')) return;
+      if (t.closest('button, input, a, select, textarea, [data-bind="pw-demo-cta"]')) return;
+      _openPitchDrawer();
+    });
+    // The Demo badge is a <span role="button">, so it needs the keyboard
+    // activation a real <button> gets for free.
+    slotEl.addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      var t = ev.target;
+      if (!t || typeof t.closest !== 'function') return;
+      if (!t.closest('[data-bind="pw-demo-cta"][role="button"]')) return;
+      if (ev.preventDefault) ev.preventDefault();
+      if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      _openDemoDialog();
+    });
+  }
+
   function mountPitchWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -954,22 +1084,10 @@
           'pitch-widget',
           { labelledBy: 'pitch-widget-title' }
         );
-      if (demoReason === 'api-key') {
-        var unavailableCta = slotEl.querySelector('[data-bind="pw-demo-cta"]');
-        if (unavailableCta && typeof unavailableCta.addEventListener === 'function') {
-          var openUnavailableKeys = function (ev) {
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            _openDemoDialog();
-          };
-          unavailableCta.addEventListener('click', openUnavailableKeys);
-          unavailableCta.addEventListener('keydown', function (ev) {
-            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
-              if (ev.preventDefault) ev.preventDefault();
-              openUnavailableKeys(ev);
-            }
-          });
-        }
-      }
+      // The API-key badge CTA rides the slot's ONE delegated owner (see
+      // _bindPitchCardActions) so a re-render cannot orphan it. The card
+      // itself stays inert in the no-data state (nothing to open).
+      _bindPitchCardActions(slotEl, props, { cardClick: false });
       if (typeof window.BaseWidget !== 'undefined' && typeof window.BaseWidget.wireCollapse === 'function') {
         window.BaseWidget.wireCollapse(slotEl, { storageKey: 'td_pitch_widget_collapsed' });
       }
@@ -1020,84 +1138,9 @@
       });
     }
 
-    function openDrawer() {
-      if (typeof window === 'undefined') return;
-      if (typeof window.openWidgetSubPanel === 'function') {
-        window.openWidgetSubPanel('pitch', {
-          title: _t('widget.title.pitchGuide', 'Pitch Guide'),
-          icon: '🏕️',
-          mount: window.mountPitchSubPanel,
-          unmount: window.unmountPitchSubPanel
-        });
-      } else if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('pitch');
-      }
-    }
-    if (typeof window !== 'undefined') {
-      var pitchWidgetEl = slotEl.querySelector('.widget');
-      if (pitchWidgetEl) {
-        pitchWidgetEl.style.cursor = 'pointer';
-        pitchWidgetEl.addEventListener('click', function (ev) {
-          if (ev && ev.target && ev.target.closest && ev.target.closest('button, input, a, select, textarea, [data-bind="pw-demo-cta"]')) return;
-          openDrawer();
-        });
-      }
-    }
-
-    var pwDayBtns = slotEl.querySelectorAll('[data-wt-day]');
-    for (var pdi = 0; pdi < pwDayBtns.length; pdi++) {
-      (function (btn) {
-        btn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _pwActiveDay = (parseInt(btn.getAttribute('data-wt-day'), 10) || 1) - 1;
-          mountPitchWidget(slotEl, props);
-          if (typeof btn.scrollIntoView === 'function') {
-            btn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
-        });
-      })(pwDayBtns[pdi]);
-    }
-
-    function openFullGuide() {
-      if (typeof window === 'undefined') return;
-      if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('pitch-guide');
-      } else {
-        openDrawer();
-      }
-    }
-    var pwFullBtn = slotEl.querySelector('#pwBtnFullGuide');
-    if (pwFullBtn) {
-      pwFullBtn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        openFullGuide();
-      });
-    }
-
-    var pwCcBtn = slotEl.querySelector('#pwBtnCampChecklist');
-    if (pwCcBtn) {
-      pwCcBtn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        _openCampChecklist();
-      });
-    }
-
-    if (demoReason === 'api-key') {
-      var ctaEl = slotEl.querySelector('[data-bind="pw-demo-cta"]');
-      if (ctaEl && typeof ctaEl.addEventListener === 'function') {
-        function openKeys(ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _openDemoDialog();
-        }
-        ctaEl.addEventListener('click', openKeys);
-        ctaEl.addEventListener('keydown', function (ev) {
-          if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
-            if (ev.preventDefault) ev.preventDefault();
-            openKeys(ev);
-          }
-        });
-      }
-    }
+    // Card actions (drawer, day scrubber, Full Guide, Camp Checklist and the
+    // API-key badge) are owned by the SLOT — see _bindPitchCardActions.
+    _bindPitchCardActions(slotEl, props);
   }
 
   function unmountPitchWidget(slotEl) {

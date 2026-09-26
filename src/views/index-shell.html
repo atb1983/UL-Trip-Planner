@@ -1564,6 +1564,16 @@
   // vocabulary). Side-effect import sets window.GearKit before the
   // optimizer include below runs. See src/services/GearKit.mjs.
   import '/js/services/GearKit.mjs';
+  // WeatherGrades — the app's ONE weather grading (wind / rain / humidity /
+  // temperature colour thresholds). It was served and precached
+  // (js/offline-cache.mjs SHELL_MODULE_PATHS) but never IMPORTED, so
+  // window.WeatherGrades was undefined at runtime and every consumer silently
+  // fell back to its own inline mirror: the Conditions card, the forecast
+  // telemetry, the designer env card and the Pitch panels were "unified" only
+  // in intent. Side-effect import sets window.WeatherGrades before those
+  // surfaces render, and it reads window.GearKit for the temperature palette —
+  // loaded on the line above, so that delegation is live, not the fallback.
+  import '/src/utils/WeatherGrades.mjs';
   // GearItemDetail — SHARED gear-item detail popover (user request: the Gear
   // Pack's row-hover dialog must be the SAME dialog the Gear Optimizer shows
   // on cell hover). Loaded before both consumers so window.GearItemDetail is

@@ -16,6 +16,17 @@
 
 'use strict';
 
+// Used-state (which packed items were actually used on the trail) is owned by
+// GearPackCore, beside the checklist it annotates: this widget, the Gear Pack
+// card and the Gear Weight card's dead-weight list all read and mutate the ONE
+// `td_gear_used_state` map through those seams. The panel used to keep its own
+// reader/writer/toggle for the same key, which is exactly how a surface ends
+// up disagreeing with the pack about what you actually carried. Real ESM —
+// index-shell.html loads this widget with the same `import` block that loads
+// GearCategoryFullWidget (which already imports Core).
+import { _getUsedState, _toggleUsedState } from '/js/widgets/GearPackCore.mjs';
+import { wireCardToggle } from '/js/card-toggle.mjs';
+
 // ── Shared Helpers ─────────────────────────────────────────────────────────
 
 function _esc(s) {
@@ -319,24 +330,6 @@ function _persistGearUpdate(update) {
     }
     window.localStorage.setItem('td_gear_checklist', JSON.stringify(next));
     _invalidateGearConfirmation();
-  } catch (_) {}
-}
-
-var GP_USED_STATE_KEY = 'td_gear_used_state';
-
-function _readUsedState() {
-  try {
-    var raw = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem(GP_USED_STATE_KEY) : null;
-    var parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch (_) { return {}; }
-}
-
-function _writeUsedState(state) {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(GP_USED_STATE_KEY, JSON.stringify(state || {}));
-    }
   } catch (_) {}
 }
 
@@ -1816,43 +1809,17 @@ function _wireCompanionCard(slotEl) {
 // Conditions). Same .br-card-toggle contract the Briefing companion card
 // uses: hides every card child except the head and persists the state under a
 // per-card key (missing key = expanded).
+// The collapse logic is NOT here. `_wireAtfCardToggle` was a near-verbatim
+// copy of the Briefing panel's own wirer, differing only in which head class it
+// spared — and a second copy of this is exactly what every new card surface
+// ends up writing. Both now delegate to the one owner, js/card-toggle.mjs.
+// Do not re-inline it; import `wireCardToggle` instead.
 function _wireAtfCardToggle(slotEl, cardSel, key) {
-  try {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var card = slotEl.querySelector(cardSel);
-    var btn = card && typeof card.querySelector === 'function' ? card.querySelector('.br-card-toggle') : null;
-    if (!card || !btn) return;
-    var expanded = true;
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var stored = window.localStorage.getItem(key);
-        if (stored !== null) expanded = stored !== '0';
-      }
-    } catch (_) {}
-    var apply = function (exp) {
-      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
-      btn.textContent = exp ? '▾' : '▸';
-      var children = card.children;
-      for (var i = 0; i < children.length; i++) {
-        var cl = children[i].classList;
-        if (cl && (cl.contains('atf-card-head') || cl.contains('br-card-sep'))) continue;
-        if (children[i].style) children[i].style.display = exp ? '' : 'none';
-      }
-    };
-    apply(expanded);
-    if (typeof btn.addEventListener === 'function') {
-      btn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        expanded = !expanded;
-        try {
-          if (typeof window !== 'undefined' && window.localStorage) {
-            window.localStorage.setItem(key, expanded ? '1' : '0');
-          }
-        } catch (_) { /* storage unavailable — state still applies in-memory */ }
-        apply(expanded);
-      });
-    }
-  } catch (_) { /* best-effort */ }
+  wireCardToggle(slotEl, {
+    card: cardSel,
+    key: key,
+    keep: '.atf-card-head, .br-card-sep'
+  });
 }
 
 /**
@@ -2705,7 +2672,7 @@ function mountActiveTripFull(slotEl, props) {
 
   // Active-state dead weight pre-compute (feeds the tile + the summary, and
   // is re-computed by the toggle wiring on every click).
-  var activeUsedState = _readUsedState();
+  var activeUsedState = _getUsedState();
   var activeDeadG = 0;
   var activeDeadCount = 0;
   for (var adi = 0; adi < gear.items.length; adi++) {
@@ -2747,7 +2714,7 @@ function mountActiveTripFull(slotEl, props) {
 
   // Completed state: the checklist is closed — a read-only pack summary with
   // the trail's Dead Weight audit totals (no Pack All/Reset actions left).
-  var usedState = _readUsedState();
+  var usedState = _getUsedState();
   var deadG = 0;
   var deadItemsCount = 0;
   for (var dgi = 0; dgi < gear.items.length; dgi++) {
@@ -3683,10 +3650,10 @@ function mountActiveTripFull(slotEl, props) {
       btn.addEventListener('click', function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
         var itemName = btn.getAttribute('data-atf-dw-name') || '';
-        var curState = _readUsedState();
-        var isNowUnused = curState[itemName] !== false;
-        curState[itemName] = !isNowUnused;
-        _writeUsedState(curState);
+        // The canonical transition: GearPackCore owns the flip (and its
+        // persisted shape), so this row and the Gear Pack's dead-weight list
+        // cannot land on different states for the same item.
+        var isNowUnused = _toggleUsedState(itemName);
 
         btn.classList.toggle('unused', isNowUnused);
         btn.classList.toggle('used', !isNowUnused);
@@ -3700,11 +3667,16 @@ function mountActiveTripFull(slotEl, props) {
           if (iconSpan) iconSpan.textContent = isNowUnused ? '⚠️' : '🎒';
         }
 
+        // Re-derive the totals from the canonical map AFTER the flip. Same
+        // answer the handler's own mutated snapshot gave — but sourced from the
+        // one owner, so a concurrent write from the Gear Pack cannot leave
+        // this row's total describing a state that no longer exists.
+        var usedAfter = _getUsedState();
         var dG = 0;
         var dCount = 0;
         for (var i = 0; i < gear.items.length; i++) {
           var itm = gear.items[i];
-          if (itm.packed && curState[itm.name] === false) {
+          if (itm.packed && usedAfter[itm.name] === false) {
             dG += itm.wt;
             dCount++;
           }
