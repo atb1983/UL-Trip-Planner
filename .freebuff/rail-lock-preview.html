@@ -1,0 +1,2980 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Rail lock overlay - compact vs labels</title>
+<style>
+
+  /* Container — vertical column in the 56px grid cell (Shell.html).
+     NO height:100% — the CSS Grid's default align-items:stretch
+     (on #shell.active-new-shell) already stretches #shell-rail to
+     fill its grid row (which = 100vh - topbar - header - footer).
+     Adding an explicit height:100% here would introduce a 16px
+     overflow bug: #shell-rail has padding:8px 0 + box-sizing:
+     border-box, so the content area is 16px SHORTER than the grid
+     cell. Any child with height:100% resolves to the grid cell
+     height (not the content area), overflowing by 16px and getting
+     clipped by overflow:hidden — hiding the bottom-pinned
+     Preferences button. By omitting height:100%, the container
+     stays within the grid cell and its children respect the padding
+     through the flex layout. */
+  #shell-rail {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    padding: 4px 0 !important;
+    gap: 2px !important;
+    position: relative !important;
+    /* Tint-aware: derived from --bg so the active color-tint re-themes the
+       rail chrome. The first declaration is the opaque browser fallback;
+       the token-aware color-mix declaration below is progressive enhancement. */
+    background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 34%), linear-gradient(180deg, rgba(22, 34, 54, .99), rgba(10, 16, 29, 1)) !important;
+    background: radial-gradient(circle at 18% 0, color-mix(in srgb, var(--accent, #06b6d4) 13%, transparent), transparent 34%), linear-gradient(180deg, color-mix(in srgb, var(--surface-2, #152238) 98%, transparent), color-mix(in srgb, var(--bg, #0b0f19) 99%, transparent)) !important;
+    border-right: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
+    border-right: 1px solid color-mix(in srgb, var(--text-secondary, #94a3b8) 12%, transparent) !important;
+    box-shadow: 20px 0 70px rgba(0, 0, 0, .18) !important;
+    color: var(--palette-fg, #f8fafc) !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Inner wrapper — fills #shell-rail's CONTENT AREA (not the grid
+     cell) via flex:1. Crucially, NO height:100% — in a flex layout,
+     flex:1 DISTRIBUTES REMAINING SPACE after accounting for the
+     parent's padding (unlike height:100% which resolves to the
+     parent's height property value, ignoring padding).     Since #shell-rail has padding:4px 0, height:100% would make .rail-inner
+     16px taller than the content area, causing overflow that clips
+     the bottom-pinned Preferences button. min-height:0 allows the
+     flex item to shrink below its content when space is constrained,
+     so the 3-section layout (pinned-top / scrollable / pinned-bottom)
+     fits within the rail accounting for the shell's topbar and footer. */
+  #shell-rail::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 180px;
+    pointer-events: none;
+    background: radial-gradient(circle at 18% 0, color-mix(in srgb, var(--accent, #06b6d4) 13%, transparent), transparent 68%);
+  }
+  #shell-rail .rail-inner {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 0 !important;
+    width: 100% !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  /* Mockup parity: the options control is a compact top row hosting the
+     ⋯ customize trigger. The branded workspace mark was removed from the
+     rail (the topbar carries the TRIP DIALED brand); this row keeps the
+     trigger neatly anchored at the top without affecting the tab
+     renderer's navigation contract. */
+  #shell-rail .rail-options-row {
+    position: relative;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 100%;
+    min-height: 34px;
+    margin: 0;
+    padding: 0 10px;
+    gap: 0 8px;
+    margin-bottom: 8px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-options-row {
+    padding-inline: 12px;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-options-row {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  /* ⋯ customize trigger — the canonical "more" affordance for the
+     sidebar. The raw ⋯ glyph renders inconsistently across platforms and
+     cannot be animated, so the trigger carries three real &lt;span> dots
+     (.rail-ctx-dots) that follow the rail's icon-tile design language:
+     a hairline glass tile that gains a chroma accent on hover/expanded,
+     with a staggered dot "pop" micro-interaction (middle dot first). */
+  #shell-rail .rail-ctx-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    min-height: 34px;
+    height: 34px;
+    border: 1px solid rgba(148, 163, 184, .14);
+    border-radius: 11px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08);
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .12s ease;
+  }
+  #shell-rail .rail-ctx-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  #shell-rail .rail-ctx-dots > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(248, 250, 252, .55);
+    transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+  }
+  #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span,
+  #shell-rail .rail-ctx-trigger[aria-expanded="true"] .rail-ctx-dots > span {
+    background: #dff5ff;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--accent-blue, #3b82f6) 55%, transparent);
+  }
+  @media (hover: hover) {
+    #shell-rail .rail-ctx-trigger:hover {
+      border-color: rgba(56, 189, 248, .4);
+      border-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 40%, transparent);
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent-blue, #3b82f6) 16%, transparent), color-mix(in srgb, var(--accent, #06b6d4) 7%, transparent));
+      box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 4px 14px color-mix(in srgb, var(--accent-blue, #3b82f6) 12%, transparent);
+    }
+    /* Staggered dot pop — each dot lifts and settles, middle first. */
+    #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(1) { animation: rail-ctx-pop .34s ease .02s; }
+    #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(2) { animation: rail-ctx-pop .34s ease 0s; }
+    #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(3) { animation: rail-ctx-pop .34s ease .04s; }
+  }
+  #shell-rail .rail-ctx-trigger:active {
+    transform: scale(.94);
+  }
+  #shell-rail .rail-ctx-trigger:focus-visible {
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
+    outline-offset: 2px;
+  }
+  /* Persistent accent while the visibility menu is open. */
+  #shell-rail .rail-ctx-trigger[aria-expanded="true"] {
+    border-color: rgba(56, 189, 248, .5);
+    border-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 50%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent-blue, #3b82f6) 20%, transparent), color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 0 16px color-mix(in srgb, var(--accent-blue, #3b82f6) 18%, transparent);
+  }
+  @keyframes rail-ctx-pop {
+    0%   { transform: translateY(0) scale(1); }
+    45%  { transform: translateY(-3px) scale(1.25); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #shell-rail .rail-ctx-trigger { transition: none; }
+    #shell-rail .rail-ctx-trigger .rail-ctx-dots > span,
+    #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span,
+    #shell-rail .rail-ctx-trigger[aria-expanded="true"] .rail-ctx-dots > span {
+      animation: none !important;
+      transition: none !important;
+    }
+    #shell-rail .rail-ctx-trigger:active { transform: none; }
+  }
+  #shell.sidebar-labels #shell-rail .rail-ctx-trigger {
+    width: 34px;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-ctx-trigger {
+    width: 34px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-pinned-top {
+    margin-top: 0;
+  }
+  @media (max-width: 480px) {
+    #shell-rail .rail-ctx-trigger {
+      min-height: 44px;
+      height: 44px;
+    }
+  }
+
+  /* Tablist role — vertical pattern from APG tabs guidance.
+     flex: 1 makes the tablist fill the available height in the
+     .rail-inner flex column. This is essential for the
+     li { flex: 1 1 0 } distribution below: without a parent with
+     a defined height, the li items can't distribute extra space.
+     min-height: 0 allows the tablist to shrink below its content
+     height when space is constrained (the li items' min-height:
+     44px provides the actual floor). */
+  #shell-rail .rail-tablist {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 2px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  /* Fix: make each tab distribute evenly across the rail height so
+     all tabs fit without scrolling on desktop. Separator dividers
+     keep their natural 1px height and don't participate.
+     Max-size caps the tab row so a short tab list doesn't produce
+     oversized buttons.
+     NOTE: no `!important` here on purpose. Every rendered &lt;li> is covered by
+     a more-specific override (scroll rows, pinned rows, separator/label
+     tracks), so an !important base would only force every downstream rule to
+     also use !important (the historical cascade that caused the misalignment
+     bugs). Specificity alone decides: the overrides below all out-match this
+     fallback. `flex: 1 1 0` stays as the plain fallback for any future
+     unmatched list item. */
+  #shell-rail .rail-tablist > li {
+    flex: 1 1 0;
+    max-height: 72px;
+  }
+  #shell-rail .rail-tablist > li.rail-separator,
+  #shell-rail .rail-tablist > li.rail-section-label {
+    flex: 0 0 auto !important;
+    max-height: none !important;
+  }
+
+  /* Pinned sections (Dashboard top / Preferences bottom) — keep their
+     buttons at natural height (min-height 44/28px). The base `flex:
+     1 1 0; max-height: 72px` distribution is meant for the scrollable
+     middle; applied to a single pinned button it stretches the row and
+     leaves a big empty gap around the icon (the Preferences tab "too
+     much empty space" complaint). flex: 0 0 auto makes the pinned
+     buttons hug their content. */
+  #shell-rail .rail-pinned-top .rail-tablist > li,
+  #shell-rail .rail-bottom-pinned .rail-tablist > li {
+    flex: 0 0 auto !important;
+    max-height: none !important;
+  }
+
+  /* Each tab button — 44×44px min touch target on MOBILE per
+     AGENTS.md §6.2 / WCAG 2.5.5. The mockup's compact rows use a
+     48px track, with the button itself retaining the 44px floor.
+     The mobile breakpoint below keeps the same touch target while
+     allowing the rail to scroll.
+     On desktop, tabs inherit height from the flex-distributed &lt;li>
+     so they fill the rail height evenly (capped by the &lt;li>
+     max-height so a short tab list doesn't produce oversized buttons).
+     On mobile, tabs keep a fixed 44px height and the rail scrolls. */
+  #shell-rail .rail-tab {
+    display: flex !important;
+    position: relative !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    width: 100% !important;
+    height: 100% !important;
+    /* Neutralize the legacy unscoped `input, select, button { width: 100%;
+       margin-top: 25px }` rule in Styles.html. Without this, every rail
+       tab in the scrollable middle inherits a 25px top margin that pushes
+       the button (and its hover background/tappable area) down inside its
+       fixed 48/52px track — the "hover is not vertically centered" bug.
+       Same neutralization pattern as the .sr-root and footer resets. */
+    margin: 0 !important;
+    padding: 0 4px !important;
+    border: none !important;
+    border-left: 3px solid transparent !important;
+    background: transparent !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
+    font-size: 22px !important;
+    line-height: 1 !important;
+    cursor: pointer !important;
+    transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease !important;
+    text-align: center !important;
+  }
+
+  /* Desktop: compact sidebar tabs to 28px to save vertical space.
+     The icon container (24px) + 2px padding top/bottom = 28px.
+     On mobile, the 44px touch target is preserved by the @media
+     (max-width: 480px) breakpoint below. */
+  @media (min-width: 481px) {
+    #shell-rail .rail-tab {
+      min-height: 28px !important;
+    }
+  }
+
+  /* Mobile / forced-fallback: fixed tab height on narrow screens so the
+     rail scrolls predictably without relying on flex shrink.
+     Revert .rail-tablist flex so the tablist doesn't stretch to fill
+     space — the rail's overflow-y: auto handles scrolling. */
+  @media (max-width: 480px) {
+    /* On mobile, the whole rail scrolls (overrides the base overflow:hidden) */
+    #shell-rail {
+      overflow-y: auto !important;
+    }
+    #shell-rail .rail-tablist {
+      flex: 0 0 auto !important;
+      min-height: auto !important;
+    }
+    #shell-rail .rail-tablist > li {
+      flex: 0 0 auto !important;
+    }
+    #shell-rail .rail-tablist-scroll {
+      flex: 0 1 auto !important;
+      overflow: visible !important;
+    }
+    #shell-rail .rail-tablist-scroll > li {
+      flex: 0 0 auto !important;
+    }
+    #shell-rail .rail-tab {
+      height: 44px !important;
+      padding: 0 4px !important;
+    }
+  }
+
+  /* Icon-only mode: enlarge only the SVG artwork. The button, icon wrapper,
+     and 44px touch target remain unchanged. */
+  #shell:not(.sidebar-labels)  #shell-rail .rail-tab-ico-img {
+    width: 30px !important;
+    height: 30px !important;
+    max-width: 30px !important;
+    max-height: 30px !important;
+  }
+
+  /* Hover state — cursor over a tab lights it (hover-capable only). */
+  @media (hover: hover) {
+    #shell-rail .rail-tab:hover {
+      color: var(--palette-fg, #f8fafc) !important;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 4.5%, transparent)) !important;
+      border-left-color: color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent) !important;
+    }
+  }
+
+  /* Focus ring — visible per AGENTS.md §6 "Focus Indicator Visibility".
+     distinct from hover state so keyboard users see the focused tab. */
+  #shell-rail .rail-tab:focus-visible {
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4)) !important;
+    outline-offset: -2px !important;
+    border-radius: 4px !important;
+  }
+
+  /* Descendant decoration must never create a competing hit-test surface.
+     The button owns the complete interactive row; badges and icon tiles are
+     visual content only, so pointer movement across them remains inside the
+     same stable button target. */
+  #shell-rail .rail-tab .rail-icon-wrap,
+  #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"],
+  #shell-rail .rail-tab .rail-tab-copy,
+  #shell-rail .rail-tab .rail-home-copy,
+  #shell-rail .rail-tab .rail-home-chevron {
+    pointer-events: none;
+  }
+
+  /* Active tab — chroma-tinted left bar + brighter icon color. The
+     aria-selected="true" attribute is the SR-accessible truth source. */
+  #shell-rail .rail-tab[aria-selected="true"] {
+    color: var(--shell-chroma, var(--accent, #06b6d4)) !important;
+    border-left-color: var(--shell-chroma, var(--accent, #06b6d4)) !important;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent) !important;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #06b6d4) 17%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 5.5%, transparent)) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 5px 18px color-mix(in srgb, var(--accent-blue, #3b82f6) 6%, transparent);
+  }
+
+  /* Deployed rail ⇄ Active Trip stepper parity (user request): tabs whose
+     matching stepper step is locked get a disabled look and stop
+     navigating; hovering either surface highlights the other. */
+  #shell-rail .rail-tab.rail-locked {
+    opacity: .42;
+    cursor: not-allowed;
+    color: var(--text-tertiary, #64748b) !important;
+    border-left-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  #shell-rail .rail-tab.rail-locked:hover {
+    background: transparent !important;
+    border-left-color: transparent !important;
+    color: var(--text-tertiary, #64748b) !important;
+  }
+  /* Disabled sidebar button → the LOCK takes the badge's slot (user request:
+     "integrate the locked button as an overlay … do something similar to what
+     we do with the badges … but instead of a badge we show the locked icon").
+
+     This is a real ELEMENT, not the `::after` it replaces, and that is the
+     whole point rather than a cosmetic swap. The badge is an element inside
+     `.rail-icon-wrap`, so ONE authored node survives BOTH rail modes: pinned
+     to the tile's lower-right in compact, and reflowed into the row's far
+     right in labels mode — where `.rail-icon-wrap` is `display: contents` and
+     generates no box at all. A pseudo-element structurally cannot do that, and
+     the old lock paid for it with a SECOND rule re-homed onto the icon glyph
+     for labels mode, plus a third concern the badge never has: the blanket
+     `#shell-rail .rail-tab [aria-hidden="true"]` rule force-sizes every such
+     descendant to a 24×24 icon tile, which would swallow a 14px marker.
+
+     Keys off the semantic aria-disabled marker as well as .rail-locked, so ANY
+     disabled rail tab shows it. While locked the badge is suppressed rather
+     than stacked: the two share one corner, and a lock is the more important
+     statement (the counter belongs to a surface you cannot open yet).
+
+     Corner placement is the badge's PROVEN geometry verbatim
+     (`left: calc(100% - 1px); bottom: -2px`; the 14px fixed width keeps the
+     pill + its 2px ring inside the narrow compact rail). The old ::after
+     offsets (top/right 0, hanging outside by 5px) put the marker 0.5px from
+     the rail's own overflow clip and it was visibly sliced — user report:
+     "locked icons needs to be moved a bit further left so they are not
+     offscreen", measured 0.5px -> 5.5px (.freebuff/rail-lock-sweep.cjs). */
+  #shell-rail .rail-tab .rail-icon-wrap > .rail-lock {
+    /* `!important` is load-bearing, not decoration: the blanket icon-tile rule
+       below (`#shell-rail .rail-tab [aria-hidden="true"]`) sets
+       `display: inline-flex !important`, and this element carries
+       `aria-hidden="true"` for a11y, so without it EVERY tab — locked or not —
+       rendered a lock. Caught by measuring the built stylesheet in a browser,
+       which no source-level assertion would have. */
+    display: none !important;
+  }
+  #shell-rail .rail-tab.rail-locked .rail-icon-wrap > .rail-lock,
+  #shell-rail .rail-tab[aria-disabled="true"] .rail-icon-wrap > .rail-lock {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    /* Overrides the blanket 24×24 icon-tile sizing above; without this the
+       decorative glyph renders as a full-size tile and hides the tab icon. */
+    width: 14px !important;
+    height: 14px !important;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: rgba(71, 85, 105, 0.96);
+    color: #e2e8f0;
+    font-size: 8.5px;
+    line-height: 14px;
+    text-align: center;
+    box-shadow: 0 0 0 2px rgba(6, 12, 24, 0.85), 0 2px 6px rgba(0, 0, 0, 0.4);
+    z-index: 2;
+    pointer-events: none;
+  }
+  /* One slot, one statement: the counter yields to the lock. */
+  #shell-rail .rail-tab.rail-locked .rail-badge,
+  #shell-rail .rail-tab[aria-disabled="true"] .rail-badge {
+    display: none !important;
+  }
+  /* Deployed rail ⇄ stepper parity: tabs whose matching stepper step is
+     DONE get a completed look — green-tinted icon tile + a ✓ corner marker
+     (mirrors the stepper's ✓ chips). No !important: the active tab's
+     [aria-selected] treatment has higher specificity and keeps winning for
+     the current step, so done reads as a sibling state, not the focus. */
+  #shell-rail .rail-tab.rail-done .rail-icon-wrap {
+    border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--success, #10b981) 20%, transparent), color-mix(in srgb, var(--success, #10b981) 6%, transparent));
+  }
+  #shell-rail .rail-tab.rail-done .rail-icon-wrap::after {
+    content: '✓';
+    position: absolute;
+    top: 0px;
+    right: 0px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--success, #10b981);
+    color: #06281b;
+    font-size: 8.5px;
+    font-weight: 900;
+    line-height: 14px;
+    text-align: center;
+    box-shadow: 0 0 0 2px rgba(6, 12, 24, 0.85), 0 2px 6px rgba(0, 0, 0, 0.4);
+    z-index: 2;
+    pointer-events: none;
+  }
+  #shell-rail .rail-tab.rail-hover-mirror {
+    background: color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent) !important;
+    border-left-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08);
+  }
+
+  /* Shared icon containers give every destination a tactile visual anchor.
+     The wrapper also owns compact badge positioning; keeping that seam
+     local prevents counters from drifting to the edge of the rail. */
+  #shell-rail .rail-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    overflow: visible;
+    border: 1px solid rgba(148, 163, 184, .14);
+    border-radius: 9px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08);
+    transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+  }
+  /* Dashboard "full robot" SVG mark inside the 28px compact icon tile.
+     Bumped 24→26 so the glyph fills the tile more (it reads larger in
+     icon-only mode) without changing the 28px tile, the rail width, or
+     the tab's touch target. */
+  #shell-rail .rail-icon-wrap img.rail-tab-ico-img {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+    display: block;
+  }
+  @media (hover: hover) {
+    #shell-rail .rail-tab:hover .rail-icon-wrap {
+      border-color: color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 8%, transparent));
+      box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 5px 14px rgba(0, 0, 0, .16);
+      /* Keep the visual tile in the same hit-test position as its parent
+         button. Translating the child on hover can make the pointer cross
+         from the button into a moved descendant and back again, producing
+         an intermittent first-click miss near icon edges. */
+      transform: none;
+    }
+  }
+  #shell-rail .rail-tab[aria-selected="true"] .rail-icon-wrap {
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 50%, transparent);
+    border-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 50%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent, #06b6d4) 24%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 12%, transparent));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .12), 0 0 18px color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent);
+  }
+
+  /* Destination colors make the rail scannable at a glance. These are
+     deliberately attached to the local icon container, so the tab's text
+     and selection semantics remain unchanged. */
+  #shell-rail .rail-tab[data-tab="gear"] .rail-icon-wrap {
+    border-color: rgba(85, 224, 177, .28);
+    background: linear-gradient(145deg, rgba(85, 224, 177, .14), rgba(85, 224, 177, .04));
+  }
+  #shell-rail .rail-tab[data-tab="gear-optimizer"] .rail-icon-wrap {
+    border-color: rgba(251, 191, 36, .3);
+    background: linear-gradient(145deg, rgba(251, 191, 36, .14), rgba(251, 191, 36, .04));
+  }
+  #shell-rail .rail-tab[data-tab="saved-routes"] .rail-icon-wrap,
+  #shell-rail .rail-tab[data-tab="favourites"] .rail-icon-wrap {
+    border-color: rgba(167, 139, 250, .3);
+    background: linear-gradient(145deg, rgba(167, 139, 250, .14), rgba(167, 139, 250, .04));
+  }
+  #shell-rail .rail-tab[data-tab="discovery"] .rail-icon-wrap,
+  #shell-rail .rail-tab[data-tab="skytime"] .rail-icon-wrap {
+    border-color: rgba(56, 189, 248, .3);
+    background: linear-gradient(145deg, rgba(56, 189, 248, .14), rgba(56, 189, 248, .04));
+  }
+  #shell-rail .rail-tab[data-tab="preferences"] .rail-icon-wrap {
+    border-color: rgba(148, 163, 184, .22);
+    background: linear-gradient(145deg, rgba(148, 163, 184, .12), rgba(148, 163, 184, .04));
+  }
+  #shell-rail .rail-home-copy,
+  #shell-rail .rail-home-meta,
+  #shell-rail .rail-home-chevron {
+    display: none;
+  }
+
+  /* Badge counter — a small pill attached to the icon. In compact mode it
+     sits at the icon's bottom-right corner; labels mode switches it into
+     normal flex flow immediately after the icon and before the text label.
+     Hidden when count is falsy (0 / undefined). */
+  #shell-rail .rail-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
+    pointer-events: none;
+    z-index: 1;
+    box-sizing: border-box;
+  }
+  #shell-rail .rail-tab[aria-selected="true"] .rail-badge {
+    background: color-mix(in srgb, var(--accent-blue, #3b82f6) 24%, transparent);
+    color: #dff5ff;
+  }
+
+  /* Gray-only badge modifier — used for tabs where the badge should stay
+     gray regardless of selection state (e.g. crew and informational history
+     surfaces). Overrides the cyan selected-state above. */
+  #shell-rail .rail-badge--gray {
+    background: rgba(255, 255, 255, 0.15) !important;
+    color: var(--text-secondary, #94a3b8) !important;
+  }
+  #shell-rail .rail-badge--green { background: color-mix(in srgb, var(--accent-green, #10b981) 18%, transparent) !important; color: #dffcf4 !important; border: 1px solid color-mix(in srgb, var(--accent-green, #10b981) 30%, transparent); }
+  #shell-rail .rail-badge--amber { background: rgba(251, 191, 36, .16) !important; color: #fff5d1 !important; border: 1px solid rgba(251, 191, 36, .3); }
+  #shell-rail .rail-badge--purple { background: rgba(167, 139, 250, .16) !important; color: #eee7ff !important; border: 1px solid rgba(167, 139, 250, .3); }
+  #shell-rail .rail-badge--cyan { background: color-mix(in srgb, var(--accent-blue, #3b82f6) 16%, transparent) !important; color: #dff5ff !important; border: 1px solid color-mix(in srgb, var(--accent-blue, #3b82f6) 30%, transparent); }
+
+  /* Optional Gear Pack status lives beside the label in expanded mode.
+     Compact mode keeps the color-coded state in the icon treatment/hero;
+     labels mode exposes the words so orange/green is never the only cue. */
+  #shell-rail .rail-pack-status {
+    display: none;
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 3px 7px;
+    border: 1px solid rgba(245,158,11,0.38);
+    border-radius: 99px;
+    color: #fbbf24;
+    background: rgba(245,158,11,0.10);
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: 0.25px;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #shell.sidebar-labels #shell-rail .rail-pack-status { display: inline-flex; align-items: center; }
+  #shell-rail .rail-pack-status--partial,
+  #shell-rail .rail-pack-status--empty { color: #fbbf24; border-color: rgba(245,158,11,0.42); background: rgba(245,158,11,0.11); }
+  #shell-rail .rail-pack-status--complete { color: #6ee7b7; border-color: rgba(16,185,129,0.42); background: rgba(16,185,129,0.11); }
+
+  /* Inactive but tab-capable — explicit lower contrast so SR-paired
+     sighted users see the inactive rail consistently. */
+  #shell-rail .rail-tab[aria-selected="false"] {
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
+  }
+
+  /* ── Home (Dashboard) anchor pill ──────────────────────────────────────
+     The Dashboard button is the app's home anchor, so it gets a subtle
+     chroma-tinted pill that reads as the primary destination rather than
+     a plain plugin tab:
+       - idle:   soft tint fill + brighter icon + rounded pill, inset 5px
+       - hover:  stronger tint (hover-capable only)
+       - active: filled tint + chroma icon — replaces the generic left-bar
+         accent, because a left border inside a rounded pill looks broken.
+     Pure CSS keyed on [data-tab="overview"] — no markup change, so the
+     renderer's `class="rail-tab"` contract (and its tests) stay intact.
+     Uses --shell-chroma + --palette-fg tokens with rgba fallbacks before
+     each color-mix line, matching the rail's established tint pattern. */
+  #shell-rail .rail-tab[data-tab="overview"] {
+    width: calc(100% - 10px) !important;
+    min-height: 61px !important;
+    margin: 0 auto !important;
+    gap: 10px !important;
+    /* Top air (12px) for the Dashboard pill under the rail's ⋯ customize
+       row. The bottom padding matches it so the icon stays perfectly
+       vertically centered inside the pill; the min-height absorbs the
+       padding so the pill's outer footprint (and its position relative to
+       the tabs below) stays put. */
+    padding: 12px 9px 12px !important;
+    justify-content: flex-start !important;
+    border: 1px solid rgba(85, 224, 177, .35) !important;
+    border-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 35%, transparent) !important;
+    border-left-color: rgba(85, 224, 177, .35) !important;
+    border-left-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 35%, transparent) !important;
+    border-radius: 14px !important;
+    background: linear-gradient(135deg, rgba(85, 224, 177, .18), rgba(56, 189, 248, .09) 70%, rgba(255, 255, 255, .03)) !important;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 18%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 9%, transparent) 70%, color-mix(in srgb, white 3%, transparent)) !important;
+    color: var(--palette-fg, #f8fafc) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .16), inset 0 1px rgba(255, 255, 255, .08);
+  }
+  #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent);
+    border-radius: 11px;
+    background: rgba(4, 18, 30, .3);
+  }
+  /* Icon-only mode: the base rule pins justify-content: flex-start for
+     labels mode's icon → copy → chevron card, but with the copy/chevron
+     hidden the pill's icon hugs the left padding. Center it like every
+     other rail tab so the Dashboard reads as a horizontally centered
+     pill. (box-sizing is self-documented here so the calc(100% - 10px)
+     width contract stays a symmetric 5px gutter regardless of resets.) */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab[data-tab="overview"] {
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+  #shell-rail .rail-tab[data-tab="overview"] .rail-tab-label {
+    font-weight: 800;
+    letter-spacing: .1px;
+  }
+  @media (hover: hover) {
+    #shell-rail .rail-tab[data-tab="overview"]:hover {
+      border-color: rgba(85, 224, 177, .62) !important;
+      background: linear-gradient(135deg, rgba(85, 224, 177, .25), rgba(56, 189, 248, .12)) !important;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 25%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 12%, transparent)) !important;
+    }
+  }
+  /* Selected home pill — the default state on the dashboard canvas. The
+     (1,1,2) selector beats the generic (1,1,1) selected rule so the pill
+     keeps its rounded chroma fill instead of falling back to the left bar. */
+  #shell-rail .rail-tab[data-tab="overview"][aria-selected="true"] {
+    background: linear-gradient(135deg, rgba(85, 224, 177, .28), rgba(56, 189, 248, .14)) !important;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, #06b6d4) 28%, transparent), color-mix(in srgb, #38bdf8 14%, transparent)) !important;
+    color: var(--shell-chroma, #06b6d4) !important;
+    border-color: rgba(85, 224, 177, .48) !important;
+    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 48%, transparent) !important;
+    border-left-color: rgba(85, 224, 177, .48) !important;
+    border-left-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 48%, transparent) !important;
+  }
+  /* Focus ring follows the pill radius so keyboard focus stays tidy. */
+  #shell-rail .rail-tab[data-tab="overview"]:focus-visible {
+    border-radius: 12px !important;
+  }
+
+  /* Visually-hidden label — only SR-reachable. Sighted users rely on
+     the icon emoji + title attribute (browser tooltip). */
+  #shell-rail .rail-tab .rail-tab-label {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+
+  /* Section labels are a visual grouping aid for the expanded rail. The
+     short marker remains available in icon-only mode so the grouping never
+     becomes an unexplained empty gap. */
+  #shell-rail .rail-section-label {
+    display: none;
+    align-items: center;
+    gap: 7px;
+    width: calc(100% - 20px);
+    min-height: 20px;
+    margin: 7px 10px 3px;
+    padding: 0;
+    color: var(--text-secondary, #90a2bc);
+    text-shadow: 0 1px rgba(0, 0, 0, .18);
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: 1.1px;
+    line-height: 1.2;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #shell-rail .rail-section-label::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: linear-gradient(90deg, rgba(85, 224, 177, .32), rgba(56, 189, 248, .08), transparent);
+  }
+  #shell-rail .rail-section-label-short { display: none; }
+  #shell.sidebar-labels #shell-rail .rail-section-label {
+    display: flex;
+    width: calc(100% - 28px);
+    min-height: 18px;
+    margin: 8px 14px 4px;
+    gap: 9px;
+    color: var(--text-secondary, #90a2bc);
+    font-size: 9px;
+    letter-spacing: 1.35px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-section-label::after {
+    background: linear-gradient(90deg, rgba(148, 163, 184, .2), rgba(85, 224, 177, .18), transparent);
+  }
+  #shell.sidebar-labels #shell-rail .rail-section-divider {
+    display: none;
+  }
+  #shell.sidebar-labels #shell-rail .rail-section-label-full {
+    display: inline;
+  }
+  /* Compact mode keeps the grouping rhythm without showing acronym chips
+     (CC / PP / ER / SYS). The chips competed with the navigation icons and
+     made the narrow rail feel busy. A quiet divider is enough here; the full
+     names remain visible in labels mode and remain available to assistive
+     technology through the heading's aria-label. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    position: relative;
+    width: 100%;
+    height: 1px;
+    min-height: 1px;
+    max-height: 1px;
+    flex: 0 0 1px !important;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    color: transparent;
+    font-size: 0;
+    line-height: 0;
+    text-indent: -9999px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label-full,
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label-short,
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab-copy,
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab-label,
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab-subtext,
+  #shell:not(.sidebar-labels) #shell-rail .rail-home-copy,
+  #shell:not(.sidebar-labels) #shell-rail .rail-home-meta,
+  #shell:not(.sidebar-labels) #shell-rail .rail-home-chevron {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-divider {
+    display: block;
+    position: absolute;
+    inset: 0;
+    height: 1px;
+    border-radius: 999px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .55), rgba(56, 189, 248, .38), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shell-chroma, #06b6d4) 55%, transparent), color-mix(in srgb, #38bdf8 38%, transparent), transparent);
+    box-shadow: 0 0 1px color-mix(in srgb, var(--shell-chroma, #06b6d4) 18%, transparent);
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label::before,
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label::after {
+    display: none;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label-short {
+    display: none;
+  }
+
+  /* ── Sidebar labels mode (td_sidebar_labels) ───────────────────────
+     When the user enables "Show labels", the rail widens (~284px via
+     Shell.html --shell-rail-w) and each tab lays out icon + text instead
+     of a centered icon-only pill. The base .rail-tab-label is visually
+     hidden; this override restores it as real inline text and flips the
+     tab to a horizontal (icon-first) layout. Plugin descriptions render
+     as a second line of subtext below each label.
+     Rows use a 44px floor so both lines remain readable. */
+  #shell.sidebar-labels #shell-rail .rail-tab {
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    min-height: 44px !important;
+    padding: 3px 12px !important;
+    border-left-color: transparent !important;
+    border-radius: 13px !important;
+    text-align: left !important;
+  }
+  /* Normal two-line plugin rows use one shared 44px track. The base rail
+     used height:100% together with flex-distributed list items; when the
+     scroll container resolved a taller track, a regular tab such as
+     Celestial was stretched and its contents appeared pushed down. The
+     labels-mode override below opts normal rows out of that compact-mode
+     sizing; only the Dashboard card stays intentionally taller. */
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+  #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
+    /* A label + catalogue subtext is a two-line row. Give the outer track
+       the same height as the button so the next category cannot paint into
+       the subtext area. */
+    flex: 0 0 52px !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+    align-self: stretch !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) {
+    height: 52px !important;
+    min-height: 52px !important;
+    flex: 0 0 52px !important;
+    align-self: center !important;
+    /* The track is pinned to exactly 52px (flex: 0 0 52px above), so the
+       two-line row can be truly centered: icon, badge, and copy all align
+       to the row's vertical midline. (Top-anchoring was a workaround for
+       the old stretchy-track layout, where centering left the content
+       pushed down inside a taller track.) */
+    align-items: center !important;
+    box-sizing: border-box !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab:hover {
+    border-left-color: transparent !important;
+    transform: translateX(2px);
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] {
+    border-left-color: transparent !important;
+    border: 1px solid rgba(56, 189, 248, .25) !important;
+    background: linear-gradient(90deg, rgba(56, 189, 248, .16), rgba(56, 189, 248, .045)) !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] {
+    min-height: 75px !important;
+    /* Same 15px vertical padding as the compact pill so the labels-mode
+       card keeps its top air while the icon + copy stay vertically
+       centered (symmetric top/bottom). */
+    padding: 15px 14px 15px !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-home-copy {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-home-copy .rail-tab-label {
+    flex: 0 1 auto !important;
+    overflow: visible !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-home-meta {
+    display: block;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 9px;
+    font-weight: 600;
+    white-space: normal;
+    overflow: hidden;
+  }
+  #shell.sidebar-labels #shell-rail .rail-home-copy {
+    order: 2 !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-home-chevron {
+    display: inline;
+    order: 3 !important;
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--shell-chroma, #06b6d4);
+    font-size: 18px;
+    opacity: .85;
+  }
+  #shell.sidebar-labels #shell-rail .rail-icon-wrap {
+    /* Flatten the icon wrapper in labels mode so its icon and badge become
+       direct flex items of the rail button. This mirrors the mockup's
+       icon → copy → badge layout: the copy can consume the middle space and
+       the badge can anchor at the far right. Compact mode keeps the wrapper
+       as the badge's local positioning context below. */
+    display: contents !important;
+  }
+  /* The wrapper remains the color anchor in labels mode; the icon gets a
+     visible tactile tile so the group does not flatten into plain text. */
+  /* Flattened plugin rows only — the Dashboard card keeps its own 34px
+     icon tile (overridden below), so it must be excluded from these
+     glyph-as-tile rules or its icon would shrink, gain a nested border,
+     and be top-aligned inside the tile. */
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"]:not(.rail-lock) {
+    width: 20px !important;
+    height: 20px !important;
+    border: 1px solid rgba(148, 163, 184, .16) !important;
+    border-radius: 7px !important;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035)) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08) !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"]:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"] {
+    border-color: rgba(85, 224, 177, .42) !important;
+    background: linear-gradient(145deg, rgba(85, 224, 177, .22), rgba(56, 189, 248, .1)) !important;
+  }
+  /* Labels-mode DONE treatment (stepper parity): the icon glyph IS the
+     tile here (the wrapper is display:contents), so the green tint + ✓
+     corner marker live on the glyph element. The aria-selected rule above
+     keeps winning for the current step (higher specificity). */
+  #shell.sidebar-labels #shell-rail .rail-tab.rail-done .rail-icon-wrap > [aria-hidden="true"] {
+    position: relative !important;
+    border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent) !important;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--success, #10b981) 20%, transparent), color-mix(in srgb, var(--success, #10b981) 6%, transparent)) !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab.rail-done .rail-icon-wrap > [aria-hidden="true"]::after {
+    content: '✓';
+    position: absolute;
+    top: 0px;
+    right: 0px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--success, #10b981);
+    color: #06281b;
+    font-size: 7.5px;
+    font-weight: 900;
+    line-height: 12px;
+    text-align: center;
+    box-shadow: 0 0 0 2px rgba(6, 12, 24, 0.85), 0 2px 6px rgba(0, 0, 0, 0.4);
+    z-index: 2;
+    pointer-events: none;
+  }
+  /* Labels-mode LOCK: the badge's own reflow, reused verbatim. `.rail-icon-wrap`
+     is `display: contents` here, so the lock — like the counter — leaves absolute
+     positioning entirely and joins the row as a flex item, ordered after the
+     copy and pushed to the far right. This replaces a duplicated ::after rule
+     that had to re-home the lock onto the icon glyph in this mode only. */
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-lock {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    order: 3 !important;
+    align-self: center !important;
+    margin: 0 0 0 auto !important;
+    flex: 0 0 auto !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap {
+    display: inline-flex !important;
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+  /* Dashboard "full robot" SVG mark inside the 34px labels-mode tile. */
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap img.rail-tab-ico-img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    display: block;
+  }
+  /* Dashboard glyph stays centered inside its 34px tile — the
+     flattened-row top-alignment rules are scoped to :not([data-tab=
+     "overview"]) above. */
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap > [aria-hidden="true"] {
+    align-self: center !important;
+    margin-top: 0 !important;
+  }
+  /* Keep the compact labels rhythm on desktop while retaining the full
+     touch target on narrow screens. The hit area is intentionally restored
+     at the mobile breakpoint below. */
+  @media (max-width: 480px) {
+    #shell.sidebar-labels #shell-rail .rail-tab {
+      min-height: 44px !important;
+      padding-block: 3px !important;
+    }
+    #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"]:not(.rail-lock) {
+      width: 28px !important;
+      height: 28px !important;
+    }
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-badge {
+    /* The badge is authored inside .rail-icon-wrap, but the wrapper is
+       display: contents in labels mode. Explicit ordering moves the badge
+       after the label/subtext instead of leaving it beside the icon.
+       It anchors at the row's far right and is vertically centered with
+       the icon + copy (the row is a centered composition). */
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    order: 3 !important;
+    align-self: center !important;
+    margin: 0 0 0 auto !important;
+    flex: 0 0 auto !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"]:not(.rail-lock) {
+    align-self: center !important;
+    margin-top: 0 !important;
+  }
+  /* `:not(.rail-lock)` is load-bearing here, not tidiness: the lock is a
+     `[aria-hidden="true"]` child of the wrap (correctly — it is decorative), so
+     without the exclusion the generic icon-glyph rule claimed it and pinned it
+     to order 1 — beside the icon, before the label. The lock is an OVERLAY in
+     the badge's slot, so it has to take the badge's order 3 + far-right
+     anchoring instead. Same reason for the `:not(.rail-lock)` on the two
+     size rules above: at (2,5) they out-specified the lock's 14px and
+     stretched it into a full-size tile. */
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"]:not(.rail-lock) {
+    order: 1 !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-copy {
+    order: 2 !important;
+  }
+  #shell-rail .rail-tab-copy,
+  #shell-rail .rail-tab-subtext {
+    display: none;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-copy {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    align-self: center !important;
+    margin-block-start: 0 !important;
+    gap: 1px !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    overflow: hidden !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-label {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    clip: none !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    line-height: 1.15 !important;
+    text-align: left !important;
+    flex: 1 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-subtext {
+    display: block !important;
+    width: 100% !important;
+    overflow: hidden !important;
+    color: var(--text-tertiary, #64748b) !important;
+    font-size: 9px !important;
+    font-weight: 500 !important;
+    line-height: 1.15 !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    text-overflow: ellipsis !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] .rail-tab-subtext {
+    color: var(--text-secondary, #94a3b8) !important;
+  }
+  /* Labels mode places the badge at the far right of the row; compact mode
+     keeps it attached to the icon corner. */
+
+  /* Visual divider between content tabs and the settings (Preferences) tab.
+     Rendered as an empty &lt;li class="rail-separator"> before tabs marked
+     with separator:true in DASHBOARD_TABS, and after the pinned-top
+     Dashboard button. role="separator" + aria-orientation="horizontal"
+     on the &lt;li> tells screen readers this is a horizontal divider (the
+     role default would be vertical, which misrepresents the orientation
+     in a vertical tab list). pointer-events: none so the divider never
+     intercepts clicks.
+     background uses --border-mockup for a subtle visible line that's
+     distinct from the tab spacing. */
+  #shell-rail .rail-separator {
+    list-style: none;
+    /* Never let a separator absorb flex-grow: the generic tablist rule sets
+       `flex: 1 1 0; max-height: 72px` on every &lt;li>, so an unguarded
+       separator could stretch into a tall gap (or be repainted by the row
+       track above) instead of staying a 1px divider. Pin it to a 1px
+       flex-basis (matching the mode overrides) — `flex-basis: auto` would
+       resolve to 0 on an empty &lt;li> and collapse the divider entirely. */
+    flex: 0 0 1px !important;
+    height: 1px;
+    min-height: 1px;
+    max-height: 1px;
+    margin: 5px 12px;
+    padding: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .42), rgba(56, 189, 248, .16), transparent) !important;
+    box-shadow: 0 1px rgba(255, 255, 255, .035);
+  }
+
+  /* Pinned-top section (Dashboard + its separator) — always visible at
+     the top of the rail. flex: 0 0 auto so it never grows or shrinks.
+     Separated from the scrollable middle section so Dashboard stays
+     pinned regardless of how many dynamic plugin tabs are below. */
+  #shell-rail .rail-pinned-top {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+  }
+
+  /* Scrollable middle section (dynamic plugin tabs) — flex: 1 1 auto
+     fills the gap between pinned-top and pinned-bottom. overflow-y:
+     auto shows a scrollbar when tabs exceed the available height.
+     min-height: 0 allows the flex item to shrink below its content
+     height when space is constrained. */
+  #shell-rail .rail-tablist-scroll {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Tabs inside the scrollable section use their natural 44px height
+     instead of flex-stretching to fill space. This keeps each tab
+     compact and the scrollbar only appears when tabs exceed the
+     available height. */
+  #shell-rail .rail-tablist-scroll {
+    gap: 6px !important;
+  }
+  /* Labels mode follows the mockup's denser navigation rhythm. Both modes
+     remove list-level gaps so a separator is immediately followed by the
+     next button track; spacing belongs only to the separator/heading itself. */
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll {
+    gap: 0 !important;
+  }
+  /* Icon-only mode has no visible category title, only the horizontal rule.
+     The rule owns a single 1px track with no vertical margin, so the first
+     button in the category starts immediately after the line. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll {
+    gap: 0 !important;
+    justify-content: flex-start !important;
+    align-content: flex-start !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label {
+    width: 100%;
+    height: 1px;
+    min-height: 1px;
+    max-height: 1px;
+    flex: 0 0 1px !important;
+    margin: 0;
+    gap: 0;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label + li {
+    margin-top: 0 !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-separator {
+    height: 1px !important;
+    min-height: 1px !important;
+    max-height: 1px !important;
+    margin: 0 12px !important;
+    flex: 0 0 1px !important;
+    box-sizing: border-box !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-separator + li {
+    margin-top: 0 !important;
+  }
+  /* Section headings sit directly against the first destination. There is
+     no list gap or following-row margin to create a phantom button-sized
+     space after a category separator. */
+  /* Deterministic rail geometry — every rendered row owns its track. */
+  #shell-rail .rail-tablist-scroll > .rail-section-label {
+    margin-bottom: 0;
+  }
+  /* Keep labels-mode category headings outside the preceding two-line row's
+     paint area. The heading retains a readable 8px lead-in and 4px trailing
+     clearance; the following row has no extra margin or list gap. */
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > .rail-section-label {
+    margin-top: 8px;
+    margin-bottom: 4px;
+    height: 18px;
+    min-height: 18px;
+    line-height: 1;
+    overflow: hidden;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li.rail-section-label + li {
+    margin-top: 0 !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-separator {
+    flex: 0 0 1px !important;
+    height: 1px !important;
+    min-height: 1px !important;
+    max-height: 1px !important;
+    margin: 0 14px !important;
+    padding: 0 !important;
+    border: none !important;
+    background: linear-gradient(90deg, transparent, rgba(148, 163, 184, .2), rgba(85, 224, 177, .18), transparent) !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-separator + li {
+    margin-top: 0 !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tooltip,
+  #shell.sidebar-labels #shell-rail .custom-tooltip,
+  #shell.sidebar-labels #shell-rail .floating-tooltip {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  #shell-rail .rail-tablist-scroll > li {
+    flex: 0 0 auto !important;
+    max-height: none !important;
+  }
+
+  /* Compact/icon-only rows use fixed 48px tracks, matching the mockup.
+     Spare height belongs to
+     the scroll list, not to individual buttons or separators; this prevents
+     a category divider's margin from being absorbed by flex growth and
+     placing the following button over the line. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) {
+    flex: 0 0 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
+    align-self: stretch !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
+    flex: 0 0 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
+    align-self: stretch !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab:not([data-tab="overview"]) {
+    /* Fill the fixed row so the icon stays centered without allowing the
+       button to establish a second, competing height. */
+    height: 100% !important;
+    min-height: 44px !important;
+    max-height: 48px !important;
+    padding: 0 4px !important;
+    box-sizing: border-box !important;
+  }
+  /* Exclude the overview (home) pill from the compact 28px icon contract so
+     its designed 34px wrapper wins — mirrors the row rule above which
+     already uses :not([data-tab="overview"]) for the same reason. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap {
+    width: 28px !important;
+    height: 28px !important;
+    flex-basis: 28px !important;
+  }
+  /* Compact badges remain corner-attached without covering the emoji when
+     the count is two or three characters. Smaller compact metrics plus a
+     rightward offset keep the full pill inside the narrow rail. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-badge {
+    /* Keep the counter at the icon's lower-right corner without painting
+       across the emoji. `right:-9px` placed a 24/99+ pill several pixels
+       inside the icon; the near-edge anchor keeps the counter beside the
+       wrapper while the fixed 14px width keeps it inside the 56px rail.
+       bottom:-2px (not -4px) keeps the pill inside the 48px compact row:
+       the 28px icon wrap is centered with 10px clearance, so -4px pushed
+       the badge 1px past the row into the next section's gap. */
+    left: calc(100% - 1px) !important;
+    right: auto !important;
+    bottom: -2px !important;
+    width: 14px !important;
+    min-width: 14px !important;
+    max-width: 14px !important;
+    height: 14px !important;
+    padding: 0 !important;
+    font-size: 8px !important;
+  }
+
+  /* Icon wrapper is the local anchor for compact-mode badges. It becomes
+     display:contents in labels mode so the badge can flow immediately
+     after the icon and before the text label. The lock shares that anchor
+     and therefore the badge's exact corner geometry. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab .rail-icon-wrap > .rail-lock {
+    position: absolute;
+    left: calc(100% - 1px);
+    right: auto;
+    bottom: -2px;
+  }
+  /* Icon sizing — consistent 24×24px container on desktop for compact
+     tabs. Emojis have different natural proportions (e.g. 📊 vs 🌤️ vs
+     🎒) so a fixed-size flex wrapper ensures every icon renders at the
+     same visual size regardless of the glyph's natural aspect ratio.
+     Applied to the bare &lt;span aria-hidden="true"> inside each rail-tab.
+     On mobile, grows to 28px for better touch readability. */
+  #shell-rail .rail-tab [aria-hidden="true"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 24px !important;
+    height: 24px !important;
+    flex-shrink: 0 !important;
+  }
+  @media (max-width: 480px) {
+    #shell-rail .rail-tab [aria-hidden="true"] {
+      width: 28px !important;
+      height: 28px !important;
+    }
+  }
+
+  /* Deterministic rail geometry — every rendered row owns its track.
+     Do not let the scroll list distribute spare height through its children:
+     that makes a separator's margins participate in the same flex calculation
+     as a button and can place the next button on top of the divider (or let a
+     two-line label paint into the following category). The list itself owns
+     the spare space and scrolls when content is taller than the available
+     band; rows and separators stay independent, non-overlapping tracks. */
+  #shell-rail .rail-tablist-scroll > li {
+    box-sizing: border-box !important;
+    position: relative !important;
+  }
+  #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) {
+    flex: 0 0 auto !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) .rail-tab {
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
+    box-sizing: border-box !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) .rail-tab {
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+    box-sizing: border-box !important;
+  }
+  #shell-rail .rail-tablist-scroll > .rail-section-label,
+  #shell-rail .rail-tablist-scroll > .rail-separator {
+    box-sizing: border-box !important;
+    position: relative !important;
+    flex: 0 0 auto !important;
+  }
+
+  /* Bottom-pinned group (Preferences + separator) — stays at the rail
+     bottom via flex: 0 0 auto (never grows or shrinks). The scrollable
+     middle section with flex: 1 1 auto fills the gap between pinned-top
+     and pinned-bottom, keeping Preferences at the bottom regardless of
+     how many dynamic plugin tabs are above it. */
+  #shell-rail .rail-bottom-pinned {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+  }
+  /* The bottom group must hug its separator + Preferences row. The inner
+     .rail-tablist otherwise inherits flex:1 from the generic tablist and
+     can leave a large empty track above the 44px button in labels mode. */
+  #shell-rail .rail-bottom-pinned .rail-tablist {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-separator):not(.rail-section-label) {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-separator):not(.rail-section-label) {
+    flex: 0 0 52px !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+  }
+
+  /* Keep the expanded rail a bounded grid item that exactly fills its
+     grid column. Without an explicit min/max-width contract, a
+     fixed-position host control or a transient intrinsic-width
+     calculation can let the Preferences row paint across the canvas and
+     underneath that control.
+
+     Width is `100%` of the grid area (the containing block of a grid
+     item), NOT var(--shell-rail-w): the labels token is
+     min(284px, max(0px, calc(100% - 56px))), and the percentage inside
+     it re-resolves against the rail's containing block — the grid area
+     is itself 284px wide, so calc(100% - 56px) = 228px wins and the
+     rail paints 56px narrower than its column, leaving a visible gap
+     between the sidebar and the canvas. `100%` tracks the column by
+     construction on every viewport width (284px desktop, clamped on
+     narrow/zoomed layouts) and keeps the rail bounded.
+
+     Scoped :not(.sidebar-auto-hide) so the fixed overlay (containing
+     block = viewport) keeps its var(--shell-rail-w) width from
+     Shell.html instead of becoming full-viewport. */
+  #shell.sidebar-labels:not(.sidebar-auto-hide) #shell-rail {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  /* The screenshot also shows a host-level floating sparkle control on the
+     viewport edge. It is not part of the app DOM, so it cannot be safely
+     targeted by an application selector. On narrow/zoomed labels layouts,
+     keep the pinned Preferences row inside a reserved right gutter instead
+     of allowing its hit surface to sit underneath that external control. */
+  @media (max-width: 768px) {
+    #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist-bottom > li:not(.rail-separator):not(.rail-section-label) {
+      width: calc(100% - 56px) !important;
+      margin-right: 56px !important;
+      box-sizing: border-box !important;
+    }
+  }
+
+  /* Mode-dependent accent override is inherited from #shell.shell-mode-*"
+     in Shell.html — no per-mode blocks needed here.
+
+     Reduced motion respect — kill the tab transition when the user
+     prefers reduced motion (AGENTS.md §6 checklist item). */
+  @media (prefers-reduced-motion: reduce) {
+    #shell-rail .rail-tab { transition: none !important; }
+  }
+
+  /* ── Right-click sidebar visibility menu ────────────────────────── */
+  /* Popover listing every sidebar button with a checkmark for visible
+     ones (RailContextMenu.mjs). Appended to document.body (the rail has
+     overflow:hidden), so these rules are global-scoped, not #shell-rail
+     scoped. Follows the .mp-ctx-popover / .map-ctx-popover pattern. */
+  .rail-ctx-menu {
+    position: fixed;
+    z-index: 100000;
+    min-width: 200px;
+    max-width: 260px;
+    padding: 6px;
+    background: rgba(15, 23, 42, 0.97); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 97%, transparent);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-sm, 8px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  .rail-ctx-title {
+    padding: 6px 12px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #64748b);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 4px;
+  }
+  /* Header row (RailContextMenu.mjs): title + ✕ close button on one line.
+     The title keeps its uppercase micro-label look; the divider moves to
+     the header row itself so title and button share one baseline. */
+  .rail-ctx-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .rail-ctx-header .rail-ctx-title {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+    border-bottom: none;
+    padding-bottom: 6px;
+  }
+  .rail-ctx-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    margin: 0 4px 0 0;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-tertiary, #64748b);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .rail-ctx-close:hover,
+  .rail-ctx-close:focus-visible {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+  }
+  .rail-ctx-close:focus-visible {
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
+    outline-offset: -2px;
+  }
+  .rail-ctx-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+    margin: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary, #94a3b8);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .rail-ctx-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+  }
+  .rail-ctx-item:focus-visible {
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
+    outline-offset: -2px;
+  }
+  .rail-ctx-item[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .rail-ctx-item[aria-disabled="true"]:hover {
+    background: transparent;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .rail-ctx-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--accent, #06b6d4);
+    background: rgba(6, 182, 212, 0.14);
+  }
+  .rail-ctx-item[aria-checked="false"] .rail-ctx-check {
+    color: transparent;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .rail-ctx-ico {
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .rail-ctx-ico-img {
+    display: block;
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+  }
+  .rail-ctx-label {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Drag-reorder affordances (RailContextMenu.mjs): grip handle on the
+     right edge signals draggability; a dashed outline marks the row being
+     dragged. Keyboard reorder (Alt+↑/↓) is handled in JS, no CSS needed. */
+  .rail-ctx-item[draggable="true"] {
+    cursor: grab;
+  }
+  .rail-ctx-item.rail-ctx-dragging {
+    opacity: 0.55;
+    outline: 1px dashed var(--shell-chroma, #06b6d4);
+    outline-offset: -2px;
+  }
+  .rail-ctx-grip {
+    flex-shrink: 0;
+    font-size: 12px;
+    line-height: 1;
+    color: var(--text-tertiary, #64748b);
+    letter-spacing: -2px;
+    cursor: grab;
+    user-select: none;
+  }
+  .rail-ctx-item:hover .rail-ctx-grip {
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  /* Inline ⋯ trigger — opens the same visibility popover as right-click,
+     for touch users without a context menu. Sits at the top of the rail
+     (dashboard mode, first child of .rail-inner), sized to the rail-tab
+     tap target (44×44px). */
+  #shell-rail .rail-ctx-trigger {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    /* padding: 0 is an explicit RESET — it cancels any inherited or UA
+       button padding, and it wins over the first .rail-ctx-trigger block
+       by sitting later in the cascade. It is NOT spacing: the trigger
+       has a FIXED height (34px, 44px on mobile) with border-box sizing,
+       so a bottom padding here never opened a gap to the Dashboard pill
+       — it was consumed inside the button's own box and only shifted the
+       content. Because align-items: center centres in the CONTENT box,
+       a bottom padding costs exactly half its value in centring, which
+       left the three dots 2.5px high in every rail mode.
+       Measured with the shipping stylesheet (.freebuff/rail-ctx-dots.cjs):
+       dots 2.5px off-centre -> 0, gap to the pill below unchanged at 8px.
+       To change that gap, use the margin — not padding. */
+    padding: 0;
+    color: var(--text-tertiary, #64748b);
+    font-family: inherit;
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  #shell-rail .rail-ctx-trigger:hover,
+  #shell-rail .rail-ctx-trigger:focus-visible {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  #shell-rail .rail-ctx-trigger:focus-visible {
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
+    outline-offset: -2px;
+  }
+
+  /* Mobile touch targets — 44×44px per AGENTS.md §6.2 / WCAG 2.5.5
+     (matches the rail's own mobile breakpoint pattern). */
+  @media (max-width: 480px) {
+    .rail-ctx-item {
+      min-height: 44px;
+    }
+  }
+
+  /* ── Sidebar settings block in the ⋯ menu (RailContextMenu.mjs) ──
+     Three rows above the tab list: Auto-hide, Show labels, Show sidebar.
+     Each is a .rail-ctx-item with a label + a real switch button on the
+     right (role="switch", no custom drag). The switch is a compact
+     pill whose knob slides; checked state uses the accent token. */
+  .rail-ctx-item--setting {
+    cursor: default;
+  }
+  .rail-ctx-item--setting:hover {
+    background: transparent;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .rail-ctx-item--setting .rail-ctx-label {
+    font-size: 11.5px;
+  }
+  .rail-ctx-switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 32px;
+    height: 18px;
+    margin: 0 2px 0 6px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .rail-ctx-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    transition: left 0.15s ease;
+  }
+  .rail-ctx-switch[aria-checked="true"] {
+    background: var(--accent, #06b6d4);
+  }
+  .rail-ctx-switch[aria-checked="true"]::after {
+    left: 17px;
+  }
+  .rail-ctx-switch:focus-visible {
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
+    outline-offset: 1px;
+  }
+  .rail-ctx-hint {
+    padding: 0 12px 8px;
+    font-size: 9.5px;
+    line-height: 1.45;
+    color: var(--text-tertiary, #64748b);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 4px;
+  }
+
+  /* ── Mobile bottom tab bar — mobile-app-plan Phase 1 ─────────────────
+     At ≤480px Shell.html reflows the grid so #shell-rail is the last
+     full-width row (grid-template-areas: … "rail"). This block re-lays
+     the rail content horizontally: Dashboard · plugins (scrollable) ·
+     Preferences · ⋯. Copy/subtext stay hidden (icon-only bar — the
+     accessible names come from each tab's aria-label), separators and
+     section labels collapse, and the bar carries the bottom safe-area
+     inset. Placed last in the stylesheet + scoped under
+     #shell.active-new-shell so it wins over the desktop rail rules by
+     source order; labels-mode variants use the extra class to win on
+     specificity. */
+  @media (max-width: 480px) {
+    /* The bar itself: horizontal flex, top border (the left border is a
+       desktop artifact), bottom safe-area inset for the home indicator. */
+    #shell.active-new-shell #shell-rail {
+      flex-direction: row !important;
+      align-items: stretch !important;
+      gap: 2px !important;
+      padding: 0 calc(2px + env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) calc(2px + env(safe-area-inset-left)) !important;
+      border-right: none !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-top: 1px solid color-mix(in srgb, var(--text-secondary, #94a3b8) 12%, transparent) !important;
+      overflow: hidden !important;
+    }
+    #shell.active-new-shell #shell-rail .rail-inner {
+      flex-direction: row !important;
+      align-items: stretch !important;
+      gap: 0 !important;
+    }
+    /* Bar order: Dashboard(1) · plugins(2) · Preferences(3) · ⋯(4). */
+    #shell.active-new-shell #shell-rail .rail-pinned-top { order: 1 !important; flex: 0 0 auto !important; width: auto !important; }
+    #shell.active-new-shell #shell-rail .rail-tablist { flex-direction: row !important; align-items: stretch !important; }
+    #shell.active-new-shell #shell-rail .rail-tablist-scroll {
+      order: 2 !important;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: stretch !important;
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      width: auto !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      gap: 2px !important;
+    }
+    #shell.active-new-shell #shell-rail .rail-bottom-pinned { order: 3 !important; flex: 0 0 auto !important; width: auto !important; }
+    #shell.active-new-shell #shell-rail .rail-options-row {
+      order: 4 !important;
+      flex: 0 0 auto !important;
+      width: auto !important;
+      min-height: 44px !important;
+      margin: 0 0 0 2px !important;
+      padding: 0 2px !important;
+    }
+    /* Fixed-width icon tiles; rows hug their content instead of stretching. */
+    #shell.active-new-shell #shell-rail .rail-tablist > li,
+    #shell.active-new-shell #shell-rail .rail-tablist-scroll > li {
+      flex: 0 0 auto !important;
+      max-height: none !important;
+      height: 100% !important;
+    }
+    #shell.active-new-shell #shell-rail .rail-tab {
+      width: 52px !important;
+      min-width: 44px !important;
+      height: 100% !important;
+      min-height: 44px !important;
+      max-height: none !important;
+      border-left: none !important;
+      border-radius: 10px !important;
+      padding: 0 !important;
+    }
+    /* Selected state reads as a top accent bar in the horizontal layout. */
+    #shell.active-new-shell #shell-rail .rail-tab[aria-selected="true"] {
+      border-left-color: transparent !important;
+      border-top: 3px solid var(--shell-chroma, var(--accent, #06b6d4)) !important;
+    }
+    /* The Dashboard home pill becomes a plain tile in the bar. */
+    #shell.active-new-shell #shell-rail .rail-tab[data-tab="overview"] {
+      width: 52px !important;
+      min-height: 44px !important;
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      gap: 0 !important;
+      justify-content: center !important;
+      border-radius: 12px !important;
+    }
+    #shell.active-new-shell #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap {
+      width: 28px !important;
+      height: 28px !important;
+      flex-basis: 28px !important;
+    }
+    /* Separators + section labels have no place in a bottom bar. */
+    #shell.active-new-shell #shell-rail .rail-separator,
+    #shell.active-new-shell #shell-rail .rail-section-label { display: none !important; }
+    /* Icon-only bar: hide copy/subtext/labels. Accessible names are not
+       lost — every .rail-tab carries aria-label (RailMounts renders it). */
+    #shell.active-new-shell #shell-rail .rail-tab-copy,
+    #shell.active-new-shell #shell-rail .rail-tab-subtext,
+    #shell.active-new-shell #shell-rail .rail-home-copy,
+    #shell.active-new-shell #shell-rail .rail-home-meta,
+    #shell.active-new-shell #shell-rail .rail-home-chevron { display: none !important; }
+    /* Labels mode flattens .rail-icon-wrap via display:contents and pads
+       rows — restore the icon tile + centering for the bar (extra class
+       beats the desktop labels-mode rules on specificity). */
+    #shell.active-new-shell.sidebar-labels #shell-rail .rail-tab {
+      justify-content: center !important;
+      gap: 0 !important;
+      min-height: 44px !important;
+      padding: 0 !important;
+      border-radius: 10px !important;
+      border-left: none !important;
+      border-left-color: transparent !important;
+      width: 52px !important;
+      height: 100% !important;
+    }
+    #shell.active-new-shell.sidebar-labels #shell-rail .rail-icon-wrap {
+      display: inline-flex !important;
+      width: 28px !important;
+      height: 28px !important;
+      flex-basis: 28px !important;
+    }
+    #shell.active-new-shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+    #shell.active-new-shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
+      flex: 0 0 auto !important;
+      height: 100% !important;
+      min-height: 44px !important;
+      max-height: none !important;
+    }
+    /* Neutralize the ≤768px labels-mode bottom-pinned gutter reservation.
+       The base rule (labels + :not pair) out-specifies the plain bar rule,
+       so the :not pair is repeated here to tie and win by source order. */
+    #shell.active-new-shell #shell-rail .rail-bottom-pinned .rail-tablist-bottom > li:not(.rail-separator):not(.rail-section-label) {
+      width: auto !important;
+      margin-right: 0 !important;
+    }
+    /* ⋯ trigger sized for touch (44px floor). */
+    #shell.active-new-shell #shell-rail .rail-ctx-trigger {
+      width: 44px !important;
+      height: 44px !important;
+      min-height: 44px !important;
+    }
+  }
+
+
+  /* ── Hidden until globalMountShell activates it ─────────────────── */
+  /* Single source of truth: `#shell { display: none }` hides the shell
+     on initial paint. globalMountShell adds `.active-new-shell` (which
+     wins via `!important`) to flip to `display: grid`. Phase 105: the
+     mount is unconditional (no ?shell=new / td_shell_v2 flag). No
+     JS-required class fallback — if the module script fails to load,
+     the shell stays hidden (no FOUC). Mirrors the §17.1 "no FOUC"
+     requirement. */
+  #shell {
+    display: none;
+    background:
+      radial-gradient(circle at 15% 15%, color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent) 0%, transparent 60%),
+      radial-gradient(circle at 85% 85%, color-mix(in srgb, var(--accent-purple, var(--accent)) 12%, transparent) 0%, transparent 65%),
+      radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--accent-blue, var(--accent)) 14%, transparent) 0%, transparent 70%),
+      var(--bg, #0b0f19);
+    color: var(--text, #f8fafc);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-sizing: border-box;
+  }
+  html[data-color-tint="tod"] #shell,
+  html[data-backdrop="tod"] #shell,
+  html[data-backdrop="topo"] #shell,
+  html[data-backdrop="summit"] #shell,
+  html[data-backdrop="compass"] #shell,
+  html[data-backdrop="aurora"] #shell,
+  html[data-backdrop="dunes"] #shell,
+  html[data-backdrop="stars"] #shell,
+  html[data-backdrop="cyber"] #shell,
+  #shell.tod-active-bg {
+    background: transparent !important;
+  }
+
+  /* Full-bleed backdrops (tod/topo/summit/…) — the rail keeps its
+     green-blue identity but must NOT stay an opaque slab over the sky.
+     The topbar/footer already use translucent --bg glass (50%/20%) and
+     the canvas goes fully transparent, so the rail was the only chrome
+     blocking the backdrop. Mirror that language: the same accent radial
+     + navy base, dropped to ~60%/52% opacity so the ToD sky tints
+     through while the nav icons stay legible. Specificity (attr + id)
+     + !important beats the base #shell-rail rule. */
+  html[data-color-tint="tod"] #shell-rail,
+  html[data-backdrop="tod"] #shell-rail,
+  html[data-backdrop="topo"] #shell-rail,
+  html[data-backdrop="summit"] #shell-rail,
+  html[data-backdrop="compass"] #shell-rail,
+  html[data-backdrop="aurora"] #shell-rail,
+  html[data-backdrop="dunes"] #shell-rail,
+  html[data-backdrop="stars"] #shell-rail,
+  html[data-backdrop="cyber"] #shell-rail,
+  #shell.tod-active-bg #shell-rail {
+    background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .15), transparent 36%), linear-gradient(180deg, rgba(22, 34, 54, .60), rgba(10, 16, 29, .52)) !important;
+    background: radial-gradient(circle at 18% 0, color-mix(in srgb, var(--accent, #06b6d4) 15%, transparent), transparent 36%), linear-gradient(180deg, color-mix(in srgb, var(--surface-2, #152238) 60%, transparent), color-mix(in srgb, var(--bg, #0b0f19) 52%, transparent)) !important;
+    /* Frost the sky behind the rail glass (same language as the sheet
+       panels' blur(20px), dialed to 12px for the narrow 56px strip so
+       sun/clouds/star detail stays softly visible instead of smearing). */
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+  }
+
+  /* ── Active grid layout — mirrors proposal/active_trip_workspace_mockup.html */
+  /* When globalMountShell adds `.active-new-shell`, the grid flips on
+     and the chrome claims the FULL VIEWPORT (no max-width, no auto
+     margin). Was `max-width: 1440px; margin: 0 auto;` in P1.1 — the user
+     reported side gaps + a top gap on wider viewports (the shell was
+     centering itself inside the viewport instead of spanning edge-to-
+     edge). Now spans the entire viewport; width is bounded only by the
+     6-region grid spec itself. `box-sizing: border-box` so any future
+     inner padding still stays inside the 100vw boundary. */
+  #shell.active-new-shell {
+    display: grid !important;
+    grid-template-rows: 34px auto 1fr 28px;
+    /* Rail column width is a single source of truth so the sidebar
+       configuration (labels mode, auto-hide, disabled) can widen or
+       collapse it without touching the other tracks. Default 56px
+       (icon-only). .sidebar-labels widens to ~284px; auto-hide and
+       disabled collapse to 0 so the canvas reclaims the space. */
+    --shell-rail-w: 56px;
+    grid-template-columns: var(--shell-rail-w) 1fr auto;
+    grid-template-areas:
+      "topbar topbar topbar"
+      "header  header  header"
+      "rail    canvas  inspector"
+      "footer  footer  footer";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    /* Height MUST be 100%, NOT 100vh. Under the root-element font-scale
+       zoom (html[data-font-scale] { zoom }), Firefox multiplies viewport
+       units (vh/vw) on descendants: 100vh resolves to zoom × viewport
+       (e.g. 785px on a 683px viewport at Large), so the fixed shell's
+       bottom ~15% — footer + the rail's bottom-pinned Preferences
+       button — lands below the visible fold and gets clipped.
+       height:100% on a position:fixed element resolves against the
+       viewport WITHOUT the zoom multiplier (verified in a headless
+       Firefox repro, 2026-08-04). Same rule applies to any fixed
+       descendant: use % / inset, never 100vh/100vw. */
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    overflow-x: hidden;
+    /* P2 closeout (code-review): explicit z-index anchors the shell's
+       stacking context. Per P1's risk register, ~15 Floating*.html files
+       use hardcoded position:fixed with various z-index values. P1.6
+       hides them via #setup-view { display: none !important }, but the
+       shell still needs z-index: 1 so any future fixed element (the
+       bmc-corner-btn has its own inline z-index, etc.) layers above
+       it predictably. */
+    z-index: 1;
+  }
+
+  /* ── App-wide font scale (Preferences → Font size) ─────────────────
+     The effective mechanism is `zoom` on the ROOT element (&lt;html>),
+     defined in src/views/index-shell.html. Root zoom behaves like
+     browser zoom: the whole page scales AFTER layout, so px-based
+     sizes, fr tracks, and % lengths stay coherent — no compensation
+     needed.
+
+     ⚠ VIEWPORT-UNIT TRAP (verified 2026-08-04): do NOT use 100vh/
+     100vw on the fixed shell or any fixed descendant. Firefox's root
+     zoom multiplies viewport units on descendants (100vh → zoom ×
+     viewport, e.g. 785px on 683px at Large), pushing the footer +
+     bottom-pinned rail button below the fold. Use `height: 100%` /
+     `inset: 0` (resolve against the viewport WITHOUT the multiplier)
+     instead — that is why #shell.active-new-shell above uses
+     height:100% and the sheet overlays use inset:0.
+
+     Do NOT re-add `zoom` on #shell here. A shell-level zoom multiplies
+     the used lengths of descendants (100vh children, 1fr rows) while
+     a box compensation only fixes the shell's own size — the grid then
+     overflows the shell's overflow:hidden clip, hiding the footer and
+     misaligning the width (reported + verified in-app at Large,
+     2026-08-04). The `html[data-font-scale] body` font-size rules in
+     index-shell.html remain the fallback for engines without `zoom`
+     (Firefox &lt; 126): inherited text still scales — a graceful
+     degradation, not a no-op. */
+
+  /* ── Slot placements (always-on, even when inactive) ────────────── */
+  #shell-topbar {
+    grid-area: topbar;
+  }
+
+  #shell-header {
+    grid-area: header;
+  }
+
+  #shell-rail {
+    grid-area: rail;
+  }
+
+  #shell-canvas {
+    grid-area: canvas;
+    overflow: auto;
+    /* Disable CSS scroll anchoring on the canvas scroller. Without this,
+       collapsing a section inside a view (e.g. the Trip Designer's
+       Details section) makes the browser pick an anchor node below the
+       collapse (the sticky deploy bar) and silently shift the whole
+       scrollport — every section above appears to "move down". Anchoring
+       off keeps collapses a pure local reflow. */
+    overflow-anchor: none;
+  }
+
+  /* View-entrance navigation animation — the shell canvas slides in
+     when a view mounts (globalAnimateCanvasEnter in ChromeMounts.mjs
+     toggles these classes; direction derived from the mode transition:
+     forward = from the right, back = from the left). */
+  @keyframes td-canvas-enter-fwd {
+    from { opacity: 0.2; transform: translateX(40px) scale(0.98); }
+    to   { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  @keyframes td-canvas-enter-back {
+    from { opacity: 0.2; transform: translateX(-40px) scale(0.98); }
+    to   { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  #shell-canvas.td-canvas-enter-fwd {
+    animation: td-canvas-enter-fwd 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #shell-canvas.td-canvas-enter-back {
+    animation: td-canvas-enter-back 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #shell-canvas.td-canvas-enter-fwd,
+    #shell-canvas.td-canvas-enter-back {
+      animation: none;
+    }
+  }
+
+  #shell-inspector {
+    grid-area: inspector;
+    overflow: hidden;
+    transition: width 0.3s ease;
+    width: 0;
+  }
+
+  #shell-footer {
+    grid-area: footer;
+  }
+
+  /* Inspector open/close: width 0 → 480px.
+     Widened from the original 420px mockup value so the drawer digest
+     has more breathing room and less empty gutter (clamped so it never
+     eats more than ~40% of narrow viewports).
+     The InspectorSlot class toggles `.inspector-open`; CSS only has
+     to declare the visual states. */
+  #shell-inspector.inspector-open {
+    /* 92vw is deliberately exempt from the viewport-unit trap: it's a
+       CLAMP inside min() that caps at 480px (and ≤768px is overridden
+       by the mobile block below), so Firefox's root-zoom multiplication
+       of vw can never make the panel overflow. Do not change to a bare
+       100vw/100vh. */
+    width: min(480px, 92vw);
+  }
+
+  /* Rail-sheet layout inside #shell-inspector when the sheet chrome is present (PR-S.2) */
+  #shell-inspector .rail-sheet-wrapper {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  #shell-inspector.inspector-open .rail-sheet-wrapper {
+    pointer-events: auto;
+    visibility: visible;
+  }
+
+  .rail-sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: auto;
+  }
+
+  #shell-inspector.inspector-open .rail-sheet-backdrop {
+    opacity: 1;
+  }
+
+  .rail-sheet-panel {
+    position: relative;
+    width: min(480px, 92%);
+    max-width: 100%;
+    height: 100%;
+    /* Ambient accent washes over the dark glass base — mirrors the
+       radial color treatment on #shell itself so the inspector sheet
+       reads as part of the same surface instead of a near-black slab.
+       The washes are subtle (12–16% alpha) so text contrast over the
+       glass stays high. If color-mix is unsupported, the gradient
+       layers are dropped and the glass base remains (graceful). */
+    background:
+      radial-gradient(circle at 15% 12%, color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent) 0%, transparent 55%),
+      radial-gradient(circle at 88% 88%, color-mix(in srgb, var(--accent-purple, #a78bfa) 14%, transparent) 0%, transparent 60%),
+      radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--accent-blue, var(--accent)) 12%, transparent) 0%, transparent 70%),
+      var(--glass-strong, rgba(7, 10, 19, 0.75));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-left: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: auto;
+  }
+
+  #shell-inspector.inspector-open .rail-sheet-panel {
+    transform: translateX(0);
+  }
+
+  /* Back-nav animation: slides the sheet out to the right before the
+     previous panel is restored (see InspectorSlot.backWithAnimation),
+     so Back reads as a real navigation gesture, not a content swap. */
+  #shell-inspector.inspector-open .rail-sheet-panel.sheet-back-nav {
+    transform: translateX(100%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #shell-inspector.inspector-open .rail-sheet-panel.sheet-back-nav {
+      transition: none;
+    }
+  }
+
+  .rail-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    /* Positioned + a z-index so popovers that open from head-injected
+       controls (e.g. the map's tile / overlay / transport / ⋮ pills)
+       stack ABOVE the sheet body — otherwise the body's map canvas, a
+       later stacking sibling, would paint over the dropdowns. */
+    position: relative;
+    z-index: 10;
+  }
+
+  .rail-sheet-head .h {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+  }
+
+  .rail-sheet-head .h .sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .rail-sheet-head .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .rail-sheet-close,
+  .rail-sheet-full,
+  .rail-sheet-back {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    color: var(--text-secondary, #94a3b8);
+    height: 30px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* Head-action centering: line-height:1 + nowrap keep the glyphs and
+       "Full screen" label on one optical line so the row never sags or
+       wraps. width:auto / margin:0 / padding reset neutralize the legacy
+       unscoped `input, select, button { width:100%; padding:20px;
+       margin-top:10px }` + `button { margin-top:25px }` rules in _forms.css
+       that otherwise stretch these buttons full-width and shove the whole
+       actions row downward (AGENTS.md §5.4; same convention as .ul-cta /
+       .api-cfg-btn / .pref-btn). flex: 0 0 auto keeps the buttons stable
+       when the sheet is narrow (shares the .rail-sheet-head
+       align-items:center row). */
+    line-height: 1;
+    white-space: nowrap;
+    width: auto;
+    margin: 0;
+    padding: 0 8px;
+    flex: 0 0 auto;
+    transition: all 0.15s ease;
+  }
+
+  .rail-sheet-close {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .rail-sheet-back {
+    /* Grows with the visible destination label ("← Routes") while keeping
+       the 44px touch target — width:auto + min-width:44px (was a fixed
+       44px square for the bare arrow). */
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 15px;
+    padding: 0 12px;
+    transition: transform 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .rail-sheet-back:hover {
+    transform: translateX(-1px);
+  }
+
+  .rail-sheet-back[hidden] {
+    display: none;
+  }
+
+  /* The ⛶ Full screen toggle is hidden for map panels + Full widget
+     variants (InspectorSlot.mountPanel sets .hidden). The button carries
+     an explicit display:inline-flex above, which would override the UA
+     [hidden] rule — this rule makes the hidden attribute actually hide
+     it (same pattern as .rail-sheet-back[hidden]). */
+  .rail-sheet-full[hidden] {
+    display: none;
+  }
+
+  /* A READ-ONLY map IS the expanded canvas: ⛶ has nothing to expand, and a
+     viewer whose only chrome is Back/Close does not need a second, unrelated
+     control next to them (user request: "hide this too"). Keyed on the panel's
+     own marker class — the state the panel renders — so the EDITABLE map keeps
+     the toggle exactly as before (that expansion is how its full canvas is
+     reached). Same additive pattern as the [hidden] rule above. */
+  .rail-sheet-wrapper:has(.mp-readonly-mode) .rail-sheet-full {
+    display: none;
+  }
+
+  .rail-sheet-full {
+    gap: 6px;
+    padding: 0 12px;
+    min-height: 44px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .rail-sheet-close:hover,
+  .rail-sheet-full:hover {
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .rail-sheet-full .fs-ico {
+    font-size: 12px;
+  }
+
+  .rail-sheet-full .fs-exit-label {
+    display: none;
+  }
+
+  .rail-sheet-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0;
+  }
+
+  /* Full-widget plugin attribution (user request): a quiet footer under
+     the sheet body saying which plugin owns the mounted Full widget
+     (InspectorSlot._applyPluginAttribution — e.g. "Weather plugin" on
+     the Forecast full panel). Always at the bottom, never in the way.
+     NOTE: the credit is a SIBLING of .rail-sheet-body (appended to the
+     sheet panel), NOT a child — async Full widgets replace the body's
+     innerHTML when their RPC resolves, which would wipe a child credit.
+     The descendant selector below matches it wherever it lives. */
+  .rail-sheet-panel .sheet-plugin-credit {
+    margin: 8px 12px 14px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-tertiary, #64748b);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  /* Fullscreen modes */
+  .rail-sheet-wrapper.fullscreen .rail-sheet-panel {
+    width: 100%;
+    max-width: 100%;
+    border-left: none;
+  }
+
+  /* User request: plugin credits render condensed-only — the expanded
+     surfaces are complete views, so the generic credit must not repeat at
+     the bottom of the fullscreen sheet. Scoped to the specific plugins
+     that asked for it; every other panel keeps its credit in fullscreen. */
+  .rail-sheet-wrapper.fullscreen .sheet-plugin-credit[data-sheet-plugin="history"],
+  .rail-sheet-wrapper.fullscreen .sheet-plugin-credit[data-sheet-plugin="celestial"],
+  .rail-sheet-wrapper.fullscreen .sheet-plugin-credit[data-sheet-plugin="lunar"] {
+    display: none;
+  }
+
+  .rail-sheet-wrapper.fullscreen .rail-sheet-body {
+    padding: 0;
+  }
+
+  .rail-sheet-wrapper.fullscreen .rail-sheet-full .fs-ico {
+    transform: rotate(180deg);
+  }
+
+  .rail-sheet-wrapper.fullscreen .rail-sheet-full .fs-enter-label {
+    display: none;
+  }
+
+  .rail-sheet-wrapper.fullscreen .rail-sheet-full .fs-exit-label {
+    display: inline;
+  }
+
+  /* Sheet content visibility: condensed visible by default;
+     full-only hidden until fullscreen toggle. */
+  .sheet-full-only {
+    display: none;
+  }
+
+  .rail-sheet-wrapper.fullscreen .sheet-condensed {
+    display: none;
+  }
+
+  .rail-sheet-wrapper.fullscreen .sheet-full-only {
+    display: block;
+  }
+
+  .rail-sheet-wrapper.fullscreen .rail-sheet-backdrop {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Reduced-motion respect — kill the inspector slide for users who
+     prefer reduced motion (AGENTS.md §6 checklist item). */
+  @media (prefers-reduced-motion: reduce) {
+    #shell-inspector {
+      transition: none !important;
+    }
+
+    .rail-sheet-panel {
+      transition: none !important;
+    }
+  }
+
+  /* ── Mobile/tablet inspector — PR-R4.1 ───────────────────────────
+     On viewports ≤ 768px, the inspector fills the full width so it
+     works as a slide-over sheet rather than a side panel. Combined
+     with the existing min(480px, 92vw) clamp on desktop, this covers
+     tablet and phone widths. The backdrop provides the modal feel so
+     the user understands they're in a focused panel. */
+  @media (max-width: 768px) {
+    #shell-inspector.inspector-open {
+      width: 100%;
+    }
+
+    .rail-sheet-panel {
+      width: 100%;
+      max-width: 100%;
+    }
+
+    /* Keep sub-panel overlays full-width too */
+    #shell-inspector .insp-subpanel-panel {
+      width: 100%;
+      max-width: 100%;
+    }
+  }
+
+  /* ── Nested sub-panel overlay (globalRightInspector.openSubPanel) ─────
+     The inspector slot holds ONE primary sheet at a time, but a full panel
+     (e.g. Preferences) and a right config panel must coexist. openSubPanel()
+     renders a registered panel into a SECOND, stacked overlay above the base
+     .rail-sheet-wrapper (z-index 9000) so it covers the current sheet. Each
+     sub-panel has its own backdrop + close; closing it reveals the sheet
+     beneath. Reusable by any caller with a registered panel id. */
+  #shell-inspector .insp-subpanel-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+
+  #shell-inspector .insp-subpanel-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    pointer-events: auto;
+  }
+
+  #shell-inspector .insp-subpanel-panel {
+    position: relative;
+    width: min(480px, 92%);
+    max-width: 100%;
+    height: 100%;
+    /* Ambient accent washes over the dark glass base — mirrors the
+       radial color treatment on #shell itself so the inspector sheet
+       reads as part of the same surface instead of a near-black slab.
+       The washes are subtle (12–16% alpha) so text contrast over the
+       glass stays high. If color-mix is unsupported, the gradient
+       layers are dropped and the glass base remains (graceful). */
+    background:
+      radial-gradient(circle at 15% 12%, color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent) 0%, transparent 55%),
+      radial-gradient(circle at 88% 88%, color-mix(in srgb, var(--accent-purple, #a78bfa) 14%, transparent) 0%, transparent 60%),
+      radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--accent-blue, var(--accent)) 12%, transparent) 0%, transparent 70%),
+      var(--glass-strong, rgba(7, 10, 19, 0.75));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-left: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: auto;
+  }
+
+  #shell-inspector .insp-subpanel-overlay {
+    transform: translateX(0);
+  }
+
+  #shell-inspector .insp-subpanel-overlay .insp-subpanel-panel {
+    transform: translateX(0);
+  }
+
+  #shell-inspector .insp-subpanel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  }
+
+  #shell-inspector .insp-subpanel-head .h {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--text-primary, #f8fafc);
+  }
+
+  /* Vertical centering in the subpanel header: the icon (often an emoji
+     with its own glyph metrics) and the title must sit on the same visual
+     center line as the 44px close button. Normalizing line-height + making
+     each span an inline-flex box stops the inherited tall line-height from
+     pushing the title off-center relative to the icon/button (AGENTS.md
+     §5.2 — consistent control alignment). */
+  #shell-inspector .insp-subpanel-head .h .insp-subpanel-icon,
+  #shell-inspector .insp-subpanel-head .h .insp-subpanel-title {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+  }
+
+  #shell-inspector .insp-subpanel-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    color: var(--text-secondary, #94a3b8);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* Head-action centering: neutralize the legacy unscoped
+       `input, select, button { width:100%; padding:20px; margin-top:10px }`
+       + `button { margin-top:25px }` rules in _forms.css that otherwise
+       stretch the close button full-width and shove the ✕ glyph down inside
+       its 44px box (AGENTS.md §5.4; same convention as .rail-sheet-close /
+       .ul-cta / .api-cfg-btn / .pref-btn). flex: 0 0 auto keeps it stable
+       in the .insp-subpanel-head align-items:center row. */
+    margin: 0;
+    padding: 0;
+    flex: 0 0 auto;
+    line-height: 1;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+
+  #shell-inspector .insp-subpanel-close:hover {
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  #shell-inspector .insp-subpanel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 16px 16px;
+  }
+
+  /* ── Mode-dependent accent override — single source of truth. ─────
+     The chrome in Topbar.html + Footer.html consumes
+     `var(--shell-chroma)` so it re-themes automatically on
+     `globalShellMode.set()`. Default = green (dashboard mode). The
+     three mode classes are added/removed by ShellMode._applyClass()
+     in src/shell/shellMode.mjs. Only PALETTE-color tokens from the
+     P0.1 theme are used — falls back to hex literals if theme.css
+     hasn't loaded (defensive floor). */
+  #shell.shell-mode-dashboard {
+    --shell-chroma: var(--palette-success, #2ecc71);
+  }
+
+  #shell.shell-mode-designing {
+    --shell-chroma: var(--palette-purple, #9b59b6);
+  }  /* Collapse left rail in designing mode — the Trip Designer's back button
+     lives in the canvas header, so the 56px rail column is dead space.
+     Uses the combined class selector to win over .active-new-shell (1 ID +
+     2 classes > 1 ID + 1 class), avoiding source-order fragility. */
+  #shell.shell-mode-designing.active-new-shell {
+    grid-template-columns: 0 1fr auto;
+  }
+
+  /* Dashboard right-panel overlay (user request + canvas-stretch fix):
+     In dashboard mode the right inspector is always a fixed overlay
+     (.rail-sheet-wrapper has position:fixed + inset:0), so the grid's
+     `auto` inspector column is never needed — it only causes a canvas
+     reflow on close (the width transition 480→0 runs against the auto
+     track, continuously reflowing 1fr and producing the reported stretch
+     + lateral shift). Collapse the column to 0 unconditionally in
+     dashboard mode (no :has gating) so the canvas keeps full width
+     during both open and close. Workspace panels (Map + routing, etc.)
+     are NOT dashboard mode and keep the side-by-side split. */
+  #shell.shell-mode-dashboard.active-new-shell {
+    grid-template-columns: var(--shell-rail-w) 1fr 0;
+  }
+
+
+  /* ── Configurable sidebar (RailMounts globalApplySidebarState) ─────
+     Three independent persisted preferences map onto shell classes:
+       .sidebar-labels  → widen the rail column so icon + text fit
+                          (td_sidebar_labels = true)
+       .sidebar-auto-hide → collapse the column and turn the rail into a
+                          sliding overlay revealed on hover/focus
+                          (td_sidebar_behavior = 'auto-hide')
+       .sidebar-disabled → collapse the column and hide the rail entirely
+                          (td_sidebar_enabled = false)
+     Labels + auto-hide can be active together (wide overlay); disabled
+     wins over everything (a rail that is off cannot auto-hide).
+
+     Two separate levers, deliberately: `--shell-rail-w` stays the rail's
+     REAL width (56px, or 284px with labels) and is inherited by the
+     auto-hide overlay's `width: var(--shell-rail-w, 56px)`, while the
+     GRID column collapses via `grid-template-columns: 0 ...` so the
+     canvas reclaims the space. Previously the collapse was done by
+     setting `--shell-rail-w: 0px`, which inherited into the overlay and
+     made the revealed rail 0px wide — invisible (auto-hide bug). */
+  #shell.sidebar-labels.active-new-shell {
+    /* Match the approved expanded mockup on normal desktop widths, but
+       reserve a small viewport-edge gutter on narrow/zoomed layouts. The
+       gutter keeps Preferences from painting underneath a fixed host
+       affordance at the right edge of a small viewport. */
+    --shell-rail-w: min(284px, max(0px, calc(100% - 56px)));
+  }
+
+  #shell.sidebar-auto-hide.active-new-shell,
+  #shell.sidebar-disabled.active-new-shell {
+    grid-template-columns: 0 1fr auto;
+  }
+
+  /* When auto-hide reveals the rail, give the canvas its real left track
+     back instead of leaving dashboard-canvas-zone underneath the sliding
+     sidebar. The rail remains a fixed overlay for the animation, but the
+     canvas reflows to the right while the rail is visible; collapsing the
+     rail restores the full-width canvas. Include the peek/focus states so
+     the reflow starts with the reveal rather than after the pointer reaches
+     the rail. */
+  #shell.sidebar-auto-hide.active-new-shell:has(#shell-rail:hover),
+  #shell.sidebar-auto-hide.active-new-shell:has(#shell-rail:focus-within),
+  #shell.sidebar-auto-hide.active-new-shell:has(.sidebar-edge-tab--peek:hover),
+  #shell.sidebar-auto-hide.active-new-shell:has(.sidebar-edge-tab--peek:focus) {
+    grid-template-columns: var(--shell-rail-w) 1fr auto;
+  }
+
+  /* Auto-hide: the rail leaves the grid (column collapsed to 0 via
+     grid-template-columns) and becomes a fixed overlay that slides in
+     from the left edge. Width inherits the rail's real width
+     (--shell-rail-w = 56px, or 284px with .sidebar-labels). Top/bottom
+     are set by RailMounts (--rail-top / --rail-bottom, computed from the
+     topbar/header/footer chrome heights) so it matches where the grid
+     row used to be. visibility:hidden while collapsed keeps the rail's
+     tab buttons out of the tab order — keyboard users reveal it via the
+     focusable peek tab instead. Revealed on :hover / :focus-within
+     (mouse enters the rail or a rail button is focused). */
+  #shell.sidebar-auto-hide #shell-rail {
+    position: fixed !important;
+    left: 0;
+    top: var(--rail-top, 34px);
+    bottom: var(--rail-bottom, 28px);
+    width: var(--shell-rail-w, 56px);
+    z-index: 5000;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.24s ease, visibility 0s linear 0.24s;
+    box-shadow: 18px 0 42px rgba(0, 0, 0, 0.35);
+  }
+  #shell.sidebar-auto-hide #shell-rail:hover,
+  #shell.sidebar-auto-hide #shell-rail:focus-within,
+  /* Hovering or focusing the peek tab reveals the rail (the pointer then
+     lands on the rail itself as it slides over the tab, which keeps it
+     open via :hover). */
+  #shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:hover) #shell-rail,
+  #shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:focus) #shell-rail {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.24s ease, visibility 0s 0s;
+  }
+
+  /* Disabled: the rail is gone entirely (no overlay, no slide). */
+  #shell.sidebar-disabled #shell-rail {
+    display: none !important;
+  }
+
+  /* ── Floating edge affordances (RailMounts injects the elements) ──
+     .sidebar-edge-tab is a slim vertical tab pinned to the left edge,
+     vertically centered. Two roles share the chrome:
+       - peek (auto-hide): hovering it reveals the sliding rail; shown
+         only while the rail is hidden. Hover-only affordance — the
+         strip never changes the sidebar behavior on click.
+       - reopen (disabled): opens the rail ⋯ menu (which contains the
+         "Show sidebar" switch) so a disabled sidebar is never a trap.
+     z-index sits BELOW the rail overlay (5000) so the revealed rail
+     slides over the peek and the pointer naturally lands on the rail
+     (keeping it open via :hover) instead of being blocked by the tab. */
+  .sidebar-edge-tab {
+    position: fixed !important;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4990;
+    width: 22px;
+    height: 92px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0 12px 12px 0;
+    background: rgba(15, 23, 42, 0.85); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary, #94a3b8);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 6px 0 18px rgba(0, 0, 0, 0.3);
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  /* Peek tab (auto-hide) is a FULL-HEIGHT hover strip: it spans the same
+     vertical band as the rail overlay (below topbar + header, above the
+     footer) using the --rail-top / --rail-bottom bounds that SidebarState
+     stamps on #shell. The taller strip makes the hidden sidebar much
+     easier to summon. The reopen tab (disabled state) keeps its centered
+     92px chip so it never shadows the canvas. The strip keeps the base
+     z-index (4990, BELOW the rail overlay) — a hover-only affordance;
+     the revealed rail slides over it so clicks reach the rail tabs. */
+  #shell.sidebar-auto-hide .sidebar-edge-tab--peek {
+    top: var(--rail-top, 34px);
+    bottom: var(--rail-bottom, 28px);
+    height: auto;
+    transform: none;
+  }
+  /* The labels rail is an overlay as well; keep the peek strip behind it so
+     it cannot cover the expanded Preferences row or its right edge. */
+  #shell.sidebar-auto-hide.sidebar-labels .sidebar-edge-tab--peek,
+  #shell.sidebar-disabled.sidebar-labels .sidebar-edge-tab--reopen {
+    z-index: 4900;
+  }
+
+  .sidebar-edge-tab:hover,
+  .sidebar-edge-tab:focus-visible {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(15, 23, 42, 0.95); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+  .sidebar-edge-tab:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: -2px;
+  }
+  /* Peek tab visible only while auto-hide is on AND the rail is hidden. */
+  #shell.sidebar-auto-hide .sidebar-edge-tab--peek {
+    display: flex;
+  }
+  #shell.sidebar-auto-hide:has(#shell-rail:hover) .sidebar-edge-tab--peek,
+  #shell.sidebar-auto-hide:has(#shell-rail:focus-within) .sidebar-edge-tab--peek {
+    display: none;
+  }
+  /* Reopen tab visible only while the sidebar is disabled. */
+  #shell.sidebar-disabled .sidebar-edge-tab--reopen {
+    display: flex;
+  }
+
+  #shell.shell-mode-deployed {
+    --shell-chroma: var(--palette-cyan, #06b6d4);
+  }
+
+  /* Legacy wizard/dashboard region — P1.6 SHELL DECOMMISSION.
+     The new workspace shell is now the SINGLE canonical shell for all
+     users. There is no opt-out, no kill-switch, no feature flag — the
+     legacy Onboarding_Home flow is permanently hidden via this rule.
+     The shell feature flag system (P1.1–P1.4 — `?shell=new|old`,
+     `localStorage.td_shell_v2`) is removed in P1.6. Existing users with
+     `td_shell_v2 = 'false'` stored see no behavior change (their flag is
+     no longer read); they get the new shell automatically.
+     The conditional `.shell-active-suppressed` class (pre-P1.6) is
+     removed entirely — the unconditional `display: none` below applies
+     regardless of any state. The DOM element itself is preserved because
+     ~10 floating components reference it as a mount parent; the elements
+     exist but are never visible. */
+  #setup-view {
+    display: none !important;
+  }
+
+  /* Gating Pro-Only surfaces */
+  .mode-basic .pro-only {
+    display: none !important;
+  }
+
+  .mode-basic .rail-tab[data-tab="gear-optimizer"],
+  .mode-basic .rail-tab[data-tab="celestial"],
+  .mode-basic .rail-tab[data-tab="lunar"],
+  .mode-basic .rail-tab[data-tab="stats"] {
+    display: none !important;
+  }
+
+  /* ── Mobile shell — mobile-app-plan Phase 1 (mobile-shell-audit Phases B/C) ─
+     Two breakpoints:
+       ≤768px — safe-area insets for notched devices (topbar top, footer
+                bottom); the inspector is already full-width here (PR-R4.1).
+       ≤480px — the rail becomes a BOTTOM TAB BAR: the grid reflows to a
+                single column with the rail as the last row, the desktop
+                sidebar preferences (labels / auto-hide / disabled) are
+                neutralized so phone navigation can never disappear, and the
+                desktop edge tabs are hidden. The horizontal rail layout
+                itself lives in chrome/Rail.html (same media query).
+     Scoped under #shell.active-new-shell (plus the sidebar-state variants)
+     with !important so the overrides beat the fixed desktop grid and the
+     sidebar-configuration rules regardless of stylesheet order. */
+  @media (max-width: 768px) {
+    /* Auto-size the chrome rows so the safe-area insets below can expand
+       them — fixed 34/28px rows would clip a padded topbar/footer on
+       notched devices (landscape phones hit this breakpoint too). */
+    #shell.active-new-shell {
+      grid-template-rows: auto auto 1fr auto !important;
+    }
+    /* Top safe-area inset (notch / Dynamic Island). env() resolves to 0 on
+       non-notched devices, so this is a no-op there. */
+    #shell.active-new-shell #shell-topbar {
+      padding-top: calc(1px + env(safe-area-inset-top)) !important;
+    }
+    /* Bottom safe-area on the footer for widths where the rail is still a
+       left column (tablets). At ≤480px the bottom bar carries the inset. */
+    #shell.active-new-shell #shell-footer {
+      padding-bottom: calc(0px + env(safe-area-inset-bottom)) !important;
+    }
+  }
+
+  @media (max-width: 480px) {
+    /* Single-column grid: topbar / header / canvas / footer / rail(bottom).
+       The rail is the LAST row so it reads as a bottom tab bar. Includes
+       the sidebar-state + designing-mode + auto-hide reflow variants so
+       every desktop grid override is neutralized on phones. */
+    #shell.active-new-shell,
+    #shell.active-new-shell.sidebar-labels,
+    #shell.active-new-shell.sidebar-auto-hide,
+    #shell.active-new-shell.sidebar-disabled,
+    #shell.shell-mode-designing.active-new-shell,
+    #shell.active-new-shell.sidebar-auto-hide:has(#shell-rail:hover),
+    #shell.active-new-shell.sidebar-auto-hide:has(#shell-rail:focus-within),
+    #shell.active-new-shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:hover),
+    #shell.active-new-shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:focus) {
+      grid-template-columns: 1fr !important;
+      grid-template-rows: auto auto 1fr auto auto !important;
+      grid-template-areas:
+        "topbar"
+        "header"
+        "canvas"
+        "footer"
+        "rail" !important;
+    }
+
+    /* The footer sits directly above the bottom bar — no home-indicator
+       inset needed there (the rail carries it). */
+    #shell.active-new-shell #shell-footer {
+      padding-bottom: 0 !important;
+    }
+
+    /* Neutralize the desktop rail overlay/hide behaviors: on a phone the
+       rail IS the navigation and must always render as the bottom bar. */
+    #shell.sidebar-auto-hide #shell-rail,
+    #shell.sidebar-auto-hide #shell-rail:hover,
+    #shell.sidebar-auto-hide #shell-rail:focus-within,
+    #shell.sidebar-auto-hide:has(#shell-rail:hover) #shell-rail,
+    #shell.sidebar-auto-hide:has(#shell-rail:focus-within) #shell-rail,
+    #shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:hover) #shell-rail,
+    #shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:focus) #shell-rail {
+      position: relative !important;
+      top: auto !important;
+      bottom: auto !important;
+      left: auto !important;
+      width: auto !important;
+      z-index: auto !important;
+      transform: none !important;
+      visibility: visible !important;
+      box-shadow: none !important;
+      transition: none !important;
+    }
+    #shell.sidebar-disabled #shell-rail {
+      display: flex !important;
+    }
+    /* Desktop hover/focus reveal strips are useless on touch — hide them. */
+    .sidebar-edge-tab {
+      display: none !important;
+    }
+  }
+
+body { margin:16px; background:#0b0f19; }
+h2 { font:600 13px/1.4 system-ui; color:#9ca3af; margin:16px 0 6px; }
+</style></head><body>
+
+<h2>COMPACT</h2>
+<div id="shell-compact" class="active-new-shell shell-mode-deployed"
+     style="display:grid;grid-template-columns:auto 1fr;height:170px;border:1px solid #1e293b;border-radius:10px;overflow:hidden">
+  <aside id="shell-rail" class="rail">
+    <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="Trip sections">
+      <li>
+  <button type="button" role="tab" class="rail-tab" data-tab="briefing"
+    aria-selected="false" tabindex="-1" aria-label="Briefing" >
+    <span class="rail-icon-wrap">
+      <span aria-hidden="true">🌧</span>
+      <span class="rail-badge" data-badge-for="briefing">16</span>
+      <span class="rail-lock" data-lock-for="briefing" aria-hidden="true">&#128274;</span>
+    </span>
+    <span class="rail-tab-copy"><span class="rail-tab-label">Briefing</span>
+      <span class="rail-tab-subtext">Weather, ideas and quick tools</span></span>
+  </button></li>
+      <li>
+  <button type="button" role="tab" class="rail-tab" data-tab="widgets"
+    aria-selected="false" tabindex="-1" aria-label="Widgets" >
+    <span class="rail-icon-wrap">
+      <span aria-hidden="true">🖥</span>
+      <span class="rail-badge" data-badge-for="widgets">16</span>
+      <span class="rail-lock" data-lock-for="widgets" aria-hidden="true">&#128274;</span>
+    </span>
+    <span class="rail-tab-copy"><span class="rail-tab-label">Widgets</span>
+      <span class="rail-tab-subtext">Weather, ideas and quick tools</span></span>
+  </button></li>
+      <li>
+  <button type="button" role="tab" class="rail-tab rail-locked" data-tab="summary"
+    aria-selected="false" tabindex="-1" aria-label="Summary" aria-disabled="true">
+    <span class="rail-icon-wrap">
+      <span aria-hidden="true">📊</span>
+      <span class="rail-badge" data-badge-for="summary" style="display:none">16</span>
+      <span class="rail-lock" data-lock-for="summary" aria-hidden="true">&#128274;</span>
+    </span>
+    <span class="rail-tab-copy"><span class="rail-tab-label">Summary</span>
+      <span class="rail-tab-subtext">Weather, ideas and quick tools</span></span>
+  </button></li>
+      <li>
+  <button type="button" role="tab" class="rail-tab" data-tab="journal"
+    aria-selected="false" tabindex="-1" aria-label="Journal" >
+    <span class="rail-icon-wrap">
+      <span aria-hidden="true">📓</span>
+      <span class="rail-badge" data-badge-for="journal">16</span>
+      <span class="rail-lock" data-lock-for="journal" aria-hidden="true">&#128274;</span>
+    </span>
+    <span class="rail-tab-copy"><span class="rail-tab-label">Journal</span>
+      <span class="rail-tab-subtext">Weather, ideas and quick tools</span></span>
+  </button></li>
+    </ul>
+  </aside>
+  <div style="background:#0b0f19"></div>
+</div>
+<h2>LABELS</h2>
+<div id="shell-labels" class="active-new-shell shell-mode-deployed sidebar-labels"
+     style="display:grid;grid-template-columns:auto 1fr;height:170px;border:1px solid #1e293b;border-radius:10px;overflow:hidden">
+  <aside id="shell-rail" class="rail">
+    <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="Trip sections">
+      <li>
+  <button type="button" role="tab" class="rail-tab" data-tab="briefing"
+    aria-selected="false" tabindex="-1" aria-label="Briefing" >
+    <span class="rail-icon-wrap">
+      <span aria-hidden="true">🌧</span>
+      <span class="rail-badge" data-badge-for="briefing">16</span>
+      <span class="rail-lock" data-lock-for="briefing" aria-hidden="true">&#128274;</span>
+    </span>
+    <span class="rail-tab-copy"><span class="rail-tab-label">Briefing</span>
+      <span class="rail-tab-subtext">Weather, ideas and quick tools</span></span>
+  </button></li>
+      <li>
+  <button type="button" role="tab" class="rail-tab" data-tab="widgets"
+    aria-selected="false" tabindex="-1" aria-label="Widgets" >
+    <span class="rail-icon-wrap">
+      <span aria-hidden="true">🖥</span>
+      <span class="rail-badge" data-badge-for="widgets">16</span>
+      <span class="rail-lock" data-lock-for="widgets" aria-hidden="true">&#128274;</span>
+    </span>
+    <span class="rail-tab-copy"><span class="rail-tab-label">Widgets</span>
+      <span class="rail-tab-subtext">Weather, ideas and quick tools</span></span>
+  </button></li>
+      <li>
+  <button type="button" role="tab" class="rail-tab rail-locked" data-tab="summary"
+    aria-selected="false" tabindex="-1" aria-label="Summary" aria-disabled="true">
+    <span class="rail-icon-wrap">
+      <span aria-hidden="true">📊</span>
+      <span class="rail-badge" data-badge-for="summary" style="display:none">16</span>
+      <span class="rail-lock" data-lock-for="summary" aria-hidden="true">&#128274;</span>
+    </span>
+    <span class="rail-tab-copy"><span class="rail-tab-label">Summary</span>
+      <span class="rail-tab-subtext">Weather, ideas and quick tools</span></span>
+  </button></li>
+      <li>
+  <button type="button" role="tab" class="rail-tab" data-tab="journal"
+    aria-selected="false" tabindex="-1" aria-label="Journal" >
+    <span class="rail-icon-wrap">
+      <span aria-hidden="true">📓</span>
+      <span class="rail-badge" data-badge-for="journal">16</span>
+      <span class="rail-lock" data-lock-for="journal" aria-hidden="true">&#128274;</span>
+    </span>
+    <span class="rail-tab-copy"><span class="rail-tab-label">Journal</span>
+      <span class="rail-tab-subtext">Weather, ideas and quick tools</span></span>
+  </button></li>
+    </ul>
+  </aside>
+  <div style="background:#0b0f19"></div>
+</div>
+</body></html>
