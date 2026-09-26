@@ -1,0 +1,44 @@
+'use strict';
+const fs = require('fs'); const path = require('path'); const vm = require('vm');
+const dir = path.join(__dirname, '..', 'src', 'services');
+const core = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'widgets', 'GearPackCore.mjs'), 'utf8');
+const strip = s => s.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
+const storage = { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }) };
+const win = { localStorage: { getItem: k => storage[k] || null, setItem: (k, v) => { storage[k] = String(v); }, removeItem: k => { delete storage[k]; } }, lastApiResult: null, console };
+const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: { createElement(){return {id:'',textContent:'',appendChild(){}};}, getElementById(){return null;}, head:{appendChild(){}} }, window: win, Date };
+vm.createContext(sb);
+vm.runInContext(strip(fs.readFileSync(path.join(dir, 'GearTaxonomy.mjs'), 'utf8')), sb);
+vm.runInContext(strip(fs.readFileSync(path.join(dir, 'GearKit.mjs'), 'utf8')), sb);
+vm.runInContext(strip(fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'widgets', 'GearPackCore.mjs'), 'utf8')), sb);
+const gk = sb.window.GearKit;
+const plan = sb._tripPlan({ tempLow: 20, tempHigh: 24, rain: 0, windKmh: null, tripTempKnown: true }, null);
+console.log('plan.bandKey', plan.bandKey, 'actKey', plan.actKey, 'shape', plan.shapeKey);
+console.log('Clothing required', JSON.stringify(plan.required.req), JSON.stringify(plan.required.reasons));
+console.log('Clothing suggestions', plan.suggestions.map(s => s.name + ':' + s.layer + (s.must ? ':MUST' : '')).join(', '));
+const tshirt = { name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'hiking' };
+console.log('_catOfItem', sb._catOfItem(tshirt), '_layer', sb._layer(tshirt).cls);
+console.log('matchForBandActivity', gk.matchForBandActivity(tshirt, plan.bandKey, plan.actKey));
+console.log('_tagItem T-Shirt =>', sb._tagItem(tshirt, { tempLow: 20, tempHigh: 24, rain: 0, tripTempKnown: true }));
+const puffy = { name: 'Puffy Jacket', category: 'Clothing', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' };
+console.log('_tagItem Puffy =>', sb._tagItem(puffy, { tempLow: 20, tempHigh: 24, rain: 0, tripTempKnown: true }));
+
+// ── second scenario: sub-zero Down Parka (owned) ──────────────────────
+(function () {
+  const storage2 = { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: -1, tempLow: -6 }) };
+  const win2 = { localStorage: { getItem: k => storage2[k] || null, setItem: (k, v) => { storage2[k] = String(v); }, removeItem: k => { delete storage2[k]; } }, lastApiResult: null, console };
+  const sb2 = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: sb.document, window: win2, Date };
+  vm.createContext(sb2);
+  vm.runInContext(strip(fs.readFileSync(path.join(dir, 'GearTaxonomy.mjs'), 'utf8')), sb2);
+  vm.runInContext(strip(fs.readFileSync(path.join(dir, 'GearKit.mjs'), 'utf8')), sb2);
+  vm.runInContext(strip(fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'widgets', 'GearPackCore.mjs'), 'utf8')), sb2);
+  const parka = { name: 'Down Parka', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', weight: 450 };
+  const wx = sb2._getWeather();
+  console.log('--- sub-zero scenario ---');
+  console.log('wxCtx', JSON.stringify({ tempLow: wx.tempLow, tempHigh: wx.tempHigh, tripTempKnown: wx.tripTempKnown, rain: wx.rain }));
+  console.log('_catOfItem', sb2._catOfItem(parka), '_layer', sb2._layer(parka).cls);
+  const plan2 = sb2._tripPlan(wx, null);
+  console.log('band', plan2.bandKey, 'req', JSON.stringify(plan2.required.req), 'picks', plan2.suggestions.map(s => s.name + ':' + s.layer + (s.must ? ':MUST' : '')).join(', '));
+  console.log('_tagItem =>', sb2._tagItem(parka, wx));
+  const missing = sb2._detectMissingMandatory([parka], wx, null);
+  console.log('missing rows:', missing.map(m => m._name + '[' + m._badge + '|' + (m._layer && m._layer.cls) + '|' + (m._closetMatch ? 'match' : '-') + ']').join(' '));
+})();
