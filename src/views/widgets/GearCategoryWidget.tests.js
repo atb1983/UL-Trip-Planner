@@ -364,10 +364,14 @@ async function runTests() {
     t.assert(!threw, 'mount completes without throwing on empty data');
   });
 
-  await tester.group('distribution is the CHECKLIST, not the whole closet', (t) => {
-    // A 4-item closet with a 1-item checklist must report 1 item / only that
-    // item's category — the closet is inventory, the checklist is the pack
-    // (same rule as gearPackChecklistProgress: "the closet is not the checklist").
+  await tester.group('distribution is the pack LIST, read from the one shared seam', (t) => {
+    // This card used to keep a PRIVATE copy of "the checklist universe",
+    // which is how it drifted from the badge beside it. It now reads
+    // `gearPackChecklistUniverseSet` — the same set the progress count and
+    // Pack All use — so the head total, the distribution and the badge
+    // cannot describe different collections. The closet IS part of that set
+    // (user report: the badge counted only the recommended items while the
+    // list showed the closet rows the user had ticked).
     const sb = buildSandbox({
       storage: {
         'td_gear_closet': JSON.stringify([
@@ -383,21 +387,19 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearCategoryWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('>1 items</span>') !== -1,
-      'head total = 1 (the checklist), never the 4-item closet');
-    t.assert(html.indexOf('Sun Hoody') === -1 || html.indexOf('Cook &amp; Hydration') === -1,
-      'closet-only categories are not listed');
-    t.assert(html.indexOf('Cook &amp; Hydration') === -1,
-      'Stove + Pot (closet-only) is absent from the distribution');
-    t.assert(html.indexOf('Shelter') === -1,
-      'Tent (closet-only) is absent from the distribution');
+    t.assert(html.indexOf('>4 items</span>') !== -1,
+      'head total = 4: the whole trip list, matching the progress badge beside it');
+    t.assert(html.indexOf('Cook &amp; Hydration') !== -1,
+      'a closet row is part of the trip list, so its category is distributed');
+    t.assert(html.indexOf('Shelter') !== -1,
+      'Tent (closet-only) is now part of the distribution');
     t.assert(html.indexOf('Clothing') !== -1,
-      'the checklist row\'s category is present');
+      'the packed row\'s category is present');
     t.assert(html.indexOf('gc-warn') === -1,
-      'the one packed checklist item does not leave the card in warn state');
+      'one item IS packed, so the card is not in the nothing-packed amber state');
 
-    // An EMPTY checklist over a full closet names what is missing instead of
-    // claiming "No gear data" (the gear exists — it just isn't in the pack).
+    // A closet with nothing packed is REAL gear, not "no data": it must not
+    // claim the gear is missing, and it must not claim a vacuous 0 either.
     const sbEmptyCl = buildSandbox({
       storage: {
         'td_gear_closet': JSON.stringify([
@@ -410,15 +412,15 @@ async function runTests() {
     const slotCl = buildMockSlot();
     sbEmptyCl.sandbox.window.mountGearCategoryWidget(slotCl);
     const htmlCl = slotCl._innerHTML;
-    t.assert(htmlCl.indexOf('No items in your checklist yet') !== -1,
-      'closet present + empty checklist → names the missing checklist');
+    t.assert(htmlCl.indexOf('No items in your checklist yet') === -1,
+      'closet rows are trip items, so the "no checklist" copy stays off');
     t.assert(htmlCl.indexOf('No gear data') === -1,
       'does not claim "No gear data" when a closet exists');
-    t.assert(htmlCl.indexOf('0 items</span>') !== -1 || htmlCl.indexOf('>0 items</span>') !== -1,
-      'head total is 0 (the empty checklist)');
+    t.assert(htmlCl.indexOf('>2 items</span>') !== -1,
+      'head total is 2 (the two closet rows), not 0');
 
-    // Added-but-unpacked checklist rows still COUNT (presence, not packed) —
-    // same rule as gearPackChecklistProgress / the manual pack list.
+    // Added-but-unpacked rows still count (presence, not packed) — same rule
+    // as gearPackChecklistProgress / the manual pack list.
     const sbAdded = buildSandbox({
       storage: {
         'td_gear_closet': JSON.stringify([
@@ -432,8 +434,8 @@ async function runTests() {
     const slotAdded = buildMockSlot();
     sbAdded.sandbox.window.mountGearCategoryWidget(slotAdded);
     const htmlAdded = slotAdded._innerHTML;
-    t.assert(htmlAdded.indexOf('>1 items</span>') !== -1,
-      'an unpacked-but-added checklist row is in the distribution (1 item)');
+    t.assert(htmlAdded.indexOf('>2 items</span>') !== -1,
+      'an unpacked-but-added checklist row is in the distribution alongside the closet');
     t.assert(htmlAdded.indexOf('Cook &amp; Hydration') !== -1,
       'the added row\'s category is listed');
     t.assert(htmlAdded.indexOf('gc-warn') !== -1,

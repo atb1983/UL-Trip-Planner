@@ -10,6 +10,10 @@
 'use strict';
 
 import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _safeUrl, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
+// The collapsible-card switch has ONE owner. This card's ▾ is the same
+// `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
+// wiring, same CSS rule — not a third pattern.
+import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
 
   // Layer class → icon for the item-details subcategory badge (the LAYERS
   // entries in GearPackCore carry cls/label/color but no icon; this map
@@ -88,7 +92,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
           '<div><span style="font-weight:750; color:#fff;">' + _esc(row.name) + '</span> ' +
           '<span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(_subCaption(row.item)) + ')</span></div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
-          '<span class="sum-role-badge role-' + row.role + '">' + row.role + '</span>' +
+          '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
           '<span style="font-family:var(--font-mono, monospace); font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); min-width:45px; text-align:right;">' + _esc(_fmtWt(row.wt)) + '</span></div></div>';
       }
       html += '</div></div>';
@@ -111,6 +115,21 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     return fallback || key;
   }
 
+  // The three pack roles have ONE label, and the i18n dict owns its wording
+  // (`panel.gearOptimizer.role*` — the same keys the optimizer's summary
+  // reads, so the two summaries can't state different words for the same
+  // role; AGENTS.md §5.5). The map is only the no-dict fallback: a row must
+  // still say "carried" before/without the catalog rather than falling back to
+  // the raw id, which is the very word the badge was renamed away from. The
+  // internal id stays `packed`/`worn`/`consumable`: it is what the weight sums,
+  // the `role-*` colour rules and the copied-text grouping are keyed on.
+  var ROLE_LABEL_FALLBACK = { packed: 'carried', worn: 'worn', consumable: 'consumable' };
+  function _roleLabel(role) {
+    var id = String(role || '');
+    return _tR('panel.gearOptimizer.role' + id.charAt(0).toUpperCase() + id.slice(1),
+      ROLE_LABEL_FALLBACK[id] || id);
+  }
+
   // Plain-text projection of the SAME model the modal renders, so "Copy
   // Checklist" can never state something the visible summary doesn't. Built
   // from `_packSummaryModel` (one model, one owner) rather than scraped back
@@ -127,7 +146,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
       lines.push('');
       lines.push('[' + _catLabel(cats[c]).toUpperCase() + ']');
       for (var r = 0; r < list.length; r++) {
-        lines.push('[x] ' + list[r].name + ' (' + list[r].role + ', ' + _fmtWt(list[r].wt) + ')');
+        lines.push('[x] ' + list[r].name + ' (' + _roleLabel(list[r].role) + ', ' + _fmtWt(list[r].wt) + ')');
       }
     }
     var total = (m.packedWt || 0) + (m.wornWt || 0) + (m.consWt || 0);
@@ -453,7 +472,20 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     '</div>';
   }
 
-  function _buildFilterBar(categorized, allItems, activeFilter) {
+  /**
+   * The category tab strip.
+   *
+   * @param {object} categorized  category → the OWNED rows (decides which tabs
+   *   exist and their order — GearTaxonomy rank, Backpack first)
+   * @param {object} rowCounts    category → how many rows the BODY renders for
+   *   it. Deliberately a different collection from `categorized`: the body also
+   *   draws the gap-fill/recommendation rows and the derived hydration rows, so
+   *   counting `categorized` made every tab read low next to its own group
+   *   header ("All Categories 18" over 24 rows; Clothing 5 vs "6 left").
+   * @param {number} totalRows    the same rows, summed
+   * @param {string} activeFilter
+   */
+  function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     activeFilter = activeFilter || 'all';
     var barOrder = _catOrder();
     var catNames = Object.keys(categorized || {}).sort(function (a, b) {
@@ -461,11 +493,15 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
       var bk = _catKey(b);
       return (barOrder[ak] != null ? barOrder[ak] : 99) - (barOrder[bk] != null ? barOrder[bk] : 99);
     });
-    var totalCount = allItems ? allItems.length : 0;
+    var totalCount = typeof totalRows === 'number' ? totalRows : 0;
+    var countFor = function (cat) {
+      if (rowCounts && Object.prototype.hasOwnProperty.call(rowCounts, cat)) return rowCounts[cat];
+      return (categorized[cat] || []).length;
+    };
     var tabsHtml = '<button type="button" class="cat-tab' + (activeFilter === 'all' ? ' active' : '') + '" data-gp-filter-cat="all">All Categories <span class="tab-count" id="countAll">' + totalCount + '</span></button>';
     for (var i = 0; i < catNames.length; i++) {
       var cn = catNames[i];
-      var count = (categorized[cn] || []).length;
+      var count = countFor(cn);
       var icon = _catIcon(cn);
       var label = _catLabel(cn);
       var isActive = activeFilter === cn || activeFilter === _catKey(cn);
@@ -546,9 +582,21 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
     // sibling on the Edit Pack modal's right column — chrome comes from
     // .gc-card; .gp-bp-advisory only contributes the stacked layout so the
     // body checklist no longer hosts a second card chrome.
+    //
+    // The ▾ in the caption is the CANONICAL collapsible-card switch (user
+    // request): the same `.br-card-toggle` class, the same markup builder and
+    // the same wiring owner (js/card-toggle.mjs) as the Briefing and Active
+    // Trip cards. GearPackWidget wires it right after it paints this markup
+    // under its own key, `td_gp_backpack_advisory_expanded`, so collapsing
+    // the pack advice never moves the summary cards beside it.
     return '<div class="gc-card gp-bp-advisory" data-gp-bp-advisory="1">' +
       '<div class="gp-bp-cap"><span>' + _esc(capLabel) + '</span>' +
-      '<span><b>' + Math.round(utilizationPct) + '%</b> used · ' + _fmtWt(totalG) + ' carried</span></div>' +
+      '<span><b>' + Math.round(utilizationPct) + '%</b> used · ' + _fmtWt(totalG) + ' carried</span>' +
+      cardToggleButtonHtml({
+        ariaLabel: _esc(_tR('widget.gearPack.advisory.toggleAria', 'Collapse or expand the backpack advisory')),
+        title: _esc(_tR('widget.gearPack.advisory.toggleTitle', 'Collapse/Expand'))
+      }) +
+      '</div>' +
       chips.join('') +
       '</div>';
   }
@@ -668,9 +716,15 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
         // essential badge next to the purple identity badge (same pairing
         // the optimizer's suggestion chips show: REQUIRED + NOT IN CLOSET).
         // Owned rows keep the single red REQUIRED.
-        var badgeHtml = (m._must === true
+        // The row's OWN tier decides the first badge: REQUIRED for the trip's
+        // essentials, RECOMMENDED for what the plan suggests (a
+        // weather/shape trigger, or a catalog pick the engine does not mark
+        // essential). Every auto-added row carries ONE of them — a row that
+        // arrived unflagged was the reported bug.
+        var mTier = (m._badge === 'auto' && m._must !== true) ? 'auto' : 'must';
+        var badgeHtml = (mTier === 'must'
           ? '<span class="gp-badge gp-badge-must" title="' + _esc(m._reason) + '">&#9888; REQUIRED</span>'
-          : '') +
+          : '<span class="gp-badge gp-badge-rec" title="' + _esc(m._reason) + '">&#10022; RECOMMENDED</span>') +
           (!match
             ? '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>'
             : '');
@@ -702,7 +756,12 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
         var mCatLbl = _catLabel(mCatKey);
         var mCatIco = _catIcon(mCatKey);
         var mCatClr = _catColor(mCatKey);
-        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-must' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '">' +
+        // The row CLASS keeps its identity contract: an unowned
+        // recommendation is ALWAYS `.gp-item-missing` (purple tint + the
+        // pulse + the closest() target the Add-to-Closet flow resolves),
+        // while an owned match carries the tint of the tier it states — red
+        // for REQUIRED, amber for RECOMMENDED.
+        var mRowHtml = '<div class="gp-item' + (match ? (mTier === 'must' ? ' gp-item-must' : ' gp-item-rec') : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '">' +
           '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
           '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
           // Uniform pack checkbox (mockup): white box that turns green + ✓
@@ -792,12 +851,15 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _c
         // The AUTO-derived branch is exclusive: derived rows never fall
         // through to the ghost/must/auto chain (their _badge is 'auto').
         else if (g._ghost) {
-          // Ghost-packed essential recommendations carry BOTH badges: the red
-          // REQUIRED (when the packed row was a requirement) + the purple NOT
-          // IN CLOSET identity (user request). The tint stays purple (missing).
+          // Ghost-packed recommendations keep the tier their recommendation
+          // row carried — red REQUIRED or yellow RECOMMENDED (persisted with
+          // the ghost, so packing a suggested row never strips its badge) +
+          // the purple NOT IN CLOSET identity. The tint stays purple (missing).
           badgeHtml = (g._must === true
             ? '<span class="gp-badge gp-badge-must" title="Required for this trip — packed as a placeholder. Add it to the closet to make it real.">&#9888; REQUIRED</span>'
-            : '') +
+            : (g._badge === 'auto'
+              ? '<span class="gp-badge gp-badge-rec" title="Recommended for this trip — packed as a placeholder. Add it to the closet to make it real.">&#10022; RECOMMENDED</span>'
+              : '')) +
             '<span class="gp-badge gp-badge-missing" title="Not found in your gear closet — packed as a placeholder. Add it to the closet to make it real."><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
           tierCls = ' gp-item-missing';
         }

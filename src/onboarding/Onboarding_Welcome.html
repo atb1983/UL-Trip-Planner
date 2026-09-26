@@ -1725,9 +1725,17 @@
       const subs = SAMPLE_GEAR_SUBCATS[catKey] || {};
       (kit.SUGGEST[catKey] || []).forEach(function (entry) {
         const subName = subs[entry.layer] || '';
-        const bestForTemp = (Array.isArray(entry.temp) ? entry.temp : ['any'])
-          .map(function (k) { return tempTokens[k] || k; })
-          .join(';');
+        // Sleep top/bottom entries are context-specific recommendations (cold
+        // merino vs. warm tee/shorts), not inherently warm-rated gear. Keep
+        // their recommendation bands intact, but leave the starter-closet
+        // default unconstrained so importing defaults never labels sleep
+        // clothing as warm by default.
+        const isSleepClothing = catKey === 'Sleep' && (entry.layer === 'top' || entry.layer === 'bottom');
+        const bestForTemp = isSleepClothing
+          ? 'any'
+          : (Array.isArray(entry.temp) ? entry.temp : ['any'])
+            .map(function (k) { return tempTokens[k] || k; })
+            .join(';');
         const bestForActivity = (Array.isArray(entry.act) ? entry.act : ['any']).join(';');
         const weightGrams = parseInt(String(entry.wt == null ? '' : entry.wt).replace(/[^0-9.]/g, ''), 10) || 0;
         items.push({

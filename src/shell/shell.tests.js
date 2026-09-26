@@ -3364,6 +3364,7 @@ async function runTests() {
     // carry a green icon tile + ✓ corner marker (compact) and a labels-mode
     // glyph-tile treatment, not just an invisible class.
     const railHtmlSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
     t.assert(/\.rail-tab\.rail-done \.rail-icon-wrap/.test(railHtmlSrc)
       && /\.rail-tab\.rail-done \.rail-icon-wrap::after/.test(railHtmlSrc)
       && /content: '✓'/.test(railHtmlSrc),
@@ -3372,29 +3373,107 @@ async function runTests() {
       && /content: '✓'/.test(railHtmlSrc),
       'rail-done has a labels-mode treatment (glyph tile + ✓ marker)');
 
-    // User request: disabled sidebar buttons show a lock badge — the
-    // rail-locked tab carries a 🔒 corner marker on the icon tile (compact,
-    // mirroring the ✓ done marker) and a glyph-tile marker in labels mode.
-    // Keys off the semantic aria-disabled marker too, so ANY disabled rail
-    // tab gets the badge, not just stepper-locked ones.
-    t.assert(/\.rail-tab\.rail-locked \.rail-icon-wrap::after[\s\S]*content: '🔒'/.test(railHtmlSrc)
-      && /\.rail-tab\[aria-disabled="true"\] \.rail-icon-wrap::after/.test(railHtmlSrc),
-      'disabled rail tab shows a 🔒 lock badge on the icon tile (compact)');
-    t.assert(/sidebar-labels #shell-rail \.rail-tab\.rail-locked \.rail-icon-wrap > \[aria-hidden="true"\]::after[\s\S]*content: '🔒'/.test(railHtmlSrc),
-      'disabled rail tab shows a 🔒 lock badge in labels mode (glyph tile)');
-    // The corner marker must sit INSIDE the icon tile, never hanging off it.
-    // Both markers (the 🔒 lock and the ✓ done tick) used to hang 4-5px off
-    // the corner, and the COMPACT rail is only 45px wide — so the badge plus its
-    // 2px ring landed 0.5px from the rail's own `overflow: hidden !important` clip
-    // edge and the lock was visibly sliced (user report: "locked icons needs to
-    // be moved a bit further left so they are not offscreen"). Measured in a
-    // real browser with the shipping stylesheet (.freebuff/rail-lock-sweep.cjs):
-    // clearance 0.5px -> 5.5px. A negative offset here is the regression.
+    // User request: disabled sidebar buttons show a lock OVERLAY in the BADGE's
+    // slot — "integrate the locked button as an overlay … do something similar
+    // to what we do with the badges … but instead of a badge we show the locked
+    // icon". The lock is a real element (`.rail-lock`) inside `.rail-icon-wrap`,
+    // not a `::after`, because the badge is an element too and only an element
+    // survives both rail modes: `.rail-icon-wrap` is `display: contents` in
+    // labels mode, so a pseudo-element has no box to position against and
+    // needed a second, glyph-re-homed rule. Keys off aria-disabled as well as
+    // .rail-locked, so ANY disabled rail tab shows it.
+    t.assert(/\.rail-tab\.rail-locked \.rail-icon-wrap > \.rail-lock[\s\S]*?\{[\s\S]*?display: inline-flex/.test(railHtmlSrc)
+      && /\.rail-tab\[aria-disabled="true"\] \.rail-icon-wrap > \.rail-lock/.test(railHtmlSrc),
+      'disabled rail tab reveals a 🔒 .rail-lock overlay in the icon tile (keys off rail-locked + aria-disabled)');
+    // The overlay must EXIST in the markup, not merely be styled: CSS for an
+    // element nobody renders is a rule that can never apply. It ships with
+    // every lockable tab, and the lock state itself is owned by aria-disabled
+    // (set in exactly one place), so no extra state plumbing is needed.
+    t.assert(/<span class="rail-lock" data-lock-for="/.test(railMountsSrc),
+      'every deployed rail tab ships a .rail-lock overlay element inside its icon tile');
+    // The lock must be hidden for every UNlocked tab, and the count badge must
+    // yield to it: they occupy the same corner, so a locked tab carrying a
+    // visible number would stack two pills on one 28px tile.
+    // Rule bodies are extracted with `\{([^{}]*)\}` and asserted INSIDE them:
+    // a `\{[\s\S]*?…` pattern happily spans past the closing brace and matches
+    // a declaration in a LATER rule, which silently makes the pin unfalsifiable.
+    const _lockDefault = /#shell-rail \.rail-tab \.rail-icon-wrap > \.rail-lock \{([^{}]*)\}/.exec(railHtmlSrc);
+    t.assert(!!_lockDefault, 'the lock has a default (hidden) rule');
+    if (_lockDefault) {
+      // `!important` is expected, not tolerated: the blanket icon-tile rule sets
+      // `display: inline-flex !important` on every `[aria-hidden="true"]`
+      // descendant, and the lock carries that attribute for a11y — without it
+      // EVERY tab rendered a lock. Found by measuring the built CSS in a browser.
+      t.assert(/display:\s*none\s*!important\s*;/.test(_lockDefault[1]),
+        '.rail-lock is display:none !important by default — the blanket icon-tile rule cannot reveal it on an unlocked tab');
+    }
+    const _lockReveal = /#shell-rail \.rail-tab\[aria-disabled="true"\] \.rail-icon-wrap > \.rail-lock \{([^{}]*)\}/.exec(railHtmlSrc);
+    t.assert(!!_lockReveal, 'the lock is revealed by the aria-disabled marker');
+    if (_lockReveal) {
+      t.assert(/display:\s*inline-flex\s*!important\s*;/.test(_lockReveal[1]),
+        'an aria-disabled tab reveals the lock overlay (inline-flex !important)');
+      // The blanket icon-tile sizing rule would otherwise stretch this
+      // decorative glyph to 24x24 and hide the tab icon behind it.
+      t.assert(/width:\s*14px !important;/.test(_lockReveal[1]) && /height:\s*14px !important;/.test(_lockReveal[1]),
+        'the lock keeps its 14px size instead of inheriting the 24x24 icon-tile sizing');
+    }
+    const _lockBadgeHide = /\.rail-tab\[aria-disabled="true"\] \.rail-badge \{([^{}]*)\}/.exec(railHtmlSrc);
+    t.assert(!!_lockBadgeHide && /display:\s*none !important/.test(_lockBadgeHide[1]),
+      'a locked tab suppresses its count badge — one corner, one statement');
+    // The lock takes the badge's PROVEN compact geometry. The old ::after
+    // offsets hung outside the tile, and the COMPACT rail is only ~56px wide,
+    // so the marker plus its 2px ring landed 0.5px from the rail's own
+    // `overflow: hidden !important` clip edge and was visibly sliced (user
+    // report: "locked icons needs to be moved a bit further left so they are
+    // not offscreen"; measured 0.5px -> 5.5px in .freebuff/rail-lock-sweep.cjs).
+    // Reusing the badge's anchor is what makes that regression structurally
+    // impossible rather than a number to re-tune.
+    const _lockCompact = /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tab \.rail-icon-wrap > \.rail-lock \{([\s\S]*?)\}/.exec(railHtmlSrc);
+    t.assert(!!_lockCompact, 'the lock has a compact-mode placement rule');
+    if (_lockCompact) {
+      t.assert(/left:\s*calc\(100% - 1px\)/.test(_lockCompact[1]) && /bottom:\s*-2px/.test(_lockCompact[1]),
+        'the lock anchors exactly like the compact badge (left: calc(100% - 1px), bottom: -2px)');
+    }
+    // Labels mode: the badge's reflow, reused — `position: static` + `order: 3`
+    // + `margin-left: auto` is what carries it to the row's far right when the
+    // wrapper stops generating a box.
+    const _lockLabels = /#shell\.sidebar-labels #shell-rail \.rail-tab \.rail-lock \{([\s\S]*?)\}/.exec(railHtmlSrc);
+    t.assert(!!_lockLabels, 'the lock has a labels-mode rule');
+    if (_lockLabels) {
+      t.assert(/position:\s*static !important/.test(_lockLabels[1])
+        && /order:\s*3 !important/.test(_lockLabels[1])
+        && /margin:\s*0 0 0 auto !important/.test(_lockLabels[1]),
+        'the lock reflows in labels mode exactly like the badge (static + order 3 + margin-left auto)');
+    }
+    // The lock is `[aria-hidden="true"]` (correctly — it is decorative), which
+    // means the generic ICON-GLYPH rules also match it. Every rule that sizes or
+    // orders that glyph must therefore exclude the lock, or the lock inherits a
+    // 20/28px icon tile and gets pinned to `order: 1` — beside the icon instead
+    // of in the badge's slot. Both were real, browser-measured failures.
+    const _glyphRules = railHtmlSrc.match(
+      /#shell\.sidebar-labels #shell-rail \.rail-tab[^{]*\.rail-icon-wrap > \[aria-hidden="true"\][^{]*\{[\s\S]*?\}/g) || [];
+    const _sizingGlyphRules = _glyphRules.filter((r) => /width:\s*2[08]px !important/.test(r));
+    t.assert(_sizingGlyphRules.length >= 2, 'found the labels-mode icon-glyph size rules to audit (' + _sizingGlyphRules.length + ')');
+    for (const _rule of _sizingGlyphRules) {
+      t.assert(/:not\(\.rail-lock\)/.test(_rule),
+        'an icon-glyph SIZE rule excludes .rail-lock, or the overlay is stretched into a full tile: ' + _rule.slice(0, 70));
+    }
+    const _orderGlyphRule = /#shell\.sidebar-labels #shell-rail \.rail-tab[^{]*\.rail-icon-wrap > \[aria-hidden="true"\][^{]*\{[^}]*order:\s*1 !important;[^}]*\}/.exec(railHtmlSrc);
+    t.assert(!!_orderGlyphRule, 'found the labels-mode icon-glyph order rule to audit');
+    if (_orderGlyphRule) {
+      t.assert(/:not\(\.rail-lock\)/.test(_orderGlyphRule[0]),
+        'the icon-glyph order rule excludes .rail-lock, or the lock is pinned beside the icon instead of the badge slot');
+    }
+    // The old implementation is gone: a pseudo-element lock needed a duplicated
+    // labels-mode rule, which is exactly the drift this element removes.
+    t.assert(!/\.rail-icon-wrap::after[\s\S]{0,40}content: '🔒'/.test(railHtmlSrc)
+      && !/sidebar-labels #shell-rail \.rail-tab\.rail-locked[\s\S]{0,80}::after/.test(railHtmlSrc),
+      'the ::after lock is gone in BOTH modes — one element owns the lock now');
+    // The ✓ done marker is still a ::after and still needs its glyph-re-homed
+    // labels rule; that asymmetry is deliberate scope, not an oversight.
     const _railMarkerRules = [
-      /\.rail-tab\.rail-locked \.rail-icon-wrap::after[\s\S]*?\}/,
       /\.rail-tab\.rail-done \.rail-icon-wrap::after[\s\S]*?\}/,
       /sidebar-labels #shell-rail \.rail-tab\.rail-done \.rail-icon-wrap > \[aria-hidden="true"\]::after[\s\S]*?\}/,
-      /sidebar-labels #shell-rail \.rail-tab\.rail-locked \.rail-icon-wrap > \[aria-hidden="true"\]::after[\s\S]*?\}/,
     ];
     for (const _re of _railMarkerRules) {
       const _m = railHtmlSrc.match(_re);

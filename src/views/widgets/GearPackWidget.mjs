@@ -27,13 +27,15 @@
  * core/render sources so the same names resolve (MapWidget pattern).
  */
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
+import { wireCardToggle } from '/js/card-toggle.mjs';
+import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackEditFooter } from '/js/widgets/GearPackEditModal.mjs';
 
   'use strict';
 
@@ -307,14 +309,9 @@ import { FocusTrap } from '/js/focus-trap.mjs';
   var _gpSummaryOvHome = null; // original parent (the card) — restore target on close
   var _gpDriftOv = null;     // live drift-dialog ref (teleported to <body> while open)
   var _gpDriftOvHome = null; // original parent (the card) — restore target on close
-  var _gpEditModalEl = null; // live full-screen Edit Pack modal ref (mounted on <body>)
-  var _gpEditModalMainEl = null; // the modal's main canvas (checklist slot) — cleanup target
-  // The surface that OPENED the modal. The modal is page-level (one at a time),
-  // but its teardown re-mounts its source slot, so closing must be driven by
-  // that slot: an unrelated surface unmounting (the AT canvas card while the AT
-  // tool panel's modal is open) must not tear down + re-mount someone else's
-  // modal/host. Mirrors _mobileBarOwner / _weightPickerSlot.
-  var _gpEditModalOwner = null;
+  // The Edit Pack modal is page-level and its DOM/session owner now lives in
+  // GearPackEditModal.mjs. The widget keeps only checklist-specific adapters;
+  // it must not create a second modal host or a second checklist engine.
   // Gear Picker (V3 mockup parity) state — reset on every open.
   var _gpQuery = '';
   var _gpChipSub = true;
@@ -330,27 +327,13 @@ import { FocusTrap } from '/js/focus-trap.mjs';
   var _mobileBarEl = null;
   var _mobileBarOwner = null;
   var _mobileBarSlot = null;
-  var GP_USED_STATE_KEY = 'td_gear_used_state';
-
-  function _readUsedState() {
-    try {
-      var raw = window.localStorage && window.localStorage.getItem(GP_USED_STATE_KEY);
-      var parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch (_) { return {}; }
-  }
-
-  function _writeUsedState(state) {
-    try { window.localStorage.setItem(GP_USED_STATE_KEY, JSON.stringify(state || {})); } catch (_) {}
-  }
-
   // Add the live used/unused affordance to packed rows only. The checklist
   // remains the pack owner; this second, namespaced map records whether a
   // carried item earned its grams and is consumed by the Wrap audit.
   function _syncUsedControls(slotEl, packed, confirmState) {
     if (!slotEl || !slotEl.querySelectorAll || typeof document === 'undefined' || !document.createElement) return;
     var live = confirmState && (confirmState.tripState === 'active' || confirmState.tripState === 'complete');
-    var used = _readUsedState();
+    var used = _getUsedState();
     var packedKeys = _packedKeySet(packed);
     var rows = slotEl.querySelectorAll('[data-gp-item]');
     for (var i = 0; i < rows.length; i++) {
@@ -369,7 +352,7 @@ import { FocusTrap } from '/js/focus-trap.mjs';
       button.style.cssText = 'width:auto;margin:0 0 0 6px;padding:3px 7px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:9px;font-weight:800;cursor:pointer;';
       row.appendChild(button);
     }
-    _writeUsedState(used);
+    _setUsedState(used);
   }
 
   // Shared add-to-pack helper for the quick-add results (single source of
@@ -395,44 +378,10 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     // the post-mount close/focus-restore into no-ops on detached nodes.
     _closeSwapDrawer(slotEl);
     try {
-      if (!window.lastApiResult) window.lastApiResult = {};
-      if (!Array.isArray(window.lastApiResult.totalList)) {
-        window.lastApiResult.totalList = (Array.isArray(seedItems) && seedItems.length) ? seedItems.slice() : [];
-      }
-      var found = false;
-      for (var di = 0; di < window.lastApiResult.totalList.length; di++) {
-        var dix = window.lastApiResult.totalList[di];
-        if (dix && _normGearName(dix.name || dix.item || '') === _normGearName(name)) {
-          found = true;
-          // An add is never a pack/unpack instruction: leave the existing
-          // row exactly as the user left it.
-          if (!asUnpacked && dix.packed !== true) {
-            dix.packed = true;
-            dix.weight = Number(wt) || dix.weight;
-            if (sub) dix.subcategory = sub;
-          }
-          break;
-        }
-      }
-      if (!found) {
-        _insertAtCategorySub(window.lastApiResult.totalList, {
-          name: name, item: name, category: cat || 'Essentials', subcategory: sub || '',
-          weight: Number(wt) || 0, packed: !asUnpacked
-        }, cat, sub);
-      }
-    } catch (_) {}
-    try {
-      var curPackState = _getPackedState();
-      // Presence is what puts a row in the checklist; `false` is added-but-not-
-      // packed, which is exactly the 0-tick state the quick add now lands in.
-      if (asUnpacked) {
-        if (curPackState[_checklistKeyFor(curPackState, name)] === undefined) {
-          curPackState[_checklistKeyFor(curPackState, name)] = false;
-        }
-      } else {
-        curPackState[_checklistKeyFor(curPackState, name)] = true;
-      }
-      _writeChecklist(curPackState);
+      gearPackChecklistMutation('add', {
+        name: name, category: cat, weight: wt, sub: sub,
+        unpacked: asUnpacked, seedItems: seedItems
+      });
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
@@ -451,43 +400,10 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     if (!name) return;
     _closeSwapDrawer(slotEl);
     try {
-      if (!window.lastApiResult) window.lastApiResult = {};
-      if (!Array.isArray(window.lastApiResult.totalList)) {
-        window.lastApiResult.totalList = (Array.isArray(seedItems) && seedItems.length) ? seedItems.slice() : [];
-      }
-      var found = false;
-      for (var dgi = 0; dgi < window.lastApiResult.totalList.length; dgi++) {
-        var dgx = window.lastApiResult.totalList[dgi];
-        if (dgx && _normGearName(dgx.name || dgx.item || '') === _normGearName(name)) {
-          found = true;
-          if (dgx.packed !== true) {
-            dgx.packed = true;
-            dgx.weight = Number(wt) || dgx.weight;
-            dgx._ghost = true;
-          }
-          break;
-        }
-      }
-      if (!found) {
-        _insertAtCategoryStart(window.lastApiResult.totalList, {
-          name: name, item: name, category: cat || 'Essentials',
-          // The chip-prefill subcategory token ('<Cat>><Sub>') so the ghost
-          // buckets under the chip's sub on render (_subCaption reads the
-          // part after '>').
-          subcategory: sub ? (cat || 'Essentials') + '>' + sub : undefined,
-          weight: Number(wt) || 0, packed: true, _ghost: true
-        }, cat);
-      }
-    } catch (_) {}
-    try {
-      var curPackState = _getPackedState();
-      curPackState[_checklistKeyFor(curPackState, name)] = true;
-      _writeChecklist(curPackState);
-    } catch (_) {}
-    try {
-      var ghostMap = _getGhostPacked();
-      ghostMap[name] = { cat: cat || 'Essentials', wt: Number(wt) || 0, sub: sub || undefined };
-      _setGhostPacked(ghostMap);
+      gearPackChecklistMutation('add', {
+        name: name, category: cat, weight: wt, sub: sub,
+        ghost: true, seedItems: seedItems
+      });
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
@@ -1079,71 +995,15 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     var isTempWarn = optBtn.getAttribute('data-gp-temp-warn') === '1';
     if (!newName) return;
     var srcName = src._name || src.name || '';
-    var wasPacked = false;
-    var srcMissing = false;
     try {
-      // The Active-Trip context has no window.lastApiResult (it is a Plan-Trip
-      // dashboard global). Initialize it — seeded with the currently displayed
-      // pack — exactly like _addItemToPack, otherwise a swap into a missing
-      // slot pushes nowhere and the item never renders despite the toast (user
-      // report: "🔄 Swapped … but it never shows").
-      if (!window.lastApiResult) window.lastApiResult = {};
-      if (!Array.isArray(window.lastApiResult.totalList)) {
-        window.lastApiResult.totalList = (Array.isArray(seedItems) && seedItems.length) ? seedItems.slice() : [];
-      }
-      var foundSrc = false;
-      for (var i = 0; i < window.lastApiResult.totalList.length; i++) {
-        var it = window.lastApiResult.totalList[i];
-        if ((it.name || it.item || '') === srcName) {
-          foundSrc = true;
-          wasPacked = it.packed === true;
-          it.name = newName; it.item = newName; it.category = newCat; it.weight = newWt;
-          it._name = newName; it.packed = wasPacked;
-          break;
-        }
-      }
-      // Swapping a MISSING recommendation: the source was never in
-      // totalList, so push the replacement or the re-mount can't render it.
-      if (!foundSrc) {
-        srcMissing = true;
-        window.lastApiResult.totalList.push({
-          name: newName, item: newName, category: newCat,
-          weight: newWt, packed: true
-        });
-      }
-    } catch (_) {}
-    try {
-      var p = _getPackedState();
-      // A swap into a MISSING slot means "pack this instead" — the source
-      // was never packed, so the replacement starts packed (user report:
-      // recommended-but-missing items had no visible way to pack them).
-      if (p[srcName] === true || wasPacked || srcMissing) p[newName] = true;
-      delete p[srcName];
-      _writeChecklist(p);
-    } catch (_) {}
-    // A swapped-out GHOST leaves a stale ghost-map entry behind — clear it so
-    // the weight widget stops warning about a name the pack no longer holds.
-    try {
-      var gms = _getGhostPacked();
-      if (gms[srcName]) { delete gms[srcName]; _setGhostPacked(gms); }
-    } catch (_) {}
-    // A swapped-out item's pack weight override is orphaned (the row is
-    // renamed to the replacement) — clear it so it can't silently reapply if
-    // that name ever returns to the pack (user review: "swap doesn't sync
-    // back").
-    try {
-      var wOv = _getWeightOverrides();
-      if (wOv[srcName]) { delete wOv[srcName]; _setWeightOverrides(wOv); }
-    } catch (_) {}
-    try {
-      var w = _getWornState();
-      if (w[srcName] === true) w[newName] = true;
-      // Swapped into a MISSING slot whose recommendation was an on-body layer
-      // (active/bottom/shoes/socks/gloves/insulation/shell/beanie): start the
-      // replacement as Worn so it matches the hint the missing row showed.
-      else if (srcMissing && WORN_LAYER_CLS[((src._layer && src._layer.cls) || '')] === 1) w[newName] = true;
-      delete w[srcName];
-      window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
+      // Checklist, plan list, ghost, worn and weight-override state are one
+      // transition. Only the widget's drawer/close/remount/toast behavior
+      // remains outside Core.
+      gearPackChecklistMutation('swap', {
+        sourceName: srcName, targetName: newName, category: newCat,
+        weight: newWt, seedItems: seedItems,
+        wornLayer: WORN_LAYER_CLS[((src._layer && src._layer.cls) || '')] === 1
+      });
     } catch (_) {}
     _closeSwapDrawer(slotEl);
     mountGearPackWidget(slotEl, props);
@@ -1233,28 +1093,7 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     if (!name) return;
     var doDelete = function () {
       try {
-        if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-          window.lastApiResult.totalList = window.lastApiResult.totalList.filter(function (it) {
-            return ((it.name || it.item || '') !== name);
-          });
-        }
-      } catch (_) {}
-      try {
-        var p = _getPackedState();
-        delete p[name];
-        _writeChecklist(p);
-      } catch (_) {}
-      try {
-        var w = _getWornState();
-        delete w[name];
-        window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
-      } catch (_) {}
-      // Ghost cleanup: a packed-but-not-in-closet item that's removed from the
-      // pack must leave the ghost map too, or the weight widget would keep
-      // warning about an item that's no longer packed.
-      try {
-        var gm = _getGhostPacked();
-        if (gm[name]) { delete gm[name]; _setGhostPacked(gm); }
+        gearPackChecklistMutation('remove', { name: name });
       } catch (_) {}
       mountGearPackWidget(slotEl, props);
       _refreshSideWidgets();
@@ -1626,19 +1465,9 @@ import { FocusTrap } from '/js/focus-trap.mjs';
   // re-mounts the source slot with the original props — the card resolves
   // back to the summary when the pack is still confirmed, or to the
   // checklist when an edit invalidated the confirmation.
-  var _gpEditModalEscHandler = null;
-  var _gpEditModalCssInjected = false;
   // Segmented control inside the Edit Pack modal: 'edit' (checklist) /
   // 'deadweight' (used/unused audit) / 'summary' (read-only card). The
   // modal re-mounts its main canvas per mode.
-  var _gpEditModalMode = 'edit';
-  // Source slot + mount props for the open modal — the foot's Pack All /
-  // Unpack All / Confirm re-run the full modal pass with these.
-  var _gpEditModalProps = null;
-  var _gpEditModalFocusTrap = null;
-  var _gpEditModalRestoreFocus = null;
-  var _gpEditModalBackgroundState = null;
-  var _gpEditModalScrollState = null;
 
   // ── Which segments a trip's phase offers (user request) ────────────────
   // The trip's lifecycle decides what the pack surface is FOR:
@@ -1729,101 +1558,6 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     } catch (_) { return ''; }
   }
 
-  // The native dialog-like surface is intentionally teleported to <body>.
-  // Keep every sibling out of the interaction tree while it is open, and
-  // restore each node's exact previous state on close. The state snapshot is
-  // important: another feature may already have marked a background region
-  // inert or hidden before this modal opened.
-  function _gpInertEditModalBackground(ov) {
-    if (typeof document === 'undefined' || !document.body) return;
-    var children = document.body.children || [];
-    var states = [];
-    for (var i = 0; i < children.length; i++) {
-      var node = children[i];
-      if (!node || node === ov || !node.setAttribute) continue;
-      var hadInertAttr = !!(node.getAttribute && node.getAttribute('inert') !== null);
-      var hadAriaHidden = !!(node.getAttribute && node.getAttribute('aria-hidden') !== null);
-      states.push({
-        node: node,
-        inert: !!(node.inert || hadInertAttr),
-        inertValue: hadInertAttr ? node.getAttribute('inert') : '',
-        ariaHidden: hadAriaHidden,
-        ariaHiddenValue: hadAriaHidden ? node.getAttribute('aria-hidden') : ''
-      });
-      try {
-        node.inert = true;
-        node.setAttribute('inert', '');
-        node.setAttribute('aria-hidden', 'true');
-      } catch (_) {}
-    }
-    _gpEditModalBackgroundState = states;
-  }
-
-  function _gpRestoreEditModalBackground() {
-    var states = _gpEditModalBackgroundState || [];
-    for (var i = 0; i < states.length; i++) {
-      var state = states[i];
-      var node = state && state.node;
-      if (!node) continue;
-      try {
-        if (state.inert) {
-          node.inert = true;
-          node.setAttribute('inert', state.inertValue || '');
-        } else {
-          node.inert = false;
-          if (node.removeAttribute) node.removeAttribute('inert');
-        }
-        if (state.ariaHidden) node.setAttribute('aria-hidden', state.ariaHiddenValue || '');
-        else if (node.removeAttribute) node.removeAttribute('aria-hidden');
-      } catch (_) {}
-    }
-    _gpEditModalBackgroundState = null;
-  }
-
-  function _gpLockEditModalScroll() {
-    if (typeof document === 'undefined' || !document.body) return;
-    var bodyStyle = document.body.style;
-    var root = document.documentElement;
-    var rootStyle = root && root.style;
-    _gpEditModalScrollState = {
-      body: bodyStyle || null,
-      bodyOverflow: bodyStyle ? bodyStyle.overflow : null,
-      root: rootStyle || null,
-      rootOverflow: rootStyle ? rootStyle.overflow : null
-    };
-    try { if (bodyStyle) bodyStyle.overflow = 'hidden'; } catch (_) {}
-    try { if (rootStyle) rootStyle.overflow = 'hidden'; } catch (_) {}
-  }
-
-  function _gpRestoreEditModalScroll() {
-    var state = _gpEditModalScrollState;
-    if (!state) return;
-    try { if (state.body) state.body.overflow = state.bodyOverflow || ''; } catch (_) {}
-    try { if (state.root) state.root.overflow = state.rootOverflow || ''; } catch (_) {}
-    _gpEditModalScrollState = null;
-  }
-
-  function _gpActivateEditModalFocusTrap(ov) {
-    var Ctor = null;
-    try {
-      // The direct ESM import is the production owner. The window bridge is
-      // retained only for the legacy/test loading seam.
-      if (typeof FocusTrap === 'function') Ctor = FocusTrap;
-    } catch (_) {}
-    try {
-      if (!Ctor && typeof window !== 'undefined' && typeof window.FocusTrap === 'function') Ctor = window.FocusTrap;
-    } catch (_) {}
-    if (!Ctor) return null;
-    try {
-      var trap = new Ctor(ov);
-      if (trap && typeof trap.activate === 'function') {
-        trap.activate();
-        return trap;
-      }
-    } catch (_) {}
-    return null;
-  }
-
   // The segmented control, built from the phase's availability table: the
   // phase default carries .active + aria-selected, a segment the phase does
   // not offer is disabled (native `disabled` so it leaves the tab order, plus
@@ -1844,123 +1578,6 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     return html + '</div>';
   }
 
-  function _gpEditModalTabKeydown(e, ov, slotEl, props) {
-    if (!e || !ov || !ov.querySelectorAll) return;
-    var target = e.target && e.target.closest ? e.target.closest('[data-gp-em-mode]') : null;
-    if (!target) return;
-    var key = e.key;
-    if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'Home' && key !== 'End') return;
-    var tabs = ov.querySelectorAll('[data-gp-em-mode]') || [];
-    var enabled = [];
-    for (var i = 0; i < tabs.length; i++) {
-      if (!tabs[i].disabled) enabled.push(tabs[i]);
-    }
-    if (!enabled.length) return;
-    var current = enabled.indexOf(target);
-    if (current === -1) current = 0;
-    var next = current;
-    if (key === 'Home') next = 0;
-    else if (key === 'End') next = enabled.length - 1;
-    else if (key === 'ArrowRight') next = (current + 1) % enabled.length;
-    else next = (current - 1 + enabled.length) % enabled.length;
-    if (e.preventDefault) e.preventDefault();
-    var nextTab = enabled[next];
-    var mode = nextTab && nextTab.getAttribute ? nextTab.getAttribute('data-gp-em-mode') : 'edit';
-    _setEditModalMode(ov, mode, slotEl, props);
-    if (nextTab && nextTab.focus) { try { nextTab.focus(); } catch (_) {} }
-  }
-
-  function _injectGpEditModalCss() {
-    if (_gpEditModalCssInjected || typeof document === 'undefined' || !document.head) return;
-    _gpEditModalCssInjected = true;
-    var style = document.createElement('style');
-    style.id = 'gp-edit-modal-styles';
-    style.textContent =
-      '.gp-em{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(10,16,30,0.985),rgba(8,12,24,0.995));color:var(--text-primary,#f8fafc);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:gp-em-in 0.18s ease;}@keyframes gp-em-in{from{opacity:0}to{opacity:1}} ' +
-      '.gp-em-head{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
-      '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
-      '.gp-em-ico,.gp-em-seg-ico,.gp-em-dw-total-ico,.gp-em-dw-state-ico,.gp-em-foot-status-ico,.gp-em-foot-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1;} ' +
-      '.gp-em-ico{font-size:20px;color:#7dd3fc;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
-      '.gp-em-seg-ico{font-size:13px;margin-right:6px;} .gp-em-dw-total-ico{font-size:14px;margin-right:5px;color:#fbbf24;} .gp-em-dw-state-ico{font-size:12px;margin-right:4px;} .gp-em-foot-status-ico{font-size:14px;margin-right:5px;color:var(--accent,#06b6d4);} .gp-em-foot-ico{font-size:13px;margin-right:5px;} ' +
-      '.gp-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
-      // Segmented control (user request): EDIT PACK / DEAD WEIGHT / SUMMARY
-      // switch the modal's main canvas. Native buttons, aria-selected, and
-      // a cyan active state mirror the strategy selector pattern.
-      '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
-      '.gp-em-seg-btn{margin:0;width:auto;min-height:44px;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
-      '.gp-em-seg-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.06);} ' +
-      '.gp-em-seg-btn.active{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.4);color:#7dd3fc;} ' +
-      '.gp-em-seg-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-      // A segment the trip's phase does not offer (see _gpEditSegState):
-      // dimmed, not clickable, and its hover state is neutralized — the
-      // generic .gp-em-seg-btn:hover would otherwise light it up as if it
-      // were selectable. cursor:not-allowed states what the pointer does.
-      '.gp-em-seg-btn:disabled{opacity:0.4;cursor:not-allowed;} ' +
-      '.gp-em-seg-btn:disabled:hover{color:var(--text-tertiary,#94a3b8);background:transparent;} ' +
-      '.gp-em-close{margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
-      '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
-      '.gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-      // ONE scroll for the whole view (user request): the BODY owns it and the
-      // two columns are plain flow inside it. They used to scroll
-      // independently (main `overflow:auto` + side `overflow:auto`), so the
-      // checklist and the breakdown drifted apart under the pointer and the
-      // modal showed two scrollbars for one surface. The head and the footer
-      // stay put — they are the flex siblings of this scroller, not its
-      // content.
-      // `align-content:start` is load-bearing: without it the single grid ROW
-      // stretches to the viewport (the body has a definite height), so each
-      // column stayed one screen tall and its content painted past its own
-      // card — the border/background scrolled away while the rows kept going
-      // (measured in .freebuff/gp-em-single-scroll.cjs). Content-sizing the row
-      // lets both columns grow with the checklist, and the body scrolls them.
-      '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
-      // No `min-height:0` on the columns any more: it was there to let them
-      // shrink inside the body so their OWN overflow could scroll, and with
-      // that gone it only pins the grid row to the viewport — the columns then
-      // resolve to "min-height auto" and the row grows with the checklist, so
-      // each card's border/background wraps ALL of its rows.
-      '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
-      '.gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
-      // Side slots are bare mount points: the companions bring their OWN
-      // card chrome (gw-card / gc-card), so a wrapper card here would be a
-      // card inside a card.
-      '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
-      // Foot hosts the HORIZONTAL pack progress card (user request) — no
-      // separate Update Pack CTA. Base gw-* chrome comes from GearWeightWidget;
-      // these rules only re-lay the card for the footer strip and keep the
-      // weight companion's vertical card out of the way (the foot owns it).
-      '.gp-em-foot{display:flex;align-items:stretch;justify-content:stretch;gap:14px;padding:12px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
-      '.gp-em-side .gw-progress-card{display:none;} ' +
-      '.gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;flex-direction:row;align-items:center;gap:16px;padding:10px 14px;} ' +
-      '.gp-em-foot .gw-pp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;} ' +
-      '.gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:200px;} ' +
-      '.gp-em-foot .gw-confirm-subtext{display:none;} ' +
-      '.gp-em-foot .gw-confirm-btn{min-height:44px;white-space:nowrap;padding:11px 18px;} ' +
-      '.gp-em-foot .gw-pack-btn{min-height:44px;} ' +
-      // Dead Weight mode: packed items with used/unused toggles + total.
-      '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} ' +
-      '.gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
-      '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} ' +
-      '.gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} ' +
-      '.gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
-      '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} ' +
-      '.gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} ' +
-      '.gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} ' +
-      '.gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
-      '.gp-em-dw-toggle{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:all 0.15s ease;} ' +
-      '.gp-em-dw-toggle.unused{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;} ' +
-      '.gp-em-dw-toggle:hover{filter:brightness(1.15);} ' +
-      '.gp-em-dw-tag{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 8px;border-radius:99px;} ' +
-      '.gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} ' +
-      '.gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} ' +
-      '.gp-em-dw-tag{display:inline-flex;align-items:center;gap:4px;} ' +
-      '.gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
-      // Narrow: one column, still ONE scroller (the body's, from the base
-      // rule above) — the columns never gain their own.
-      '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;padding:14px;}.gp-em-head{padding:12px 14px;gap:10px;flex-wrap:wrap;}.gp-em-head-note{display:none;}.gp-em-title{order:1;flex:1;min-width:0;}.gp-em-close{order:2;}.gp-em-seg{order:3;flex-basis:100%;margin-left:0;}.gp-em-foot{padding:10px 14px;}} ' +
-      '@media (max-width:600px){.gp-em-foot{flex-direction:column;gap:10px;}.gp-em-foot .gw-progress-card{width:100%;flex-direction:column;align-items:stretch;gap:10px;}.gp-em-foot .gw-confirm-wrap{width:100%;min-width:0;}.gp-em-foot .gw-confirm-btn{width:100%;}.gp-em-foot .gw-pp-actions{width:100%;}.gp-em-foot .gw-pack-btn{flex:1 1 auto;}} ';
-    try { document.head.appendChild(style); } catch (_) {}
-  }
 
   // Re-mount the modal's companion cards (weight + category + backpack
   // advisory) so they reflect the latest checklist state after a toggle.
@@ -1985,35 +1602,33 @@ import { FocusTrap } from '/js/focus-trap.mjs';
           : _getGearItems();
         bpEl.innerHTML = _buildBackpackAdvisory(listBp, packedBp) || '';
       } catch (_) { bpEl.innerHTML = ''; }
+      // Re-wire on EVERY paint, not once: this card is rebuilt from scratch
+      // after each checklist toggle, so a toggle bound to the previous markup
+      // is gone. `wireCardToggle` re-reads the stored state and re-applies it,
+      // which is what makes a collapsed advisory STAY collapsed while its
+      // numbers keep updating underneath the caption. Its own key, so this
+      // never shares state with the weight card's toggle beside it.
+      try {
+        wireCardToggle(bpEl, {
+          card: '[data-gp-bp-advisory]',
+          key: 'td_gp_backpack_advisory_expanded',
+          keep: '.gp-bp-cap'
+        });
+      } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
     }
   }
 
-  // ── Edit Pack modal: DEAD WEIGHT view (user request) ───────────────────
-  // The dead-weight segment shows EVERY packed item with its used/unused
-  // flag + weight, a live total, and the same only-packed-items scope note
-  // the Wrap audit uses. Toggles only appear once the trip is live/complete
-  // (dead weight is what you carried but didn't use — pre-deploy there is
-  // nothing to audit); pre-live the flags render as read-only tags. Writes
-  // the SAME td_gear_used_state map the checklist's row toggles and the
-  // Wrap audit read, so every surface stays in sync.
-  function _renderEditModalDeadWeight(ov, mainEl, props) {
-    if (!mainEl) return;
+  // Dead Weight data stays in the shared Gear Pack engine. The modal module
+  // owns only the view/render boundary; this adapter supplies canonical rows
+  // and mutations so no second checklist or persistence path is introduced.
+  function _editModalDeadWeightViewModel() {
     var packed = _getPackedState();
-    var packedKeys = _packedKeySet(packed);
-    var used = _readUsedState();
+    var used = _getUsedState();
     var usedKeys = {};
     for (var uk in used) {
       if (Object.prototype.hasOwnProperty.call(used, uk)) usedKeys[_normGearName(uk)] = used[uk];
     }
-    var live = _gpTripPhase() !== 'pre-deploy';
-    // The Active Trip deliberately has no lastApiResult plan cache. The audit
-    // therefore reads the SAME canonical pack list as the checklist / weight
-    // surfaces (plan ∪ owned closet), then adds ghost-packed rows. Reading the
-    // plan alone made the default Dead Weight view claim "Nothing packed yet"
-    // while the pack was full. Packed and used lookups use the normalized name
-    // index too, so an emoji-suffixed closet item is the same row as its
-    // checklist key.
-    var list = _getGearItems() || [];
+    var list = (_getGearItems() || []).slice();
     var ghostRows = _getGhostPacked() || {};
     var listed = {};
     for (var li = 0; li < list.length; li++) {
@@ -2029,70 +1644,43 @@ import { FocusTrap } from '/js/focus-trap.mjs';
       listed[ghostKey] = true;
       list.push({ name: ghostName, item: ghostName, weight: (ghostRows[ghostName] && Number(ghostRows[ghostName].wt)) || 0, category: ghostRows[ghostName] && ghostRows[ghostName].cat });
     }
-    var rows = '';
-    var deadG = 0;
-    var unusedCount = 0;
-    for (var i = 0; i < list.length; i++) {
-      var item = list[i] || {};
-      var name = item.name || item.item || item._name || '';
-      if (!name || !_packedKeyHas(packedKeys, name)) continue;
-      var nameKey = _normGearName(name);
-      var isUnused = nameKey && Object.prototype.hasOwnProperty.call(usedKeys, nameKey) && usedKeys[nameKey] === false;
-      var wt = Number(item.weight || item.weightG) || 0;
-      if (isUnused) { deadG += wt; unusedCount++; }
-      var cat = _catOfItem(item);
-      var usedStateLabel = isUnused
-        ? _tGp('widget.gearpack.modal.deadweight.unused', 'Unused')
-        : _tGp('widget.gearpack.modal.deadweight.used', 'Used');
-      var usedStateIcon = _gpModalIcon(isUnused ? 'svgX' : 'svgCheck', 'gp-em-dw-state-ico');
-      var toggleTitle = isUnused
-        ? _tGp('widget.gearpack.modal.deadweight.markUsed', 'Mark as used')
-        : _tGp('widget.gearpack.modal.deadweight.markUnused', 'Mark as unused');
-      var toggle = live
-        ? '<button type="button" class="gp-em-dw-toggle' + (isUnused ? ' unused' : '') + '" data-gp-dw-toggle="1" data-gp-dw-name="' + _esc(name) + '" aria-pressed="' + (isUnused ? 'false' : 'true') + '" title="' + _esc(toggleTitle) + '">' + usedStateIcon + _esc(usedStateLabel) + '</button>'
-        : '<span class="gp-em-dw-tag ' + (isUnused ? 'unused' : 'used') + '">' + usedStateIcon + _esc(usedStateLabel) + '</span>';
-      rows += '<div class="gp-em-dw-row">' +
-        '<span class="gp-em-dw-ico" aria-hidden="true">' + _catIcon(cat) + '</span>' +
-        '<span class="gp-em-dw-name">' + _esc(name) + '</span>' +
-        '<span class="gp-em-dw-wt">' + _fmtWt(wt) + '</span>' +
-        toggle +
-        '</div>';
-    }
-    var html = '<div class="gp-em-dw">' +
-      '<div class="gp-em-dw-sum">' +
-        '<span class="gp-em-dw-total">' + _gpModalIcon('svgScale', 'gp-em-dw-total-ico') + _esc(_tGpFormat('widget.gearpack.modal.deadweight.total', 'Dead weight: {wt}', { wt: deadG > 0 ? _fmtWt(deadG) : _tGp('widget.gearpack.modal.deadweight.none', 'None') })) + '</span>' +
-        '<span class="gp-em-dw-count">' + _esc(_tGpFormat(unusedCount === 1 ? 'widget.gearpack.modal.deadweight.countOne' : 'widget.gearpack.modal.deadweight.countMany', unusedCount === 1 ? '{n} item unused' : '{n} items unused', { n: unusedCount })) + '</span>' +
-      '</div>' +
-      '<div class="gp-em-dw-scope">' + _esc(live
-        ? _tGp('widget.gearpack.modal.deadweight.scope', 'Only packed items can be marked as dead weight.')
-        : _tGp('widget.gearpack.modal.deadweight.scopeLocked', 'Only packed items can be marked as dead weight. Used/unused flags unlock once the trip is live.')) + '</div>' +
-      (rows || '<div class="gp-em-dw-empty">' + _esc(_tGp('widget.gearpack.modal.deadweight.empty', 'Nothing packed yet — pack items in Edit Pack mode to track dead weight.')) + '</div>') +
-      '</div>';
-    mainEl.innerHTML = html;
-    if (live && mainEl.querySelectorAll) {
-      var btns = mainEl.querySelectorAll('[data-gp-dw-toggle]');
-      for (var bi = 0; bi < btns.length; bi++) {
-        (function (btn) {
-          btn.addEventListener('click', function (e) {
-            if (e && e.stopPropagation) e.stopPropagation();
-            var nm = btn.getAttribute('data-gp-dw-name') || '';
-            var st = _readUsedState();
-            st[nm] = st[nm] === false;
-            _writeUsedState(st);
-            if (typeof window.atHydrateHeroTools === 'function') {
-              try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
-            }
-            _renderEditModalDeadWeight(ov, mainEl, props);
-            _refreshEditModalCompanion(ov);
-            if (window.globalShowToast) window.globalShowToast(
-              st[nm] === false
-                ? _tGp('widget.gearpack.modal.deadweight.markedUnused', 'Marked unused')
-                : _tGp('widget.gearpack.modal.deadweight.markedUsed', 'Marked used'),
-              nm);
-          });
-        }(btns[bi]));
+    return {
+      items: list,
+      packedKeys: _packedKeySet(packed),
+      usedKeys: usedKeys,
+      live: _gpTripPhase() !== 'pre-deploy'
+    };
+  }
+
+  function _toggleEditModalDeadWeight(name) {
+    return _toggleUsedState(name);
+  }
+
+  function _renderEditModalDeadWeightForHost(mainEl, view) {
+    renderGearPackDeadWeight(mainEl, {
+      viewModel: _editModalDeadWeightViewModel,
+      esc: _esc,
+      fmtWt: _fmtWt,
+      catIcon: _catIcon,
+      catOfItem: _catOfItem,
+      norm: _normGearName,
+      packedHas: _packedKeyHas,
+      t: _tGp,
+      tFormat: _tGpFormat,
+      icon: _gpModalIcon,
+      onToggle: function (name) {
+        var isUnused = _toggleEditModalDeadWeight(name);
+        _renderEditModalDeadWeightForHost(mainEl, view);
+        var element = view && view.element ? view.element() : null;
+        if (element) _refreshEditModalCompanion(element);
+        if (typeof window.atHydrateHeroTools === 'function') {
+          try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
+        }
+        if (window.globalShowToast) window.globalShowToast(
+          isUnused ? _tGp('widget.gearpack.modal.deadweight.markedUnused', 'Marked unused') : _tGp('widget.gearpack.modal.deadweight.markedUsed', 'Marked used'),
+          name);
       }
-    }
+    });
   }
 
   // ── Edit Pack modal: segmented mode switch (user request) ─────────────
@@ -2120,268 +1708,66 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     }
   }
 
-  function _setEditModalMode(ov, mode, slotEl, props) {
-    if (!ov || !ov.querySelector) return;
-    // A segment the trip's phase does not offer is never selected: a stale
-    // handler — or the summary view's own Edit Pack door on a finished trip
-    // — is refused instead of resurrecting a view the seg is
-    // showing as disabled. A refused switch keeps the segment already on
-    // screen (the locked tab is a no-op, not a jump to somewhere else); only
-    // a call with nothing valid selected lands on the phase default.
-    var st = _gpEditSegState(_gpTripPhase());
-    if (st[mode] !== true) mode = st[_gpEditModalMode] === true ? _gpEditModalMode : st.def;
-    _gpEditModalMode = mode;
-    var segBtns = ov.querySelectorAll ? ov.querySelectorAll('[data-gp-em-mode]') : [];
-    for (var i = 0; i < segBtns.length; i++) {
-      var btnMode = segBtns[i].getAttribute('data-gp-em-mode');
-      var avail = st[btnMode] === true;
-      var on = btnMode === mode;
-      if (segBtns[i].classList) {
-        if (on) segBtns[i].classList.add('active');
-        else segBtns[i].classList.remove('active');
-      }
-      if (segBtns[i].setAttribute) {
-        segBtns[i].setAttribute('aria-selected', on ? 'true' : 'false');
-        segBtns[i].setAttribute('tabindex', on ? '0' : '-1');
-      }
-      // Re-state availability as well as selection: the modal can outlive a
-      // phase change (the trip is finished while it is open) and both come
-      // from the one table either way.
-      if (segBtns[i].setAttribute) segBtns[i].setAttribute('aria-disabled', avail ? 'false' : 'true');
-      if (avail) {
-        if (segBtns[i].removeAttribute) segBtns[i].removeAttribute('title');
-      } else if (segBtns[i].setAttribute) {
-        segBtns[i].setAttribute('title', _gpEditSegLockedCopy(btnMode));
-      }
-      segBtns[i].disabled = !avail;
-    }
-    var mainEl = ov.querySelector('[data-gp-em-main]');
-    if (!mainEl) return;
-    if (mainEl.setAttribute) {
-      mainEl.setAttribute('id', 'gp-em-panel');
-      mainEl.setAttribute('role', 'tabpanel');
-      mainEl.setAttribute('aria-labelledby', 'gp-em-tab-' + mode);
-    }
-    // Prefer an explicitly supplied window override (the compatibility/test
-    // seam), but fall back to this module's own function. The modal must not
-    // stay blank merely because the public bridge is absent or stale during
-    // an early boot.
+  function _renderEditModalMode(session, nextMode, mainEl, view) {
+    if (!session || !mainEl) return;
+    var mode = nextMode;
+    var props = session.props || {};
     var mountCanvas = (typeof window !== 'undefined' &&
       typeof window.mountGearPackWidget === 'function' &&
       window.mountGearPackWidget !== mountGearPackWidget)
       ? window.mountGearPackWidget
       : mountGearPackWidget;
     if (mode === 'deadweight') {
-      _renderEditModalDeadWeight(ov, mainEl, props);
+      _renderEditModalDeadWeightForHost(mainEl, view);
     } else {
       _gpMountEditModalCanvas(mainEl, mountCanvas, props, mode);
     }
-    _refreshEditModalCompanion(ov);
-    _renderEditModalFoot(ov);
   }
 
-  // Names of the REAL rows currently painted by the Edit Pack segment. The
-  // modal footer is a sibling of that canvas, so it must act on the rows the
-  // user can actually see rather than rebuilding a private closet list. In
-  // Manual mode this stays empty until items are added; Recommended may expose
-  // its selected owned rows. The caller only asks in Edit Pack mode.
-  function _editModalVisiblePackNames(ov) {
-    var names = [];
-    var seen = {};
-    try {
-      var mainEl = ov && ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
-      var rows = mainEl && mainEl.querySelectorAll ? mainEl.querySelectorAll('[data-gp-item]') : [];
-      for (var i = 0; i < rows.length; i++) {
-        var name = rows[i] && rows[i].getAttribute ? (rows[i].getAttribute('data-gp-item') || '') : '';
-        var key = _normGearName(name);
-        if (!name || !key || seen[key]) continue;
-        seen[key] = true;
-        names.push(name);
-      }
-    } catch (_) {}
-    return names;
+  // Compatibility seam for the checklist renderer: the modal controller is the
+  // only state owner, while this renderer still consumes the ONE widget engine.
+  function _setEditModalMode(ov, requested, slotEl, props) {
+    if (!_gearPackEditModalController.isOpen()) return false;
+    if (slotEl && !_gearPackEditModalController.ownsSlot(slotEl)) return false;
+    return _gearPackEditModalController.setMode(requested);
   }
 
-  // ── Edit Pack modal: foot ─────────────────────────────────────────────
-  // HORIZONTAL pack progress card (user request): left column stacks
-  // gw-pp-top / gw-pp-track / gw-pp-actions; the Confirm CTA sits far right
-  // in gw-confirm-wrap. No separate "Update Pack" button — the pack is
-  // written live by each row toggle, and the card's own actions are the
-  // foot's controls. Built here from GearPackCore seams (no window bridge):
-  // gearPackChecklistProgress + _readConfirmState + _writeChecklist.
-  function _buildEditModalFootHtml(visibleNames) {
-    var progress = gearPackChecklistProgress();
-    var packedCount = progress.packed;
-    var totalCount = progress.total;
-    var pctPacked = progress.pct;
-    var hasChecklist = totalCount > 0;
-    var visible = Array.isArray(visibleNames) ? visibleNames : [];
-    var packedKeys = _packedKeySet(_getPackedState());
-    var visiblePacked = 0;
-    for (var vi = 0; vi < visible.length; vi++) {
-      if (_packedKeyHas(packedKeys, visible[vi])) visiblePacked++;
-    }
-    var toPackN = visible.length ? Math.max(0, visible.length - visiblePacked) : Math.max(0, totalCount - packedCount);
-    var toUnpackN = packedCount;
-    // A fresh recommended/manual canvas can show real, tickable rows before
-    // any checklist key exists. Pack All and Summary must remain actionable
-    // for those visible rows; Summary opens the shared viewer and honestly
-    // shows its empty state until the user packs something. Unpack All still
-    // requires an actual packed checklist entry because it has no visible
-    // unpackable subject before then.
-    var packDisabled = !hasChecklist && visible.length === 0;
-    var unpackDisabled = packedCount <= 0;
-    var summaryDisabled = !hasChecklist && visible.length === 0;
-    var actionsDisabled = packDisabled && unpackDisabled && summaryDisabled;
-    var progressStatus = _gpModalIcon('svgBackpack', 'gp-em-foot-status-ico') + (hasChecklist
-      ? _esc(_tGpFormat('widget.gearpack.modal.progress', '{packed} of {total} Packed ({pct}%)', { packed: packedCount, total: totalCount, pct: pctPacked }))
-      : _esc(_tGp('widget.gearWeight.emptyChecklist', 'No items in your checklist yet')));
-    var disabledAttrs = function (disabled) {
-      return disabled
-        ? ' disabled aria-disabled="true" title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"'
-        : '';
-    };
-    var packBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span>';
-    var unpackBadge = '<span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span>';
-    var emptyPack = packedCount === 0;
-    var confirmState = _readConfirmState() || {};
-    var packedComplete = !!confirmState.packedComplete;
-    var ctaIco, ctaLbl, ctaCls;
-    if (packedComplete && packedCount > 0) {
-      ctaIco = _gpModalIcon('svgLock', 'gp-em-foot-ico'); ctaLbl = _tGp('widget.gearpack.modal.confirmed', 'Gear Confirmed'); ctaCls = ' dialed';
-    } else if (!hasChecklist) {
-      ctaIco = _gpModalIcon('svgAlert', 'gp-em-foot-ico'); ctaLbl = _tGp('widget.gearWeight.confirmBare', 'Confirm gear packed'); ctaCls = ' warning';
-    } else if (packedCount === 0) {
-      ctaIco = _gpModalIcon('svgAlert', 'gp-em-foot-ico'); ctaLbl = _tGpFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: 0, total: totalCount }); ctaCls = ' warning';
-    } else {
-      ctaIco = _gpModalIcon('svgCheck', 'gp-em-foot-ico'); ctaLbl = _tGpFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: packedCount, total: totalCount }); ctaCls = ' dialed';
-    }
-    return '<div class="gw-progress-card">' +
-      '<div class="gw-pp-col">' +
-        '<div class="gw-pp-top"><span class="gw-pp-status">' + progressStatus + '</span></div>' +
-        '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
-        '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"' +
-          (actionsDisabled ? ' title="' + _esc(_tGp('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
-          // Order + badges (user request): Pack All → Unpack All → Summary
-          // (last). Pack/Unpack carry count badges; Summary has none.
-          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + _esc(_tGpFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + _gpModalIcon('svgBackpack', 'gp-em-foot-ico') + _esc(_tGp('widget.gearpack.modal.packAll', 'Pack All')) + ' ' + packBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + _esc(_tGpFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + _gpModalIcon('svgPackage', 'gp-em-foot-ico') + _esc(_tGp('widget.gearpack.modal.unpackAll', 'Unpack All')) + ' ' + unpackBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + disabledAttrs(summaryDisabled) + (summaryDisabled ? '' : ' title="' + _esc(_tGp('widget.gearpack.modal.summaryTitle', 'View pack summary')) + '"') + '>' + _gpModalIcon('svgChart', 'gp-em-foot-ico') + _esc(_tGp('widget.gearpack.modal.summary', 'Summary')) + '</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="gw-confirm-wrap">' +
-        '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
-          '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
-          '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
-        '</button>' +
-        '<div class="gw-confirm-subtext">' + _esc(_tGp('widget.gearpack.modal.confirmHint', 'Locks in your checklist and unlocks 🚀 Start Trip.')) + '</div>' +
-      '</div>' +
-    '</div>';
-  }
-
-  function _renderEditModalFoot(ov) {
-    if (!ov || !ov.querySelector) return;
-    var foot = ov.querySelector('.gp-em-foot');
-    if (!foot) return;
-    var visibleNames = _gpEditModalMode === 'edit' ? _editModalVisiblePackNames(ov) : [];
-    foot.innerHTML = _buildEditModalFootHtml(visibleNames);
-    _wireEditModalFoot(ov, foot, visibleNames);
-  }
-
-  // Pack All / Unpack All / Summary / Confirm for the foot card. Mutations
-  // re-run the whole modal pass (main canvas + companion + foot) so numbers
-  // never go stale between the three surfaces.
-  function _refreshEditModalAfterMutation(ov) {
-    if (!ov) return;
-    _refreshEditModalCompanion(ov);
-    try {
-      _setEditModalMode(ov, _gpEditModalMode, _gpEditModalOwner, _gpEditModalProps);
-    } catch (_) {
-      try { _renderEditModalFoot(ov); } catch (_) {}
-    }
-  }
-
-  function _wireEditModalFoot(ov, foot, visibleNames) {
-    if (!foot || !foot.querySelector) return;
-    var visible = Array.isArray(visibleNames) ? visibleNames : [];
-    var summaryBtn = foot.querySelector('[data-gw-summary]');
-    if (summaryBtn && summaryBtn.addEventListener) {
-      summaryBtn.addEventListener('click', function (e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        try {
-          var items = _getGearItems();
-          var packed = _getPackedState();
-          if (typeof window._gwOpenPackSummary === 'function') {
-            window._gwOpenPackSummary(items, packed);
-          }
-        } catch (_) {}
-      });
-    }
-    var packAllBtn = foot.querySelector('[data-gw-pack-all]');
-    if (packAllBtn && packAllBtn.addEventListener) {
-      packAllBtn.addEventListener('click', function (e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        var packed = _getPackedState() || {};
-        var all = {};
-        var k;
-        for (k in packed) {
-          if (Object.prototype.hasOwnProperty.call(packed, k)) all[k] = true;
-        }
-        // In Edit Pack mode, the action's universe is exactly the rows painted
-        // in the modal. This is what makes Pack All work on a fresh Active Trip
-        // whose plan cache is null but whose closet supplies the visible rows.
-        // Outside Edit Pack (Dead Weight / Summary) retain the canonical
-        // checklist + plan + ghost fallback below.
-        for (var vpi = 0; vpi < visible.length; vpi++) {
-          if (visible[vpi]) all[visible[vpi]] = true;
-        }
-        if (!visible.length) {
-          try {
-            var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-              ? window.lastApiResult.totalList : [];
-            for (var pi = 0; pi < plan.length; pi++) {
-              var pn = plan[pi] && (plan[pi].name || plan[pi].item);
-              if (pn) all[pn] = true;
-            }
-          } catch (_) {}
-          try {
-            var ghosts = _getGhostPacked() || {};
-            for (var gk in ghosts) {
-              if (Object.prototype.hasOwnProperty.call(ghosts, gk) && ghosts[gk]) all[gk] = true;
-            }
-          } catch (_) {}
-        }
-        var count = 0;
-        for (k in all) {
-          if (Object.prototype.hasOwnProperty.call(all, k)) count++;
-        }
-        if (!count) {
+  // ── Edit Pack modal: foot adapter ─────────────────────────────────────
+  // GearPackEditModal owns the horizontal progress-card markup, visible-row
+  // discovery, and all footer event wiring. This adapter only supplies
+  // canonical checklist reads, mutations, toasts, and shared-engine seams.
+  function _editModalFooterContext() {
+    return {
+      progress: gearPackChecklistProgress,
+      packedKeys: function () { return _packedKeySet(_getPackedState()); },
+      packedHas: _packedKeyHas,
+      norm: _normGearName,
+      confirmState: _readConfirmState,
+      esc: _esc,
+      t: _tGp,
+      tFormat: _tGpFormat,
+      icon: _gpModalIcon,
+      onPackAll: function (visibleNames) {
+        var result = gearPackChecklistMutation('packAll', { names: visibleNames });
+        if (!result.count) {
           if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '🎒 Pack All'), _tGp('widget.gearpack.modal.noItems', 'No items in your checklist yet.'));
           return;
         }
-        _writeChecklist(all);
-        if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '✅ Pack All'), _tGpFormat('widget.gearpack.modal.packedItems', '{n} checklist item(s) packed.', { n: count }));
-        _refreshEditModalAfterMutation(ov);
-      });
-    }
-    var unpackAllBtn = foot.querySelector('[data-gw-unpack-all]');
-    if (unpackAllBtn && unpackAllBtn.addEventListener) {
-      unpackAllBtn.addEventListener('click', function (e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        _writeChecklist({});
+        if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '✅ Pack All'), _tGpFormat('widget.gearpack.modal.packedItems', '{n} checklist item(s) packed.', { n: result.count }));
+      },
+      onUnpackAll: function () {
+        gearPackChecklistMutation('unpackAll');
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'), _tGp('widget.gearpack.modal.packCleared', 'Pack cleared.'));
-        _refreshEditModalAfterMutation(ov);
-      });
-    }
-    var confirmBtn = foot.querySelector('[data-gw-confirm]');
-    if (confirmBtn && confirmBtn.addEventListener) {
-      confirmBtn.addEventListener('click', function (e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        var progress = gearPackChecklistProgress();
-        if (progress.packed === 0) {
-          if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.needItem', '⚠️ Pack at least one item'), _tGp('widget.gearpack.modal.needItemHint', 'Select gear items before confirming.'));
-          return;
-        }
+      },
+      onSummary: function () {
+        try {
+          if (typeof window._gwOpenPackSummary === 'function') window._gwOpenPackSummary(_getGearItems(), _getPackedState());
+        } catch (_) {}
+      },
+      onConfirmEmpty: function () {
+        if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.needItem', '⚠️ Pack at least one item'), _tGp('widget.gearpack.modal.needItemHint', 'Select gear items before confirming.'));
+      },
+      onConfirm: function () {
         if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
           try { window.globalFinishPacking(); } catch (_) {}
         } else {
@@ -2389,168 +1775,27 @@ import { FocusTrap } from '/js/focus-trap.mjs';
           if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.gearPacked', '🔒 Gear packed'), _tGp('widget.gearpack.modal.readyToStart', 'All gear confirmed — ready to start!'));
         }
         try { _capturePackSnapshot(); } catch (_) {}
-        _refreshEditModalAfterMutation(ov);
-      });
-    }
+      },
+      refresh: function () {
+        if (_gearPackEditModalController.isOpen()) _gearPackEditModalController.setMode(_gearPackEditModalController.mode());
+      }
+    };
   }
 
-  function _closeEditPackModal(slotEl, props, restoreFocus) {
-    if (!_gpEditModalEl) return;
-    var modal = _gpEditModalEl;
-    var focusTarget = restoreFocus || _gpEditModalRestoreFocus;
-    _gpEditModalOwner = null;
-    _gpEditModalProps = null;
-    // Clean up the modal checklist's body-level mobile bar before the modal
-    // is removed (it belongs to the modal main canvas).
-    if (_gpEditModalMainEl) {
-      try { _removeMobileBar(_gpEditModalMainEl); } catch (_) {}
-    }
-    _gpEditModalMainEl = null;
-    try { document.body.removeChild(modal); } catch (_) {}
-    _gpEditModalEl = null;
-    if (_gpEditModalEscHandler && typeof document !== 'undefined') {
-      try { document.removeEventListener('keydown', _gpEditModalEscHandler, true); } catch (_) {}
-    }
-    _gpEditModalEscHandler = null;
-    if (_gpEditModalFocusTrap && typeof _gpEditModalFocusTrap.deactivate === 'function') {
-      try { _gpEditModalFocusTrap.deactivate(); } catch (_) {}
-    }
-    _gpEditModalFocusTrap = null;
-    _gpRestoreEditModalBackground();
-    _gpRestoreEditModalScroll();
-    // Edits were already persisted live — re-mounting the source slot with
-    // the original props resolves to the summary (still confirmed) or back
-    // to the checklist (edits invalidated the confirmation). Use the same
-    // bridge fallback as the open path so an early/legacy boot cannot leave
-    // the source slot stale after closing a valid modal.
-    var remount = (typeof window !== 'undefined' && typeof window.mountGearPackWidget === 'function')
-      ? window.mountGearPackWidget
-      : mountGearPackWidget;
-    if (slotEl && remount) {
-      try { remount(slotEl, props); } catch (_) {}
-    }
-    if (focusTarget && focusTarget.focus && focusTarget.isConnected !== false) {
-      try { focusTarget.focus(); } catch (_) {}
-    }
-    _gpEditModalRestoreFocus = null;
+
+
+  function _closeEditPackModal(slotEl, props, restoreFocus, options) {
+    if (!_gearPackEditModalController.isOpen()) return false;
+    var current = _gearPackEditModalController.session();
+    if (slotEl && current && current.slot !== slotEl) return false;
+    var closeOptions = options || {};
+    if (restoreFocus && current && !current.opener) current.opener = restoreFocus;
+    closeOptions.slot = slotEl || (current && current.slot);
+    return _gearPackEditModalController.close(closeOptions);
   }
 
   function _openEditPackModal(slotEl, props, opener) {
-    if (typeof document === 'undefined' || !document.body || !document.createElement) return;
-    if (_gpEditModalEl) {
-      // Already open. The only re-entry while open is the ✏️ Edit Pack
-      // button on the modal's own SUMMARY view (it calls this with the
-      // modal's main canvas as slotEl and stops propagation, so the
-      // delegated seg handler never sees it) — switch back to edit mode
-      // instead of stacking a second modal.
-      if (slotEl === _gpEditModalMainEl && _gpEditModalMode === 'summary') {
-        try { _setEditModalMode(_gpEditModalEl, 'edit', slotEl, props); } catch (_) {}
-      }
-      return;
-    }
-    _injectGpEditModalCss();
-    var segState = _gpEditSegState(_gpTripPhase());
-    var ov = document.createElement('div');
-    var modalTitle = _tGp('widget.gearpack.modal.title', 'Gear Checklist');
-    var modalNote = _tGp('widget.gearpack.modal.note', 'Toggles save to your pack instantly.');
-    var closeLabel = _tGp('widget.gearpack.modal.close', 'Close edit pack');
-    ov.className = 'gp-em';
-    ov.setAttribute('role', 'dialog');
-    ov.setAttribute('aria-modal', 'true');
-    ov.setAttribute('aria-label', modalTitle);
-    ov.setAttribute('aria-describedby', 'gp-em-help');
-    ov.innerHTML =
-      '<div class="gp-em-head">' +
-        '<div class="gp-em-title">' + _gpModalIcon('svgBackpack', 'gp-em-ico') + _esc(modalTitle) + '</div>' +
-        // Segmented control (user request): switches the modal's main canvas
-        // between the editable checklist, the dead-weight audit, and the
-        // read-only summary. Which of the three a trip offers — and which
-        // one it opens on — is the phase's table (_gpEditSegState).
-        _gpEditSegHtml(segState) +
-        '<div class="gp-em-head-note" id="gp-em-help">' + _esc(modalNote) + '</div>' +
-        '<button type="button" class="gp-em-close" data-gp-em-close aria-label="' + _esc(closeLabel) + '">✕</button>' +
-      '</div>' +
-      '<div class="gp-em-body">' +
-        '<div class="gp-em-main" data-gp-em-main></div>' +
-        '<aside class="gp-em-side" aria-label="' + _esc(_tGp('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '">' +
-          '<div data-gp-em-weight></div>' +
-          '<div data-gp-em-advisory></div>' +
-          '<div data-gp-em-category></div>' +
-        '</aside>' +
-      '</div>' +
-      '<footer class="gp-em-foot"></footer>';
-    try { document.body.appendChild(ov); } catch (_) { return; }
-    _gpEditModalEl = ov;
-    _gpEditModalOwner = slotEl || null;
-    _gpEditModalProps = props || null;
-    _gpEditModalMode = segState.def;
-    _gpEditModalRestoreFocus = opener || (props && props.opener) || null;
-    _gpLockEditModalScroll();
-    _gpInertEditModalBackground(ov);
-    _gpEditModalFocusTrap = _gpActivateEditModalFocusTrap(ov);
-
-    var mainEl = ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
-    _gpEditModalMainEl = mainEl || null;
-
-    // Wire the segmented control (delegated — survives any re-render of the
-    // header, though the header itself never re-renders).
-    if (ov.addEventListener) {
-      ov.addEventListener('click', function (e) {
-        if (!e || !e.target) return;
-        var segBtn = e.target.closest ? e.target.closest('[data-gp-em-mode]') : null;
-        if (segBtn) {
-          e.stopPropagation();
-          _setEditModalMode(ov, segBtn.getAttribute('data-gp-em-mode') || 'edit', slotEl, props);
-        }
-      });
-      ov.addEventListener('keydown', function (e) {
-        _gpEditModalTabKeydown(e, ov, slotEl, props);
-      });
-    }
-    // The main canvas mounts the PHASE's default segment (checklist while
-    // planning, dead weight once live, summary once finished) through the
-    // same switch the seg buttons use — so the modal can never open on a
-    // view its own segmented control is showing as disabled. Every branch
-    // strips the caller's summary-forcing flags (the Active Trip route sends
-    // readOnly:true for the slot's own summary card, which would otherwise
-    // short-circuit isSummary and mount a read-only card in place of the
-    // view the segment asked for).
-    _setEditModalMode(ov, segState.def, slotEl, props);
-
-    // Delegated on the main canvas (survives the checklist's innerHTML
-    // re-renders): any interaction re-syncs the companion cards and the
-    // progress footer. Row toggles persist before this bubbling listener
-    // runs, so the foot reflects the new pack in the same user action.
-    if (mainEl && mainEl.addEventListener) {
-      mainEl.addEventListener('click', function() {
-        _refreshEditModalCompanion(ov);
-        _renderEditModalFoot(ov);
-      });
-    }
-
-    var closeBtn = ov.querySelector ? ov.querySelector('[data-gp-em-close]') : null;
-    if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
-    // Restore focus to the control that opened the modal, not to the modal's
-    // own close button (which is removed during teardown). Hero and rail
-    // routes pass their opener through props; summary-card clicks pass the
-    // button directly.
-    var restoreFocus = opener || (props && props.opener) || null;
-
-    ov.addEventListener('click', function(e) {
-      if (!e || !e.target) return;
-      if (e.target.closest && e.target.closest('[data-gp-em-close]')) { e.stopPropagation(); _closeEditPackModal(slotEl, props, restoreFocus); return; }
-      if (e.target.classList && e.target.classList.contains('gp-em')) { _closeEditPackModal(slotEl, props, restoreFocus); return; }
-    });
-
-    _gpEditModalEscHandler = function(e) {
-      if (!_gpEditModalEl || !e) return;
-      if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); _closeEditPackModal(slotEl, props, restoreFocus); }
-    };
-    try { document.addEventListener('keydown', _gpEditModalEscHandler, true); } catch (_) {}
-
-    // The foot is the horizontal progress card (user request) — rendered by
-    // the ONE helper so every segment and re-open shows the same controls.
-    try { _renderEditModalFoot(ov); } catch (_) {}
+    return _gearPackEditModalController.open({ slot: slotEl, props: props, opener: opener });
   }
 
   // Open a row's detail popover — the SAME popover the ⋯ button toggles.
@@ -2833,6 +2078,10 @@ import { FocusTrap } from '/js/focus-trap.mjs';
         // CLOSET across reloads, and its layer so the row strips + buckets
         // exactly like its recommendation row did.
         _must: (gd && gd.must) ? true : undefined,
+        // Same for the tier: a RECOMMENDED (not essential) ghost keeps its
+        // badge across reloads. Ghosts stored before `rec` existed simply
+        // carry no tier, which is their previous rendering.
+        _badge: (gd && gd.rec) ? 'auto' : undefined,
         _layer: gLayer
       }, (gd && gd.cat) || 'Essentials');
     }
@@ -3055,6 +2304,60 @@ import { FocusTrap } from '/js/focus-trap.mjs';
         // recommendation — a required Sleep role disappeared entirely.
         if (currentStrategy !== 'manual') {
           missingItems = _detectMissingMandatory(filtered, wxCtx, draft);
+
+          // The gap-fill rows are the same strategy projection as the owned
+          // rows above. Before this pass the missing scan kept every catalog
+          // alternative for a role (for example a warm Bivy beside the
+          // Recommended shelter system), so a blank Recommended list mixed
+          // selected and non-selected recommendations. Ask GearKit to select
+          // one row per category/layer using the SAME mode + band + activity;
+          // the simulator already consumes this policy.
+          var _visibleNames = {};
+          for (var vni = 0; vni < filtered.length; vni++) {
+            var vniName = filtered[vni] && (filtered[vni]._name || filtered[vni].name || filtered[vni].item);
+            if (vniName) _visibleNames[_normGearName(vniName)] = true;
+          }
+          if (_gkStrategy && typeof _gkStrategy.selectStrategyItems === 'function' && _sharedBand) {
+            var _missingCandidates = [];
+            for (var mci = 0; mci < missingItems.length; mci++) {
+              var mciItem = missingItems[mci];
+              if (!mciItem || !mciItem._layer) continue;
+              _missingCandidates.push({
+                name: mciItem._name || mciItem.name || mciItem.item,
+                category: _catOfItem(mciItem),
+                layer: mciItem._layer.cls,
+                weight: _typicalWeight(mciItem),
+                bestForTemp: 'any',
+                bestForActivity: 'any'
+              });
+            }
+            var _missingPicks = _gkStrategy.selectStrategyItems({
+              mode: currentStrategy,
+              tempKey: _sharedBand,
+              actKey: _tripActivityKey(),
+              closetItems: _missingCandidates
+            });
+            var _missingSelected = {};
+            for (var mps = 0; mps < _missingPicks.length; mps++) {
+              var mpsName = _missingPicks[mps] && (_missingPicks[mps].name || _missingPicks[mps]._name || _missingPicks[mps].item);
+              if (mpsName) _missingSelected[_normGearName(mpsName)] = true;
+            }
+            missingItems = missingItems.filter(function (m) {
+              var mn = m && (m._name || m.name || m.item);
+              if (!mn) return false;
+              var mk = _normGearName(mn);
+              // A visible owned/picked row is already the answer for its role;
+              // never render its missing twin beside it.
+              return !_visibleNames[mk] && !!_missingSelected[mk];
+            });
+          } else {
+            // Keep the no-GearKit fallback honest as well: a direct visible
+            // row must not be duplicated by a same-named missing projection.
+            missingItems = missingItems.filter(function (m) {
+              var mn = m && (m._name || m.name || m.item);
+              return !mn || !_visibleNames[_normGearName(mn)];
+            });
+          }
           _currentMissing = missingItems;
         }
       }
@@ -3146,6 +2449,37 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     for (var bi = 0; bi < filtered.length; bi++) {
       if (filtered[bi]._badge === 'must') mustCount++;
       else if (filtered[bi]._badge === 'auto') autoCount++;
+    }
+
+    // The filter tabs must count the ROWS THE BODY RENDERS, which is a
+    // superset of `categorized`: `_buildItems` draws the owned rows in
+    // `categorized`, the gap-fill/recommendation rows from `missingItems`,
+    // and the derived hydration rows that were pushed into `categorized`
+    // above. Counting `filtered` alone — the intent stated at the call site —
+    // silently dropped the missing rows, so a trip showing 24 rows sat under
+    // an "All Categories 18" tab, and Clothing's own tab (5) disagreed with
+    // its own group header ("0 packed · 6 left"). Same denominator bug the
+    // pack footer's fraction had: one number, one collection.
+    //
+    // `categorized` is deliberately NOT mutated: "Pack all" on a category
+    // reads the same map, and a row the user does not own yet must not
+    // become packable just because it is now counted. So the counts are
+    // computed beside it, from the same three sources the body walks.
+    var _rowCounts = {};
+    var _addRows = function (c, n) { _rowCounts[c] = (_rowCounts[c] || 0) + (n || 0); };
+    for (var rcCat in categorized) {
+      if (Object.prototype.hasOwnProperty.call(categorized, rcCat)) _addRows(rcCat, (categorized[rcCat] || []).length);
+    }
+    for (var mc2 = 0; mc2 < missingItems.length; mc2++) {
+      var mRow = missingItems[mc2];
+      if (!mRow) continue;
+      var mRowCat = mRow._displayCategory || _catOfItem(mRow);
+      if (!_isCategoryAllowed(mRowCat, draft)) continue;
+      _addRows(mRowCat, 1);
+    }
+    var _totalRows = 0;
+    for (var rcK in _rowCounts) {
+      if (Object.prototype.hasOwnProperty.call(_rowCounts, rcK)) _totalRows += _rowCounts[rcK];
     }
 
     var confirmState = _readConfirmState();
@@ -3289,10 +2623,11 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     // now paints as an own gc-card sibling on the Edit Pack modal side
     // (see _refreshEditModalCompanion).
 
-    // Filter Tabs — counted over the ROWS (`filtered`, narrowed by the list
-    // rule above), so "All Categories" can never promise closet items the
-    // card is not showing.
-    body += _buildFilterBar(categorized, filtered, _slotFilter);
+    // Filter Tabs — counted over the rows the body actually renders
+    // (`_rowCounts` / `_totalRows`, built above from the owned rows, the
+    // gap-fill rows and the derived hydration rows), so "All Categories" can
+    // never promise a number the card is not showing, nor understate one.
+    body += _buildFilterBar(categorized, _rowCounts, _totalRows, _slotFilter);
 
     // Gear items
     body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual', _slotFilter);
@@ -3421,6 +2756,15 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     var _gpFocusKey = _gpCaptureFocusKey(slotEl);
 
     slotEl.innerHTML = html;
+    // The pack summary's Print / PDF + Copy Checklist actions (shared builder,
+    // `GearPackRender._wirePackSummaryActions`). Bound on the OVERLAY itself,
+    // not the card: the overlay is teleported to <body> when it opens, and a
+    // listener on the node travels with it, so the actions keep working in
+    // modal position without a second binding.
+    try {
+      var gpSumOv = _findSummaryOverlay(slotEl);
+      if (gpSumOv) _wirePackSummaryActions(gpSumOv, { title: 'Packed Items Summary' });
+    } catch (_) {}
     _gpRestoreFocusKey(slotEl, _gpFocusKey);
     _syncUsedControls(slotEl, packed, confirmState);
     // Restore the AT slot's span-2 (full-width) class when the interactive
@@ -3508,14 +2852,12 @@ import { FocusTrap } from '/js/focus-trap.mjs';
         var confirmForUse = _readConfirmState();
         if (!confirmForUse || (confirmForUse.tripState !== 'active' && confirmForUse.tripState !== 'complete')) return;
         var usedName = usedBtn.getAttribute('data-gp-used-name') || '';
-        var usedState = _readUsedState();
-        usedState[usedName] = usedState[usedName] === false;
-        _writeUsedState(usedState);
+        var isUnused = _toggleUsedState(usedName);
         if (typeof window.atHydrateHeroTools === 'function') {
           try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
         }
         mountGearPackWidget(slotEl, props);
-        if (window.globalShowToast) window.globalShowToast(usedState[usedName] === false ? '✗ Marked unused' : '✓ Marked used', usedName);
+        if (window.globalShowToast) window.globalShowToast(isUnused ? '✗ Marked unused' : '✓ Marked used', usedName);
         return;
       }
 
@@ -3677,12 +3019,7 @@ import { FocusTrap } from '/js/focus-trap.mjs';
 
       // Clear all packed button
       if (e.target.closest('[data-gp-clear-all]')) {
-        _writeChecklist({});
-        try {
-          if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-            window.lastApiResult.totalList.forEach(function(it) { it.packed = false; });
-          }
-        } catch (_) {}
+        gearPackChecklistMutation('clear');
         _capturePackSnapshot();
         mountGearPackWidget(slotEl, props);
         _refreshSideWidgets();
@@ -3893,8 +3230,7 @@ import { FocusTrap } from '/js/focus-trap.mjs';
           var nextType = wornBtn.getAttribute('data-gp-worn-simple') === '1'
             ? (curType === 'worn' ? 'carry' : 'worn')
             : (curType === 'carry' ? 'worn' : (curType === 'worn' ? 'consumable' : 'carry'));
-          wState[wName] = nextType === 'worn';
-          try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(wState)); } catch (_) {}
+          _setWornState(wName, nextType === 'worn');
           try {
             if (window.lastApiResult && window.lastApiResult.totalList) {
               for (var wi = 0; wi < window.lastApiResult.totalList.length; wi++) {
@@ -3947,12 +3283,14 @@ import { FocusTrap } from '/js/focus-trap.mjs';
         // owned name, and ghosting under the rec name would pack a phantom
         // (audit fix: the "Pack adidas t shirt blue" checkbox packed a
         // 'Merino Base Layer' ghost instead of the owned t-shirt).
+        var matchItem = null;
+        var matchIsCloset = false;
         if (!cb && itemEl.getAttribute('data-gp-missing')) {
           for (var _rci = 0; _rci < _currentMissing.length; _rci++) {
-            if (_currentMissing[_rci] && _currentMissing[_rci]._name === itemName
-              && _currentMissing[_rci]._closetMatch) {
-              itemName = _currentMissing[_rci]._closetMatch.name
-                || _currentMissing[_rci]._closetMatch.item || itemName;
+            if (_currentMissing[_rci] && _currentMissing[_rci]._name === itemName) {
+              matchItem = _currentMissing[_rci];
+              matchIsCloset = !!(matchItem._closetMatch);
+              if (matchIsCloset) itemName = matchItem._closetMatch.name || matchItem._closetMatch.item || itemName;
               break;
             }
           }
@@ -3961,84 +3299,35 @@ import { FocusTrap } from '/js/focus-trap.mjs';
         // like every other row — the amounts are plan-calculated, but packing
         // is the user's choice, so they fall through to the normal persist
         // path (nothing is auto-packed).
-        var state = _getPackedState();
-        var itemKey = _checklistKeyFor(state, itemName);
-        state[itemKey] = !(state[itemKey] === true);
-        _writeChecklist(state);
-        try {
-          var usageState = _readUsedState();
-          if (state[itemKey] === true && usageState[itemName] === undefined) usageState[itemName] = true;
-          if (state[itemKey] !== true) delete usageState[itemName];
-          _writeUsedState(usageState);
-        } catch (_) {}
-        // Unpacking a ghost (packed-not-in-closet item) removes it from the
-        // ghost map too, or it would re-merge as an unchecked row on every
-        // reload until deleted (reviewer nit).
-        if (state[itemKey] !== true) {
-          try {
-            var gm2 = _getGhostPacked();
-            if (gm2[itemName]) { delete gm2[itemName]; _setGhostPacked(gm2); }
-            var ghostKey = _checklistKeyFor(gm2, itemName);
-            if (ghostKey !== itemName && gm2[ghostKey]) { delete gm2[ghostKey]; _setGhostPacked(gm2); }
-          } catch (_) {}
-        }
-        // Packing a NOT-IN-CLOSET recommendation (no closet match): ghost-pack
-        // it so the row survives reloads, surfaces a warning toast, and renders
-        // as a real packed row. Owned-match rows (item IS in the closet) just
-        // write the checklist entry — no ghost, no warning.
-        if (recCb && state[itemKey] === true) {
-          try {
-            var _closetItems = _getOwnedClosetItems();
-            var _inCloset = false;
-            for (var ci = 0; ci < _closetItems.length; ci++) {
-              if (_normGearName(_closetItems[ci].name || _closetItems[ci].item || '') === _normGearName(itemName)) { _inCloset = true; break; }
-            }
-            if (!_inCloset) {
-              var _gm = _getGhostPacked();
-              if (!_gm[itemName]) {
-                var _mItem = null;
-                for (var mi = 0; mi < _currentMissing.length; mi++) {
-                  if (_currentMissing[mi]._name === itemName) { _mItem = _currentMissing[mi]; break; }
-                }
-                var _gWt = _mItem ? _typicalWeight(_mItem) : 0;
-                _gm[itemName] = {
-                  // The missing row's OWN category (Companion / Sleep /
-                  // Shelter / Cook & Hydration / Essentials / Other /
-                  // Clothing), never a hardcoded 'Clothing' — a kit-category
-                  // recommendation packed from its row checkbox must land in
-                  // its real group on re-mount (audit fix: stove recs were
-                  // ghosting into the Clothing group).
-                  cat: (_mItem && _mItem.category) || 'Clothing',
-                  wt: _gWt,
-                  // Keep the missing row's layer so the ghost re-renders in
-                  // the same subcategory section (see markGhost), and its
-                  // essential flag so the ghost keeps the MUST badge next to
-                  // NOT IN CLOSET (user request).
-                  layer: (_mItem && _mItem._layer && _mItem._layer.cls) || undefined,
-                  must: (_mItem && _mItem._must === true) ? true : undefined
-                };
-                _setGhostPacked(_gm);
-                if (window.globalShowToast) {
-                  window.globalShowToast('\u26A0 Packed \u2014 not in your closet', {
-                    message: itemName + ' isn\u2019t in your gear closet (' + _fmtWt(_gWt) + '). Add it there to track it properly.',
-                    variant: 'warn'
-                  });
-                }
-              }
-            }
-          } catch (_) {}
-        }
-        // Also update lastApiResult if available
-        try {
-          if (window.lastApiResult && window.lastApiResult.totalList) {
-            for (var ui = 0; ui < window.lastApiResult.totalList.length; ui++) {
-              var uiName = (window.lastApiResult.totalList[ui].name || window.lastApiResult.totalList[ui].item || '');
-              if (uiName && _normGearName(uiName) === _normGearName(itemName)) {
-                window.lastApiResult.totalList[ui].packed = state[itemKey];
-              }
-            }
+        var inCloset = matchIsCloset;
+        if (!inCloset) {
+          var ownedChecklistItems = _getOwnedClosetItems();
+          for (var ownI = 0; ownI < ownedChecklistItems.length; ownI++) {
+            var ownedName = ownedChecklistItems[ownI] && (ownedChecklistItems[ownI].name || ownedChecklistItems[ownI].item);
+            if (ownedName && _normGearName(ownedName) === _normGearName(itemName)) { inCloset = true; break; }
           }
-        } catch (_) {}
+        }
+        var toggleResult = gearPackChecklistMutation('toggle', {
+          name: itemName,
+          item: matchItem,
+          missing: !!recCb,
+          inCloset: inCloset,
+          category: (matchItem && matchItem.category) || 'Clothing',
+          layer: matchItem && matchItem._layer && matchItem._layer.cls,
+          must: matchItem && matchItem._must === true,
+          // The recommendation's own tier travels with the ghost so a packed
+          // suggestion keeps its RECOMMENDED badge (not just its identity).
+          rec: !!(matchItem && matchItem._badge === 'auto' && matchItem._must !== true)
+        });
+        if (recCb && toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true && !matchIsCloset) {
+          if (window.globalShowToast) {
+            var ghostInfo = toggleResult.ghosts[itemName] || {};
+            window.globalShowToast('\\u26A0 Packed \\u2014 not in your closet', {
+              message: itemName + ' isn\\u2019t in your gear closet (' + _fmtWt(ghostInfo.wt || 0) + '). Add it there to track it properly.',
+              variant: 'warn'
+            });
+          }
+        }
         // Re-render
         mountGearPackWidget(slotEl, props);
         // Refresh side widgets
@@ -4057,34 +3346,8 @@ import { FocusTrap } from '/js/focus-trap.mjs';
       var packCatBtn = e.target.closest('.gp-pack-btn[data-gp-pack-cat]');
       if (packCatBtn) {
         var packCat = packCatBtn.getAttribute('data-gp-pack-cat');          if (packCat) {
-          var pState = _getPackedState();
-          var pKeys = _packedKeySet(pState);
-          var pItems = categorized[packCat] || [];
-          var pAnyUnpacked = false;
-          for (var pi2 = 0; pi2 < pItems.length; pi2++) {
-            if (pItems[pi2] && pItems[pi2]._name && !_packedKeyHas(pKeys, pItems[pi2]._name)) {
-              pAnyUnpacked = true;
-              break;
-            }
-          }
-          if (pAnyUnpacked) {
-            for (var pi3 = 0; pi3 < pItems.length; pi3++) {
-              // Every row is user-toggleable (nothing auto-packed) — Pack all
-              // marks derived hydration rows too.
-              if (pItems[pi3] && pItems[pi3]._name) {
-                pState[_checklistKeyFor(pState, pItems[pi3]._name)] = true;
-                if (pItems[pi3].packed !== undefined) pItems[pi3].packed = true;
-              }
-            }
-          } else {
-            for (var pi4 = 0; pi4 < pItems.length; pi4++) {
-              if (pItems[pi4] && pItems[pi4]._name) {
-                delete pState[_checklistKeyFor(pState, pItems[pi4]._name)];
-                if (pItems[pi4].packed !== undefined) pItems[pi4].packed = false;
-              }
-            }
-          }
-          _writeChecklist(pState);
+          var categoryResult = gearPackChecklistMutation('category', { items: categorized[packCat] || [] });
+          var pAnyUnpacked = categoryResult.anyUnpacked;
           _capturePackSnapshot();
           mountGearPackWidget(slotEl, props);
           _refreshSideWidgets();
@@ -4210,17 +3473,7 @@ import { FocusTrap } from '/js/focus-trap.mjs';
                 // is resolved AND checked in one step ("how do I pack it?" —
                 // add-to-closet now packs too).
                 try {
-                  var pkState = _getPackedState();
-                  pkState[_checklistKeyFor(pkState, missingName)] = true;
-                  _writeChecklist(pkState);
-                } catch (_) {}
-                // Ghost reconciliation (user review): creating the closet item
-                // from a ghost must drop the ghost map entry IMMEDIATELY (not
-                // on the next drift check) — the ghost name is reused and the
-                // placeholder row becomes the real closet row on re-mount.
-                try {
-                  var gmap = _getGhostPacked();
-                  if (gmap[missingName]) { delete gmap[missingName]; _setGhostPacked(gmap); }
+                  gearPackChecklistMutation('autoPack', { name: missingName });
                 } catch (_) {}
                 // Re-mount so the newly added item replaces its missing row.
                 try { mountGearPackWidget(slotEl, props); } catch (_) {}
@@ -4254,13 +3507,7 @@ import { FocusTrap } from '/js/focus-trap.mjs';
                 // a ghost promoted to the closet must leave the ghost map on
                 // the spot, not on the next drift check).
                 try {
-                  var pkState2 = _getPackedState();
-                  pkState2[_checklistKeyFor(pkState2, missingName)] = true;
-                  _writeChecklist(pkState2);
-                } catch (_) {}
-                try {
-                  var gmap2 = _getGhostPacked();
-                  if (gmap2[missingName]) { delete gmap2[missingName]; _setGhostPacked(gmap2); }
+                  gearPackChecklistMutation('autoPack', { name: missingName });
                 } catch (_) {}
                 try { mountGearPackWidget(slotEl, props); } catch (_) {}
                 _refreshSideWidgets();
@@ -5130,8 +4377,8 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     // owner closes it: another surface may have the modal open (the AT tool
     // panel's modal while the AT canvas card unmounts), and closing that one
     // would re-mount a slot this unmount is tearing down.
-    if (_gpEditModalEl && _gpEditModalOwner === slotEl) {
-      try { _closeEditPackModal(slotEl, null, null); } catch (_) { /* best-effort */ }
+    if (_gearPackEditModalController.ownsSlot(slotEl)) {
+      try { _gearPackEditModalController.close({ remount: false, slot: slotEl }); } catch (_) { /* best-effort */ }
     }
     if (slotEl) slotEl.innerHTML = '';
     // If a dialog is open (teleported to <body>), the card wipe above can't
@@ -5211,7 +4458,7 @@ import { FocusTrap } from '/js/focus-trap.mjs';
       // width:100%; margin-top:10px; padding:20px; font-size:20px }` from
       // forms.css — the filter CTA stretches full-width and gets
       // pushed down (same pattern as the .gp-action-btn reset above).
-      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; overflow-x:auto; } ' +
+      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; margin-bottom:12px; overflow-x:auto; } ' +
       '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:3px; overflow-x:auto; } ' +
       '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
       '.cat-tab:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
@@ -5877,6 +5124,65 @@ import { FocusTrap } from '/js/focus-trap.mjs';
     document.head.appendChild(style);
   }
 
+  // Modal ownership is a separate surface boundary. The controller owns the
+  // singleton host; this adapter supplies only the existing checklist/render
+  // engine and its page-level data seams. The card and inspector therefore
+  // share one implementation instead of each growing a modal renderer.
+  var _gearPackEditModalController = createGearPackEditModalController({
+    beforeMount: function () { injectGearPackEditModalStyles(document); },
+    header: function () {
+      var title = _tGp('widget.gearpack.modal.title', 'Gear Checklist');
+      return {
+        title: title,
+        titleHtml: _gpModalIcon('svgBackpack', 'gp-em-ico') + _esc(title),
+        noteHtml: _esc(_tGp('widget.gearpack.modal.note', 'Toggles save to your pack instantly.')),
+        closeLabel: _esc(_tGp('widget.gearpack.modal.close', 'Close edit pack')),
+        breakdownLabel: _esc(_tGp('widget.gearpack.modal.breakdown', 'Pack breakdown')),
+        segmentsHtml: _gpEditSegHtml(_gpEditSegState(_gpTripPhase()))
+      };
+    },
+    modeState: function () { return _gpEditSegState(_gpTripPhase()); },
+    normalizeMode: function (requested, current) {
+      var state = _gpEditSegState(_gpTripPhase());
+      if (state[requested] === true) return requested;
+      return state[current] === true ? current : state.def;
+    },
+    lockedTitle: _gpEditSegLockedCopy,
+    renderMode: function (session, nextMode, mainEl, view) {
+      if (nextMode === 'deadweight') {
+        _renderEditModalDeadWeightForHost(mainEl, view);
+        return;
+      }
+      _renderEditModalMode(session, nextMode, mainEl, view);
+    },
+    onContentChange: function (session, view) {
+      var element = view && view.element ? view.element() : null;
+      if (!element) return;
+      _refreshEditModalCompanion(element);
+      var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
+      if (foot) renderGearPackEditFooter(foot, _editModalFooterContext());
+    },
+    createFocusTrap: function (element) {
+      var Ctor = typeof FocusTrap === 'function' ? FocusTrap : null;
+      try {
+        if (!Ctor && typeof window !== 'undefined' && typeof window.FocusTrap === 'function') Ctor = window.FocusTrap;
+      } catch (_) {}
+      if (!Ctor) return null;
+      try { return new Ctor(element); } catch (_) { return null; }
+    },
+    beforeClose: function (session, view) {
+      var mainEl = view && view.main ? view.main() : null;
+      if (mainEl) { try { _removeMobileBar(mainEl); } catch (_) {} }
+    },
+    afterClose: function (session, options) {
+      if (!session || !session.slot || (options && options.remount === false)) return;
+      var remount = (typeof window !== 'undefined' && typeof window.mountGearPackWidget === 'function')
+        ? window.mountGearPackWidget
+        : mountGearPackWidget;
+      try { remount(session.slot, session.props); } catch (_) {}
+    }
+  });
+
   if (typeof window !== 'undefined') {
     window.mountGearPackWidget = mountGearPackWidget;
     window.unmountGearPackWidget = unmountGearPackWidget;
@@ -5900,8 +5206,11 @@ import { FocusTrap } from '/js/focus-trap.mjs';
       var slot = slotEl || (typeof document !== 'undefined' ? document.getElementById('slot-gearpack-at') : null);
       if (!slot) return false;
       var modalProps = props || { showConfirm: true, compact: true };
-      _openEditPackModal(slot, modalProps, opener || modalProps.opener);
-      return true;
+      return _gearPackEditModalController.open({
+        slot: slot,
+        props: modalProps,
+        opener: opener || modalProps.opener
+      });
     };
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('GearPack', {

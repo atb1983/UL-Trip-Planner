@@ -202,11 +202,11 @@ async function runTests() {
     t.assert(html.indexOf('data-cat="Cook &amp; Hydration"') !== -1,
       'the checklist row\'s category is listed under its canonical key '
       + '("Cook" resolves to Cook & Hydration, as it does in the pack)');
-    t.assert(html.indexOf('data-cat="Shelter"') === -1 && html.indexOf('data-cat="Sleep"') === -1
-      && html.indexOf('data-cat="Clothing"') === -1,
-      'closet-only categories are not listed');
-    t.assert(badgeOf(html) === '0/1',
-      'the badge counts the checklist (0/1), never the 4-row closet (got ' + badgeOf(html) + ')');
+    t.assert(html.indexOf('data-cat="Shelter"') !== -1 && html.indexOf('data-cat="Sleep"') !== -1
+      && html.indexOf('data-cat="Clothing"') !== -1,
+      'closet rows are trip items, so their categories are listed too');
+    t.assert(badgeOf(html) === '0/4',
+      'the badge states the same 4-row list the panel lists (got ' + badgeOf(html) + ')');
     t.assert(overallOf(html) === '0%', 'the overall bar states the same pair (0%)');
   });
 
@@ -230,18 +230,32 @@ async function runTests() {
       'the overall bar states the canonical percentage (got ' + overallOf(html) + ')');
   });
 
-  await tester.group('empty checklist: names what is missing, states no fraction', (t) => {
+  await tester.group('empty checklist over a closet: real rows, no vacant pair', (t) => {
+    // A closet is not a checklist, but it IS the trip's gear list now, so a
+    // closet with nothing ticked is 4 real unpacked rows — never a vacant
+    // 0/0 and never "no gear data". The `--/--` placeholder is reserved for a
+    // trip with no gear at all (pinned in the next group).
     const sb = buildSandbox({ storage: { 'td_gear_closet': JSON.stringify(CLOSET) } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearCategoryFull(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('No items in your checklist yet') !== -1,
-      'a closet with an empty checklist says what is missing');
+    t.assert(html.indexOf('No items in your checklist yet') === -1,
+      'a closet is the trip list, so the "nothing in the checklist" copy stays off');
     t.assert(html.indexOf('No gear data') === -1,
-      'and does not claim there is no gear at all');
+      'and it does not claim there is no gear at all');
+    t.assert(badgeOf(html) === '0/4',
+      'the badge states the 4 real unpacked rows (got ' + badgeOf(html) + ')');
+  });
+
+  await tester.group('a trip with NO gear at all states no fraction', (t) => {
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryFull(slot);
+    const html = slot._innerHTML;
     t.assert(badgeOf(html) === '--/--',
-      'the badge states no vacant 0/0 pair (got ' + badgeOf(html) + ')');
+      'an empty trip keeps the placeholder (got ' + badgeOf(html) + ')');
     t.assert(html.indexOf('>0%<') === -1, 'and no 0% overall bar claim');
   });
 

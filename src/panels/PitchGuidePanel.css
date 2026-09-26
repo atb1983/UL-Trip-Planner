@@ -361,6 +361,14 @@
   min-width: 0;
 }
 
+/* ONE owner for the hide. The selector is the CLASS the toggle actually
+   writes — `pg-sim-collapsed` on the simulator container, set on render
+   (PitchGuidePanel.mjs) and again on click. A sibling rule here once keyed
+   off a bare `collapsed` class that nothing ever applied, so it was a dead
+   second owner: removing it changed nothing, and adding a `collapsed` class
+   anywhere would have silently created a second, conflicting hide. Keep the
+   state in `pg-sim-collapsed` — and keep the exact selector out of this
+   comment, so a grep for the dead form cannot match its own explanation. */
 .pg-sim-collapsed .pg-sim-body {
   display: none;
 }
@@ -438,9 +446,6 @@
   min-width: 0;
 }
 
-.pg-sim-container.collapsed .pg-sim-body {
-  display: none;
-}
 
 .pg-sim-title {
   font-family: var(--font-display, 'Sora', sans-serif);

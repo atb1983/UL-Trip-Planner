@@ -9,8 +9,10 @@
  * Pack card beside it read the checklist. The badge now states
  * `GearPackCore.gearPackChecklistProgress()`: the same read the card's badge,
  * its mini preview, the mobile bar and the Gear Weight card's
- * `Confirm gear packed (x/y)` button use. An EMPTY checklist states no
- * fraction at all (the template's `--/--`), never a vacant `0/0`.
+ * `Confirm gear packed (x/y)` button use. The panel's item and PDF export
+ * readers now share the canonical `GearPackCore._getGearItems()` projection,
+ * so neither can fall back to a different plan/closet list. An EMPTY checklist
+ * states no fraction at all (the template's `--/--`), never a vacant `0/0`.
  *
  * Run:    node src/views/widgets/GearPackFullWidget.tests.js
  */
@@ -127,12 +129,36 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('GearPackFullWidget.mjs: the badge reads the canonical seam', (t) => {
-    t.assert(/import \{[^}]*gearPackChecklistProgress[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
-      'imports gearPackChecklistProgress from GearPackCore');
+    t.assert(/import \{[^}]*_getGearItems[^}]*_getPackedState[^}]*gearPackChecklistProgress[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the canonical item, packed, and progress readers from GearPackCore');
     t.assert(/gearPackChecklistProgress\(\)/.test(mjsSrc),
-      'the panel calls the seam');
+      'the panel calls the progress seam');
+    t.assert(/_getGearItems\(\)/.test(mjsSrc)
+      && /function _readPackGear\(\)[\s\S]*?_getItems\(\)/.test(mjsSrc),
+      'the item and export readers share the canonical item projection');
+    t.assert(mjsSrc.indexOf('window.lastApiResult.totalList') === -1
+      && mjsSrc.indexOf('window.GearRepository.getAll') === -1,
+      'the panel has no private plan/closet reader');
     t.assert(/data-bind="at-insp-gear-pack-badge"/.test(mjsSrc),
       'the panel-head badge hook is unchanged');
+  });
+
+  await tester.group('item and export readers: the canonical projection wins on the Active Trip', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Closet Tent', category: 'Shelter', weight: 900 },
+          { name: 'Closet Stove', category: 'Cook', weight: 120 },
+        ]),
+      },
+    });
+    sb.sandbox.window.lastApiResult = { totalList: [{ name: 'Plan Tent', category: 'Shelter', weight: 850 }] };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const items = sb.sandbox.window._gpReadPackGear();
+    t.assert(Array.isArray(items) && items.length === 3,
+      'the export reader returns the canonical plan ∪ closet projection');
+    t.assert(items.map((item) => item.name).join('|') === 'Plan Tent|Closet Tent|Closet Stove',
+      'the export reader preserves the canonical union order and dedupe');
   });
 
   await tester.group('badge: the checklist pair, never the closet-sized list', (t) => {
@@ -167,19 +193,30 @@ async function runTests() {
     t.assert(mounted.length === 1, 'the panel body delegates to the base Gear Pack widget');
   });
 
-  await tester.group('badge: an EMPTY checklist states no fraction (never 0/0)', (t) => {
-    const sb = buildSandbox({
+  await tester.group('badge: a trip with NO gear states no fraction (never 0/0)', (t) => {
+    // A closet is the trip's gear list, so a closet with nothing ticked is
+    // REAL unpacked rows (0/2), not a vacant 0/0 — the placeholder is reserved
+    // for a trip with no gear at all.
+    const sbCloset = buildSandbox({
       storage: {
         'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1800 }, { name: 'Quilt', weight: 800 }]),
-        // No checklist at all, and no plan: the seam's total is 0.
       },
     });
+    vm.runInContext(stripEsm(mjsSrc), sbCloset.sandbox);
+    const slotCloset = buildMockSlot();
+    Object.assign(sbCloset.sandbox.window, { mountGearPackWidget: function () {} });
+    sbCloset.sandbox.window.mountGearPackFull(slotCloset);
+    t.assert(slotCloset._nodes['data-bind="at-insp-gear-pack-badge"'].textContent === '0/2',
+      'a closet with nothing ticked reads 0/2, not a vacant 0/0 (got "'
+        + slotCloset._nodes['data-bind="at-insp-gear-pack-badge"'].textContent + '")');
+
+    const sb = buildSandbox({ storage: {} });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     Object.assign(sb.sandbox.window, { mountGearPackWidget: function () {} });
     sb.sandbox.window.mountGearPackFull(slot);
     t.assert(slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent === '--/--',
-      'an empty checklist keeps the placeholder (got "' + slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent + '")');
+      'a trip with no gear at all keeps the placeholder (got "' + slot._nodes['data-bind="at-insp-gear-pack-badge"'].textContent + '")');
   });
 
   await tester.group('badge: the base card is what owns the pair, so card and panel agree', (t) => {

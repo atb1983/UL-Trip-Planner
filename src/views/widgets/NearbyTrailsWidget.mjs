@@ -305,6 +305,7 @@ function _nextSourceAhead(sources, traveledKm) {
 }
 
 // ── Intake log ───────────────────────────────────────────────────────
+var TRIP_DRAFT_KEY = 'td_shell_designer_draft';
 var INTAKE_KEY = 'td_water_intake_log';
 function _todayKey() {
   try {
@@ -340,45 +341,67 @@ function _writeIntakeLog(map) {
 // Today's entry for the CURRENT trip.
 //
 // The log is keyed by day, so it survived across trips — a new trip opened at
-// 1.5 L of the previous one (user report). Entries now carry the trip they
-// belong to, and a day entry stamped with another trip reads as empty, which
-// resets the widget for the new trip WITHOUT deleting the old trip's day: go
-// back to that trip and its log is still there. An entry stored before this
-// field existed is adopted by the trip that reads it first, so nobody's
-// logged litre disappears on upgrade.
+// 1.5 L of the previous one (user report). Scoped entries therefore use a
+// composite `day::trip` key: two trips can be opened on the same calendar day
+// without either one overwriting the other. A legacy day-only entry remains
+// readable and is adopted by the first trip that reads it, so no logged litre
+// disappears on upgrade.
+function _intakeEntryKey(day, scope) {
+  return day + '::' + scope;
+}
 function _scopedTodayEntry(map, props) {
   var day = _todayKey();
   if (!day) return null;
-  var entry = (map[day] && typeof map[day] === 'object') ? map[day] : null;
-  if (!entry) return null;
   var scope = _tripScope(props);
-  if (!entry.trip) { entry.trip = scope; _writeIntakeLog(map); }
-  return entry.trip === scope ? entry : null;
+  var scopedKey = _intakeEntryKey(day, scope);
+  var entry = (map[scopedKey] && typeof map[scopedKey] === 'object') ? map[scopedKey] : null;
+  if (entry) return entry.trip && entry.trip !== scope ? null : entry;
+
+  // Compatibility path: entries written before trip scoping used the day as
+  // the key. Adopt an unstamped entry, but never let a stamped entry belonging
+  // to another trip leak into this one.
+  var legacy = (map[day] && typeof map[day] === 'object') ? map[day] : null;
+  if (!legacy) return null;
+  if (!legacy.trip) {
+    legacy.trip = scope;
+    _writeIntakeLog(map);
+    return legacy;
+  }
+  return legacy.trip === scope ? legacy : null;
 }
 function _addIntake(amountL, amountG, props) {
   var map = _readIntakeLog();
   var day = _todayKey();
   if (!day) return;
   var scope = _tripScope(props);
-  // A day belonging to another trip is REPLACED by the first entry of this
-  // one: the number on screen was for a trip the user has left, and the log
-  // only ever shows one trip's day.
-  var entry = _scopedTodayEntry(map, props) || { waterL: 0, foodG: 0 };
+  var key = _intakeEntryKey(day, scope);
+  // A day belonging to another trip is never reused. The first entry for this
+  // trip gets its own composite key, so returning to the other trip finds its
+  // own litres again.
+  var entry = _scopedTodayEntry(map, props) || { waterL: 0, foodG: 0, trip: scope };
   entry.trip = scope;
   entry.waterL = Math.round(((entry.waterL || 0) + (amountL || 0)) * 100) / 100;
   entry.foodG = Math.round((entry.foodG || 0) + (amountG || 0));
-  map[day] = entry;
+  map[key] = entry;
   _writeIntakeLog(map);
 }
 function _clearToday(props) {
   var map = _readIntakeLog();
   var day = _todayKey();
-  var entry = day ? map[day] : null;
-  // "Clear today's log" clears the day the user is looking at — never another
-  // trip's entry for the same date.
-  if (!day || !entry || typeof entry !== 'object') return;
-  if (entry.trip && entry.trip !== _tripScope(props)) return;
-  delete map[day];
+  if (!day) return;
+  var scope = _tripScope(props);
+  var key = _intakeEntryKey(day, scope);
+  var entry = map[key];
+  // Legacy day-only entries can still be cleared, but only by their owning
+  // trip. Never remove another trip's composite entry.
+  if (!entry) {
+    entry = map[day];
+    if (!entry || (entry.trip && entry.trip !== scope)) return;
+    delete map[day];
+  } else {
+    if (entry.trip && entry.trip !== scope) return;
+    delete map[key];
+  }
   _writeIntakeLog(map);
 }
 

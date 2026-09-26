@@ -121,6 +121,28 @@ test('AGENTS.md §5 row 2: Inter + Sora variable fonts preloaded as font/woff2 +
   }
 });
 
+// A preload is a PROMISE to the browser, and Chrome audits the promise: a
+// preloaded resource nothing can consume produces the console warning
+// "preloaded using link preload but not used within a few seconds". This page
+// set --font-body/--font-display to 'Inter'/'Sora' and used them (the hero
+// alone leans on Sora in 16 rules) but shipped no @font-face at all, so the
+// browser rendered the generic sans-serif fallback, never touched the ~395 KB
+// of variable fonts sitting in cache, and warned on every visit. Drive the
+// expectation from the preloads themselves so the two can never drift apart.
+test('AGENTS.md §5 row 2: every preloaded font is DECLARED as an @font-face (preload is consumable)', () => {
+  const links = getFontPreloadLinks(html);
+  assert.ok(links.length >= 2, 'expected the Inter + Sora preloads to still be present');
+  for (const t of links) {
+    const m = /href="([^"]+\.woff2)"/.exec(t);
+    assert.ok(m, `font preload without a resolvable href: ${t}`);
+    assert.ok(
+      new RegExp('@font-face\\s*\\{[^}]*url\\(\\s*[\'"]' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]').test(html),
+      `${m[1]} is preloaded but never declared in an @font-face src — Chrome will warn it went unused`,
+    );
+  }
+  assert.ok(/@font-face/.test(html), 'the page must declare at least one @font-face');
+});
+
 // ---------------------------------------------------------------------------
 // §6 Interactive UX & Assistive Tech
 // ---------------------------------------------------------------------------

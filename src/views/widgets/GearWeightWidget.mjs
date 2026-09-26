@@ -23,17 +23,23 @@
 // ghost-packed map; _readConfirmState / _persistConfirm own the gear
 // confirmation contract; _writeChecklist persists the live checklist (and
 // invalidates confirmation) so the sidebar's Pack All / Unpack All buttons
-// mutate the SAME pack state the Gear Pack widget reads.
-import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, _isCarryItem, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+// mutate the SAME pack state the Gear Pack widget reads. The two actions use
+// Core's canonical mutation transition rather than rebuilding checklist maps
+// in this side-card event handler.
+import { _getGhostPacked, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, _isCarryItem, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
-import { _buildPackSummaryModalHtml } from '/js/widgets/GearPackRender.mjs';
+import { _buildPackSummaryModalHtml, _wirePackSummaryActions } from '/js/widgets/GearPackRender.mjs';
 // Canonical weight targets + gear-name key (services layer). UL_BASE_TARGET_GRAMS
 // is THIS card's target (base pack weight, carry only) — it used to be a local
 // 4500 literal, which is how the 4.5 kg card and the 5.0 kg Pack Weight cards
 // could each be labelled "UL target" while measuring different quantities (O2).
 import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
+// The collapsible-card switch has ONE owner: same `.br-card-toggle` class,
+// same markup builder and same wiring as the Briefing / Active Trip cards
+// (user request). Not a second collapse pattern.
+import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
   'use strict';
 
@@ -368,6 +374,10 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       });
       document.body.appendChild(ov);
       _gwSummaryOv = ov;
+      // Shared Print / PDF + Copy Checklist actions — the SAME wiring the
+      // Gear Pack checklist and the optimizer's own summary use, so this
+      // surface is not a third design for the same dialog.
+      _wirePackSummaryActions(ov, { title: 'Packed Items Summary' });
       ov.addEventListener('click', function (e) {
         if (!e) return;
         var t = e.target;
@@ -599,6 +609,10 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
     var html = '<div class="gw-card">' +
       '<div class="gw-head">' +
         '<span class="gw-title"><span class="gw-emoji">&#9878;</span>Weight Breakdown</span>' +
+        cardToggleButtonHtml({
+          ariaLabel: _tGw('widget.gearWeight.card.toggleAria', 'Collapse or expand the weight breakdown'),
+          title: _tGw('widget.gearWeight.card.toggleTitle', 'Collapse/Expand')
+        }) +
       '</div>' +
 
       // Ghost-packed warning (user request): items packed directly from a
@@ -635,9 +649,9 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
           + (actionsDisabled ? ' title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
           // Order (user request): Pack All → Unpack All → Summary (last).
           // Pack/Unpack carry count badges; Summary is a list viewer — no badge.
-          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>&#9989; Pack All ' + packBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>&#128260; Unpack All ' + unpackBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>&#128203; Summary</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '>Pack All ' + packBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>Unpack All ' + unpackBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>Summary</button>' +
         '</div>' +
         '<div class="gw-confirm-wrap">' +
           '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
@@ -653,49 +667,53 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
 
     slotEl.innerHTML = html;
 
+    // The card's own ▾ (canonical `.br-card-toggle`, user request). Wired on
+    // every mount, because the whole card is rebuilt from innerHTML on every
+    // pack change — a toggle bound to the previous markup is gone, and a
+    // collapsed card that springs open on the next tick is worse than no
+    // toggle. `wireCardToggle` re-reads the key and re-applies, so a collapsed
+    // breakdown STAYS collapsed while its numbers keep updating. Its own key,
+    // so it never shares state with the pack advisory's toggle beside it.
+    try {
+      wireCardToggle(slotEl, {
+        card: '.gw-card',
+        key: 'td_gw_weight_card_expanded',
+        keep: '.gw-head'
+      });
+    } catch (_) { /* a stub slot without a DOM never breaks the card */ }
+
     // Wire the mockup's Pack All / Unpack All + Confirm CTA. Every mutation
-    // funnels through the canonical GearPackCore seams (_writeChecklist /
-    // _persistConfirm / globalFinishPacking) and re-renders the whole side
-    // stack (weight + category + the pack canvas) so all surfaces agree.
+    // funnels through the canonical GearPackCore mutation seam, then re-renders
+    // the whole side stack (weight + category + the pack canvas) so all
+    // surfaces agree.
     try {
       var summaryBtn = slotEl.querySelector('[data-gw-summary]');
       if (summaryBtn && summaryBtn.addEventListener) {
         // Fix (user: "summary button doesn't work"): the old chain called
         // globals that don't exist anywhere — open the shared summary modal
         // directly (the pack's canonical _buildPackSummaryModalHtml).
-        summaryBtn.addEventListener('click', function () { _openPackSummary(items, packed); });
+        summaryBtn.addEventListener('click', function (e) {
+          // The weight card can sit under a delegated shell/panel click handler.
+          // Do not let that same click bubble after opening the teleported
+          // summary, or the parent can immediately tear down/re-render the card
+          // and make a valid packed-items summary look like a no-op.
+          if (e && e.stopPropagation) e.stopPropagation();
+          _openPackSummary(items, packed);
+        });
       }
       var packAllBtn = slotEl.querySelector('[data-gw-pack-all]');
       if (packAllBtn && packAllBtn.addEventListener) {
         packAllBtn.addEventListener('click', function () {
-          // Pack the CHECKLIST universe (checklist presence ∪ plan ∪ ghosts),
-          // never the whole closet — the closet is inventory, not this trip's
-          // pack (same rule as gearPackChecklistProgress / the Category card).
-          var all = {};
-          var k;
-          for (k in packed) {
-            if (Object.prototype.hasOwnProperty.call(packed, k)) all[k] = true;
-          }
-          try {
-            var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-              ? window.lastApiResult.totalList : [];
-            for (var pi = 0; pi < plan.length; pi++) {
-              var pn = plan[pi] && (plan[pi].name || plan[pi].item);
-              if (pn) all[pn] = true;
-            }
-          } catch (_) {}
-          try {
-            var ghosts = _getGhostPacked() || {};
-            for (var gk in ghosts) {
-              if (Object.prototype.hasOwnProperty.call(ghosts, gk) && ghosts[gk]) all[gk] = true;
-            }
-          } catch (_) {}
-          var count = Object.keys(all).length;
+          // Pack the gear UNIVERSE — the same list `gearPackChecklistProgress`
+          // counts, so the button and the badge beside it can never describe
+          // different collections (this used to exclude the closet, which is
+          // why it reported "0 remaining" over a list the user could see).
+          var result = gearPackChecklistMutation('packAll');
+          var count = result.count || 0;
           if (!count) {
             if (window.globalShowToast) window.globalShowToast('🎒 Pack All', 'No items in your checklist yet.');
             return;
           }
-          _writeChecklist(all);
           _refreshSideAndPack();
           if (window.globalShowToast) window.globalShowToast('✅ Pack All', count + ' checklist item' + (count === 1 ? '' : 's') + ' packed.');
         });
@@ -703,7 +721,7 @@ import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
       var unpackAllBtn = slotEl.querySelector('[data-gw-unpack-all]');
       if (unpackAllBtn && unpackAllBtn.addEventListener) {
         unpackAllBtn.addEventListener('click', function () {
-          _writeChecklist({});
+          gearPackChecklistMutation('unpackAll');
           _refreshSideAndPack();
           if (window.globalShowToast) window.globalShowToast('🔄 Unpack All', 'Pack cleared.');
         });

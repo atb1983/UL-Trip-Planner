@@ -35,7 +35,7 @@
  *
  *   - `EXPECTED.phase141Banner`     = 1   (per file; post-Phase-146)
  *   - `EXPECTED.phase142Banner`     = 2   (per file; 1 in en + 1 in es)
- *   - `EXPECTED.charcountMin/Max`   = 20000 / 160000
+ *   - `EXPECTED.charcountMin/Max`   = 20000 / 715000
  *   (current file ≈ 128,117 chars; the ceiling leaves measured headroom
  *    for the next catalog expansion while still catching runaway insertion)
  *
@@ -79,7 +79,26 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   700_000, // raised 690K → 700K (2026-09, Edit Pack modal i18n): the
+      charcountMax:   715_000, // raised 710K → 715K (2026-09, shared-checkout pair):
+    // the Gear Optimizer's weather SEVERITY picks (panel.gearOptimizer.wxDownpour/
+    // wxGale/wxStorm + their wxOpt*/wxDesc* pairs — EN+ES, so the simulator can say
+    // HOW BAD the weather is) landed beside the optimizer scenario why-line copy
+    // (panel.gearOptimizer.extraWhy*/extraTrigger*/extraCellWhy*, EN+ES). Measured
+    // 710,905 after both. NOTE, honestly: the 710K cap was already exceeded before
+    // this raise because the two passes landed together; same reasoning as every
+    // prior raise — the bound catches a runaway insertion or an accidental dict
+    // reset, not legitimate localization.
+      // raised 700K → 710K (2026-09, the collapsible-card
+    // toggle pass): widget.gearWeight.card.toggleAria/toggleTitle and
+    // widget.gearPack.advisory.toggleAria/toggleTitle, EN+ES — the accessible
+    // name + tooltip for the ONE canonical card-collapse control
+    // (js/card-toggle.mjs) now shipped on the weight-breakdown card and the
+    // Edit Pack backpack advisory. NOTE, honestly: the count was ALREADY 458
+    // over the 700K cap on a clean HEAD checkout before this pass, so this
+    // file was red on arrival; measured 701,476 after the raise. Same
+    // reasoning as every prior raise — the bound catches a runaway insertion
+    // or an accidental dict reset, not legitimate localization.
+      // raised 690K → 700K (2026-09, Edit Pack modal i18n): the
     // keyboard-modal/narrow-layout pass adds the Edit Pack modal's EN+ES title, help, tab-panel,
     // progress, confirmation, dead-weight, and load-error vocabulary. The bound still catches a
     // runaway insertion or accidental dict reset, not legitimate localization.

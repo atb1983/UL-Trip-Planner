@@ -21,31 +21,20 @@
 // gearPackChecklistProgress counts; _packedKeySet / _packedKeyHas are the
 // canonical packed lookup (an item packed under its emoji/case twin must read
 // packed here too).
-import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, _catOfItem, _catOrder, _catKey, _catColor } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackChecklistUniverseSet, _catOfItem, _catOrder, _catKey, _catColor } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
-  // The gear CHECKLIST universe (normalized names): every td_gear_checklist
-  // entry (presence — true OR false), the plan's list, and truthy ghost-packed
-  // records. The panel lists only these rows, so a 67-item closet with a
-  // 12-item checklist reports 12 — the same universe the Gear Pack badge and
-  // the Weight card's confirm button count (GearCategoryWidget's own rule).
+  // The gear UNIVERSE (normalized names) — read from the ONE seam the badge,
+  // Pack All and the sibling card use, instead of this third private copy of
+  // the rule. That duplication is how this panel's list drifted from the
+  // 0/4 badge rendered directly above it.
   function _checklistUniverseSet(packed) {
     var universe = _checklistPresentSet(packed || {});
     try {
-      var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-        ? window.lastApiResult.totalList : [];
-      for (var i = 0; i < plan.length; i++) {
-        var key = _normGearName(plan[i] && (plan[i].name || plan[i].item));
-        if (key) universe[key] = true;
-      }
-    } catch (_) {}
-    try {
-      var ghosts = _getGhostPacked() || {};
-      for (var g in ghosts) {
-        if (!Object.prototype.hasOwnProperty.call(ghosts, g) || !ghosts[g]) continue;
-        var gKey = _normGearName(g);
-        if (gKey) universe[gKey] = true;
+      var shared = gearPackChecklistUniverseSet();
+      for (var k in shared) {
+        if (Object.prototype.hasOwnProperty.call(shared, k)) universe[k] = true;
       }
     } catch (_) {}
     return universe;

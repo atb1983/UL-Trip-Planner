@@ -1,0 +1,669 @@
+#!/usr/bin/env node
+/**
+ * scripts/audit-gear-parity.mjs
+ * ---------------------------------------------------------------------------
+ * Blocking gate: NO SURFACE NAMES AN ITEM THE ENGINE DOES NOT RECOMMEND.
+ *
+ * The gear engine (`src/services/GearKit.mjs`) answers one question per
+ * category × band × activity × mode × shape × weather: what does this trip
+ * need, and what does the catalog recommend for it. The surfaces then render
+ * that answer — the Gear Optimizer's matrix/compact/kit cards (its catalog
+ * chips carry `data-chip-sug="<name>"`) and the Gear Pack's missing-mandatory
+ * rows (`GearPackCore._detectMissingMandatory`). Each surface is free to
+ * OMIT a row (a covered layer needs no advice); neither is free to INVENT one.
+ *
+ * This was a scratch sweep (`.freebuff/gear-parity-allcats.cjs`) for one
+ * afternoon, and it earned a gate the hard way: it is the only check that
+ * mounts BOTH surfaces over the same conditions and asks the engine which of
+ * them is lying. Every gear bug of the last pass was a surface naming
+ * something the plan did not contain for the input the surface itself was
+ * given — a day trip advised a sleeping pad, a clear 30 °C day offered a
+ * wind-only windbreaker, an optional column refilled itself with a purchase
+ * chip, the optimizer's layer captions drifted from the pack's. Unit tests pin
+ * each fix; this gate pins the CLASS, because it never knew about any of them
+ * in particular.
+ *
+ * What it measures, per scenario (category × shape × temp × weather × mode):
+ *
+ *   ▪ the optimizer, MOUNTED for real through the panel test harness, reading
+ *     every rendered catalog chip as a `{ name, layer }` pair;
+ *   ▪ the pack's mandatory detector, run in a sandbox over the same closet;
+ *   ▪ THE TWO HALVES of every catalog chip: its NAME must be in the plan's
+ *     category suggestions for that surface's own input, and — in the MATRIX
+ *     categories, whose cells the requirement scope governs — its LAYER must
+ *     be one the scenario REQUIRES (`req`, or a member of a required any-of
+ *     group). The second half is not redundant: the plan's suggestions are a
+ *     category-level catalog answer and therefore do contain picks for layers
+ *     the trip never asked about — an optional column refilling itself with a
+ *     purchase chip stayed inside the plan and was caught by nothing. It is
+ *     mutation-proved (`.freebuff/gear-parity-mutation.cjs`): removing the
+ *     panel's requirement gate and sweeping the same grid reports the chips,
+ *     with the gate in place it reports zero;
+ *   ▪ the KIT categories' half of that same question, answered by the
+ *     ENGINE'S STRATEGY PROJECTION instead of the ladder (a
+ *     footprint/groundsheet/food chip is a system recommendation no spec
+ *     requires) — mutation-proved too (`.freebuff/kit-projection-mutation.cjs`:
+ *     removing the panel's `selectStrategyItems` filter reports 96 kit
+ *     scenarios where the name-half reports zero);
+ *   ▪ the engine's `strategyPlan` for EACH surface's own input — the panel gets
+ *     its own simulator vocabulary (a bare token for the classic picks, the
+ *     structured forecast for the severity picks), the pack gets the forecast
+ *     numbers, because a token and a 65% forecast legitimately differ in
+ *     MAGNITUDE and comparing them to one plan would report false drift;
+ *   ▪ a category the trip's SHAPE leaves out (a day trip plans no Sleep, no
+ *     Shelter) must be empty on BOTH surfaces.
+ *
+ * Two boundaries, stated rather than implied:
+ *
+ *   ▪ KIT categories (Shelter, Cook & Hydration, Essentials, Other) are
+ *     checked against the ENGINE'S OWN STRATEGY PROJECTION
+ *     (`kitProjectionFor`: `strategyPlan`'s suggestions re-run through
+ *     `selectStrategyItems`), because the ladder cannot answer for them:
+ *     `Shelter` requires `stakes`/`ground` + an anyOf shelter system, so
+ *     `Tent Footprint [foot]` is NOT a required layer, and `food` is a
+ *     CONSUMABLE the plan states through `consumableLoad` — failing those
+ *     chips against `layerAdmitted` would fail the engine's own
+ *     recommendation. What the ladder cannot say, the projection can: every
+ *     kit chip must be a pair `selectStrategyItems` actually picks for this
+ *     input (the one-per-role cardinality, the shelter-system condition, the
+ *     winter-fuel band rule). The ladder half therefore stays MATRIX-only.
+ *     The pack's kit rows keep the name-only half below: its `_layer.cls` is
+ *     a presentation mapping, and its kit contract is pinned by
+ *     `GearPackCore.tests.js`.
+ *   ▪ the pack's rows are name-compared only: its detector emits rows for
+ *     mandatory layers by construction, and its `_layer.cls` vocabulary
+ *     ('insulation') is a presentation mapping rather than the spec's key
+ *     ('static') — a mapping invented inside this audit would be a second
+ *     source of truth. Its layer contract is pinned by GearPackCore.tests.js.
+ *
+ * Deliberately NOT failed: a scenario where the two plans name different items
+ * because the MAGNITUDE differs — a bare token is advisory BY CONTRACT
+ * (`weatherSeverity` needs a number to compare and a token has none), so the
+ * simulator's `rain` and a 65% forecast legitimately answer differently. That
+ * is a documented engine decision (`docs/gear-optimizer-engine.md` §5c),
+ * reported as a count so it stays visible instead of silently rotting. The
+ * simulator's severity picks (`downpour` / `gale` / `storm`) are NOT in that
+ * set: they hand the catalog the same structured forecast the pack gets, so
+ * the sweep compares them like any other scenario — and its layer half reads
+ * the token the ladder keeps. The report is scoped to the classic picks for
+ * that reason: a difference between a severity pick and the pack's forecast is
+ * a finding, not an informational split.
+ *
+ * Run: node scripts/audit-gear-parity.mjs   (exit 0 = no drift)
+ *      npm run audit:gear-parity            (same; in check:all / check:gates)
+ */
+import { readFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
+
+const require = createRequire(import.meta.url);
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// `resolve` so a caller may pass an ABSOLUTE path (the harness test drives a
+// synthetic file outside the repo); a relative path stays repo-rooted.
+const read = (rel) => readFileSync(resolve(ROOT, rel), 'utf8');
+
+const PANEL_BASENAME = 'GearOptimizerPanel.mjs';
+const HARNESS_FILE = 'src/panels/panel-content.tests.js';
+// The two anchors that frame the mock-DOM harness inside the panel test file.
+// Slicing a test harness out of a test file is unusual; it is still the right
+// call here because the alternative is a SECOND mock DOM in scripts/ that can
+// drift from the one the panel is really tested with — and a harness that
+// silently returns no nodes is exactly how a gate becomes a rubber stamp. The
+// anchors are asserted, so a rename fails loudly instead of passing empty.
+export const HARNESS_START = "const fs = require('fs')";
+export const HARNESS_END = '// ─── Test runner';
+
+/** One temperature per BAND (GearKit.TEMPS), not "a few": a band nobody swept
+ *  is a band where a surface can leak.
+ *  lt0 / range0_2 / range2_5 / range5_8 / range8_12 / range12_15 / range15_18 / gt18 */
+export const TEMPS = [-2, 1, 4, 7, 10, 13, 16, 22];
+/** Ultralight is swept on the cold / mid / warm band only: same catalog, a
+ *  different pick policy, and the full axis for both modes doubles the panel
+ *  mounts for very little extra coverage. */
+export const ULTRALIGHT_TEMPS = [-2, 10, 22];
+export const SHAPES = ['day', 'overnight'];
+/** `key` is the optimizer SIMULATOR's own vocabulary; `rainPercent` / `windKmh`
+ *  are what a real forecast hands the pack.
+ *
+ *  `structured: true` marks a SEVERITY pick (`downpour` / `gale` / `storm`):
+ *  the simulator hands the CATALOG the forecast those numbers mean
+ *  (`_simWeatherInput`) while the requirement LADDER keeps reading the token
+ *  `normWeather` resolves from the same input (`_simWeatherToken`), so the
+ *  ladder side is DERIVED through the engine below rather than mirrored here —
+ *  this file never owns a second precedence table. */
+export const WEATHERS = [
+  { key: 'clear', rainPercent: 0, windKmh: 0 },
+  { key: 'rain', rainPercent: 65, windKmh: 0 },
+  { key: 'wind', rainPercent: 0, windKmh: 45 },
+  { key: 'downpour', rainPercent: 65, windKmh: 0, structured: true },
+  { key: 'gale', rainPercent: 0, windKmh: 45, structured: true },
+  { key: 'storm', rainPercent: 65, windKmh: 45, structured: true },
+];
+export const ACTIVITY = 'hiking';
+/** The engine plans these; GearTaxonomy.ORDER is the contract's category list,
+ *  and a category the plan does not know is reported as OUT OF CONTRACT rather
+ *  than compared (an unplanned category has no right answer to compare to). */
+export const MIN_PLANNED_CATEGORIES = 7;
+
+/** The closet both surfaces are given: one owned Clothing layer (so the
+ *  owned-vs-suggested interaction is exercised) and nothing else — the other
+ *  six categories are then answered by the catalog, which is the path this
+ *  gate is about. */
+export const CLOSET = [
+  { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any', weight: 140 },
+  { name: 'Trail Pants / Shorts', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15;range15_18;gt18', bestForActivity: 'any', weight: 220 },
+];
+
+export function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+/** The chip attribute is HTML-escaped in the rendered markup; the plan's names
+ *  are raw. Decode the five entities `_esc` can emit before comparing. */
+export function decodeAttr(value) {
+  return String(value)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/** Every scenario the gate must walk. Pure and exported so the tests can pin
+ *  the grid's shape (a grid that shrank to nothing must fail a test, not pass
+ *  a gate). */
+export function buildScenarios(categories) {
+  const out = [];
+  for (const cat of categories) {
+    for (const shape of SHAPES) {
+      for (const wx of WEATHERS) {
+        for (const temp of TEMPS) {
+          out.push({ cat, shape, temp, weather: wx, mode: 'recommended' });
+        }
+        for (const temp of ULTRALIGHT_TEMPS) {
+          out.push({ cat, shape, temp, weather: wx, mode: 'ultralight' });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Is this layer part of the requirement scope this scenario establishes?
+ *
+ * The plan's `suggestions` are a CATEGORY-level catalog answer ("what does the
+ * catalog offer for Clothing at this band/activity/weather") and therefore
+ * contain picks for layers the trip does not ask about — so "the name is in
+ * the plan" is necessary but not sufficient. The requirement spec is the
+ * second half: a chip may only sit on a layer the scenario REQUIRES (`req`) or
+ * a member of a required any-of group. That is the rule an optional column
+ * used to break (it refilled itself with a purchase chip the moment nothing
+ * else filled it), and it is the half a name-only comparison cannot see.
+ */
+export function layerAdmitted(spec, layer) {
+  if (!spec || !layer) return false;
+  if ((spec.req || []).indexOf(layer) !== -1) return true;
+  const anyOf = spec.anyOf || [];
+  for (const group of anyOf) if ((group || []).indexOf(layer) !== -1) return true;
+  return false;
+}
+
+/**
+ * The ENGINE'S OWN strategy projection for one KIT category — the kit cards'
+ * two calls (`strategyPlan`'s suggestions, then `selectStrategyItems`) re-run
+ * here, never re-implemented: this gate calls the engine rather than a copy of
+ * the panel's policy.
+ *
+ * The requirement LADDER cannot answer for a kit category: `Shelter`'s spec
+ * requires `stakes`/`ground` plus an anyOf shelter system, so `Tent Footprint
+ * [foot]` is not a required layer, and `food` is a consumable the plan states
+ * through `consumableLoad` — failing those chips against `layerAdmitted`
+ * would fail the engine's own recommendation. The projection can: a chip must
+ * be a pair `selectStrategyItems` actually selects for THIS input — the same
+ * one-per-layer cardinality, shelter-system condition and winter-fuel band
+ * rule the Active Trip list obeys (so a plan entry the projection did NOT
+ * pick, e.g. a second item on a `maxPerLayer: 1` layer, is a finding).
+ *
+ * `matchBand`/`applyShelterStrategy` are `true` because the harness mounts the
+ * panel with the simulator ON (`td_gop_sim: '1'` in `panelChipsFor`) — that is
+ * when `_kitLayerPicks` applies the condition-aware projection at all. Returns
+ * a `name\0layer` pair set; an empty set means the projection selects nothing
+ * (a shape-excluded kit category), so any chip there is a leak.
+ */
+export function kitProjectionFor(GK, plan, cat) {
+  const suggs = (((plan.categories || {})[cat] || {}).suggestions) || [];
+  const candidates = suggs.map((s) => Object.assign({}, s, { category: cat }));
+  const selected = GK.selectStrategyItems({
+    mode: plan.mode,
+    tempKey: plan.bandKey,
+    actKey: plan.actKey,
+    matchBand: true,
+    applyShelterStrategy: true,
+    closetItems: candidates,
+  });
+  return new Set(selected.map((i) => i.name + '\u0000' + i.layer));
+}
+
+/**
+ * The ONE verdict per scenario: did either surface name something its own
+ * input's plan does not contain, or put a catalog chip on a layer the trip
+ * does not require?
+ *
+ * `inShape === false` makes the whole category a leak if either surface names
+ * anything at all: a day trip has no Sleep plan, so one sleeping pad on either
+ * surface is already wrong.
+ */
+export function compareScenario(input) {
+  const planNames = input.planNames || [];
+  const packPlanNames = input.packPlanNames || [];
+  const panelNames = input.panelNames || [];
+  const packNames = input.packNames || [];
+  const panelExtra = panelNames.filter((n) => planNames.indexOf(n) === -1);
+  const packExtra = packNames.filter((n) => packPlanNames.indexOf(n) === -1);
+  const shapeLeak = input.inShape === false && (panelNames.length > 0 || packNames.length > 0);
+  // The layer half. Only chips that carry both halves of their identity are
+  // looked at, and only when the sweep supplied the spec — an unknown layer is
+  // a finding, not a skip.
+  const panelChips = input.panelChips || [];
+  const layerExtra = input.panelSpec
+    ? panelChips.filter((c) => !layerAdmitted(input.panelSpec, c.layer))
+      .map((c) => c.name + ' [' + c.layer + ']')
+    : [];
+  // The KIT half: the strategy projection instead of the ladder
+  // (`kitProjectionFor`). Supplied only for kit categories — a chip whose
+  // NAME is in the plan but whose LAYER the projection did not pick is still
+  // a finding, which is the half the name-only comparison could never see.
+  const kitPairs = input.kitPairs || null;
+  const kitExtra = kitPairs
+    ? panelChips.filter((c) => !kitPairs.has(c.name + '\u0000' + c.layer))
+      .map((c) => c.name + ' [' + c.layer + ']')
+    : [];
+  return {
+    drift: panelExtra.length > 0 || packExtra.length > 0 || layerExtra.length > 0
+      || kitExtra.length > 0 || shapeLeak,
+    panelExtra,
+    packExtra,
+    layerExtra,
+    kitExtra,
+    shapeLeak,
+    // Same named condition, different MAGNITUDE (bare token is advisory by
+    // contract, the forecast's number can be critical). Reported, never failed.
+    severitySplit: planNames.join('|') !== packPlanNames.join('|'),
+  };
+}
+
+export function loadPanelHarness(file = HARNESS_FILE) {
+  const src = read(file);
+  const at = src.indexOf(HARNESS_START);
+  const end = src.indexOf(HARNESS_END);
+  if (at === -1 || end === -1 || end <= at) {
+    throw new Error('[audit:gear-parity] the mock-DOM harness in ' + file
+      + ' could not be located (anchors: ' + JSON.stringify(HARNESS_START) + ' … ' + JSON.stringify(HARNESS_END) + ').'
+      + ' This audit mounts the REAL panel; without the harness it would compare nothing and report clean forever.');
+  }
+  const factory = new Function('__dirname', 'require', 'process', 'console',
+    src.slice(at, end) + '\n; return { loadPanel: loadPanel, createMockElement: createMockElement };');
+  let H;
+  try {
+    H = factory(join(ROOT, 'src', 'panels'), require, process, console);
+  } catch (err) {
+    // A slice that evaluates but has no `loadPanel` throws a ReferenceError
+    // here; rethrown with the reason, because "loadPanel is not defined" is
+    // not a diagnosis a future reader can act on.
+    throw new Error('[audit:gear-parity] the mock-DOM harness in ' + file
+      + ' could not be evaluated: ' + (err && err.message ? err.message : err)
+      + ' — refusing to sweep.');
+  }
+  if (!H || typeof H.loadPanel !== 'function') {
+    throw new Error('[audit:gear-parity] the harness in ' + file + ' loaded but does not expose loadPanel — refusing to sweep.');
+  }
+  return H;
+}
+
+/** One vm sandbox with the three gear modules loaded, exactly as the shell
+ *  module block loads them (GearTaxonomy → GearKit → GearPackCore). */
+export function loadPackSurface() {
+  const win = {
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    console: { log() {}, warn() {}, error() {} },
+    addEventListener() {},
+  };
+  const sb = { console, window: win, localStorage: win.localStorage };
+  sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(read('src/services/GearTaxonomy.mjs')), sb, { filename: 'GearTaxonomy.mjs' });
+  vm.runInContext(stripEsm(read('src/services/GearKit.mjs')), sb, { filename: 'GearKit.mjs' });
+  vm.runInContext(stripEsm(read('src/views/widgets/GearPackCore.mjs')), sb, { filename: 'GearPackCore.mjs' });
+  const hasDetector = vm.runInContext('typeof _detectMissingMandatory', sb);
+  if (hasDetector !== 'function') {
+    throw new Error('[audit:gear-parity] GearPackCore._detectMissingMandatory is not callable in the sandbox — refusing to sweep.');
+  }
+  return sb;
+}
+
+/** Mount the optimizer for one scenario and read its catalog chips as
+ *  `{ name, layer }` pairs. Only `data-chip-sug` is read: an OWNED chip
+ *  (`data-chip-id`) names something in the closet, which is not an engine
+ *  recommendation at all.
+ *
+ *  The pair is read as ONE unit, and a partial read throws: the markup writes
+ *  `data-chip-sug="…" data-chip-layer="…"`, so a reordered or renamed pair
+ *  would silently shrink this reader to zero chips — the exact failure mode
+ *  that makes a gate report green forever. */
+export function panelChipsFor(H, scenario, panelFile = PANEL_BASENAME) {
+  const win = H.loadPanel(panelFile, {
+    localStorage: {
+      getItem: (k) => ({
+        td_gop_cat: scenario.cat,
+        td_gop_view: 'table',
+        td_gop_mode: scenario.mode,
+        td_gop_sim: '1',
+        td_gop_temp: String(scenario.temp),
+        td_gop_weather: scenario.weather.key,
+        td_gop_style: scenario.shape,
+        td_gop_act: ACTIVITY,
+      }[k] || null),
+      setItem() {}, removeItem() {},
+    },
+    cachedGearItems: CLOSET,
+    globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  const html = win.GearOptimizerPanel.getContent({});
+  const chips = [];
+  const seen = new Set();
+  for (const m of html.matchAll(/data-chip-sug="([^"]*)"\s+data-chip-layer="([^"]*)"/g)) {
+    const name = decodeAttr(m[1]);
+    const layer = decodeAttr(m[2]);
+    const key = name + '\u0000' + layer;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    chips.push({ name: name, layer: layer });
+  }
+  // A partial read is the failure mode this reader must never have: a chip
+  // that stopped carrying its layer would make every comparison pass by
+  // omission. Zero chips for ONE scenario is legitimate (a category may have
+  // nothing to suggest); zero chips for the WHOLE sweep is what the
+  // anti-no-op floor refuses.
+  const occurrences = (html.match(/data-chip-sug=/g) || []).length;
+  if (chips.length !== occurrences) {
+    throw new Error('[audit:gear-parity] read ' + chips.length + ' of ' + occurrences
+      + ' suggestion chips for ' + scenario.cat + ' — the chip markup changed shape'
+      + ' (expected data-chip-sug="…" data-chip-layer="…") and a partial read is not a comparison.');
+  }
+  return chips;
+}
+
+/** The catalog NAMES the optimizer's chips carry (one per chip). */
+export function panelNamesFor(H, scenario, panelFile = PANEL_BASENAME) {
+  const names = [];
+  for (const c of panelChipsFor(H, scenario, panelFile)) {
+    if (names.indexOf(c.name) === -1) names.push(c.name);
+  }
+  return names;
+}
+
+/** The pack's advisory rows for one scenario, through its own resolver. */
+export function packRowsFor(sb, scenario) {
+  sb.__items = JSON.parse(JSON.stringify(CLOSET));
+  sb.__wx = {
+    tempLow: scenario.temp, tempHigh: scenario.temp + 8,
+    rain: scenario.weather.rainPercent, windKmh: scenario.weather.windKmh,
+    tripTempKnown: true, hasLive: true,
+  };
+  sb.__draft = {
+    activity: ACTIVITY,
+    isOvernight: scenario.shape === 'overnight',
+    durationDays: scenario.shape === 'overnight' ? 2 : 1,
+  };
+  vm.runInContext(
+    'window.draftTripData = __draft;'
+    + '__out = JSON.stringify(_detectMissingMandatory(__items, __wx, __draft)'
+    + '.map(function (r) { return { name: r._name, cat: String(r.category || \'\'),'
+    + ' layer: r._layer ? String(r._layer.cls || r._layer) : \'\' }; }));',
+    sb);
+  return JSON.parse(sb.__out).filter((r) => r.cat === scenario.cat).map((r) => ({ name: r.name, layer: r.layer }));
+}
+
+/** The pack's row names (the layer half is deliberately not compared here —
+ *  see the note in the sweep). */
+export function packNamesFor(sb, scenario) {
+  return packRowsFor(sb, scenario).map((r) => r.name);
+}
+
+/** Names in `a` that `b` does not have — the informative half of a severity
+ *  split, so the report states what CHANGED instead of two full plans. */
+export function diffNames(a, b) {
+  return (a || []).filter((n) => (b || []).indexOf(n) === -1);
+}
+
+const planNamesOf = (plan, cat) => (((plan.categories || {})[cat] || {}).suggestions || []).map((e) => e.name);
+
+/**
+ * Walk the whole grid. Returns the counts the CLI reports and the tests pin —
+ * `scenarios` in particular: a sweep that measured nothing is the one failure
+ * this gate must never allow itself.
+ */
+export async function runGearParityAudit() {
+  const { GearKit: GK } = await import(pathToFileURL(join(ROOT, 'src', 'services', 'GearKit.mjs')).href);
+  const { GearTaxonomy } = await import(pathToFileURL(join(ROOT, 'src', 'services', 'GearTaxonomy.mjs')).href);
+  const H = loadPanelHarness();
+  const pack = loadPackSurface();
+
+  const allCategories = GearTaxonomy.ORDER.slice();
+  // Which categories does the ENGINE plan at all? (Backpack is deliberately not
+  // one — docs/gear-optimizer-engine.md §12a — so it has no right answer to
+  // compare against and is reported, not swept.)
+  const probePlan = GK.strategyPlan('recommended', {
+    tempKey: GK.bandForTemp(16), activity: ACTIVITY, shape: 'overnight', weather: 'clear',
+  });
+  const categories = allCategories.filter((c) => !!probePlan.categories[c]);
+  const unplanned = allCategories.filter((c) => !probePlan.categories[c]);
+  if (categories.length < MIN_PLANNED_CATEGORIES) {
+    throw new Error('[audit:gear-parity] the engine plans only ' + categories.length
+      + ' categor' + (categories.length === 1 ? 'y' : 'ies') + ' (expected ≥ ' + MIN_PLANNED_CATEGORIES
+      + ') — the plan vocabulary changed or failed to load; refusing to sweep.');
+  }
+
+  // Which categories the requirement-scope half covers (the matrix ones).
+  const layerCategories = categories.filter((c) => !(GK.isKit && GK.isKit(c)));
+  // …and which the kit-projection half covers instead.
+  const kitCategories = categories.filter((c) => GK.isKit && GK.isKit(c));
+  const scenarios = buildScenarios(categories);
+  const notes = [];
+  const severitySplits = [];
+  const answered = {};
+  let panelNamed = 0;
+  let packNamed = 0;
+  let layerDrift = 0;
+  let kitDrift = 0;
+  let kitChecked = 0;
+
+  for (const scenario of scenarios) {
+    const band = GK.bandForTemp(scenario.temp);
+    // LIKE FOR LIKE: each surface is compared with the plan for ITS OWN input.
+    // The panel's classic picks are bare tokens (advisory BY CONTRACT —
+    // `weatherSeverity` has no number to compare); its severity picks hand the
+    // catalog the structured forecast a real one supplies, and the ladder
+    // reads the token `normWeather` resolves from that same input.
+    const panelCatalogInput = scenario.weather.structured
+      ? { rainPercent: scenario.weather.rainPercent, windKmh: scenario.weather.windKmh }
+      : scenario.weather.key;
+    const panelLadderToken = GK.normWeather(panelCatalogInput);
+    const planPanel = GK.strategyPlan(scenario.mode, {
+      tempKey: band, activity: ACTIVITY, shape: scenario.shape, weather: panelCatalogInput,
+    });
+    // The pack's mandatory detector has no mode input, so its own contract is
+    // the recommended plan.
+    const planPack = GK.strategyPlan('recommended', {
+      tempKey: band, activity: ACTIVITY, shape: scenario.shape,
+      weather: { rainPercent: scenario.weather.rainPercent, windKmh: scenario.weather.windKmh },
+    });
+    const entry = (planPanel.categories || {})[scenario.cat] || {};
+    const planNames = planNamesOf(planPanel, scenario.cat);
+    const packPlanNames = planNamesOf(planPack, scenario.cat);
+    const panelChips = panelChipsFor(H, scenario);
+    const panelNames = panelChips.map((c) => c.name).filter((n, i, a) => a.indexOf(n) === i);
+    const packNames = packNamesFor(pack, scenario);
+    // The requirement scope for the PANEL's own input (its ladder reads the
+    // token — never the raw numbers — so a severity pick promotes the ANSWER
+    // without moving a requirement; the pack passes the forecast numbers). The
+    // pack's rows are only name-compared — its detector emits rows for
+    // mandatory layers by construction, and its `_layer.cls` vocabulary is a
+    // presentation mapping, not the spec's key (see the header). The ladder
+    // half applies to the MATRIX categories only; a KIT category is checked
+    // against the strategy projection instead (see the header + the helper).
+    const isKitCat = !!(GK.isKit && GK.isKit(scenario.cat));
+    const panelSpec = isKitCat ? null
+      : GK.requiredLayersForMode(scenario.cat, band, panelLadderToken, scenario.mode, scenario.shape);
+    const kitPairs = isKitCat ? kitProjectionFor(GK, planPanel, scenario.cat) : null;
+    if (kitPairs) kitChecked++;
+
+    panelNamed += panelNames.length;
+    packNamed += packNames.length;
+    if (panelNames.length || packNames.length) answered[scenario.cat] = (answered[scenario.cat] || 0) + 1;
+
+    const verdict = compareScenario({
+      planNames, packPlanNames, panelNames, packNames,
+      panelChips, panelSpec, kitPairs,
+      inShape: entry.inShape !== false,
+    });
+    const label = scenario.cat + ' · ' + scenario.shape + ' · ' + scenario.temp + '°C · '
+      + scenario.weather.key + ' · ' + scenario.mode;
+    layerDrift += verdict.layerExtra.length;
+    kitDrift += verdict.kitExtra.length;
+    if (verdict.drift) {
+      notes.push(label
+        + (verdict.panelExtra.length ? '\n    panel names an item outside its own input\'s plan: ' + JSON.stringify(verdict.panelExtra) : '')
+        + (verdict.layerExtra.length ? '\n    panel puts a catalog chip on a layer this trip does not require: ' + JSON.stringify(verdict.layerExtra) : '')
+        + (verdict.kitExtra.length ? '\n    panel names a kit role the strategy projection does not select: ' + JSON.stringify(verdict.kitExtra) : '')
+        + (verdict.packExtra.length ? '\n    pack names an item outside its own input\'s plan: ' + JSON.stringify(verdict.packExtra) : '')
+        + (verdict.shapeLeak ? '\n    OUT-OF-SHAPE LEAK: panel=' + panelNames.length + ' named, pack=' + packNames.length + ' rows' : ''));
+    } else if (verdict.severitySplit && !scenario.weather.structured) {
+      // Scoped to the CLASSIC picks on purpose: they are the ones whose input
+      // is a bare token (no magnitude to compare), so the report keeps its
+      // one meaning. A severity pick hands the catalog the same structured
+      // numbers the pack gets, so any difference there is a finding, not an
+      // informational split.
+      severitySplits.push(label + ': token-only=' + JSON.stringify(diffNames(planNames, packPlanNames))
+        + ' forecast-only=' + JSON.stringify(diffNames(packPlanNames, planNames)));
+    }
+  }
+
+  return {
+    categories,
+    unplanned,
+    scenarios: scenarios.length,
+    measured: scenarios.length,
+    drift: notes.length,
+    notes,
+    severitySplits,
+    layerCategories,
+    kitCategories,
+    kitChecked,
+    kitDrift,
+    answered,
+    panelNamed,
+    packNamed,
+    layerDrift,
+  };
+}
+
+/**
+ * The anti-no-op floor, as a pure function so the tests can drive it with a
+ * silent surface instead of trusting the CLI branch by eye. A sweep that read
+ * nothing passes a drift check trivially — this is what makes that failure
+ * mode impossible: every planned category must have produced at least one
+ * answer, and neither reader may have come back empty.
+ */
+export function auditFloorProblems(result) {
+  const problems = [];
+  if (result.panelNamed === 0) problems.push('the optimizer rendered no catalog names');
+  if (result.packNamed === 0) problems.push('the pack detector returned no rows');
+  const silent = (result.categories || []).filter((c) => !(result.answered || {})[c]);
+  if (silent.length) problems.push('no answer for: ' + silent.join(', '));
+  if (!(result.scenarios > 0)) problems.push('the scenario grid measured nothing');
+  // The kit-projection half must actually have run: a sweep that silently
+  // built no projection (a renamed `isKit`, a dropped helper call) would
+  // compare nothing there and report green forever — the same failure mode as
+  // a silent reader, one half over.
+  if (!(result.kitChecked > 0)) problems.push('the kit projection half never ran');
+  return problems;
+}
+
+async function main() {
+  const result = await runGearParityAudit();
+
+  console.log('[audit:gear-parity] categories planned by the engine: ' + result.categories.length
+    + ' (' + result.categories.join(', ') + ')');
+  if (result.unplanned.length) {
+    console.log('[audit:gear-parity] out of contract (no engine plan to compare): ' + result.unplanned.join(', '));
+  }
+  console.log('[audit:gear-parity] scenarios compared: ' + result.scenarios
+    + ' (category × shape × temp × weather × mode)');
+  console.log('[audit:gear-parity] weather axis: ' + WEATHERS.map((w) => w.key).join(', ')
+    + ' (' + WEATHERS.filter((w) => w.structured).length + ' severity picks hand the catalog structured numbers)');
+  console.log('[audit:gear-parity] catalog names read: optimizer ' + result.panelNamed
+    + ', pack ' + result.packNamed);
+  console.log('[audit:gear-parity] surfaces naming an item outside their own input\'s plan: ' + result.drift);
+  console.log('[audit:gear-parity] catalog chips on a layer the trip does not require: ' + result.layerDrift
+    + ' (requirement-scope half covers ' + result.layerCategories.length + ' matrix categor'
+    + (result.layerCategories.length === 1 ? 'y' : 'ies') + ': ' + result.layerCategories.join(', ') + ')');
+  console.log('[audit:gear-parity] kit chips outside the engine strategy projection: ' + result.kitDrift
+    + ' (kit half covers ' + result.kitChecked + ' scenario(s) across '
+    + (result.kitCategories || []).length + ' categor'
+    + ((result.kitCategories || []).length === 1 ? 'y' : 'ies') + ': ' + (result.kitCategories || []).join(', ') + ')');
+  console.log('[audit:gear-parity] severity splits reported, not failed (classic bare token vs forecast magnitude): '
+    + result.severitySplits.length);
+
+  // Anti-no-op floor: the readers must have actually read something, in every
+  // planned category. A surface quietly rendering nothing passes the drift
+  // check above with flying colours — this is what makes that impossible.
+  const problems = auditFloorProblems(result);
+  if (problems.length) {
+    console.error('');
+    console.error('✗ audit:gear-parity: ' + problems.join('; ')
+      + ' — a surface that renders nothing is not a surface that agrees.');
+    process.exit(1);
+  }
+
+  if (result.drift) {
+    console.error('');
+    console.error('✗ audit:gear-parity: ' + result.drift + ' scenario(s) name an item (or fill a layer) the engine does not recommend '
+      + 'for the input that surface was given:');
+    for (const n of result.notes) console.error('  - ' + n);
+    console.error('  Fix the surface (or teach the engine — but never let a surface answer on its own).');
+    process.exit(1);
+  }
+
+  console.log('✓ audit:gear-parity: every catalog item either surface names is inside the engine plan for its own input.');
+
+  if (result.severitySplits.length) {
+    // Reported, never failed (see the header). Capped: 60-odd full plan dumps
+    // pushed the one number that matters off the screen, and the delta is the
+    // informative half anyway — --list-severity prints every scenario.
+    const showAll = process.argv.includes('--list-severity');
+    const shown = showAll ? result.severitySplits : result.severitySplits.slice(0, 12);
+    console.log('\n=== severity-promoted picks (same named condition, no magnitude on the token side)');
+    for (const s of shown) console.log('  · ' + s);
+    if (!showAll && result.severitySplits.length > shown.length) {
+      console.log('  … and ' + (result.severitySplits.length - shown.length) + ' more (--list-severity to print all)');
+    }
+  }
+  process.exit(0);
+}
+
+const isDirectRun = process.argv[1]
+  && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error('✗ audit:gear-parity: ' + (err && err.stack ? err.stack : err));
+    process.exit(1);
+  });
+}

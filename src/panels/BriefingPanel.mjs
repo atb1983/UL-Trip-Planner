@@ -624,6 +624,18 @@ function _brBuildOverview(draft, opts) {
 // head (+ separator) and persists under a per-card key (missing key =
 // expanded). stopPropagation keeps the card's own tap-to-full-panel onclick
 // from firing when the user collapses/expands.
+// The KNOWN SECOND COPY of the collapsible-card wiring. The one owner is
+// js/card-toggle.mjs (`wireCardToggle`) — every ESM surface (the Active Trip
+// cards, the pack advisory, the weight-breakdown card) imports it, and the
+// `.br-card-toggle` rules live once in src/styles/styles/_panel-primitives.css.
+//
+// This function cannot import it: this file is a classic GAS include and its
+// header forbids `import` statements outright (see the include pipeline, §4.6
+// of AGENTS.md). Reaching the shared module would need a `window.*` bridge and
+// a load-order dependency, which is a worse trade than ~30 duplicated lines —
+// so the duplication is recorded here instead of hidden. If this panel ever
+// becomes an ES module, delete this function and call `wireCardToggle`; there
+// is nothing else to change.
 function _wireBrCardToggle(slotEl, cardSel, key) {
   try {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;

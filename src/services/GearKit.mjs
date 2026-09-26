@@ -737,12 +737,31 @@ var LAYER_SETS = {
   'Other': { anyOf: [], base: ['Other'], tiers: [] }
 };
 
-// @returns {{req: string[], anyOf: string[][], reasons: Object}} `reasons`
-//   attributes every required layer to the TRIGGER that required it —
-//   'base' (always), 'temp' (a cold tier), 'weather' (rain/snow/wind, set in
-//   requiredLayersForBand) or 'shape' (a night out, set in
-//   requiredLayersForMode). This is what lets a surface say WHY a layer is on
-//   the list instead of re-guessing it from the item's name or rating.
+// The TIER of one required layer, from the TRIGGER that asked for it: the
+// base kit, the temperature ladder and the WEATHER are requirements ('must'),
+// while the layer a night out adds "just in case" — the shape trigger — is
+// the plan's suggestion ('auto'). Both surfaces render this ONE table (the
+// Gear Pack's row tiers and the optimizer's required-slot indicators), so a
+// night-out static layer cannot be a red requirement on one screen and a
+// suggestion on the other.
+function tierForReason(reason) {
+  return reason === 'shape' ? 'auto' : 'must';
+}
+
+function tiersFromReasons(reasons) {
+  var out = {};
+  for (var k in reasons) if (Object.prototype.hasOwnProperty.call(reasons, k)) out[k] = tierForReason(reasons[k]);
+  return out;
+}
+
+// @returns {{req: string[], anyOf: string[][], reasons: Object, tiers: Object}}
+//   `reasons` attributes every required layer to the TRIGGER that required it
+//   — 'base' (always), 'temp' (a cold tier), 'weather' (rain/snow/wind, set
+//   in requiredLayersForBand) or 'shape' (a night out, set in
+//   requiredLayersForMode) — and `tiers` states the SEVERITY that trigger
+//   carries ('must' | 'auto', see tierForReason). Together they let a surface
+//   say WHY a layer is on the list and HOW HARD it is, instead of re-guessing
+//   either from the item's name or rating.
 function requiredLayers(catKey, tempKey) {
   var spec = LAYER_SETS[catKey] || { anyOf: [], base: [], tiers: [] };
   var idx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
@@ -755,7 +774,7 @@ function requiredLayers(catKey, tempKey) {
     for (var a = 0; a < add.length; a++) if (reasons[add[a]] == null) reasons[add[a]] = 'temp';
     req = req.concat(add);
   }
-  return { req: req, anyOf: spec.anyOf || [], reasons: reasons };
+  return { req: req, anyOf: spec.anyOf || [], reasons: reasons, tiers: tiersFromReasons(reasons) };
 }
 
 // Declarative cardinality contract shared by the optimizer cards, pack
@@ -1036,7 +1055,7 @@ function requiredLayersForBand(catKey, tempKey, weather) {
       if (req.indexOf('shell') === -1) { req.push('shell'); reasons['shell'] = 'weather'; }
     }
   }
-  return { req: req, anyOf: base.anyOf || [], reasons: reasons };
+  return { req: req, anyOf: base.anyOf || [], reasons: reasons, tiers: tiersFromReasons(reasons) };
 }
 
 function strategyCategoryPolicy(mode, catKey) {
@@ -1072,10 +1091,11 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape) {
   }
   // `reasons` describes what is REQUIRED, so it must not outlive a layer the
   // mode just removed (Ultralight's no-cook stove/fuel) — a caller asking
-  // "why is this layer here?" for a layer that is not here is a bug.
+  // "why is this layer here?" for a layer that is not here is a bug. The
+  // tiers are the same projection of the same reasons.
   var outReasons = {};
   for (var i = 0; i < req.length; i++) if (reasons[req[i]] != null) outReasons[req[i]] = reasons[req[i]];
-  return { req: req, anyOf: base.anyOf || [], reasons: outReasons };
+  return { req: req, anyOf: base.anyOf || [], reasons: outReasons, tiers: tiersFromReasons(outReasons) };
 }
 
 // SUGGEST catalog entries matching a band × activity + strategy — the SAME
@@ -1098,7 +1118,21 @@ function suggestMatchesWeather(item, weather) {
   return item.weather.indexOf(normWeather(weather)) !== -1;
 }
 
-function suggestFor(catKey, tempKey, actKey, mode, shape, weather) {
+// `opts.completeCatalog` is the ONE opt-out from the category-level shape
+// gate below, for a surface that is NOT projecting a trip (the Gear Optimizer
+// with its Live Simulator OFF is a whole-catalog checklist at every band, and
+// it has to ask for that by name).
+function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
+  // THE CATEGORY-LEVEL SHAPE GATE, owned here. A category the trip's shape
+  // leaves out (a day trip has no Sleep and no Shelter plan) has no catalog
+  // picks at all — and because this is the one lookup every surface reads, no
+  // caller can hand one out by forgetting a second call. That is exactly how
+  // the surfaces drifted: the Gear Pack's gap-fill and the optimizer's kit
+  // cards each re-decided the gate, and the optimizer's matrix cells had
+  // forgotten it entirely, so a day simulation still recommended a sleeping
+  // pad in the Sleep column and its own kit card denied one. The gate is the
+  // same `categoryInShape` verdict `strategyPlan` reports as `inShape`.
+  if (!(opts && opts.completeCatalog) && !categoryInShape(catKey, shape)) return [];
   var list = SUGGEST[catKey] || [];
   var normalizedMode = String(mode || '').toLowerCase().trim();
   var policy = strategyCategoryPolicy(normalizedMode, catKey);
@@ -1512,6 +1546,7 @@ var GearKit = {
   weatherSeverity: weatherSeverity,
   requiredLayersForBand: requiredLayersForBand,
   requiredLayersForMode: requiredLayersForMode,
+  tierForReason: tierForReason,
   STRATEGY_CATEGORY_POLICY: STRATEGY_CATEGORY_POLICY,
   STRATEGY_SHAPE_POLICY: STRATEGY_SHAPE_POLICY,
   CONSUMABLE_MODEL: CONSUMABLE_MODEL,
