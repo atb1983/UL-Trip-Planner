@@ -47,6 +47,12 @@ const projectRoot = resolve(fileURLToPath(import.meta.url), '..', '..');
 const SKIP_DIRS = new Set([
   'public', 'node_modules', '.git', '.freebuff', 'desktop', 'mobile',
   'proposal', 'docs', 'fixtures', 'assets',
+  // A NESTED WORKTREE (`.kilo/worktrees/…`) is another checkout of this same
+  // project, not this repo's sources: a finding there pairs one tree's JS with
+  // another tree's CSS and can never be fixed here. `check-parse5-fragile.mjs`
+  // already excludes `.kilo` for the same reason — this audit was the one
+  // still scanning it (its single red finding named a worktree file).
+  '.kilo',
 ]);
 
 export const PREAMBLE_PATH = 'src/styles/styles/_preamble.css';

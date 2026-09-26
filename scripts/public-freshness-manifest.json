@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "52131d1ad8d58f17",
+      "dest": "0dd7d7cf17f211c7",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -34,7 +34,7 @@
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
         "src/components/GearEditDialog.html": "ccfa1e29bfd4b014",
-        "src/components/GearItemDetail.mjs": "28a2043c7e4194b3",
+        "src/components/GearItemDetail.mjs": "daf6d289cc2d2d55",
         "src/components/GearPreviewOverlay.html": "503c368ae01a69aa",
         "src/components/GearSwapDialog.mjs": "a36ea631064ddb0f",
         "src/components/HeroRing.mjs": "988ef424affe6d80",
@@ -118,7 +118,7 @@
         "src/panels/GearClosetPanel.css": "a545a76f657e39cc",
         "src/panels/GearClosetPanel.mjs": "7cfed00cc3bba4fc",
         "src/panels/GearOptimizerPanel.css": "977c0971203352d3",
-        "src/panels/GearOptimizerPanel.mjs": "aa4a1ab79f3f56bc",
+        "src/panels/GearOptimizerPanel.mjs": "7c34cd04e53c8016",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "55880b0a24f0d96f",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
@@ -172,7 +172,7 @@
         "src/shell/chrome/OfflineGate.mjs": "875c622b85f3d112",
         "src/shell/chrome/Rail.html": "eb9ff8f4145aca44",
         "src/shell/chrome/RailContextMenu.mjs": "d1c57f857bd16e54",
-        "src/shell/chrome/RailMounts.mjs": "b3f3435e6051a80e",
+        "src/shell/chrome/RailMounts.mjs": "91b85225f609b998",
         "src/shell/chrome/Shell.html": "658cae16cddc0149",
         "src/shell/chrome/SidebarState.mjs": "f25c91f231c2ab61",
         "src/shell/chrome/Topbar.html": "8a9333636e1a3edb",
@@ -227,7 +227,7 @@
         "src/utils/UiKit.html": "1f5b3f89d2ef862c",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "ac05e66513466b0d",
+        "src/utils/ver.html": "ca1be83e6ddd06e8",
         "src/views/ActiveTripView.html": "5c46d29906de284f",
         "src/views/ActiveTripView.mjs": "d378dd2192f05f6e",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -340,7 +340,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "5a7515b20282b243",
+      "dest": "027c640ea96991cb",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "5ef22a6da8e326b1"

@@ -310,8 +310,9 @@ async function cacheFirst(request, cacheName) {
   try {
     // Verify a tile is a REAL image before caching it. Tile hosts send
     // `Access-Control-Allow-Origin: *`, so a CORS-mode fetch returns a
-    // readable response we can validate (ok + image/* content-type via the
-    // tested isImageContentType helper). NEVER cache opaque/unverifiable
+    // readable response we can validate (ok + a content-type that starts
+    // with image/ via the tested isImageContentType helper). NEVER cache
+    // opaque/unverifiable
     // responses: OSM returns HTML pages for over-zoom / rate-limit
     // requests, and caching those poisoned the tile cache — Chrome's
     // OpaqueResponseBlocking blocked them on every later load (repeated

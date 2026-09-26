@@ -445,7 +445,7 @@ function _isDeployedTabVisible(tabId) {
 }
 
 // Overnight detection (mirrors GearPackCore + TripOpportunityEngine).
-// A day trip has none of these signals: durationDays <= 1, no explicit
+// A day trip has none of these signals: durationDays ≤ 1, no explicit
 // overnight/duration flags, no nights count, and durationHours < 18.
 function _railIsOvernightTrip(draft) {
   if (!draft) return false;
