@@ -3382,6 +3382,29 @@ async function runTests() {
       'disabled rail tab shows a 🔒 lock badge on the icon tile (compact)');
     t.assert(/sidebar-labels #shell-rail \.rail-tab\.rail-locked \.rail-icon-wrap > \[aria-hidden="true"\]::after[\s\S]*content: '🔒'/.test(railHtmlSrc),
       'disabled rail tab shows a 🔒 lock badge in labels mode (glyph tile)');
+    // The corner marker must sit INSIDE the icon tile, never hanging off it.
+    // Both markers (the 🔒 lock and the ✓ done tick) used to hang 4-5px off
+    // the corner, and the COMPACT rail is only 45px wide — so the badge plus its
+    // 2px ring landed 0.5px from the rail's own `overflow: hidden !important` clip
+    // edge and the lock was visibly sliced (user report: "locked icons needs to
+    // be moved a bit further left so they are not offscreen"). Measured in a
+    // real browser with the shipping stylesheet (.freebuff/rail-lock-sweep.cjs):
+    // clearance 0.5px -> 5.5px. A negative offset here is the regression.
+    const _railMarkerRules = [
+      /\.rail-tab\.rail-locked \.rail-icon-wrap::after[\s\S]*?\}/,
+      /\.rail-tab\.rail-done \.rail-icon-wrap::after[\s\S]*?\}/,
+      /sidebar-labels #shell-rail \.rail-tab\.rail-done \.rail-icon-wrap > \[aria-hidden="true"\]::after[\s\S]*?\}/,
+      /sidebar-labels #shell-rail \.rail-tab\.rail-locked \.rail-icon-wrap > \[aria-hidden="true"\]::after[\s\S]*?\}/,
+    ];
+    for (const _re of _railMarkerRules) {
+      const _m = railHtmlSrc.match(_re);
+      if (!_m) { t.assert(false, 'rail corner-marker rule not found: ' + _re); continue; }
+      const _off = _m[0].match(/top:\s*(-?[\d.]+)px;\s*\n\s*right:\s*(-?[\d.]+)px;/);
+      t.assert(!!_off, 'rail corner-marker rule declares top/right offsets: ' + _m[0].slice(0, 60));
+      if (!_off) continue;
+      t.assert(parseFloat(_off[1]) >= 0 && parseFloat(_off[2]) >= 0,
+        'a rail corner marker sits inside its icon tile (got top: ' + _off[1] + 'px, right: ' + _off[2] + 'px)');
+    }
   });
 
   // ─── 24a.2. globalMountRail: deployed rail mirrors the stepper's
@@ -3950,6 +3973,41 @@ async function runTests() {
     t.assert(railHtml.includes('#shell-rail .rail-ctx-trigger:focus-visible')
       && railHtml.includes('outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4))'),
       'Rail.html gives the ⋯ trigger a visible chroma focus ring');
+  // The three dots must be VERTICALLY CENTRED in the trigger tile. The
+  // trigger sets `align-items: center`, and centring happens in the CONTENT
+  // box — so any bottom padding rides the dots up by half its value. A 5px
+  // bottom padding left the dots 2.5px high in EVERY rail mode (34px desktop,
+  // 44px mobile), which is what the user reported.
+  //
+  // That padding was a misread of the box model: the trigger has a FIXED
+  // height with border-box sizing, so the padding never opened a gap to the
+  // Dashboard pill — it was consumed inside the button and only shifted the
+  // content. Measured with the shipping stylesheet (.freebuff/rail-ctx-dots.cjs):
+  // dots 2.5px off-centre -> 0, gap to the pill unchanged at 8px. So the
+  // contract is "no bottom padding on the trigger"; spacing, if ever needed,
+  // belongs on the margin.
+  // Read the declarations out of the sheet instead of restating them. The
+  // comment is stripped FIRST: the explanatory block above literally contains
+  // the words "padding: 0", so a regex over the raw body matches the prose
+  // instead of the declaration (and a body-leading `(?:^|;)` guard misses it
+  // for the opposite reason). Both failure modes hid a live mutation here.
+  for (const _m of railHtml.matchAll(/\.rail-ctx-trigger\s*\{([^}]*)\}/g)) {
+    const _body = _m[1].replace(/\/\*[\s\S]*?\*\//g, '');
+    const _pad = _body.match(/padding-bottom:\s*([\d.]+)px/);
+    t.assert(!_pad,
+      'the ⋯ trigger declares no bottom padding (it would push the dots up by half its value)');
+    const _shorthand = _body.match(/(?:^|;|\s)padding:\s*([^;]+)/);
+    if (_shorthand) {
+      const _v = _shorthand[1].trim().split(/\s+/);
+      // CSS box shorthand: 1 value = all sides, 2 = vertical/horizontal,
+      // 3 = top / horizontal / bottom, 4 = top / right / bottom / left.
+      // The BOTTOM is v[0] only for 1 and 2 values.
+      const _bottom = _v.length <= 2 ? _v[0] : _v[2];
+      t.assert(_bottom === '0',
+        'the ⋯ trigger padding shorthand leaves the bottom at 0 (shorthand "'
+          + _v.join(' ') + '")');
+    }
+  }
     t.assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*rail-ctx-dots[\s\S]*animation: none/.test(railHtml),
       'Rail.html disables the ⋯ dot animation under prefers-reduced-motion');
     t.assert(railHtml.includes('.rail-options-row')

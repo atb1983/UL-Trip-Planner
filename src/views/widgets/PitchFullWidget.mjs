@@ -169,6 +169,9 @@
 
   // ── Camp checklist (shared with compact widget) ─────────────────
   var CC_KEY = 'td_pitch_camp_checklist';
+  // Upper bound on the dialog's day tabs — a long expedition is still a camp
+  // trip, and the tabs are rendered synchronously (see _openCampChecklist).
+  var CC_DAY_TAB_CAP = 31;
   var CC_ITEMS = [
     { key: 'pitch', ico: '⛺', label: 'Pitch tent' },
     { key: 'sleep', ico: '🛌', label: 'Set up sleeping system' },
@@ -266,6 +269,12 @@
         else if (typeof draft.nights === 'number' && draft.nights > 0) dayCount = Math.max(1, draft.nights);
         else if (draft.tripType === 'overnight') dayCount = 2;
       }
+      // dayCount sizes the dialog (one tab + one pass over CC_ITEMS per day),
+      // and it came straight off the draft with no ceiling: a trip whose
+      // durationDays is nonsense (or a unit mix-up) asks for thousands of day
+      // tabs, the synchronous render never returns, and the click reads as
+      // "nothing happened". A camp is days, not seasons — clamp it.
+      dayCount = Math.min(CC_DAY_TAB_CAP, Math.max(1, dayCount));
       var modalHtml = _renderCampChecklistModal(dayCount);
       // Same one-dialog rule as PitchWidget._openCampChecklist: never stack a
       // second #cc-modal-container (duplicate ids + a leftover Escape handler).
@@ -361,8 +370,22 @@
         }
       });
     } catch (err) {
+      // Never strand a half-built dialog. The backdrop is a full-screen fixed
+      // overlay at the camp-modal band, so a container appended before the
+      // throw would sit over the whole page with no working controls — the
+      // app dead to clicks, which is reported as "the button does nothing".
+      // Drop it, then say so out loud: a silent console.error is invisible to
+      // the one person who can tell us it failed.
+      try {
+        if (typeof container !== 'undefined' && container && container.parentNode) {
+          container.parentNode.removeChild(container);
+        }
+      } catch (_) { /* nothing left to clean up */ }
       if (typeof console !== 'undefined' && console.error) {
         console.error('[PitchFullWidget] _openCampChecklist failed:', err);
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast(_t('widget.pitch.campChecklistFailed', 'Camp Checklist could not be opened. Please try again.'), 'error'); } catch (_) {}
       }
     }
   }
@@ -439,7 +462,7 @@
       // nights list wind/gust/freeze/rain/moon in severity order.
       var advice = _drawerDerivedAdvice(conditions);
       days.push({
-        campName: (draft && draft.origin) || _t('widget.pitch.day', 'Day {n}', { n: days.length + 1 }),
+        campName: _pfPlaceLabel(draft, _t('widget.pitch.day', 'Day {n}', { n: days.length + 1 })),
         elev: null,
         exposure: null,
         windSpeed: conditions.windSpeed,
@@ -458,12 +481,39 @@
   }
 
   // ─── Fetch data ─────────────────────────────────────────────────
+  // A place as a NAME, never a bare coordinate pair (user request: "if we have
+  // the location name, it is better if we try to show it"). The designer keeps
+  // the name BESIDE the raw origin — `originName` / `cityInput` — and the
+  // drawer read `origin` alone, so a trip pinned to a map point printed
+  // "38.9840,-3.9298" in its header even when the trip carried a name. Same
+  // precedence the Active Trip view's own place label uses (originName →
+  // cityInput → origin) and the same canonical seam the full Pitch Guide panel
+  // uses: tdFormatLocation renders the stored home coords as "My location" and
+  // shortens any raw pair to 2 decimals. Seam absent (standalone) → the raw
+  // value, which is what this module always did.
+  function _pfPlaceLabel(draft, fallback) {
+    var fb = fallback || 'Current Location';
+    var candidates = draft ? [draft.originName, draft.cityInput, draft.origin] : [];
+    for (var i = 0; i < candidates.length; i++) {
+      var raw = candidates[i] == null ? '' : String(candidates[i]).trim();
+      if (!raw) continue;
+      if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
+        try {
+          var out = window.tdFormatLocation(raw);
+          if (out) return String(out);
+        } catch (_) { /* keep the raw value */ }
+      }
+      return raw;
+    }
+    return fb;
+  }
+
   function _fetchPitchData(dayIndex) {
     var fetched = _fetchPitchWeather();
     var draft = fetched.draft;
     var wx = fetched.weather;
     var current = _pitchConditionsFromCurrent(wx && wx.current);
-    var locName = (draft && draft.origin) || 'Current Location';
+    var locName = _pfPlaceLabel(draft);
 
     // Single source of truth: atActiveTripOverdue() derives from the
     // planned window (startDate + durationDays) + 60-min grace in
@@ -539,7 +589,10 @@
       result.rain = day.rain;
       result.moonPhase = day.moonPhase;
       result.moonIllum = day.moonIllum;
-      result.locName = day.campName;
+      // A real itinerary row carries no campName of its own — the trip's place
+      // is the trip's place, so fall back to the resolved label rather than
+      // blanking the drawer header.
+      result.locName = day.campName || locName;
       result.elev = day.elev;
       result.exposure = day.exposure;
       result.optimalHeading = day.optimalHeading;
@@ -1187,24 +1240,38 @@
     '</div>';
   }
 
+  // ONE delegated click listener per drawer BODY, not one listener per
+  // freshly-created button. Every render path rewrites `body.innerHTML`,
+  // which destroys listeners attached to the nodes inside it — so a render
+  // that produced the footer markup WITHOUT re-binding left the buttons
+  // visible, focusable and completely inert ("this is not working"). The
+  // body element itself survives every innerHTML write, so a listener on it
+  // cannot be orphaned: whatever markup is currently in the drawer answers
+  // the click. The flag keeps re-binding idempotent (each render calls this).
   function _bindFullGuideCta(body) {
-    if (!body || typeof body.querySelector !== 'function') return;
-    var cta = body.querySelector('[data-pg-open-full]');
-    if (cta && typeof cta.addEventListener === 'function') {
-      cta.addEventListener('click', function (ev) {
+    if (!body || typeof body.addEventListener !== 'function') return;
+    if (body._pgDrawerClickBound) return;
+    body._pgDrawerClickBound = true;
+    body.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      if (!t || typeof t.closest !== 'function') return;
+      var stop = function () {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      };
+      // Camp Checklist → the shared body dialog (the reported dead button).
+      if (t.closest('[data-pg-camp-checklist]')) { stop(); _openCampChecklist(); return; }
+      // Escalate to the full-screen Campsite Simulator modal.
+      if (t.closest('[data-pg-open-full]')) {
+        stop();
         if (typeof window !== 'undefined' && typeof window.pitchGuideOpenFullPanel === 'function') {
           try { window.pitchGuideOpenFullPanel(body, {}); } catch (_) { /* best-effort */ }
         }
-      });
-    }
-    var ccBtn = body.querySelector('[data-pg-camp-checklist]');
-    if (ccBtn && typeof ccBtn.addEventListener === 'function') {
-      ccBtn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        _openCampChecklist();
-      });
-    }
+        return;
+      }
+      // No-data state's "Add API key" action — same orphan class as the two
+      // footer CTAs, so it rides the same delegated owner.
+      if (t.closest('[data-wf-demo-action]')) { stop(); _openApiKeys(); }
+    });
   }
 
   // ─── Shared render entry ────────────────────────────────────────
@@ -1230,13 +1297,6 @@
         emptyCta +
       '</div>' +
       _renderFullGuideCta();
-      var emptyBtn = typeof body.querySelector === 'function' ? body.querySelector('[data-wf-demo-action]') : null;
-      if (emptyBtn && typeof emptyBtn.addEventListener === 'function') {
-        emptyBtn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _openApiKeys();
-        });
-      }
       _bindFullGuideCta(body);
       return;
     }
@@ -1306,7 +1366,11 @@
     var body = typeof slotEl.querySelector === 'function' ? slotEl.querySelector('#at-insp-pitch-body') : null;
     if (!body) body = slotEl;
     if (typeof body === 'object' && body && typeof body.innerHTML === 'string') {
-      body.innerHTML = _renderSkeleton();
+      // _renderSkeleton(body) — it renders INTO the body it is handed. Called
+      // with no argument it returned undefined, so the mount wrote the literal
+      // text "undefined" into the panel for one frame before _renderInto
+      // replaced it.
+      _renderSkeleton(body);
     }
     _renderInto(body);
     _bindPdfExport(slotEl);
@@ -1329,7 +1393,7 @@
     }
     _pfMarkShown();
     if (typeof bodyEl === 'object' && bodyEl && typeof bodyEl.innerHTML === 'string') {
-      bodyEl.innerHTML = _renderSkeleton();
+      _renderSkeleton(bodyEl); // renders into the body it is handed (see mountPitchFull)
     }
     _renderInto(bodyEl);
     _bindPdfExport(bodyEl);

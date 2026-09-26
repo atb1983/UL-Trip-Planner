@@ -57,6 +57,13 @@ function buildMockSlot() {
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
+    // The card's actions are owned by the SLOT (one delegated listener), so
+    // the harness has to be able to receive that binding — the per-node
+    // listeners it used to capture no longer exist on purpose.
+    addEventListener(type, fn) {
+      if (type === 'click') slot._clickHandlers['slot-click'] = fn;
+      if (type === 'keydown') slot._clickHandlers['slot-keydown'] = fn;
+    },
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
     querySelector(selector) {
@@ -167,10 +174,15 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    const clickFn = slot._clickHandlers['widget-click'];
-    t.assert(typeof clickFn === 'function', 'widget click handler attached');
+    const clickFn = slot._clickHandlers['slot-click'];
+    t.assert(typeof clickFn === 'function', 'slot answers the card click');
     if (typeof clickFn === 'function') {
-      clickFn({ type: 'click', target: { closest: function () { return null; } } });
+      // A click on the card chrome: inside the pitch card, on no control.
+      clickFn({
+        type: 'click',
+        target: { closest: function (sel) { return sel === '.pitch-widget' ? {} : null; } },
+        stopPropagation: function () {},
+      });
     }
     t.assert(subpanelCalls.length === 1 && subpanelCalls[0].id === 'pitch',
       'click calls openWidgetSubPanel("pitch")');
@@ -178,6 +190,76 @@ async function runTests() {
       'subpanel title is Pitch Guide');
     t.assert(subpanelCalls[0].opts.icon === '🏕️',
       'subpanel icon is tent');
+  });
+
+  await tester.group('card actions are owned by the SLOT, so a re-render cannot orphan them', (t) => {
+    // User report: '<button type="button" class="pw-btn"
+    // id="pwBtnCampChecklist">🏕️ Camp Checklist</button> this is not
+    // working'. Measured in the served app: after a render path rewrites the
+    // card markup (the AT already re-attaches the WAM because "async renders
+    // wipe" the card's children), the button is still on screen, focusable
+    // and completely inert — its listener died with the node. The SLOT is the
+    // node the shell owns and never rebuilds, so the click is owned there.
+    // Same contract as PitchFullWidget._bindFullGuideCta.
+    t.assert(/pwCcBtn\.addEventListener/.test(mjsSrc) === false,
+      'no per-node listener on #pwBtnCampChecklist');
+    t.assert(/slotEl\.addEventListener\('click'/.test(mjsSrc),
+      'the slot carries the delegated click owner');
+
+    // Behaviour: the slot handler answers the button — and keeps answering
+    // after the markup is rewritten under it.
+    const appended = [];
+    function makeListEl() {
+      return {
+        innerHTML: '',
+        querySelectorAll: function () { return []; },
+      };
+    }
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
+    });
+    sb.sandbox.document = {
+      getElementById: function () { return null; },
+      createElement: function () {
+        return {
+          id: '',
+          innerHTML: '',
+          parentNode: { removeChild: function () {} },
+          querySelector: function (sel) { return sel === '#cc-list' ? makeListEl() : null; },
+          querySelectorAll: function () { return []; },
+        };
+      },
+      body: { appendChild: function (node) { appended.push(node); } },
+      addEventListener: function () {},
+    };
+    sb.sandbox.window.atReadTripDraft = function () { return { tripType: 'overnight', durationDays: 2 }; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    const clickFn = slot._clickHandlers['slot-click'];
+    t.assert(typeof clickFn === 'function', 'the slot handler is bound at mount');
+
+    // Simulate the wipe: the same markup is written again by another render
+    // path, so the slot's children (and every listener on them) are new.
+    slot.innerHTML = slot.innerHTML;
+    t.assert(typeof slot._clickHandlers['slot-click'] === 'function',
+      'the slot handler is the same node, so the wipe cannot remove it');
+
+    const ev = {
+      target: { closest: function (sel) { return sel === '#pwBtnCampChecklist' ? {} : null; } },
+      stopPropagation: function () {},
+    };
+    clickFn(ev);
+    t.assert(appended.length === 1,
+      'the Camp Checklist button opens its dialog after the wipe (got ' + appended.length + ')');
+    t.assert(appended[0] && String(appended[0].innerHTML).indexOf('cc-modal-backdrop') !== -1,
+      'and the dialog markup is the Camp Setup Checklist');
+
+    // Re-mounting must not stack a second handler on the same slot.
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(slot._clickHandlers['slot-click'] === clickFn,
+      're-mount keeps the one handler (no stacked listeners)');
   });
 
   await tester.group('demo/API-key strategy: missing weather key labels badge Demo data + CTA', (t) => {

@@ -31,7 +31,17 @@
       // no dashboard slot, so no gallery entry here (the AT mounts it in
       // slot-elevation-at via its own profiles, not the dashboard catalogue).
       { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#7dd3fc', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', galleryFeatured: true, tripSlot: 'slot-hydration-at', desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
-      { id: 'slot-gear-checklist', label: 'Gear Checklist', icon: '✅', accent: '#ef4444', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Essential gear checklist with check/uncheck tracking.' },
+      // The Gear Checklist entry that used to live here is GONE: there is no
+      // GearChecklistWidget implementation, the dashboard template never emits
+      // a #slot-gear-checklist element, and the Active Trip has no such slot
+      // either — so the card advertised a Dashboard switch that persisted
+      // td_widget_visibility for a key nothing read, and the user could never
+      // see the widget it promised (user report: "I don't think this is true.
+      // we don't have this widget shown in the dashboard"). The gear checklist
+      // DATA is not gone — TripDialer, the Hydration widget and the Active Trip
+      // gear panel all still read td_gear_checklist; only the standalone widget
+      // never existed. Do not re-add a catalogue entry here without a real
+      // widget to mount AND a slot on the surface it claims.
       { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#f87171', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Your personal gear catalog and pack weight tracker.' },
       // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
       // ONLY — no dashboard slot, so no gallery entries here (the AT mounts
@@ -102,10 +112,24 @@
       // loaded saved route / start → destination → waypoints on a mini map
       // with waypoint pills + stats). It is also the trip's ONE check-in card
       // since the Waypoint Check-In widget was merged into it (user request
-      // 2026-09): the current-waypoint row carries the action. It is not
-      // plugin-gated — it reads the trip draft + saved routes directly, same
-      // as the AT map opener.
-      { id: 'slot-trip-route-at', label: 'Trip Route', icon: '🗺️', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-trip-route-at', desc: 'This trip\'s route on a mini map with waypoint pills and distance / ascent / duration stats.' },
+      // 2026-09): the current-waypoint row carries the action.
+      //
+      // MAP-owned (user request 2026-09: "Trip Route should be map owned") —
+      // it draws a Leaflet map + tiles, so the canonical registry meta and the
+      // Full panel's meta were ALREADY pluginId: 'map', tier: 'pro'. This
+      // gallery entry still said 'system' with no tier, which did more than
+      // paint the wrong brand icon and the wrong credit badge: _pluginEnabled(
+      // 'system') is always true, so isPluginUnavailable() never locked the
+      // card and the Active Trip switch stayed live — while the registry's
+      // _pluginUnavailable gate cleared the slot with the Map plugin off. The
+      // gallery was offering a switch over a card that could never mount.
+      // plugins/pluginId parity is enforced by audit:widget-plugins check 2
+      // (the surfaces map is the authority) + the pins in
+      // retired-dashboard-widgets.tests.js.
+      // accent = the MAP plugin's canonical tint for this surface
+      // (fixtures/plugin-surfaces.json5 → emerald-light #34d399), not a
+      // one-off gallery hex — the gallery must paint what the widget paints.
+      { id: 'slot-trip-route-at', label: 'Trip Route', icon: '🗺️', accent: '#34d399', category: 'trips', type: 'grid', pluginId: 'map', tier: 'pro', dashboardSlot: null, tripSlot: 'slot-trip-route-at', desc: 'This trip\'s route on a mini map with waypoint pills and distance / ascent / duration stats.' },
       // User request: the Timeline and On-Trail Water Radar are
       // Active-Trip-only widgets — they must never be shown on the dashboard
       // (dashboardSlot: null + AT slot id, same pattern as Pitch Guide /

@@ -520,6 +520,36 @@ globalThis.tdEnvComputeBestTimes = function tdEnvComputeBestTimes(sun, state) {
   return { depart: fmt(sun.sunrise + 15), arrive: fmt(sun.sunset - 30) };
 };;
 
+/**
+ * ONE answer to "how many calendar days does this trip touch", from the trip's
+ * ACTUAL start → end date, not the stored fractional duration.
+ *
+ * This count is the trip's shape, and it drives THREE things that must never
+ * disagree: how many day chips the strip renders, which day indices are valid
+ * selections (tdEnvPreviewDayIndex), and whether the card summarises a window
+ * at all (tdEnvWindowAggregate). An overnight plan — start 23:33, end 08:25,
+ * durationDays ≈ 0.37 — spans TWO calendar days, so it gets two chips and a
+ * two-day window summary. Reading `ceil(durationDays)` instead answers 1, and
+ * the All chip then showed a single current temperature with no min/max even
+ * though D1 and D2 were sitting right above it (user report). Always 1 for a
+ * trip with no usable start/end date.
+ */
+globalThis.tdEnvCalendarDayCount = function tdEnvCalendarDayCount(state) {
+  if (!state || !state.startDate) return 1;
+  var start = new Date(state.startDate);
+  if (isNaN(start.getTime())) return 1;
+  var end = (typeof globalThis.tdTripEndDate === 'function') ? globalThis.tdTripEndDate(state) : null;
+  if (!end || isNaN(end.getTime())) {
+    // No end resolvable: fall back to the stored duration, rounded UP, so a
+    // multi-day plan is still treated as multi-day.
+    var dur = (typeof state.durationDays === 'number' && isFinite(state.durationDays)) ? state.durationDays : 1;
+    return Math.max(1, Math.ceil(dur));
+  }
+  var startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  var endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  return Math.max(1, Math.round((endDay - startDay) / 86400000) + 1);
+};
+
 globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wxAll) {
   // Multi-day window summary (user requirement): for trips spanning 2+ days
   // the Conditions banner switches to a window aggregate — coldest low,
@@ -530,7 +560,13 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   // payload anchors a ± range and the seasonal sample covers the last-resort
   // case, so the line never reads "—". Returns null for single-day trips.
   if (!state || !state.startDate) return null;
-  var daysCount = Math.max(1, Math.ceil(typeof state.durationDays === 'number' ? state.durationDays : 1));
+  // The trip's CALENDAR span, from the shared resolver — NOT ceil(durationDays).
+  // A 23:33 → 08:25 overnight is durationDays ≈ 0.37, so the old read answered
+  // 1, refused to summarise, and the All chip showed one bare temperature with
+  // no min/max while the strip above it offered D1 and D2.
+  var daysCount = (typeof globalThis.tdEnvCalendarDayCount === 'function')
+    ? globalThis.tdEnvCalendarDayCount(state)
+    : Math.max(1, Math.ceil(typeof state.durationDays === 'number' ? state.durationDays : 1));
   if (daysCount < 2) return null;
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
@@ -614,25 +650,49 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
  * belongs to a previous trip / falls outside the window is dropped, exactly as
  * tdEnvPreviewDate always did) and then handed back as an index.
  */
+/**
+ * Is the conditions card on the NOW scope? "Now" is the live current reading
+ * at the card's own location — the realtime slot wxAll is built from — and is
+ * deliberately NOT a day and NOT the trip window, so it needs its own flag: -1
+ * from tdEnvPreviewDayIndex already means "the whole window", which is exactly
+ * the state a user on Now must NOT trigger (the window would replace the
+ * current reading with a multi-day min/max).
+ *
+ * Preview-only, like _tdEnvPreviewDay: it never touches the trip's real dates.
+ */
+globalThis.tdEnvPreviewIsNow = function tdEnvPreviewIsNow(state) {
+  if (!state || !state.startDate) { globalThis._tdEnvPreviewNow = false; return false; }
+  if (globalThis._tdEnvPreviewNow !== true) return false;
+  // The day index is the ONE scope authority, so a day always wins a tie. The
+  // chip handlers clear the other flag on every tap, but a flag can also be
+  // left set by an earlier session state (or set directly), and "Now + day 2"
+  // has no reading: with the flag honoured the card would show the current
+  // reading while the chip highlighted day 2 — the exact chip/value
+  // disagreement this resolver exists to prevent.
+  if (typeof globalThis.tdEnvPreviewDayIndex === 'function'
+      && globalThis.tdEnvPreviewDayIndex(state) >= 0) {
+    globalThis._tdEnvPreviewNow = false;
+    return false;
+  }
+  return true;
+};
+
 globalThis.tdEnvPreviewDayIndex = function tdEnvPreviewDayIndex(state) {
   if (!state || !state.startDate) { globalThis._tdEnvPreviewDay = null; return -1; }
   var raw = globalThis._tdEnvPreviewDay;
+  // On Now there is no day selection to resolve — the flag owns the scope.
   if (!raw) return -1;
   var tripDay = String(state.startDate).slice(0, 10);
   var pDay = String(raw).slice(0, 10);
   var t0 = new Date(tripDay + 'T00:00:00');
   var p0 = new Date(pDay + 'T00:00:00');
   if (isNaN(t0.getTime()) || isNaN(p0.getTime())) { globalThis._tdEnvPreviewDay = null; return -1; }
-  // Calendar-day count from the trip's actual end date, not the stored
-  // fractional duration — an overnight plan (durationDays ≈ 0.48) spans
-  // 2 calendar days, so both chips are valid selection targets.
-  var end = (typeof globalThis.tdTripEndDate === 'function') ? globalThis.tdTripEndDate(state) : null;
-  var days = 1;
-  if (end && !isNaN(end.getTime())) {
-    var startDay = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate());
-    var endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-    days = Math.round((endDay - startDay) / 86400000) + 1;
-  }
+  // The trip's calendar span, from the shared resolver — the SAME count the
+  // strip renders chips from and the window aggregate summarises over, so a
+  // chip can never exist for a day the card refuses to narrow to.
+  var days = (typeof globalThis.tdEnvCalendarDayCount === 'function')
+    ? globalThis.tdEnvCalendarDayCount(state)
+    : 1;
   var diff = Math.round((p0 - t0) / 86400000);
   if (diff < 0 || diff >= days) { globalThis._tdEnvPreviewDay = null; return -1; }
   return diff;

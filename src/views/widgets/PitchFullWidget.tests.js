@@ -52,8 +52,20 @@ function buildMockSlot() {
     _innerHTML: '',
     _textByFingerprint: {},
     _nodesByFingerprint: {},
+    // The drawer body owns ONE delegated click listener (the footer CTAs are
+    // re-created by every render), so the slot has to be able to record it —
+    // and dispatch to it with a target that answers closest().
+    _listeners: {},
+    _writes: [],
+    addEventListener(evt, fn) { slot._listeners[evt] = fn; },
+    contains() { return true; },
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._nodesByFingerprint = {}; },
+    set innerHTML(v) {
+      this._writes.push(String(v));
+      this._innerHTML = String(v);
+      this._textByFingerprint = {};
+      this._nodesByFingerprint = {};
+    },
     querySelector(selector) {
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
@@ -98,6 +110,14 @@ function buildMockSlot() {
           self._textByFingerprint[fp + '|banner'] = (self._textByFingerprint[fp + '|banner'] || '') + html;
         },
         parentNode: {},
+        // Delegated dispatch: the body listener asks the click target whether
+        // it (or an ancestor) matches the CTA selector.
+        closest(sel) {
+          if (sel === '[data-pg-camp-checklist]' && fp === '[data-pg-camp-checklist]') return node;
+          if (sel === '[data-pg-open-full]' && fp === '[data-pg-open-full]') return node;
+          if (sel === '[data-wf-demo-action]' && fp === '[data-wf-demo-action]') return node;
+          return null;
+        },
       };
       // Record event listeners so tests can assert click wiring.
       node._listeners = {};
@@ -258,7 +278,9 @@ async function runTests() {
     t.assert(empty.body.indexOf('data-pg-open-full') !== -1,
       'CTA emitted in no-data state');
 
-    // (c) Click on the CTA routes to the full-screen modal opener.
+    // (c) Click on the CTA routes to the full-screen modal opener. The click is
+    // dispatched through the body's DELEGATED listener — that is where the
+    // wiring lives, so a per-node listener here would prove nothing.
     const opened = [];
     const sb = buildSandbox({
       atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
@@ -270,10 +292,138 @@ async function runTests() {
     sb.sandbox.window.mountPitchFull(slot);
     const cta = slot.querySelector('[data-pg-open-full]');
     t.assert(!!cta, 'CTA node queryable from the bare-slot body');
-    if (cta && cta._listeners && typeof cta._listeners.click === 'function') {
-      cta._listeners.click({ stopPropagation: function () {} });
+    t.assert(typeof slot._listeners.click === 'function',
+      'the drawer body carries one delegated click listener');
+    if (typeof slot._listeners.click === 'function') {
+      slot._listeners.click({ target: cta, stopPropagation: function () {} });
     }
     t.assert(opened.length === 1, 'CTA click calls window.pitchGuideOpenFullPanel once (got ' + opened.length + ')');
+  });
+
+  await tester.group('the footer CTAs survive a re-render of the drawer body', (t) => {
+    // User report: the Camp Checklist button was in the DOM, looked right and
+    // did nothing. Every render path rewrites body.innerHTML, which destroys a
+    // listener attached to a button inside it — so a render that emitted the
+    // footer without re-binding left the pair inert. The delegated listener
+    // lives on the BODY, which survives those writes, so the contract is:
+    // rewriting the body must not cost the CTAs their click.
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
+    const opened = [];
+    sb.sandbox.window.pitchGuideOpenFullPanel = function () { opened.push('open'); };
+    // The dialog is a <body>-level container; stub just enough of `document` for
+    // _openCampChecklist to append it (the assertions below read the stub).
+    const appended = [];
+    sb.sandbox.document = {
+      getElementById: function () { return null; },
+      createElement: function () {
+        const node = {
+          id: '', innerHTML: '', parentNode: null,
+          querySelector: function () { return { innerHTML: '', querySelectorAll: function () { return []; }, setAttribute: function () {}, getAttribute: function () { return null; }, classList: { toggle: function () {} }, addEventListener: function () {} }; },
+          querySelectorAll: function () { return []; }
+        };
+        return node;
+      },
+      body: {
+        appendChild: function (n) { appended.push(n); n.parentNode = this; return n; },
+        removeChild: function (n) {
+          const i = appended.indexOf(n);
+          if (i !== -1) appended.splice(i, 1);
+          n.parentNode = null;
+          return n;
+        }
+      },
+      addEventListener: function () {},
+      removeEventListener: function () {}
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot(); // bare slot → body is the slot itself
+    sb.sandbox.window.mountPitchFull(slot);
+    const delegated = slot._listeners.click;
+    t.assert(typeof delegated === 'function', 'body is delegated-wired at mount');
+
+    // A re-render wipes every child node (innerHTML) — exactly what _renderInto
+    // does on a day change, a weather refresh or a no-data→live swap.
+    slot.innerHTML = '<div class="pg-open-full-cta-row">'
+      + '<button type="button" class="pg-open-full-cta" data-pg-camp-checklist>Camp Checklist</button>'
+      + '<button type="button" class="pg-open-full-cta" data-pg-open-full>Open full pitch guide</button>'
+      + '</div>';
+    t.assert(slot._listeners.click === delegated,
+      'the re-render neither removed nor replaced the body listener');
+
+    const cc = slot.querySelector('[data-pg-camp-checklist]');
+    t.assert(!!cc, 'the Camp Checklist button is in the re-rendered markup');
+    delegated({ target: cc, stopPropagation: function () {} });
+    t.assert(appended.length === 1 && appended[0].id === 'cc-modal-container',
+      'clicking it after the re-render still opens the dialog (appended ' + appended.length + ')');
+
+    const full = slot.querySelector('[data-pg-open-full]');
+    delegated({ target: full, stopPropagation: function () {} });
+    t.assert(opened.length === 1, 'the sibling full-guide CTA still fires (got ' + opened.length + ')');
+
+    // The dialog must never be left stranded: a throw AFTER the append would
+    // otherwise cover the page with a dead full-screen backdrop. Fail on the
+    // first query inside the dialog, i.e. strictly after it was appended.
+    sb.sandbox.document.createElement = function () {
+      return { id: '', innerHTML: '', parentNode: null, querySelector: function () { throw new Error('boom'); }, querySelectorAll: function () { return []; } };
+    };
+    const cc2 = slot.querySelector('[data-pg-camp-checklist]');
+    delegated({ target: cc2, stopPropagation: function () {} });
+    t.assert(appended.length === 1,
+      'a dialog that throws after appending removes itself instead of stranding a backdrop (left ' + appended.length + ')');
+
+    // The mount's loading pass: _renderSkeleton renders INTO the body it is
+    // handed. Called with no argument it returned undefined, so the panel was
+    // painted with the literal text "undefined" for a frame.
+    const sk = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; } });
+    vm.runInContext(stripEsm(mjsSrc), sk.sandbox);
+    const skSlot = buildMockSlot();
+    sk.sandbox.window.mountPitchFull(skSlot);
+    t.assert(skSlot._writes.length > 0 && skSlot._writes[0].indexOf('pg-skeleton') !== -1,
+      'the mount paints the loading skeleton (first write: ' + String(skSlot._writes[0]).slice(0, 40) + ')');
+    const sub = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; } });
+    vm.runInContext(stripEsm(mjsSrc), sub.sandbox);
+    const subSlot = buildMockSlot();
+    sub.sandbox.window.mountPitchSubPanel(subSlot, {});
+    t.assert(subSlot._writes.length > 0 && subSlot._writes[0].indexOf('pg-skeleton') !== -1,
+      'the sub-panel mount paints the same skeleton (first write: ' + String(subSlot._writes[0]).slice(0, 40) + ')');
+
+    // The dialog's day tabs are rendered synchronously, so an unbounded
+    // durationDays off the draft would ask for thousands of them. (A 40-day
+    // draft: past the 31-day cap, but still small enough that the drawer
+    // itself renders — the point is the DIALOG's tab count.)
+    const wild = buildSandbox({
+      atReadTripDraft: function () { return { origin: 'Yosemite', durationDays: 40, nights: 40 }; },
+      weatherService: { getWeatherData: function () { return liveWeather(); } }
+    });
+    const wildAppended = [];
+    wild.sandbox.document = {
+      getElementById: function () { return null; },
+      createElement: function () {
+        return {
+          id: '', innerHTML: '', parentNode: null,
+          querySelector: function () { return { innerHTML: '', querySelectorAll: function () { return []; }, setAttribute: function () {}, getAttribute: function () { return null; }, classList: { toggle: function () {} }, addEventListener: function () {} }; },
+          querySelectorAll: function () { return []; }
+        };
+      },
+      body: {
+        appendChild: function (n) { wildAppended.push(n); n.parentNode = this; return n; },
+        removeChild: function (n) { const i = wildAppended.indexOf(n); if (i !== -1) wildAppended.splice(i, 1); n.parentNode = null; return n; }
+      },
+      addEventListener: function () {},
+      removeEventListener: function () {}
+    };
+    vm.runInContext(stripEsm(mjsSrc), wild.sandbox);
+    const wildSlot = buildMockSlot();
+    wild.sandbox.window.mountPitchFull(wildSlot);
+    wild.sandbox.document.getElementById = function () { return null; };
+    wildSlot._listeners.click({ target: wildSlot.querySelector('[data-pg-camp-checklist]'), stopPropagation: function () {} });
+    const wildHtml = wildAppended.length ? String(wildAppended[0].innerHTML) : '(nothing appended)';
+    const wildDays = (wildHtml.match(/data-cc-day=/g) || []).length;
+    t.assert(wildAppended.length === 1 && wildDays === 31,
+      'a 40-day draft opens a dialog capped at 31 tabs — appended ' + wildAppended.length + ', tabs ' + wildDays);
   });
 
   await tester.group('day scrubber is scoped to the trip window (1-day trip shows 1 day)', (t) => {
@@ -674,6 +824,67 @@ async function runTests() {
     t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(
       fs.readFileSync(path.join(WIDGET_DIR, 'PitchWidget.mjs'), 'utf8')),
       'PitchWidget applies the same one-dialog rule');
+  });
+
+  await tester.group('the drawer header names the place instead of printing coordinates', (t) => {
+    // User request: `<div class="pg-drawer-status-sub">38.9840,-3.9298</div>` —
+    // "if we have the location name, it is better if we try to show it". The
+    // designer keeps the name BESIDE the raw origin (originName / cityInput);
+    // the drawer read `origin` alone, so a trip pinned to a map point showed a
+    // coordinate pair where a name existed. Precedence matches the Active Trip
+    // view's own place label: originName → cityInput → origin.
+    const TD = function (value) {
+      const s = String(value == null ? '' : value).trim();
+      const m = /^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/.exec(s);
+      if (m) {
+        const lat = parseFloat(m[1]);
+        const lon = parseFloat(m[2]);
+        if (!isNaN(lat) && !isNaN(lon)) {
+          if (lat === 38.9840 && lon === -3.9298) return 'My location';
+          return lat.toFixed(2) + ', ' + lon.toFixed(2);
+        }
+      }
+      return s;
+    };
+    const header = function (draft) {
+      const sb = buildSandbox({
+        atReadTripDraft: function () { return draft; },
+        weatherService: { getWeatherData: function () { return liveWeather(); } }
+      });
+      sb.sandbox.window.tdFormatLocation = TD;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountPitchFull(slot);
+      const body = slot.innerHTML || '';
+      const m = /<div class="pg-drawer-status-sub">([^<]*)/.exec(body);
+      return m ? m[1] : '(no header)';
+    };
+
+    t.assert(header({ origin: '38.9840,-3.9298', originName: 'Villanueva de los Infantes', durationDays: 2 })
+      .indexOf('Villanueva de los Infantes') === 0,
+    'the trip name wins over the raw coordinate origin');
+    t.assert(header({ origin: '38.9840,-3.9298', cityInput: 'Malagon', durationDays: 2 })
+      .indexOf('Malagon') === 0,
+    'cityInput is the second name candidate');
+    t.assert(!/38\.9840,-3\.9298/.test(header({ origin: '38.9840,-3.9298', durationDays: 2 })),
+      'a coords-only origin is formatted, never printed raw');
+    t.assert(header({ origin: '38.9840,-3.9298', durationDays: 2 }).indexOf('My location') === 0,
+      'coordinates that ARE the stored home location read "My location"');
+    t.assert(header({ origin: 'Malagon', durationDays: 2 }).indexOf('Malagon') === 0,
+      'a named origin still shows its name');
+
+    // No tdFormatLocation seam (the module's standalone path) must not lose
+    // the name either — the raw candidate is the fallback.
+    const bare = buildSandbox({
+      atReadTripDraft: function () { return { origin: '38.9840,-3.9298', originName: 'Sierra', durationDays: 2 }; },
+      weatherService: { getWeatherData: function () { return liveWeather(); } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), bare.sandbox);
+    const bareSlot = buildMockSlot();
+    bare.sandbox.window.mountPitchFull(bareSlot);
+    const bareBody = bareSlot.innerHTML || '';
+    t.assert(/<div class="pg-drawer-status-sub">Sierra/.test(bareBody),
+      'and without the seam the name still wins (got: ' + (/pg-drawer-status-sub">([^<]*)/.exec(bareBody) || [])[1] + ')');
   });
 
   await tester.group('unmount clears the slot', (t) => {

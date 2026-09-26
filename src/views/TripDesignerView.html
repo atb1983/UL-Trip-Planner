@@ -991,11 +991,14 @@
        `button { margin-top: 25px }` leak so chips sit flush in the strip. */
     margin: 0;
   }
-  /* The ALL chip (user request): the strip's first chip and the WINDOW scope —
-     a multi-day trip's default view. It carries no day name/number, so it has
-     its own single label span; its pill chrome is the same canonical
-     .wt-mn-tab the day chips wear, and the label is uppercase to sit beside
-     their uppercase weekday names. */
+  /* The two SCOPE chips — NOW (the live current reading) and ALL (the whole
+     trip window) — share ONE rule, because they are one kind of thing: neither
+     names a day, so each carries a single label span (.td-env-day-all) instead
+     of the day chips' index + weekday, and both wear the same canonical
+     .wt-mn-tab pill chrome with an uppercase label to sit beside the day
+     chips' uppercase weekday names. They lead the strip, widest scope first
+     (user request: "we need a NOW option as well"). */
+  .td-env-day-chip--now,
   .td-env-day-chip--all {
     padding: 4px 9px;
   }
@@ -6239,16 +6242,29 @@
        the visual order too. */
     margin-left: auto;
   }
+  /* Triggers — the same head row as Reset and the pin toggle, so it wears
+     THEIR height: both siblings are 44px (.td-sticky-reset min-height,
+     .td-sticky-pin 44×44) and this one was a 22px leftover from an earlier
+     compact bar, so a 22px pill sat centred in a 44px row. It also failed the
+     44×44 touch target (AGENTS.md §5.2) on a control that opens a menu.
+
+     `min-height`, not `height`: a longer translated label grows the button
+     rather than being clipped by a fixed box. `box-sizing: border-box` keeps
+     the 1px border inside the 44. The accent tint and the stadium radius are
+     its identity against the two neutral siblings and stay. */
   .td-triggers-btn {
     margin: 0; width: auto; min-width: 0; flex-shrink: 0;
-    display: inline-flex; align-items: center; gap: 4px;
-    height: 22px; box-sizing: border-box; line-height: 1; padding: 0 8px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-height: 44px; box-sizing: border-box; line-height: 1; padding: 0 12px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
     color: var(--td-accent, #06b6d4);
     font-family: 'Inter', system-ui, sans-serif;
-    font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+    /* 11px, matching .td-sticky-reset's optical size: at 44px tall the old
+       10px label floated in a stadium and read as a different tier of
+       control. */
+    font-size: 11px; font-weight: 800; letter-spacing: 0.3px;
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease;
   }

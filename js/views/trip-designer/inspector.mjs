@@ -1055,8 +1055,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // switching code (`scopeAgg.days` is the scope's own day count).
   var _aggRaw = (hasReal && hasForLoc) ? wx : wxDemo;
   var _scopeDayIdx = (typeof tdEnvPreviewDayIndex === 'function') ? tdEnvPreviewDayIndex(state) : -1;
+  // NOW scope: no aggregate at all. The banner states the live current reading
+  // and the tiles their single values — a current observation has no min/max,
+  // so a window or day range here would be a fact about other moments wearing
+  // this one's label.
+  var _isNowScope = (typeof globalThis.tdEnvPreviewIsNow === 'function')
+    ? globalThis.tdEnvPreviewIsNow(state) : false;
   var scopeAgg = null;
-  if (wxAll) {
+  if (wxAll && !_isNowScope) {
     scopeAgg = (_scopeDayIdx >= 0)
       ? tdEnvDayAggregate(state, _aggRaw, wxAll, _scopeDayIdx)
       : tdEnvWindowAggregate(state, _aggRaw, wxAll);
@@ -1088,10 +1094,15 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
 
   if (wxAll && wxAll.temp !== null) {
     var condTxt = wxAll.condition;
-    if (condTxt) {
-      setText('env-cond', condTxt);
-      setText('env-cond-ico', tdEnvCondIcon(condTxt));
-    }
+    // The condition is ALWAYS written, empty included. Guarding the write on
+    // `if (condTxt)` meant a render whose payload carried no current condition
+    // left the PREVIOUS scope's caption in the DOM — so switching from the All
+    // scope (whose caption block writes "Variable conditions across the
+    // window") to the NOW scope left that window caption sitting over a
+    // current reading, in the one place whose job is to say which reading is
+    // on screen. The ICON keeps its guard: no condition, no icon to derive.
+    setText('env-cond', condTxt || '');
+    if (condTxt) setText('env-cond-ico', tdEnvCondIcon(condTxt));
     // Temperature (user requests): multi-day trips show the window lo–hi
     // range (coldest low to warmest high) directly in the banner temp —
     // the old #td-env-wx-range line was removed; single-day keeps the
@@ -1118,7 +1129,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       hiloLo = scopeAgg.lo; hiloHi = scopeAgg.hi;
     } else if (subDayAgg && subDayAgg.tempMin != null && subDayAgg.tempMax != null) {
       hiloLo = Math.round(subDayAgg.tempMin); hiloHi = Math.round(subDayAgg.tempMax);
-    } else if (!subDayAgg && _scopeDayIdx < 0 && _aggRaw && state && state.startDate
+    } else if (!subDayAgg && !_isNowScope && _scopeDayIdx < 0 && _aggRaw && state && state.startDate
       && !isNaN(new Date(state.startDate).getTime()) && typeof tdEnvDayAggregate === 'function') {
       var _d0Agg = tdEnvDayAggregate(state, _aggRaw, wxAll, 0);
       if (_d0Agg && _d0Agg.lo != null && _d0Agg.hi != null) {
@@ -1232,6 +1243,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     }
     if (condCap) condCap.hidden = false;
   } else if (condCap) {
+    // No aggregate (a 1-day trip, or the NOW scope): no scope owns the caption,
+    // so the cap is hidden. Its TEXT is NOT cleared — with no aggregate the
+    // current condition written above is the right thing for it to say.
     condCap.hidden = true;
   }
   // Weather grid visibility: a live card must have a real payload for the

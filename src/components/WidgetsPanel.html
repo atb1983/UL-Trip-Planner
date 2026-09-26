@@ -2122,11 +2122,6 @@
       // in slot-trip-dialer-at via its own profiles, not the customize panel).
       'slot-history': 'TripHistory',
       'slot-lunar-phase': 'LunarPhase',
-      // slot-gear-checklist has NO registered widget (no GearChecklistWidget
-      // implementation, not mounted on the dashboard) — its preview mount
-      // intentionally lands in result.missing and falls back to the static
-      // preview. Kept in the map for catalogue completeness.
-      'slot-gear-checklist': 'GearChecklist',
       'slot-gear-closet': 'GearCloset',
       // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
       // only — no dashboard slot, so no preview mount entries here.
@@ -2174,7 +2169,6 @@
       'slot-tips': { data: { tips: ['Pack light, stay safe', 'Check weather before departure', 'Leave no trace'] } },
       'slot-history': { items: [{ title: 'Sierra Nevada', date: '2026-07-10', distance: 35, elevation: 900, activity: 'Hiking' }, { title: 'PCT Section J', date: '2026-07-15', distance: 42, elevation: 1200, activity: 'Hiking' }] },
       'slot-lunar-phase': { phaseName: 'Waxing Gibbous', illumination: 78, nextPhase: 'Full Moon', nextPhaseDate: '2026-08-12', peakDate: '2026-08-12' },
-      'slot-gear-checklist': { packed: 8, total: 12, baseWeight: 2.4, items: [{ name: 'Tent', packed: true }, { name: 'Bag', packed: true }, { name: 'Stove', packed: false }] },
       'slot-gear-closet': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
       'slot-mission-tips-at': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
       // Trip Route seeds routeData: the widget reads props.routeData first, so
@@ -2824,14 +2818,6 @@
           + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.elevation', 'Elevation') + '</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
           + '<div class="wg-pv-stat-row"><span class="l">' + _s('widget.gallery.pv.trips', 'Trips') + '</span><span class="v" style="color:' + w.accent + '">42</span></div>'
           + '</div>';
-      },
-      'slot-gear-checklist': function (w) {
-        return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
-          + '<span class="tag" style="color:' + w.accent + '">' + _s('widget.gallery.pv.featured', 'FEATURED') + '</span>'
-          + '<span class="title">' + _s('widget.gallery.pv.nextAdventure', 'Your next adventure') + '</span>'
-          + '<span class="sub">' + _s('widget.gallery.pv.inspirationSub', 'Enable this widget to see personalized trail recommendations') + '</span>'
-          + '</div></div>';
       },
       'slot-history': function (w) {
         return '<div class="wg-pv-real">'

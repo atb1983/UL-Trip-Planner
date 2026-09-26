@@ -1471,6 +1471,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.noData.body': 'Connect live weather data to evaluate wind, rain, and temperature at camp.',
     'widget.pitch.openFullCta': 'Open full pitch guide',
     'widget.pitch.campChecklist': 'Camp Checklist',
+    'widget.pitch.campChecklistFailed': 'Camp Checklist could not be opened. Please try again.',
     // Day tab tooltip — the per-day pitch score, which the removed day dot
     // used to imply with a colour only.
     'widget.pitch.dayScoreTip': 'Pitch score {n}/100',
@@ -1561,6 +1562,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.shelterOwned': 'Owned',
     'widget.pitch.shelterPacked': 'In pack',
     'widget.pitch.shelterBadgeTitle': 'From your gear closet',
+    'widget.pitch.shelterGroupModels': 'Trip-ready models',
     'widget.pitch.kitOwned': 'Your shelter: {name}',
     'widget.pitch.sim.toggle': 'Collapse or expand the blueprint simulator',
     'widget.pitch.sim.toggleShort': 'Blueprint',
@@ -3451,8 +3453,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.w.slot-lunar-phase.desc': 'Current moon phase, illumination, and next phase transition.',
     'widget.gallery.w.slot-hydration.label': 'Hydration & Nutrition',
     'widget.gallery.w.slot-hydration.desc': 'Daily water target, electrolytes, and calorie estimate for your next trip.',
-    'widget.gallery.w.slot-gear-checklist.label': 'Gear Checklist',
-    'widget.gallery.w.slot-gear-checklist.desc': 'Essential gear checklist with check/uncheck tracking.',
     'widget.gallery.w.slot-gear-closet.label': 'Gear Closet',
     'widget.gallery.w.slot-gear-closet.desc': 'Your personal gear catalog and pack weight tracker.',
     'widget.gallery.w.slot-gear-optimizer.label': 'Gear Optimizer',
@@ -4795,6 +4795,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.band.assessment': 'Assessment',
     'designer.env.band.route': 'Route',
     'designer.env.band.scopeAll': 'All days',
+    'designer.env.band.scopeNow': 'Now',
     'designer.env.band.scopeDay': 'Day {n}',
     // The dotted caption underline is a hint that the band keeps a secondary
     // line (exact clock times / whole-route readings) closed until you hover or
@@ -4863,6 +4864,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // "All" names nothing on its own.
     'designer.env.day.all': 'All',
     'designer.env.day.allAria': 'All days',
+    'designer.env.day.now': 'Now',
+    'designer.env.day.nowAria': 'Current conditions now',
     // Loading variant of the same strip: swapping forecast locations fetches
     // the place it selects, so the card says a fetch is running instead of
     // asking for a Refresh the user should not have to make.
@@ -7056,6 +7059,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.campChecklist': 'Lista de campamento',
     'widget.pitch.dayScoreTip': 'Puntuación del campamento {n}/100',
     'widget.pitch.resetDay': 'Reiniciar día',
+    'widget.pitch.campChecklistFailed': 'No se pudo abrir la lista de acampamento. Inténtalo de nuevo.',
     'widget.pitch.days': 'Días',
     'widget.pitch.day': 'Día {n}',
     'widget.pitch.sim.title': 'Plano interactivo del campamento y campo aerodinámico',
@@ -7140,6 +7144,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.shelterOwned': 'En tu armario',
     'widget.pitch.shelterPacked': 'En la mochila',
     'widget.pitch.shelterBadgeTitle': 'Desde tu armario de equipo',
+    'widget.pitch.shelterGroupModels': 'Modelos listos para el viaje',
     'widget.pitch.kitOwned': 'Tu tienda: {name}',
     'widget.pitch.sim.toggle': 'Contraer o expandir el simulador del plano',
     'widget.pitch.sim.toggleShort': 'Plano',
@@ -9001,8 +9006,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.w.slot-lunar-phase.desc': 'Fase lunar actual, iluminación y próxima transición de fase.',
     'widget.gallery.w.slot-hydration.label': 'Hidratación y nutrición',
     'widget.gallery.w.slot-hydration.desc': 'Objetivo diario de agua, electrolitos y estimación de calorías para tu próximo viaje.',
-    'widget.gallery.w.slot-gear-checklist.label': 'Lista de equipo',
-    'widget.gallery.w.slot-gear-checklist.desc': 'Lista de equipo esencial con seguimiento de marcado/desmarcado.',
     'widget.gallery.w.slot-gear-closet.label': 'Clóset de equipo',
     'widget.gallery.w.slot-gear-closet.desc': 'Tu catálogo personal de equipo y rastreador de peso de mochila.',
     'widget.gallery.w.slot-gear-optimizer.label': 'Optimizador de equipo',
@@ -10189,6 +10192,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.band.assessment': 'Valoración',
     'designer.env.band.route': 'Ruta',
     'designer.env.band.scopeAll': 'Todos los días',
+    'designer.env.band.scopeNow': 'Ahora',
     'designer.env.band.scopeDay': 'Día {n}',
     'designer.env.band.moreTitle': 'Más detalle',
     'designer.env.daylight': 'Luz diurna restante',
@@ -10235,6 +10239,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.date.tomorrow': 'Mañana',
     'designer.env.day.all': 'Todo',
     'designer.env.day.allAria': 'Todos los días',
+    'designer.env.day.now': 'Ahora',
+    'designer.env.day.nowAria': 'Condiciones actuales ahora',
     // Loading variant of the same strip: swapping forecast locations fetches
     // the place it selects, so the card says a fetch is running instead of
     // asking for a Refresh the user should not have to make.

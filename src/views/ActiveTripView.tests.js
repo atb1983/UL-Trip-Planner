@@ -2997,8 +2997,11 @@ tester.group('Group 13-C2 — atHydrateHeroBpw hydrates the mockup BPW chip', fu
 // ─── Group 13-C2b: hero Gear-packed chip (🧰, user request) ─────────────
 // atHydrateHeroGearPacked drives the .ha-stat[data-stat="gear"] chip from
 // the SAME live read as the sc-gear tool chip (atGearToolStatus): "Review
-// gear first" while nothing is packed, "x/y packed" once items are in,
-// and hidden entirely when the gearManager plugin is off.
+// HIDDEN while nothing is packed, "x/y packed" once items are in, and
+// hidden entirely when the gearManager plugin is off. The empty state is the
+// "Review gear first" nudge, which the #sc-gear tool chip already carries, so
+// the hero row — a row of STATS — stays silent until there is a count
+// (user request).
 tester.group('Group 13-C2b — atHydrateHeroGearPacked hydrates the hero gear-packed chip', function () {
   // Static markup contract: the chips row carries the gear chip with the
   // icon-unique 🧰 glyph (🎒 belongs to BPW) + its bind.
@@ -3031,14 +3034,19 @@ tester.group('Group 13-C2b — atHydrateHeroGearPacked hydrates the hero gear-pa
     return { sandbox: sandbox, chip: chip, canvas: canvas };
   }
 
-  // Nothing packed → the chip reads the same nudge as the sc-gear tool chip.
+  // Nothing packed → the chip is HIDDEN. It has no count to state, and
+  // "Review gear first" is the nudge the sc-gear tool chip already owns
+  // (atHydrateHeroTools stands the hero chip down for the pre-deploy footer
+  // pill by the same reasoning), so the hero must not repeat it.
   let ctx = makeSandboxWithPack([
     { name: 'Tent', _must: true, weight: 2100 },
     { name: 'Quilt', _must: true, weight: 1200 },
   ]);
   ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
-  tester.assert(ctx.chip._hidden === false && ctx.chip._vl === 'Review gear first',
-    'empty pack → chip reads Review gear first (got "' + ctx.chip._vl + '")');
+  tester.assert(ctx.chip._hidden === true,
+    'empty pack → hero gear chip is hidden, not a second "Review gear first" nudge');
+  tester.assert(ctx.chip._vl !== 'Review gear first',
+    'empty pack → the nudge is never written into the hero chip (got "' + ctx.chip._vl + '")');
 
   // Partial pack → "2/3 packed".
   ctx = makeSandboxWithPack(
@@ -11321,6 +11329,33 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
   // 14px of right margin (hero is inset 18px, the head only 4px).
   tester.assert(/\.at-canvas-head > \.ha-state-badge \{[^}]*margin-right: 14px;/.test(cssSrc),
     'canvas-head state badge right margin (14px) aligns it with the hero right edge');
+  // The AT canvas must CLEAR the auto-hide peek tab exactly as the dashboard
+  // canvas does (user request: "active trip -> #shell-canvas needs to be moved
+  // a bit to the right ... do the same as in the dashboard").
+  //
+  // Auto-hide collapses the rail grid column to 0 and pins a 22px peek tab
+  // (hover strip) at left: 0, so anything painting in the first 22px is
+  // covered the moment the sidebar slides in. The dashboard solved it with a
+  // zone WRAPPER (.dashboard-canvas-zone) plus one padding rule; the AT had
+  // no wrapper, so all four canvas blocks (head 4px, hero 14px margin, filter
+  // bar 20px, grid 14px) started inside the strip and the sidebar covered
+  // them. AT_CANVAS_TEMPLATE now renders the same .at-canvas-zone wrapper.
+  //
+  // Two halves: the wrapper must exist in the template, and both views must
+  // reserve the SAME room — the dashboard value is the reference, read out
+  // of its stylesheet rather than restated, so the two cannot drift.
+  tester.assert(/'<div class="at-canvas-zone">'/.test(atSrc),
+    'AT_CANVAS_TEMPLATE wraps its canvas in .at-canvas-zone (one owner for the auto-hide padding)');
+  var _dashCss = fs.readFileSync(__dirname + '/DashboardView.html', 'utf8');
+  var _dashPad = (_dashCss.match(/#shell\.sidebar-auto-hide \.dashboard-canvas-zone\s*\{[^}]*padding-left:\s*([\d.]+)px/) || [])[1];
+  tester.assert(!!_dashPad, 'the dashboard still declares its auto-hide canvas-zone padding (the reference value)');
+  var _atPad = (cssSrc.match(/#shell\.sidebar-auto-hide \.at-canvas-zone\s*\{[^}]*padding-left:\s*([\d.]+)px/) || [])[1];
+  tester.assert(!!_atPad && _atPad === _dashPad,
+    'the AT canvas zone reserves the SAME auto-hide padding as the dashboard (AT ' + _atPad + 'px vs dashboard ' + _dashPad + 'px)');
+  // ...and only under auto-hide: with a fixed rail the column is real, so
+  // extra padding would just drift the canvas away from the rail.
+  tester.assert(/#shell\.sidebar-labels:not\(\.sidebar-auto-hide\) \.at-canvas-zone\s*\{[^}]*padding-left:\s*0/.test(cssSrc),
+    'the AT canvas zone adds no left padding when the rail is fixed');
   // The ⋯ more-menu popover is FIXED-position (JS sets viewport coords;
   // absolute anchoring + viewport inline styles rendered it offset, and the
   // hero's overflow:hidden would clip an absolutely-positioned menu).

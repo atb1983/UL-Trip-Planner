@@ -395,16 +395,13 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   if (!state.startDate || !state.durationDays) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
-  // Count the actual calendar days the trip spans (start date → end date),
-  // not the stored fractional duration. An overnight plan whose durationDays
-  // is ~0.48 still spans 2 calendar days, so both get a chip.
-  var end = (typeof globalThis.tdTripEndDate === 'function') ? globalThis.tdTripEndDate(state) : null;
-  var calendarDays = 1;
-  if (end && !isNaN(end.getTime())) {
-    var startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    var endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-    calendarDays = Math.round((endDay - startDay) / 86400000) + 1;
-  }
+  // The trip's CALENDAR span, from the shared resolver (environment.mjs) — the
+  // same count the day-index validator and the window aggregate use, so a chip
+  // can never exist for a day the card refuses to narrow to (and vice versa).
+  // An overnight plan whose durationDays is ~0.48 still spans 2 calendar days.
+  var calendarDays = (typeof globalThis.tdEnvCalendarDayCount === 'function')
+    ? globalThis.tdEnvCalendarDayCount(state)
+    : 1;
   // Multi-day only: a 1-day trip has nothing to select between.
   if (calendarDays < 2) { strip.hidden = true; if (dayRow) dayRow.hidden = true; return; }
   var days = calendarDays;
@@ -417,13 +414,45 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   var scopeIdx = (typeof globalThis.tdEnvPreviewDayIndex === 'function')
     ? globalThis.tdEnvPreviewDayIndex(state) : -1;
   strip.innerHTML = '';
+  // Three scopes, one row (user request: add a NOW option):
+  //   NOW  — the live current reading at this card's location (the realtime
+  //          slot). Not a day, not the window, so the banner shows single
+  //          values and no min/max: a current reading has no range to state.
+  //   ALL  — the whole trip window (a min/max across every day).
+  //   D1…  — one day.
+  // NOW leads, then ALL, then the days — the widest scopes first, so narrowing
+  // reads left-to-right and "the trip" is never the absence of a tap.
+  var isNow = (typeof globalThis.tdEnvPreviewIsNow === 'function')
+    ? globalThis.tdEnvPreviewIsNow(state) : false;
+  var nowChip = document.createElement('button');
+  nowChip.type = 'button';
+  nowChip.className = 'td-env-day-chip td-env-day-chip--now wt-mn-tab' + (isNow ? ' active' : '');
+  nowChip.setAttribute('data-date', '');
+  nowChip.setAttribute('data-scope', 'now');
+  nowChip.setAttribute('aria-label', tdI18nText('designer.env.day.nowAria', 'Current conditions now'));
+  var nowSpan = document.createElement('span');
+  nowSpan.className = 'td-env-day-all';
+  nowSpan.setAttribute('data-i18n', 'designer.env.day.now');
+  nowSpan.textContent = tdI18nText('designer.env.day.now', 'Now');
+  nowChip.appendChild(nowSpan);
+  (function (chipEl) {
+    chipEl.addEventListener('click', function () {
+      // Now is its OWN scope, so it clears BOTH selectors: the day (else the
+      // day aggregate would still narrow the card) and the Now flag.
+      globalThis._tdEnvPreviewDay = null;
+      globalThis._tdEnvPreviewNow = true;
+      var s = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+      if (!s) return;
+      tdRefreshEnvironmentPreview(null, s, previewCard);
+    });
+  })(nowChip);
+  strip.appendChild(nowChip);
   // ALL chip (user request): a multi-day trip gets one caption that describes
   // the WINDOW — variable conditions, hazards across every day — and the day
-  // chips narrow from it. It leads the strip, so "show me the whole trip" is
-  // the first thing in the row rather than the absence of a tap.
+  // chips narrow from it.
   var allChip = document.createElement('button');
   allChip.type = 'button';
-  allChip.className = 'td-env-day-chip td-env-day-chip--all wt-mn-tab' + (scopeIdx < 0 ? ' active' : '');
+  allChip.className = 'td-env-day-chip td-env-day-chip--all wt-mn-tab' + (!isNow && scopeIdx < 0 ? ' active' : '');
   allChip.setAttribute('data-date', '');
   allChip.setAttribute('data-scope', 'all');
   allChip.setAttribute('aria-label', tdI18nText('designer.env.day.allAria', 'All days'));
@@ -443,6 +472,9 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
       // real start date. Re-rendered from the state THIS card was rendered
       // from (see the day-chip note below).
       globalThis._tdEnvPreviewDay = null;
+      // All is a scope of its own: leaving Now must clear its flag, or the
+      // window summary the user asked for would never come back.
+      globalThis._tdEnvPreviewNow = false;
       var s = state || (typeof tdGetState === 'function' ? tdGetState() : null);
       if (!s) return;
       tdRefreshEnvironmentPreview(null, s, previewCard);
@@ -483,6 +515,8 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
         // the trip's real start date (user request). The chip that matches
         // the preview day carries .active on the next render.
         globalThis._tdEnvPreviewDay = dayStr;
+        // Tapping a day leaves the Now scope, same as it leaves All.
+        globalThis._tdEnvPreviewNow = false;
         // Re-render with the state THIS card was rendered from, not the
         // designer's global (user report: in the Briefing's Conditions
         // Preview, pressing a day chip showed "Waiting for a start date"
@@ -1598,6 +1632,11 @@ globalThis.tdEnvBandScopeText = function tdEnvBandScopeText(card, state) {
   if (!state || !state.startDate) return '';
   var idx = (typeof tdEnvPreviewDayIndex === 'function') ? tdEnvPreviewDayIndex(state) : -1;
   var strip = (card && card.querySelector) ? card.querySelector('#td-env-day-strip') : null;
+  // Now names itself: -1 also means "the window", so the caption cannot tell
+  // the two apart from the index alone and must ask the scope resolver.
+  if (typeof globalThis.tdEnvPreviewIsNow === 'function' && globalThis.tdEnvPreviewIsNow(state)) {
+    return tdI18nText('designer.env.band.scopeNow', 'Now');
+  }
   if (idx < 0 && strip && strip.hidden === false) {
     return tdI18nText('designer.env.band.scopeAll', 'All days');
   }

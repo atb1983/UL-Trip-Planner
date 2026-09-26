@@ -122,17 +122,6 @@
         // slot-*-at slots; the gallery card's Dashboard switch shows n/a.
         { slot: 'slot-debrief-at',   span: 1, tint: 'slate-dark', label: 'Trip Debrief',     focus: ['active'] },
         { slot: 'slot-timer-at',     span: 1, tint: 'slate',  label: 'Timer',            focus: ['active'] },
-        // Trip Route (user request): Active-Trip-only surface — the trip's
-        // loaded saved route / start → destination → waypoints on a mini
-        // map with waypoint pills + stats. The WIDGET is owned by the In-App
-        // Map plugin (WidgetRegistry meta pluginId: 'map', the card and its
-        // Full panel alike — a Leaflet route map without the map plugin is
-        // not a surface this app can offer), so the sheet credit reads
-        // "Map plugin" rather than "System plugin". The slot itself is not
-        // declared in the map plugin's surfaces block below because it is
-        // Active-Trip-only: the gallery lists dashboard slots, and the AT
-        // grid owns its own profiles (AT_STEP_*_SLOTS).
-        { slot: 'slot-trip-route-at', span: 1, tint: 'slate-light',  label: 'Trip Route', focus: ['active'] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -537,8 +526,8 @@
         // Waypoint Check-In used to be its own Active-Trip widget here. It was
         // merged into the Trip Route card (user request 2026-09): one card owns
         // the waypoint list AND the check-in action, so the standalone surface
-        // — slot, gallery card and module — is gone. Trip Route itself is NOT a
-        // map-plugin surface (it is a system/always-on card).
+        // — slot, gallery card and module — is gone. Trip Route IS a
+        // map-plugin surface: it is declared at the end of this block.
         // Elevation Profile is an Active-Trip-only widget (2026-08): its
         // gallery card uses the AT slot so the per-surface switch persists.
         { slot: 'slot-elevation-at', span: 1, tint: 'emerald-dark', label: 'Elevation Profile', focus: ['active'] },
@@ -550,6 +539,18 @@
         // only: gallery card uses the AT slot (same pattern as the entries
         // above), useful BEFORE launch (first fill prep) and on trail.
         { slot: 'slot-water-radar-at', span: 1, tint: 'emerald-light', label: 'Nearby Trails POIs', focus: ['active'] },
+        // Trip Route is MAP-owned (user request 2026-09: "Trip Route should
+        // be map owned"). It renders a Leaflet map + tiles, so the canonical
+        // registry meta already gated it on `map` — which made this surface
+        // declaration LIE while it sat in the `system` block below: the
+        // registry cleared the slot with the Map plugin off, yet the gallery
+        // read `system` (always on) and kept the Active Trip switch live over
+        // a card that could never mount. The surfaces map is the authority
+        // (audit:widget-plugins check 2), so ownership is declared HERE now
+        // and the gallery entry follows. Active-Trip-only: gallery card uses
+        // the AT slot (same pattern as the entries above); the AT grid owns
+        // its own step profiles (AT_STEP_*_SLOTS).
+        { slot: 'slot-trip-route-at', span: 1, tint: 'emerald-light', label: 'Trip Route', focus: ['active'] },
       ],
       active: [
         { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },
@@ -586,7 +587,6 @@
         { mode: 'deployed',   tab: 'gear',           label: 'Gear Checklist' },
       ],
       widget: [
-        { slot: 'slot-gear-checklist',  span: 1, tint: 'red', label: 'Gear Checklist',  focus: [] },
         { slot: 'slot-gear-closet',     span: 1, tint: 'red-light',  label: 'Gear Closet',     focus: [] },
         // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
         // ONLY — their surfaces live in the AT canvas (slot-gearpack-at /

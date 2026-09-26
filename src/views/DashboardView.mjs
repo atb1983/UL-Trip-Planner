@@ -565,7 +565,7 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips', 'slot-notes',
   'slot-history',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-hydration',
+  'slot-lunar-phase', 'slot-gear-closet', 'slot-hydration',
   'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-celestial-outlook'];
 
@@ -677,7 +677,6 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-notes': 'Notes',
   'slot-history': 'TripHistory',
   'slot-lunar-phase': 'LunarPhase',
-  'slot-gear-checklist': 'GearChecklist',
   'slot-gear-closet': 'GearCloset',
   'slot-hydration': 'HydrationTracker',
   'slot-support': 'Support',
@@ -690,7 +689,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
 };
 var DASHBOARD_SLOT_CATEGORIES = {
   'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
-  'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
+  'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial',
   'slot-gear-closet': 'gear', 'slot-hydration': 'activity',
   'slot-support': 'discovery', 'slot-sponsor': 'discovery',
   'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-celestial-outlook': 'celestial',

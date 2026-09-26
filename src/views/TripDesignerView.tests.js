@@ -9672,24 +9672,39 @@ async function runTests() {
     const strip = sb.canvas.querySelector('#td-env-day-strip');
     t.assert(strip && strip.hidden === false,
       'multi-day trip: day strip visible');
-    // The strip leads with the ALL chip (user request: an ALL pill for
-    // multi-day trips), so a 3-day trip renders 1 + 3.
-    t.assert(strip && strip._children && strip._children.length === 4,
-      '3-day trip: strip renders the ALL chip + 3 day chips (got ' + (strip && strip._children && strip._children.length) + ')');
+    // The strip leads with NOW, then ALL, then the day chips (three scopes,
+    // widest first — user request: "we need a NOW option as well"), so a
+    // 3-day trip renders 2 + 3.
+    t.assert(strip && strip._children && strip._children.length === 5,
+      '3-day trip: strip renders NOW + ALL + 3 day chips (got ' + (strip && strip._children && strip._children.length) + ')');
     t.assert(strip && strip._children[0]
-      && strip._children[0].className.indexOf('td-env-day-chip--all') !== -1
-      && strip._children[0].getAttribute('data-scope') === 'all',
-      'the first chip is the ALL chip');
-    t.assert(strip && strip._children[0] && strip._children[0].className.indexOf('active') !== -1,
-      'default: ALL is active (the whole window is the resting scope)');
+      && strip._children[0].className.indexOf('td-env-day-chip--now') !== -1
+      && strip._children[0].getAttribute('data-scope') === 'now',
+      'the first chip is the NOW chip');
+    t.assert(strip && strip._children[0]
+      && strip._children[0]._children[0]
+      && strip._children[0]._children[0].getAttribute('data-i18n') === 'designer.env.day.now'
+      && strip._children[0]._children[0].textContent === 'Now',
+      'the NOW chip label is the keyed, translated string');
     t.assert(strip && strip._children[0]
       && String(strip._children[0].getAttribute('aria-label')).length > 0,
+      'the NOW chip carries an accessible name (the label alone names nothing)');
+    t.assert(strip && strip._children[0] && strip._children[0].className.indexOf('active') === -1,
+      'default: NOW is not the resting scope');
+    t.assert(strip && strip._children[1]
+      && strip._children[1].className.indexOf('td-env-day-chip--all') !== -1
+      && strip._children[1].getAttribute('data-scope') === 'all',
+      'the second chip is the ALL chip');
+    t.assert(strip && strip._children[1] && strip._children[1].className.indexOf('active') !== -1,
+      'default: ALL is active (the whole window is the resting scope)');
+    t.assert(strip && strip._children[1]
+      && String(strip._children[1].getAttribute('aria-label')).length > 0,
       'the ALL chip carries an accessible name (the label alone names nothing)');
     // ONE line per day chip: the day index + the weekday (user request: "for
     // the days just show D1 WED or D2 THU etc in 1 line"). The month-name +
     // date spans are gone — a three-span chip needed more height than this
     // selector earns, and the exact date still rides the accessible name.
-    const dayChip = strip && strip._children[1];
+    const dayChip = strip && strip._children[2];
     t.assert(!!dayChip && dayChip._children.length === 2
       && dayChip._children[0].className === 'td-env-day-idx'
       && dayChip._children[0].textContent === 'D1'
@@ -9700,15 +9715,15 @@ async function runTests() {
     t.assert(!/\.td-env-day-month\s*\{|td-env-day-month/.test(htmlSrc)
       && !/td-env-day-num/.test(htmlSrc),
       'the month/date spans and their rules are gone from the card too');
-    t.assert(strip && strip._children[0] && strip._children[0]._children[0]
-      && strip._children[0]._children[0].getAttribute('data-i18n') === 'designer.env.day.all'
-      && strip._children[0]._children[0].textContent === 'All',
+    t.assert(strip && strip._children[1] && strip._children[1]._children[0]
+      && strip._children[1]._children[0].getAttribute('data-i18n') === 'designer.env.day.all'
+      && strip._children[1]._children[0].textContent === 'All',
       'the ALL chip label is the keyed, translated string');
-    t.assert(strip && strip._children[1] && strip._children[1].className.indexOf('active') === -1,
+    t.assert(strip && strip._children[2] && strip._children[2].className.indexOf('active') === -1,
       'default: no day chip reads active');
 
     // Tap day 2 — preview switches, the trip start date must NOT change.
-    const chip1 = strip._children[2];
+    const chip1 = strip._children[3];
     (chip1._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(st.startDate === '2026-08-21T08:00',
       'day tap: trip start date untouched (got ' + st.startDate + ')');
@@ -9718,18 +9733,19 @@ async function runTests() {
       'day tap: the scope resolver reports trip-day index 1 (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     // The mock's innerHTML='' does not reset _children, so the rebuild
-    // appends — take the latest 4 chips (the render's fresh ones).
+    // appends — take the latest 5 chips (the render's fresh ones).
     const strip2 = sb.canvas.querySelector('#td-env-day-strip');
-    const chips2 = strip2._children.slice(strip2._children.length - 4);
-    t.assert(chips2[2] && chips2[2].className.indexOf('active') !== -1
+    const chips2 = strip2._children.slice(strip2._children.length - 5);
+    t.assert(chips2[3] && chips2[3].className.indexOf('active') !== -1
       && chips2[0].className.indexOf('active') === -1
-      && chips2[1].className.indexOf('active') === -1,
-      'day tap: active moved to the tapped day and off ALL');
+      && chips2[1].className.indexOf('active') === -1
+      && chips2[2].className.indexOf('active') === -1,
+      'day tap: active moved to the tapped day and off ALL + NOW');
 
     // Day 1 is a REAL selection now — the All chip is what means "no
     // narrowing", so a day-1 tap must not silently clear it (which would make
     // ALL and day 1 the same state).
-    const chip0 = strip2._children[1];
+    const chip0 = strip2._children[2];
     (chip0._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === 0,
       'day 1 tap: a real selection, not a cleared one (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
@@ -9737,7 +9753,7 @@ async function runTests() {
     // Back to ALL: the explicit day is cleared, the scope resolver goes -1 and
     // the trip start date is still untouched.
     (function () {
-      const all = strip2._children[0];
+      const all = strip2._children[1];
       (all._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     })();
     t.assert(st.startDate === '2026-08-21T08:00',
@@ -9757,11 +9773,11 @@ async function runTests() {
     t.assert(overnightStrip && overnightStrip.hidden === false,
       'overnight trip: day strip visible');
     // The mock's innerHTML='' does not reset _children, so the rebuild
-    // appends — take the latest 3 chips (the render's fresh ones).
-    const overnightChips = overnightStrip._children.slice(overnightStrip._children.length - 3);
-    t.assert(overnightChips.length === 3,
-      'overnight trip: strip renders ALL + 2 day chips (got ' + overnightChips.length + ')');
-    const chipDates = overnightChips.slice(1).map(function (c) {
+    // appends — take the latest 4 chips (the render's fresh ones).
+    const overnightChips = overnightStrip._children.slice(overnightStrip._children.length - 4);
+    t.assert(overnightChips.length === 4,
+      'overnight trip: strip renders NOW + ALL + 2 day chips (got ' + overnightChips.length + ')');
+    const chipDates = overnightChips.slice(2).map(function (c) {
       return String(c.getAttribute('data-date')).slice(0, 10);
     });
     t.assert(chipDates[0] === '2026-09-20' && chipDates[1] === '2026-09-21',
@@ -9899,6 +9915,142 @@ async function runTests() {
     sb.sandbox._tdEnvPreviewDay = isoOf(t0 + 9 * dayMs);
     t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === -1,
       'out-of-window selection is dropped (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+  });
+
+  // The trip's LENGTH is one fact with three readers: how many day chips the
+  // strip renders, which day indices are valid, and whether the card
+  // summarises a window at all. It was read two ways — ceil(durationDays) in
+  // the aggregate, the calendar span in the strip — and they disagreed for a
+  // plan that starts late and ends the next morning: 23:33 → 08:25 is
+  // durationDays ≈ 0.37, so the aggregate answered "1 day", refused to
+  // summarise, and the ALL chip showed one bare temperature with no min/max
+  // while D1 and D2 sat right above it (user report). One resolver now.
+  await tester.group('Conditions Preview: the trip day count is the CALENDAR span, not ceil(durationDays)', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const days = function () { return sb.sandbox.tdEnvCalendarDayCount(st); };
+
+    // The reported case: 23:33 → 08:25 next day, a fractional duration.
+    st.startDate = '2026-09-25T23:33';
+    st.durationSource = '';
+    st.durationDays = 0.37;
+    t.assert(days() === 2,
+      'a 23:33 → 08:25 plan spans 2 calendar days, not ceil(0.37) = 1 (got ' + days() + ')');
+    t.assert(sb.sandbox.tdEnvWindowAggregate(st, null, null) !== null,
+      'the window aggregate summarises it instead of refusing');
+
+    // The same count the strip and the day-index validator use.
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const strip = sb.canvas.querySelector('#td-env-day-strip');
+    const chips = strip._children.slice(strip._children.length - 4);
+    const dayChips = chips.filter(function (c) { return !c.getAttribute('data-scope'); });
+    t.assert(strip.hidden === false && dayChips.length === 2,
+      'the strip offers exactly the 2 days the aggregate summarises (got ' + dayChips.length + ' day chips)');
+    // And a day index beyond the span is still refused.
+    sb.sandbox._tdEnvPreviewDay = '2026-09-28T08:00';
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === -1,
+      'a day outside the calendar span is refused (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
+
+    // 1 day stays 1 (the strip hides, so nothing to select between).
+    st.startDate = '2026-09-25T08:00';
+    st.durationDays = 1;
+    t.assert(days() === 1, 'a same-day plan is 1 day (got ' + days() + ')');
+
+    // A 3-day plan is still 3.
+    st.startDate = '2026-08-21T08:00';
+    st.durationDays = 3;
+    t.assert(days() === 3, 'a 3-day plan is 3 days (got ' + days() + ')');
+
+    // No usable dates → 1, never a chip storm.
+    t.assert(sb.sandbox.tdEnvCalendarDayCount(null) === 1
+      && sb.sandbox.tdEnvCalendarDayCount({}) === 1
+      && sb.sandbox.tdEnvCalendarDayCount({ startDate: 'nonsense' }) === 1,
+      'a trip with no usable start/end is 1 day');
+  });
+
+  // NOW (user request: "we need a NOW option as well") — the live current
+  // reading, which is neither a day nor the window. It needs its own flag
+  // because -1 from the day resolver already means "the whole window": a user
+  // on Now must not get a multi-day min/max wearing the label of this moment.
+  await tester.group('Conditions Preview: the NOW scope states the current reading, not a window', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const t0 = todayStart.getTime();
+    const dayMs = 86400000;
+    const isoOf = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0') + 'T06:00';
+    };
+    const hour = function (ms, temp, rain, wind, hh, cond) {
+      return { time: hh + ':00', dt: Math.floor(ms / 1000),
+        slot: { temp: temp, rain: rain, wind: wind, condition: cond } };
+    };
+    // 3 days, 11 → 36 °C, so a window range and the current reading can never
+    // be confused for one another.
+    const wx = {
+      temp: 20,
+      days: [
+        { dt: Math.floor(t0 / 1000), actualLow: 12, actualHigh: 22, hourly: [hour(t0, 22, 0, 10, '14', 'Clear')] },
+        { dt: Math.floor((t0 + dayMs) / 1000), actualLow: 11, actualHigh: 20, hourly: [hour(t0 + dayMs, 20, 10, 45, '15', 'Rain')] },
+        { dt: Math.floor((t0 + 2 * dayMs) / 1000), actualLow: 24, actualHigh: 36, hourly: [hour(t0 + 2 * dayMs, 36, 0, 8, '16', 'Clouds')] },
+      ],
+    };
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.startDate = isoOf(t0);
+    st.durationDays = 3;
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdLastWeatherData = wx;
+    const bindText = function (bind) {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? String(el.textContent) : null;
+    };
+    const hiloEl = sb.canvas.querySelector('[data-bind="env-temp-range"]');
+
+    // All is the resting scope, and it summarises the window.
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(bindText('env-temp-now') === '11–36°C',
+      'ALL: the banner states the window range before any tap (got ' + bindText('env-temp-now') + ')');
+
+    // Tap NOW.
+    sb.sandbox._tdEnvPreviewNow = true;
+    sb.sandbox._tdEnvPreviewDay = null;
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(sb.sandbox.tdEnvPreviewIsNow(st) === true, 'the scope resolver reports Now');
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === -1,
+      'Now is not a day (the index is -1, as it is for All)');
+    t.assert(bindText('env-temp-now') === '20°C',
+      'NOW: the banner states the CURRENT reading, not the window range (got ' + bindText('env-temp-now') + ')');
+    t.assert(hiloEl.getAttribute('hidden') !== null && bindText('env-temp-range') !== 'Lo 11°C · Hi 36°C',
+      'NOW: no lo/hi pair is fabricated for a single reading (got ' + bindText('env-temp-range') + ')');
+    t.assert(bindText('env-cond') !== 'Variable conditions across the window',
+      'NOW: the caption does not claim the window (got ' + bindText('env-cond') + ')');
+    t.assert(sb.sandbox.tdEnvBandScopeText(sb.canvas.querySelector('#td-briefing-env') || sb.canvas, st) === 'Now',
+      'NOW: the band caption names the scope');
+    t.assert(st.startDate === isoOf(t0),
+      'NOW: the trip start date is untouched (got ' + st.startDate + ')');
+
+    // Back to All — the flag must clear, or the window could never return.
+    sb.sandbox._tdEnvPreviewNow = false;
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(sb.sandbox.tdEnvPreviewIsNow(st) === false, 'leaving Now clears the flag');
+    t.assert(bindText('env-temp-now') === '11–36°C',
+      'ALL returns: the window range is back (got ' + bindText('env-temp-now') + ')');
+    t.assert(sb.sandbox.tdEnvBandScopeText(sb.canvas.querySelector('#td-briefing-env') || sb.canvas, st) === 'All days',
+      'ALL: the band caption names the window again');
+
+    // A day tap leaves Now too (it is a scope, not a sticky mode).
+    sb.sandbox._tdEnvPreviewNow = true;
+    sb.sandbox._tdEnvPreviewDay = isoOf(t0 + dayMs);
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(sb.sandbox.tdEnvPreviewDayIndex(st) === 1 && bindText('env-cond') === 'Rain',
+      'a day tap narrows the card to that day (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
   });
 
   // User request: hovering the Conditions banner states the min and the max to
@@ -15560,6 +15712,36 @@ async function runTests() {
       'the trigger is a real button carrying aria-haspopup + collapsed aria-expanded');
     t.assert(/\.td-triggers-pop \{/.test(htmlSrc) && /\.td-triggers-btn:focus-visible \{/.test(htmlSrc),
       'the pop + the keyboard focus ring are styled');
+    // …and the three controls in that head row are ONE tier by height (user
+    // request: "make it same height as #td-btn-reset"). Triggers was a 22px
+    // leftover from an earlier compact bar, so a short pill sat centred in a
+    // 44px row between two 44px siblings — and a 22px target is half the
+    // 44×44 touch minimum (AGENTS.md §5.2) on a control that opens a menu.
+    // Read from the RULES, not a hardcoded 44: the height is a shared fact
+    // with .td-sticky-reset, so a pin that restates the number would let the
+    // two drift apart again while still passing.
+    const triggersRule = /\.td-triggers-btn\s*\{([^}]*)\}/.exec(htmlSrc);
+    const resetRule = /\.td-sticky-reset\s*\{([^}]*)\}/.exec(htmlSrc);
+    t.assert(!!triggersRule && !!resetRule, 'both controls have a rule to compare');
+    const triggersH = /min-height:\s*([\d.]+)px/.exec(triggersRule[1]);
+    const resetH = /min-height:\s*([\d.]+)px/.exec(resetRule[1]);
+    t.assert(!!triggersH && !!resetH,
+      'both state their height as min-height (a fixed height would clip a longer translated label)');
+    t.assert(triggersH && resetH && triggersH[1] === resetH[1],
+      'the Triggers button is exactly as tall as the Reset button ('
+        + (triggersH ? triggersH[1] : '?') + 'px vs ' + (resetH ? resetH[1] : '?') + 'px)');
+    // Scoped to THIS rule: the stylesheet carries other components' own
+    // `height: 22px` (timeline ticks, chips), so a stylesheet-wide check would
+    // fail on unrelated rules. What matters is that the Triggers box is sized
+    // by min-height, so a longer translated label grows it instead of clipping.
+    // The lookbehind is load-bearing: a hyphen is still a word boundary, so a
+    // plain \bheight: also matches "line-height: 1" and "min-height: 44px" and
+    // would read the rule typography as a fixed height — the check could then
+    // never pass.
+    t.assert(!/(?<!-)\bheight:\s*\d/.test(triggersRule[1]),
+      'the 22px leftover is gone from THIS rule, and no fixed height is re-pinned on it');
+    t.assert(triggersH && parseFloat(triggersH[1]) >= 44,
+      'that shared height is the 44px touch target (got ' + (triggersH ? triggersH[1] : '?') + 'px)');
     t.assert(/closest\('\.td-insp-summary-row, \.td-triggers-wrap, button'\)/.test(inspectorSrc),
       'the summary head ignores clicks that land on the button (the pop never collapses its own card)');
 
