@@ -30,33 +30,25 @@
 // the same neutral grey as Other. One rule, shared: this card and the pack
 // now agree on the KEY, the ORDER and the colour by construction.
 import {
-  _getGhostPacked, _checklistPresentSet, _normGearName,
+  _getGhostPacked, _checklistPresentSet, _normGearName, gearPackChecklistUniverseSet,
+  _packedKeySet, _packedKeyHas,
   _catOfItem, _catOrder, _catKey, _catColor, _catLabel
 } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
-  // The gear CHECKLIST universe (normalized names): every td_gear_checklist
-  // entry (presence — true OR false), the plan's list (gearPackChecklistProgress
-  // counts plan rows before the first tick), and truthy ghost-packed records.
-  // The distribution filters to this set — a 67-item closet with a 12-item
-  // checklist reports 12, not 67.
+  // The gear universe (normalized names) — the SAME set the progress badge
+  // and Pack All count, read from the one seam rather than restated here.
+  // This card used to keep a private copy of the rule ("checklist ∪ plan ∪
+  // ghosts"), which is how it drifted from the badge: the two surfaces each
+  // described a different collection of the user's gear. The distribution
+  // filters to whatever the badge calls the trip's items.
   function _checklistUniverseSet(packed) {
     var universe = _checklistPresentSet(packed || {});
     try {
-      var plan = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-        ? window.lastApiResult.totalList : [];
-      for (var i = 0; i < plan.length; i++) {
-        var key = _normGearName(plan[i] && (plan[i].name || plan[i].item));
-        if (key) universe[key] = true;
-      }
-    } catch (_) {}
-    try {
-      var ghosts = _getGhostPacked() || {};
-      for (var g in ghosts) {
-        if (!Object.prototype.hasOwnProperty.call(ghosts, g) || !ghosts[g]) continue;
-        var gKey = _normGearName(g);
-        if (gKey) universe[gKey] = true;
+      var shared = gearPackChecklistUniverseSet();
+      for (var k in shared) {
+        if (Object.prototype.hasOwnProperty.call(shared, k)) universe[k] = true;
       }
     } catch (_) {}
     return universe;
@@ -168,10 +160,15 @@ import {
 
     var items = _getItems();
     var packed = _getPacked();
+    // Normalized packed lookup, NOT `packed[name]`: the checklist is keyed by
+    // the name an item was packed under ("Puffy Jacket 🧥") while the list
+    // carries the closet twin ("Puffy Jacket"), so a raw read reported a ticked
+    // item as unpacked here and dropped the card into the amber state.
+    var packedKeys = _packedKeySet(packed);
 
-    // Scope to the CHECKLIST universe (checklist presence ∪ plan ∪ ghosts) —
-    // the closet is inventory, not this trip's pack. The head total and every
-    // category share below measure only those rows.
+    // Scope to the gear UNIVERSE — the one set the progress badge and Pack All
+    // count (see `gearPackChecklistUniverseSet`), so the head total below
+    // always describes the same rows the number beside it does.
     var candidateCount = items.length;
     var universe = _checklistUniverseSet(packed);
     items = items.filter(function (it) {
@@ -199,7 +196,7 @@ import {
       cats[cat].total++;
       cats[cat].weight += wt;
       totalWeight += wt;
-      if (packed[name] === true) { cats[cat].packed++; packedItems++; }
+      if (_packedKeyHas(packedKeys, name)) { cats[cat].packed++; packedItems++; }
     }
 
     // Nothing-packed warning — the SAME condition as the Gear Pack's confirm

@@ -208,9 +208,18 @@ function run() {
   const companion = k.suggestFor('Companion', 'lt0', 'hiking');
   assert.ok(companion.some((s) => s.layer === 'dog'), 'Companion cold suggests dog gear');
   assert.ok(companion.some((s) => s.layer === 'dog-sleep'), 'Companion suggests dog-sleep gear');
-  const shelterCool = k.suggestFor('Shelter', 'range5_8', 'any');
-  const shelterMidHot = k.suggestFor('Shelter', 'range12_15', 'any');
-  const shelterHot = k.suggestFor('Shelter', 'gt18', 'any');
+  // Shelter and Sleep are OVERNIGHT categories, and the lookup now applies the
+  // engine's category-level shape gate itself (a day trip has no Sleep or
+  // Shelter plan at all — that verdict is `categoryInShape`, reported by
+  // `strategyPlan` as `inShape`, and it used to be re-decided per surface, or
+  // forgotten: a day simulation still recommended a sleeping pad in the Sleep
+  // column). An omitted shape is the documented 'day' default, so every
+  // overnight lookup states its shape.
+  const shelterCool = k.suggestFor('Shelter', 'range5_8', 'any', 'recommended', 'overnight');
+  const shelterMidHot = k.suggestFor('Shelter', 'range12_15', 'any', 'recommended', 'overnight');
+  const shelterHot = k.suggestFor('Shelter', 'gt18', 'any', 'recommended', 'overnight');
+  assert.equal(k.suggestFor('Shelter', 'range5_8', 'any').length, 0,
+    'a DAY lookup of an overnight category offers nothing (the engine owns the shape gate)');
   assert.ok(shelterCool.some((s) => s.layer === 'tent') && !shelterCool.some((s) => s.layer === 'tarp' || s.layer === 'bivy'),
     'cool Shelter suggests a tent, not tarp or bivy');
   assert.ok(shelterMidHot.some((s) => s.layer === 'tarp') && !shelterMidHot.some((s) => s.layer === 'tent' || s.layer === 'bivy'),
@@ -246,12 +255,14 @@ function run() {
   // the cold Xtherm/Down Quilt plus a light pad + summer quilt for
   // mild/warm — and sleep clothing (merino top/leggings cold, light tee /
   // shorts warm) fills the top/bottom columns.
-  const sleepCold = k.suggestFor('Sleep', 'lt0', 'any');
+  const sleepCold = k.suggestFor('Sleep', 'lt0', 'any', 'recommended', 'overnight');
   assert.ok(sleepCold.some((s) => s.layer === 'pad' && /Xtherm/.test(s.name))
     && sleepCold.some((s) => s.layer === 'bag' && /Quilt/.test(s.name)), 'cold sleep suggests pad + quilt');
   assert.ok(sleepCold.some((s) => s.layer === 'top') && sleepCold.some((s) => s.layer === 'bottom'),
     'cold sleep suggests sleep clothing (top + bottom)');
-  const sleepWarm = k.suggestFor('Sleep', 'gt18', 'any');
+  const sleepWarm = k.suggestFor('Sleep', 'gt18', 'any', 'recommended', 'overnight');
+  assert.equal(k.suggestFor('Sleep', 'gt18', 'any').length, 0,
+    '...and a day trip asks for no sleep system in any band');
   assert.ok(sleepWarm.some((s) => s.layer === 'pad'), 'warm sleep still suggests a pad');
   assert.ok(sleepWarm.some((s) => s.layer === 'bag'), 'warm sleep still suggests a quilt');
   assert.ok(sleepWarm.some((s) => s.layer === 'top'), 'warm sleep suggests a light sleep tee');
@@ -870,6 +881,34 @@ function run() {
     const ultraCook = k.requiredLayersForMode('Cook & Hydration', 'range8_12', 'clear', 'ultralight', 'day');
     assert.equal(ultraCook.req.indexOf('stove'), -1, 'Ultralight removes the stove role (precondition)');
     assert.equal(ultraCook.reasons.stove, undefined, 'and its trigger is gone with it, not left dangling');
+    // The TIER is the same projection of the same trigger: the base ladder,
+    // the temperature tiers and the weather are REQUIREMENTS ('must'), while
+    // the layer a night out adds "just in case" is the plan's SUGGESTION
+    // ('auto'). Both surfaces render this table (the Gear Pack's row tiers,
+    // the optimizer's required-slot indicators), so it is pinned here.
+    assert.equal(base.tiers.active, 'must', 'a base role is a hard requirement');
+    assert.equal(tiered.tiers.static, 'must', 'a cold tier is a requirement too');
+    assert.equal(windy.tiers.shell, 'must', 'a weather-forced shell is required, not merely suggested');
+    assert.equal(rainy.tiers.shell, 'must', '...and rain agrees with wind');
+    assert.equal(night.tiers.static, 'auto', 'the layer a night out adds is the plan’s suggestion');
+    assert.equal(k.tierForReason('shape'), 'auto', 'tierForReason exposes the tier rule the tables are built from');
+    assert.equal(k.tierForReason('base'), 'must', '...and every other trigger is a requirement');
+    assert.equal(k.tierForReason('temp'), 'must', '...including the temperature ladder');
+    assert.equal(k.tierForReason('weather'), 'must', '...and the weather');
+    for (const cat of ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Companion']) {
+      for (const band of k.TEMPS.map((b) => b.key)) {
+        const spec = k.requiredLayersForMode(cat, band, 'rain', 'recommended', 'overnight');
+        for (const layer of spec.req) {
+          assert.ok(spec.tiers[layer] === 'must' || spec.tiers[layer] === 'auto',
+            `${cat}/${band}: ${layer} states a tier`);
+          assert.equal(spec.tiers[layer], k.tierForReason(spec.reasons[layer]),
+            `${cat}/${band}: ${layer}’s tier matches its trigger`);
+        }
+        for (const layer of Object.keys(spec.tiers)) {
+          assert.notEqual(spec.req.indexOf(layer), -1, `${cat}/${band}: ${layer} has a tier but is not required`);
+        }
+      }
+    }
   }
 
   // The shape gate decides which CATEGORIES a trip has, not just which extra

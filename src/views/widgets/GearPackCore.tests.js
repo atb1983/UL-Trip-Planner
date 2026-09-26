@@ -262,11 +262,14 @@ async function runTests() {
       'malformed mode/checklist falls back to AUTO + empty map, never to a false claim of being packed');
   });
 
-  await tester.group('gearPackChecklistProgress: packed / IN THE CHECKLIST (never the closet)', (t) => {
-    // User report: the Gear Weight card's confirm button read "Confirm gear
-    // packed (1/67)" — 67 being the user's whole closet. The pair is the
-    // CHECKLIST's own items: every td_gear_checklist entry (presence = in the
-    // checklist, `=== true` = packed), the plan's list, and ghost-packed rows.
+  await tester.group('gearPackChecklistProgress: packed / OVER THE PACK LIST', (t) => {
+    // The pair describes the trip's own items — the SAME union the pack list
+    // renders (plan → closet → ghosts) plus any checklist entry — so the
+    // number, the Pack All counter and the visible rows cannot describe
+    // different collections. PACKED truth is the checklist (`=== true`), the
+    // plan's own `packed` flag, or a ghost record.
+    // (This used to count the checklist alone; see the note on `_gearUniverse`
+    // for why the closet is now part of the denominator.)
     const api = (opts) => buildCore(opts).api;
 
     // Nothing anywhere.
@@ -317,13 +320,23 @@ async function runTests() {
     t.assert(ghost.total === 1 && ghost.packed === 1 && ghost.pct === 100,
       'a ghost-packed item is one item, packed');
 
-    // The closets is NOT an input: a full closet with an empty checklist is
-    // still 0/0 — the number the card must state.
+    // The pack LIST is the denominator, so the closet DOES count: these are
+    // rows the user can see and tick, and the badge that sits beside them
+    // must describe them (user report: it counted only the recommended
+    // items). Packed truth is still the checklist, so a closet with nothing
+    // ticked reads 0 of 2.
     const closetOnly = buildCore({ storage: {
       'td_gear_closet': JSON.stringify([{ name: 'Tent' }, { name: 'Quilt' }])
     } }).api.gearPackChecklistProgress({ planItems: [], ghosts: {}, checklist: {} });
-    t.assert(closetOnly.total === 0,
-      'the closet never contributes to the checklist total');
+    t.assert(closetOnly.total === 2 && closetOnly.packed === 0 && closetOnly.pct === 0,
+      'closet rows are items of the trip: counted in the total, packed only from the checklist');
+    // A closet item the user TICKED is packed — this is the reported bug: it
+    // used to be invisible to the count entirely.
+    const closetTicked = buildCore({ storage: {
+      'td_gear_closet': JSON.stringify([{ name: 'Tent' }, { name: 'Quilt' }])
+    } }).api.gearPackChecklistProgress({ planItems: [], ghosts: {}, checklist: { Tent: true } });
+    t.assert(closetTicked.total === 2 && closetTicked.packed === 1 && closetTicked.pct === 50,
+      'a ticked closet item is packed (1/2) instead of being dropped from the count');
 
     // Defaults read the live seams (td_gear_checklist + lastApiResult.totalList).
     const live = buildCore({
@@ -573,9 +586,12 @@ async function runTests() {
     ];
     // Warm-ish but exposed: without a wind reading this is a dry, mild day
     // that needs no shell at all — the exact shape of the bug report.
+    // 18 km/h is ADVISORY wind (past the 15 km/h ladder threshold, short of
+    // the 30 km/h critical one), so this keeps pinning the original contract:
+    // wind asks for the windbreaker, and never for a rain shell.
     const windy = {
       tempHigh: 22, tempLow: 12, rain: 0, precip: '0%', nightTemp: '12°C',
-      wind: '38 km/h', windKmh: 38, tripTempKnown: true
+      wind: '18 km/h', windKmh: 18, tripTempKnown: true
     };
     const missing = win._detectMissingMandatory(items, windy, { dogComing: true, activity: 'hiking' });
     const shell = missing.find((m) => m._layer.cls === 'shell');
@@ -588,6 +604,23 @@ async function runTests() {
       'its reason says it is about wind, not a rain chance (got "' + (shell && shell._reason) + '")');
     t.assert(shell && !/Rain chance/.test(String(shell._reason || '')),
       'a wind row never quotes a rain percentage');
+
+    // Same trip at CRITICAL wind (past wind.criticalMinKmh = 30): the
+    // required layers are unchanged — it is still one shell row, still for
+    // wind — but the shared catalog now answers with the storm-grade shell
+    // the fixture's own `wind.advisory.shell` rule names, in place of the
+    // Windbreaker. This is a catalog promotion, never a second requirement,
+    // so the row count and the reason copy must not move.
+    const gale = Object.assign({}, windy, { wind: '38 km/h', windKmh: 38 });
+    const galeMissing = win._detectMissingMandatory(items, gale, { dogComing: true, activity: 'hiking' });
+    const galeShell = galeMissing.find((m) => m._layer.cls === 'shell');
+    t.assert(galeMissing.length === missing.length,
+      'critical wind does not add a requirement — same number of missing rows as advisory wind');
+    t.assert(galeShell && (galeShell.name || galeShell._name) === 'Full Technical Shell',
+      'critical wind promotes the shell answer to the Full Technical Shell (got "'
+        + (galeShell && (galeShell.name || galeShell._name)) + '")');
+    t.assert(galeShell && /Wind Protection/.test(String(galeShell._reason || '')),
+      'the promoted row keeps its wind reason copy');
 
     // Clear weather at the same band must stay unchanged — no shell.
     const calm = Object.assign({}, windy, { wind: '8 km/h', windKmh: 8 });
@@ -782,13 +815,31 @@ async function runTests() {
     // Very cold low + hot high → both pills with temperature sublabels.
     // Hot already states the day's high, so Max Temp is dropped (same
     // number twice — user: never show Hot and Max together).
-    const html2 = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '--', rain: 0 }, null, true);
+    const html2 = a.api._triggerStrip({ tempHigh: 32, tempLow: -12, wind: '--', rain: 0 }, null, true);
     t.assert(html2.indexOf('>Very Cold<') !== -1 && html2.indexOf('-12°C') !== -1,
       '-12°C low triggers the Very Cold pill with the temp sublabel');
-    t.assert(html2.indexOf('>Hot<') !== -1 && html2.indexOf('28°C') !== -1 && html2.indexOf('#ffffff') !== -1,
-      '28°C high triggers the Hot pill with WeatherGrades.tempColor (mid-band white)');
+    t.assert(html2.indexOf('>Hot<') !== -1 && html2.indexOf('32°C') !== -1,
+      '32°C high triggers the Hot pill');
     t.assert(html2.indexOf('>Max Temp<') === -1,
       'hot trip omits Max Temp — Hot already states the same high');
+
+    // The badges are a claim about the ENGINE, so they cross the engine's own
+    // thresholds (weatherTriggers.thresholds: hotTempC 30, wind 15 km/h,
+    // rain 20%). They used to be literals here (hot > 25, wind > 25, rain
+    // > 30%), which is how a 28 °C day wore a Hot badge while no heat rule
+    // had been applied. These are the boundaries that fix pins.
+    const hotOff = a.api._triggerStrip({ tempHigh: 29, tempLow: 5, wind: '--', rain: 0 }, null, true);
+    t.assert(hotOff.indexOf('>Hot<') === -1 && hotOff.indexOf('>Max Temp<') !== -1,
+      '29°C is below the engine heat threshold — Max Temp, not Hot');
+    const hotOn = a.api._triggerStrip({ tempHigh: 30, tempLow: 5, wind: '--', rain: 0 }, null, true);
+    t.assert(hotOn.indexOf('>Hot<') !== -1,
+      '30°C (weatherTriggers.thresholds.thermal.hotTempC) triggers Hot');
+    t.assert(a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '14', rain: 0 }, null, true).indexOf('>Windy<') === -1
+      && a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '15', rain: 0 }, null, true).indexOf('>Windy<') !== -1,
+      'Windy starts at the engine advisory wind (15 km/h), not at 25');
+    t.assert(a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 19 }, null, true).indexOf('>Rainy<') === -1
+      && a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 20 }, null, true).indexOf('>Rainy<') !== -1,
+      'Rainy starts at the engine advisory rain (20%), not at 30%');
 
     // Trip structure: overnight vs quick.
     const html3 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, { nights: 2 }, true);
@@ -871,7 +922,7 @@ async function runTests() {
     // (checklist driver), then activity, then the first condition triggers —
     // cap 3, no Max (the expanded full strip states the range, and CSS hides
     // this mini row while that body is open so pills never duplicate).
-    const mini1 = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '38 km/h', rain: 65 }, null, true, true);
+    const mini1 = a.api._triggerStrip({ tempHigh: 32, tempLow: -12, wind: '38 km/h', rain: 65 }, null, true, true);
     t.assert(mini1.indexOf('gp-fc-strip--mini') !== -1,
       'mini strip carries the gp-fc-strip--mini class');
     t.assert(mini1.indexOf('>Min Temp<') !== -1 && mini1.indexOf('-12°C') !== -1
@@ -1167,6 +1218,188 @@ async function runTests() {
       'the local category carries the pack icon (the taxonomy has no entry)');
     t.assert(a.api._catLabel('Backpack') === 'Backpack',
       'and its label');
+  });
+
+  await tester.group('one universe: the badge, Pack All and the list cannot disagree', (t) => {
+    // The reported bug was a SPLIT between surfaces: the badge counted the
+    // recommended items while the list rendered the closet rows the user had
+    // ticked, so the number beside the list described a different collection.
+    // These pin the invariant structurally — all three answers come from the
+    // same seam, so changing one changes them all.
+    const CLOSET = [
+      { name: 'Tent', weight: 1800 },
+      { name: 'Stove + Pot', weight: 320 },
+      { name: 'Sun Hoody', weight: 180 },
+      { name: 'Map + Compass', weight: 120 },
+    ];
+    const PLAN = [{ name: 'Sun Hoody', weight: 180 }];
+    const opts = {
+      storage: { 'td_gear_closet': JSON.stringify(CLOSET) },
+      lastApiResult: { totalList: PLAN },
+    };
+    const built = buildCore(opts);
+    const api = built.api;
+    const progress = api.gearPackChecklistProgress();
+    const universe = api.gearPackChecklistUniverseSet();
+
+    t.assert(progress.total === 4,
+      'the badge counts all 4 trip rows (the plan row is the same item as a closet row)');
+    t.assert(Object.keys(universe).length === 4,
+      'the universe set the category cards filter to has the same 4 rows');
+
+    // Pack All must WRITE exactly the rows the badge counts — the two were
+    // previously different sets, which is what made the button report "0
+    // remaining" over a list the user could see and tick.
+    const res = api.gearPackChecklistMutation('packAll');
+    const written = JSON.parse(built.storage['td_gear_checklist'] || '{}');
+    t.assert(res.count === progress.total,
+      'Pack All writes exactly as many rows as the badge counts (' + res.count + ' vs ' + progress.total + ')');
+    t.assert(written['Tent'] === true && written['Stove + Pot'] === true
+      && written['Sun Hoody'] === true && written['Map + Compass'] === true,
+      'every row the badge counts is packed by the button');
+    t.assert(api.gearPackChecklistProgress().packed === progress.total,
+      'after Pack All the badge reads 100% — the two answers are the same fact');
+
+    // Regression guard for the raw-key trap that shipped with this change: the
+    // checklist is keyed by the item's own name while the universe is keyed
+    // normalized, so a direct read silently reported a fully packed trip as 0.
+    const keyed = buildCore({
+      storage: { 'td_gear_closet': JSON.stringify([{ name: 'Tent' }]) },
+    }).api.gearPackChecklistProgress({ checklist: { Tent: true } });
+    t.assert(keyed.packed === 1 && keyed.pct === 100,
+      'a checklist key that differs in case from the item name still reads packed');
+  });
+
+  await tester.group('cross-surface parity: every recommendation row is an ENGINE plan entry (band × weather × shape × mode)', (t) => {
+    // The Gear Optimizer renders `strategyPlan(...).categories[cat].suggestions`
+    // (its matrix cells, kit cards and compact rows all read that one call)
+    // and the Gear Pack renders `_detectMissingMandatory` rows. This group
+    // pins the two against each other across the whole condition grid: an
+    // EMPTY closet makes every gap a row, so each row must be one of the
+    // engine's own entries for its category — same name, same layer, same
+    // tier (REQUIRED for `must`, RECOMMENDED otherwise) — and the categories
+    // and layers the plan says nothing about must produce no rows at all.
+    //
+    // This is the regression guard for the reported drift (the checklist
+    // auto-adding items with no RECOMMENDED flag, and the two surfaces
+    // disagreeing under the same conditions): the tier and the item are both
+    // the engine's, so neither surface can invent either.
+    const engineKeyOf = (cls) => {
+      if (cls === 'insulation') return 'static';
+      if (cls === 'accessory') return 'acc';
+      if (cls === 'other') return 'Other';
+      return cls;
+    };
+    const cases = [];
+    [
+      { name: 'lt0', tempLow: -6 },
+      { name: '0_2', tempLow: 1 },
+      { name: '5_8', tempLow: 6 },
+      { name: 'gt18', tempLow: 20 },
+    ].forEach((band) => {
+      [{ name: 'clear', rain: 0, windKmh: null },
+       { name: 'rain', rain: 40, windKmh: null },
+       { name: 'wind', rain: 0, windKmh: 30 }].forEach((weather) => {
+        ['day', 'overnight'].forEach((shape) => {
+          ['recommended', 'ultralight'].forEach((mode) => {
+            cases.push({ band, weather, shape, mode });
+          });
+        });
+      });
+    });
+    let checkedRows = 0;
+    let failures = [];
+    cases.forEach((c) => {
+      // The Companion category is gated on the Adventure Team plugin + an
+      // active pet (a pack surface rule, not a recommendation rule) — enable
+      // both so the Companion rows join the parity grid instead of being
+      // skipped.
+      const draft = Object.assign(
+        { origin: 'Sierra', activity: 'hike', dogComing: true },
+        c.shape === 'overnight' ? { nights: 1 } : {},
+      );
+      const a = buildCore({
+        storage: { td_gear_pack_strategy: c.mode, plugin_adventureTeam: 'true' },
+      });
+      const wxCtx = {
+        tempLow: c.band.tempLow,
+        tempHigh: c.band.tempLow + 8,
+        rain: c.weather.rain,
+        windKmh: c.weather.windKmh,
+        wind: c.weather.windKmh != null ? c.weather.windKmh + ' km/h' : '--',
+        precip: c.weather.rain + '%',
+        nightTemp: c.band.tempLow + '\u00B0C',
+        tripTempKnown: true,
+      };
+      const plan = a.api._tripPlan(wxCtx, draft);
+      const rows = a.api._detectMissingMandatory([], wxCtx, draft);
+      const label = [c.mode, c.shape, c.weather.name, c.band.name].join('/');
+      const seenLayers = {};
+      rows.forEach((row) => {
+        const cat = row.category;
+        const catPlan = plan.categories[cat];
+        if (!catPlan || catPlan.inShape === false) {
+          failures.push(label + ': row ' + row._name + ' in a category the shape does not plan (' + cat + ')');
+          return;
+        }
+        if (row._badge !== 'must' && row._badge !== 'auto') {
+          failures.push(label + ': row ' + row._name + ' carries no engine tier (' + row._badge + ')');
+          return;
+        }
+        const engineKey = engineKeyOf(row._layer && row._layer.cls);
+        const entry = (catPlan.suggestions || []).filter((e) => e.layer === engineKey)
+          .filter((e) => e.name === row._name)[0] || null;
+        if (!entry) {
+          failures.push(label + ': row ' + row._name + ' [' + engineKey + '] is not a plan entry for ' + cat);
+          return;
+        }
+        const wantTier = entry.must === true ? 'must' : 'auto';
+        if (row._badge !== wantTier) {
+          failures.push(label + ': row ' + row._name + ' tier ' + row._badge + ' \u2260 engine ' + wantTier);
+        }
+        const layerKey = cat + '::' + engineKey;
+        if (seenLayers[layerKey]) failures.push(label + ': two rows for ' + layerKey);
+        seenLayers[layerKey] = true;
+        checkedRows++;
+      });
+      // Every required layer of the plan has a row when the closet is empty —
+      // that is the "nothing to cover it" gap the optimizer's cells report.
+      ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Companion', 'Other'].forEach((cat) => {
+        const catPlan = plan.categories[cat];
+        if (!catPlan || catPlan.inShape === false) return;
+        (catPlan.required.req || []).forEach((layer) => {
+          if (layer === 'Other') return; // the Other category's single role
+          if (!seenLayers[cat + '::' + layer]) {
+            failures.push(label + ': required layer ' + cat + '::' + layer + ' produced no row');
+          }
+        });
+      });
+      // Shape: a day plan has no Sleep/Shelter plan and no carry layer row.
+      const hasCarry = rows.some((r) => engineKeyOf(r._layer && r._layer.cls) === 'carry');
+      if (c.shape === 'day') {
+        if (hasCarry) failures.push(label + ': a day trip recommended the carry layer');
+        if (rows.some((r) => r.category === 'Sleep' || r.category === 'Shelter')) {
+          failures.push(label + ': a day trip recommended Sleep/Shelter gear');
+        }
+      } else {
+        if (!hasCarry) failures.push(label + ': an overnight trip recommended no carry layer');
+        if (!seenLayers['Sleep::pad'] || !seenLayers['Sleep::bag']) {
+          failures.push(label + ': an overnight trip recommended no sleep system');
+        }
+      }
+      // Mode: Ultralight is no-cook — the engine drops stove + winter fuel and
+      // points the cookware role at the cold-soak jar. The pack must follow.
+      if (c.mode === 'ultralight') {
+        if (rows.some((r) => r._name === 'UL Canister Stove' || r._name === 'Winter Gas Mix')) {
+          failures.push(label + ': Ultralight recommended stove/fuel the engine excludes');
+        }
+      }
+    });
+    t.assert(failures.length === 0,
+      'every pack row is an engine entry with the engine tier across ' + cases.length + ' conditions'
+      + (failures.length ? ' — ' + failures.slice(0, 6).join(' | ') : ''));
+    t.assert(checkedRows > 300,
+      'the grid actually produced rows to compare (got ' + checkedRows + ')');
   });
 
   const ok = tester.report();

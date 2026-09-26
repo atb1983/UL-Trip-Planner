@@ -111,8 +111,9 @@
 .gop-cond-ring-label { font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-tertiary, #64748b); margin-top: 2px; }
 .gop-cond-donut-body { min-width: 0; }
 .gop-cond-donut-title { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 12.5px; color: var(--text-primary, #f8fafc); }
-.gop-cond-donut-sub { font-size: 10.5px; color: var(--text-secondary, #94a3b8); margin-top: 3px; line-height: 1.4; }
-.gop-cond-donut-sub strong { color: var(--text-primary, #f8fafc); }
+/* The donut's per-state breakdown line (`.gop-cond-donut-sub`) was removed —
+   it restated the hero stats' covered/partial/gaps numbers verbatim. The stats
+   strip is the digest's one numeric summary; the ring is its visual half. */
 .gop-cond-donut-hint { font-size: 10.5px; color: var(--warning, #f59e0b); margin-top: 5px; line-height: 1.4; }
 .gop-cond-donut-hint strong { color: var(--text-primary, #f8fafc); }
 /* Per-category coverage bars — weakest first, tappable to switch the active category */
@@ -493,6 +494,13 @@
 .gop-heat-seg--covered { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.45); color: var(--success, #10b981); }
 .gop-heat-seg--partial { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: var(--warning, #f59e0b); }
 .gop-heat-seg--gap { background: rgba(244,63,94,0.08); border-color: rgba(244,63,94,0.45); color: #fda4af; border-style: dashed; }
+/* The heatstrip's "not band-specific" band. It wears the SAME purple/any
+   treatment as `.gop-row-state--any` (line 193) rather than inventing a fourth
+   colour: the covered/partial/gap trio is already mirrored across both state
+   families, and 'any' is a member of that one vocabulary — an any-temperature
+   item is a neutral fact, neither a win nor a warning, so it must not borrow
+   the green of "covered" nor the red of "gap". */
+.gop-heat-seg--any { background: var(--gop-purple-soft); border-color: rgba(167,139,250,0.45); color: var(--gop-purple); border-style: dashed; }
 
 /* Row / card coverage state badge */
 .gop-row-state {
@@ -713,7 +721,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; flex-wrap: nowrap; gap: 4px; align-items: center;
   overflow-x: auto; overflow-y: hidden; min-width: 0; scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,0.12) transparent;
-  /* Clearance for the top-right required-layer indicator (absolute). */
+  /* Clearance for the cell's top-right required-layer indicator. That
+     indicator is a SIBLING of this row (see `.cell-req-indicator`), so the
+     space is reserved here and nowhere else. */
   padding-top: 6px;
   /* Fill the cell so a lone chip can expand to the available width. */
   width: 100%;
@@ -760,7 +770,24 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    keeps a lone long-name chip from stretching across the whole 360px cell,
    while narrow cells still fill 100% and multi-chip rows can still wrap. */
 .gop-cell-chips > .gop-chip { flex: 1 1 auto; width: 100%; max-width: 300px; min-width: 0; }
-.gop-chip:hover { border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
+/* The chip is a CLICK target (it opens the shared item-detail dialog), so it
+   has to LOOK like one. The pointer + border/background shift is the primary
+   affordance; `:focus-visible` is the keyboard half and was missing entirely,
+   which left a `role=button tabindex=0` control with no visible focus at all.
+   `.gop-chip-pop-open` is the pressed/expanded state, mirroring
+   `aria-expanded="true"` so the visual and the accessible state cannot drift. */
+.gop-chip:hover {
+  border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft);
+  box-shadow: 0 0 0 1px var(--accent, #22d3ee), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.gop-chip:focus-visible {
+  outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px;
+  border-color: var(--accent, #22d3ee);
+}
+.gop-chip.gop-chip-pop-open {
+  border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft);
+  box-shadow: inset 0 0 0 1px var(--accent, #22d3ee);
+}
 /* Two-line chip body: icon left + vertically centred, name on top, weight as
    the sublabel below (user request — chips no longer run flat). The name
    ellipsizes; the weight line stays short so the chip keeps a compact size. */
@@ -827,16 +854,21 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
     linear-gradient(45deg, transparent 47%, currentColor 47% 53%, transparent 53%),
     linear-gradient(-45deg, transparent 47%, currentColor 47% 53%, transparent 53%);
 }
-.gop-chip .gop-c-badge.gop-b-feather, .gop-compact-pick .gop-c-badge.gop-b-feather { color: #67e8f9; background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.35); }
 .gop-chip .gop-c-badge.gop-b-risk, .gop-compact-pick .gop-c-badge.gop-b-risk { color: var(--warning, #f59e0b); background: var(--gop-amber-soft); border: 1px solid rgba(245,158,11,0.45); }
 .gop-chip.gop-chip-reuse { border-style: dashed; border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.10); }
 /* A risky reuse keeps the reuse identity but drops the reassuring green for
-   the same amber the cell warning uses. */
+   the same amber the cell warning uses. BOTH containers that host a risky
+   reuse are listed here: the chip rule below already carried both, but the
+   BADGE rule named only `.gop-cell`, so the compact view painted an amber
+   chip around a green "reuse" badge — the one place the warning read as a
+   completed step. A risky reuse is the same state in both views, so it is
+   one rule and one colour, and the two selectors stay in step. */
 .gop-cell.gop-cell-risk .gop-chip.gop-chip-reuse,
 .gop-compact-layer-row.gop-cell-risk .gop-chip.gop-chip-reuse {
   border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.10);
 }
-.gop-cell.gop-cell-risk .gop-chip.gop-chip-reuse .gop-c-badge.gop-b-reuse {
+.gop-cell.gop-cell-risk .gop-chip.gop-chip-reuse .gop-c-badge.gop-b-reuse,
+.gop-compact-layer-row.gop-cell-risk .gop-chip.gop-chip-reuse .gop-c-badge.gop-b-reuse {
   color: #fcd34d; background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45);
 }
 .gop-score-complete--reuse strong { color: #fcd34d; }
@@ -1018,7 +1050,37 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    ✓ red, missing ⚠ amber; the full text lives in the title tooltip. The
    indicator sits at the TOP-RIGHT of the cell (user: it drifted to the
    bottom inside the chips flow) — absolutely positioned so it never pushes
-   the chips down. */
+   the chips down.
+   OWNERSHIP: it is a DIRECT CHILD of `.gop-cell`, a sibling of
+   `.gop-cell-chips` — never a child of the chips row. It is `position:
+   absolute` with `.gop-cell` as its containing block, so it only anchors to
+   the cell's corner while no positioned ancestor sits between them. Nesting
+   it inside `.gop-cell-chips` worked by accident (that row is
+   `position: static`), and it is exactly how it once drifted into the chip
+   flow. One `position: relative` added to the chips row would silently
+   re-anchor it mid-row; the markup keeps the relationship explicit instead. */
+/* The "why is this layer here" control — the cell-local half of the readiness
+   summary's trigger note. SAME ownership as `.cell-req-indicator` above (a
+   DIRECT CHILD of `.gop-cell`, a SIBLING of `.gop-cell-chips`, absolutely
+   positioned), but at the TOP-LEFT: the required-layer indicator owns the top
+   right corner, and two controls fighting for one corner is how one of them
+   ends up invisible. The chips row reserves its space from the SAME
+   `data-why` attribute that gates the icon, so icon and clearance can never
+   disagree. It is a <button> (the indicator is a <span>) so the tooltip is
+   reachable by keyboard — a hover-only explanation is not one. */
+.cell-why-icon {
+  position: absolute; top: 0; left: 0; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 14px; height: 14px; padding: 0; margin: 0; border: 0; border-radius: 4px;
+  background: transparent; color: #a5b4fc; cursor: help; font-family: inherit;
+}
+.cell-why-icon svg { width: 12px; height: 12px; display: block; }
+.cell-why-icon:hover { color: #ddd6fe; background: rgba(167, 139, 250, 0.14); }
+.cell-why-icon:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
+.gop-cell[data-why] > .gop-cell-chips { padding-left: 18px; }
+.gop-cell[data-why].gop-cell-empty { padding-left: 18px; }
+.gop-cell[data-why].gop-cell-empty > .gop-cell-add { align-self: flex-start; }
+
 .cell-req-indicator {
   position: absolute; top: 0; right: 0; z-index: 2;
   width: 14px; height: 14px; border-radius: 4px; display: inline-flex;
@@ -1160,6 +1222,27 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .sim-readiness-summary-text { font-size: 12px; font-weight: 800; color: #f8fafc; }
 .sim-readiness-summary-hint { font-size: 10px; line-height: 1.4; color: var(--text-secondary, #94a3b8); }
+/* WHY the scenario asks for more than the temperature does. Sits UNDER the
+   coverage verdict, because it qualifies it: a kit can be 100% covered and
+   still carry a shell the temperature never asked for. Renders ONLY when the
+   engine attributes a layer to a weather/shape trigger — there is no
+   "nothing extra" state to draw. */
+.sim-readiness-why { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.sim-readiness-why-lead { font-size: 10px; font-weight: 700; color: #cbd5e1; }
+.sim-why-pill {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 800;
+  line-height: 1; padding: 4px 7px; border-radius: 99px; white-space: nowrap;
+  color: #ddd6fe; background: rgba(167, 139, 250, 0.10); border: 1px solid rgba(167, 139, 250, 0.30);
+}
+.sim-why-pill .sim-why-ico { font-size: 10px; line-height: 1; }
+.sim-readiness-why-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 18px; height: 18px; padding: 0; margin: 0; border: 0; border-radius: 5px;
+  background: transparent; color: #a5b4fc; cursor: help; font-family: inherit;
+}
+.sim-readiness-why-btn svg { width: 13px; height: 13px; display: block; }
+.sim-readiness-why-btn:hover { color: #ddd6fe; background: rgba(167, 139, 250, 0.12); }
+.sim-readiness-why-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
 .sim-env-meta-item {
   display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #cbd5e1;
   background: rgba(255, 255, 255, 0.04); padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);
@@ -1288,18 +1371,31 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-sim-filter-notice {
   margin: 0 0 10px; padding: 7px 12px; border-radius: 8px;
   background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center;
   font-size: 11px; color: var(--text-secondary, #94a3b8);
 }
 .gop-sim-filter-notice strong { color: #fbbf24; }
+/* The savings banner is a BUTTON (it opens the strategy comparison), so it
+   needs the control resets the global preamble does not give a bare
+   <button>: full width, left-aligned text, inherited font, and its own
+   pointer + focus affordance. Without them it rendered as a centred,
+   system-font sliver that read as a label, which is how a "click this"
+   affordance ends up invisible. The three state classes below still own the
+   colours — a control must not restate them. */
 .gop-ultralight-savings {
   margin: 6px 0 10px; padding: 12px; border-radius: 8px;
-  display: flex; align-items: center; gap: 8px;
-  font-size: 11px; color: var(--text-secondary, #94a3b8);
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  font: inherit; font-size: 11px; text-align: left; cursor: pointer;
+  color: var(--text-secondary, #94a3b8);
   background: rgba(34, 211, 238, 0.06); border: 1px solid rgba(34, 211, 238, 0.25);
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
+.gop-ultralight-savings:hover { border-color: var(--accent, #22d3ee); background: rgba(34, 211, 238, 0.10); }
+.gop-ultralight-savings:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .gop-ultralight-savings strong { color: #67e8f9; }
 .gop-ultralight-savings-ico { flex: 0 0 auto; font-size: 14px; }
+.gop-ultralight-savings-text { flex: 1 1 auto; min-width: 0; }
+.gop-ultralight-savings-cue { flex: 0 0 auto; font-size: 12px; opacity: 0.7; }
 .gop-ultralight-savings--positive { background: rgba(52, 211, 153, 0.07); border-color: rgba(52, 211, 153, 0.28); }
 .gop-ultralight-savings--positive strong { color: #6ee7b7; }
 .gop-ultralight-savings--negative { background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.3); }
@@ -1309,12 +1405,63 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 @media (max-width: 560px) {
   .gop-ultralight-savings { align-items: flex-start; }
 }
-.gop-sim-show-all-btn {
-  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 700; color: #fff;
-  cursor: pointer; transition: all 0.15s ease;
+
+/* ── Strategy comparison (Ultralight vs Recommended) ──────────────────
+   The dialog SHELL is the panel's one modal (see `.gop-score-modal*`); these
+   rules add only what is specific to a comparison — the swap table and the
+   risk column. A second copy of the shell here would be a second owner for
+   the same primitives. */
+.gop-compare-risks {
+  padding: 10px 12px; border-radius: 8px;
+  border: 1px solid rgba(245, 158, 11, 0.30); background: rgba(245, 158, 11, 0.07);
 }
-.gop-sim-show-all-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: #fff; }
+.gop-compare-risks h3 { color: #fbbf24; }
+.gop-compare-risks p { color: var(--text-secondary, #94a3b8); font-size: 11px; line-height: 1.55; margin: 0; }
+.gop-compare-table {
+  width: 100%; border-collapse: collapse; table-layout: fixed;
+  font-size: 10.5px; text-align: left;
+}
+.gop-compare-table thead th {
+  padding: 6px 8px; color: var(--text-tertiary, #64748b); font-size: 9px;
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+/* The two item columns carry the reading weight; the Δ and Risk columns are
+   narrow, so the layout is pinned rather than left to the content — a
+   five-column table with two long item names otherwise pushes Risk off the
+   edge of the dialog, which is the one column that must never be clipped. */
+.gop-compare-table thead th:nth-child(1) { width: 20%; }
+.gop-compare-table thead th:nth-child(2),
+.gop-compare-table thead th:nth-child(3) { width: 26%; }
+.gop-compare-table thead th:nth-child(4) { width: 10%; }
+.gop-compare-table thead th:nth-child(5) { width: 18%; }
+.gop-compare-table td, .gop-compare-table tbody th {
+  padding: 7px 8px; vertical-align: top;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary, #94a3b8); font-weight: 500;
+}
+.gop-compare-table tbody th { text-align: left; }
+.gop-compare-layer { display: block; color: var(--text-primary, #e6edf3); font-weight: 750; }
+.gop-compare-cat { display: block; font-size: 9px; color: var(--text-tertiary, #64748b); }
+.gop-compare-item { display: block; }
+.gop-compare-item--buy { color: #fcd34d; }
+.gop-compare-tag {
+  display: inline-block; margin-left: 3px; padding: 1px 5px; border-radius: 99px;
+  font-size: 8.5px; font-weight: 800; color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.40);
+}
+.gop-compare-wt { color: var(--text-tertiary, #64748b); font-size: 9.5px; }
+.gop-compare-empty, .gop-compare-none { color: var(--text-tertiary, #64748b); font-style: italic; }
+.gop-compare-delta { font-weight: 800; white-space: nowrap; }
+.gop-compare-delta--down { color: #6ee7b7; }
+.gop-compare-delta--up { color: #fbbf24; }
+.gop-compare-risk { display: block; font-size: 9.5px; line-height: 1.4; }
+.gop-compare-risk--buy, .gop-compare-risk--stretch { color: #fcd34d; }
+.gop-compare-row--risk { background: rgba(245, 158, 11, 0.05); }
+/* The band banner is a single info line — it has no button, so it needs no
+   justify-content / gap pair. (Its former "Show all bands" control was
+   removed: the banner lives in the fullscreen-only matrix pane, so the
+   control was unreachable in the normal sheet.) */
 .sim-picker-options { display: flex; flex-direction: column; gap: 6px; }
 /* Separator between predefined trip styles and the user's own backpacks
    (Gear Optimizer Trip Style popover — capacityL constraint options). */

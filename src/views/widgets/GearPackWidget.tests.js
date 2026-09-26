@@ -1896,7 +1896,13 @@ async function runTests() {
     sbWithoutActive.sandbox.window.mountGearPackWidget(slot1);
     t.assert(slot1._innerHTML.indexOf('NOT IN CLOSET') !== -1,
       'missing essentials show the purple NOT IN CLOSET badge');
-    t.assert(slot1._innerHTML.indexOf('class="gp-badge gp-badge-missing" title="Required · You need to wear this"') !== -1,
+    // The auto-added row carries the ENGINE's tier — the catalog pick the plan
+    // names for that layer (`must` = REQUIRED, otherwise RECOMMENDED), never a
+    // name-token guess. This sandbox has no temperature context, so the plan
+    // resolves its band default and the active layer's pick (Sun Hoody) is a
+    // suggestion: the row must still say which tier it is (the reported bug
+    // was a row that arrived unflagged).
+    t.assert(slot1._innerHTML.indexOf('class="gp-badge gp-badge-missing" title="Recommended · Breathable layer for the moving day"') !== -1,
       'NOT IN CLOSET badge carries the reason as tooltip');
     t.assert(slot1._innerHTML.indexOf('gop-b-miss-ico') !== -1
       && slot1._innerHTML.indexOf('&#9888; REQUIRED') !== -1,
@@ -3325,7 +3331,10 @@ async function runTests() {
       storage: {
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 12, tempLow: 4 }),
         'td_gear_checklist': JSON.stringify({ 'Merino Base Layer': true }),
-        'td_gear_packed_missing': JSON.stringify({ 'Merino Base Layer': { cat: 'Clothing', wt: 150, layer: 'active' } }),
+        // The persisted ghost carries the tier its recommendation row had
+        // (must: true here) — the SAME field the pack writes when a row is
+        // ghost-packed.
+        'td_gear_packed_missing': JSON.stringify({ 'Merino Base Layer': { cat: 'Clothing', wt: 150, layer: 'active', must: true } }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbWx.sandbox);
@@ -3334,12 +3343,19 @@ async function runTests() {
     const wxHtml = slotWx._innerHTML;
     t.assert(wxHtml.indexOf('data-gp-item="Merino Base Layer"') !== -1,
       'weather-context ghost renders as a real packed row');
-    t.assert(wxHtml.indexOf('gp-badge-rec') === -1 && wxHtml.indexOf('RECOMMENDED') === -1,
-      'packed NOT-IN-CLOSET ghost does NOT get the RECOMMENDED badge (weather context)');
-    t.assert(wxHtml.indexOf('gp-badge-missing') !== -1 && wxHtml.indexOf('NOT IN CLOSET') !== -1,
+    // Scope the tier assertions to the GHOST row: the recommendation rows
+    // beside it legitimately carry their engine tiers now, so a document-wide
+    // search would assert their badges instead of the ghost's own contract.
+    const ghostAt = wxHtml.indexOf('data-gp-item="Merino Base Layer"');
+    // The next ROW of either kind (owned or recommendation) bounds the region.
+    const ghostNext = wxHtml.indexOf('<div class="gp-item', ghostAt + 1);
+    const ghostRow = wxHtml.slice(ghostAt, ghostNext === -1 ? undefined : ghostNext);
+    t.assert(ghostRow.indexOf('gp-badge-rec') === -1 && ghostRow.indexOf('RECOMMENDED') === -1,
+      'packed NOT-IN-CLOSET ghost is never FLIPPED to RECOMMENDED by the matcher (weather context)');
+    t.assert(ghostRow.indexOf('gp-badge-missing') !== -1 && ghostRow.indexOf('NOT IN CLOSET') !== -1,
       'packed NOT-IN-CLOSET ghost keeps the purple NOT IN CLOSET badge');
-    t.assert(wxHtml.indexOf('&#9888; REQUIRED</span>') !== -1 && wxHtml.indexOf('NOT IN CLOSET') !== -1
-      && wxHtml.indexOf('&#9888; REQUIRED</span>') < wxHtml.indexOf('NOT IN CLOSET'),
+    t.assert(ghostRow.indexOf('&#9888; REQUIRED</span>') !== -1 && ghostRow.indexOf('NOT IN CLOSET') !== -1
+      && ghostRow.indexOf('&#9888; REQUIRED</span>') < ghostRow.indexOf('NOT IN CLOSET'),
       'packed essential ghost ALSO keeps the red ⚠ REQUIRED badge (REQUIRED + NOT IN CLOSET)');
 
     // 2. + Add to Closet (inside a missing row) must STILL open the create
@@ -3409,8 +3425,32 @@ async function runTests() {
     // Yellow RECOMMENDED tier.
     t.assert(html.indexOf('gp-badge-rec') !== -1 && html.indexOf('RECOMMENDED') !== -1,
       'auto item shows the yellow ✦ RECOMMENDED badge');
-    t.assert(html.indexOf('data-gp-item="Rain Shell"') !== -1 && html.indexOf('gp-item-rec') !== -1,
-      'recommended item row carries the yellow tint + border');
+    // The owned shell's tier is the ENGINE's answer for its layer: the ladder
+    // requires a shell at 0–2 °C and the catalog's essential pick there is the
+    // Softshell, so the user's Rain Shell is REQUIRED. (The old name-token
+    // rule flagged any 'rain' item RECOMMENDED whenever the forecast said
+    // rain, whatever the temperature ladder wanted.)
+    t.assert(html.indexOf('data-gp-item="Rain Shell"') !== -1 && html.indexOf('gp-item-must') !== -1,
+      'the owned shell takes the temperature ladder’s REQUIRED tier at 0–2°C');
+    // A MILDER wet trip keeps a weather-only shell RECOMMENDED: at 5–8 °C the
+    // ladder does not require a shell, the forecast does, and the engine's
+    // pick for it is the Rain Shell itself (a suggestion) — so the row carries
+    // the amber tint + badge instead.
+    const sbMild = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 6, tempHigh: 16, precipChance: 40 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbMild.sandbox);
+    const mildSlot = buildMockSlot();
+    sbMild.sandbox.window.mountGearPackWidget(mildSlot);
+    const mildHtml = mildSlot._innerHTML;
+    t.assert(mildHtml.indexOf('data-gp-item="Rain Shell"') !== -1 && mildHtml.indexOf('gp-item-rec') !== -1,
+      'a weather-only shell recommendation carries the yellow tint + border');
     // Purple NOT IN CLOSET tier (missing mandatory recommendations).
     t.assert(html.indexOf('gp-badge-missing') !== -1 && html.indexOf('NOT IN CLOSET') !== -1,
       'missing recommendations show the purple NOT IN CLOSET badge');
@@ -5970,8 +6010,11 @@ async function runTests() {
       'row sub caption carries the canonical subcategory tint via CSS sibling selector');
     t.assert(rowOf('Sun Hoody').indexOf('Active Layer · Sun Protection') !== -1 && rowOf('Sun Hoody').indexOf('Clothing · Active Layer') === -1,
       'multiple subcategory tokens join with · (no category prefix)');
-    t.assert(rowOf('Puffy Jacket').indexOf('Insulation layer · Static') !== -1,
-      'no-subcategory item keeps the layer-label fallback caption');
+    // The layer's caption is the ENGINE's label (GearKit.layerLabel('static'))
+    // — the same words the optimizer's matrix header renders — while the
+    // taxonomy subcategory an item STORES stays 'Camp Layer'.
+    t.assert(rowOf('Puffy Jacket').indexOf('Static / Carry') !== -1 && rowOf('Puffy Jacket').indexOf('Insulation layer · Static') === -1,
+      'no-subcategory item keeps the layer-label fallback caption (engine vocabulary)');
     // A parent-only subcategory token ('Clothing 🧥', no '>' separator) must
     // NOT echo the category into a duplicated 'Clothing · Clothing 🧥' caption.
     const sb2 = buildSandbox({
@@ -7222,8 +7265,13 @@ async function runTests() {
     const slotCold = buildMockSlot();
     sbColdNight.sandbox.window.mountGearPackWidget(slotCold);
     const htmlCold = slotCold._innerHTML;
-    t.assert(/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
-      'cold night (1°C low → range0_2) recommends the cold-rated puffy even when the day peaks at 24°C');
+    // The cold-rated puffy is the trip's answer even though the day peaks at
+    // 24 °C — the MIN drives the band. Its tier is the engine's for that
+    // band: the ladder REQUIRES static at 0–2 °C and the catalog's essential
+    // pick there is the down parka, so the owned puffy carries REQUIRED (the
+    // old name-token rule only reached 'must' at or below 0 °C).
+    t.assert(/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-must">/.test(htmlCold),
+      'cold night (1°C low → range0_2) requires the cold-rated puffy even when the day peaks at 24°C');
     t.assert(!/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
       'the warm-rated t-shirt is NOT recommended when the trip low is near freezing');
 

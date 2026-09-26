@@ -596,7 +596,7 @@ export default defineConfig({
     // URL in dev (`/package.json`, `/.env` if present, `/.git/config`,
     // `/scripts/...`, archived migration plans, etc.). The narrower
     // allowlist below keeps the dev server blind to everything outside
-    // the three required entry points. If a future HTML entry point
+    // the required entry points. If a future HTML entry point
     // references another project-root file directly, ADD it to this
     // list (and to the plugin's resolveId branch below) explicitly
     // rather than widening to `projectRoot`. We also keep `public/js`
@@ -610,6 +610,15 @@ export default defineConfig({
       allow: [
         path.resolve(projectRoot, 'src/utils/Config.mjs'),
         path.resolve(projectRoot, 'src/utils/Theme.mjs'),
+        // The shell module block imports this BY PATH
+        // (`import '/src/utils/WeatherGrades.mjs'` in
+        // src/views/index-shell.html). Outside dev the built mirror answers it
+        // (staticFilesPlugin below + the /src/utils mount); in dev this entry
+        // is what stops Vite answering the read with 403 and the importing
+        // module silently never evaluating. Keep in step with
+        // `ul-dev-url-resolve` below and the `sendRootFile` list in
+        // server/bootstrap/vite.mjs.
+        path.resolve(projectRoot, 'src/utils/WeatherGrades.mjs'),
         path.resolve(projectRoot, 'public/js'),
         // Phase 144 PR-N: serve the fixtures/ directory in dev, mirroring
         // server/bootstrap/middleware.mjs's bounded /fixtures/:filename route
@@ -751,7 +760,8 @@ export default defineConfig({
         // AFTER this plugin maps the entry to a real path; the
         // matching resolveId calls for those relatives are produced
         // by Vite itself once it knows the entry file's directory.
-        if (cleanUrl === '/src/utils/Config.mjs' || cleanUrl === '/src/utils/Theme.mjs') {
+        if (cleanUrl === '/src/utils/Config.mjs' || cleanUrl === '/src/utils/Theme.mjs' ||
+            cleanUrl === '/src/utils/WeatherGrades.mjs') {
           return path.resolve(projectRoot, cleanUrl.slice(1));
         }
         return null;

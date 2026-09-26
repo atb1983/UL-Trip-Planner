@@ -944,6 +944,15 @@ function globalMountRail(container) {
               '<span class="rail-icon-wrap">' +
                 '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>' +
                 '<span class="' + badgeCls + '" data-badge-for="' + escapeRailText(tab.id) + '" style="display:none">0</span>' +
+                // The lock occupies the BADGE's slot instead of being a
+                // ::after on the tile (user request: "integrate the locked
+                // button as an overlay … instead of a badge we show the locked
+                // icon"). Emitted unconditionally and revealed by the
+                // .rail-locked / aria-disabled state, so the lock never needs
+                // its own state plumbing — aria-disabled is set in exactly one
+                // place (_applyDeployedStepStates) and only for tabs rendered
+                // here, so every lockable tab carries this element.
+                '<span class="rail-lock" data-lock-for="' + escapeRailText(tab.id) + '" aria-hidden="true">\u{1F512}</span>' +
               '</span>' +
               railTabCopyHtml(tab) + packStatus +
             '</button>' +

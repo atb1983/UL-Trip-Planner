@@ -10,11 +10,9 @@
  * visually neutralized within the panel so the content reads as one
  * continuous surface; the panel head carries the title + packed badge.
  *
- * Data cascade (identical to the base widget):
- *   1. window.lastApiResult.totalList — trip-specific gear with packed state
- *   2. window.__tdWeatherService — live weather for forecast pills
- *   3. Trip draft (td_shell_designer_draft) — temp/conditions for MUST/AUTO
- *   4. window.GearRepository.getAll() — fallback gear list
+ * Data: the canonical Gear Pack projection from GearPackCore. The base widget
+ * owns the interactive checklist; this panel delegates to it and only reads
+ * the shared projection for its badge and PDF export.
  *
  * The panel-head badge states the CANONICAL checklist pair — the same
  * `GearPackCore.gearPackChecklistProgress()` the pack card's badge, its mini
@@ -24,10 +22,10 @@
  *   props: forwarded to the base widget (locale etc.)
  */
 
-// The ONE checklist pair (the checklist's own entries ∪ the plan ∪ ghost-packed
-// rows) — never this panel's item list, which is the plan's list and the closet
-// fallback. Counting that privately made the badge a second tally.
-import { gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
+// The ONE canonical Gear Pack list and checklist reader. Every item/export
+// read in this panel asks GearPackCore for the same planned ∪ owned-closet ∪
+// ghost-packed projection, so the inspector cannot drift from the card.
+import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -62,62 +60,22 @@ import { gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
     return 'en';
   }
 
-  // ── Data helpers (mirrors the base widget's small accessors) ─────────
+  // ── Canonical Gear Pack readers ─────────────────────────────────────
 
+  // GearPackCore._getGearItems is the canonical pack projection: the active
+  // plan unioned with the owned closet, deduped by normalized name. This
+  // panel must not rebuild that cascade from local plan or repository state.
   function _getItems() {
-    if (typeof window === 'undefined') return [];
     try {
-      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-        return window.lastApiResult.totalList.slice();
-      }
-    } catch (_) {}
-    try {
-      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
-        var all = window.GearRepository.getAll();
-        if (Array.isArray(all) && all.length > 0) return all;
-      }
-    } catch (_) {}
-    return [];
+      var items = _getGearItems();
+      return Array.isArray(items) ? items : [];
+    } catch (_) {
+      return [];
+    }
   }
 
   function _getPacked() {
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-      if (raw !== null && raw !== undefined) {
-        var packedLive = JSON.parse(raw);
-        // Heal legacy ARRAY-shaped checklists (old toggle stringified a raw
-        // array; JSON.stringify drops string-keyed props). Normalize to
-        // {name:true} so renders + toggles behave; next toggle writes an object.
-        if (Array.isArray(packedLive)) {
-          var packedLiveMap = {};
-          for (var pli = 0; pli < packedLive.length; pli++) {
-            if (packedLive[pli]) packedLiveMap[packedLive[pli]] = true;
-          }
-          return packedLiveMap;
-        }
-        if (packedLive && typeof packedLive === 'object') return packedLive;
-      }
-    } catch (_) {}
-    try {
-      if (window.lastApiResult && typeof window.lastApiResult.getPackedItems === 'function') {
-        var packedFnResult = window.lastApiResult.getPackedItems();
-        if (packedFnResult && typeof packedFnResult === 'object') return packedFnResult;
-      }
-    } catch (_) {}
-    try {
-      if (window.lastApiResult && window.lastApiResult.packedItems) {
-        var packedList = window.lastApiResult.packedItems;
-        if (Array.isArray(packedList)) {
-          var packedLookup = {};
-          for (var pki = 0; pki < packedList.length; pki++) {
-            if (packedList[pki]) packedLookup[packedList[pki]] = true;
-          }
-          return packedLookup;
-        }
-        if (packedList && typeof packedList === 'object') return packedList;
-      }
-    } catch (_) {}
-    return {};
+    try { return _getPackedState() || {}; } catch (_) { return {}; }
   }
 
   // The panel-head badge's pair. `gearPackChecklistProgress()` is the only
@@ -141,6 +99,7 @@ import { gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
     } catch (_) {}
     var items = _getItems();
     var packed = _getPacked();
+    var packedKeys = _packedKeySet(packed);
     var total = 0, done = 0;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
@@ -148,7 +107,7 @@ import { gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
       var name = item.name || item.item || '';
       if (!name) continue;
       total++;
-      if (packed[name] === true) done++;
+      if (_packedKeyHas(packedKeys, name)) done++;
     }
     return { done: done, total: total };
   }
@@ -196,20 +155,12 @@ import { gearPackChecklistProgress } from '/js/widgets/GearPackCore.mjs';
 
   // Export PDF (user request 2026-09): the gear pack plugin's own export —
   // ONE page through the shared PrintExport.buildGearPageHtml/openGearPdf,
-  // the same renderer the composed trip summary pack uses. Reads the same
-  // packed gear list the base widget renders (trip totalList first, then
-  // the closet fallback) so the PDF always matches what the user sees.
+  // the same renderer the composed trip summary pack uses. It consumes the
+  // SAME canonical Gear Pack projection as the panel and base widget, never
+  // a second plan/closet cascade that could export a different list.
   function _readPackGear() {
-    try {
-      if (typeof window !== 'undefined' && window.lastApiResult && Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length) {
-        return window.lastApiResult.totalList;
-      }
-      if (typeof window !== 'undefined' && window.GearRepository && typeof window.GearRepository.getAll === 'function') {
-        var all = window.GearRepository.getAll();
-        if (Array.isArray(all)) return all;
-      }
-    } catch (_) {}
-    return null;
+    var items = _getItems();
+    return items.length ? items : [];
   }
 
   function _wirePdfExport(slotEl) {

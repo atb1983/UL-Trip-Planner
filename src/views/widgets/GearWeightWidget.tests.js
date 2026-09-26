@@ -67,6 +67,10 @@ const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), '
 // is read from the canonical constants rather than a local 4500 literal, so the
 // REAL service source is injected (the shell's module block loads it first).
 const gearLogicSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearLogicCore.mjs'), 'utf8');
+// The collapsible-card switch has ONE owner (js/card-toggle.mjs); the card's
+// own ▾ and its wiring both come from there. Inject the real module so these
+// tests exercise the shared collapse logic rather than a stand-in.
+const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'card-toggle.mjs'), 'utf8');
 
 function buildMockSlot(opts) {
   opts = opts || {};
@@ -141,6 +145,9 @@ function buildSandbox(opts) {
   // directly, so stripEsm leaves the name unresolved and the real source must
   // be injected.
   try { vm.runInContext(stripEsm(gearLogicSrc), sb); } catch (e) { /* best-effort in tests */ }
+  // card-toggle.mjs — must load BEFORE GearPackRender, which uses
+  // `cardToggleButtonHtml` for the pack advisory's caption.
+  try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* best-effort in tests */ }
   return { sandbox: sb, storage: storage, writes: writes };
 }
 
@@ -150,8 +157,11 @@ async function runTests() {
   await tester.group('GearWeightWidget.mjs: static source check', (t) => {
     t.assert(/import \{[^}]*_getGhostPacked[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
       'imports the canonical ghost reader from /js/widgets/GearPackCore.mjs');
-    t.assert(/import \{[^}]*_writeChecklist[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
-      'imports the canonical _writeChecklist (Pack All / Unpack All seam)');
+    t.assert(/import \{[^}]*gearPackChecklistMutation[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc)
+      && !/\b_writeChecklist\s*\(/.test(mjsSrc)
+      && /gearPackChecklistMutation\('packAll'\)/.test(mjsSrc)
+      && /gearPackChecklistMutation\('unpackAll'\)/.test(mjsSrc),
+      'routes Pack All and Unpack All through the canonical GearPackCore mutation seam');
     t.assert(/import \{[^}]*_readConfirmState[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
       'imports the canonical _readConfirmState (Confirm CTA seam)');
     t.assert(/import \{[^}]*_persistConfirm[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
@@ -233,6 +243,68 @@ async function runTests() {
       'separator spans and the redundant UL chip class are gone (CSS gap + pack-wt)');
   });
 
+  await tester.group('the card collapses on the CANONICAL toggle (one owner, one rule set)', (t) => {
+    const sb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    const html = slot._innerHTML;
+
+    // Same `.br-card-toggle` the Briefing / Active Trip / pack-advisory cards
+    // use — one collapse pattern, one stylesheet rule, one wiring owner.
+    t.assert(html.indexOf('class="br-card-toggle"') !== -1,
+      'the weight card carries the CANONICAL .br-card-toggle, not a second pattern');
+    t.assert(/import \{[^}]*cardToggleButtonHtml[^}]*wireCardToggle[^}]*\} from '\/js\/card-toggle\.mjs'/.test(mjsSrc),
+      'both the markup and the wiring come from the shared owner (js/card-toggle.mjs)');
+    t.assert(html.indexOf('class="br-card-toggle"') > html.indexOf('class="gw-head"')
+      && html.indexOf('class="br-card-toggle"') < html.indexOf('class="gw-bpw-hero"'),
+      'the toggle sits INSIDE the head, before the body it collapses');
+    const label = /aria-label="([^"]*)"/.exec(html);
+    t.assert(!!label && label[1].length > 0,
+      'the toggle has a non-empty accessible name naming THIS card');
+    t.assert(/key: 'td_gw_weight_card_expanded'/.test(mjsSrc) && /keep: '\.gw-head'/.test(mjsSrc),
+      'its OWN storage key, and the head is the element spared while collapsed');
+
+    // Behavioural, through the real owner (the harness has no DOM, so the
+    // card is hand-built the way the Active Trip tests build theirs): a
+    // collapsed card hides everything but its head, and the state survives
+    // the re-render every pack change triggers — this card is rebuilt from
+    // innerHTML on each mount, so a once-only wiring would spring open.
+    function fakeCard() {
+      const btn = { textContent: '', _attrs: {}, _handlers: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(t, fn) { this._handlers[t] = fn; } };
+      const mk = (cls) => ({
+        classList: { contains: (c) => cls.indexOf(c) !== -1 },
+        matches: (sel) => String(sel).split(',').some((p) => cls.indexOf(p.trim().replace(/^\./, '')) !== -1),
+        style: {}
+      });
+      const children = [mk('gw-head'), mk('gw-bpw-hero'), mk('gw-progress-card')];
+      return { children: children, btn: btn, card: { children: children, querySelector: (s) => (s === '.br-card-toggle' ? btn : null) } };
+    }
+    const f = fakeCard();
+    t.assert(sb.sandbox.wireCardToggle(f.card, { card: f.card, key: 'td_gw_weight_card_expanded', keep: '.gw-head' }) === true,
+      'the shared owner wires this card');
+    t.assert(f.btn.textContent === '▾' && f.btn.getAttribute('aria-expanded') === 'true',
+      'a MISSING key means expanded');
+    f.btn._handlers.click({ stopPropagation() {} });
+    t.assert(f.btn.textContent === '▸' && f.btn.getAttribute('aria-expanded') === 'false'
+      && !f.children[0].style.display
+      && f.children[1].style.display === 'none'
+      && f.children[2].style.display === 'none',
+      'collapsing hides the hero + progress card and KEEPS the head reachable');
+    t.assert(sb.storage['td_gw_weight_card_expanded'] === '0',
+      'the collapsed weight card persists under its own key');
+    const f2 = fakeCard();
+    sb.sandbox.wireCardToggle(f2.card, { card: f2.card, key: 'td_gw_weight_card_expanded', keep: '.gw-head' });
+    t.assert(f2.btn.getAttribute('aria-expanded') === 'false' && f2.children[1].style.display === 'none',
+      'a re-mounted card re-applies the stored collapsed state (numbers keep updating underneath)');
+  });
+
   await tester.group('mount renders the mockup v2 anatomy (BPW hero + bars + progress + CTA)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {
@@ -297,8 +369,12 @@ async function runTests() {
     t.assert(sum !== -1 && sumBtnEnd !== -1
       && html.slice(sum, sumBtnEnd).indexOf('gw-pp-badge') === -1,
       'Summary does not carry a count badge');
-    t.assert(html.indexOf('&#128203; Summary') !== -1 || html.indexOf('📋 Summary') !== -1,
-      'Summary uses the list (📋) icon, not the backpack');
+    t.assert(html.indexOf('&#9989; Pack All') === -1
+      && html.indexOf('&#128260; Unpack All') === -1
+      && html.indexOf('&#128203; Summary') === -1
+      && html.indexOf('🎒 Pack All') === -1
+      && html.indexOf('📋 Summary') === -1,
+      'pack action labels do not stack duplicate emoji icons');
     // Confirm CTA: fully packed → locked dialed state.
     t.assert(html.indexOf('Confirm gear packed (3/3)') !== -1, 'full pack → Confirm gear packed CTA');
     t.assert(html.indexOf('gw-confirm-btn dialed') !== -1, 'full pack → dialed (emerald) CTA state');
@@ -488,12 +564,13 @@ async function runTests() {
     t.assert(html.indexOf('Weight Breakdown') !== -1,
       'card still renders');
 
-    // Contrast: closet items present but NOTHING packed → still warns.
-    // Contrast: a closet whose items are NOT in the checklist is an EMPTY
-    // checklist — a closet is not a checklist — and the empty state never
-    // states a vacant "0 of 0 Packed (0%)" (user request: "make the empty
-    // state read properly instead of 0/0"): the row says what is missing, the
-    // confirm CTA drops its pair, and the amber warning still fires.
+    // The EMPTY state is now "the trip has no gear at all" — no closet, no
+    // plan, no checklist. A closet item the user has not packed is a REAL,
+    // actionable row ("0 of 1 Packed"), not a vacant 0/0: that is the point of
+    // the count covering the pack list (user report: the badge counted only
+    // the recommended items while the list showed the closet rows they had
+    // ticked). The 0/0 guard below is therefore kept for a genuinely empty
+    // trip, and the old "a closet is not a checklist" premise is retired.
     const sbEmpty = buildSandbox({
       storage: {
         'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1200, weightType: 'carry' }]),
@@ -503,22 +580,31 @@ async function runTests() {
     const slot2 = buildMockSlot();
     sbEmpty.sandbox.window.mountGearWeightWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
-      'nothing in the checklist (even with a closet) keeps the amber tip');
+      'nothing packed (even with a closet) keeps the amber tip');
     t.assert(slot2._innerHTML.indexOf('0 of 0 Packed (0%)') === -1,
-      'the empty checklist never renders a vacant 0 of 0 Packed (0%) row');
-    t.assert(slot2._innerHTML.indexOf('No items in your checklist yet') !== -1,
-      'the empty checklist names what is missing in the progress row');
-    t.assert(slot2._innerHTML.indexOf('gw-confirm-lbl">Confirm gear packed<') !== -1
-      && slot2._innerHTML.indexOf('(0/0)') === -1,
+      'an unpacked closet item is never a vacant 0 of 0 row');
+    t.assert(slot2._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1,
+      'an unpacked closet item is a REAL row: the closet is part of the trip list');
+    t.assert(slot2._innerHTML.indexOf('No items in your checklist yet') === -1,
+      'a closet item means the trip is not empty, so the empty copy stays off');
+
+    // The genuinely empty trip: no closet, no plan, no checklist. The row names
+    // what is missing, the confirm CTA drops its pair, and the actions have no
+    // subject at all (user request: "class=\"gw-pp-actions\" disable this if no
+    // items are in our gear checklist yet").
+    const sbNothing = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sbNothing.sandbox);
+    const slotNothing = buildMockSlot();
+    sbNothing.sandbox.window.mountGearWeightWidget(slotNothing);
+    t.assert(slotNothing._innerHTML.indexOf('No items in your checklist yet') !== -1,
+      'a trip with no gear at all names what is missing in the progress row');
+    t.assert(slotNothing._innerHTML.indexOf('gw-confirm-lbl">Confirm gear packed<') !== -1
+      && slotNothing._innerHTML.indexOf('(0/0)') === -1,
       'the confirm CTA states the action without a vacant pair');
-    // ...and the three actions have no subject at all (user request:
-    // "class=\"gw-pp-actions\" disable this if no items are in our gear
-    // checklist yet): Pack All / Unpack All / Summary are disabled as a unit,
-    // each with the real disabled attribute, and the group states WHY.
-    const actionsHtml = /<div class="gw-pp-actions[^>]*>([\s\S]*?)<\/div>/.exec(slot2._innerHTML);
-    const groupTag = /<div class="gw-pp-actions[^"]*"[^>]*>/.exec(slot2._innerHTML);
+    const actionsHtml = /<div class="gw-pp-actions[^>]*>([\s\S]*?)<\/div>/.exec(slotNothing._innerHTML);
+    const groupTag = /<div class="gw-pp-actions[^"]*"[^>]*>/.exec(slotNothing._innerHTML);
     t.assert(!!groupTag && groupTag[0].indexOf('is-disabled') !== -1,
-      'an empty checklist marks the action group disabled (got ' + (groupTag && groupTag[0]) + ')');
+      'a trip with no gear at all marks the action group disabled (got ' + (groupTag && groupTag[0]) + ')');
     t.assert(!!groupTag && groupTag[0].indexOf('Add gear in Edit Pack to pack a list first') !== -1,
       'and the group states why it is disabled');
     t.assert(!!actionsHtml && (actionsHtml[1].match(/ disabled /g) || []).length === 3,
@@ -541,9 +627,9 @@ async function runTests() {
     t.assert(slot3._innerHTML.indexOf('is-disabled') === -1 && slot3._innerHTML.indexOf(' disabled ') === -1,
       'one checklist entry (nothing packed yet) leaves the actions clickable');
 
-    // The CHECKLIST decides the denominator (user report: a 3-item closet made
-    // a 1-item checklist read "1/67"): one added item reads 1 of 1, and the
-    // closet's other items are not counted.
+    // The pack LIST decides the denominator (user report: the badge counted
+    // only the recommended items). One packed item out of a 3-item trip reads
+    // 1 of 3 — the number now describes the rows the user can see and tick.
     const sbOneOfOne = buildSandbox({
       storage: {
         'td_gear_closet': JSON.stringify([
@@ -557,11 +643,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbOneOfOne.sandbox);
     const slotOneOfOne = buildMockSlot();
     sbOneOfOne.sandbox.window.mountGearWeightWidget(slotOneOfOne);
-    t.assert(slotOneOfOne._innerHTML.indexOf('1 of 1 Packed (100%)') !== -1
-      && slotOneOfOne._innerHTML.indexOf('Confirm gear packed (1/1)') !== -1,
-      'a 3-item closet with 1 checklist item reads 1 of 1 (the closet is not the checklist)');
-    t.assert(slotOneOfOne._innerHTML.indexOf(' (1/3)') === -1 && slotOneOfOne._innerHTML.indexOf(' of 3 Packed') === -1,
-      'the closet total is never the denominator');
+    t.assert(slotOneOfOne._innerHTML.indexOf('1 of 3 Packed (33%)') !== -1
+      && slotOneOfOne._innerHTML.indexOf('Confirm gear packed (1/3)') !== -1,
+      'a 3-item trip with 1 item packed reads 1 of 3 (the count matches the visible list)');
+    t.assert(slotOneOfOne._innerHTML.indexOf('Pack All <span class="gw-pp-badge" aria-hidden="true">2</span>') !== -1,
+      'Pack All counts the 2 remaining rows of that same list');
 
     // An added-but-unpacked row (the planner writes FALSE) counts in the total
     // and not in the packed count — that is what makes the pair informative.
@@ -630,8 +716,8 @@ async function runTests() {
     sbOther.sandbox.window.mountGearWeightWidget(slotOther);
     t.assert(slotOther._innerHTML.indexOf('>0.00</span><span class="gw-bpw-unit">kg</span>') !== -1,
       'a DIFFERENT item name (Tent 2 vs Tent) contributes NO packed weight');
-    t.assert(slotOther._innerHTML.indexOf('1 of 1 Packed (100%)') !== -1,
-      'the progress states the CHECKLIST (a packed Tent), never the closet\u2019s twin name');
+    t.assert(slotOther._innerHTML.indexOf('1 of 2 Packed (50%)') !== -1,
+      'the two names stay two rows and only the packed one counts (no over-match)');
 
     // The card must not look the packed flag up by raw name again.
     t.assert(mjsSrc.indexOf('packed[name] === true') === -1 && mjsSrc.indexOf('packed[hName]') === -1,
@@ -922,7 +1008,9 @@ async function runTests() {
 
     const summaryBtn = slot._handlers['[data-gw-summary]'];
     t.assert(summaryBtn && typeof summaryBtn._handlers.click === 'function', 'Summary button wired');
-    summaryBtn._handlers.click();
+    let stopped = false;
+    summaryBtn._handlers.click({ stopPropagation() { stopped = true; } });
+    t.assert(stopped, 'Summary click stops propagation so a parent handler cannot immediately close it');
     t.assert(bodyNode._children.length === 1, 'summary modal mounts on <body>');
     t.assert(ov.innerHTML.indexOf('Packed Items Summary') !== -1
       && ov.innerHTML.indexOf('pack-summary-modal') !== -1

@@ -399,7 +399,31 @@ in `_FALLBACK_TYPES`: it existed only as a pro-only fallback with no config
 UI and silently filtered every non-pro user (and left the toggle dead).
 Consumers must send catalog types so the config-panel prefs actually gate.
 
-## 13. Related files
+## 13. A card's actions are owned by the SLOT, never by the button node
+
+Every widget render path rewrites the card markup (`slotEl.innerHTML = …`), and
+the shell re-attaches its own chrome (the WAM trigger, collapse state) after the
+fact for exactly that reason — so **any listener attached to a button node dies
+with the node**, leaving markup that still looks perfect, is focusable, and does
+nothing at all. That is the shape of *"this is not working"* reports, and it is
+why the two Pitch surfaces bind their actions to a node that survives the
+rewrite instead:
+
+- `PitchWidget.mjs` — `_bindPitchCardActions(slotEl, props, opts)` owns the
+  drawer, the day scrubber, Full Guide, Camp Checklist and the API-key badge on
+  the **slot** (`#slot-pitch-at` / the dashboard slot), with the latest props on
+  `slotEl._pwProps` and an idempotent bind flag so a re-mount cannot stack
+  handlers.
+- `PitchFullWidget.mjs` — `_bindFullGuideCta(body)` owns the same actions on the
+  drawer **body**, one delegated listener per render entry point.
+
+Rules for a new widget card: bind actions on the slot (or another node the shell
+owns), never per button; keep the binding idempotent; read volatile state (props,
+destination params) from the owner node at click time rather than closing over
+the mount-time copy. `PitchWidget.tests.js` pins the contract (a click still
+opens the Camp Checklist after the markup is rewritten).
+
+## 14. Related files
 
 | File | Role |
 |---|---|

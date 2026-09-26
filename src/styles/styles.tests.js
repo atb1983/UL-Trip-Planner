@@ -359,6 +359,38 @@ if (sosPartial) {
     'rebuild-styles IMPORT_ORDER includes _active-trip-sos.css');
 }
 
+// ── 10. The collapsible-card switch has ONE rule set ──────────────────────
+// `.br-card-toggle` is the canonical card collapse control (js/card-toggle.mjs
+// owns the logic). Its rules used to live only in src/panels/BriefingPanel.css,
+// so the Active Trip cards — and now the pack advisory and the weight-breakdown
+// card — shipped the class UNSTYLED on every surface that never loaded that
+// one panel's stylesheet. One owner, one rule set, in the shared primitives
+// partial, composed into the served cascade.
+const toggleOwners = partials
+  .filter((p) => /\.br-card-toggle\s*(?:,|\{)/.test(p.css.replace(/\/\*[\s\S]*?\*\//g, '')))
+  .map((p) => p.name);
+assert(toggleOwners.length === 1 && toggleOwners[0] === '_panel-primitives.css',
+  `exactly one partial declares .br-card-toggle (found: ${toggleOwners.join(', ') || 'none'}) — `
+  + 'one owner, one rule set');
+const primitives = partials.find((p) => p.name === '_panel-primitives.css');
+if (primitives) {
+  assert(/\.br-card-toggle\s*\{/.test(primitives.css), '_panel-primitives.css declares the .br-card-toggle base');
+  // `\s*\{` matters: a bare `/\.br-card-toggle:hover/` also matches
+  // `.br-card-toggle:hover-DISABLED`, so the prefix form could not tell the
+  // state from its own deletion.
+  assert(/\.br-card-toggle:hover\s*\{/.test(primitives.css) && /\.br-card-toggle:focus-visible\s*\{/.test(primitives.css),
+    'the shared rule set keeps its hover + :focus-visible states (a focusable control must show focus)');
+  assert(/pointer:\s*coarse/.test(primitives.css),
+    'the 22px control carries a 44px coarse-pointer hit area (AGENTS.md §5.2)');
+  // The Briefing panel stylesheet must not re-declare it: a local copy is
+  // exactly how the control ended up unstyled everywhere else.
+  const briefingCss = fs.readFileSync(path.join(__dirname, '..', 'panels', 'BriefingPanel.css'), 'utf8');
+  assert(!/\.br-card-toggle\s*\{/.test(briefingCss.replace(/\/\*[\s\S]*?\*\//g, '')),
+    'BriefingPanel.css does NOT re-declare .br-card-toggle (it says where the rules live instead)');
+}
+assert(/\.br-card-toggle\s*\{/.test(composedClean),
+  'composed Styles.html carries the shared .br-card-toggle rule (run: npm run sync:styles)');
+
 console.log(`\nstyles (cascade guards): ${pass} passed, ${fail} failed`);
 for (const f of failures) console.log('  ✗ ' + f);
 process.exitCode = fail ? 1 : 0;

@@ -629,6 +629,36 @@ async function runTests() {
       t.assert(bands.has(band), 'temperature band covered: ' + band);
     });
 
+    // Sleep clothing is context-specific (cold merino vs. warm tee/shorts),
+    // but the generated starter closet must not label it warm by default.
+    // The recommendation catalog still owns the band-specific matching.
+    const sleepClothing = items.filter((it) => {
+      const normalized = String(it.category || '').toLowerCase();
+      const sub = Array.isArray(it.subcategory) ? it.subcategory.join(';').toLowerCase() : '';
+      return normalized.includes('sleep') && (sub.includes('>top') || sub.includes('>bottoms'));
+    });
+    // Derived from the catalog rather than counted: the starter closet is
+    // GENERATED from `GK.SUGGEST`, so a hardcoded number breaks every time the
+    // recommendation catalog gains a sleep entry — which is exactly what
+    // happened when the 2–5 °C sleep-top and 2–12 °C sleep-leggings gaps had
+    // to be filled. Comparing the NAME SETS keeps the real contract (every
+    // band-specific sleep recommendation is seeded, and nothing else is) and
+    // survives catalog growth. The `> 0` guard is what stops it passing
+    // vacuously if the catalog ever loses its sleep clothing entirely.
+    const catalogSleepClothing = GK.SUGGEST.Sleep
+      .filter((entry) => entry.layer === 'top' || entry.layer === 'bottom')
+      .map((entry) => entry.name).sort();
+    const seededSleepClothing = sleepClothing.map((it) => it.name).sort();
+    t.assert(catalogSleepClothing.length > 0, 'the catalog still ships band-specific sleep clothing (precondition)');
+    t.assert(JSON.stringify(seededSleepClothing) === JSON.stringify(catalogSleepClothing),
+      'the starter closet seeds exactly the catalog\'s sleep top/bottom entries (expected '
+        + catalogSleepClothing.join(', ') + '; got ' + seededSleepClothing.join(', ') + ')');
+    sleepClothing.forEach((it) => {
+      t.assert(it.bestForTemp === 'any', 'sleep clothing defaults to any temperature: ' + it.name);
+    });
+    t.assert(GK.SUGGEST.Sleep.some((entry) => entry.name === 'Light Sleep Tee' && entry.temp.includes('gt18')),
+      'sleep clothing recommendation catalog remains band-specific');
+
     // ALL 4 canonical activities covered (hiking/walk/running/cycling).
     const acts = new Set();
     items.forEach((it) => {

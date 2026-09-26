@@ -52,6 +52,10 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'u
 const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
 const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
 const gearLogicSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearLogicCore.mjs'), 'utf8');
+// The collapsible-card switch has ONE owner (js/card-toggle.mjs) and the
+// weight card's head now calls it. Inject the real module; without it the
+// widget's mount throws and every group in this file crashes.
+const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'card-toggle.mjs'), 'utf8');
 
 function buildMockSlot(opts) {
   opts = opts || {};
@@ -115,6 +119,9 @@ function buildSandbox(opts) {
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(gearLogicSrc), sb); } catch (e) { /* best-effort */ }
+  // card-toggle.mjs — must load BEFORE GearPackRender, which uses
+  // `cardToggleButtonHtml` for the pack advisory's caption.
+  try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* best-effort */ }
   return { sandbox: sb, storage: storage };
 }
 
@@ -151,11 +158,12 @@ async function runTests() {
     const after = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(after['Stove + Pot'] === true,
       'the existing checklist row is packed');
-    t.assert(after['Tent'] === undefined && after['Sun Hoody'] === undefined
-      && after['Map + Compass'] === undefined,
-      'closet-only items are NOT swept into the checklist by Pack All');
-    t.assert(toasts.length === 1 && /1 checklist item/.test(String(toasts[0].opts)),
-      'toast counts the checklist universe (1), not the closet size');
+    t.assert(after['Tent'] === true && after['Sun Hoody'] === true
+      && after['Map + Compass'] === true,
+      'Pack All covers the WHOLE list the badge counts, closet rows included — '
+        + 'the button and the number beside it must not describe different sets');
+    t.assert(toasts.length === 1 && /4 checklist item/.test(String(toasts[0].opts)),
+      'the toast counts the same universe the badge does (4), not the closet size by accident');
 
     // Plan rows count (gearPackChecklistProgress includes the plan before the
     // first tick) — Pack All packs them too, alongside the checklist entry.
@@ -183,8 +191,8 @@ async function runTests() {
       'Pack All packs the plan rows (they are part of the checklist total)');
     t.assert(afterPlan['Sun Hoody'] === true,
       'the existing checklist entry stays packed');
-    t.assert(afterPlan['Map + Compass'] === undefined,
-      'closet-only items stay out even when a plan exists');
+    t.assert(afterPlan['Map + Compass'] === true,
+      'closet rows are packed too when a plan exists — the pack list is the subject');
 
     // Empty universe (no checklist, no plan, no ghosts) → no write + a toast
     // that names what is missing instead of packing the closet by accident.
@@ -208,8 +216,11 @@ async function runTests() {
     // Static: the handler must not write the full items list anymore.
     t.assert(!/for \(var ai = 0; ai < items\.length; ai\+\+\)/.test(mjsSrc),
       'Pack All no longer iterates the whole items list');
-    t.assert(/Pack the CHECKLIST universe/i.test(mjsSrc),
-      'Pack All source records the checklist-universe scope');
+    // The subject is asserted by BEHAVIOUR above (Pack All writes exactly the
+    // rows the badge counts), not by a comment: source-text assertions about
+    // prose go stale silently and prove nothing when the seam is what moved.
+    t.assert(/gearPackChecklistMutation\('packAll'\)/.test(mjsSrc),
+      'Pack All routes through the one checklist mutation seam (not a private writer)');
   });
 
   return tester.report();

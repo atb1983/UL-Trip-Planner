@@ -394,25 +394,53 @@
     border-left-color: transparent !important;
     color: var(--text-tertiary, #64748b) !important;
   }
-  /* Disabled sidebar button → lock badge (user request): a locked rail tab
-     shows a small 🔒 on the icon tile (mirrors the ✓ done marker) so the
-     disabled state reads as locked, not just dimmed. Keys off the semantic
-     aria-disabled marker too, so any disabled rail tab gets the badge.
+  /* Disabled sidebar button → the LOCK takes the badge's slot (user request:
+     "integrate the locked button as an overlay … do something similar to what
+     we do with the badges … but instead of a badge we show the locked icon").
 
-     The corner marker sits INSIDE the tile (top/right 0). It used to hang
-     off the corner by 5px, and the compact rail is only 45px wide, so the
-     badge plus its 2px ring landed 0.5px from this rail's own overflow:hidden
-     clip edge — the lock was visibly sliced. Measured in a real browser
-     (.freebuff/rail-lock-sweep.cjs): clearance 0.5px -> 5.5px. The done tick
-     carries the same offsets so the two markers stay one visual family. */
-  #shell-rail .rail-tab.rail-locked .rail-icon-wrap::after,
-  #shell-rail .rail-tab[aria-disabled="true"] .rail-icon-wrap::after {
-    content: '🔒';
-    position: absolute;
-    top: 0px;
-    right: 0px;
-    width: 14px;
-    height: 14px;
+     This is a real ELEMENT, not the `::after` it replaces, and that is the
+     whole point rather than a cosmetic swap. The badge is an element inside
+     `.rail-icon-wrap`, so ONE authored node survives BOTH rail modes: pinned
+     to the tile's lower-right in compact, and reflowed into the row's far
+     right in labels mode — where `.rail-icon-wrap` is `display: contents` and
+     generates no box at all. A pseudo-element structurally cannot do that, and
+     the old lock paid for it with a SECOND rule re-homed onto the icon glyph
+     for labels mode, plus a third concern the badge never has: the blanket
+     `#shell-rail .rail-tab [aria-hidden="true"]` rule force-sizes every such
+     descendant to a 24×24 icon tile, which would swallow a 14px marker.
+
+     Keys off the semantic aria-disabled marker as well as .rail-locked, so ANY
+     disabled rail tab shows it. While locked the badge is suppressed rather
+     than stacked: the two share one corner, and a lock is the more important
+     statement (the counter belongs to a surface you cannot open yet).
+
+     Corner placement is the badge's PROVEN geometry verbatim
+     (`left: calc(100% - 1px); bottom: -2px`; the 14px fixed width keeps the
+     pill + its 2px ring inside the narrow compact rail). The old ::after
+     offsets (top/right 0, hanging outside by 5px) put the marker 0.5px from
+     the rail's own overflow clip and it was visibly sliced — user report:
+     "locked icons needs to be moved a bit further left so they are not
+     offscreen", measured 0.5px -> 5.5px (.freebuff/rail-lock-sweep.cjs). */
+  #shell-rail .rail-tab .rail-icon-wrap > .rail-lock {
+    /* `!important` is load-bearing, not decoration: the blanket icon-tile rule
+       below (`#shell-rail .rail-tab [aria-hidden="true"]`) sets
+       `display: inline-flex !important`, and this element carries
+       `aria-hidden="true"` for a11y, so without it EVERY tab — locked or not —
+       rendered a lock. Caught by measuring the built stylesheet in a browser,
+       which no source-level assertion would have. */
+    display: none !important;
+  }
+  #shell-rail .rail-tab.rail-locked .rail-icon-wrap > .rail-lock,
+  #shell-rail .rail-tab[aria-disabled="true"] .rail-icon-wrap > .rail-lock {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    /* Overrides the blanket 24×24 icon-tile sizing above; without this the
+       decorative glyph renders as a full-size tile and hides the tab icon. */
+    width: 14px !important;
+    height: 14px !important;
+    flex: 0 0 auto;
+    box-sizing: border-box;
     border-radius: 50%;
     background: rgba(71, 85, 105, 0.96);
     color: #e2e8f0;
@@ -422,6 +450,11 @@
     box-shadow: 0 0 0 2px rgba(6, 12, 24, 0.85), 0 2px 6px rgba(0, 0, 0, 0.4);
     z-index: 2;
     pointer-events: none;
+  }
+  /* One slot, one statement: the counter yields to the lock. */
+  #shell-rail .rail-tab.rail-locked .rail-badge,
+  #shell-rail .rail-tab[aria-disabled="true"] .rail-badge {
+    display: none !important;
   }
   /* Deployed rail ⇄ stepper parity: tabs whose matching stepper step is
      DONE get a completed look — green-tinted icon tile + a ✓ corner marker
@@ -913,7 +946,7 @@
      icon tile (overridden below), so it must be excluded from these
      glyph-as-tile rules or its icon would shrink, gain a nested border,
      and be top-aligned inside the tile. */
-  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"] {
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"]:not(.rail-lock) {
     width: 20px !important;
     height: 20px !important;
     border: 1px solid rgba(148, 163, 184, .16) !important;
@@ -952,25 +985,19 @@
     z-index: 2;
     pointer-events: none;
   }
-  /* Labels-mode LOCK badge (stepper parity): same glyph-tile treatment as
-     the done ✓ above — the lock marker lives on the icon glyph itself. */
-  #shell.sidebar-labels #shell-rail .rail-tab.rail-locked .rail-icon-wrap > [aria-hidden="true"]::after,
-  #shell.sidebar-labels #shell-rail .rail-tab[aria-disabled="true"] .rail-icon-wrap > [aria-hidden="true"]::after {
-    content: '🔒';
-    position: absolute;
-    top: 0px;
-    right: 0px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: rgba(71, 85, 105, 0.96);
-    color: #e2e8f0;
-    font-size: 7.5px;
-    line-height: 12px;
-    text-align: center;
-    box-shadow: 0 0 0 2px rgba(6, 12, 24, 0.85), 0 2px 6px rgba(0, 0, 0, 0.4);
-    z-index: 2;
-    pointer-events: none;
+  /* Labels-mode LOCK: the badge's own reflow, reused verbatim. `.rail-icon-wrap`
+     is `display: contents` here, so the lock — like the counter — leaves absolute
+     positioning entirely and joins the row as a flex item, ordered after the
+     copy and pushed to the far right. This replaces a duplicated ::after rule
+     that had to re-home the lock onto the icon glyph in this mode only. */
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-lock {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    order: 3 !important;
+    align-self: center !important;
+    margin: 0 0 0 auto !important;
+    flex: 0 0 auto !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap {
     display: inline-flex !important;
@@ -1000,7 +1027,7 @@
       min-height: 44px !important;
       padding-block: 3px !important;
     }
-    #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
+    #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"]:not(.rail-lock) {
       width: 28px !important;
       height: 28px !important;
     }
@@ -1019,11 +1046,19 @@
     margin: 0 0 0 auto !important;
     flex: 0 0 auto !important;
   }
-  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"] {
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"]:not(.rail-lock) {
     align-self: center !important;
     margin-top: 0 !important;
   }
-  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"] {
+  /* `:not(.rail-lock)` is load-bearing here, not tidiness: the lock is a
+     `[aria-hidden="true"]` child of the wrap (correctly — it is decorative), so
+     without the exclusion the generic icon-glyph rule claimed it and pinned it
+     to order 1 — beside the icon, before the label. The lock is an OVERLAY in
+     the badge's slot, so it has to take the badge's order 3 + far-right
+     anchoring instead. Same reason for the `:not(.rail-lock)` on the two
+     size rules above: at (2,5) they out-specified the lock's 14px and
+     stretched it into a full-size tile. */
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"]:not(.rail-lock) {
     order: 1 !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-copy {
@@ -1286,7 +1321,14 @@
 
   /* Icon wrapper is the local anchor for compact-mode badges. It becomes
      display:contents in labels mode so the badge can flow immediately
-     after the icon and before the text label. */
+     after the icon and before the text label. The lock shares that anchor
+     and therefore the badge's exact corner geometry. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab .rail-icon-wrap > .rail-lock {
+    position: absolute;
+    left: calc(100% - 1px);
+    right: auto;
+    bottom: -2px;
+  }
   /* Icon sizing — consistent 24×24px container on desktop for compact
      tabs. Emojis have different natural proportions (e.g. 📊 vs 🌤️ vs
      🎒) so a fixed-size flex wrapper ensures every icon renders at the

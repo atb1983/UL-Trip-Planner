@@ -212,6 +212,11 @@ var SHELTER_KITS = {
   bivy: '• 4× Corner Stakes · 1× Hooped Arch Wire · No trekking poles needed.',
   tarp: '• 6× Guyline Stakes · 2× Trekking Poles (125cm front / 85cm rear).',
   normal: '• 6× Total Stakes: 4 Corners + 1 Windward Apex Anchor + 1 Vestibule Peak · 1× Trekking Pole (125cm).',
+  // An owned pole-free shelter: same six stakes, NO trekking pole. The CAD
+  // model that draws it (a generic 1P mid tent) is not evidence that the real
+  // shelter is pole-based, and inheriting that kit is what told a Zpacks
+  // Duplex to carry a pole it has no use for.
+  freestanding: '• 6× Total Stakes: 4 Corners + 1 Windward Apex Anchor + 1 Vestibule Peak · Freestanding frame — no trekking poles needed.',
   big: '• 10-12× Heavy-Duty Stakes · 3-4 Crossing Geodesic DAC Aluminum Poles.'
 };
 
@@ -248,8 +253,8 @@ function _pgKitT(shelterId) {
 // itself (name + its carried weight + whether this trip's pack holds it)
 // above the kit its CAD model uses.
 function _pgStakingKitHtml() {
-  var kit = _pgKitT(_pgShelterModel());
   var own = _pgOwnedShelterByKey(_activeShelter);
+  var kit = _pgKitT(_pgStakingKitKey());
   if (!own) return kit;
   var line = _pgT('widget.pitch.kitOwned', 'Your shelter: {name}', { name: own.name });
   if (own.grams != null) line += ' · ' + own.grams + ' g';
@@ -626,6 +631,31 @@ function _pgShelterModel() {
   var own = _pgOwnedShelterByKey(_activeShelter);
   if (own) return _pgShelterModelForName(own.name);
   return SHELTER_KITS[_activeShelter] ? _activeShelter : 'normal';
+}
+// Pole-FREE shelter designs. The CAD model answers "how do I DRAW this",
+// which is not "what does this shelter need" — a freestanding tent drawn as a
+// 1P mid tent still needs no trekking pole. These tokens are the design
+// families that are pole-free by construction:
+//   Zpacks/Durston Duplex · MSR Hubba · Zpacks Half Trail + Slimline ·
+//   Sierra Designs (all of them) · Big Agnes · Gatewood · Bearfoot · Quartz
+// Deliberately absent: anything whose poles are the POINT (tarp, bivy arch,
+// geodesic/3P, Nallo) — those already reach a pole-based kit, and a false
+// "pole-free" only under-suggests while a false "pole-based" is this bug.
+var _PG_POLE_FREE_RE = /\b(duplex|hubba|half[\s-]?trail|slimline|sierra\s+designs|big\s+agnes|gatewood|bear\s?foot|quartz|single[\s-]?wall)\b/i;
+
+// Is this shelter a pole-free design? Unrecognised names return false, so an
+// unfamiliar tent keeps the CAD model's kit exactly as before.
+function _pgShelterIsPoleFree(name) {
+  return _PG_POLE_FREE_RE.test(String(name || ''));
+}
+
+// The staking kit for the current selection. An OWNED shelter is evidence
+// about the real shelter, so a pole-free one overrides the CAD stand-in;
+// everything else (a CAD pick, a tarp, a bivy, a dome) is unchanged.
+function _pgStakingKitKey() {
+  var own = _pgOwnedShelterByKey(_activeShelter);
+  if (own && _pgShelterIsPoleFree(own.name)) return 'freestanding';
+  return _pgShelterModel();
 }
 
 // ── Shared helpers ────────────────────────────────────────────────
@@ -2097,8 +2127,6 @@ function _pgBuildHtml(dayRows) {
         '</div>' +
         '<div class="pg-sim-body" id="pgSimBody">' +
 
-        '<div class="pg-sim-body" id="pgSimBody">' +
-
         // Time of day bar
         '<div class="pg-time-bar">' +
           '<div class="pg-time-badge"><span id="pgTimeIcon">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span><span id="pgTimeText">20:00 (Camp Pitch)</span></div>' +
@@ -2157,7 +2185,6 @@ function _pgBuildHtml(dayRows) {
             '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" id="pgBtnPresetOverflow" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⚙️</span> ' + _pgT('widget.pitch.presets', 'Presets') + ' ▾</button>' +
             '<div class="pg-overflow-dropdown" id="pgPresetDropdown">' + presetsMenu + '</div>' +
           '</div>' +
-        '</div>' +
         '</div>' + // .pg-sim-body
       '</div>' +
 

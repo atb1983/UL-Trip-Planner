@@ -11,6 +11,8 @@
  */
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const http = require('node:http');
 const express = require('express');
 const { setupMiddleware, setupRateLimits } = require('./bootstrap/middleware.mjs');
@@ -110,6 +112,55 @@ assert.ok(usePaths.includes('/styles'), 'style static mount is centralized');
 // request falls through to the HTML 404 and the browser refuses the module
 // (Firefox: NS_ERROR_CORRUPTED_CONTENT), taking window.MAP_CONFIG with it.
 assert.ok(usePaths.includes('/src/utils'), 'the built root-level ESM mirror is mounted outside dev');
+
+// A root-level ESM entry point is requested BY PATH (the shell module block
+// does `import '/src/utils/WeatherGrades.mjs'`; GlobalCore.html emits
+// `<script type="module" src="src/utils/Config.mjs">`), and such a request has
+// THREE independent answers to keep in step: the build mirror + mount outside
+// dev, and — in dev — Vite's `server.fs.allow` plus the `ul-dev-url-resolve`
+// mapping, plus the `sendRootFile` route in bootstrap/vite.mjs. Missing the
+// dev side does not degrade: Vite's fs allow-list answers the read with 403 and
+// the importing module never evaluates, so the whole file it sets up silently
+// disappears (window.WeatherGrades undefined, every consumer falling back to a
+// private mirror). That is exactly how WeatherGrades.mjs shipped 403 in dev
+// while working in production.
+//
+// The build mirror list in vite.config.mjs is the source of truth for WHICH
+// modules are root-level entries, so drive the dev-side assertions from it
+// rather than restating a list here that could drift.
+const viteConfigSrc = fs.readFileSync(path.join(__dirname, '..', 'vite.config.mjs'), 'utf8');
+const viteBootstrapSrc = fs.readFileSync(path.join(__dirname, 'bootstrap', 'vite.mjs'), 'utf8');
+// Pick the ONE array literal that mirrors root-level ESM entries, out of the
+// several `[...].forEach(file =>` lists the build plugin contains.
+const rootEsmEntries = Array.from(
+  viteConfigSrc.matchAll(/\[((?:\s*'[^']+'\s*,?)+)\]\.forEach\(file =>/g)
+).map((m) => Array.from(m[1].matchAll(/'([^']+)'/g)).map((e) => e[1]))
+  .find((list) => list.includes('src/utils/Config.mjs'));
+assert.ok(rootEsmEntries, 'the build mirror declares its root-level ESM entry list');
+
+for (const entry of rootEsmEntries) {
+  const url = '/' + entry;
+  const isPresenter = entry.startsWith('src/presenters/');
+  assert.ok(viteBootstrapSrc.includes("sendRootFile('" + url + "'"),
+    'dev serves ' + url + ' from live source (bootstrap/vite.mjs sendRootFile)');
+  if (!isPresenter) {
+    // PluginsPresenter.js is deliberately NOT here: it is an AUTHENTICATED
+    // route registered later in server.js, and putting it in the dev allow-list
+    // would serve it anonymously.
+    assert.ok(viteConfigSrc.includes("path.resolve(projectRoot, '" + entry + "')"),
+      'dev fs.allow permits reading ' + entry + ' (Vite answers 403 without it)');
+    // Scoped to the resolver's own source, comments stripped: a whole-file
+    // match would be satisfied by the prose that NAMES each URL, so deleting
+    // the branch while leaving the comment behind would still pass.
+    const resolverAt = viteConfigSrc.indexOf("name: 'ul-dev-url-resolve'");
+    assert.ok(resolverAt > 0, 'the dev URL resolver plugin exists');
+    const resolverBody = viteConfigSrc.slice(resolverAt, resolverAt + 3000)
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/^\s*\/\/.*$/gm, ' ');
+    assert.ok(resolverBody.includes("'" + url + "'"),
+      'ul-dev-url-resolve maps the ' + url + ' request to a real path');
+  }
+}
 
 /** A real request against a real Express app (the `http` module sends the path
  *  verbatim, so a traversal attempt cannot be normalized away by the client). */

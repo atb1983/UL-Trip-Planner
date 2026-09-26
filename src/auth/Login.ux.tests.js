@@ -206,6 +206,27 @@ test('LOGIN : §5 typography — critical font weight(s) preloaded in <head>', (
   ensureMatches(loginsource, /rel="preload"[^>]+as="font"[^>]+woff2/);
 });
 
+// Preloading a font nothing can consume is worse than not preloading it: the
+// page downloads the file, Chrome's preload audit then warns that it "was not
+// used within a few seconds", and the text still renders in the generic
+// fallback. This page sets --font-body/--font-display to 'Inter'/'Sora' and
+// uses both, so every preloaded face must also be DECLARED. Same contract as
+// the Landing page's pin; ResetPassword.html and ForgotPassword.html ship the
+// identical block.
+test('LOGIN : §5 typography — every preloaded font is DECLARED as an @font-face', () => {
+  const preloads = Array.from(loginsource.matchAll(/<link[^>]+rel="preload"[^>]+as="font"[^>]*>/g)).map((m) => m[0]);
+  ensureMatches(loginsource, /rel="preload"[^>]+as="font"[^>]+woff2/);
+  assert.ok(preloads.length >= 2, `expected ≥2 font preloads, found ${preloads.length}`);
+  for (const tag of preloads) {
+    const m = /href="([^"]+\.woff2)"/.exec(tag);
+    assert.ok(m, `font preload without a resolvable href: ${tag}`);
+    assert.ok(
+      new RegExp('@font-face\\s*\\{[^}]*url\\(\\s*[\'"]' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]').test(loginsource),
+      `${m[1]} is preloaded but never declared in an @font-face src — Chrome will warn it went unused`,
+    );
+  }
+});
+
 test('LOGIN : §6 interactive UX — focus-visible outline NOT globally stripped', () => {
   ensureAbsent(loginsource, /outline\s*:\s*none\s*!important/, 'global outline:none !important');
 });

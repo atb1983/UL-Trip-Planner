@@ -132,6 +132,14 @@ assert.match(cssSrc, /\.pg-hud-label/, 'HUD label typography class');
 assert.match(cssSrc, /\.pg-aero-badge/, 'aero badge class (no inline styles)');
 assert.match(cssSrc, /\.pg-hud-value\[data-grad="wind"\] \{[\s\S]{0,80}color: var\(--gx/, 'wind value graded through --gx');
 assert.match(cssSrc, /\.pg-sim-collapsed \.pg-sim-body \{[\s\S]{0,60}display: none/, 'collapsed blueprint hides its body by class (one owner)');
+// The collapse hide had a SECOND, dead owner: `.pg-sim-container.collapsed`
+// .pg-sim-body — a selector that can never match, because the toggle writes
+// `pg-sim-collapsed`, not `collapsed`. It read as a working rule, so the real
+// owner could be "cleaned up" while the blueprint actually kept rendering its
+// body. Comment-stripped: this file's own prose names the dead selector, and
+// grepping the raw stylesheet matches that prose (as it did in the source file).
+assert.strictEqual((cssBody.match(/pg-sim-container\.collapsed/g) || []).length, 0,
+  'no dead .pg-sim-container.collapsed hide — the collapse class has ONE owner (pg-sim-collapsed)');
 assert.match(cssSrc, /\.pg-slider-strip #pgBtnAutoAlign \{[\s\S]{0,80}margin-left: auto/, 'Auto-Align + Presets hug the right edge of the heading strip');
 
 // The heading SLIDER owns the strip's free width (user request: "use the
@@ -775,6 +783,39 @@ assert.ok(htmlA.includes('id="pgSimContainer"') && htmlA.includes('pg-sim-collap
 assert.ok(/id="pgTimeSlider"[^>]*value="21"/.test(htmlA), 'selected hour restored');
 assert.ok(htmlA.includes('value="100"') && htmlA.includes('100° (E)'), 'manual heading restored');
 assert.ok(htmlA.includes('class="pg-day-card active"'), 'the persisted day is the active one');
+
+// ── The simulator body is ONE element, not two sharing an id. The template
+// opened a second `.pg-sim-body` right after the first, so `id="pgSimBody"`
+// appeared twice: a duplicate-id HTML error, and the collapse toggle's
+// `document.getElementById` could only ever reach the first — the second body
+// (and everything inside it) stayed reachable by no handler at all.
+assert.strictEqual((htmlA.match(/id="pgSimBody"/g) || []).length, 1,
+  'the simulator body carries id="pgSimBody" exactly once');
+assert.strictEqual((htmlA.match(/class="pg-sim-body"/g) || []).length, 1,
+  'exactly one .pg-sim-body — no nested duplicate for the id above to collide with');
+
+// ── An OWNED pole-free shelter is not told to carry a trekking pole. The CAD
+// model that DRAWS the Zpacks Duplex is a generic 1P mid tent, and inheriting
+// that model's kit told a freestanding tent to pack a pole it has no use for
+// (user report). The kit is a POSITIVE test on the real shelter's name, so an
+// unfamiliar tent keeps the model kit rather than losing advice — while a
+// genuinely pole-based shelter still gets its pole.
+const POLE_CLOSET = [
+  { name: 'Zpacks Duplex', category: 'Shelter', weight: 560, weightType: 'carry' },
+  { name: 'UL Trekking Pole Tent', category: 'Shelter', weight: 980, weightType: 'carry' }
+];
+const POLE_PREFS = Object.assign({}, SAVED_PREFS, { shelter: 'own:UL Trekking Pole Tent' });
+const sandboxPole = buildSelectionSandbox(POLE_PREFS, TRIP_A, POLE_CLOSET);
+const slotPole = slotWithDom();
+sandboxPole.sb.window.PitchGuidePanel.mount(slotPole);
+const htmlPole = slotPole.innerHTML;
+
+assert.ok(htmlA.includes('no trekking poles needed') && !/Trekking Pole/.test(htmlA),
+  'an owned pole-free shelter (Zpacks Duplex) gets the freestanding kit, not a trekking pole');
+assert.ok(htmlPole.includes('Trekking Pole') && !htmlPole.includes('no trekking poles needed'),
+  'an owned pole-based shelter still gets a pole — the pole-free test is a name match, not a veto');
+assert.ok(htmlA.includes('pg-staking-own') && htmlA.includes('Zpacks Duplex'),
+  'the owned shelter still states its own name above the kit');
 
 // ── The shelter dropdown offers SHELTERS, and separates the user's own from
 // the trip-ready models (user request: "only add the user's truly tent, bivy
