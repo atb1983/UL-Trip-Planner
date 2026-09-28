@@ -124,7 +124,18 @@ export const EXPECTED = Object.freeze({
     // characters. Same reasoning as every prior raise: the bound exists to
     // catch a runaway insertion or an accidental dict reset, not to cap
     // localization. Headroom kept at ~2.9K.
-      charcountMax:   735_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
+      // raised 735K → 745K (2026-09, thirty-third pass):
+    // the boot loader stops shipping English (user report: the loading screen
+    // is not translated) — the three static strings ride [data-i18n], 38
+    // loader.* stage keys (boot / workspace / context / session / plan /
+    // advice / climate / gear / sample-gear) and the 20-tip pool land in
+    // loader.tip.NN; plus the Celestial Outlook condensed status line's four
+    // provenance sentences (panel.celestial.status*). All EN+ES.
+    // Measured 742,364 at the raise, so the 735K cap was tripped by ~7.4K of
+    // legitimate localization. Same reasoning as every prior raise: the bound
+    // exists to catch a runaway insertion or an accidental dict reset, not to
+    // cap localization. Headroom kept at ~2.6K.
+      charcountMax:   745_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
     // the Trip Dialer panel's LOGIC RULES box copy (dashboard.widget.tripDialerFull.rules*:
     // the three honest states — loading, unavailable, count — plus the INACTIVE chip and the
     // RULES tab label) and the Gear Pack card's MINI preview readings

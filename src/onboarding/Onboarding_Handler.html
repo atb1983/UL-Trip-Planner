@@ -108,6 +108,7 @@ async function handleFirstRun() {
   // globalUpdateLoader shim which doesn't read the keys yet.
   if (typeof globalUpdateLoader === 'function') {
     globalUpdateLoader(35, 'Checking identity', 'Checking account preferences…', {
+      showLoader: true,
       msgKey: 'onboarding.boot.checkingMsg',
       subKey: 'onboarding.boot.checkingSub'
     });
@@ -300,7 +301,10 @@ async function handleFirstRun() {
     if (currentMsg.trim() === FIRST_RUN_STUCK_MSG && currentSub.trim() === FIRST_RUN_STUCK_SUB) {
       console.warn("> [FIRST_RUN] Safety net engaged: unsticking loader from 35.");
       if (typeof window.globalUpdateLoader === 'function') {
-        window.globalUpdateLoader(95, 'Ready to Render', 'Recovering layout…');
+        window.globalUpdateLoader(95, 'Ready to Render', 'Recovering layout…', {
+          msgKey: 'loader.renderReady.title',
+          subKey: 'loader.recoverLayout.sub'
+        });
       }
       if (typeof window.globalHideLoader === 'function') {
         // skipMinDelay so we don't sit on the loader's 450ms anti-flash
