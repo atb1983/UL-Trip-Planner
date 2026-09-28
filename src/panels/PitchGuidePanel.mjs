@@ -283,26 +283,30 @@ function _pgReadDraft() {
 }
 
 // A "lat, lon" label is a coordinate, never a place name.
-function _pgLooksLikeCoords(v) {
-  return /^(-?\d+\.?\d*)\s*[,;]\s*(-?\d+\.?\d*)$/.test(String(v == null ? '' : v).trim());
-}
-
 // Human label for the trip's start point. Prefers the designer's own
 // canonical resolver (`tdOriginLabel`) so the panel names the place exactly
 // like the trip surfaces do — the raw draft origin can be a bare
 // "38.9840,-3.9298" (the HUD used to print that instead of the place).
+//
+// Everything after that is `RouteUiHelpers.tripPlaceLabel`, the ONE place-name
+// reader: a real name, else a typed non-coordinate label, else the coordinates
+// a bare draft carries. This panel used to re-answer all three with its own
+// `_pgLooksLikeCoords`, whose rule (no space separator) differed from the
+// owner's — so a home base the rest of the app names could come out of the
+// guide as raw numbers. The bare-fields line is the degraded answer for a boot
+// where the bridge has not loaded; it names no rule of its own.
 function _pgOriginLabel(draft) {
   try {
     if (typeof window !== 'undefined' && typeof window.tdOriginLabel === 'function') {
       var lbl = window.tdOriginLabel(draft || {});
       if (lbl) return lbl;
     }
-  } catch (_) { /* fall through to the raw draft fields */ }
-  if (!draft) return '';
-  var name = draft.originName || draft.origin || '';
-  if (name && !_pgLooksLikeCoords(name)) return String(name);
-  if (draft.origin && !_pgLooksLikeCoords(draft.origin)) return String(draft.origin);
-  return String(name || '');
+  } catch (_) { /* fall through to the shared reader */ }
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (RU && typeof RU.tripPlaceLabel === 'function') {
+    return RU.tripPlaceLabel(draft || {}, 'origin');
+  }
+  return draft ? String(draft.originName || draft.origin || '') : '';
 }
 
 // Every location the guide can describe: the trip's own start point (the
@@ -944,6 +948,7 @@ function _pgGetItineraryDays() {
       optimalHeading: ((windDeg + 180) % 360),
       temp: Math.round(src.temp),
       rain: Math.round(src.rain),
+      condition: String((src && src.condition) || ''),
       gust: typeof src.gust === 'number' ? Math.round(src.gust) : null,
       moon: null,
       moonIllum: null,
@@ -956,6 +961,21 @@ function _pgGetItineraryDays() {
       hourly: Array.isArray(wd.hourly) ? wd.hourly : null,
       lowTemp: null,
       lowAtMin: null,
+      // Which DAY the overnight low falls on. The window is this day's sunset
+      // through the NEXT day's sunrise, so the coldest hour can be either
+      // side of midnight: a 04:00 low is tomorrow morning, an 11:00 low (a
+      // warm, cloud-covered front) is still tonight. Stating only the clock
+      // made those two indistinguishable (user report).
+      lowOnNextDay: false,
+      // The NEXT day's date label, derived from the same trip start as
+      // `dateLabel` (never from the provider, for the same reason). The dawn
+      // row is by construction the following morning, so it needs it.
+      nextDateLabel: null,
+      // Whether a successor day exists at all. The dawn placeholder reads it
+      // to say "Trip ends" instead of "No hourly forecast" — the field was
+      // read but never written, so a missing forecast on the LAST day claimed
+      // the trip had no successor when it simply had no data.
+      nextDayExists: false,
       amMin: null,
       amWind: null,
       amWindDir: null,
@@ -987,6 +1007,11 @@ function _pgGetItineraryDays() {
         if (typeof slot.gust === 'number') day.gust = Math.round(slot.gust);
         if (typeof slot.temp === 'number') day.temp = Math.round(slot.temp);
         if (typeof slot.rain === 'number') day.rain = Math.round(slot.rain);
+        // The condition string is the provider's own snow/sleet report. It is
+        // carried (never inferred from temperature) because "cold and wet" is
+        // a different shelter hazard from "cold and snowing": snow LOADS a
+        // shelter, it does not just wet it.
+        if (slot && slot.condition) day.condition = String(slot.condition);
         var slotDeg = slot && (typeof slot.windDeg === 'number' ? slot.windDeg : (typeof slot.windDirection === 'number' ? slot.windDirection : null));
         if (slotDeg != null) {
           day.windDeg = slotDeg;
@@ -1009,7 +1034,10 @@ function _pgGetItineraryDays() {
       }
     }
 
-    // Date labels derived from the trip start date, not the provider.
+    // Date labels derived from the trip start date, not the provider. The
+    // NEXT day's label comes from the SAME derivation one step further on —
+    // two code paths for one calendar would let the day card and the dawn row
+    // disagree about which morning the dawn belongs to.
     if (startIso) {
       try {
         var start = new Date(startIso);
@@ -1017,6 +1045,9 @@ function _pgGetItineraryDays() {
           var dd = new Date(start);
           dd.setDate(start.getDate() + i);
           day.dateLabel = MONTHS[dd.getMonth()] + ' ' + dd.getDate();
+          var nd = new Date(start);
+          nd.setDate(start.getDate() + i + 1);
+          day.nextDateLabel = MONTHS[nd.getMonth()] + ' ' + nd.getDate();
         }
       } catch (_) {}
     }
@@ -1032,6 +1063,12 @@ function _pgGetItineraryDays() {
     // overnight low + dawn outlook while the last day carried neither (user
     // report: "we need to display the same fields").
     var nextW = horizon[i + 1] || _pgForecastAfter(wx.days, wd);
+    // Whether a successor day EXISTS (whether or not it has usable hourly
+    // rows). The dawn placeholder reads this to distinguish "no forecast for
+    // tomorrow" from "the trip ends here" — the field was read but never
+    // written, so the last day of a trip claimed the trip had no successor
+    // whenever its dawn reading was missing.
+    day.nextDayExists = !!nextW;
     if (nextW) {
       try {
         var nxSun = _pgSunWindow(nextW);
@@ -1057,12 +1094,13 @@ function _pgGetItineraryDays() {
     if (low) {
       day.lowTemp = low.temp;
       day.lowAtMin = low.atMin;
+      day.lowOnNextDay = !!low.onNextDay;
     }
 
     // Per-day pill = rounded average of this day's six quality metrics
     // (same model the active factors breakdown uses), so the itinerary
     // score and the factor bars always tell one story.
-    day.score = _pgFactorMetrics(day, _activeSurface).avg;
+    day.score = _pgFactorMetrics(day, _activeSurface, _activeShelter).avg;
 
     days.push(day);
   }
@@ -1532,7 +1570,141 @@ function _pgUpdateWindHud(slotEl) {
 // canned per-day flavor. The factors section is labeled as an estimate.
 // The itinerary pill (day.score) is the rounded average of these six
 // metrics, so the panel's score and its factor breakdown always agree.
-function _pgFactorMetrics(day, surfaceKey) {
+// ── Shelter adequacy: the pitch score answers "is this pitch viable", and a
+// bivy is not a tent. The score used to be computed from the SITE and the
+// WEATHER alone — the shelter picker only chose what to DRAW on the
+// blueprint — so a Bivy Sack and a Big Dome scored IDENTICALLY on the same
+// night. Pitching a bivy in heavy snow and a hard frost is a genuinely
+// dangerous plan, and the card said the same 70-something it would say for
+// the dome (user report).
+//
+// Each shelter gets a CAPABILITY: how much of a hazard it can absorb, 0-100,
+// per hazard. These are the design facts, not tuning: a bivy sack is a bag
+// around you (no fly, no structure, no floor), a tarp sheds rain when
+// pitched well but drafts, pools and SNAPS under snow load, a 1P mid tent
+// handles ordinary weather, a big dome handles bad weather.
+//
+// The numbers are deliberately asymmetric: shelter is what decides whether
+// an otherwise perfect site survives a bad night, so the spread has to be
+// wide enough that a bivy in a snowstorm and a dome in a snowstorm cannot
+// land in the same band.
+var PG_SHELTER_CAP = {
+  // wind = resistance to gusts · precip = sheds rain/snow and keeps a floor
+  // dry · cold = holds warmth against a cold night
+  bivy:  { wind: 8,  precip: 3,  cold: 14 },
+  tarp:  { wind: 22, precip: 20, cold: 20 },
+  normal: { wind: 58, precip: 62, cold: 55 },
+  big:   { wind: 82, precip: 82, cold: 74 }
+};
+
+// The capability of the ACTIVE selection. An owned shelter is resolved to
+// its nearest CAD model by name, exactly as the blueprint already draws it,
+// so "my Bivy Sack" and the bivy CAD model are scored as the same shelter.
+//
+// An unrecognised model — including `freestanding`, which is a STAKING-kit
+// name rather than a shelter (a persisted pref can still carry one) — falls
+// through to the 1P tent capability, which is the safe default: a real
+// pole-free tent is a tent, and scoring it as a bivy would punish the very
+// shelter the user chose to be light.
+function _pgShelterCapability(shelterKey) {
+  var key = _activeShelter;
+  if (typeof shelterKey === 'string' && shelterKey) key = shelterKey;
+  var own = (String(key).indexOf('own:') === 0) ? _pgOwnedShelterByKey(key) : null;
+  var model = own ? _pgShelterModelForName(own.name) : key;
+  return { model: model, cap: PG_SHELTER_CAP[model] || PG_SHELTER_CAP.normal };
+}
+
+// A shelter family NAME for copy (the advice has to say "a bivy", not
+// "model: bivy").
+function _pgShelterName(model) {
+  if (model === 'bivy') return _pgT('widget.pitch.shelterName.bivy', 'Bivy');
+  if (model === 'tarp') return _pgT('widget.pitch.shelterName.tarp', 'Tarp');
+  if (model === 'big') return _pgT('widget.pitch.shelterName.big', 'Big dome');
+  return _pgT('widget.pitch.shelterName.normal', 'Tent');
+}
+
+// Hazard severity, 0-1, for the three things a shelter can or cannot absorb.
+//
+// Precipitation reads the provider's own condition string for snow. The day
+// payload carries a precipitation PROBABILITY and a condition label, not a
+// snow depth, so "freezing precipitation" here means "precipitation at or
+// below freezing" — a documented proxy, never an invented measurement.
+function _pgHazardSeverity(day) {
+  var w = (day && typeof day.windSpeed === 'number') ? day.windSpeed : 0;
+  var g = (day && typeof day.gust === 'number') ? day.gust : null;
+  // Gusts decide what a shelter has to STAND, so the exposure uses the worst
+  // of steady and gust rather than the steady wind alone.
+  var drive = (g != null && g > w) ? g : w;
+  var windSev = drive <= 10 ? 0 : drive <= 20 ? 0.3 : drive <= 30 ? 0.6 : drive <= 45 ? 0.85 : 1;
+
+  var r = (day && typeof day.rain === 'number') ? day.rain : 0;
+  var precipSev = r <= 10 ? 0 : r <= 30 ? 0.3 : r <= 60 ? 0.6 : 1;
+  // The temperature that matters is the one the tent spends the NIGHT at,
+  // not the camp-hour reading, so the overnight low is preferred when the
+  // hourly coverage produced one (the same reading the low chip shows).
+  var t = (day && typeof day.lowTemp === 'number') ? day.lowTemp
+    : (day && typeof day.temp === 'number') ? day.temp : 10;
+  var snowing = _pgIsSnowing(day);
+
+  // Snow loads a shelter: a tarp is the classic failure (the fabric sags
+  // onto the camper) and a bivy has nothing to shed it from, so freezing
+  // precipitation is a STRUCTURAL hazard, not just a wet one.
+  if (snowing && t <= 1) precipSev = Math.max(precipSev, r <= 10 ? 0.5 : 0.85);
+
+  var coldSev = t >= 8 ? 0 : t >= 2 ? 0.3 : t >= -4 ? 0.6 : t >= -12 ? 0.85 : 1;
+  return { wind: windSev, precip: precipSev, cold: coldSev, drive: drive, temp: t, snowing: snowing };
+}
+
+// Is the provider reporting snow? The hourly slot and the day both carry the
+// OWM-style `condition` string ("Snow", "Heavy snow", "Sleet"); a numeric
+// snow field is used too when a provider supplies one.
+function _pgIsSnowing(day) {
+  if (!day) return false;
+  if (typeof day.snow === 'number' && day.snow > 0) return true;
+  var c = String(day.condition || '').toLowerCase();
+  return c.indexOf('snow') !== -1 || c.indexOf('sleet') !== -1;
+}
+
+// How badly the chosen shelter is mismatched to tonight, 0-100, and the
+// SEVENTH quality factor it feeds.
+//
+// The factor set was six SITE-and-WEATHER factors, averaged. An average is
+// the right shape for a good night, but it lets five fine factors outvote
+// one catastrophic one: a bivy in a snowstorm on a perfect site still
+// averaged 61 while a dome on the same night averaged 77, and 61 reads as
+// "fine, slightly amber" — which is precisely the plan the user called very
+// risky. So shelter adequacy is not a modifier on the average and not a
+// hidden cap either (a cap would break the panel's own contract that the
+// pill IS the average of the bars): it is a real factor with its own bar, and
+// the average of seven is the score. A bivy in a snowstorm drops a bar to
+// single digits, which is visible, explicable, and lands the score in the red.
+function _pgShelterRisk(day, shelterKey) {
+  var sc = _pgShelterCapability(shelterKey);
+  var sev = _pgHazardSeverity(day);
+  var cap = sc.cap;
+  // Each hazard asks how much of itself the shelter cannot absorb.
+  var gaps = {
+    wind: sev.wind * (100 - cap.wind),
+    precip: sev.precip * (100 - cap.precip),
+    cold: sev.cold * (100 - cap.cold)
+  };
+  var worst = Math.max(gaps.wind, gaps.precip, gaps.cold);
+  // The binding hazard is the one that decides the verdict, so the advice can
+  // name it instead of saying "risky" with no reason.
+  var driver = gaps.precip >= gaps.wind && gaps.precip >= gaps.cold ? 'precip'
+    : (gaps.cold >= gaps.wind ? 'cold' : 'wind');
+  // 100 = the shelter absorbs tonight entirely; single digits = it absorbs
+  // essentially none of the binding hazard. A shelter that is simply not
+  // chosen yet still scores 100, so nothing changes for an untouched card.
+  var score = _pgClamp(Math.round(100 - worst), 0, 100);
+  return {
+    model: sc.model, name: _pgShelterName(sc.model), cap: cap,
+    gaps: gaps, worst: worst, driver: driver, score: score,
+    sev: sev
+  };
+}
+
+function _pgFactorMetrics(day, surfaceKey, shelterKey) {
   var site = PG_SITE[surfaceKey] || PG_SITE.rocky;
   var w = (day && typeof day.windSpeed === 'number') ? day.windSpeed : 0;
   var g = (day && typeof day.gust === 'number') ? day.gust : null;
@@ -1569,10 +1741,26 @@ function _pgFactorMetrics(day, surfaceKey) {
   // 6. LNT & hazard clearance — scenario buffers.
   var lntScore = _pgClamp(Math.round(site.lnt), 15, 99);
 
-  var factors = { wind: windScore, shelter: shelterScore, ground: groundScore, drainage: drainageScore, condensation: condScore, lnt: lntScore };
+  // ── The chosen SHELTER, as its own factor ────────────────────────
+  // The six factors above are the SITE and the WEATHER; this one is the TENT.
+  // It is a separate bar rather than a deduction from the other six so the
+  // breakdown says WHY in one glance, and so it can drag the average as hard
+  // as it deserves. The site-lee `shelter` factor stays untouched: "Natural
+  // Shelter Buffer" is TERRAIN lee, and merging the two would make one bar
+  // mean both a hillside and a bivy sack.
+  var shelter = _pgShelterRisk(day, shelterKey);
+
+  var factors = {
+    wind: windScore, shelter: shelterScore, ground: groundScore,
+    drainage: drainageScore, condensation: condScore, lnt: lntScore,
+    shelterFit: shelter.score
+  };
   var sum = 0;
-  for (var fk in factors) sum += factors[fk];
-  return { factors: factors, avg: Math.round(sum / 6) };
+  var count = 0;
+  for (var fk in factors) { sum += factors[fk]; count++; }
+  // The average of SEVEN, so the score and the bars are still one number —
+  // the contract the panel already documents and its test pins.
+  return { factors: factors, avg: Math.round(sum / count), shelter: shelter };
 }
 
 function _pgDerivedAnalysis(day, surfaceKey) {
@@ -1582,11 +1770,51 @@ function _pgDerivedAnalysis(day, surfaceKey) {
   var r = (day && typeof day.rain === 'number') ? day.rain : 0;
   var m = (day && typeof day.moonIllum === 'number') ? day.moonIllum : null;
   var gDelta = (g != null && g > w) ? (g - w) : 0;
-  var fm = _pgFactorMetrics(day, surfaceKey);
+  var fm = _pgFactorMetrics(day, surfaceKey, _activeShelter);
 
   // ── Derived tactical advice (risk-ordered, honest conditions copy) ──
   var advice = [];
   function pushAdvice(sev, item) { advice.push({ sev: sev, item: item }); }
+  // The SHELTER mismatch is stated FIRST and at the top severity, because a
+  // score that dropped for a reason nobody can see is a score nobody trusts —
+  // and because it is the one hazard the site and the forecast cannot fix.
+  // The copy names the binding hazard and the shelter, never a bare "risky".
+  // Bands are calibrated to the CAPABILITY SPREAD, not to round numbers: a
+  // 1P tent cannot exceed a 45-point gap even in the worst forecast, so
+  // "marginal" at 40 means "this tent is at its limit tonight", while a bivy
+  // in snow (97) or a tarp under snow load (80) clears the 55 bar decisively.
+  var sr = fm.shelter;
+  if (sr && sr.worst >= 55) {
+    if (sr.driver === 'precip') {
+      pushAdvice(3, {
+        ico: '❄️',
+        title: _pgT('widget.pitch.adv.shelterPrecip.title', 'This shelter cannot take tonight\u2019s precipitation'),
+        desc: _pgT('widget.pitch.adv.shelterPrecip.desc', 'A {shelter} has no fly or floor to keep {what} off you. Switch to a tent, or expect to be wet and cold by morning.', { shelter: sr.name.toLowerCase(), what: sr.sev.snowing ? _pgT('widget.pitch.adv.shelterPrecip.snow', 'snow load and meltwater') : _pgT('widget.pitch.adv.shelterPrecip.rain', 'rain') }),
+        type: 'rose'
+      });
+    } else if (sr.driver === 'cold') {
+      pushAdvice(3, {
+        ico: '🧊',
+        title: _pgT('widget.pitch.adv.shelterCold.title', 'Too cold for this shelter tonight'),
+        desc: _pgT('widget.pitch.adv.shelterCold.desc', 'Down to {t} with a {shelter} \u2014 not enough enclosure to hold warmth. Move to a tent or make it a low, short night.', { t: t, shelter: sr.name.toLowerCase() }),
+        type: 'rose'
+      });
+    } else {
+      pushAdvice(3, {
+        ico: '🌬️',
+        title: _pgT('widget.pitch.adv.shelterWind.title', 'This shelter will not stand up to tonight\u2019s wind'),
+        desc: _pgT('widget.pitch.adv.shelterWind.desc', '{gusts} km/h gusts against a {shelter} \u2014 it will deform or collapse. A tent is the safe call tonight.', { gusts: sr.sev.drive, shelter: sr.name.toLowerCase() }),
+        type: 'rose'
+      });
+    }
+  } else if (sr && sr.worst >= 40) {
+    pushAdvice(2, {
+      ico: '⚠️',
+      title: _pgT('widget.pitch.adv.shelterMarginal.title', 'Shelter is marginal for tonight'),
+      desc: _pgT('widget.pitch.adv.shelterMarginal.desc', 'A {shelter} is workable here, but it is carrying the night \u2014 confirm the pitch and keep a warm layer within reach.', { shelter: sr.name.toLowerCase() }),
+      type: 'amber'
+    });
+  }
   if (w >= 25) {
     pushAdvice(3, { ico: '🌬️', title: _pgT('widget.pitch.adv.windHigh.title', 'High wind'), desc: _pgT('widget.pitch.adv.windHigh.desc', 'Use the storm pitch — lowest taper into the wind, fly flush, all guylines tensioned.'), type: 'rose' });
   } else if (w >= 15) {
@@ -1721,7 +1949,14 @@ function _pgOvernightLow(wd, nextW, day) {
 
   var bestTemp = null;
   var bestMin = null;
-  function considerRow(row) {
+  // Which calendar day the winning row came from: the window spans this
+  // day's sunset through the NEXT day's sunrise, so the coldest hour can sit
+  // on either side of midnight. The row is stamped here rather than guessed
+  // from the clock, because a clock alone cannot tell 04:00 tomorrow from
+  // 04:00 tonight (user report: the low read "08:00" with no indication of
+  // which day it belonged to).
+  var bestOnNextDay = false;
+  function considerRow(row, onNextDay) {
     if (!row || typeof row.dt !== 'number') return;
     var slot = (row.slot) ? row.slot : row;
     if (!slot || typeof slot.temp !== 'number') return;
@@ -1729,6 +1964,7 @@ function _pgOvernightLow(wd, nextW, day) {
     if (bestTemp == null || slot.temp < bestTemp) {
       bestTemp = slot.temp;
       bestMin = minute;
+      bestOnNextDay = !!onNextDay;
     }
   }
 
@@ -1737,7 +1973,7 @@ function _pgOvernightLow(wd, nextW, day) {
     var hs = wd.hourly[a];
     if (hs && typeof hs.dt === 'number' &&
         _pgMinutesOfDay(new Date(hs.dt * 1000)) >= day.sunsetMin) {
-      considerRow(hs);
+      considerRow(hs, false);
     }
   }
   // The next day's pre-dawn rows up to its sunrise.
@@ -1746,12 +1982,12 @@ function _pgOvernightLow(wd, nextW, day) {
       var hs2 = nextW.hourly[b];
       if (hs2 && typeof hs2.dt === 'number' &&
           _pgMinutesOfDay(new Date(hs2.dt * 1000)) <= nextSun.riseMin) {
-        considerRow(hs2);
+        considerRow(hs2, true);
       }
     }
   }
   if (bestTemp == null) return null;
-  return { temp: Math.round(bestTemp), atMin: bestMin };
+  return { temp: Math.round(bestTemp), atMin: bestMin, onNextDay: bestOnNextDay };
 }
 
 // One graded metric pill. The severity travels as a CSS custom property
@@ -1797,15 +2033,25 @@ function _pgNightHtml(d) {
   // does not cover says so in place, rather than deleting the row and leaving
   // two cards that cannot be compared. Nothing is ever invented: a missing
   // reading is a placeholder, never a zero.
-  row += '<div class="pg-night-row">' +
-    '<span class="pg-night-tag">❄️ ' + _pgEsc(_pgT('widget.pitch.night.lowTag', 'Overnight low')) + '</span>' +
-    ((d.lowTemp != null && d.lowAtMin != null)
-      ? '<span class="pg-night-chip pg-night-chip--low pg-night-chip--temp"'
-        + (_pgWeatherColor('temp', d.lowTemp) ? ' style="--gx:' + _pgWeatherColor('temp', d.lowTemp) + ';"' : '') + '>'
-        + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>'
-      : '<span class="pg-night-chip pg-night-chip--none">' + _pgEsc(_pgT('widget.pitch.night.noData', 'No hourly forecast')) + '</span>') +
-  '</div>';
-
+  //
+  // The rows read TOP DOWN AS A NIGHT: moon (this day) → overnight low →
+  // dawn (the next morning). The moon row used to sit BELOW the low, which
+  // wedged the one reading that is unambiguously this day's between the camp
+  // hour and the reading it is not (user request).
+  //
+  // Both night readings now name the DAY they belong to, not just the clock.
+  // The overnight window spans this day's sunset through the NEXT day's
+  // sunrise — so a bare "08:00" could be tonight or tomorrow morning — and
+  // the dawn row is by construction tomorrow. On a multi-day ribbon the same
+  // clock then appears on several cards (user report). The date comes from the
+  // SAME trip-start derivation as the card's own `dateLabel`, never from the
+  // provider, and `lowOnNextDay` is STAMPED by the scan that picked the row —
+  // the clock alone cannot tell 04:00 tomorrow from 04:00 tonight.
+  var lowDayLabel = d.lowOnNextDay ? d.nextDateLabel : d.dateLabel;
+  var lowTag = _pgT('widget.pitch.night.lowTag', 'Overnight low');
+  if (lowDayLabel && lowDayLabel !== '—') {
+    lowTag = _pgT('widget.pitch.night.lowTagOn', 'Overnight low · {d}', { d: lowDayLabel });
+  }
   row += '<div class="pg-night-row">' +
     '<span class="pg-night-chip pg-night-chip--moon">' + (d.moon ? (d.moonEmoji || '🌙') + ' ' +
       _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon })) : '🌙 ' +
@@ -1814,9 +2060,26 @@ function _pgNightHtml(d) {
   '</div>';
 
   row += '<div class="pg-night-row">' +
-    '<span class="pg-night-tag">🌅 ' + _pgEsc(d.amMin != null
-      ? _pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })
-      : _pgT('widget.pitch.night.morningNext', 'Next morning')) + '</span>' +
+    '<span class="pg-night-tag">❄️ ' + _pgEsc(lowTag) + '</span>' +
+    ((d.lowTemp != null && d.lowAtMin != null)
+      ? '<span class="pg-night-chip pg-night-chip--low pg-night-chip--temp"'
+        + (_pgWeatherColor('temp', d.lowTemp) ? ' style="--gx:' + _pgWeatherColor('temp', d.lowTemp) + ';"' : '') + '>'
+        + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>'
+      : '<span class="pg-night-chip pg-night-chip--none">' + _pgEsc(_pgT('widget.pitch.night.noData', 'No hourly forecast')) + '</span>') +
+  '</div>';
+
+  // The dawn row is the NEXT morning and now says which one, so a dawn on
+  // Day 1 cannot be read as the same clock on Day 2. With no trip dates at
+  // all it still reads "next morning" — the fact the row is reporting —
+  // rather than a bare clock.
+  var dawnTag = d.amMin != null
+    ? _pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })
+    : _pgT('widget.pitch.night.morningNext', 'Next morning');
+  if (d.nextDateLabel && d.nextDateLabel !== '—') {
+    dawnTag = _pgT('widget.pitch.night.morningOn', 'Next day · {d} · Dawn {t}', { d: d.nextDateLabel, t: _pgClock(d.amMin) });
+  }
+  row += '<div class="pg-night-row">' +
+    '<span class="pg-night-tag">🌅 ' + _pgEsc(dawnTag) + '</span>' +
     ((d.amWind != null && d.amTemp != null)
       ? _pgMetricChip('💨', windW, d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : ''), 'wind', d.amWind) +
         _pgMetricChip('🌡️', tempW, d.amTemp + '°C', 'temp', d.amTemp) +
@@ -1913,7 +2176,11 @@ function _pgBuildHtml(dayRows) {
     { key: 'ground', name: _pgT('widget.pitch.factor.ground', 'Ground Anchoring Security') },
     { key: 'drainage', name: _pgT('widget.pitch.factor.drainage', 'Drainage & Flood Safety') },
     { key: 'condensation', name: _pgT('widget.pitch.factor.condensation', 'Condensation Management') },
-    { key: 'lnt', name: _pgT('widget.pitch.factor.lnt', 'LNT & Hazard Clearance') }
+    { key: 'lnt', name: _pgT('widget.pitch.factor.lnt', 'LNT & Hazard Clearance') },
+    // The seventh bar: is the chosen SHELTER equal to tonight. Kept separate
+    // from "Natural Shelter Buffer" (terrain lee) so neither bar has to mean
+    // two things.
+    { key: 'shelterFit', name: _pgT('widget.pitch.factor.shelterFit', 'Shelter Adequacy') }
   ];
   var factorHtml = '';
   if (f) {

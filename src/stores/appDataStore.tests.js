@@ -75,6 +75,18 @@ function loadStore(storage, returnSandbox) {
   }
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  // The real GearTaxonomy, not a stub: the subcategory heal reads its OWN alias
+  // map (`SUBCATEGORY_ALIASES`), so a test with a hand-rolled copy would keep
+  // passing after the map changed — the drift it is supposed to catch.
+  const taxSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'services', 'GearTaxonomy.mjs'), 'utf8')
+    // The vm is a classic script context, so the ESM syntax is stripped exactly
+    // as the repo's other source-slicing harnesses do (same two rules: drop
+    // import lines, drop the `export` keyword). The module's own
+    // `window.GearTaxonomy` side effect is what this test needs.
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+  vm.runInContext(taxSrc, sandbox, { filename: 'GearTaxonomy.mjs' });
   vm.runInContext(src, sandbox, { filename: 'appDataStore.mjs' });
   const api = sandbox.window.appDataStore;
   // Optional: return { store, sandbox } so tests can inspect persisted
@@ -342,6 +354,86 @@ function loadStore(storage, returnSandbox) {
     t.assert(sandbox.localStorage.getItem('td_gear_closet') &&
       JSON.parse(sandbox.localStorage.getItem('td_gear_closet'))[0].tags.length === 1,
       'a healed in-memory cache is persisted back');
+  });
+
+  // ── One-time SUBCATEGORY value heal (user request) ────────────────────
+  // The Clothing 'Camp Layer' subcategory was renamed 'Static'. The value is
+  // DATA — every item saved before the rename carries it — so the store
+  // rewrites it in one pass on load, through the taxonomy's own alias map,
+  // preserving the shape (array stays array, ';'-joined stays a string) and
+  // leaving anything the taxonomy does not own byte-identical.
+  await tester.group('appDataStore: healGearSubcategories rewrites the renamed value in place', (t) => {
+    const store = loadStore();
+    const items = [
+      { name: 'Down Parka', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer' },
+      { name: 'Two Subs', category: 'Clothing 🧥', subcategory: ['Clothing 🧥>Camp Layer', 'Clothing 🧥>Shell'] },
+      { name: 'Joined', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer;Sleep 🛌>Bag' },
+      { name: 'Already Static', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static' },
+      { name: 'Other Sub', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent' },
+      { name: 'No Sub', category: 'Other' },
+    ];
+    t.assert(store.healGearSubcategories(items) === true, 'the heal reports a change when any item is dirty');
+    t.assert(items[0].subcategory === 'Clothing 🧥>Static', 'a string token is rewritten, parent preserved');
+    t.assert(JSON.stringify(items[1].subcategory) === JSON.stringify(['Clothing 🧥>Static', 'Clothing 🧥>Shell']),
+      'an array keeps its shape and only the renamed member changes');
+    t.assert(items[2].subcategory === 'Clothing 🧥>Static;Sleep 🛌>Bag',
+      "a ';'-joined string keeps its shape");
+    t.assert(items[3].subcategory === 'Clothing 🧥>Static', 'a value already renamed is untouched (idempotent)');
+    t.assert(items[4].subcategory === 'Shelter ⛺>Tent', 'a subcategory the taxonomy does not own is left alone');
+    t.assert(!('subcategory' in items[5]), 'an item with no subcategory gains none');
+    t.assert(store.healGearSubcategories(items) === false,
+      'a second pass reports no change (clean loads never rewrite storage)');
+    t.assert(store.healGearSubcategories(null) === false && store.healGearSubcategories('nope') === false,
+      'non-array input returns false');
+  });
+
+  // A backpack is its own CATEGORY now (it was `Essentials 🧭>Pack`), so the
+  // same one-pass heal relocates the legacy home and drops the redundant sub
+  // token — while leaving a 'Dog Pack' and a 'Pack Liner' exactly where they
+  // are (user request: "remove the Essentials > Backpack subcategory").
+  await tester.group('appDataStore: the backpack heal relocates the legacy Essentials home', (t) => {
+    const store = loadStore();
+    const items = [
+      { name: 'Osprey Aether 60', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack' },
+      { name: 'Flagged Pack', category: 'Essentials 🧭', isBackpack: true },
+      { name: 'Already Backpack', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack' },
+      { name: 'Pack Liner', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack Liner' },
+      { name: 'Dog Pack', category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Pack' },
+      { name: 'Headlamp', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Headlamp' },
+    ];
+    t.assert(store.healGearSubcategories(items) === true, 'the heal reports the relocation');
+    t.assert(items[0].category === 'Backpack 🎒' && items[0].subcategory === '',
+      'a legacy Essentials>Pack item moves to the Backpack category and loses the redundant sub');
+    t.assert(items[1].category === 'Backpack 🎒', 'the explicit isBackpack flag relocates too');
+    t.assert(items[2].category === 'Backpack 🎒' && items[2].subcategory === 'Backpack 🎒>Pack',
+      'an already-Backpack item keeps its stored data (nothing to relocate)');
+    t.assert(items[3].category === 'Essentials 🧭' && items[3].subcategory === 'Essentials 🧭>Pack Liner',
+      'a Pack Liner is an Essentials item, not a backpack');
+    t.assert(items[4].category === 'Companion 🐕' && items[4].subcategory === 'Companion 🐕>Dog Pack',
+      'a Dog Pack stays Companion gear');
+    t.assert(items[5].category === 'Essentials 🧭' && items[5].subcategory === 'Essentials 🧭>Headlamp',
+      'and every other Essentials item is untouched');
+    t.assert(store.healGearSubcategories(items) === false, 'a second pass is a no-op');
+  });
+
+  await tester.group('appDataStore: getGearList() migrates the renamed subcategory once', (t) => {
+    const { store, sandbox } = loadStore({
+      td_gear_closet: JSON.stringify([
+        { name: 'Down Parka', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer' },
+      ]),
+    }, true);
+    const list = store.getGearList();
+    t.assert(list[0].subcategory === 'Clothing 🧥>Static',
+      'the stored value is migrated on load — the pass the user asked for');
+    const persisted = JSON.parse(sandbox.localStorage.getItem('td_gear_closet'));
+    t.assert(persisted[0].subcategory === 'Clothing 🧥>Static',
+      'and is persisted back to td_gear_closet');
+    t.assert(JSON.parse(sandbox.localStorage.getItem('trip_dialed_master_gear_cache'))[0].subcategory === 'Clothing 🧥>Static',
+      'the legacy fallback key is kept in sync');
+    const before = sandbox.localStorage.getItem('td_gear_closet');
+    store.getGearList();
+    t.assert(sandbox.localStorage.getItem('td_gear_closet') === before,
+      'a clean second read does not rewrite storage (one-time migration)');
   });
 
   const ok = tester.report();

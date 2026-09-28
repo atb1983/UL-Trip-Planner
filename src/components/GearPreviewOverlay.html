@@ -46,7 +46,7 @@
   // fires before /js/gear-preview.mjs has side-effect-attached
   // globalShowGearPreview to window. Downgraded from user-facing toast
   // to silent debug log (same pattern as shared-modal/core + MapView).
-  // All call sites in gearDialogs.mjs + logicTuner already guard with
+  // All call sites in gearDialogs.mjs already guard with
   // `typeof window.globalShowGearPreview === 'function'`.
   window.addEventListener('DOMContentLoaded', function () {
     if (typeof window.globalShowGearPreview !== 'function') {

@@ -9,11 +9,21 @@
 
 'use strict';
 
-import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _safeUrl, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
+import { WORN_LAYER_CLS, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, _checklistKeyFor, _packedKeyHas, _packedKeySet, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
 import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
+
+// The engine's two tier words. The render is the THIRD surface that held its
+// own 'must' / 'auto' comparisons, and it is where they were user-visible: the
+// tag column printed the literal words MUST and AUTO. It now asks the engine
+// like the pack and the widget do.
+function _tierWord(which) {
+  const gk = _gk();
+  if (gk && gk.TIER && gk.TIER[which]) return gk.TIER[which];
+  return which === 'OPTIONAL' ? 'optional' : 'recommended';
+}
 
   // Layer class → icon for the item-details subcategory badge (the LAYERS
   // entries in GearPackCore carry cls/label/color but no icon; this map
@@ -37,11 +47,10 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
   }
 
   function _summaryItemVisual(item, catKey) {
-    var photo = _safeUrl(item && (item.photo || item.imgUrl || item.imageUrl || item.image));
-    if (photo) {
-      return '<img class="gop-c-img" src="' + _esc(photo) + '" alt="" loading="lazy" />';
-    }
-    return _esc((item && item.emoji) || _thumb(item) || (item && item.icon) || _catIcon(catKey) || '📦');
+    // The canonical resolver (GearPackCore._itemVisual) owns this order now;
+    // this is its `gop-c-img` class, so the optimizer's stylesheet keeps
+    // sizing the image without a second copy of the rule.
+    return _itemVisual(item, catKey, { cls: 'gop-c-img' });
   }
 
   function _packSummaryModel(filtered, packed) {
@@ -448,7 +457,7 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
         name: mName,
         badgeHtml: '',
         closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
-        photoHtml: _thumb(it),
+        photoHtml: _itemVisual(it, mCatKey),
         url: it.url,
         tagsHtml: gHasRealTags ? _tagChips(it, mSub) : '',
         tempHtml: _tempChipHtml(it),
@@ -510,12 +519,144 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
     return '<div class="gp-filter-bar"><div class="gp-category-tabs" data-gp-cat-tabs="1">' + tabsHtml + '</div></div>';
   }
 
+  // The Base Pack Weight ADVICE, the one the Weight Breakdown card used to hide
+  // behind a ⓘ popover. It is computed here through `GearLogicCore` — the same
+  // seam the Pack Weight cards and the full weight panel read — so the number,
+  // the target and the advice cannot drift from them, and the card that states
+  // it is the ONE pack-load advisory (user: "integrate… so we only have the
+  // latter component"). Returns `{ chip, carryG, targetG }`; `chip` is '' when
+  // there is nothing to advise (a pack inside the target says so in its own
+  // numbers and must not repeat itself).
+  function _baseWeightAdvice(items, packed) {
+    var GLC = (typeof window !== 'undefined') ? window.GearLogicCore : null;
+    var targetG = (GLC && GLC.UL_BASE_TARGET_GRAMS) || 4500;
+    var targetKg = (targetG / 1000).toFixed(1);
+    var list = [];
+    var src = items || [];
+    for (var i = 0; i < src.length; i++) {
+      var it = src[i];
+      if (!it) continue;
+      list.push({
+        name: it._name || it.name || it.item || '',
+        weight: Number(it.weight || 0),
+        weightType: it.weightType || it.markedAsWeightType || '',
+        isWorn: it.isWorn,
+        isConsumable: it.isConsumable,
+      });
+    }
+    var s = (GLC && typeof GLC.computePackWeightSummary === 'function')
+      ? GLC.computePackWeightSummary(list, packed || {})
+      : { carryWt: 0, packedCount: 0 };
+    var out = { chip: '', carryG: s.carryWt || 0, targetG: targetG };
+    if (!s.packedCount) {
+      out.chip = '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
+        '<span>' + _esc(_tR('widget.gearPack.advisory.selectToCalculate',
+          'Select items in the checklist to calculate your Base Pack Weight against the ' + targetKg + ' kg target.')) + '</span></div>';
+      return out;
+    }
+    if (!s.carryWt) {
+      out.chip = '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
+        '<span><b>' + _esc(_tR('widget.gearPack.advisory.onlyWorn', 'Only worn / consumable gear packed.')) + '</b> ' +
+        _esc(_tR('widget.gearPack.advisory.addCarry', 'Add carry items to evaluate base weight against the ' + targetKg + ' kg UL target.')) + '</span></div>';
+      return out;
+    }
+    if (s.carryWt > targetG) {
+      // Name the heaviest carried item when it is worth naming — "swap
+      // something" is only advice if the reader knows what.
+      var heaviest = null;
+      for (var h = 0; h < list.length; h++) {
+        var c = list[h];
+        if (!c) continue;
+        if (!packed || !_packedKeyHas(_packedKeySet(packed), c.name)) continue;
+        var ct = String(c.weightType || '').toLowerCase();
+        if (ct === '1' || ct === 'worn' || c.isWorn === true) continue;
+        if (ct === '2' || ct === 'consumable' || c.isConsumable === true) continue;
+        if (!heaviest || c.weight > heaviest.weight) heaviest = c;
+      }
+      if (heaviest && heaviest.weight >= 400) {
+        out.chip = '<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#128161;</span>' +
+          '<span><b>' + _esc(_tR('widget.gearPack.advisory.heaviest', 'Heaviest carry:')) + '</b> ' +
+          '<em>' + _esc(heaviest.name) + '</em> (' + _fmtWt(heaviest.weight) + '). ' +
+          _esc(_tR('widget.gearPack.advisory.swapHint', 'Swapping it can dial your BPW.')) + '</span></div>';
+      } else {
+        out.chip = '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
+          '<span><b>' + _esc(_tR('widget.gearPack.advisory.overTarget', 'Over the ' + targetKg + ' kg UL target:')) + '</b> ' +
+          _esc(_tR('widget.gearPack.advisory.overTargetHint', 'move non-essential items or swap to lighter alternatives.')) + '</span></div>';
+      }
+    }
+    return out;
+  }
+
+  // "Ultralight vs Recommended" — the mode delta, as a chip in the same
+  // vocabulary as the capacity and base-weight calls beside it.
+  //
+  // It answers the question the strategy segment cannot: what did picking
+  // Ultralight actually BUY? Without it the segment just silently changes the
+  // list, and a user who chose the lighter mode has no way to see whether it
+  // saved 500 g of kitchen or cost them a warm layer. Two shapes, because
+  // there are two true answers:
+  //
+  //   • the plans DIFFER → name what left, what arrived, and the net weight.
+  //     "500 g" alone would be a claim with nothing behind it; naming the
+  //     stove and the cook pot is what makes it checkable against the rows.
+  //   • the plans AGREE  → say so. A mild day trip carries no kitchen to
+  //     trim, so ultralight is a no-op here; a "−0 g saved" line would read
+  //     as a broken control rather than as the truthful answer.
+  function _modeDeltaChip(delta) {
+    if (!delta) return '';
+    if (delta.identical) {
+      return '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
+        '<span><b>' + _esc(_tR('widget.gearPack.delta.sameTitle', 'Ultralight changes nothing here')) + '</b> — ' +
+        _esc(_tR('widget.gearPack.delta.sameBody', 'for this trip both plans name the same gear, so the lighter mode costs you no kit.')) +
+        '</span></div>';
+    }
+    // Cap the list at three per side: the chip lives in a narrow modal column
+    // and a seven-item sentence is unreadable there. The remainder is counted,
+    // never silently dropped.
+    var fmtList = function (list, joiner) {
+      var CAP = 3;
+      var head = list.slice(0, CAP).map(function (e) {
+        return '<em>' + _esc(e.name) + '</em> (' + _fmtWt(e.wt) + ')';
+      });
+      var rest = list.length - CAP;
+      var txt = head.join(joiner);
+      if (rest > 0) {
+        txt += (head.length ? joiner : '') + _esc(_tR('widget.gearPack.delta.andMore', 'and {n} more').replace('{n}', String(rest)));
+      }
+      return txt;
+    };
+    var parts = [];
+    if (delta.dropped.length) {
+      parts.push(_esc(_tR('widget.gearPack.delta.drops', 'drops')) + ' ' + fmtList(delta.dropped, ', '));
+    }
+    if (delta.added.length) {
+      parts.push(_esc(_tR('widget.gearPack.delta.adds', 'adds')) + ' ' + fmtList(delta.added, ', '));
+    }
+    var net = delta.dwG;
+    var netTxt = net === 0
+      ? _esc(_tR('widget.gearPack.delta.netZero', 'same weight'))
+      : (net < 0 ? '−' : '+') + _fmtWt(Math.abs(net));
+    return '<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#129718;</span>' +
+      '<span><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' +
+      parts.join('; ') + '. ' +
+      _esc(_tR('widget.gearPack.delta.net', 'Net:')) + ' <b>' + netTxt + '</b> ' +
+      _esc(_tR('widget.gearPack.delta.counts', '({n} items vs {m})')
+        .replace('{n}', String(delta.nTo)).replace('{m}', String(delta.nFrom))) +
+      '</span></div>';
+  }
+
   // Backpack-as-gear (docs/backpack-gear-feature.md §4.1): capacity + comfort
   // advisories for the packed backpack. Weight-type-aware — only carried
   // (base) items plus the pack's OWN weight count toward capacity/utilization;
   // worn + consumable items are excluded (they don't live in the pack).
-  // Returns '' when the trip has no packed backpack (or the backpack carries
-  // no capacity spec) so the pack renders exactly as before.
+  //
+  // It is also the ONE home of the pack-load ADVICE: the Base Pack Weight tip
+  // the Weight Breakdown card hid behind a ⓘ popover lives here now, in the
+  // same card and the same chips as the capacity call, so the Edit Pack modal
+  // says one thing about the load instead of two components saying two
+  // (user: "integrate… so we only have the latter component"). Because that
+  // advice does not need a backpack, the card renders WITHOUT one too — an
+  // empty checklist used to leave this slot empty and the warning with it.
   function _buildBackpackAdvisory(filtered, packed) {
     var wornState = _getWornState();
     var bp = null;
@@ -545,38 +686,66 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
     }
     var capacityL = (bp && bp.capacityL != null && !isNaN(Number(bp.capacityL))) ? Number(bp.capacityL) : null;
     var comfortG = (bp && bp.comfortWeightG != null && !isNaN(Number(bp.comfortWeightG))) ? Number(bp.comfortWeightG) : null;
-    if (!bp || capacityL == null) return '';
+    var load = _baseWeightAdvice(filtered, packed);
+    // The ultralight delta. It is engine-derived (both plans from the same
+    // `strategyPlan` call, only the mode differs), so it cannot disagree with
+    // the rows this card is sitting above. Shown ONLY under ultralight: from
+    // any other mode "the delta" has no referent, and recommended is the
+    // baseline rather than a comparison.
+    var delta = null;
+    try {
+      delta = _strategyModeDelta(_gearMode(), null, null);
+    } catch (_) { delta = null; }
+    var deltaChip = delta ? _modeDeltaChip(delta) : '';
+    if ((!bp || capacityL == null) && !load.chip && !deltaChip) return '';
 
-    var totalG = carriedG + bpWt; // the pack itself is carried too
     var chips = [];
-    var capG = capacityL * 1000;
-    var utilizationPct = capG > 0 ? (totalG / capG) * 100 : 0;
-    var bpName = _esc(bp._name || bp.name || bp.item || 'Backpack');
-    var capLabel = bpName + ' · ' + capacityL + ' L';
-    // Nothing else packed yet — the fit advice is premature; show a neutral
-    // "how it works" chip instead of a misleading 'comfy' or 'over-load' call.
-    if (otherPacked === 0) {
-      chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128230;</span>' +
-        '<span><b>' + _esc(capLabel) + '</b> — pack your gear and this will flag when your kit is nearly full or over your comfort load.</span></div>');
+    if (load.chip) chips.push(load.chip);
+    if (deltaChip) chips.push(deltaChip);
+    var capLeft = '';
+    var capRight = '';
+    if (bp && capacityL != null) {
+      var totalG = carriedG + bpWt; // the pack itself is carried too
+      var capG = capacityL * 1000;
+      var utilizationPct = capG > 0 ? (totalG / capG) * 100 : 0;
+      var bpName = _esc(bp._name || bp.name || bp.item || 'Backpack');
+      var capLabel = bpName + ' · ' + capacityL + ' L';
+      capLeft = capLabel;
+      capRight = '<b>' + Math.round(utilizationPct) + '%</b> used · ' + _fmtWt(totalG) + ' carried';
+      // Nothing else packed yet — the fit advice is premature; show a neutral
+      // "how it works" chip instead of a misleading 'comfy' or 'over-load'
+      // call. The Base Pack Weight chip above already says the same thing in
+      // that state, so it is not repeated.
+      if (otherPacked === 0) {
+        if (!load.chip) {
+          chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128230;</span>' +
+            '<span><b>' + capLabel + '</b> — pack your gear and this will flag when your kit is nearly full or over your comfort load.</span></div>');
+        }
+      } else {
+        if (comfortG != null && totalG > comfortG) {
+          var overG = totalG - comfortG;
+          chips.push('<div class="gp-bp-chip gp-bp-chip--red"><span class="ic">&#127947;&#65039;</span>' +
+            '<span><b>Over comfort load</b> — ' + _fmtWt(totalG) + ' carried exceeds your pack\'s ~' + _fmtWt(comfortG) + ' recommended load.</span>' +
+            '<span class="right">+' + _fmtWt(overG) + '</span></div>');
+        }
+        if (utilizationPct > 90) {
+          chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#127777;&#65039;</span>' +
+            '<span><b>Nearly full</b> — ~' + Math.round(utilizationPct) + '% of capacity used. Dense gear may need strapping outside.</span>' +
+            '<span class="right">' + Math.round(utilizationPct) + '%</span></div>');
+        } else if (utilizationPct > 0 && carriedG < capG * 0.2) {
+          chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
+            '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(totalG) + ' for a ' + capacityL + ' L pack. A 20–30 L daypack may suit this trip.</span></div>');
+        }
+        if (chips.length === (load.chip ? 1 : 0)) {
+          chips.push('<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#128230;</span>' +
+            '<span><b>All in, comfy</b> — ' + _fmtWt(totalG) + ' carried is inside ' + _esc(capLabel) + '.</span></div>');
+        }
+      }
     } else {
-      if (comfortG != null && totalG > comfortG) {
-        var overG = totalG - comfortG;
-        chips.push('<div class="gp-bp-chip gp-bp-chip--red"><span class="ic">&#127947;&#65039;</span>' +
-          '<span><b>Over comfort load</b> — ' + _fmtWt(totalG) + ' carried exceeds your pack\'s ~' + _fmtWt(comfortG) + ' recommended load.</span>' +
-          '<span class="right">+' + _fmtWt(overG) + '</span></div>');
-      }
-      if (utilizationPct > 90) {
-        chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#127777;&#65039;</span>' +
-          '<span><b>Nearly full</b> — ~' + Math.round(utilizationPct) + '% of capacity used. Dense gear may need strapping outside.</span>' +
-          '<span class="right">' + Math.round(utilizationPct) + '%</span></div>');
-      } else if (utilizationPct > 0 && carriedG < capG * 0.2) {
-        chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
-          '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(totalG) + ' for a ' + capacityL + ' L pack. A 20–30 L daypack may suit this trip.</span></div>');
-      }
-      if (!chips.length) {
-        chips.push('<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#128230;</span>' +
-          '<span><b>All in, comfy</b> — ' + _fmtWt(totalG) + ' carried is inside ' + _esc(capLabel) + '.</span></div>');
-      }
+      // No packed backpack to measure against: the caption states the load the
+      // advice is about — the Base Pack Weight against its UL target.
+      capLeft = _esc(_tR('widget.gearPack.advisory.baseWeight', 'Base Pack Weight'));
+      capRight = '<b>' + _fmtWt(load.carryG) + '</b> ' + _esc(_tR('widget.gearPack.advisory.ofTarget', 'of the ' + (load.targetG / 1000).toFixed(1) + ' kg UL target'));
     }
     // Side-panel card (user request): the advisory is an OWN gc-card
     // sibling on the Edit Pack modal's right column — chrome comes from
@@ -590,8 +759,8 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
     // under its own key, `td_gp_backpack_advisory_expanded`, so collapsing
     // the pack advice never moves the summary cards beside it.
     return '<div class="gc-card gp-bp-advisory" data-gp-bp-advisory="1">' +
-      '<div class="gp-bp-cap"><span>' + _esc(capLabel) + '</span>' +
-      '<span><b>' + Math.round(utilizationPct) + '%</b> used · ' + _fmtWt(totalG) + ' carried</span>' +
+      '<div class="gp-bp-cap"><span>' + capLeft + '</span>' +
+      '<span>' + capRight + '</span>' +
       cardToggleButtonHtml({
         ariaLabel: _esc(_tR('widget.gearPack.advisory.toggleAria', 'Collapse or expand the backpack advisory')),
         title: _esc(_tR('widget.gearPack.advisory.toggleTitle', 'Collapse/Expand'))
@@ -635,14 +804,26 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
         // Nothing is auto-packed (user rule): derived hydration rows count
         // toward the category total only when the user actually packed them.
         if (_packedKeyHas(packedKeys, items[cii]._name)) catPacked++;
-        else if (items[cii]._badge === 'must' || items[cii]._must === true) reqUnpacked++;
+        else if (items[cii]._badge === _tierWord('RECOMMENDED') || items[cii]._must === true) reqUnpacked++;
       }
-      // Required-but-unentered: missing mandatory recommendations for this
-      // category that aren't packed yet (an owned closet match can be packed).
+      // Required-but-unentered: recommendation rows for this category that
+      // aren't packed yet. A row with a CLOSET MATCH packs the owned item's
+      // name (the same key its checkbox writes and the mount promotes), so the
+      // counter, the row and the group button read ONE key per row — reading
+      // the catalog name here reported an owned, packed match as still
+      // "left".
+      var recPending = 0;
       for (var cmi = 0; cmi < catMissing.length; cmi++) {
-        if (!_packedKeyHas(packedKeys, catMissing[cmi]._name)) reqUnpacked++;
+        if (_packedKeyHas(packedKeys, _recChecklistName(catMissing[cmi]))) continue;
+        reqUnpacked++;
+        recPending++;
       }
-      var allDone = items.length > 0 && catPacked === items.length;
+      // "Pack all" covers the whole category — the checklist rows AND its
+      // recommendation rows, which is exactly what the counter above counts.
+      // The label used to read `items` alone, so a category whose only
+      // remaining row was a recommendation showed "Pack all" over packed rows
+      // and then UNPACKED them (user report).
+      var allDone = (items.length + catMissing.length) > 0 && catPacked === items.length && recPending === 0;
       var totalDisplayCount = items.length + catMissing.length;
       var leftCount = totalDisplayCount - catPacked;
       // gp-gcount state (user request): the badge reads "N packed · M left",
@@ -665,9 +846,9 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
       var flatRows = '';
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '"' + (isCatVisible ? '' : ' style="display:none;"') + '>' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
-            '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? catPacked + ' packed \u00b7 ' + leftCount + ' left' : totalDisplayCount + ' item' + (totalDisplayCount > 1 ? 's' : '')) + '</span></span>' +
+            '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? catPacked + ' packed \u00b7 ' + leftCount + ' left' : totalDisplayCount + (totalDisplayCount === 1 ? ' item' : ' items')) + '</span></span>' +
           '<div class="gp-gright">' +
-            (items.length > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + (allDone ? '&#128230; Unpack all' : '&#128230; Pack all') + '</span>' : '') +
+            (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + (allDone ? '&#128230; Unpack all' : '&#128230; Pack all') + '</span>' : '') +
             '<span class="gp-add-icon" data-gp-focus-qa title="Add item" role="button" aria-label="Add item to ' + _esc(catLabel) + '">&#10010;</span>' +
             '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
           '</div>' +
@@ -709,22 +890,20 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
         // Three-tier badges (user spec): red ⚠ REQUIRED for mandatory items,
         // yellow ✦ RECOMMENDED for auto-recommended, purple NOT IN CLOSET
         // for items the user doesn't own. The row carries the matching tint
-        // + border (gp-item-must / gp-item-rec / gp-item-missing). The
+        // + border (gp-item-rec / gp-item-missing). The
         // reason stays available as the badge tooltip.
         // Multiple badges (user request): a NOT-IN-CLOSET row that is also
         // an essential (REQUIRED) requirement carries BOTH — the red
         // essential badge next to the purple identity badge (same pairing
         // the optimizer's suggestion chips show: REQUIRED + NOT IN CLOSET).
-        // Owned rows keep the single red REQUIRED.
-        // The row's OWN tier decides the first badge: REQUIRED for the trip's
-        // essentials, RECOMMENDED for what the plan suggests (a
-        // weather/shape trigger, or a catalog pick the engine does not mark
-        // essential). Every auto-added row carries ONE of them — a row that
-        // arrived unflagged was the reported bug.
-        var mTier = (m._badge === 'auto' && m._must !== true) ? 'auto' : 'must';
-        var badgeHtml = (mTier === 'must'
-          ? '<span class="gp-badge gp-badge-must" title="' + _esc(m._reason) + '">&#9888; REQUIRED</span>'
-          : '<span class="gp-badge gp-badge-rec" title="' + _esc(m._reason) + '">&#10022; RECOMMENDED</span>') +
+        // ONE tier: RECOMMENDED (user request: "there is not really a
+        // distinction between required and recommended … let's do it here
+        // too"). The rows still carry the engine's `_must` flag, so nothing
+        // downstream loses the signal — the vocabulary just stops printing it
+        // as a second, competing label. NOT IN CLOSET stays a SEPARATE badge:
+        // that one is a fact about the closet, not a severity, which is why it
+        // survives when the severity word does not.
+        var badgeHtml = '<span class="gp-badge gp-badge-rec" title="' + _esc(m._reason) + '">&#10022; RECOMMENDED</span>' +
           (!match
             ? '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>'
             : '');
@@ -735,19 +914,15 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
          // it properly.
          // The row carries a dedicated checkbox (data-gp-cb-pack) for packing;
         // tapping the row itself does NOT pack/unpack — only the checkbox does.
-        // A Bivy recommendation is displayed in Sleep as part of the
-        // canonical Bag section. Its canonical category/layer remains Shelter
-        // (so Add to Closet and persistence stay correct); only this row's
-        // checklist placement uses the Sleep taxonomy.
-        var mSubTxt = m._displayCategory === 'Sleep' && m._layer && m._layer.cls === 'bivy'
-          ? 'Bag'
-          : (_subCaption(match || m) || (m._layer && m._layer.label) || '');
-        // Tier row class is exclusive: owned recs tint red (gp-item-must),
+        // A recommendation is displayed in its canonical category — the bivy
+        // in Shelter, like the closet and the optimizer show it. It used to be
+        // re-homed into Sleep and captioned 'Bag', which is what left the
+        // Shelter card with accessories only on a hot night.
+        var mSubTxt = _subCaption(match || m) || (m._layer && m._layer.label) || '';
+        // Tier row class is exclusive: owned recs tint amber (gp-item-rec),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
-        var mSub = m._displayCategory === 'Sleep' && m._layer && m._layer.cls === 'bivy'
-          ? 'Bag'
-          : _rowSub(match || m, true, canonSubs);
+        var mSub = _rowSub(match || m, true, canonSubs);
         // Popover category chrome (user: item details lacked badges/icons/
         // color grading): the recommendation's OWN category icon + label in
         // the canonical category color, and the subcategory caption in the
@@ -761,7 +936,7 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
         // pulse + the closest() target the Add-to-Closet flow resolves),
         // while an owned match carries the tint of the tier it states — red
         // for REQUIRED, amber for RECOMMENDED.
-        var mRowHtml = '<div class="gp-item' + (match ? (mTier === 'must' ? ' gp-item-must' : ' gp-item-rec') : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '">' +
+        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '">' +
           '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
           '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
           // Uniform pack checkbox (mockup): white box that turns green + ✓
@@ -852,19 +1027,22 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
         // through to the ghost/must/auto chain (their _badge is 'auto').
         else if (g._ghost) {
           // Ghost-packed recommendations keep the tier their recommendation
-          // row carried — red REQUIRED or yellow RECOMMENDED (persisted with
-          // the ghost, so packing a suggested row never strips its badge) +
+          // row carried (persisted with the ghost, so packing a suggested row
+          // never strips its badge) +
           // the purple NOT IN CLOSET identity. The tint stays purple (missing).
-          badgeHtml = (g._must === true
-            ? '<span class="gp-badge gp-badge-must" title="Required for this trip — packed as a placeholder. Add it to the closet to make it real.">&#9888; REQUIRED</span>'
-            : (g._badge === 'auto'
-              ? '<span class="gp-badge gp-badge-rec" title="Recommended for this trip — packed as a placeholder. Add it to the closet to make it real.">&#10022; RECOMMENDED</span>'
-              : '')) +
+          badgeHtml = (g._must === true || g._badge === _tierWord('OPTIONAL')
+            ? '<span class="gp-badge gp-badge-rec" title="Recommended for this trip — packed as a placeholder. Add it to the closet to make it real.">&#10022; RECOMMENDED</span>'
+            : '') +
             '<span class="gp-badge gp-badge-missing" title="Not found in your gear closet — packed as a placeholder. Add it to the closet to make it real."><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
           tierCls = ' gp-item-missing';
         }
-        else if (g._badge === 'must') { badgeHtml = '<span class="gp-badge gp-badge-must">&#9888; REQUIRED</span>'; tierCls = ' gp-item-must'; }
-        else if (g._badge === 'auto' && !isManual) { badgeHtml = '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>'; tierCls = ' gp-item-rec'; }
+        // Both engine tiers land on the same badge, and the `!isManual` gate
+        // is gone: it made the distinction half-dead exactly where the user hit
+        // it — a MANUAL pack could show red REQUIRED but never the yellow
+        // RECOMMENDED next to it, so there was nothing to distinguish FROM.
+        // An untiered row (the user's own gear, no engine verdict) still gets
+        // no badge: this removes a severity, it does not badge every row.
+        else if (g._badge === _tierWord('RECOMMENDED') || g._badge === _tierWord('OPTIONAL')) { badgeHtml = '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>'; tierCls = ' gp-item-rec'; }
         var thumb = _thumb(g);
         var lyr = _layer(g);
         // Real category · subcategory caption (user): the item's own
@@ -944,7 +1122,7 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
                 // MUST items explain WHY (user: "if an item is a must we need
                 // to add to the item details the reason"). Ghost-packed
                 // essentials carry _must; owned rows carry the rules badge.
-                ((g._badge === 'must' || g._must === true) ? '<br><span class="dh-reason">&#9888;&#65039; ' + _esc(_mustReason(g, wxCtx)) + '</span>' : ''),
+                ((g._badge === _tierWord('RECOMMENDED') || g._must === true) ? '<br><span class="dh-reason">&#9888;&#65039; ' + _esc(_mustReason(g, wxCtx)) + '</span>' : ''),
               fullHtml: '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
               actionsHtml:
                 '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
@@ -1018,6 +1196,29 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
         if (addChips) {
           flatRows += '<div class="gp-sub-empty-row" data-gp-qa-jump>' + addChips + '</div>';
         }
+      } else if (!flatRows) {
+        // A group with NO canonical subcategories and NO rows rendered a
+        // literally EMPTY body — `<div class="gp-group-body"></div>` — because
+        // the chip row above is gated on `canonSubs.length`, and the header's
+        // "Pack all" is gated on `items.length`. So the two affordances that
+        // could have filled it were each suppressed by the other's condition:
+        // a dead end the user can only leave by collapsing the group (user
+        // report: the Backpack group "is missing something similar to
+        // <div class="gp-sub-empty-row">"). `Backpack` and `Other` are the two
+        // categories that land here — neither is a GearTaxonomy member, so
+        // `subs()` answers [] for both.
+        //
+        // The row is the SAME component (one rule, one style, one tap target):
+        // `.gp-sub-empty-row` + `data-gp-qa-jump`, so tapping its background
+        // jumps to quick-add through the existing handler. The chip carries
+        // `data-gp-add-cat` and NOT `data-gp-add-sub` — a subcategory filter of
+        // "Backpack" would search a subcategory that does not exist and return
+        // nothing, which is how an add affordance becomes a dead control.
+        flatRows += '<div class="gp-sub-empty-row" data-gp-qa-jump>' +
+          '<button type="button" class="gp-sub-chip" data-gp-add-cat="' + _esc(cn) + '"' +
+          ' title="Add gear to ' + _esc(catLabel) + '"' +
+          ' aria-label="Add gear to ' + _esc(catLabel) + '">&#10010; Add gear</button>' +
+        '</div>';
       }
       html += flatRows;
       html += '</div></div>';
@@ -1088,43 +1289,99 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
   // The drawer is a SWAP surface (row 🔄 → replace an item). The group-header
   // ✚ focuses the quick-add search prefilled with the category instead.
 
+  // ── The collapsed card's ONE reading ───────────────────────────────────
+  // The mini preview states the PACK's state and nothing else (user request:
+  // "the mini version should just say if the user has packed and how many or
+  // it not and still need to confirm gear, and or if x recommended items are
+  // still not packed"). It used to state a PERCENTAGE, a weight and a progress
+  // BAR as well — three more numbers than the mini contract's 28px row can
+  // carry, and the percentage's reserved 34px column (.gp-mini-pct) pushed the
+  // actual reading ~65px right of the card's content edge, which is what the
+  // "content is not offset the outer container" report is about. So the row is
+  // the icon, then the reading, then AT MOST ONE note line, and the bar is
+  // gone from the markup (it was `display:none` in mini state, so it was dead
+  // weight in every collapsed card).
+  //
+  // The note states what the count alone cannot: an UNCONFIRMED checklist, and
+  // — in a strategy-driven pack only — how many of the ENGINE's recommended
+  // items are still unpacked. `recommendedMissing` is the caller's
+  // already-mode-gated count (the missing scan is empty in Manual mode), so
+  // "recommended items" can never be claimed for a manual list.
+  //
+  // ONE builder for BOTH surfaces: the interactive checklist and the
+  // read-only summary render this same frame, so a collapsed Gear Pack can
+  // never differ between them.
+  function gpMiniReading(o) {
+    o = o || {};
+    var t = typeof o.t === 'function' ? o.t : function (k, fb) { return fb; };
+    var total = Math.max(0, Number(o.total) || 0);
+    var packed = Math.max(0, Number(o.packed) || 0);
+    var label = total === 0
+      ? t('widget.gearpack.badgeEmpty', 'No items yet')
+      : (packed > 0
+        ? packed + '/' + total + ' packed'
+        : t('widget.gearpack.miniNonePacked', 'Nothing packed yet'));
+    var notes = [];
+    if (o.confirmNeeded) notes.push(t('widget.gearpack.miniUnconfirmed', 'Gear not confirmed yet'));
+    var recMissing = Math.max(0, Number(o.recommendedMissing) || 0);
+    if (recMissing > 0) {
+      // {n} is a COUNT, interpolated here (the caller's resolver is a plain
+      // key lookup) — the only interpolation this reading does.
+      notes.push(t('widget.gearpack.miniRecommendedMissing', '{n} recommended items not packed')
+        .replace(/\{n\}/g, String(recMissing)));
+    }
+    return {
+      label: label,
+      note: notes.join(' · '),
+      // The unconfirmed state is the one that blocks Start Trip, so it is the
+      // one that earns the attention colour.
+      noteCls: o.confirmNeeded ? ' gp-mini-note--warn' : ''
+    };
+  }
+
+  function gpMiniPreviewHtml(o) {
+    o = o || {};
+    var reading = gpMiniReading(o);
+    return '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
+        '<div class="gp-mini-row">' +
+          '<span class="mp-ico" aria-hidden="true">' + (o.icon || '&#127754;') + '</span>' +
+          '<span class="gp-mini-info">' +
+            '<span class="gp-mini-label">' + _esc(reading.label) + '</span>' +
+            (reading.note
+              ? '<span class="gp-mini-note' + reading.noteCls + '">' + _esc(reading.note) + '</span>'
+              : '') +
+          '</span>' +
+        '</div>' +
+      '</div>';
+  }
+
   // Shared chrome for BOTH summary cards: the standard widget header (the
   // registry preserves .w-h in mini state) + the compact mini preview. One
   // frame means the collapsed card can never differ between v1 and v2.
-  // `t` is the caller's string resolver (GearPackWidget._tGp): an empty
-  // checklist states its own copy instead of a vacant "0/0 packed" + "0%"
+  // `t` is the caller's string resolver (GearPackWidget._tGp) and `mini` the
+  // collapsed reading's extra state (confirmNeeded / recommendedMissing); an
+  // empty checklist states its own copy instead of a vacant "0/0 packed"
   // (user request: the badge and the Weight card's confirm button must read
   // properly when the checklist holds nothing).
-  function _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, totalG, t) {
-    var miniLbl = totalCount > 0
-      ? packedCount + '/' + totalCount + ' packed'
-      : (t ? t('widget.gearpack.badgeEmpty', 'No items yet') : 'No items yet');
-    var miniPct = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) + '%' : '\u2014';
+  function _gpSummaryFrame(metaTxt, metaCls, totalCount, packedCount, t, mini) {
+    mini = mini || {};
     return '<div class="w-h"><span class="w-emoji" aria-hidden="true">🎒</span>' +
         '<span class="w-title" id="gp-widget-title">Gear Pack</span>' +
         '<span class="w-meta' + metaCls + '">' + metaTxt + '</span>' +
         '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button></span>' +
       '</div>' +
-      // Mini version (data-widget-state="mini") — compact stat row shown
+      // Mini version (data-widget-state="mini") — the collapsed reading, shown
       // when the card is collapsed in a secondary-grid slot (the AT canvas
       // collapses secondary-grid widgets via setWidgetState('mini')). The
       // interactive checklist carries .w-h + .widget-mini-preview, so the
       // registry preserves them; this summary card has NEITHER, so without
       // this block EVERY child would be hidden and the card would vanish
       // from the canvas (user report: gear pack missing on the active trip).
-      '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
-        '<div class="gp-mini-row">' +
-          '<span class="mp-ico" aria-hidden="true">&#127754;</span>' +
-          '<span class="gp-mini-pct">' + miniPct + '</span>' +
-          '<div class="gp-mini-info">' +
-            '<span class="gp-mini-label">' + miniLbl + '</span>' +
-            '<span class="gp-mini-wt">' + _fmtWt(totalG) + '</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="gp-mini-bar" aria-hidden="true">' +
-          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0) + '%"></div>' +
-        '</div>' +
-      '</div>';
+      gpMiniPreviewHtml({
+        icon: '&#127754;', t: t, total: totalCount, packed: packedCount,
+        confirmNeeded: !!mini.confirmNeeded,
+        recommendedMissing: mini.recommendedMissing
+      });
   }
 
   // ── Gear Pack v2 (proposal/gear-pack-v2.html) ────────────────────────────
@@ -1192,7 +1449,7 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
       else if (isCons) { consG += wt; row.tag = 'cons'; consRows.push(row); }
       else {
         baseG += wt;
-        row.tag = it._badge === 'must' ? 'must' : (it._badge === 'auto' ? 'auto' : '');
+        row.tag = it._badge === _tierWord('RECOMMENDED') ? 'recommended' : (it._badge === _tierWord('OPTIONAL') ? 'optional' : '');
         packedRows.push(row);
       }
     }
@@ -1326,8 +1583,8 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
 
     // ── Item list: REQUIRED-but-missing first, then what is actually packed ──
     var tagOf = function (tag) {
-      if (tag === 'must') return tt(K + 'tagMust', 'MUST');
-      if (tag === 'auto') return tt(K + 'tagAuto', 'AUTO');
+      if (tag === 'recommended') return tt(K + 'tagRec', 'RECOMMENDED');
+      if (tag === 'optional') return tt(K + 'tagOpt', 'OPTIONAL');
       if (tag === 'worn') return tt(K + 'tagWorn', 'WORN');
       if (tag === 'cons') return tt(K + 'tagCons', 'CONS');
       return '';
@@ -1388,4 +1645,4 @@ import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
     return html;
   }
 
-export { _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _packSummaryPrintDocumentHtml, _printPackSummaryModal, _gpSummaryFrame, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
+export { _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _packSummaryPrintDocumentHtml, _printPackSummaryModal, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };

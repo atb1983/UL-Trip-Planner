@@ -99,7 +99,9 @@ const UNIFIED_GEAR_TAXONOMY = {
     label: 'Clothing',
     subcategories: {
       active:     { icon: '🏃', color: '#38bdf8', label: 'Active Layer' },
-      camp:       { icon: '⛺', color: '#7dd3fc', label: 'Camp Layer' },
+      // 'Static' is the renamed Clothing subcategory ('Camp Layer' before) —
+      // the key stays 'camp' so persisted theme/color lookups keep resolving.
+      camp:       { icon: '⛺', color: '#7dd3fc', label: 'Static' },
       shell:      { icon: '🛡️', color: '#93c5fd', label: 'Shell' },
       bottoms:    { icon: '👖', color: '#bae6fd', label: 'Bottoms' },
       socks:      { icon: '🧦', color: '#e0f2fe', label: 'Socks' },

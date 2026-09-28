@@ -52,12 +52,14 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerFullWidget.mjs'), 'utf8');
+const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
     id: 'at-insp-trip-dialer',
     _innerHTML: '',
     _clickHandlers: {},
+    _handlersByFingerprint: {},
     _textByFingerprint: {},
     _classesByFingerprint: {},
     _actNodes: [],
@@ -105,12 +107,42 @@ function buildMockSlot() {
         if (this._innerHTML.indexOf(fp) === -1) return null;
         return this._mkNode(fp);
       }
+      // A BARE attribute selector — `[data-tp-rules-open]` and friends. The
+      // widget's own wiring is `querySelector('[data-…]')` + addEventListener,
+      // so without this branch every such button resolved to null here and its
+      // handler was never attached: the harness could not tell a wired button
+      // from a dead one, which is exactly how the Logic Rules configurator
+      // shipped as a dead tap target with a passing render assertion.
+      const bareAttr = /^\[([a-z0-9-]+)\]$/i.exec(selector);
+      if (bareAttr) {
+        const fp = bareAttr[1];
+        if (this._innerHTML.indexOf(fp) === -1) return null;
+        return this._mkNode(fp);
+      }
       return null;
     },
     querySelectorAll(selector) {
       if (selector === '.tp-full-item-act') return this._actNodes.slice();
       if (selector === '[data-tp-readiness-na-act]') return this._naActNodes.slice();
+      // The Direct Actions grid and the readiness checklist. Without these the
+      // mock returned [] and the widget's wiring loop attached NOTHING, so
+      // every one of those tiles was untestable — and a tile with no listener
+      // is precisely the dead-button shape this whole seam is about.
+      if (selector === '[data-tp-dash-act]') return this._scanNodes('data-tp-dash-act');
+      if (selector === '[data-tp-readiness-act]') return this._scanNodes('data-tp-readiness-act');
       return [];
+    },
+    _scanNodes(attr) {
+      const out = [];
+      const re = new RegExp(attr + '="([^"]*)"', 'g');
+      let m;
+      while ((m = re.exec(this._innerHTML)) !== null) {
+        const node = this._mkNode(attr + '="' + m[1] + '"');
+        const value = m[1];
+        node.getAttribute = function (name) { return name === attr ? value : null; };
+        out.push(node);
+      }
+      return out;
     },
     _mkNode(fp) {
       const self = this;
@@ -127,6 +159,14 @@ function buildMockSlot() {
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
+          // ALSO recorded per fingerprint, so `click()` fires only the handlers
+          // this node attached. The shared map is the widget's own contract and
+          // is left alone; a click that fired every handler on the slot would
+          // exercise unrelated seams and turn one assertion into a pile of
+          // accidental ones.
+          if (!self._handlersByFingerprint[fp]) self._handlersByFingerprint[fp] = {};
+          if (!self._handlersByFingerprint[fp][type]) self._handlersByFingerprint[fp][type] = [];
+          self._handlersByFingerprint[fp][type].push(fn);
         },
         classList: {
           add: function (name) { (self._classesByFingerprint[fp] = self._classesByFingerprint[fp] || new Set()).add(name); },
@@ -136,6 +176,21 @@ function buildMockSlot() {
         style: {},
         querySelector() { return null; },
         querySelectorAll() { return []; },
+        // Fire the handlers this node was wired with. The mock shares ONE
+        // handler map across every node, so a click is only meaningful for a
+        // button that actually attached something — which is the property the
+        // Logic Rules test is actually asserting.
+        click() {
+          const fns = ((self._handlersByFingerprint[fp] || {}).click) || [];
+          for (let i = 0; i < fns.length; i++) {
+            fns[i]({ stopPropagation() {}, preventDefault() {} });
+          }
+          return true;
+        },
+        getAttribute(name) {
+          const m = new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '="([^"]*)"').exec(self._innerHTML);
+          return m ? m[1] : null;
+        },
       };
       return node;
     },
@@ -174,11 +229,28 @@ function buildSandbox(opts) {
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
-    document: {},
+    // A real (empty) `getElementById`, not a bare `{}`. The drill-down seams
+    // probe the DOM first and fall back to a global seam — the New Trip tile
+    // looks up `#at-btn-back-designer` before asking the shell for
+    // 'designing' mode — so an object without the method made the probe THROW,
+    // the tile's `catch` ate it, and the fallback it exists to reach never ran.
+    // An empty document is the honest state for a widget that is not mounted
+    // over the Active Trip view.
+    document: {
+      getElementById() { return null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+    },
     window: win,
     Date: Date,
   };
   vm.createContext(sb);
+  // The shared trip-place resolver (js/route-ui-helpers.mjs) loads BEFORE this
+  // widget in index-shell.html, and the widget names every stop through its
+  // `window.RouteUiHelpers` bridge. The harness must mirror that include order
+  // or it tests a degraded path this app never takes — the same rule the
+  // compact Trip Dialer harness follows.
+  vm.runInContext(stripEsm(routeHelpersSrc), sb);
   return { sandbox: sb };
 }
 
@@ -542,9 +614,127 @@ async function runTests() {
     t.assert(/tp-live-dot\{[^}]*border-radius:50%/.test(mjsSrc), 'dot CSS uses a real circle (vertically centered, not a text glyph)');
   });
 
+  await tester.group('the rule count comes from its owner, and never guesses zero (user report)', async (t) => {
+    // The reported bug: the box said "0 Active" for a user who HAS rules. It
+    // read `window.cachedLogicRules` / `window.cachedSleepRules`, which the
+    // Logic Tuner fills from `#glm-rules-data` — and the server's
+    // `getGearLogicHtml` render no longer emits that element (it returns a
+    // "Rules Engine Under Reconstruction" placeholder), so the caches are
+    // always absent or []. The owner that DOES serve the user's saved rules
+    // is the `getUserLogicRules` RPC (server/rpc/gear-logic.js), so that is
+    // what the box reads, and an unread count renders as "…", never as 0.
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    const sandboxWithApi = (rpc) => buildSandbox({ overrides: { window: { API: { rpc: rpc } } } });
+    // The badge text INSIDE one tab button. A `[^]*?` scan from the tab open
+    // tag would run past `</button>` and match the box head's badge instead —
+    // the two can disagree, which is the bug this reads for.
+    const tabBadge = (html, tab) => {
+      const open = html.indexOf('data-dashboard-tab="' + tab + '"');
+      if (open === -1) return '(no tab)';
+      const close = html.indexOf('</button>', open);
+      if (close === -1) return '(unterminated tab)';
+      const m = /<span class="tp-mono">([^<]*)<\/span>/.exec(html.slice(open, close));
+      return m ? m[1] : '(no badge)';
+    };
+
+    // (a) First paint, before the owner's answer lands: the count is UNKNOWN,
+    //     and the box says so instead of asserting zero.
+    const pending = sandboxWithApi(() => new Promise(() => {}));
+    vm.runInContext(stripEsm(mjsSrc), pending.sandbox);
+    const slotPending = buildMockSlot();
+    pending.sandbox.window.mountTripDialerFull(slotPending, { surface: 'dashboard' });
+    t.assert(slotPending._innerHTML.includes('data-dashboard-view="rules"'), 'rules box renders in the dashboard widget');
+    t.assert(slotPending._innerHTML.includes('Reading your saved rules'),
+      'pending read → the box says it is reading, not "0 Active"');
+    t.assert(!slotPending._innerHTML.includes('>0 Active<'),
+      'a count that has not been read is never rendered as zero');
+
+    // (b) The owner's answer: real clothing + sleep rules → real cards, the
+    //     real count, and the RPC is the method actually called.
+    let called = null;
+    const okApi = sandboxWithApi((method) => {
+      called = method;
+      return Promise.resolve({
+        clothing: [
+          { id: 'r1', section: 'clothing', key: 'hiking_0_5', activity: 'Hiking', temp: '0–5°C', loadout: 'Comfort' },
+          { id: 'r2', section: 'clothing', key: 'run_10_15', activity: 'Trail Running', temp: '10–15°C', loadout: 'Ultralight' },
+        ],
+        sleep: [{ id: 'r3', section: 'sleep', key: 'sleep_cold', temp: '-5 to -10°C', loadout: 'Comfort' }],
+      });
+    });
+    vm.runInContext(stripEsm(mjsSrc), okApi.sandbox);
+    const slotOk = buildMockSlot();
+    okApi.sandbox.window.mountTripDialerFull(slotOk, { surface: 'dashboard' });
+    await settle();
+    t.assert(called === 'getUserLogicRules',
+      'the count is read from the owner RPC (called: ' + called + ')');
+    t.assert(slotOk._innerHTML.includes('>3 Active<'),
+      'the user\'s real rule count is stated once it is read (3 = 2 clothing + 1 sleep)');
+    t.assert(slotOk._innerHTML.includes('Hiking · 0–5°C')
+      && slotOk._innerHTML.includes('IF 0–5°C AND Hiking → Comfort loadout'),
+      'clothing rule renders from the DTO, in the same shape the cache path used');
+    t.assert(slotOk._innerHTML.includes('Sleep · -5 to -10°C')
+      && slotOk._innerHTML.includes('IF -5 to -10°C → Comfort sleep system'),
+      'sleep rule renders from the DTO');
+    t.assert(!slotOk._innerHTML.includes('Reading your saved rules'),
+      'the loading line is gone once the answer lands');
+    t.assert(slotOk._innerHTML.includes('data-dashboard-tab="rules"')
+      && tabBadge(slotOk._innerHTML, 'rules') === '3 Active',
+      'the tab badge states the same count as the box head (got: '
+      + tabBadge(slotOk._innerHTML, 'rules') + ')');
+
+    // (c) A read that could not happen is NOT zero either.
+    const failApi = sandboxWithApi(() => Promise.reject(new Error('offline')));
+    vm.runInContext(stripEsm(mjsSrc), failApi.sandbox);
+    const slotFail = buildMockSlot();
+    failApi.sandbox.window.mountTripDialerFull(slotFail, { surface: 'dashboard' });
+    await settle();
+    t.assert(slotFail._innerHTML.includes("Couldn't read your saved rules"),
+      'a failed read is reported as unreadable, not as zero rules');
+    t.assert(!slotFail._innerHTML.includes('>0 Active<'),
+      'a failed read never renders "0 Active"');
+    t.assert(slotFail._innerHTML.includes('>—<'), 'the badge shows an em dash, not a number');
+    t.assert(tabBadge(slotFail._innerHTML, 'rules') === '—',
+      'the tab badge states the same unreadable as the box head, not "…" beside "—" (got: '
+      + tabBadge(slotFail._innerHTML, 'rules') + ')');
+
+    // (d) A successful read that finds nothing IS zero — that is now a real
+    //     statement about the user's rules, not a default.
+    const emptyApi = sandboxWithApi(() => Promise.resolve({ clothing: [], sleep: [] }));
+    vm.runInContext(stripEsm(mjsSrc), emptyApi.sandbox);
+    const slotEmpty = buildMockSlot();
+    emptyApi.sandbox.window.mountTripDialerFull(slotEmpty, { surface: 'dashboard' });
+    await settle();
+    t.assert(slotEmpty._innerHTML.includes('>0 Active<'),
+      'an empty answer from the owner is the only thing that may say 0 Active');
+    t.assert(slotEmpty._innerHTML.includes('Open the Logic Rules configurator to load'),
+      'zero rules keeps the configurator empty state');
+
+    // (e) A rule the user switched off is listed but not counted as active —
+    //     the box's head says "Active Automations & Triggers".
+    const offApi = sandboxWithApi(() => Promise.resolve({
+      clothing: [
+        { id: 'r1', activity: 'Hiking', temp: '0–5°C', loadout: 'Comfort', active: true },
+        { id: 'r2', activity: 'Swimming', temp: '20–25°C', loadout: 'Minimal', active: false },
+      ],
+      sleep: [],
+    }));
+    vm.runInContext(stripEsm(mjsSrc), offApi.sandbox);
+    const slotOff = buildMockSlot();
+    offApi.sandbox.window.mountTripDialerFull(slotOff, { surface: 'dashboard' });
+    await settle();
+    t.assert(slotOff._innerHTML.includes('>1 Active<'),
+      'a disabled rule is not counted as active (1 of 2)');
+    t.assert(slotOff._innerHTML.includes('INACTIVE'),
+      'a disabled rule is still listed, with an INACTIVE chip');
+    t.assert(slotOff._innerHTML.includes('tp-full-rule-card'),
+      'the disabled rule still renders a card (it exists, it is off)');
+  });
+
   await tester.group('dashboard Logic Rules renders live rule cards from the tuner caches (mockup §Logic Rules)', (t) => {
     // (a) No tuner cache → honest empty state + configurator button, and the
-    //     old placeholder text is gone.
+    //     old placeholder text is gone. (The badge is NOT asserted here: with
+    //     no owner answer it reads "…", which the group above owns.)
     const sbA = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
@@ -553,10 +743,157 @@ async function runTests() {
     t.assert(slotA._innerHTML.includes('Active Automations & Triggers'), 'rules box head renders');
     t.assert(slotA._innerHTML.includes('data-tp-rules-open') && slotA._innerHTML.includes('Open Full Logic Rules Configurator'),
       'configurator drill-down button always renders');
-    t.assert(slotA._innerHTML.includes('Open the Logic Rules configurator to load'), 'no cached rules → honest empty state');
-    t.assert(slotA._innerHTML.includes('>0 Active<'), 'no cached rules → badge reads 0 Active');
     t.assert(!slotA._innerHTML.includes('Weather, gear, route, and safety rules adapt to the current dashboard state'),
       'static placeholder text replaced by the live rules feed');
+
+    // (a2) EVERY Direct Actions tile must reach a surface that exists. The
+    //      grid is a promise of four one-tap seams, and two of them were dead:
+    //      Rules Engine targeted the panel id `logicrules`, which is registered
+    //      nowhere, and Import called `window.globalOpenImportDialog`, which is
+    //      read in three places and DEFINED in none (the only function of that
+    //      name is a method on `window.globalBucketActions` — the favourites
+    //      list's CSV/JSON import, which is not even what the tile claims to
+    //      do). Both were silent: no error, no navigation.
+    //
+    //      A render assertion cannot see any of it, so each tile is CLICKED and
+    //      the real seam is asserted. The tiles are plugin-gated, so both gates
+    //      are on. The dead targets are PRESENT on purpose: without them the
+    //      old `typeof` guard is false, the branch is unreachable, and a test
+    //      that passes against it proves nothing.
+    {
+      const ACTS = ['new-trip', 'import', 'closet', 'rules'];
+      const build = () => {
+        const calls = [];
+        const sb = buildSandbox({ overrides: { window: {
+          // Real seams.
+          globalShellMode: { set: function (m) { calls.push('shellMode.set:' + m); return true; } },
+          globalOpenWidgetFullPanel: function (n) { calls.push('widgetFull:' + n); return true; },
+          globalShowPanel: function (id) { calls.push('showPanel:' + id); return true; },
+          // Dead targets that MUST NOT be reached. Defined so that reaching one
+          // is observable rather than silently skipped by a `typeof` guard.
+          // The retired Pack List Optimizer modal opener is one of them: the
+          // rules tile must reach the Gear Optimizer, never the dead modal.
+          globalOpenImportDialog: function () { calls.push('DEAD:globalOpenImportDialog'); },
+          globalReturnToDesigner: function () { calls.push('DEAD:globalReturnToDesigner'); },
+          globalOpenGearConfigurationDirect: function () { calls.push('DEAD:globalOpenGearConfigurationDirect'); },
+        } } });
+        vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+        return { sb, calls };
+      };
+      for (const act of ACTS) {
+        const r = build();
+        const slot = buildMockSlot();
+        r.sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+        const fired = (slot._handlersByFingerprint['data-tp-dash-act="' + act + '"'] || {}).click || [];
+        for (const fn of fired) fn({ stopPropagation() {}, preventDefault() {} });
+        t.assert(r.calls.length > 0,
+          'the ' + act + ' tile reaches a surface (called: ' + (r.calls.join(', ') || 'NOTHING') + ')');
+        t.assert(!r.calls.some((c) => c.indexOf('DEAD:') === 0),
+          'the ' + act + ' tile does not reach a dead seam (called: ' + r.calls.join(', ') + ')');
+      }
+      // The two that were specifically wrong, pinned to the right answer.
+      {
+        const ri = build();
+        const si = buildMockSlot();
+        ri.sb.sandbox.window.mountTripDialerFull(si, { surface: 'dashboard' });
+        for (const fn of ((si._handlersByFingerprint['data-tp-dash-act="import"'] || {}).click || [])) {
+          fn({ stopPropagation() {}, preventDefault() {} });
+        }
+        t.assert(ri.calls.indexOf('widgetFull:Map') !== -1,
+          'the Import tile opens the Map panel, which owns the GPX importer (called: ' + ri.calls.join(', ') + ')');
+      }
+      {
+        const rn = build();
+        const sn = buildMockSlot();
+        rn.sb.sandbox.window.mountTripDialerFull(sn, { surface: 'dashboard' });
+        for (const fn of ((sn._handlersByFingerprint['data-tp-dash-act="new-trip"'] || {}).click || [])) {
+          fn({ stopPropagation() {}, preventDefault() {} });
+        }
+        t.assert(rn.calls.indexOf('shellMode.set:designing') !== -1,
+          'the New Trip tile asks the shell for designing mode (called: ' + rn.calls.join(', ') + ')');
+      }
+    }
+
+    // (a3) The configurator button must actually OPEN something. It rendered
+    //      for as long as the box existed while all three of its call sites
+    //      mounted a panel id — 'logicrules' — that is registered nowhere, so
+    //      the tap did nothing at all. A render assertion cannot see any of
+    //      that, which is why this one is behavioural.
+    //
+    //      The rules surface it opens is the GEAR OPTIMIZER panel. The
+    //      `smc-pack-optimizer` shared modal it used to open is gone, and
+    //      `globalOpenGearConfigurationDirect` is still stubbed in the sandbox
+    //      below purely as a tripwire.
+    //
+    //      ALL THREE seams are exercised, because they are three separate
+    //      functions (`_runFullAction`, `_runDashboardAction`,
+    //      `_runReadinessAction`) that each carried their own copy of the dead
+    //      id — fixing one and pinning one would have left two live.
+    //
+    //      Both real seams (`globalRightInspector.mountPanel` and
+    //      `globalShowPanel`) are exercised: the first is the happy path, the
+    //      second is the fallback when the inspector is absent. The dead
+    //      `globalOpenGearConfigurationDirect` is PRESENT on purpose — without
+    //      it the test cannot see a regression back to the retired modal.
+    {
+      const build = () => {
+        const opens = [];
+        const dead = [];
+        const sb = buildSandbox({ overrides: { window: {
+          globalRightInspector: { mountPanel: function (id) { opens.push('mountPanel:' + id); return true; } },
+          globalShowPanel: function (id) { opens.push('globalShowPanel:' + id); return true; },
+          // The retired Pack List Optimizer modal opener is still DEFINED here
+          // on purpose: reaching it is a failure, and a test that never
+          // defines it cannot see the regression.
+          globalOpenGearConfigurationDirect: function () { dead.push('rules-modal'); },
+        } } });
+        vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+        return { sb, opens, dead };
+      };
+
+      // Seam 1 — the "Open Full Logic Rules Configurator" button itself.
+      {
+        const r1 = build();
+        const slot1 = buildMockSlot();
+        r1.sb.sandbox.window.mountTripDialerFull(slot1, { surface: 'dashboard' });
+        const btn = slot1.querySelector('[data-tp-rules-open]');
+        t.assert(!!btn, 'the configurator button is reachable in the mounted slot');
+        if (btn && typeof btn.click === 'function') btn.click();
+        t.assert(r1.opens.length === 1 && r1.opens[0] === 'mountPanel:gear-optimizer',
+          'the configurator button opens the Gear Optimizer panel exactly once (got: ' + (r1.opens.join(', ') || 'nothing') + ')');
+        t.assert(r1.dead.length === 0,
+          '...and never reaches the retired Pack List Optimizer modal (it called: ' + (r1.dead.join(', ') || 'nothing') + ')');
+      }
+      // Seam 2 — the "⚙️ Rules Engine" tile in the Direct Actions grid.
+      {
+        const r2 = build();
+        const slot2 = buildMockSlot();
+        r2.sb.sandbox.window.mountTripDialerFull(slot2, { surface: 'dashboard' });
+        const tile = slot2._mkNode('data-tp-dash-act="rules"');
+        // The grid is wired through querySelectorAll, so drive the listener the
+        // same way the DOM would: the one the tile itself attached.
+        const fired = (slot2._handlersByFingerprint['data-tp-dash-act="rules"'] || {}).click || [];
+        t.assert(fired.length >= 1, 'the Rules Engine tile is wired (got ' + fired.length + ' listener(s))');
+        for (const fn of fired) fn({ stopPropagation() {}, preventDefault() {} });
+        t.assert(r2.opens.length === 1 && r2.opens[0] === 'mountPanel:gear-optimizer',
+          'the Direct Actions Rules Engine tile opens the same panel (got: ' + (r2.opens.join(', ') || 'nothing') + ')');
+        t.assert(r2.dead.length === 0, '...and not the retired modal');
+      }
+      // Seam 3 — the readiness checklist's Logic Rules row.
+      {
+        const r3 = build();
+        const slot3 = buildMockSlot();
+        r3.sb.sandbox.window.mountTripDialerFull(slot3, { surface: 'dashboard' });
+        const fired = (slot3._handlersByFingerprint['data-tp-readiness-act="rules"'] || {}).click || [];
+        for (const fn of fired) fn({ stopPropagation() {}, preventDefault() {} });
+        t.assert(r3.opens.every((o) => o === 'mountPanel:gear-optimizer'),
+          'the readiness Logic Rules row routes to the same panel when it is rendered ('
+            + fired.length + ' listener(s), ' + r3.opens.join(', ') + ')');
+        t.assert(r3.opens.length === (fired.length ? 1 : 0),
+          '...exactly once per listener (' + fired.length + ' listener(s), ' + r3.opens.length + ' open(s))');
+        t.assert(r3.dead.length === 0, '...and never the retired modal');
+      }
+    }
 
     // (b) Cached clothing + sleep rules → real rule cards with IF → triggers,
     //     ACTIVE/TRIGGERED status chips (override = triggered), live count.
@@ -954,6 +1291,72 @@ async function runTests() {
       'live trip hides the Foundation & Dashboard Telemetry box (active-trip only content)');
     t.assert(!slot._innerHTML.includes('Proactive Advisor Controls'),
       'live trip hides the advisor controls box (pre-deploy surface only)');
+  });
+
+  await tester.group('the stop list names places through the shared resolver (one owner)', (t) => {
+    // The reported bug, second surface: the inspector read `draft.origin` /
+    // `draft.destination` — the picker's LABEL — so a trip whose ends were
+    // chosen by coordinates showed "38.9840,-3.9298" as a stop name while the
+    // compact card (already fixed) showed "Toledo". The rule now lives in
+    // RouteUiHelpers.tripPlaceLabel, and this harness loads that module first
+    // exactly as index-shell.html does, so this tests the path the app takes.
+    //
+    // `_readTripStops` is called directly rather than through a render: the
+    // active-phase surface shows the intermediate stops and the destination
+    // (the trailhead is a fixed "Trailhead Departure" milestone), so the ORIGIN
+    // end is invisible in the markup and a render-level pin would pass with the
+    // origin reading the raw label again. The function is module-scope, so the
+    // vm sandbox can reach it.
+    const labelsFor = (draft) => {
+      const lsMock = {
+        _store: {
+          mission_deployed_at: '2026-08-22T10:00:00Z',
+          td_shell_designer_draft: JSON.stringify(draft),
+        },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: { localStorage: lsMock } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb.sandbox._readTripStops(draft).map(function (s) { return s.label; });
+    };
+    const named = labelsFor({
+      origin: '38.9840,-3.9298', originName: 'Toledo', originLat: 38.984, originLon: -3.9298,
+      destinations: ['Mid Camp'],
+      destination: '-2.2000,1.0000', destinationName: 'Sabadell', destinationLat: -2.2, destinationLon: 1.0,
+    });
+    t.assert(named[0] === 'Toledo', 'the start stop is the place NAME (got: ' + named[0] + ')');
+    t.assert(named.indexOf('Sabadell') !== -1, 'the final stop is the place NAME (got: ' + named.join(' | ') + ')');
+    t.assert(named.indexOf('38.9840,-3.9298') === -1 && named.indexOf('-2.2000,1.0000') === -1,
+      'neither coordinate label is shown where the draft carries a name');
+    t.assert(named.indexOf('Mid Camp') !== -1, 'an intermediate stop is untouched by the naming rule');
+    // No name anywhere → the coordinates, which is all such a draft carries.
+    const coordsOnly = labelsFor({
+      origin: '38.98 , -3.93', originLat: 38.984, originLon: -3.9298,
+      destination: '-2.2,1.0', destinationLat: -2.2, destinationLon: 1.0,
+    });
+    t.assert(coordsOnly[0] === '38.9840,-3.9298' && coordsOnly.indexOf('-2.2000,1.0000') !== -1,
+      'a nameless trip still shows its ends as coordinates (got: ' + coordsOnly.join(' | ') + ')');
+    // And the same trip, rendered: the destination row carries the name.
+    const lsMock = {
+      _store: {
+        mission_deployed_at: '2026-08-22T10:00:00Z',
+        td_shell_designer_draft: JSON.stringify({
+          origin: '38.9840,-3.9298', originName: 'Toledo',
+          destination: '-2.2000,1.0000', destinationName: 'Sabadell', destinationLat: -2.2, destinationLon: 1.0,
+        }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb2 = buildSandbox({ overrides: { localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot = buildMockSlot();
+    sb2.sandbox.window.mountTripDialerFull(slot, {});
+    t.assert(slot._innerHTML.includes('Sabadell') && !slot._innerHTML.includes('1.0000'),
+      'the rendered milestone row carries the name, not the coordinate label');
   });
 
   await tester.group('live-trip Map rows open the trip ROUTE read-only, never a blank editor', (t) => {

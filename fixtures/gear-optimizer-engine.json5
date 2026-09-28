@@ -194,6 +194,12 @@
       anyOfRule: [],
     },
     Essentials: {
+      // `light` stays a base role, and the DAY shape trims it
+      // (strategyShapePolicy.day) — user: "this is added (as a recommendation)
+      // only if its an overnight trip". A trim rather than an overnight
+      // addLayers row because shape ADDS are skipped in Ultralight, which would
+      // have dropped the headlamp from an Ultralight night out too. Its catalog
+      // row carries the matching `shapes: ["overnight"]` gate.
       baseRequiredLayers: ["nav", "first", "light", "sun", "repair"],
       temperatureTiers: [],
       anyOfRule: [],
@@ -216,7 +222,7 @@
   layerClassifier: {
     Clothing: {
       active: ["active", "base", "t-shirt", "shirt", "jersey", "hoodie", "hoody", "sunhoodie", "sun hoodie", "tank"],
-      static: ["camp", "insulation", "puffy", "down", "parka", "fleece", "midlayer", "vest", "sweater"],
+      static: ["static", "camp", "insulation", "puffy", "puff", "down", "parka", "fleece", "midlayer", "vest", "sweater"],
       shell: ["shell", "windbreaker", "windshirt", "hardshell", "softshell", "rain jacket", "poncho", "anorak"],
       bottom: ["bottom", "pants", "shorts", "leggings", "tights", "trousers", "wind pants", "rain pants"],
       socks: ["sock", "socks", "liner socks", "merino socks", "booties"],
@@ -236,7 +242,6 @@
       tarp: ["tarp", "flat tarp", "shaped tarp", "catenary tarp", "poncho tarp"],
       bivy: ["bivy", "bivvy", "bug bivy", "net shelter", "mesh inner", "tyvek bivy"],
       ground: ["ground", "groundsheet", "tyvek", "polycro", "footprint"],
-      foot: ["footprint", "foot"],
       stakes: ["stake", "stakes", "pegs", "guylines", "tensioners"],
     },
     "Cook & Hydration": {
@@ -329,16 +334,59 @@
   // how the two could disagree about the same trip. `exclude` is not an
   // `addLayers` sibling: an excluded category is not planned at all, whereas
   // addLayers extends the requirement ladder of a category that IS planned.
+  //
+  // `excludeLayers` is the third kind, and the one that needs a reason: a role
+  // REMOVED from a category the trip still has. A day trip has no kitchen by
+  // default — that is what "fastpack" means, and until this rule the no-cook
+  // answer existed only on the MODE axis (Ultralight), so a day hiker in
+  // Recommended was told to carry a stove. Two things stopped that being a
+  // one-line trim:
+  //
+  //   1. The engine has no optional-role concept — "optional" in the panel is
+  //      DERIVED from the requirement set — so a removal is a DELETION. A bare
+  //      deletion would have made the stove unreachable for every day trip,
+  //      because `overnight` is then the only shape left with one. A "day trip
+  //      with a hot lunch" would have stopped being expressible anywhere in
+  //      the app, silently.
+  //   2. Writing `excludeLayers` on this table is a NO-OP unless the ladder
+  //      reads it. `excludeLayers` was originally a `strategyCategoryPolicy`
+  //      (MODE-table) key; `requiredLayersForMode` read only `addLayers` off
+  //      the SHAPE table, so the obvious spelling changed nothing at all —
+  //      found by mutation, not by reading. Both consumers read this table
+  //      now, and `shapeTrimmedLayers` is the one place the exception is
+  //      applied, so the requirement and the catalog cannot disagree.
+  //
+  // There is no activity exception any more. `cookActivities` used to restore
+  // the kitchen for a day hike, walk or camp, and it was worse than the
+  // straight trim it replaced: `any` (the "All Activities" filter) was
+  // deliberately NOT in that list, so narrowing a day trip's activity made the
+  // plan HEAVIER than leaving it unnarrowed. The trip you cook on is an
+  // overnight one, and `overnight` declares no trim — so the shape alone
+  // answers it, and the escape hatch is retired rather than left declared by
+  // nobody. `filter` and `bottle` are still never trimmed: water is not what a
+  // fastpacker drops, and food is already a consumable scaled by trip length,
+  // not a layer. `cookware` IS trimmed, because a pot is only carried to cook.
   strategyShapePolicy: {
     day: {
       "Sleep": { exclude: true },
       "Shelter": { exclude: true },
+      // The headlamp goes with the stove: a day trip comes home before dark.
+      // A TRIM, not an overnight addLayers row — shape adds are skipped in
+      // Ultralight, so the add spelling would have dropped the headlamp from an
+      // Ultralight night out as well.
+      "Essentials": { excludeLayers: ["light"] },
+      "Cook & Hydration": { excludeLayers: ["stove", "winter-fuel", "cookware"] },
     },
     overnight: {
       "Clothing": { addLayers: ["static"] },
       "Sleep": { addLayers: ["top", "bottom", "acc"] },
       "Shelter": { addLayers: ["ground"] },
     },
+    // A multi-day trek plans the SAME equipment as a night out, so it inherits
+    // that row set instead of repeating it — only LENGTH differs, and that
+    // lives in consumableModel.minDaysByShape. Declared as a link so the two
+    // cannot drift apart on which layers a trip away from base carries.
+    multi: { $inherits: "overnight" },
   },
 
   // ── CONSUMABLE LOAD (water + food, as carried mass) ───────────────────────
@@ -379,12 +427,12 @@
     foodGramsPerDay: 800,
     // Minimum trip length in DAYS that each shape implies, whatever the draft
     // says. A night out is two days of eating (day one, plus the morning you
-    // wake); a day trip is one. Without this an overnight with no draft detail
-    // silently carried a single day's food.
+    // wake); a multi-day trek is three; a day trip is one. Without this an
+    // overnight with no draft detail silently carried a single day's food.
     minDaysByShape: {
       day: 1,
       overnight: 2,
-      multi: 2,
+      multi: 3,
     },
   },
 

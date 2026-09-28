@@ -1570,6 +1570,74 @@ export function assignRouteRoles(wps) {
 // as fallbacks. Points without coordinates are skipped, never guessed.
 //
 // ONE owner for the chain (user report 2026-09): the designer's straight-line
+// "What do we CALL this end of the trip" for a designer/trip draft, as opposed
+// to WHERE it is — `orderedTripPoints` above answers that, and its `placeName`
+// rule ("a raw lat, lon label is a coordinate, never a name") is the same rule
+// this needs. `role` is 'origin' | 'destination'.
+//
+// Why it is a module export and not a private helper per widget: every surface
+// that states a place used to read `draft.origin`, which is the picker's
+// LABEL, so a start point chosen by coordinates printed as "38.9840,-3.9298"
+// while the real name sat in the same draft under `originName` (the designer's
+// own vocabulary — js/views/trip-designer/draft.mjs). The Trip Dialer card, its
+// header trailhead, its waypoint pip and the full inspector's itinerary each
+// had their own copy of that question, so the same trip could be named two ways
+// in one card.
+//
+// Order: a real name (`<role>Name` → `<role>Obj.name`) → a typed, non-coordinate
+// label → the coordinates, which is all some drafts carry. A coordinate LABEL is
+// kept verbatim as the last resort (never blanked), so a draft with no numeric
+// lat/lon never loses the text it did have.
+// The ONE parse of a "lat, lon" label. A surface that has to know WHERE a
+// label points — the Briefing's coordinate read, the Active Trip archive
+// path's home-base check — used to carry its own regex, and four private
+// copies with four different separator/range rules existed at once (one even
+// matched a space separator while the others did not), which is how one
+// surface said "My Location" for a home base another printed as raw numbers.
+// Returns { lat, lon }, or null when the label is not a coordinate pair.
+export function coordinatePair(label) {
+  if (typeof label !== 'string') return null;
+  var m = label.trim().match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+  if (!m) return null;
+  var lat = parseFloat(m[1]);
+  var lon = parseFloat(m[2]);
+  if (!isFinite(lat) || !isFinite(lon)) return null;
+  return { lat: lat, lon: lon };
+}
+
+export function isCoordinateLabel(label) {
+  return coordinatePair(label) !== null;
+}
+
+export function tripPlaceLabel(state, role) {
+  var st = (state && typeof state === 'object') ? state : null;
+  if (!st) return '';
+  var key = (role === 'destination') ? 'destination' : 'origin';
+  var obj = st[key + 'Obj'];
+  var name = String(st[key + 'Name'] || (obj && obj.name) || '').trim();
+  if (name) return name;
+  var label = String(st[key] || '').trim();
+  if (label && !isCoordinateLabel(label)) return label;
+  var lat = st[key + 'Lat'];
+  var lon = st[key + 'Lon'];
+  if (lat == null || lon == null) {
+    if (obj && obj.lat != null && obj.lon != null) { lat = obj.lat; lon = obj.lon; }
+  }
+  var la = Number(lat);
+  var lo = Number(lon);
+  if (lat == null || lon == null || !isFinite(la) || !isFinite(lo)) return label;
+  return la.toFixed(4) + ',' + lo.toFixed(4);
+}
+
+// The trip's two ends as one "A → B" label, keeping the single-sided and empty
+// readings a caller had before (which named whichever end existed).
+export function tripEndsLabel(state) {
+  var from = tripPlaceLabel(state, 'origin');
+  var to = tripPlaceLabel(state, 'destination');
+  if (from && to) return from + ' → ' + to;
+  return from || to || '';
+}
+
 // distance strip and the Trip Map Preview card both read it, so the preview
 // can never plot a route the strip didn't measure — they used to collect
 // their points separately, which is how a named intermediate waypoint ended
@@ -1598,22 +1666,27 @@ export function orderedTripPoints(state) {
     }
     return null;
   }
-  // A display label that is really a coordinate is not a place name.
+  // A display label that is really a coordinate is not a place name — the same
+  // rule tripPlaceLabel applies, from the one owner.
   function placeName(v) {
     if (typeof v !== 'string') return '';
     var s = v.trim();
     if (!s) return '';
-    return /^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/.test(s) ? '' : s;
+    return isCoordinateLabel(s) ? '' : s;
   }
   function point(lat, lon) {
     var la = num(lat), lo = num(lon);
     return (la === null || lo === null) ? null : { lat: la, lon: lo };
   }
   // A "lat, lon" label the picker stored before/without numeric coords.
+  // Delegates to the ONE owner above. This used to carry its own copy of the
+  // same regex, and differed from the owner in exactly one way: it did not
+  // trim, so a label the user typed as " 40.42 , -3.70 " parsed here and not
+  // through `coordinatePair` — the same class of split this file exists to
+  // end. `coordinatePair` trims and range-checks; `point()` here does neither,
+  // and neither did the old copy.
   function fromLabel(label) {
-    if (typeof label !== 'string') return null;
-    var m = label.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
-    return m ? point(parseFloat(m[1]), parseFloat(m[2])) : null;
+    return coordinatePair(label);
   }
   // Decorate a located point with its label + POI type. `entry` is the object
   // form the picker/trip may carry (originObj / destinations[i]) and `flat` the
@@ -1697,6 +1770,10 @@ if (typeof window !== 'undefined') {
     readSavedRoutes: readSavedRoutes,
     buildTripRoute: buildTripRoute,
     orderedTripPoints: orderedTripPoints,
+    tripPlaceLabel: tripPlaceLabel,
+    tripEndsLabel: tripEndsLabel,
+    isCoordinateLabel: isCoordinateLabel,
+    coordinatePair: coordinatePair,
     activeRouteKey: activeRouteKey,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,
     ACTIVITY_LABELS: ACTIVITY_LABELS,

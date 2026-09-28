@@ -1732,7 +1732,14 @@ function _companionCardHtml(draft, state, wData) {
         isPluginEnabled: _pluginEnabled,
         weatherData: wData || null,
         hazardsNeedAck: (typeof window.atHazardsNeedAcknowledgement === 'function')
-          ? !!window.atHazardsNeedAcknowledgement() : undefined
+          ? !!window.atHazardsNeedAcknowledgement() : undefined,
+        // Same two canonical rules the briefing card reads, so the card can
+        // never claim 100% Ready while this view is still holding an
+        // unconfirmed forecast or pack (user report 2026-09).
+        weatherNeedsReview: (typeof window.atWeatherStepSatisfied === 'function')
+          ? !window.atWeatherStepSatisfied() : undefined,
+        gearNeedsConfirm: (typeof window.atGearPackPending === 'function')
+          ? !!window.atGearPackPending() : undefined
       });
     } else {
       // Pre-collector bridge (older shell): still render, with the widget's

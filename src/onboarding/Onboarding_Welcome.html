@@ -941,7 +941,7 @@
   // Falls back to the legacy bare key when no identity is available
   // (early boot before /api/auth/check resolves, anonymous deep-links,
   // test harnesses). Consumers MUST typeof-guard this window global:
-  // index-shell.html includes logicTuner (line ~402) and GearDataImporter
+  // index-shell.html includes GearDataImporter
   // (line ~454) BEFORE Onboarding_Welcome (line ~455), so those files may
   // parse before this assignment runs.
   window.getWelcomeSeenKey = function () {
@@ -1699,7 +1699,7 @@
   // to the GearTaxonomy sub lists so stored subcategory tokens render in the
   // closet/optimizer exactly like hand-entered items.
   const SAMPLE_GEAR_SUBCATS = {
-    Clothing: { active: 'Active Layer', bottom: 'Bottoms', shoes: 'Shoes', socks: 'Socks', acc: 'Accessories', gloves: 'Gloves', shell: 'Shell', static: 'Camp Layer' },
+    Clothing: { active: 'Active Layer', bottom: 'Bottoms', shoes: 'Shoes', socks: 'Socks', acc: 'Accessories', gloves: 'Gloves', shell: 'Shell', static: 'Static' },
     Sleep: { pad: 'Pad', bag: 'Bag', top: 'Top', bottom: 'Bottoms', acc: 'Accessories' },
     Shelter: { tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy', ground: 'Groundsheet', foot: 'Footprint', stakes: 'Stakes' },
     'Cook & Hydration': { stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food' },

@@ -2362,18 +2362,18 @@
    chrome: they are static pictures.
    A read-only FULL map (.map-readonly — the Map panel viewer and the Saved
    Routes route preview) keeps the navigation kit (Leaflet zoom +/−, the scale
-   rule, the north compass) and the ONE viewer tool: 📍 locate-me, the only
-   map action that shows the user something about THEMSELVES without touching
-   the route. The EDITING tools are hidden there — 🧭 reset view (it discards
-   the bounds the viewer just fitted) and 📏 measure (it draws tool layers on
-   the shared map) — along with the right-click context popover. The tools are
-   selected by their role classes (map-action-locate/reset/measure), never by
-   their title/aria-label text, which the i18n pass can move. */
+   rule, the north compass) and BOTH camera-only tools: 📍 locate-me and
+   🧭 reset view (user request). Both only move the camera — locate answers
+   "where am I on this map?", reset returns to the map's home centre — so
+   neither can mutate the route and both are safe on a viewer. The ONE editing
+   tool stays hidden: 📏 measure draws tool layers on the SHARED map, and so
+   does the right-click context popover. The tools are selected by their role
+   classes (map-action-locate/reset/measure), never by their title/aria-label
+   text, which the i18n pass can move. */
 #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
 #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
 #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
 #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
-#map-inline-container.map-readonly #map-view-modal .map-action-reset,
 #map-inline-container.map-readonly #map-view-modal .map-action-measure,
 #map-inline-container.map-readonly #map-view-modal .map-ctx-popover { display: none !important; }
 /* Make MapView's body + container fill our map area */
@@ -2383,10 +2383,10 @@
 /* Canonical expand (mapLeaflet.expandMapPreview) — the one flip every
    read-only preview uses to go fullscreen. Once the modal leaves
    #map-inline-container the inline read-only rules above stop matching, so the
-   viewer rule is restated here: the editing tools (🧭 reset view, 📏 measure)
-   and the right-click context menu stay hidden, while 📍 locate-me comes along
-   into the expanded view — it is still the same read-only map. */
-#map-view-modal.map-preview-expanded .map-action-reset,
+   viewer rule is restated here: the one editing tool (📏 measure) and the
+   right-click context menu stay hidden, while both camera tools 📍 locate-me
+   and 🧭 reset view come along into the expanded view — it is still the same
+   read-only map. */
 #map-view-modal.map-preview-expanded .map-action-measure,
 #map-view-modal.map-preview-expanded .map-ctx-popover { display: none !important; }
 

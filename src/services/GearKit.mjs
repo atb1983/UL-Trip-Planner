@@ -494,10 +494,15 @@ function isKit(catKey) { return KIT_CATS.indexOf(catKey) !== -1; }
 // on two screens, for the same trip (user report: "make sure the category,
 // subcategory names are unified").
 //
-// The taxonomy SUBcategory stays the DATA value ('Camp Layer' is what a gear
-// item stores, what the closet chips and the add-to-closet prefill use); this
-// map is the label a surface RENDERS. `bottom` is the Clothing role (Bottoms);
-// Sleep's own bottom layer is labelled by its category (`layerLabel(key, cat)`).
+// The taxonomy SUBcategory VALUE is 'Static' too (user request: the pill, the
+// closet chips and the add-to-closet prefill must not say 'Camp Layer' any
+// more). The old token is not gone from the DATA — items saved before the
+// rename still carry it — so it survives in exactly two places: the
+// `SUBCATEGORY_ALIASES` map in GearTaxonomy.mjs (which normalizes it on read and
+// drives the one-pass migration that rewrites it) and the bySub fold below,
+// which lets a caller hand this function a stored token.
+// `bottom` is the Clothing role (Bottoms); Sleep's own bottom layer is labelled
+// by its category (`layerLabel(key, cat)`).
 var LAYER_LABELS = {
   active: 'Active',
   bottom: 'Bottoms',
@@ -506,7 +511,7 @@ var LAYER_LABELS = {
   acc: 'Accessories',
   gloves: 'Gloves',
   shell: 'Shell',
-  static: 'Static / Carry',
+  static: 'Static',
   // Sleep (labelled per category below).
   pad: 'Pad',
   bag: 'Bag',
@@ -516,7 +521,6 @@ var LAYER_LABELS = {
   tarp: 'Tarp',
   bivy: 'Bivy',
   ground: 'Groundsheet',
-  foot: 'Footprint',
   stakes: 'Stakes',
   // Cook & Hydration.
   stove: 'Stove',
@@ -550,8 +554,9 @@ function layerLabel(key, catKey, fallback) {
   var perCat = CATEGORY_LAYER_LABELS[cat];
   if (perCat && perCat[k]) return perCat[k];
   // A caller may ask with the taxonomy subcategory name instead of the key
-  // ('Camp Layer' -> static), because that is what a stored item carries.
-  var bySub = { 'camp layer': 'static', 'active layer': 'active', 'accessories': 'acc', 'bottoms': 'bottom', 'gloves': 'gloves', 'shell': 'shell', 'socks': 'socks', 'shoes': 'shoes' };
+  // ('Static' -> static, and the pre-rename 'Camp Layer' a stored item still
+  // carries), because that is the vocabulary a stored item speaks.
+  var bySub = { 'static': 'static', 'camp layer': 'static', 'active layer': 'active', 'accessories': 'acc', 'bottoms': 'bottom', 'gloves': 'gloves', 'shell': 'shell', 'socks': 'socks', 'shoes': 'shoes' };
   var lowered = k.toLowerCase();
   if (bySub[lowered] && LAYER_LABELS[bySub[lowered]]) return LAYER_LABELS[bySub[lowered]];
   return LAYER_LABELS[k] || fallback || k;
@@ -563,7 +568,7 @@ function layerLabel(key, catKey, fallback) {
 var LAYER_CLASSIFIER = {
   'Clothing': {
     active: ['active', 'base', 't-shirt', 'shirt', 'jersey', 'hoodie', 'hoody', 'sunhoodie', 'sun hoodie', 'tank'],
-    static: ['camp', 'insulation', 'puffy', 'down', 'parka', 'fleece', 'midlayer', 'vest', 'sweater'],
+    static: ['static', 'camp', 'insulation', 'puffy', 'puff', 'down', 'parka', 'fleece', 'midlayer', 'vest', 'sweater'],
     shell: ['shell', 'windbreaker', 'windshirt', 'hardshell', 'softshell', 'rain jacket', 'poncho', 'anorak'],
     bottom: ['bottom', 'pants', 'shorts', 'leggings', 'tights', 'trousers', 'wind pants', 'rain pants'],
     socks: ['sock', 'socks', 'liner socks', 'merino socks', 'booties'],
@@ -583,7 +588,6 @@ var LAYER_CLASSIFIER = {
     tarp: ['tarp', 'flat tarp', 'shaped tarp', 'catenary tarp', 'poncho tarp'],
     bivy: ['bivy', 'bivvy', 'bug bivy', 'net shelter', 'mesh inner', 'tyvek bivy'],
     ground: ['ground', 'groundsheet', 'tyvek', 'polycro', 'footprint'],
-    foot: ['footprint', 'foot'],
     stakes: ['stake', 'stakes', 'pegs', 'guylines', 'tensioners']
   },
   'Cook & Hydration': {
@@ -628,6 +632,39 @@ function classifierLayer(catKey, token, name) {
 // values; falls back to the bare category label when no subcategory exists.
 // Returns the layer key ('active', 'static', 'shell', …, 'Other') or ''
 // when the category's subs don't recognize the token.
+// Does this NAME claim to be an insulating garment? Reads the classifier's own
+// `static` alias list rather than a second, hand-kept copy, so the fixture stays
+// the only declaration of the words.
+//
+// Three entries in that list name a ROLE, not a garment, and are excluded:
+// 'static', 'camp' and 'insulation' are SUBCATEGORY values. Matched against a
+// name they are far too greedy — 'camp' is what made "Camp Booties" classify as
+// an insulating layer, reclassifying a correct `acc`. A garment says "puffy",
+// "parka", "fleece"; it does not say "camp".
+var STATIC_ROLE_WORDS = { 'static': 1, 'camp': 1, 'insulation': 1 };
+function isInsulatingByName(name) {
+  var n = String(name || '').toLowerCase();
+  var list = (LAYER_CLASSIFIER['Clothing'] || {}).static || [];
+  for (var i = 0; i < list.length; i++) {
+    if (STATIC_ROLE_WORDS[list[i]]) continue;
+    if (n.indexOf(list[i]) >= 0) return true;
+  }
+  return false;
+}
+
+// Does this NAME claim to stop weather? The `shell` alias list covers the real
+// products ("Rain Shell", "Windbreaker", "Softshell"); the bare `rain` /
+// `waterproof` probes are added for the compounds the list does not enumerate
+// ("Rain Vest", "Waterproof Smock"), which would otherwise fall through to the
+// insulating rule and be called a fleece.
+function isWeatherproofByName(name) {
+  var n = String(name || '').toLowerCase();
+  if (n.indexOf('rain') >= 0 || n.indexOf('waterproof') >= 0) return true;
+  var list = (LAYER_CLASSIFIER['Clothing'] || {}).shell || [];
+  for (var i = 0; i < list.length; i++) if (n.indexOf(list[i]) >= 0) return true;
+  return false;
+}
+
 function layerFor(item, catKey) {
   var sub = String(item.subcategory || '').toLowerCase();
   var token = sub;
@@ -641,6 +678,25 @@ function layerFor(item, catKey) {
   token = token.replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   if (!token) token = String(item.category || '').replace(/[^a-z0-9 ]/g, '').trim();
   if (catKey === 'Clothing') {
+    // NAME-FIRST insulation, ahead of the subcategory token rules.
+    //
+    // `shell` is a broad outerwear bucket, so a warm garment filed under
+    // `Clothing > Shell` classified as a shell and then SATISFIED a rain
+    // requirement: a Down Parka answered "you need a shell for rain", while the
+    // optimizer named a Fleece / Grid Layer for the same layer. The same item
+    // filed as `> Insulation` classified as `static` — so one garment, two
+    // answers, decided by how the user happened to file it (user report).
+    //
+    // The NAME is the better signal than the filing, but only for a garment
+    // that carries no water/wind claim of its own: "Rain Shell" and
+    // "Windbreaker" must stay shells. The guard is what stops this rule from
+    // also swallowing "Softshell Pants" and "Camp Booties", which the
+    // subcategory rules classify correctly today.
+    //
+    // It reads the SAME alias lists the rest of the classifier uses, so no new
+    // vocabulary is introduced and the fixture stays the only place the words
+    // are declared.
+    if (isInsulatingByName(name) && !isWeatherproofByName(name)) return 'static';
     if (token.indexOf('active') >= 0) return 'active';
     if (token.indexOf('camp') >= 0 || token.indexOf('insulation') >= 0 || token.indexOf('puffy') >= 0 || token.indexOf('down') >= 0) return 'static';
     if (token.indexOf('shell') >= 0) return 'shell';
@@ -669,7 +725,6 @@ function layerFor(item, catKey) {
     if (token.indexOf('tarp') >= 0) return 'tarp';
     if (token.indexOf('bivy') >= 0) return 'bivy';
     if (token.indexOf('ground') >= 0 || token.indexOf('footprint') >= 0) return 'ground';
-    if (token.indexOf('foot') >= 0) return 'foot';
     if (token.indexOf('stake') >= 0) return 'stakes';
     return classifierLayer(catKey, token, name);
   }
@@ -732,20 +787,36 @@ var LAYER_SETS = {
     base: ['stove', 'cookware', 'filter', 'bottle'],
     tiers: [{ at: 1, add: ['winter-fuel'] }]
   },
+  // `light` (Headlamp) is a base role every trip has EXCEPT a day trip — see
+  // the `day` trim in STRATEGY_SHAPE_POLICY below (user: "this is added (as a
+  // recommendation) only if its an overnight trip"). It stays in the base set
+  // rather than moving to the overnight `addLayers` row on purpose: a shape
+  // ADD is skipped in Ultralight, so the add spelling silently dropped the
+  // headlamp from an Ultralight night out as well — more than was asked for,
+  // and a 60 g safety item is not what that mode trades away. A day TRIM
+  // applies on every mode, so the one trip that loses it is the one that has
+  // no night in it. Its catalog row carries the same gate
+  // (`shapes: ['overnight']`), because a ladder-only change still left the day
+  // projection's SUGGESTIONS naming one — the leak the Backpack row is gated
+  // against.
   'Essentials': { anyOf: [], base: ['nav', 'first', 'light', 'sun', 'repair'], tiers: [] },
   'Companion': { anyOf: [], base: ['dog'], tiers: [{ at: 1, add: ['dog-sleep'] }] },
   'Other': { anyOf: [], base: ['Other'], tiers: [] }
 };
 
-// The TIER of one required layer, from the TRIGGER that asked for it: the
-// base kit, the temperature ladder and the WEATHER are requirements ('must'),
-// while the layer a night out adds "just in case" — the shape trigger — is
-// the plan's suggestion ('auto'). Both surfaces render this ONE table (the
-// Gear Pack's row tiers and the optimizer's required-slot indicators), so a
-// night-out static layer cannot be a red requirement on one screen and a
-// suggestion on the other.
+// The two words a tier can be. ONE vocabulary, declared here, because two
+// surfaces render these values and the Gear Pack's own vocabulary drifted from
+// the optimizer's before this existed. `RECOMMENDED` is the base kit, the
+// temperature ladder and the weather; `OPTIONAL` is the layer a night out adds
+// "just in case" — the shape trigger.
+var TIER = { RECOMMENDED: 'recommended', OPTIONAL: 'optional' };
+
+// The TIER of one required layer, from the TRIGGER that asked for it. Both
+// surfaces render this ONE table (the Gear Pack's row tiers and the optimizer's
+// required-slot indicators), so a night-out static layer cannot read as a hard
+// requirement on one screen and a suggestion on the other.
 function tierForReason(reason) {
-  return reason === 'shape' ? 'auto' : 'must';
+  return reason === 'shape' ? TIER.OPTIONAL : TIER.RECOMMENDED;
 }
 
 function tiersFromReasons(reasons) {
@@ -759,7 +830,8 @@ function tiersFromReasons(reasons) {
 //   — 'base' (always), 'temp' (a cold tier), 'weather' (rain/snow/wind, set
 //   in requiredLayersForBand) or 'shape' (a night out, set in
 //   requiredLayersForMode) — and `tiers` states the SEVERITY that trigger
-//   carries ('must' | 'auto', see tierForReason). Together they let a surface
+//   carries (`TIER.RECOMMENDED` | `TIER.OPTIONAL`, see tierForReason).
+//   Together they let a surface
 //   say WHY a layer is on the list and HOW HARD it is, instead of re-guessing
 //   either from the item's name or rating.
 function requiredLayers(catKey, tempKey) {
@@ -789,9 +861,6 @@ var LAYER_SELECTION_POLICY = {
   ]
 };
 
-// Mode-specific category policy mirrored from strategyCategoryPolicy in the
-// canonical fixture. Ultralight cooking is no-cook: stove + winter fuel leave
-// coverage, and the cookware role resolves to one cold-soak container.
 var STRATEGY_CATEGORY_POLICY = {
   ultralight: {
     'Cook & Hydration': {
@@ -830,16 +899,71 @@ var STRATEGY_CATEGORY_POLICY = {
 // Both surfaces had implemented this gate themselves — the pack with a literal
 // category list, the optimizer inside its weight/summary loops — which is how
 // a day trip could be told to carry a shelter by one surface and not the other.
+//
+// `excludeLayers` is the OTHER kind of shape decision: a role REMOVED from a
+// category the trip still has. A day trip has no kitchen — that is what
+// "fastpack" means, and the no-cook rule existed only on the MODE axis
+// (Ultralight), so a day trip in Recommended was told to carry a stove they
+// have no intention of using. The engine has no optional-role concept, so a
+// removal is a DELETION, and a bare deletion would have made the stove
+// unreachable for every day trip: overnight is the only shape left with one,
+// and a night out is not a day trip with a stove. The trip you cook on is an
+// OVERNIGHT one, so the shape is the whole answer and there is no activity
+// exception to write (see the `cookActivities` note below).
+//
+// The trim is the KITCHEN, not just the burner: `cookware` goes with the
+// stove, because a pot is only in the pack to cook with. What a fastpacker
+// does NOT drop is water — `filter` and `bottle` are base roles at every
+// shape, and `food` is a consumable scaled by trip length rather than a layer
+// (user: "if its a day fastpac we don't really need to cook").
+//
+// ONE list, TWO consumers. `requiredLayersForMode` reads it for the ladder and
+// `suggestFor` reads it for the catalog, so the requirement and the advice can
+// never disagree about the same trip — which is exactly what happened with
+// `addLayers` before the tables were declared. Writing `excludeLayers` here
+// WITHOUT teaching the shape table to read it is a silent no-op, so both the
+// ladder and the catalog filter below are load-bearing, not belt-and-braces.
 var STRATEGY_SHAPE_POLICY = {
   day: {
     'Sleep': { exclude: true },
-    'Shelter': { exclude: true }
+    'Shelter': { exclude: true },
+    // The headlamp, for the same reason the stove goes: a day trip comes home
+    // before dark, so it has no night to light (user: "this is added (as a
+    // recommendation) only if its an overnight trip"). It used to be an
+    // Essentials base role at EVERY shape — i.e. a day fastpack was told it
+    // must carry one. Expressed as a TRIM rather than as an overnight
+    // `addLayers` row on purpose: a shape ADD is skipped in Ultralight, so the
+    // add spelling also dropped the headlamp from an Ultralight night out —
+    // more than was asked for. A trim runs on every mode, so the only trip
+    // that loses it is the one with no night in it.
+    'Essentials': { excludeLayers: ['light'] },
+    // The whole kitchen, on EVERY activity. This row used to carry a
+    // `cookActivities` exception that kept the stove for a day hike, a day
+    // walk and a day camp, on the argument that a hiker may boil water at the
+    // trailhead. That is a statement about the ACTIVITY, and it put the
+    // engine's no-cook answer in the wrong place: a day trip that says
+    // "hiking" carried a burner and a pot, and a day trip that said nothing
+    // ("All Activities", which was deliberately NOT in the list) did not — so
+    // narrowing the trip made the answer heavier, which is backwards. The
+    // trip you cook on is an overnight one; `overnight` has no trim, so the
+    // kitchen stays reachable exactly where it belongs. The escape hatch
+    // itself is gone with the row: `shapeTrimmedLayers` had no other user for
+    // `cookActivities`, and a mechanism nothing declares is a mechanism that
+    // silently stops working.
+    'Cook & Hydration': { excludeLayers: ['stove', 'winter-fuel', 'cookware'] }
   },
   overnight: {
     'Clothing': { addLayers: ['static'] },
     'Sleep': { addLayers: ['top', 'bottom', 'acc'] },
     'Shelter': { addLayers: ['ground'] }
-  }
+  },
+  // A multi-day trek plans the SAME equipment as a night out — the layers, the
+  // shelter, the sleep system are not what makes it longer — so it inherits
+  // that row set rather than repeating it. The one thing that genuinely
+  // differs is LENGTH, and that lives in `minDaysByShape`. Declared as a link
+  // so the two cannot drift into disagreeing about which layers a trip away
+  // from base carries.
+  multi: { $inherits: 'overnight' }
 };
 
 // CONSUMABLES — the water and food a trip CARRIES, as opposed to the gear it
@@ -852,6 +976,8 @@ var STRATEGY_SHAPE_POLICY = {
 // Trip LENGTH is the axis that moves both; the temperature band moves water
 // only. There is no distance input anywhere in the engine, so length is what
 // the caller has, and it is read from the trip draft rather than invented.
+// The per-shape floor is what a shape implies when the draft says nothing: a
+// day out is one day, a night out two, a multi-day trek three.
 //
 // This replaces a flat 500 g / 1200 g lump that ignored length for two of the
 // three shapes, and that was added on top of the closet's own food weights, so
@@ -865,16 +991,19 @@ var CONSUMABLE_MODEL = {
   },
   defaultWaterLitresPerDay: 3,
   foodGramsPerDay: 800,
-  minDaysByShape: { day: 1, overnight: 2, multi: 2 }
+  minDaysByShape: { day: 1, overnight: 2, multi: 3 }
 };
 
 // The consumable REQUIREMENT for one scenario, in grams.
 //
 // `days` is the trip length, floored by the shape: a night out is two days of
 // eating whatever the draft claims, because you wake on day two and that is
-// still food you carried. `tempKey`/`tempC` pick the water rate; an unknown
-// band falls back to the model's stated default rather than to zero, because a
-// zero-water pack is a wrong number wearing a precise-looking shape.
+// still food you carried, and a multi-day trek is three. This is the ONE axis
+// that reads the exact shape rather than the base shape it inherits its gear
+// from — it is what makes 'multi' a distinct answer instead of a relabelled
+// overnight. `tempKey`/`tempC` pick the water rate; an unknown band falls back
+// to the model's stated default rather than to zero, because a zero-water pack
+// is a wrong number wearing a precise-looking shape.
 //
 // Returns the two masses separately AND the total, so a consumer can state
 // where the weight came from instead of presenting one opaque figure.
@@ -903,23 +1032,58 @@ function consumableLoad(opts) {
   };
 }
 
-// Normalized trip shape. Every spelling a caller may carry maps onto the two
-// answers the policy has: a day out, or a night away. Unknown / absent = 'day'
-// (today's behaviour), so a caller that does not know the shape yet changes
-// nothing.
+// Normalized trip shape. Every spelling a caller may carry maps onto the three
+// answers the model has: a day out, a night away, or a multi-day trek. Unknown
+// / absent = 'day' (today's behaviour), so a caller that does not know the
+// shape yet changes nothing.
+//
+// 'multi' is its OWN answer, not a spelling of 'overnight'. It used to fold
+// into 'overnight', which made the simulator's Multi-Day Trip style a filter
+// that changed nothing: same layers, same `minDaysByShape`, same food, so the
+// Pack Weight & Breakdown card answered a multi-day trek exactly as it answered
+// a night out. The fixture has declared a `minDaysByShape.multi` key since it
+// was written — a key this function could never produce.
+//
+// What SEPARATES the two is LENGTH, not gear (see SHAPE_INHERITS): a multi-day
+// trek plans the same equipment as a night out and carries more food and water.
 function normTripShape(raw) {
   if (raw === true) return 'overnight';
   if (raw == null || raw === '') return 'day';
   var s = String(raw).toLowerCase().trim();
-  if (s === 'overnight' || s === 'multi' || s === 'multiday' || s === 'multi-day'
-      || s === 'night' || s === 'camping' || s === 'bivvy' || s === 'bivy') return 'overnight';
+  if (s === 'multi' || s === 'multiday' || s === 'multi-day') return 'multi';
+  if (s === 'overnight' || s === 'night' || s === 'camping' || s === 'bivvy' || s === 'bivy') return 'overnight';
   var nights = Number(raw.nights != null ? raw.nights : raw);
   if (isFinite(nights) && nights > 0) return 'overnight';
   return 'day';
 }
 
+// The shape a longer trip BUILDS ON, declared in the policy table itself as
+// `$inherits` rather than copied row by row.
+//
+// This is what keeps `multi` a real answer without making it a second copy of
+// `overnight`: the two declare the same GEAR, and only the length axis
+// (`CONSUMABLE_MODEL.minDaysByShape`) differs. Copying the rows instead is how
+// a shape table rots — the copy answers a question that was already answered
+// and then drifts from it.
+//
+// Every GEAR question resolves through here (`strategyShapePolicy`, and so
+// `categoryInShape` / `shapeTrimmedLayers` / `requiredLayersForMode`, plus
+// `suggestMatchesShape`, whose catalog rows are written against the base
+// shapes). Only the LENGTH question does not: `consumableLoad` reads the exact
+// shape, which is where 'multi' earns its own row.
+function baseTripShape(shape) {
+  var key = normTripShape(shape);
+  var node = STRATEGY_SHAPE_POLICY[key];
+  var from = node && node.$inherits;
+  if (!from) return key;
+  var inherited = normTripShape(from);
+  // A cycle would make the answer depend on iteration order; refuse it rather
+  // than resolve one arbitrarily.
+  return inherited === key ? key : inherited;
+}
+
 function strategyShapePolicy(shape, catKey) {
-  var byShape = STRATEGY_SHAPE_POLICY[normTripShape(shape)];
+  var byShape = STRATEGY_SHAPE_POLICY[baseTripShape(shape)];
   return (byShape && byShape[catKey]) || null;
 }
 
@@ -929,6 +1093,33 @@ function strategyShapePolicy(shape, catKey) {
 function categoryInShape(catKey, shape) {
   var policy = strategyShapePolicy(shape, catKey);
   return !(policy && policy.exclude === true);
+}
+
+// The layers this shape REMOVES from a category it still plans, given the
+// trip's activity. Empty for every shape/category pair that declares no
+// `excludeLayers`, which is most of them — a caller that does not know the
+// shape or the activity changes nothing.
+//
+// A shape that was NOT supplied is not a day trip here, it is NO TRIP: the
+// whole-catalog checklist (the Gear Optimizer with its Live Simulator OFF)
+// renders every layer the catalog owns and must not silently lose one. That is
+// why this is not `normTripShape`, which folds an absent value to `day` on
+// purpose for the CATEGORY gate — a different question with its own contract.
+// `completeCatalog` is the same opt-out under its other name.
+//
+// The shape trim is NOT activity-conditional, and that is the decision rather
+// than an omission: the trip you cook on is an overnight one, and `overnight`
+// declares no trim at all. The list used to carry a `cookActivities` exception
+// that restored the kitchen for a day hike, walk or camp, which made narrowing
+// a day trip's activity HEAVIER than leaving it unnarrowed — the opposite of
+// what a fastpack means. Nothing declares that key now, so there is nothing
+// here to read and no caller to keep in sync: one table, one answer per shape.
+function shapeTrimmedLayers(shape, catKey) {
+  if (shape == null || shape === '') return [];
+  var policy = strategyShapePolicy(shape, catKey);
+  var trim = policy && policy.excludeLayers;
+  if (!trim || !trim.length) return [];
+  return trim;
 }
 
 function layerSelectionPolicy(catKey, layer) {
@@ -968,6 +1159,9 @@ function weatherThreshold(path, fallback) {
 
 function normWeather(raw, tempLow) {
   if (raw == null || raw === '') return 'clear';
+  // Structured forecast input lets the canonical weatherTriggers thresholds
+  // feed strategy requirements. Text/simulator tokens remain supported.
+  //
   // Structured forecast input lets the canonical weatherTriggers thresholds
   // feed strategy requirements. Text/simulator tokens remain supported.
   if (typeof raw === 'object') {
@@ -1068,7 +1262,17 @@ function strategyCategoryPolicy(mode, catKey) {
 // replaces stove/fuel with cold-soak cookware), and the trip SHAPE may add
 // the roles a night out needs beyond the temperature ladder (overnight adds
 // one static insulation layer — never to Ultralight, never to a day trip).
-function requiredLayersForMode(catKey, tempKey, weather, mode, shape) {
+function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) {
+  // See `_projMemo` for why this is cached and why the copy-out matters.
+  // `activity` is part of the key even though the ladder does not consult it
+  // today: it is an argument of this function, and a cache keyed on less than
+  // the full signature is a cache that answers a question nobody asked.
+  var memoKey = catKey + '|' + tempKey + '|' + weatherKey(weather) + '|' + mode + '|'
+    + shape + '|' + activity;
+  var memoHit = _projMemo.req[memoKey];
+  if (memoHit !== undefined) {
+    return { req: memoHit.req.slice(), anyOf: memoHit.anyOf, reasons: memoHit.reasons, tiers: memoHit.tiers };
+  }
   var base = requiredLayersForBand(catKey, tempKey, weather);
   var m = String(mode || '').toLowerCase().trim();
   var policy = strategyCategoryPolicy(m, catKey);
@@ -1077,6 +1281,16 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape) {
   for (var rk in base.reasons) if (Object.prototype.hasOwnProperty.call(base.reasons, rk)) reasons[rk] = base.reasons[rk];
   if (policy && policy.excludeLayers && policy.excludeLayers.length) {
     req = req.filter(function (layer) { return policy.excludeLayers.indexOf(layer) === -1; });
+  }
+  // The SHAPE trim runs on every mode, and it runs AFTER the mode trim: a day
+  // trip has no kitchen whether you asked for Recommended or Ultralight, and a
+  // role the mode already dropped must not come back through the shape.
+  // `activity` is accepted and deliberately NOT consulted: the ladder grades a
+  // trip by band, weather and mode, and the shape's role list is a property of
+  // the trip's LENGTH, not of what the user is doing today.
+  var shapeTrim = shapeTrimmedLayers(shape, catKey);
+  if (shapeTrim.length) {
+    req = req.filter(function (layer) { return shapeTrim.indexOf(layer) === -1; });
   }
   if (m !== 'ultralight') {
     var shapePolicy = strategyShapePolicy(shape, catKey);
@@ -1095,7 +1309,12 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape) {
   // tiers are the same projection of the same reasons.
   var outReasons = {};
   for (var i = 0; i < req.length; i++) if (reasons[req[i]] != null) outReasons[req[i]] = reasons[req[i]];
-  return { req: req, anyOf: base.anyOf || [], reasons: outReasons, tiers: tiersFromReasons(outReasons) };
+  var projected = { req: req, anyOf: base.anyOf || [], reasons: outReasons, tiers: tiersFromReasons(outReasons) };
+  _projMemo.req[memoKey] = projected;
+  // The copy-out: `req` is a mutable array and callers filter and push into
+  // their own view of it, so the cache keeps the original and the caller gets
+  // a fresh one.
+  return { req: req.slice(), anyOf: projected.anyOf, reasons: projected.reasons, tiers: projected.tiers };
 }
 
 // SUGGEST catalog entries matching a band × activity + strategy — the SAME
@@ -1106,7 +1325,7 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape) {
 // Returns a fresh array.
 function suggestMatchesShape(item, shape) {
   if (!item || !item.shapes || !item.shapes.length) return true;
-  return item.shapes.indexOf(normTripShape(shape)) !== -1;
+  return item.shapes.indexOf(baseTripShape(shape)) !== -1;
 }
 
 // Weather-scoped catalog entries stay out of ordinary temperature/activity
@@ -1118,10 +1337,46 @@ function suggestMatchesWeather(item, weather) {
   return item.weather.indexOf(normWeather(weather)) !== -1;
 }
 
+// The projection cache.
+//
+// WHY IT EXISTS: `suggestFor` and `requiredLayersForMode` are pure functions of
+// (category × band × activity × mode × shape × weather), and every surface
+// asks for a whole grid of them. The Gear Optimizer's sheet build re-projected
+// EVERY category — including the seven it was not showing — and the only
+// reason a category switch "invalidated the live simulator and refreshed" is
+// that the refresh rebuilt all eight projections from scratch. A CPU profile
+// put `suggestFor` plus the ladder at the top of the build.
+//
+// WHY IT IS SAFE: the key is the COMPLETE argument list (`weatherKey` handles
+// both spellings — a token, and the structured `{rainPercent, windKmh}` the
+// Gear Pack passes). The value is copied out on every read, so a caller that
+// pushes into `req` or sorts the suggestions still owns its own array; the
+// cache never hands out a mutable answer twice.
+//
+// WHAT IT IS NOT: a cache of anything that can change. The catalog, the layer
+// tables and the policy tables are all module-static, so a hit is the same
+// answer the uncached path would have produced — only reached sooner.
+var _projMemo = { suggest: {}, req: {} };
+
+// Both weather spellings collapse to one key: the token, or the two numbers a
+// structured forecast carries. `tempLow` is not an input to either function
+// (it reaches `normWeather` only through the token, which is already in the
+// token), so the key is complete.
+function weatherKey(weather) {
+  if (weather == null || weather === '') return '';
+  if (typeof weather === 'object') {
+    return '{' + String(weather.rainPercent != null ? weather.rainPercent : weather.rain)
+      + ',' + String(weather.windKmh != null ? weather.windKmh : weather.wind) + '}';
+  }
+  return String(weather);
+}
+
 // `opts.completeCatalog` is the ONE opt-out from the category-level shape
-// gate below, for a surface that is NOT projecting a trip (the Gear Optimizer
-// with its Live Simulator OFF is a whole-catalog checklist at every band, and
-// it has to ask for that by name).
+// gate below, for a surface that is NOT projecting a trip: the Gear Optimizer
+// with its Live Simulator OFF keeps every CATEGORY listed, because its rail
+// offers them and a rail that hid a category its own matrix still renders
+// would be the one surface lying. It deliberately does NOT reach the per-ROLE
+// trim further down — see there.
 function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
   // THE CATEGORY-LEVEL SHAPE GATE, owned here. A category the trip's shape
   // leaves out (a day trip has no Sleep and no Shelter plan) has no catalog
@@ -1132,7 +1387,20 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
   // forgotten it entirely, so a day simulation still recommended a sleeping
   // pad in the Sleep column and its own kit card denied one. The gate is the
   // same `categoryInShape` verdict `strategyPlan` reports as `inShape`.
-  if (!(opts && opts.completeCatalog) && !categoryInShape(catKey, shape)) return [];
+  //
+  // The flag is read ONCE into a local, and that local is also the cache key's
+  // last field. Spelling the opt-out twice in this function is not a style
+  // point: the shape of this function — a single `completeCatalog` gate, with
+  // nothing after it — is what `gear-axis-profile.tests.js` pins by counting
+  // occurrences, because a second mention is the shape of a guard creeping
+  // back around the role trim below. That guard is what once handed the
+  // simulator-off "Day Fastpack" checklist a stove the ladder had dropped.
+  var bypassCategoryGate = !!(opts && opts.completeCatalog);
+  if (!bypassCategoryGate && !categoryInShape(catKey, shape)) return [];
+  var memoKey = catKey + '|' + tempKey + '|' + actKey + '|' + mode + '|' + shape + '|'
+    + weatherKey(weather) + '|' + (bypassCategoryGate ? '1' : '0');
+  var memoHit = _projMemo.suggest[memoKey];
+  if (memoHit !== undefined) return memoHit.slice();
   var list = SUGGEST[catKey] || [];
   var normalizedMode = String(mode || '').toLowerCase().trim();
   var policy = strategyCategoryPolicy(normalizedMode, catKey);
@@ -1173,9 +1441,28 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
       var picks = policy.suggestionPicks && policy.suggestionPicks[item.layer];
       if (picks && picks.indexOf(item.id) === -1) continue;
     }
+    // The SHAPE half of the same rule the requirement ladder applied above, so
+    // the catalog can never offer a role the plan for this very trip does not
+    // have. A day trip is offered no stove and no cookware even though those
+    // catalog rows are activity-agnostic — the trim is the shape's, not the
+    // row's.
+    //
+    // `completeCatalog` does NOT exempt this one. It exempts the CATEGORY gate
+    // above, and that is the whole of what it means: a surface with no trip to
+    // project has no reason to hide a CATEGORY, but the Live Simulator OFF is
+    // still a day fastpack — `_tripStyle()` says so, the style card says "No
+    // sleep/shelter or kitchen", and the weight rollup already plans a day
+    // trip. Letting the opt-out reach the role trim is what produced a
+    // "Day Fastpack" list that carried a stove and a pot the ladder had
+    // already dropped, i.e. one trip with two answers (user: "if its a day
+    // fastpac we don't really need to cook"). A whole-catalog view that loses
+    // a role the trip does not carry is the correct answer, not a regression.
+    var shapeTrim = shapeTrimmedLayers(shape, catKey);
+    if (shapeTrim.length && shapeTrim.indexOf(item.layer) !== -1) continue;
     if (matchForBandActivity(item, tempKey, actKey)) out.push(item);
   }
-  return out;
+  _projMemo.suggest[memoKey] = out;
+  return out.slice();
 }
 
 // ═══ Strategy plan — the single entry point for mode × weather × activity ═
@@ -1238,7 +1525,7 @@ function strategyPlan(mode, opts) {
       // trip (no shell) while the token beside it said 'rain'. The catalog
       // still needs the raw value, because `weatherSeverity` has to compare
       // the forecast's own numbers against the critical thresholds.
-      required: requiredLayersForMode(category, tempKey, weather, m, shapeKey),
+      required: requiredLayersForMode(category, tempKey, weather, m, shapeKey, actKey),
       suggestions: suggestFor(category, tempKey, actKey, m, shapeKey, rawWeather)
     };
   }
@@ -1272,16 +1559,115 @@ function splitMulti(v) {
   return s.split(/[;|]/).map(function (x) { return x.trim(); }).filter(Boolean);
 }
 
-function matchForBandActivity(item, tempKey, actKey) {
-  if (!item) return false;
-  var temps = Array.isArray(item.temp) ? item.temp : splitMulti(item.bestForTemp).map(normTempKey);
-  var acts = Array.isArray(item.act) ? item.act : splitMulti(item.bestForActivity).map(normActivityId);
+// The best-for matcher, PER AXIS.
+//
+// `matchForBandActivity` answers "does this item cover this trip?" with a
+// boolean, which is the right question for filtering and the WRONG one for
+// explaining: a Cycling Cap reused for a hike fails the same boolean as a sun
+// hat reused in the cold, and every surface that told the user about it said
+// "rated for warmer temperatures" — naming a problem the item did not have
+// while staying silent about the one it did.
+//
+// The rules live here and nowhere else; `matchForBandActivity` is this function
+// reduced to its conjunction, so the two cannot answer differently.
+// The NORMALIZED axes of one item, kept beside it.
+//
+// `matchAxes` is called once per item per matrix cell, and a sheet build walks
+// every category × every band × every activity — so the same item had its
+// `bestForTemp` split and re-mapped hundreds of times to answer the same
+// question. Profiling a single optimizer sheet build put ~20% of the whole
+// build in this function, almost none of it in the comparison.
+//
+// VALIDITY is four reference comparisons, not a built key string. The first
+// attempt keyed the memo on the concatenated raw ratings, and the key
+// construction cost more than the `split` it was meant to replace — the sheet
+// build went from 37 ms to 57 ms. A rating is a string or an array, so holding
+// the four references is both cheaper AND stricter: any edit that replaces or
+// reassigns a rating changes a reference, and the memo recomputes. Nothing is
+// trusted blindly and nothing is stringified per call.
+//
+// Non-enumerable, so it never reaches a JSON payload, a closet export, or a
+// `for…in` walk of the record.
+var AXES_MEMO = '__gopAxes';
+
+function itemAxes(item) {
+  var memo = item[AXES_MEMO];
+  if (memo
+    && memo.t === item.temp && memo.bt === item.bestForTemp
+    && memo.a === item.act && memo.ba === item.bestForActivity) return memo;
+  var axes = {
+    t: item.temp, bt: item.bestForTemp, a: item.act, ba: item.bestForActivity,
+    temps: Array.isArray(item.temp) ? item.temp : splitMulti(item.bestForTemp).map(normTempKey),
+    acts: Array.isArray(item.act) ? item.act : splitMulti(item.bestForActivity).map(normActivityId)
+  };
+  try {
+    Object.defineProperty(item, AXES_MEMO, { value: axes, enumerable: false, configurable: true, writable: true });
+  } catch (_) { /* frozen record — recompute, never break the render */ }
+  return axes;
+}
+
+function matchAxes(item, tempKey, actKey) {
+  if (!item) return { temp: false, act: false, covers: false };
+  var axes = itemAxes(item);
+  var temps = axes.temps;
+  var acts = axes.acts;
   var tOk = temps.indexOf('any') !== -1 || temps.indexOf(tempKey) !== -1;
   var aOk = actKey === 'any' || acts.indexOf('any') !== -1 || acts.indexOf(actKey) !== -1;
-  return tOk && aOk;
+  return { temp: tOk, act: aOk, covers: tOk && aOk };
+}
+
+function matchForBandActivity(item, tempKey, actKey) {
+  return matchAxes(item, tempKey, actKey).covers;
 }
 
 // ═══ Shared strategy selection ═══════════════════════════════════════════
+// Which shelter SYSTEM a (mode, band) pair resolves to.
+//
+// A system is a CONDITION, and the two strategies weigh the conditions
+// differently. **Recommended stays on the conventional Tent** wherever the
+// band admits one and only drops to a Bivy when the night is warm enough that
+// a tent is the wrong answer. **Ultralight takes the lightest system the band
+// admits**, so it switches to the Tarp at 15–18 °C where Recommended still
+// pitches the Tent. Both agree on a Bivy above 18 °C.
+//
+// The mode used not to matter at all: the selector was a mode-only ternary
+// with Recommended pinned to 'tent' at every band, while the catalog's Tent
+// entry stopped at 12 °C. Every band above that then filtered EVERY shelter
+// body out of both the owned-row list and the gap-fill rows, so the Shelter
+// card offered a groundsheet, a footprint and stakes with nothing to sleep in
+// (user report: "it is not recommending me a bivy, tarp or tent"). The mode
+// and the band are therefore BOTH inputs, and the catalog has to carry
+// whatever this table picks — a band/mode pair with no catalog entry is the
+// same empty card, so `GearKit.tests.js` pins coverage for all 8 bands × both
+// modes against `suggestFor`.
+//
+// Only the CONTESTED cells are stated: where the two strategies differ. Every
+// other band is answered by the catalog itself (the most capable system whose
+// entry admits the band, tent first), so re-banding a shelter suggestion moves
+// the answer with it and the table cannot silently disagree.
+var SHELTER_SYSTEMS = ['tent', 'tarp', 'bivy'];
+var SHELTER_SYSTEM_BY_MODE = {
+  recommended: { 'range15_18': 'tent' },
+  ultralight: { 'range15_18': 'tarp' }
+};
+function shelterSystemForBand(tempKey, mode) {
+  var band = normTempKey(tempKey);
+  var m = String(mode == null ? '' : mode).toLowerCase().trim();
+  if (m !== 'ultralight') m = 'recommended';
+  var stated = SHELTER_SYSTEM_BY_MODE[m][band];
+  if (stated) return stated;
+  var rows = SUGGEST.Shelter || [];
+  for (var i = 0; i < SHELTER_SYSTEMS.length; i++) {
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r];
+      if (row.layer !== SHELTER_SYSTEMS[i]) continue;
+      var temps = Array.isArray(row.temp) ? row.temp : [];
+      if (temps.indexOf(band) !== -1) return SHELTER_SYSTEMS[i];
+    }
+  }
+  return 'tent';
+}
+
 // Both the optimizer matrix and the Active Trip checklist consume this pure
 // projection. It deliberately ignores packed/checked state: the caller's
 // presence rules are a list concern, while this function decides only which
@@ -1334,12 +1720,10 @@ function selectStrategyItems(opts) {
   }
 
   var selected = [];
-  // Recommended deliberately stays on the conventional Tent system. Bivy and
-  // tarp are condition-specific alternatives reserved for Ultralight mode.
-  var shelter = mode === 'recommended' ? 'tent'
-    : tempKey === 'gt18' ? 'bivy'
-    : (tempKey === 'range12_15' || tempKey === 'range15_18') ? 'tarp'
-    : 'tent';
+  // ONE shelter system per trip, chosen by the band AND the mode
+  // (`shelterSystemForBand`): a mode is a ranking strategy, and it cannot buy
+  // coverage the catalog does not have.
+  var shelter = shelterSystemForBand(tempKey, mode);
   for (var o = 0; o < order.length; o++) {
     var group = groups[order[o]];
     // Shelter systems are an anyOf group: a condition selects one system, not
@@ -1353,9 +1737,9 @@ function selectStrategyItems(opts) {
     // warm trip; only the 0–2°C-and-colder coverage tiers admit this layer.
     if (group.catKey === 'Cook & Hydration' && group.layer === 'winter-fuel'
         && (TEMP_IDX[tempKey] == null || TEMP_IDX[tempKey] > 1)) continue;
-    // The declarative policy owns cardinality. Both modes now recommend the
-    // same best/lightest item for a role; only the ranking strategy and the
-    // shelter-system condition differ.
+    // The declarative policy owns cardinality. Both modes recommend the same
+    // best/lightest item for a role; only the ranking strategy differs, since
+    // the shelter-system condition is a property of the band, not the mode.
     var policy = layerSelectionPolicy(group.catKey, group.layer);
     var remaining = group.items.slice();
     for (var c = 0; c < policy.maxPerLayer && remaining.length; c++) {
@@ -1387,35 +1771,35 @@ var SUGGEST = {
   'Clothing': [
     // active — cold merino base, mild windshirt, warm sun hoody (foot
     // activities); cycling jersey when hot, merino base when cold (cycling)
-    { name: 'Merino Base Layer',    icon: '👕', layer: 'active', wt: '150 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Merino Base Layer',    icon: '👕', layer: 'active', wt: '150 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },
     { name: 'Windshirt',            icon: '👕', layer: 'active', wt: '56 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'] },
     { name: 'Sun Hoody',            icon: '👕', layer: 'active', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
     { name: 'Cycling Jersey',       icon: '🚴', layer: 'active', wt: '150 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
-    { name: 'Merino Cycling Base',  icon: '👕', layer: 'active', wt: '180 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], must: true },
+    { name: 'Merino Cycling Base',  icon: '👕', layer: 'active', wt: '180 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], recommended: true },
     // bottom — insulated deep cold, softshell mild, trail pants warm (foot
     // activities); padded cycling shorts/bibs when mild-hot, tights when cold
     // (cycling)
-    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true },
     { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
     { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
     { name: 'Padded Cycling Shorts', icon: '🩳', layer: 'bottom', wt: '230 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
-    { name: 'Cycling Tights',       icon: '👖', layer: 'bottom', wt: '320 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], must: true },
+    { name: 'Cycling Tights',       icon: '👖', layer: 'bottom', wt: '320 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], recommended: true },
     // shoes — ALWAYS required: boots/trail runners for the cold/mild bands,
     // sandals for the hot bands (foot activities). Cycling needs stiff-soled
     // shoes, NOT sandals (user report) — the cycling rows get their own pick
     // at every band.
-    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], recommended: true },
     { name: 'Trail Sandals',        icon: '🩴', layer: 'shoes',  wt: '420 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Cycling Shoes',        icon: '👟', layer: 'shoes',  wt: '750 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], must: true },
+    { name: 'Cycling Shoes',        icon: '👟', layer: 'shoes',  wt: '750 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], recommended: true },
     // socks — ALWAYS required: merino for the cold/mild bands, liner socks
     // for the hot bands (foot activities); cycling socks at every band
     // (cycling)
-    { name: 'Merino Wool Hiking Socks', icon: '🧦', layer: 'socks', wt: '60 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Merino Wool Hiking Socks', icon: '🧦', layer: 'socks', wt: '60 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'], recommended: true },
     { name: 'Ankle Liner Socks',        icon: '🧦', layer: 'socks', wt: '30 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Cycling Socks',            icon: '🧦', layer: 'socks', wt: '40 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], must: true },
+    { name: 'Cycling Socks',            icon: '🧦', layer: 'socks', wt: '40 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], recommended: true },
     // shell — softshell deep cold, rain shell mild/wet (foot activities);
     // cycling windbreaker mild-hot, softshell deep cold (cycling)
-    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], must: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '320 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
+    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '320 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
     // The two entries above are the ORDINARY answers, and the two fixtures
     // rules that name a storm-grade one (`rain.critical.shell`,
     // `wind.advisory.shell`'s critical pickNameBy) are implemented by this
@@ -1427,34 +1811,34 @@ var SUGGEST = {
     // optimizer's clear-weather rail projection. `weather` means "only in
     // this weather"; `preferWind` means "this is the answer in wind".
     { name: 'Cycling Windbreaker',  icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['cycling'], preferWind: true },
-    { name: 'Cycling Softshell',    icon: '🧥', layer: 'shell',  wt: '300 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'], must: true },
+    { name: 'Cycling Softshell',    icon: '🧥', layer: 'shell',  wt: '300 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'], recommended: true },
     // static — down parka deep cold, fleece mild (activity-agnostic). The
     // mild/warm bands have NO static entry of their own: a day hike needs
     // none, and a column the ladder never asked for should stay empty. The
     // layer an OVERNIGHT plan carries at those bands is the shape-gated entry
     // below, so a night out can NAME the layer its requirement adds.
-    { name: 'Down Parka',           icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
+    { name: 'Down Parka',           icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
     { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
     { name: 'Light Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], strategies: ['recommended'], shapes: ['overnight'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
     // deep cold (thermal gloves are the only must); cycling gloves follow
     // the same tiers
     { name: 'Light Gloves / Liners', icon: '🧤', layer: 'gloves', wt: '35 g',  temp: ['range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'] },
     { name: 'Warm Gloves',           icon: '🧤', layer: 'gloves', wt: '65 g',  temp: ['range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Thermal Gloves / Wind Mitts', icon: '🧤', layer: 'gloves', wt: '80 g',  temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], must: true },
-    { name: 'Cycling Gloves',       icon: '🧤', layer: 'gloves', wt: '70 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['cycling'], must: true },
+    { name: 'Thermal Gloves / Wind Mitts', icon: '🧤', layer: 'gloves', wt: '80 g',  temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true },
+    { name: 'Cycling Gloves',       icon: '🧤', layer: 'gloves', wt: '70 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['cycling'], recommended: true },
     // acc — ALWAYS required (headwear): sun hat when hot, buff/gaiter mid,
     // warm beanie deep cold (beanie is the only must); cycling cap when hot
     // (cycling)
     { name: 'Sun Hat / Cap',        icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
     { name: 'Buff / Neck Gaiter',   icon: '🧣', layer: 'acc',    wt: '35 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },
     { name: 'Cycling Cap',          icon: '🧢', layer: 'acc',    wt: '30 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
     { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
   ],
   'Cook & Hydration': [
     { id: 'suggest-ul-stove', name: 'UL Canister Stove', icon: '🔥', layer: 'stove', wt: '180 g', temp: ['any'], act: ['any'] },
-    { id: 'suggest-winter-gas', name: 'Winter Gas Mix', icon: '⛽', layer: 'winter-fuel', wt: '230 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true, cold: true },
-    { id: 'suggest-cold-soak-jar', name: 'Ultralight Cold Soak Container (500ml)', icon: '🥣', layer: 'cookware', wt: '40 g', temp: ['any'], act: ['any'], strategies: ['ultralight'], must: true },
+    { id: 'suggest-winter-gas', name: 'Winter Gas Mix', icon: '⛽', layer: 'winter-fuel', wt: '230 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true, cold: true },
+    { id: 'suggest-cold-soak-jar', name: 'Ultralight Cold Soak Container (500ml)', icon: '🥣', layer: 'cookware', wt: '40 g', temp: ['any'], act: ['any'], strategies: ['ultralight'], recommended: true },
     { name: 'UL Cook Pot + Pan',  icon: '🍲', layer: 'cookware', wt: '130 g', temp: ['any'], act: ['any'] },
     { name: 'Water Filter',       icon: '💧', layer: 'filter', wt: '90 g', temp: ['any'], act: ['any'] },
     { name: 'Collapsible Bottle', icon: '🧴', layer: 'bottle', wt: '60 g', temp: ['any'], act: ['any'] },
@@ -1468,10 +1852,10 @@ var SUGGEST = {
   // + leggings when cold, a light sleep tee + shorts when warm, user:
   // "recommend some clothing").
   'Sleep': [
-    { name: 'Xtherm Pad',      icon: '🛌', layer: 'pad', wt: '420 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
-    { name: 'Light Sleeping Pad', icon: '🛌', layer: 'pad', wt: '300 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], must: true },
-    { name: 'Down Quilt',      icon: '😴', layer: 'bag', wt: '560 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
-    { name: 'Summer Quilt',    icon: '😴', layer: 'bag', wt: '380 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], must: true },
+    { name: 'Xtherm Pad',      icon: '🛌', layer: 'pad', wt: '420 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
+    { name: 'Light Sleeping Pad', icon: '🛌', layer: 'pad', wt: '300 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], recommended: true },
+    { name: 'Down Quilt',      icon: '😴', layer: 'bag', wt: '560 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], recommended: true },
+    { name: 'Summer Quilt',    icon: '😴', layer: 'bag', wt: '380 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], recommended: true },
     { name: 'Merino Sleep Top', icon: '👕', layer: 'top', wt: '160 g', temp: ['lt0', 'range0_2'], act: ['any'] },
     // 2–5 °C had a required `top` role and NOTHING to answer it (a hole the
     // model already had); it is the gap between a merino base and a summer
@@ -1487,7 +1871,7 @@ var SUGGEST = {
     { name: 'Sleep Mask / Earplugs', icon: '🎧', layer: 'acc', wt: '25 g', temp: ['any'], act: ['any'] }
   ],
   'Companion': [
-    { name: 'Dog Booties',     icon: '🐾', layer: 'dog', wt: '48 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking'], must: true },
+    { name: 'Dog Booties',     icon: '🐾', layer: 'dog', wt: '48 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking'], recommended: true },
     { name: 'Dog Fleece Jacket', icon: '🧥', layer: 'dog', wt: '220 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking'] },
     { name: 'Dog Collapsible Bowl', icon: '🥣', layer: 'dog', wt: '35 g', temp: ['any'], act: ['any'] },
     { name: 'Dog Pack / Carry', icon: '🎒', layer: 'dog', wt: '280 g', temp: ['any'], act: ['walk', 'hiking'] },
@@ -1495,16 +1879,20 @@ var SUGGEST = {
     { name: 'Dog Blanket',     icon: '🧣', layer: 'dog-sleep', wt: '160 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'] }
   ],
   // Shelter suggestions are CONDITION-ALTERNATIVE, not cumulative: a trip
-  // uses one primary sleep system. Recommended keeps the conventional Tent;
-  // Ultralight uses a Bivy for hot trips, a Tarp for mid-hot trips, and the
-  // Tent for cooler trips. The remaining shelter accessories stay available at
-  // every band.
+  // uses ONE primary sleep system, and which one is `shelterSystemForBand`'s
+  // answer for that band and mode. The `temp` lists below are the COVERAGE
+  // that answer has to be able to reach — the Tent is rated up to 18 °C so
+  // Recommended can stay on it through the mild bands, the Tarp is rated for
+  // 15–18 °C so Ultralight can drop to it, and the Bivy is rated above 18 °C
+  // for both. `GearKit.tests.js` pins every band × mode against this table, so
+  // narrowing an entry here fails rather than emptying the Shelter card. The
+  // shelter accessories stay available at every band.
   'Shelter': [
-    { name: 'UL Trekking Pole Tent', icon: '⛺', layer: 'tent', wt: '980 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['any'], must: true },
-    { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['range12_15', 'range15_18'], act: ['any'] },
+    { name: 'UL Trekking Pole Tent', icon: '⛺', layer: 'tent', wt: '980 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['any'], recommended: true },
+    { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['range15_18'], act: ['any'] },
     { name: 'Bivy Sack',        icon: '🛏️', layer: 'bivy', wt: '310 g', temp: ['gt18'], act: ['any'] },
     { name: 'Groundsheet',      icon: '🧶', layer: 'ground', wt: '120 g', temp: ['any'], act: ['any'] },
-    { name: 'Tent Footprint',   icon: '🪢', layer: 'foot', wt: '150 g', temp: ['any'], act: ['any'] },
+    { name: 'Tent Footprint',   icon: '🪢', layer: 'ground', wt: '150 g', temp: ['any'], act: ['any'] },
     { name: 'Titanium Stakes',  icon: '📌', layer: 'stakes', wt: '60 g', temp: ['any'], act: ['any'] }
   ],
   'Essentials': [
@@ -1514,9 +1902,12 @@ var SUGGEST = {
     // (Light Fleece / Grid Layer); the Gear Pack used to re-decide it by hand
     // while the optimizer decided nothing and showed a day trip no pack at all.
     { name: 'Backpack',        icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
-    { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], must: true },
-    { name: 'First Aid Kit',    icon: '⛑️', layer: 'first', wt: '120 g', temp: ['any'], act: ['any'], must: true },
-    { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'] },
+    { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], recommended: true },
+    { name: 'First Aid Kit',    icon: '⛑️', layer: 'first', wt: '120 g', temp: ['any'], act: ['any'], recommended: true },
+    // Night-out only, for the same reason as the Backpack row above: a day
+    // trip's plan does not ask for one, so the catalog must not answer with one
+    // (the ladder and the catalog read one shape policy — see LAYER_SETS).
+    { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
     { name: 'Repair Kit / Tape', icon: '🩹', layer: 'repair', wt: '45 g', temp: ['any'], act: ['any'] },
     { name: 'Sunscreen',        icon: '🕶️', layer: 'sun', wt: '50 g', temp: ['any'], act: ['any'] }
   ],
@@ -1556,6 +1947,16 @@ var GearKit = {
   normTripShape: normTripShape,
   suggestMatchesShape: suggestMatchesShape,
   categoryInShape: categoryInShape,
+  TIER: TIER,
+  isInsulatingGarment: isInsulatingByName,
+  // The OTHER shape verdict, beside the category gate above and read by the
+  // same caller family: the roles a shape REMOVES from a category it still
+  // plans (a day fastpack keeps Cook & Hydration and drops its stove).
+  // Exported because a surface that explains what a trip leaves out has to
+  // read the same table that removed it — a second list at the call site is
+  // how "the rail hides the stove" and "the card says nothing is hidden"
+  // become two answers about one trip.
+  shapeTrimmedLayers: shapeTrimmedLayers,
   LAYER_LABELS: LAYER_LABELS,
   layerLabel: layerLabel,
   ACT_BASE_ICONS: ACT_BASE_ICONS,
@@ -1587,7 +1988,9 @@ var GearKit = {
   requiredLayers: requiredLayers,
   splitMulti: splitMulti,
   matchForBandActivity: matchForBandActivity,
+  matchAxes: matchAxes,
   selectStrategyItems: selectStrategyItems,
+  shelterSystemForBand: shelterSystemForBand,
   SUGGEST: SUGGEST
 };
 

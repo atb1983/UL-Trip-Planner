@@ -118,23 +118,6 @@ function scanLines(src, pattern, includeComments = false) {
     t.assert(/const linkHtml = safeUrl/.test(src), 'link renders only when the URL is safe');
   });
 
-  // ── Group 3: gearLogicActions inline-handler breakout ─────────────────
-  await tester.group('3. gearLogicActions escapes gear names in onclick + display', async (t) => {
-    const src = readSource('src/components/gearLogicActions.mjs');
-    // The old backslash-bypassable escape is gone.
-    t.assert(!/name\.replace\(\/'\/g/.test(src),
-      'no single-quote-only name escaping (backslash bypass)');
-    // Display text is HTML-escaped, and the onclick uses the JS-attr escaper.
-    t.assert(/nameHtml = _escHtmlText\(name\)/.test(src),
-      'display text is HTML-escaped');
-    t.assert(/nameJs = _escJsAttr\(name\)/.test(src),
-      'onclick value uses _escJsAttr (JS-string-in-attribute escape)');
-    t.assert(/globalDeleteGearItemFromRule/.test(src) && src.includes("_escJsAttr(key)"),
-      'delete onclick escapes key with _escJsAttr');
-    t.assert(/_escJsAttr\(layerKey\)/.test(src),
-      'delete onclick escapes layerKey with _escJsAttr');
-  });
-
   // ── Group 5: StatsPanel tooltip + chart labels ────────────────────────
   await tester.group('5. StatsPanel escapes tooltip interpolation', async (t) => {
     const src = readSource('src/panels/StatsPanel.mjs');

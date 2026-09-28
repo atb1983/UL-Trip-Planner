@@ -4012,11 +4012,20 @@ import {
     // the toast are the whole viewer contract.
     var _readOnlyLookup = _readOnlyMode;
 
-    // Fast path: parse coordinate input like "40.4168, -3.7038" without hitting Nominatim
-    var coordMatch = query.match(/^\s*(-?\d+\.?\d*)\s*[ ,;]+\s*(-?\d+\.?\d*)\s*$/);
-    if (coordMatch) {
-      var cLat = parseFloat(coordMatch[1]);
-      var cLon = parseFloat(coordMatch[2]);
+    // Fast path: parse coordinate input like "40.4168, -3.7038" without hitting
+    // Nominatim. The PARSE is the owner's (`RouteUiHelpers.coordinatePair`); the
+    // range guard is local, because the search box must reject an impossible
+    // pair with its own message rather than fly the map there. This panel
+    // carried its own regex, and its rule — comma, semicolon or space between
+    // the numbers — was not the rule the rest of the app used, so the same
+    // string could fly the map on one surface and read as a place name on
+    // another.
+    var RU_pair = (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.coordinatePair === 'function')
+      ? window.RouteUiHelpers.coordinatePair(query) : null;
+    if (RU_pair) {
+      var cLat = RU_pair.lat;
+      var cLon = RU_pair.lon;
       if (!isNaN(cLat) && !isNaN(cLon) && cLat >= -90 && cLat <= 90 && cLon >= -180 && cLon <= 180) {
         var cName = cLat.toFixed(4) + ', ' + cLon.toFixed(4);
         if (!_readOnlyLookup) _geocodedName = cName;

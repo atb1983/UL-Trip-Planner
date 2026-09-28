@@ -5,7 +5,7 @@
  * into the VM via loadScripts()). The classic .js file was deleted as
  * part of the migration — zero browser consumers (no `<script
  * src="GearLogicService.js">` anywhere in the public/ tree; consumers
- * are all server-side via /api/rpc `getGearLogicHtml`).
+ * are all server-side via the `gear-logic` RPC domain handler).
  *
  * Migration changes from the classic .js (aside from `const` → `export const`):
  *
@@ -41,7 +41,7 @@
  *      were already no-ops in the classic .js — persistence moved to
  *      browser localStorage per the original GAS code's policy).
  *
- * Existing consumer: the Phase-17 /api/rpc `getGearLogicHtml` impl
+ * Existing consumer: server/rpc/gear-logic.js (the `gear-logic` domain handler)
  * reads `context.GearLogicService.getClothingLogicData(overrides)` and
  * `context.GearLogicService.getSleepLogicData(overrides, cleanActivity)`.
  * Those calls work identically against the .mjs-mirrored object — the
@@ -99,7 +99,7 @@ export const GearLogicService = {
       // Defensively coerce sparse / short sheet rows to empty strings so
       // downstream `.activity.replace(...)` and `.toLowerCase()` calls
       // never receive `undefined` and throw a TypeError from inside the
-      // server's `try/catch` in `getGearLogicHtml` (which would surface
+      // server's `try/catch` in the gear-logic handler (which would surface
       // as 'Failed to generate logic view.' in the modal). The ternary
       // kept its `idx.X !== -1 ? row[idx.X] : ...` shape but now the
       // `|| ""` coalesces `undefined` as well as `null`/`""`.
@@ -149,7 +149,7 @@ export const GearLogicService = {
     // `undefined`, NOT `null`. A client that explicitly passes
     // `currentActivity: null` (e.g. when no trip is selected) would
     // otherwise throw `null.toLowerCase()` and trip the catch in
-    // `getGearLogicHtml` ("Failed to generate logic view."). Coerce.
+    // the gear-logic handler ("Failed to generate logic view."). Coerce.
     const actClean = (currentActivity || 'hiking').toString().toLowerCase().trim();
     const rules = [];
 

@@ -84,6 +84,7 @@ test('TripDialerCompanionCard: calculates readiness & radar state correctly', ()
   const gear = { packed: 2, total: 3 };
   const env = {
     isPluginEnabled: () => true,
+    overnight: true,
     weatherData: { temp: 20 },
     peakWind: 10,
     emergencyContact: { name: 'Alex' },
@@ -104,7 +105,7 @@ test('TripDialerCompanionCard: calculates readiness & radar state correctly', ()
   assert.match(html, /br-card--tripprep/);
   assert.match(html, /br-micro-radar/);
   assert.match(html, /2 of 3 gear packed/);
-  assert.match(html, /80% Ready/);
+  assert.match(html, /80% · 1 to review/);
   assert.match(html, /3d left/);
 });
 
@@ -113,6 +114,7 @@ test('TripDialerCompanionCard: 100% readiness when all items packed', () => {
   const gear = { packed: 3, total: 3 };
   const env = {
     isPluginEnabled: () => true,
+    overnight: true,
     weatherData: { temp: 20 },
     peakWind: 10,
     emergencyContact: { name: 'Alex' },
@@ -199,7 +201,10 @@ async function companionDict() {
   return out;
 }
 
-function renderIn(locale, i18nDict) {
+// `shapeFacts` is the canonical trip-shape owner. Left undefined on purpose by
+// default: the card FAILS CLOSED without it, so the default fixture is a DAY
+// trip, which is what the radar-label assertion below is about.
+function renderIn(locale, i18nDict, shapeFacts) {
   const store = {
     // The canonical locale key every surface persists (Dialog.html::tdGetLocale).
     td_locale: locale,
@@ -213,6 +218,7 @@ function renderIn(locale, i18nDict) {
     atDeriveTripState: () => 'pre-deploy',
     atHazardsNeedAcknowledgement: () => false,
     atTripRangeLabel: () => '23 ago 10:00 – 25 ago 18:00',
+    __tdTripShapeFacts: shapeFacts,
   }, () => renderCompanionCardHtml(collectCompanionParams(
     { origin: 'Sierra', destination: 'Lakes', startDate: '2099-08-23T10:00', crew: 'h1' },
     { isPluginEnabled: () => true }
@@ -229,7 +235,16 @@ test('TripDialerCompanionCard: renders Spanish copy through window.i18nDict', as
   const es = renderIn('es', dict);
   assert.match(es, /Sintonizador de Viaje/, 'card title localized');
   assert.match(es, /Ruta/, 'radar pillar labels localized');
-  assert.match(es, /aria-label="Resumen de preparación de 5 pilares"/, 'radar aria-label localized');
+  // The label counts the pillars it DRAWS. It used to be a literal 5, which
+  // already lied with the pitch plugin off and lies on every day trip — this
+  // fixture has no shape owner, so it is a day trip and draws four.
+  assert.match(es, /aria-label="Resumen de preparación de 4 pilares"/,
+    'radar aria-label localized AND counts the pillars it draws');
+  assert.equal((es.match(/br-radar-pillar/g) || []).length, 4,
+    'precondition: the same number of radar pillars is on screen as the label states');
+  const esNight = renderIn('es', dict, () => ({ shape: 'overnight', overnight: true, quick: false }));
+  assert.match(esNight, /aria-label="Resumen de preparación de 5 pilares"/,
+    'an overnight trip labels its five pillars');
   assert.match(es, /Sale<\/span>/, 'Departs cell label localized');
   assert.match(es, /Revisa el pronóstico/, 'blocker pillar label localized');
   assert.match(es, /1\/2 empaq\./, 'gear cell localized');
@@ -276,7 +291,7 @@ test('TripDialerCompanionCard: missing dict entries degrade to the English fallb
 // (audit 2026-09); the shared order is route → weather → gear → pitch → sos.
 test('TripDialerCompanionCard: blocker order matches the widget readiness order', () => {
   const draft = { origin: 'Trailhead', startDate: '2028-09-01T08:00:00' };
-  const env = { isPluginEnabled: () => true, emergencyContact: { name: 'Alex' } };
+  const env = { isPluginEnabled: () => true, overnight: true, emergencyContact: { name: 'Alex' } };
 
   // Weather unknown AND gear incomplete → weather wins (it is ranked first).
   const weatherFirst = computeCompanionReadiness(draft, { packed: 1, total: 3 }, env);
@@ -285,6 +300,7 @@ test('TripDialerCompanionCard: blocker order matches the widget readiness order'
   // Weather satisfied → gear becomes the blocker, ahead of pitch and SOS.
   const gearNext = computeCompanionReadiness(draft, { packed: 1, total: 3 }, {
     isPluginEnabled: () => true,
+    overnight: true,
     weatherData: { temp: 18 },
     peakWind: 10,
     emergencyContact: { name: 'Alex' },
@@ -296,4 +312,260 @@ test('TripDialerCompanionCard: blocker order matches the widget readiness order'
   const keys = computeCompanionReadiness(draft, { packed: 0, total: 0 }, env).pillars;
   assert.deepEqual(Object.keys(keys).sort(), ['gear', 'pitch', 'route', 'sos', 'weather'],
     'the readiness map exposes all five canonical pillar keys');
+});
+
+// ── "100% Ready" while warnings and a pack confirm are still outstanding ──
+// User report: the card rendered `100% Ready` + "No blockers — ready to
+// depart" while the user still had weather condition warnings to review and
+// an unconfirmed gear pack.
+//
+// Two different questions were being answered:
+//   weather — "did the forecast LOAD?" (`!!wData`), which is true the moment a
+//              payload arrives, advisories or not;
+//   gear    — "is every box TICKED?" (`packed === total`), which is not the
+//              same as confirmed: `packedComplete` is set by the pack's own
+//              Confirm bar (globalFinishPacking), and the pre-deploy hero
+//              already raises a gear caution for exactly that difference.
+// The canonical rules are the Active Trip view's atWeatherStepSatisfied and
+// atGearPackPending; these pin that the card READS them.
+const FULL_ENV = {
+  isPluginEnabled: () => true,
+  overnight: true,
+  weatherData: { temp: 20 },
+  peakWind: 10,
+  emergencyContact: { name: 'Alex' },
+  hazardsNeedAck: false,
+  wind: 10,
+};
+const READY_DRAFT = { origin: 'Trailhead', startDate: '2028-09-01T08:00:00' };
+const PACKED_GEAR = { packed: 1, total: 1 };
+
+test('TripDialerCompanionCard: a LOADED forecast with unreviewed warnings is NOT ready', () => {
+  // Exactly the reported state: the payload arrived, but the conditions step
+  // is unsatisfied because advisories are still unreviewed.
+  const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, {
+    ...FULL_ENV, weatherNeedsReview: true,
+  });
+  assert.equal(result.pillars.weather, false,
+    'a loaded forecast is not a reviewed forecast');
+  assert.equal(result.pct, 80, '4 of 5 pillars done (weather is the outstanding one)');
+  assert.equal(result.blocker.icon, '\u{1F324}\uFE0F', 'the blocker is the weather pillar');
+  assert.match(result.blocker.label, /Review the weather warnings/,
+    'the blocker names the outstanding review, not a vague "review the forecast"');
+});
+
+test('TripDialerCompanionCard: reviewing the warnings turns the weather pillar green', () => {
+  const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, {
+    ...FULL_ENV, weatherNeedsReview: false,
+  });
+  assert.equal(result.pillars.weather, true);
+  assert.equal(result.pct, 100);
+  assert.equal(result.blocker, null);
+});
+
+test('TripDialerCompanionCard: a TICKED but UNCONFIRMED pack is NOT ready', () => {
+  // The reported state: "1/1 pkd" in the cell, but never confirmed.
+  const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, {
+    ...FULL_ENV, gearNeedsConfirm: true,
+  });
+  assert.equal(result.pillars.gear, false, 'ticking every box is not confirming the pack');
+  assert.equal(result.blocker.icon, '\u{1F392}');
+  assert.match(result.blocker.label, /confirm the pack/,
+    'the blocker names the confirmation that is outstanding');
+});
+
+test('TripDialerCompanionCard: confirming the pack turns the gear pillar green', () => {
+  const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, {
+    ...FULL_ENV, gearNeedsConfirm: false,
+  });
+  assert.equal(result.pillars.gear, true);
+  assert.equal(result.pct, 100);
+  assert.equal(result.blocker, null);
+});
+
+test('TripDialerCompanionCard: BOTH outstanding ⇒ the card cannot read 100% / no blockers', () => {
+  // The full reported state, end to end through the rendered HTML.
+  const env = { ...FULL_ENV, weatherNeedsReview: true, gearNeedsConfirm: true };
+  const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, env);
+  assert.equal(result.pillars.weather, false);
+  assert.equal(result.pillars.gear, false);
+  assert.equal(result.pct, 60, '3 of 5 pillars done');
+  assert.ok(result.blocker, 'there IS a blocker');
+
+  const html = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, departs: 'in 11h 42m' });
+  assert.doesNotMatch(html, /No blockers — ready to depart/,
+    'the all-clear line is withheld while work is outstanding');
+  assert.doesNotMatch(html, /100% Ready/);
+  assert.doesNotMatch(html, /60% Ready/, 'the word "Ready" is never paired with a partial score');
+  assert.match(html, /60% · 2 to review/);
+  assert.match(html, /Review the weather warnings/);
+  // The weather + gear radar dots must be amber, not green. Asserted with a
+  // lookbehind on the pillar NAME rather than on adjacent markup, so the
+  // check survives a wrapper element being added around the label.
+  const dotFor = (name) => {
+    const i = html.indexOf('>' + name + '<');
+    assert.notEqual(i, -1, name + ' radar pillar is rendered');
+    const open = html.lastIndexOf('<div class="br-radar-pillar">', i);
+    return /<span class="br-dot([^"]*)"><\/span>/.exec(html.slice(open, i))[1];
+  };
+  assert.match(dotFor('Weather'), /\bwarn\b/, 'the weather dot is amber while warnings are unreviewed');
+  assert.match(dotFor('Gear'), /\bwarn\b/, 'the gear dot is amber while the pack is unconfirmed');
+  assert.doesNotMatch(dotFor('Route'), /\bwarn\b/, 'the settled pillars stay green');
+});
+
+test('TripDialerCompanionCard: falls back to the canonical AT readers when env omits them', () => {
+  // A host that only fills the OLD env shape must still get the fix, by
+  // reading window.atWeatherStepSatisfied / window.atGearPackPending.
+  withWindow({
+    atWeatherStepSatisfied: () => false,   // warnings still unreviewed
+    atGearPackPending: () => true,          // pack ticked but unconfirmed
+  }, () => {
+    const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, { ...FULL_ENV });
+    assert.equal(result.pillars.weather, false, 'reads atWeatherStepSatisfied when env omits the flag');
+    assert.equal(result.pillars.gear, false, 'reads atGearPackPending when env omits the flag');
+  });
+  // And when the AT view is NOT mounted, the readers degrade to the previous
+  // behaviour rather than blocking the card.
+  withWindow({}, () => {
+    const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, { ...FULL_ENV });
+    assert.equal(result.pillars.weather, true, 'no AT view ⇒ no invented weather blocker');
+    assert.equal(result.pillars.gear, true, 'no AT view ⇒ no invented gear blocker');
+  });
+});
+
+// ── The word "Ready" beside a partial score ──
+// User report: the card read `60% Ready` while a serious hazard was still to
+// be acknowledged. The ARITHMETIC was never wrong — 3 of 5 pillars clear IS
+// 60% — but the word beside it claims something the score does not mean: a
+// percentage says how much is done, never that you may go. A departure gate
+// was counted the same as "set an emergency contact".
+//
+// So the number stays, the word goes, and the outstanding count takes its
+// place — the SAME set the radar dots and the blocker line are drawn from,
+// so the pill, the dots and the blocker can no longer tell three stories.
+test('TripDialerCompanionCard: the pill states the outstanding count, never "Ready", while any pillar is pending', () => {
+  const env = { ...FULL_ENV, weatherNeedsReview: true, gearNeedsConfirm: true };
+  const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, env);
+  assert.equal(result.pending, 2, 'both outstanding pillars are counted');
+  assert.equal(result.total, 5, 'the denominator is the applicable pillar count');
+  assert.equal(result.pct, 60, 'the score is unchanged — only the word beside it was wrong');
+
+  const html = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, departs: 'in 11h 42m' });
+  assert.match(html, /60% · 2 to review/, 'the pill names the work that is left');
+  assert.doesNotMatch(html, /% Ready/, 'a partial score is never labelled Ready');
+  assert.match(html, /br-tp-pill warn/, 'the pill is amber while work is outstanding');
+});
+
+test('TripDialerCompanionCard: a fully clear trip still reads 100% Ready', () => {
+  // The word is not banned — it is withheld exactly while a pillar is pending.
+  const env = { ...FULL_ENV, weatherNeedsReview: false, gearNeedsConfirm: false };
+  const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, env);
+  assert.equal(result.pending, 0);
+
+  const html = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, departs: 'Today' });
+  assert.match(html, /100% Ready/);
+  assert.match(html, /br-tp-pill success/);
+  assert.doesNotMatch(html, /to review/);
+});
+
+test('TripDialerCompanionCard: on-trail / completed phases outrank the pill branch', () => {
+  // An active trip has an open hazard review by definition, so the pending
+  // branch must not overwrite the phase the user is actually in.
+  const env = { ...FULL_ENV, weatherNeedsReview: true, gearNeedsConfirm: true };
+  const active = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'active', departs: 'Day 2' });
+  assert.match(active, /On Trail/);
+  assert.doesNotMatch(active, /to review/, 'the phase pill is not replaced by the readiness branch');
+  const wrap = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'wrap', departs: 'done' });
+  assert.match(wrap, /Completed/);
+  assert.doesNotMatch(wrap, /to review/);
+});
+
+test('TripDialerCompanionCard: a `na` pillar is neither done nor pending, so it never inflates the count', () => {
+  // plugin disabled ⇒ the pitch pillar does not apply. Denominator drops to 4,
+  // so the outstanding count in the pill is the set that can actually be acted
+  // on — not the raw number of amber dots the radar happens to render.
+  const env = { ...FULL_ENV, isPluginEnabled: (p) => p !== 'pitch', weatherNeedsReview: true };
+  const result = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, env);
+  assert.equal(result.total, 4, 'the disabled pitch pillar leaves the denominator');
+  assert.equal(result.pending, 1);
+  assert.equal(result.pct, 75, '3 of 4 applicable pillars done');
+  const html = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, departs: 'in 11h 42m' });
+  assert.match(html, /75% · 1 to review/);
+});
+// ── The pitch pillar is a CAMP question, and a day trip never camps ──
+// Same user report as the dialer card ("Campsite Pitch" offered on a quick
+// day fastpack), on the readiness surface: the pillar used to key off the
+// pitch PLUGIN alone, so a trip with no overnight carried a "Verify camp
+// pitch" pillar and radar dot it could never satisfy — dragging the score
+// down for work the trip shape makes impossible.
+//
+// Note the pillar MAP deliberately reports `na` as `true` (a pillar that does
+// not apply is never counted as pending), so `pillars.pitch` is identical for
+// both fixtures. What distinguishes them is whether the pillar COUNTED — the
+// denominator, the dot set, and the verdict's own `pitchApplies`.
+//
+// Written as a PAIR for the same reason as the dialer's: "the day trip has no
+// pitch pillar" passes just as well if the overnight trip has none either.
+test('TripDialerCompanionCard: a DAY trip carries no pitch pillar, radar dot or score weight', () => {
+  const dayEnv = { ...FULL_ENV, overnight: false };
+  const night = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, FULL_ENV);
+  const day = computeCompanionReadiness(READY_DRAFT, PACKED_GEAR, dayEnv);
+
+  // ANCHOR: the overnight fixture really does have all three.
+  assert.equal(night.pitchApplies, true);
+  assert.equal(night.total, 5, 'precondition: five applicable pillars when the trip camps');
+  assert.match(renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env: FULL_ENV, departs: '3d left' }),
+    /Pitch</, 'precondition: and the radar dot is painted');
+
+  // The reported bug.
+  assert.equal(day.pitchApplies, false, 'the verdict reports that pitch does not apply to a day trip');
+  assert.equal(day.overnight, false);
+  assert.equal(day.total, 4, 'the pitch pillar leaves the denominator rather than sitting there unsatisfiable');
+  assert.equal(day.pct, 100, 'a fully packed day trip is 4 of 4 ready; the night trip it mirrors was 4 of 5');
+
+  const html = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env: dayEnv, departs: '3d left' });
+  assert.doesNotMatch(html, /Pitch</, 'the radar paints no pitch dot for a day trip');
+  // The other four pillars are untouched: this is a gate on PITCH, not on the trip.
+  assert.match(html, /Route</);
+  assert.match(html, /SOS</);
+});
+
+// The env flag is what the host states; when a surface has none, the card asks
+// the canonical owner (GearPackCore, through the window.__tdTripShapeFacts
+// seam) instead of assuming the trip camps. collectCompanionParams is that
+// host, so it is where the shape has to be answered honestly — and the stub
+// here RECORDS what it was asked, because "the host passed the right draft"
+// is the claim this unit can actually make (GearPackCore.tests.js owns the
+// shape rules themselves).
+test('TripDialerCompanionCard: collect derives the trip shape from the canonical owner', () => {
+  function collect(draft, shape) {
+    const asked = [];
+    const win = {
+      localStorage: mkLocalStorage({}),
+      atDeriveTripState: () => 'pre-deploy',
+      __tdTripShapeFacts: (d) => { asked.push(d); return shape; },
+    };
+    return { params: withWindow(win, () => collectCompanionParams(draft, { isPluginEnabled: () => true })), asked: asked };
+  }
+
+  const NIGHT = { origin: 'Trailhead', destination: 'Summit', nights: 1 };
+  const night = collect(NIGHT, { shape: 'overnight', overnight: true, quick: false });
+  assert.equal(night.params.env.overnight, true, 'an overnight verdict from the owner is stated as overnight');
+  assert.equal(night.asked.length, 1, 'the owner is asked exactly once');
+  assert.equal(night.asked[0], NIGHT, 'and it is asked about THIS draft, not a stale one');
+
+  // The reported trip: five hours out and back, no camp.
+  const DAY = { origin: 'Trailhead', destination: 'Summit', durationHours: 5 };
+  const day = collect(DAY, { shape: 'day', overnight: false, quick: true });
+  assert.equal(day.params.env.overnight, false, "a day fastpack's verdict is stated as a DAY trip");
+  const verdict = computeCompanionReadiness(DAY, PACKED_GEAR, day.params.env);
+  assert.equal(verdict.pitchApplies, false, 'and the collected env withholds the pitch pillar');
+  assert.equal(verdict.total, 4);
+
+  // Fails CLOSED: the owner not loaded is not evidence that the trip camps —
+  // the bug was pitch advice on a day trip, and a missing seam must not invert
+  // that.
+  const noOwner = withWindow({ localStorage: mkLocalStorage({}), atDeriveTripState: () => 'pre-deploy' },
+    () => collectCompanionParams(NIGHT, { isPluginEnabled: () => true }));
+  assert.equal(noOwner.env.overnight, false, 'with no owner loaded the shape is unknown, hence not overnight');
 });

@@ -227,6 +227,36 @@ export default [
     },
   },
 
+  // 4e. Unreachable statements — a BLOCKING rule, and the one that would have
+  //     caught two shipped bugs in a row.
+  //
+  //     Both `_refreshCacheBadges` (src/panels/SavedRoutesPanel.mjs) and
+  //     `tdRefreshRouteCacheBadges` (js/views/trip-designer/map.mjs) ended with
+  //     a bare `return window.OfflineMapAction.hydrateBadges({...})`, stranding
+  //     the status-dot sync that followed it. The dots were never updated, so a
+  //     route with a real offline copy read as uncached on two surfaces. The
+  //     defect is silent: no test covered either block, and the widgets looked
+  //     correct because the BADGES (a different code path, through the shared
+  //     reader) were fine — only the dots were stale.
+  //
+  //     `no-unreachable` is an eslint:recommended rule, and this config never
+  //     extends recommended — it sets individual rules per glob. `npm run lint`
+  //     therefore could not report it, which is exactly why the same mistake
+  //     survived in two files. Adding the rule here makes `npm run lint` (already
+  //     in both `check:all` and `check:gates`) the gate.
+  //
+  //     The glob deliberately covers PRODUCTION source only. Test files use
+  //     `return; // <reason>` as a documented marker for a retired group
+  //     (DashboardView.tests.js has eight), and the accompanying body is kept on
+  //     purpose so the group can be restored; gating those would mean deleting
+  //     working code rather than fixing a defect.
+  {
+    files: ['src/**/*.mjs', 'js/**/*.mjs', 'js/**/*.js', 'server/**/*.js', 'scripts/**/*.mjs', 'Utils/**/*.js'],
+    rules: {
+      'no-unreachable': 'error',
+    },
+  },
+
   // 4b. ESLint cannot parse HTML, but inline `<script>` blocks in *.html
   //     still need the no-restricted-globals rule. We borrow the rule
   //     via a Vite plugin parser hook (out of scope for this PR) OR

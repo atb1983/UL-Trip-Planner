@@ -78,15 +78,6 @@ function run() {
   assertOk(rpcSchemas.setMissionLockState, [false],
     'setMissionLockState false');
 
-  assertOk(rpcSchemas.getGearLogicHtml, [{ o: 1 }, 'hiking', true],
-    'getGearLogicHtml 3-arg (LogicTuner)');
-  assertOk(rpcSchemas.getGearLogicHtml, [],
-    'getGearLogicHtml 0-arg (server defaults)');
-  assertOk(rpcSchemas.getGearLogicHtml, [{ o: 1 }],
-    'getGearLogicHtml 1-arg (clientOverrides only)');
-  assertOk(rpcSchemas.getGearLogicHtml, [{ o: 1 }, 'hiking'],
-    'getGearLogicHtml 2-arg (clientOverrides + activity)');
-
   assertOk(rpcSchemas.showLunarPhaseDialog, [],
     'showLunarPhaseDialog 0-arg (ModalsController)');
   assertOk(rpcSchemas.globalOpenBucketListModal, [],
@@ -142,10 +133,10 @@ function run() {
   assertOk(rpcSchemas.getPluginTiers, [],
     'getPluginTiers 0-arg');
 
-  // importCSVRules real 2-arg shape (logicTuner). The previous
+  // importCSVRules real 2-arg shape. The previous
   // z.tuple([z.array(looseObj)]) rejected this every time — live bug.
   assertOk(rpcSchemas.importCSVRules, ['Logic', [{ key: 'cold', section: 'clothing' }]],
-    'importCSVRules 2-arg (logicTuner section + parsedRules)');
+    'importCSVRules 2-arg (section + parsedRules)');
 
   // ── 2. Malformed shapes are rejected ──────────────────────────────
   assertReject(rpcSchemas.getLunarForecastData, [loc, 'live', true],

@@ -1075,34 +1075,34 @@ async function runTests() {
       'GearLogicManagerComponent.js carries the Phase 14 marker comment');
   });
 
-  // 13. Phase 11 — Logic Tuner regression: getGearLogicHtml turned
-  // into a 400 VALIDATION_ERROR when the production client called
-  //   API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
-  // because the schema was a strict `z.tuple([])`. Widened to permissive
-  // (matching the Phase 8/9 convention for signatures with varying
-  // arg counts) so a future tighten-to-precise-tuple refactor needs to
-  // consciously update the test below.
-  await tester.group('API.rpc — Phase 11 allowlist additions', (t) => {
+  // 13. The Pack List Optimizer modal (`smc-pack-optimizer`) is REMOVED — the
+  // Gear Optimizer panel is the gear-logic surface now, so the
+  // `getGearLogicHtml` RPC went with it. This group is the tripwire for that
+  // removal: a re-added method on ANY of the three sides (transport allowlist,
+  // Zod schema registry, client cache policy) puts a dead call back on the
+  // wire, and a call nothing can serve is exactly the failure class the
+  // removal was meant to end.
+  await tester.group('API.rpc — the retired Pack List Optimizer stays gone', (t) => {
+    const nodeFs = require('fs');
     const { rpcSchemas, ALLOWLIST } = require(path.join(__dirname, '..', 'server', 'rpc-schemas.js'));
-    t.assert(ALLOWLIST.indexOf('getGearLogicHtml') !== -1,
-      'getGearLogicHtml is still in the ALLOWLIST (Phase 11 widened only its schema, not its presence)');
+    t.assert(ALLOWLIST.indexOf('getGearLogicHtml') === -1,
+      'getGearLogicHtml is NOT in the ALLOWLIST (the modal that called it is gone)');
+    t.assert(rpcSchemas.getGearLogicHtml === undefined,
+      'getGearLogicHtml has no schema (a schema with no handler is a 500 waiting to happen)');
 
-    // Permissive should accept 0, 1, 2, and 3 args — the production
-    // client consistently passes 3 today (clientOverrides, currentActivity,
-    // dogComing) and the legacy z.tuple([]) was breaking that path. If
-    // we tighten to a precise tuple later, these three "reject"
-    // assertions flip — which is the signal to update the schema AND
-    // the test in lockstep.
-    const schema = rpcSchemas.getGearLogicHtml;
-    t.assert(schema && typeof schema.safeParse === 'function', 'getGearLogicHtml schema is a Zod instance');
-    t.assert(schema.safeParse([]).success === true,
-      'getGearLogicHtml accepts 0 args (matches server default for currentActivity)');
-    t.assert(schema.safeParse([{ foo: 1 }]).success === true,
-      'getGearLogicHtml accepts 1 arg (clientOverrides only)');
-    t.assert(schema.safeParse([{ foo: 1 }, 'hiking']).success === true,
-      'getGearLogicHtml accepts 2 args (clientOverrides + currentActivity)');
-    t.assert(schema.safeParse([{ foo: 1 }, 'hiking', true]).success === true,
-      'getGearLogicHtml accepts 3 args (full client contract: overrides + activity + dogComing)');
+    const policySrc = nodeFs.readFileSync(path.join(__dirname, 'rpc-cache-policy.mjs'), 'utf8');
+    t.assert(!/^\s*getGearLogicHtml\s*:/m.test(policySrc),
+      'getGearLogicHtml has no client cache-policy entry');
+
+    // And the surface that opened it: neither the opener nor the fragment it
+    // lazy-loaded may come back.
+    const mcSrc = nodeFs.readFileSync(path.join(__dirname, '..', 'src', 'controllers', 'ModalsController.html'), 'utf8');
+    t.assert(!/^\s*(async\s+)?function\s+globalOpenGearConfigurationDirect\b/m.test(mcSrc),
+      'ModalsController does not define globalOpenGearConfigurationDirect again');
+    t.assert(!mcSrc.includes("'logic-tuner'"),
+      "ModalsController no longer warms the retired 'logic-tuner' fragment");
+    t.assert(!nodeFs.existsSync(path.join(__dirname, '..', 'src', 'components', 'logicTuner', 'logicTuner.html')),
+      'the logic-tuner fragment source is deleted, not merely unreferenced');
   });
 
   // 14b. Phase 14 — script-blob PARSE GUARD. The Pack List Optimizer
@@ -1111,20 +1111,12 @@ async function runTests() {
   // causing the entire Component_LogicTuner.html <script> block to
   // fail `new Function()`. This regression class can repeat any time
   // a partial Phase N replacement edits just the opening of a block
-  // without consuming the matching closing brace. The cheapest
-  // universal guard is a parse check on every source .html file's
-  // <script> block — a syntax error here is a P0 (blank page, no
-  // console output) that bypasses all functional test pins.
-  //
-  // Strategy: walk every *.html at the project root that contains
-  // a <script>…</script> block, extract the body, and assert
-  // `new Function(body)` succeeds. Any failure is fatal because the
-  // test suite cannot catch user-visible JavaScript regressions if
-  // the script itself doesn't parse. The user-visible test result of
-  // a regression is a blank modal (matches the production symptom
-  // we just fixed). public/index.html is intentionally out of scope —
-  // it is a generated build artifact regenerated by
-  // `node server/build-html.js`, not edited by hand.
+  // without consuming the matching closing brace. The surviving
+  // Phase-14-touched file is the GLM component, so the guard runs there.
+  // public/index.html is intentionally out of scope — it is a generated
+  // build artifact regenerated by `node server/build-html.js`, never
+  // hand-edited, and a blank page with no console output is exactly what a
+  // syntax error in a hand-edited block looks like.
   await tester.group('API.rpc — Phase 14 parse guard for Phase-14-touched files', async (t) => {
     // SCOPE: Narrow to ONLY the files Phase 14 actually edited. The
     // earlier broad walk over every root .html produced 7 false-
@@ -1138,25 +1130,7 @@ async function runTests() {
     const path = require('path');
     const projectRoot = path.join(__dirname, '..');
     let parseFailures = [];
-    // 1. Component_LogicTuner.html — the file that triggered the
-    //    blank-page bug. Strip Google Apps Script style <? ... ?>
-    //    and <?!= ... ?> template-injection tags so new Function()
-    //    only parses genuine JS (the .html file is server-concatenated
-    //    into public/index.html, but the in-house harness parses the
-    //    root .html directly).
-    const tunerSrc = fs.readFileSync(path.join(projectRoot, 'src/components/logicTuner/logicTuner.html'), 'utf8');
-    const tunerMatch = tunerSrc.match(/<script>([\s\S]*?)<\/script>/);
-    if (tunerMatch) {
-      const stripped = tunerMatch[1].replace(/<\?[^>]+>/g, 'null');
-      try {
-        new Function(stripped);
-      } catch (e) {
-        parseFailures.push('Component_LogicTuner.html (' + e.message + ')');
-      }
-    } else {
-      parseFailures.push('Component_LogicTuner.html (no <script> block found — file was emptied?)');
-    }
-    // 2. src/components/GearLogicManagerComponent.mjs — the canonical gear-manager
+    // 1. src/components/GearLogicManagerComponent.mjs — the canonical gear-manager
     //    file (Phase 8b retired the .js mirror; this is the ESM
     //    canonical). `new Function()` cannot parse ESM `export` /
     //    `import` keywords, so we shell out to `node --check` which
@@ -1181,23 +1155,6 @@ async function runTests() {
     }
     t.assert(parseFailures.length === 0,
       'Phase-14-touched files parse cleanly (no orphan braces / invalid syntax). Failures: ' + JSON.stringify(parseFailures));
-  });
-
-  // 14c. Phase 14 — spot-check the SPECIFIC orphan-code pattern that
-  // triggered the blank-page bug. Component_LogicTuner.html must not
-  // contain a stray btn-reset-hover injection (the inner if/else
-  // that was orphaned). A future Phase N partial replacement that
-  // reintroduces the reset button would re-introduce the orphan code
-  // path. This guard catches that specific failure mode even if the
-  // parse check above is somehow bypassed.
-  await tester.group('API.rpc — Phase 14 orphan-code spot check (reset button injection)', async (t) => {
-    const fs = require('fs');
-    const path = require('path');
-    const tunerSrc = fs.readFileSync(path.join(__dirname, '..', 'src/components/logicTuner/logicTuner.html'), 'utf8');
-    t.assert(!tunerSrc.includes('btn-reset-hover'),
-      'Component_LogicTuner.html contains NO btn-reset-hover injection — the reset button affordance is gone (Phase 14)');
-    t.assert(!tunerSrc.includes("window.globalResetLogicRule('${key}')"),
-      'Component_LogicTuner.html contains NO globalResetLogicRule onclick — no reset affordance anywhere');
   });
 
   // 17. Phase 17 — BulkActionsBar Quick Edit palette + divider contract.
@@ -1574,7 +1531,7 @@ async function runTests() {
 
     // (f) Parse guard — extract every <script>…</script> block in the
     //     file and assert it parses as a JavaScript function body. The
-    //     Phase 14 guard (for Component_LogicTuner.html + GLM) was
+    //     Phase 14 guard (for the GLM component) was
     //     motivated by a partial-replacement regression that left an
     //     orphan `}` and blanked the page with no console signature.
     //     Mirroring that pattern for src/components/GearPreviewOverlay.html

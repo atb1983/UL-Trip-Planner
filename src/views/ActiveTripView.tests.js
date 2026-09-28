@@ -1224,8 +1224,23 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   // icon + main column, big Sora temp, lo sub-temp, summary, chip row).
   tester.assert(/\.ha-wx \{/.test(cssSrc) && /border-radius: 14px;/.test(cssSrc),
     '.ha-wx is the rich rounded weather block');
-  tester.assert(/\.ha-wx \.wx-ico \{[\s\S]*?font-size: 40px;/.test(cssSrc),
-    'weather icon is the mockup-sized 40px glyph');
+  // The icon size was pinned here as a 40px literal, which was a FALSE claim:
+  // `.ha-telemetry-capsule .ha-wx .wx-ico` (three classes) beat this rule (two)
+  // and rendered 16px — the SAME size as the temperature beside it, so the
+  // condition glyph was the least prominent thing in the cell (user request:
+  // "the weather icon could be bigger"). Both rules now read ONE custom
+  // property, so there is no longer a number here that does not apply.
+  const icoVar = /--ha-wx-ico:\s*(\d+)px;/.exec(cssSrc);
+  tester.assert(!!icoVar && Number(icoVar[1]) >= 20,
+    'the condition glyph is sized from --ha-wx-ico and is bigger than the temp (got '
+      + (icoVar ? icoVar[1] + 'px' : 'no --ha-wx-ico') + ')');
+  tester.assert(/\.ha-telemetry-capsule \.ha-wx \.wx-ico \{\s*font-size: var\(--ha-wx-ico/.test(cssSrc)
+    && /\.ha-wx \.wx-ico \{ font-size: var\(--ha-wx-ico/.test(cssSrc),
+    'both icon rules read that one property — no rule states a size that never applies');
+  // The hi/lo row's indent is "past the icon", so it is DERIVED from the same
+  // property. It used to be a hand-tuned 22px literal tuned to a 16px glyph,
+  // which is why a bigger icon slid the two numbers underneath it. Asserted
+  // below, next to the other hiloRule reads.
   tester.assert(/\.ha-wx \.wx-temp \{[\s\S]*?font-size: 26px;/.test(cssSrc),
     'big temp line matches the mockup size');
   // Rule-scoped: the old form let `[\s\S]*?` run past the closing brace into a
@@ -1239,6 +1254,23 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'high temp is the emphasized value');
   tester.assert(!!loRule && /font-weight: 400;/.test(loRule[1]) && /--text-secondary/.test(loRule[1]),
     'low temp is the muted, lighter-weight sub-value');
+  // The indent that aligns the two numbers under the temp is DERIVED from the
+  // icon's own size (icon + the cell's 6px gap). It was a hand-tuned 22px
+  // literal tuned to a 16px glyph — which is exactly why enlarging the icon
+  // would have slid "35° 27°" underneath it.
+  tester.assert(/padding-left: calc\(var\(--ha-wx-ico[^)]*\) \+ 6px\);/.test(hiloRule ? hiloRule[1] : ''),
+    'the hi/lo indent is derived from the icon size, never a second literal');
+  // Each number says WHICH it is, so the pair is not read by COLOUR alone
+  // (orange = high, white = low) and "35° 27°" is not ambiguous. They are
+  // SYMBOLS, not words: no i18n key, and they read the same in every locale —
+  // the cell's accessible name already spells out "high 35° · low 27°".
+  tester.assert(/\.wx-hilo \.wx-hi::before[^{]*\{[^}]*content: '\\2191'/.test(cssSrc)
+    && /\.wx-hilo \.wx-lo::before[^{]*\{[^}]*content: '\\2193'/.test(cssSrc),
+    'the hi/lo pair carries a direction marker on each side (not colour-only)');
+  // The "now" dot pulses forever and had NO reduced-motion opt-out (the
+  // capsule's reduced-motion block only dropped .ha-row2's transition).
+  tester.assert(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.fc-hero-now-dot \{ animation: none; \}/.test(cssSrc),
+    'the hero now-dot pulse has a prefers-reduced-motion opt-out');
   // Retired feature, guarded both ways: the capsule's verbose one-line summary
   // (.wx-desc) was replaced by the persistent hi/lo line, so no template
   // reference (asserted above) and no hero rule may survive it. The legacy
@@ -1610,6 +1642,74 @@ tester.group('Group 4-E — atLocForOrigin falls back to stored home coords for 
   const sb2 = runOrchestratorInSandbox(win2);
   tester.assert(sb2.atLocForOrigin('My Location') === null,
     'no stored home coords → origin stays unresolvable (null)');
+});
+
+// ─── Group 4-F: the hero's place label reads through the ONE owner ────────
+// `atPlaceDisplayName` (the hero band + the row-2 chip) and `_atPlaceLabel`
+// (the archive title) each used to answer "is this label a coordinate?" with
+// their OWN regex, and there were four private copies of that question in the
+// app with four different separator/range rules. They now ask
+// RouteUiHelpers (tripPlaceLabel / isCoordinateLabel / coordinatePair), so a
+// label cannot read one way here and another way in the Trip Dialer.
+// Mutation targets: restoring either private regex fails this group.
+tester.group('Group 4-F — hero + archive place labels resolve through the shared owner', function () {
+  const win = makeDefaultSandboxWindow();
+  // The saved home base: a waypoint stored with raw coordinates that IS this
+  // place must read as the user's own words, never as numbers.
+  win.localStorage.setItem('user_location_coords', JSON.stringify({ lat: 38.984, lon: -3.9298 }));
+  win.localStorage.setItem('user_location_name', 'Toledo');
+  const sb = runOrchestratorInSandbox(win);
+
+  // The band / chip: a comma-separated coordinate label at the home base.
+  tester.assertEq(sb.atPlaceDisplayName('38.9840, -3.9298', 38.984, -3.9298), 'My Location',
+    'a home-base waypoint stored as coordinates reads as My Location');
+  // The rule that only the shared owner gets right: a SPACE-separated pair is
+  // the same coordinate label. The hero's private regex demanded a comma, so
+  // this stayed as raw numbers here while every other surface called it a
+  // coordinate.
+  tester.assertEq(sb.atPlaceDisplayName('38.9840 -3.9298', 38.984, -3.9298), 'My Location',
+    'a space-separated coordinate label is the same label (comma-only regexes missed it)');
+  // A mid-route pinned point with no name keeps its numbers: never invent.
+  tester.assertEq(sb.atPlaceDisplayName('40.4168, -3.7038', 40.4168, -3.7038), '40.4168, -3.7038',
+    'a foreign coordinate point keeps its numbers (no name is invented)');
+  // A real name passes through untouched.
+  tester.assertEq(sb.atPlaceDisplayName('Ridge', 38.984, -3.9298), 'Ridge',
+    'a named waypoint is verbatim, even at the home coordinates');
+  tester.assertEq(sb.atPlaceDisplayName('', 1, 2), '', 'an empty name stays empty');
+
+  // The archive title: { label, isCoords }.
+  const byName = sb._atPlaceLabel({ origin: '38.9840,-3.9298', originName: 'Toledo' });
+  tester.assert(byName.label === 'Toledo' && byName.isCoords === false,
+    'archive prefers the resolved name over the coordinate label (got ' + JSON.stringify(byName) + ')');
+  // The same rule where NOTHING else can rescue it: a name for coordinates
+  // that are NOT the home base. Reading the raw label here is what put
+  // "40.42, -3.70" in the history list as a trip's name.
+  const byForeignName = sb._atPlaceLabel({ origin: '40.4168,-3.7038', originName: 'Madrid' });
+  tester.assert(byForeignName.label === 'Madrid' && byForeignName.isCoords === false,
+    'a name for a FOREIGN coordinate point wins over the coordinates (got ' + JSON.stringify(byForeignName) + ')');
+  const byHome = sb._atPlaceLabel({ origin: '38.9840,-3.9298' });
+  tester.assert(byHome.label === 'Toledo' && byHome.isCoords === false,
+    'a coordinate origin AT the home base is archived as the home name (got ' + JSON.stringify(byHome) + ')');
+  const byCoords = sb._atPlaceLabel({ origin: '40.4168,-3.7038' });
+  tester.assert(byCoords.label === '40.42, -3.70' && byCoords.isCoords === true,
+    'a foreign coordinate origin is archived as a 2-decimal label + isCoords (got ' + JSON.stringify(byCoords) + ')');
+  // The legacy mission-params field keeps its old turn: it outranked the raw
+  // `origin` LABEL, which is a route's "Waypoint 1" rather than a place.
+  const byCity = sb._atPlaceLabel({ origin: 'Waypoint 1', cityInput: 'Madrid' });
+  tester.assert(byCity.label === 'Madrid' && byCity.isCoords === false,
+    'cityInput still outranks a route label (got ' + JSON.stringify(byCity) + ')');
+  const nameWins = sb._atPlaceLabel({ origin: 'Waypoint 1', cityInput: 'Madrid', originName: 'Segovia' });
+  tester.assert(nameWins.label === 'Segovia',
+    'originName still outranks cityInput (got ' + JSON.stringify(nameWins) + ')');
+  tester.assertEq(sb._atPlaceLabel({}).label, '', 'nothing at all → an empty label');
+
+  // ONE owner, no private copy: this file must carry no coordinate-pair regex
+  // of its own (this is how the four copies drifted apart).
+  const viewSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(!/AT_COORD_NAME_RE/.test(viewSrc),
+    'ActiveTripView.mjs has no private coordinate-name regex any more');
+  tester.assert(/atPlaceSeams/.test(viewSrc) && /tripPlaceLabel/.test(viewSrc),
+    'the view resolves its place seams through the shared owner');
 });
 
 // ─── Group 4-B: hero stat badges hydrated from draft (distance/duration) ────
@@ -15444,7 +15544,7 @@ tester.group('factual hazards localize with the active locale (user request: haz
 //   scenario 3 (weather warnings too): amber CONFIRM & CONTINUE (no emerald
 //     one-click start), gear row in the review dialog + soft-caution deploy
 //     dialog (confirm-or-ignore) — never a hard gate.
-tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pack is confirmed, green after', function () {
+tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pack is confirmed, green after; the footer pill stands down for an unacknowledged hazard', function () {
   function makeClassList() {
     const cls = {};
     return {
@@ -15604,6 +15704,91 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
   // GearPackCore.gearPackChecklistProgress as window.gearPackChecklistProgress)
   // is what every count states. A pair the closet/checklist cannot produce
   // proves the CTA read the bridge.
+
+  // User request: hide the "Review gear pack" pill while serious hazards are
+  // still to be confirmed. The red REVIEW HAZARDS & CONTINUE CTA and the
+  // "Serious hazards require review before you can continue" hint already
+  // name the one thing to do; an amber gear pill beside them is a second,
+  // competing instruction in the same row — and the pack is not what blocks.
+  //
+  // The important half is what must NOT break: the pill was one of two routes
+  // to the gear review, and the hero Gear tool chip hides ITSELF whenever the
+  // pill is up (Group 41-F). If only the pill stood down, the gear review would
+  // have quietly left the screen. Both now read ONE predicate, so when the
+  // pill stands down the hero chip comes back for it.
+  const w2 = runOrchestratorInSandbox(makeDefaultSandboxWindow()).window;
+
+  // Red hazard unacknowledged + a pending pack → the pill stands down.
+  const hazard = runDeployRow(w2, {
+    intensity: 'high',
+    checklist: { Pack: false, 'Sleep bag': false, Shell: false },
+    confirmState: { weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, tripState: 'pre-deploy' },
+  });
+  tester.assert(hazard.gearBtn.style.display === 'none' && hazard.gearBtn._hidden,
+    'unacknowledged serious hazards → the Review gear pack pill is hidden');
+  tester.assert(hazard.wxLabel === 'REVIEW HAZARDS & CONTINUE' && hazard.wxIcon === '🚩',
+    'the hazard CTA is the single footer instruction (got "' + hazard.wxLabel + '")');
+  tester.assert(hazard.wxCta._attrs['title'].indexOf('gear pack also pending') !== -1,
+    'the pack is still named — on the hazard action itself, where it belongs');
+  tester.assert(hazard.hintTxt.textContent.indexOf('Serious hazards require review') !== -1,
+    'the footer hint names the hazard, not the pack');
+
+  // The pill is the ONLY thing that changed. The gear review is still owed and
+  // still reachable: the hero Gear tool chip returns, because it reads the same
+  // predicate the pill is painted with.
+  const toolsCap = {};
+  const toolCanvas = {
+    querySelector: function (sel) {
+      const mk = function () {
+        return { style: { display: '' }, classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+          setAttribute: function () {}, getAttribute: function () { return null; } };
+      };
+      if (sel === '#sc-gear') return toolsCap.gear = toolsCap.gear || mk();
+      if (sel === '#sc-journal') return mk();
+      if (sel === '#at-hero-tools') return toolsCap.cluster = toolsCap.cluster || { style: { display: '' } };
+      if (sel === '.hf-tool-sep') return { style: { display: '' } };
+      if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) { toolsCap.gearStatus = v; } };
+      if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  w2.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]));
+  w2.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: seedActivityFor('high'), startDate: '2026-08-14T06:00', intensity: 'high',
+    crew: 'solo', durationDays: 1,
+  }));
+  w2.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, tripState: 'pre-deploy',
+  }));
+  w2.atHydrateHeroTools(toolCanvas);
+  tester.assert(toolsCap.gear.style.display !== 'none',
+    'the hero Gear chip comes BACK for the gear review the pill stood down for (got display "'
+      + toolsCap.gear.style.display + '")');
+  tester.assert(toolsCap.gearStatus === 'Review gear first',
+    'and carries its own "Review gear first" status (got: ' + toolsCap.gearStatus + ')');
+
+  // Control: the pill is NOT hidden merely because weather warnings exist. A
+  // MED-only caution is the "Review Warnings" pill's business and the gear pill
+  // still shows beside it (scenario 3 above) — the rule is SERIOUS hazards.
+  const medOnly = runDeployRow(w2, {
+    intensity: null,
+    checklist: { Pack: false, 'Sleep bag': false, Shell: false },
+    confirmState: { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' },
+  });
+  tester.assert(medOnly.gearBtn.style.display === '',
+    'a MED-only caution does not hide the gear pill (got display "' + medOnly.gearBtn.style.display + '")');
+
+  // Control: the pack confirmed → the pill is gone for its own reason, hazards
+  // or not.
+  const confirmed = runDeployRow(w2, {
+    intensity: 'high',
+    checklist: { Pack: true, 'Sleep bag': true, Shell: true },
+    confirmState: { weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' },
+  });
+  tester.assert(confirmed.gearBtn.style.display === 'none',
+    'a confirmed pack hides the pill regardless (got display "' + confirmed.gearBtn.style.display + '")');
+
+
   try {
     w.gearPackChecklistProgress = function () { return { packed: 5, total: 9, pct: 56 }; };
     const s5 = runDeployRow(w, { intensity: 'low', checklist: { Pack: false } });

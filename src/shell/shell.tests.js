@@ -5088,6 +5088,87 @@ async function runTests() {
     t.assert(secondUnmounts === 1, 'proceed() is one-shot (a guard answering twice cannot close twice)');
   });
 
+  // ─── 26b. PreferencesPanel: a named section lands on that section ────
+  // A drill-down that names a section (the Trip Dialer's "Manage Plugins"
+  // advisor card, the readiness rows, the API-key jumps) passed the SHORT
+  // name 'plugins' / 'apikeys', but the hub's sections are `sec-*` ids. The
+  // panel mounted and the jump silently did nothing, so the card that says
+  // "Manage Plugins" opened Preferences on the default section.
+  //
+  // The second half is the part that made it invisible: the sections live
+  // only inside .sheet-full-only, which is hidden while the wrapper is not
+  // fullscreen. So even a correctly-resolved section was activated on a
+  // layer the user never sees. Naming a section now implies the full panel.
+  await tester.group('PreferencesPanel: a requested section resolves AND opens the full panel', (t) => {
+    // Guards the harness itself: a rename of the mount seam must fail here as
+    // a precondition, not as five confusing "never called" assertions.
+    const t_precondition = (cond) => { if (!cond) throw new Error('precondition: preferencesPanelMount seam is missing'); };
+    const ppSrc = stripEsm(fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'PreferencesPanel.mjs'), 'utf8'));
+    const mountWith = (props) => {
+      const loaded = [];
+      const wired = [];
+      const enteredFullscreen = [];
+      const fullRoot = { __fullRoot: true };
+      const wrapper = { classList: { add: (c) => enteredFullscreen.push(c) } };
+      const slotEl = {
+        innerHTML: '',
+        // The full root is found by both the loader and the fullscreen jump.
+        querySelector: (sel) => (sel.indexOf('pref-root') !== -1 ? fullRoot : null),
+        closest: () => wrapper,
+      };
+      const sandbox = buildSandbox({
+        window: {
+          getMarkup: () => '<div class="pref-root"></div>',
+          getCondensedMarkup: () => '<div class="pref-condensed-hero"></div>',
+          globalLoadPreferencesContent: (root, section) => loaded.push(section),
+          wirePreferenceHandlers: (root, section) => wired.push(section),
+          globalWirePrefTierSwitcher: () => {},
+          __phase141UpsellInit: () => {},
+        },
+      });
+      vm.runInContext(ppSrc, sandbox);
+      // The GAS include exposes bare function declarations, so the mount is a
+      // context global rather than a window property.
+      const mount = sandbox.preferencesPanelMount || sandbox.window.preferencesPanelMount;
+      t_precondition(typeof mount === 'function');
+      mount(slotEl, props);
+      return { loaded, wired, enteredFullscreen, slotEl };
+    };
+
+    // The reported case: the Trip Dialer advisor passes 'plugins'.
+    const byShort = mountWith({ section: 'plugins' });
+    t.assert(byShort.loaded[0] === 'sec-plugins',
+      "the short name 'plugins' resolves to the real section id (got "
+        + JSON.stringify(byShort.loaded[0]) + ')');
+    t.assert(byShort.enteredFullscreen.indexOf('fullscreen') !== -1,
+      'naming a section opens the FULL panel, not the condensed drawer');
+
+    // The same for the other short name in circulation.
+    const byKeys = mountWith({ section: 'apikeys' });
+    t.assert(byKeys.loaded[0] === 'sec-apikeys',
+      "the short name 'apikeys' resolves to the real section id (got "
+        + JSON.stringify(byKeys.loaded[0]) + ')');
+
+    // A caller that already speaks `sec-*` is passed through untouched -
+    // normalization must not double-prefix it.
+    const byId = mountWith({ section: 'sec-plugins' });
+    t.assert(byId.loaded[0] === 'sec-plugins',
+      "an already-correct 'sec-plugins' id is passed through, not re-prefixed");
+
+    // Control: no section requested means the default section and the normal
+    // condensed drawer, so the change is scoped to the drill-downs.
+    const noSection = mountWith();
+    t.assert(noSection.loaded[0] === 'sec-preferences'
+      && noSection.enteredFullscreen.length === 0,
+      'with no section requested the panel still opens condensed on the default section');
+
+    // And the fullscreen jump re-drives the section, so the activation is not
+    // only a mount-time side effect that a later re-render can lose.
+    const jumped = mountWith({ section: 'plugins' });
+    t.assert(jumped.wired.indexOf('sec-plugins') !== -1,
+      'entering the full panel drives the section it was asked for');
+  });
+
   // ─── 27. P5.1 + P5.2 static source check: panel adapters ───────────
   await tester.group('P5.1 + P5.2 static source check: panel adapters follow conventions', (t) => {
     const ppSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'PreferencesPanel.mjs'), 'utf8');

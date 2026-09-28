@@ -769,7 +769,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <span class="td-env-wx-feel" data-bind="env-feel"></span>
         </span>
         <span class="td-env-wx-side">
-          <span class="td-env-wx-hilo" data-bind="env-temp-range" hidden></span>
           <!-- v2 inline metrics (was .td-env-wx-tiles grid below banner) -->
           <span class="td-env-wx-metrics">
             <span class="td-env-wx-tile">

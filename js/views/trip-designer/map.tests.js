@@ -1,0 +1,201 @@
+// Regression suite for the trip designer's route cache status dots.
+//
+// The defect this pins is an ESLint finding with a real behaviour change
+// behind it: `tdRefreshRouteCacheBadges` ended with a bare
+// `return window.OfflineMapAction.hydrateBadges({...})`, and the block below it
+// — which mirrors the resolved badge state onto each row's inline
+// `[data-route-status]` dot — was UNREACHABLE. ESLint reported dead code; the
+// user-visible effect is that a route with a real offline copy kept reading as
+// uncached in the designer's route list.
+//
+// The ordering is the whole difficulty. `hydrateBadges` paints the badges
+// ASYNCHRONOUSLY (one shared `isRouteCached` read per route, settled through
+// Promise.all) and the dot block READS that painted state
+// (`badgeEl.hidden` / `.cached` / `.partial`). So the block cannot simply move
+// above the call — that would read the PREVIOUS render's badges. It runs when
+// the promise settles, on both outcomes.
+//
+// Every check is AWAITED. An earlier draft of this file routed async checks
+// through a sync `check()` that ignored the returned promise, so a failing
+// async assertion would have been dropped silently and the suite would report
+// green.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const mapSrc = fs.readFileSync(path.join(__dirname, 'map.mjs'), 'utf8');
+
+let passed = 0;
+const failures = [];
+
+/** Run one check, awaiting it, and record the outcome. */
+async function check(name, fn) {
+  try {
+    await fn();
+    passed++;
+    process.stdout.write('  \u2713 ' + name + '\n');
+  } catch (e) {
+    failures.push(name + ' \u2014 ' + e.message);
+    process.stdout.write('  \u2717 ' + name + '\n');
+  }
+}
+
+// ── Harness ─────────────────────────────────────────────────────────────
+// Only tdRefreshRouteCacheBadges is exercised, so the module is not evaluated
+// wholesale: the function source is sliced out and run in its own context with
+// the two module-level helpers it calls stubbed.
+const FN_START = 'globalThis.tdRefreshRouteCacheBadges = function';
+const FN_END = '\n};';
+const fnStart = mapSrc.indexOf(FN_START);
+const fnSrc = mapSrc.slice(fnStart, mapSrc.indexOf(FN_END, fnStart) + FN_END.length);
+
+function makeRow(id, { badgeHidden = true, badgeClass = '' } = {}) {
+  const badge = {
+    hidden: badgeHidden,
+    classList: {
+      _s: new Set(badgeClass.split(' ').filter(Boolean)),
+      contains(c) { return this._s.has(c); },
+    },
+  };
+  const cacheItem = { hidden: true };
+  const partialItem = { hidden: true };
+  const statusEl = {
+    attrs: {},
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return k === 'data-route-status' ? id : this.attrs[k]; },
+    querySelector(sel) {
+      if (sel === '.td-route-status-item.is-cache') return cacheItem;
+      if (sel === '.td-route-status-item.is-partial') return partialItem;
+      return null;
+    },
+  };
+  return { statusEl, badge, cacheItem, partialItem };
+}
+
+const WARMED = [{ id: 'r1', mapCachedAt: 1700000000, mapCacheZoomMin: 12, mapCacheZoomMax: 16 }];
+
+function mountRefresh(seam, routes = WARMED) {
+  const row = makeRow('r1');
+  const canvasEl = {
+    querySelectorAll: (sel) => (sel === '[data-route-status]' ? [row.statusEl] : []),
+    querySelector: () => row.badge,
+  };
+  const ctx = {
+    globalThis: { OfflineMapAction: seam },
+    // The guard reads `window.OfflineMapAction`, so the seam must be on window
+    // or the function early-returns and nothing under test runs.
+    window: { OfflineMapAction: seam },
+    // The helpers are called as BARE globals (`tdReadSavedRoutes(...)`), so
+    // they are context properties — not hung off globalThis, which is a
+    // different object inside the vm.
+    tdReadSavedRoutes: () => routes,
+    tdResolveBadgeText: (key, fallback) => fallback,
+    Promise, Object, String, Array, Math, Boolean, console,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fnSrc, ctx);
+  return { row, call: () => ctx.globalThis.tdRefreshRouteCacheBadges(canvasEl) };
+}
+
+/** A seam that paints the badge and settles ONE MICROTASK later, like the real one. */
+function deferredSeam() {
+  let resolvePaint;
+  const painted = new Promise((res) => { resolvePaint = res; });
+  return {
+    painted,
+    seam: { hydrateBadges: () => painted },
+    paint(after) {
+      Promise.resolve().then(() => { after(); resolvePaint(1); });
+    },
+  };
+}
+
+const drain = () => new Promise((r) => setTimeout(r, 0));
+
+// ── The suite ───────────────────────────────────────────────────────────
+
+process.stdout.write('\nroute cache status dots: the sync is reachable and ordered\n');
+
+await check('the dot sync is not dead code (the ESLint finding itself)', () => {
+  assert.ok(/\.then\(syncStatusDots, syncStatusDots\)/.test(fnSrc),
+    'the dot sync must be attached to the paint promise, not stranded after a return');
+  assert.ok(!/return window\.OfflineMapAction\.hydrateBadges/.test(fnSrc),
+    'there must be no bare `return hydrateBadges(...)` orphaning the dot block');
+});
+
+await check('the dots follow the ASYNC badge paint, not the previous render', async () => {
+  const d = deferredSeam();
+  const m = mountRefresh(d.seam);
+  d.paint(() => { m.row.badge.hidden = false; m.row.badge.classList._s.add('cached'); });
+  const ret = m.call();
+  assert.ok(ret && typeof ret.then === 'function',
+    'the paint promise is still returned to the two call sites that ignore it');
+  assert.equal(m.row.statusEl.attrs['data-cached'], undefined,
+    'nothing is synced before the badges resolve — a sync here would read stale state');
+  await d.painted; await drain();
+  assert.equal(m.row.statusEl.attrs['data-cached'], 'true', 'data-cached follows the resolved route');
+  assert.equal(m.row.cacheItem.hidden, false, 'the cached dot is SHOWN once the badge is painted');
+  assert.equal(m.row.partialItem.hidden, true, 'the partial dot stays hidden for a full cache');
+});
+
+await check('a PARTIAL cache shows the partial dot, not the cached one', async () => {
+  const d = deferredSeam();
+  const m = mountRefresh(d.seam);
+  d.paint(() => { m.row.badge.hidden = false; m.row.badge.classList._s.add('partial'); });
+  m.call();
+  await d.painted; await drain();
+  assert.equal(m.row.partialItem.hidden, false, 'the partial dot is shown for a partial cache');
+  assert.equal(m.row.cacheItem.hidden, true, 'the cached dot is NOT shown for a partial cache');
+});
+
+await check('a failed cache read leaves the dot hidden (no false "cached" claim)', async () => {
+  const d = deferredSeam();
+  const m = mountRefresh(d.seam);
+  d.paint(() => { m.row.badge.hidden = true; m.row.badge.classList._s.delete('cached'); });
+  m.call();
+  await d.painted; await drain();
+  assert.equal(m.row.cacheItem.hidden, true, 'a failed read must not light the cached dot');
+});
+
+await check('a seam that paints synchronously and returns nothing still syncs', async () => {
+  let m;
+  const seam = { hydrateBadges: () => { m.row.badge.hidden = false; m.row.badge.classList._s.add('cached'); } };
+  m = mountRefresh(seam);
+  const ret = m.call();
+  await drain();
+  assert.equal(ret, undefined, 'an absent promise is returned unchanged');
+  assert.equal(m.row.cacheItem.hidden, false, 'the dots are synced for a synchronous seam too');
+});
+
+await check('a route with no download marker never claims a cached dot', async () => {
+  const d = deferredSeam();
+  const m = mountRefresh(d.seam, [{ id: 'r1' }]); // no mapCachedAt → never warmed
+  d.paint(() => { m.row.badge.hidden = true; });
+  m.call();
+  await d.painted; await drain();
+  assert.equal(m.row.statusEl.attrs['data-cached'], 'false', 'data-cached is false without a marker');
+  assert.equal(m.row.cacheItem.hidden, true, 'the cached dot stays hidden');
+});
+
+await check('a missing OfflineMapAction seam early-returns without throwing', async () => {
+  const row = makeRow('r1');
+  const canvasEl = { querySelectorAll: () => [row.statusEl], querySelector: () => row.badge };
+  const ctx = {
+    globalThis: {},
+    window: {},
+    tdReadSavedRoutes: () => WARMED,
+    tdResolveBadgeText: (key, fallback) => fallback,
+    Promise, Object, String, Array, Math, Boolean, console,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fnSrc, ctx);
+  assert.equal(ctx.globalThis.tdRefreshRouteCacheBadges(canvasEl), undefined,
+    'the guard returns early and nothing is painted or synced');
+});
+
+process.stdout.write(`\n${passed} passed, ${failures.length} failed\n`);
+failures.forEach((f) => process.stdout.write('  - ' + f + '\n'));
+process.exit(failures.length ? 1 : 0);

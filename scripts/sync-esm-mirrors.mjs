@@ -13,7 +13,7 @@
  * extraction lands a new `js/<feature>/<name>.mjs`, the runtime mirror
  * never gets copied and the browser sees a 404 on
  * `<script type="module" src="/js/<feature>/<name>.mjs">` references
- * in `public/index.html`, `public/logic-tuner.html`, etc.
+ * in `public/index.html`, `public/fragments/*.html`, etc.
  *
  * The vite config's `staticFilesPlugin.walkJs` was patched to be
  * RECURSIVE in Phase 51 PR-N1, so the modern pipeline

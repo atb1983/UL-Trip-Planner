@@ -2618,6 +2618,66 @@ async function runTests() {
       'all three are direct children → fully reordered by order list');
   });
 
+  await tester.group('place-name reading is delegated to the ONE owner (Dashboard)', (t) => {
+      // ── Place-name readers read through the ONE owner (migration group) ─────────
+      // Four surfaces used to answer "is this a coordinate pair?" with a private
+      // regex each, under four different rules, so the same home base printed as
+      // "My Location" on one surface and as raw numbers on another. All four now
+      // hand the DECISION to `RouteUiHelpers` and keep only their own presentation
+      // (rounding, range guard, role) local.
+      //
+      // These pin the DELEGATION, not the answer: the owner is stubbed with a
+      // sentinel, so no local re-implementation of the parse could produce it. The
+      // stub is also the only way to pin the case that motivated the migration —
+      // "40.4168 -3.7038", SPACE separated, which the private copies rejected and
+      // every other surface reads as coordinates.
+      const extractPlaceHelper = (src, name) => {
+        const i = src.indexOf('function ' + name + '(');
+        if (i < 0) throw new Error(name + ' not found');
+        let depth = 0;
+        for (let k = src.indexOf('{', i); k < src.length; k++) {
+          if (src[k] === '{') depth++;
+          else if (src[k] === '}') { depth--; if (!depth) return src.slice(i, k + 1); }
+        }
+        throw new Error('unbalanced braces in ' + name);
+      };
+      const loadPlaceHelper = (file, name, owner) => {
+        const src = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+        const seen = [];
+        const ctx = {
+          console: console,
+          String: String, Math: Math, isNaN: isNaN, parseFloat: parseFloat,
+          Object: Object, Array: Array,
+          window: {
+            RouteUiHelpers: {
+              coordinatePair: function (v) { seen.push(v); return owner(v); },
+              tripPlaceLabel: function (v, role) { seen.push([v, role]); return owner(v, role); },
+            },
+          },
+        };
+        vm.createContext(ctx);
+        vm.runInContext(extractPlaceHelper(src, name) + '\n__out = ' + name + ';', ctx);
+        return { fn: ctx.__out, seen: seen };
+      };
+      const SPACE_SEPARATED = '40.4168 -3.7038';
+      const pairOwner = function (v) {
+        return String(v).trim() === SPACE_SEPARATED ? { lat: 1.23456, lon: -2.34567 } : null;
+      };
+      // Dashboard: the hero trip name formats through the owner.
+      {
+        const dash = path.join(__dirname, 'DashboardView.mjs');
+        const h = loadPlaceHelper(dash, '_formatCoords', pairOwner);
+        const out = h.fn(SPACE_SEPARATED);
+        t.assert(out === '1.23, -2.35',
+          'the hero accepts the space-separated pair every other surface reads (got ' + out + ')');
+        t.assert(h.seen.length === 1 && h.seen[0] === SPACE_SEPARATED,
+          'the trimmed raw string reaches the owner (got ' + JSON.stringify(h.seen) + ')');
+        t.assert(h.fn('Buitrago del Lozoya') === 'Buitrago del Lozoya',
+          'a named place passes through untouched');
+        t.assert(h.fn('') === '', 'an empty value stays empty');
+      }
+  });
+
   return tester.report();
 }
 

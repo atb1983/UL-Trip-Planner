@@ -33,7 +33,6 @@ const ROOT = process.cwd();
 const SOURCE_FILES = [
   'src/components/AllGearManager.html',
   'src/components/GearEditDialog.html',
-  'src/components/logicTuner/logicTuner.html',
   'src/components/PreferencesPanel.html',
   'src/components/GearLogicManagerComponent.mjs',
   'src/views/JournalView.html',

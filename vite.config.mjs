@@ -4,7 +4,7 @@
  *
  * Goal: replace the custom `node server/build-html.js` build script
  * with `vite build`, producing functionally equivalent output for the
- * 5 entry HTMLs + 3 lazy-loaded fragments + static asset copies.
+ * 5 entry HTMLs + 2 lazy-loaded fragments + static asset copies.
  *
  * Architecture
  * ------------
@@ -167,7 +167,7 @@ const htmlEmitPlugin = (() => {
 // Plugin 2: Fragment emission (generateBundle, build only)
 // ──────────────────────────────────────────────────────────────────
 //
-// Mirrors the legacy `buildFragment` loop. For each of the 3
+// Mirrors the legacy `buildFragment` loop. For each of the 2
 // fragments, we read the source HTML, resolve its nested includes,
 // and emit it as an asset. Fragments are JS-only — no SOTs inlined
 // here (the main bundle has them).

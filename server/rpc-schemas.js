@@ -261,19 +261,6 @@ const dialogOpenerArgs = z.array(
 const showLunarPhaseDialog = dialogOpenerArgs;
 const globalOpenBucketListModal = dialogOpenerArgs;
 
-// Phase 11 (Logic Tuner regression) — now a precise typed tuple. The old
-// permissive shape accepted anything; the real contract is
-// `API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)`
-// with server signature `getGearLogicHtml(clientOverrides = null,
-// currentActivity = 'hiking', dogComing = false)`. All elements are
-// optional so 0/1/2/3-arg calls validate (matching the defaults) and
-// anything longer is rejected with a clean 400.
-const getGearLogicHtml = z.tuple([
-  looseObj.nullable().optional(),
-  z.string().optional(),
-  z.boolean().optional()
-]);
-
 // searchUnsplash(query) — all call sites (JournalView, EventImageHelper,
 // MapWidget) pass exactly 1 string.
 const searchUnsplash = z.tuple([z.string().max(500)]);
@@ -410,7 +397,6 @@ const rpcSchemas = {
   toggleMultipleItemsPacked,
 
   // ── gear logic rules ────────────────────────────────────────────────
-  getGearLogicHtml,
   getSleepLogicData,
   getClothingLogicData,
   deleteLogicRule,

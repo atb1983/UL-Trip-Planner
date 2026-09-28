@@ -73,8 +73,52 @@ function run() {
   // edit dialog and GearPackWidget mirror, so a drift here reorders every
   // surface.
   assert.deepEqual(norm(t.subs('Clothing')),
-    ['Accessories', 'Gloves', 'Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes'],
+    ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'],
     'Clothing subcategories ordered head → torso → legs → bottom/feet');
+  // The renamed subcategory VALUE (user request: "rename it anywhere else we
+  // still show Camp Layer"). The old token is DATA — it is on every item saved
+  // before the rename — so it must keep normalizing, and the map that owns it
+  // is this one (`SUBCATEGORY_ALIASES`), read by the display seams, the edit
+  // dialog and the one-pass store migration alike.
+  assert.equal(t.normalizeSubcategory('Clothing 🧥>Camp Layer'), 'Clothing 🧥>Static',
+    'a stored Camp Layer token normalizes to Static, parent preserved');
+  assert.equal(t.normalizeSubcategory('Camp Layer'), 'Static', '...and so does a bare token');
+  assert.equal(t.normalizeSubcategory('Clothing 🧥>Static'), 'Clothing 🧥>Static', 'Static is idempotent');
+  assert.equal(t.normalizeSubcategory('Clothing 🧥>Shell'), 'Clothing 🧥>Shell',
+    'a subcategory this taxonomy does not rename is untouched');
+  assert.equal(t.normalizeSubcategory(''), '', 'empty stays empty');
+  assert.equal(t.normalizeSubcategoryValue(['Clothing 🧥>Camp Layer', 'Clothing 🧥>Shell']).join('|'),
+    'Clothing 🧥>Static|Clothing 🧥>Shell', 'the array shape is preserved');
+  assert.equal(t.normalizeSubcategoryValue('Clothing 🧥>Camp Layer;Sleep 🫌>Bag'),
+    'Clothing 🧥>Static;Sleep 🫌>Bag', "the ';'-joined string shape is preserved");
+  // A backpack is its own CATEGORY, not an Essentials subcategory (user
+  // request: "Backpack has its own category called Backpack … remove the
+  // Essentials > Backpack subcategory"). The legacy stored value still has to
+  // resolve to it, and the descriptor is the one owner of its four facts.
+  assert.ok(t.subs('Essentials').indexOf('Pack') === -1,
+    'Essentials no longer offers a Pack subcategory');
+  assert.equal(t.BACKPACK.key, 'Backpack', 'the Backpack category exists as its own key');
+  assert.equal(t.BACKPACK.storageId, 'Backpack 🎒', 'and carries the stored (emoji-suffixed) form');
+  assert.equal(t.BACKPACK.icon, '🎒', 'one owner for its icon…');
+  assert.equal(t.BACKPACK.color, '#2dd4bf', '…and its colour');
+  assert.equal(t.ORDER.indexOf('Backpack'), -1,
+    'and it stays OUT of the engine-planned ORDER (the engine does not plan which bag you carry)');
+  assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack' }), 'Backpack',
+    'a legacy Essentials>Pack item resolves to the Backpack category');
+  assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Navigation' }), 'Essentials',
+    '…while every other Essentials item stays Essentials');
+  assert.equal(t.resolveCategory({ name: 'Osprey Aether 60', category: 'Essentials 🧭', isBackpack: true }), 'Backpack',
+    'the explicit flag answers Backpack even with no sub');
+  assert.equal(t.resolveCategory({ category: 'Backpack 🎒' }), 'Backpack',
+    'a standalone Backpack category resolves to itself');
+  // The anchored rule: a Companion 'Dog Pack' and an Essentials 'Pack Liner'
+  // are NOT backpacks (the same exclusion the pack's own detector uses).
+  assert.equal(t.isBackpackSubcategory('Companion 🐕>Dog Pack'), false,
+    'a Dog Pack sub is not a backpack');
+  assert.equal(t.isBackpackSubcategory('Essentials 🧭>Pack Liner'), false,
+    'a Pack Liner sub is not a backpack');
+  assert.equal(t.isBackpackSubcategory('Essentials 🧭>Pack'), true,
+    'the Pack sub itself is');
   assert.deepEqual(norm(t.subs('Shelter')),
     ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes'],
     'Shelter subs keep their canonical order');

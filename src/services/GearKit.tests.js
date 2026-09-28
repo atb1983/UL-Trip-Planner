@@ -172,6 +172,22 @@ function run() {
   assert.ok(windyHot.req.indexOf('shell') !== -1, 'wind forces a protective shell even at the hot band');
   const kit = k.requiredLayersForBand('Essentials', 'lt0', 'rain');
   assert.equal(kit.req.join(','), 'nav,first,light,sun,repair', 'Essentials coverage matches the shared kit model');
+  // ...and the DAY shape trims the headlamp out of it (user: "this is added
+  // (as a recommendation) only if its an overnight trip"). A trim rather than
+  // an overnight addLayers row: shape ADDS are skipped in Ultralight, so the
+  // add spelling also removed the headlamp from an Ultralight night out.
+  const kitNight = k.requiredLayersForMode('Essentials', 'lt0', 'rain', 'recommended', 'overnight');
+  assert.ok(kitNight.req.indexOf('light') !== -1, 'a night out requires the headlamp');
+  const kitDay = k.requiredLayersForMode('Essentials', 'lt0', 'rain', 'recommended', 'day');
+  assert.equal(kitDay.req.indexOf('light'), -1, 'a day trip asks for no headlamp at all');
+  // The half that makes the trim the right shape: every MODE a night out can be
+  // planned in keeps it (an Ultralight night out is still a night out).
+  for (const mode of ['recommended', 'manual', 'ultralight']) {
+    assert.ok(k.requiredLayersForMode('Essentials', 'lt0', 'rain', mode, 'overnight').req.indexOf('light') !== -1,
+      mode + ' overnight keeps the headlamp');
+    assert.equal(k.requiredLayersForMode('Essentials', 'lt0', 'rain', mode, 'day').req.indexOf('light'), -1,
+      mode + ' day trims it');
+  }
   assert.equal(k.requiredLayersForBand('Cook & Hydration', 'range2_5', 'clear').req.includes('winter-fuel'), false,
     'warm Cook coverage does not require winter fuel');
   assert.equal(k.requiredLayersForBand('Cook & Hydration', 'range0_2', 'clear').req.join(','),
@@ -216,14 +232,18 @@ function run() {
   // column). An omitted shape is the documented 'day' default, so every
   // overnight lookup states its shape.
   const shelterCool = k.suggestFor('Shelter', 'range5_8', 'any', 'recommended', 'overnight');
-  const shelterMidHot = k.suggestFor('Shelter', 'range12_15', 'any', 'recommended', 'overnight');
+  const shelterMidHot = k.suggestFor('Shelter', 'range15_18', 'any', 'recommended', 'overnight');
   const shelterHot = k.suggestFor('Shelter', 'gt18', 'any', 'recommended', 'overnight');
   assert.equal(k.suggestFor('Shelter', 'range5_8', 'any').length, 0,
     'a DAY lookup of an overnight category offers nothing (the engine owns the shape gate)');
   assert.ok(shelterCool.some((s) => s.layer === 'tent') && !shelterCool.some((s) => s.layer === 'tarp' || s.layer === 'bivy'),
     'cool Shelter suggests a tent, not tarp or bivy');
-  assert.ok(shelterMidHot.some((s) => s.layer === 'tarp') && !shelterMidHot.some((s) => s.layer === 'tent' || s.layer === 'bivy'),
-    'mid-hot Shelter suggests a tarp, not tent or bivy');
+  // 15–18 °C is the band the two strategies disagree on, so the CATALOG offers
+  // both systems and `selectStrategyItems` keeps one — the same anyOf shape a
+  // closet with several owned systems has.
+  assert.ok(shelterMidHot.some((s) => s.layer === 'tent') && shelterMidHot.some((s) => s.layer === 'tarp')
+    && !shelterMidHot.some((s) => s.layer === 'bivy'),
+    'mid-hot Shelter carries BOTH systems the two strategies pick between, and no bivy');
   assert.ok(shelterHot.some((s) => s.layer === 'bivy') && !shelterHot.some((s) => s.layer === 'tent' || s.layer === 'tarp'),
     'hot Shelter suggests a bivy, not tent or tarp');
   assert.ok(shelterCool.some((s) => s.layer === 'stakes'), 'Shelter keeps the universal stakes suggestion');
@@ -243,8 +263,17 @@ function run() {
     'the no-cook container never leaks into Recommended suggestions');
   const essentials = k.suggestFor('Essentials', 'any', 'any');
   assert.ok(essentials.some((s) => s.layer === 'nav') && essentials.some((s) => s.layer === 'first')
-    && essentials.some((s) => s.layer === 'light') && essentials.some((s) => s.layer === 'repair')
-    && essentials.some((s) => s.layer === 'sun'), 'Essentials suggests every kit layer');
+    && essentials.some((s) => s.layer === 'repair') && essentials.some((s) => s.layer === 'sun'),
+    'Essentials suggests every base kit layer');
+  // ...and the headlamp is night-only in the CATALOG too, not just the ladder:
+  // dropping it from LAYER_SETS alone left the day projection naming one
+  // (the same leak the Backpack row is gated against). Both halves are one
+  // contract, so they are asserted together.
+  assert.ok(!essentials.some((s) => s.layer === 'light'),
+    'no-shape (day) Essentials suggestions carry no headlamp');
+  const essentialsNight = k.suggestFor('Essentials', 'any', 'any', 'recommended', 'overnight');
+  assert.ok(essentialsNight.some((s) => s.layer === 'light'),
+    'overnight Essentials suggestions include the headlamp');
   const other = k.suggestFor('Other', 'any', 'any');
   assert.ok(other.length > 0, 'Other suggests generic kit picks');
 
@@ -285,12 +314,23 @@ function run() {
     'strategyPlan exposes the complete Cook coverage projection');
   assert.ok(p1.categories.Shelter.required.req.indexOf('stakes') !== -1,
     'strategyPlan exposes Shelter support roles');
-  const ultraCold = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking' });
+  // The no-cook SUBSTITUTE is measured on a trip that has a kitchen. Ultralight
+  // answers "you were going to cook, so cook cold" with the cold-soak jar,
+  // which is a `cookware` row — and `cookware` is one of the roles the day
+  // shape now drops. An unnamed shape folds to `day`, so measuring there would
+  // assert against a plan with no kitchen at all, which is a true statement
+  // about the wrong thing.
+  const ultraCold = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'overnight' });
   assert.ok(!ultraCold.categories['Cook & Hydration'].required.req.some((layer) => layer === 'stove' || layer === 'winter-fuel'),
     'Ultralight coverage removes stove and winter-fuel roles');
   assert.ok(ultraCold.categories['Cook & Hydration'].suggestions.some((s) => s.id === 'suggest-cold-soak-jar')
     && !ultraCold.categories['Cook & Hydration'].suggestions.some((s) => s.layer === 'stove' || s.layer === 'winter-fuel'),
     'Ultralight strategyPlan uses the same no-cook suggestion set at freezing temperatures');
+  // And the day shape is the stronger statement: there is no cold soak either,
+  // because there is nothing to cook in the first place.
+  const ultraDay = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'day' });
+  assert.ok(!ultraDay.categories['Cook & Hydration'].suggestions.some((s) => s.layer === 'cookware'),
+    'a day trip has no kitchen in Ultralight either — the cold-soak jar substitutes for cooking, it does not create it');
   assert.ok(p1.required.req.indexOf('gloves') !== -1, 'rain at 2–5°C forces gloves');
   // Equivalent inputs from both sides → identical plan data. The pack's
   // number is deliberately at the ADVISORY value: a bare token carries no
@@ -342,12 +382,29 @@ function run() {
     'a cold overnight still carries exactly ONE static layer (the ladder already asked)');
   // Shape normalization — the two callers spell it differently (the panel's
   // simulator says 'overnight'|'multi', a draft says nights/durationDays).
-  assert.equal(k.normTripShape('multi'), 'overnight', 'a multi-day style is the overnight shape');
+  // 'multi' is its OWN answer, not a relabelled overnight: it used to fold in
+  // here, which made the simulator's Multi-Day Trip style a filter that
+  // changed nothing at all. It is now separated by LENGTH and shares the
+  // overnight's gear through `$inherits` (pinned in the shape-policy group).
+  assert.equal(k.normTripShape('multi'), 'multi', 'a multi-day style is its own shape, not the overnight one');
+  for (const spelling of ['multiday', 'multi-day', 'MULTI-DAY', ' multi ']) {
+    assert.equal(k.normTripShape(spelling), 'multi', `the "${spelling}" spelling is the multi-day shape`);
+  }
+  assert.equal(k.normTripShape('overnight'), 'overnight', 'an overnight style is the overnight shape');
+  for (const spelling of ['night', 'camping', 'bivvy', 'bivy']) {
+    assert.equal(k.normTripShape(spelling), 'overnight', `the "${spelling}" spelling is a night out`);
+  }
   assert.equal(k.normTripShape('day'), 'day', 'a day style is the day shape');
   assert.equal(k.normTripShape(undefined), 'day', 'an unknown shape changes nothing');
   assert.equal(k.normTripShape({ nights: 2 }), 'overnight', 'a draft with nights is the overnight shape');
   assert.equal(k.normTripShape({ nights: 0 }), 'day', 'a draft with no nights is a day shape');
   assert.equal(k.strategyPlan('recommended', {}).shapeKey, 'day', 'a caller that knows no shape gets today’s behaviour');
+  // A draft that reports nights is a NIGHT OUT whatever the caller called the
+  // style, so `multi` + a 1-night draft still plans a night out's gear and its
+  // two days of food — the explicit number from the draft is authoritative and
+  // `multi` is the floor, not an override of a shorter claim.
+  assert.equal(k.consumableLoad({ shape: 'multi', tempC: 10, days: 1 }).days, 3,
+    'a multi-day shape with no trip detail still carries three days of food');
 
   // ── strategy selection: one shared per-layer projection ───────────────
   // Shelter systems are alternatives, not three simultaneous recommendations.
@@ -363,18 +420,24 @@ function run() {
   const warmRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 25, activity: 'hiking', closetItems: shelterCloset });
   const warmUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 25, activity: 'hiking', closetItems: shelterCloset });
   const midRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 14, activity: 'hiking', closetItems: shelterCloset });
-  const midUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 14, activity: 'hiking', closetItems: shelterCloset });
+  const midUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 16, activity: 'hiking', closetItems: shelterCloset });
   const coldRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
   const coldUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
   const names = (items) => items.map((item) => item.name).join('|');
-  assert.equal(names(warmRecommended), 'Tent|Tent Footprint|Titanium Stakes',
-    '25°C recommended keeps the conventional Tent + one support pick per role');
-  assert.equal(names(warmUltralight), 'Bivy Sack|Tent Footprint|Titanium Stakes',
-    '25°C ultralight selects the Bivy shelter system');
+  assert.equal(names(warmRecommended), 'Bivy Sack|Tent Footprint|Titanium Stakes',
+    '25°C recommended selects the Bivy shelter system — above 18 °C a tent is the wrong answer');
+  assert.equal(names(warmUltralight), names(warmRecommended),
+    '25°C ultralight selects the same Bivy system: both strategies agree on a hot night');
   assert.equal(names(midRecommended), 'Tent|Tent Footprint|Titanium Stakes',
-    'mid-hot Recommended still keeps the conventional Tent');
+    'mid-hot Recommended stays on the conventional Tent');
+  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 15, activity: 'hiking', closetItems: shelterCloset })),
+    'Tent|Tent Footprint|Titanium Stakes',
+    '15 °C recommended keeps the Tent, the system the catalog carries up to 18 °C');
   assert.equal(names(midUltralight), 'Tarp|Tent Footprint|Titanium Stakes',
-    'mid-hot Ultralight selects the Tarp shelter system');
+    '16 °C Ultralight selects the Tarp — the lightest system that band admits');
+  assert.equal(names(k.selectStrategyItems({ mode: 'ultralight', temperature: 14, activity: 'hiking', closetItems: shelterCloset })),
+    'Tent|Tent Footprint|Titanium Stakes',
+    '14 °C Ultralight still keeps the Tent, which is the mode’s own 15 °C boundary');
   assert.equal(names(coldRecommended), 'Tent|Tent Footprint|Titanium Stakes',
     '5°C recommended selects the tent system + one support pick per role');
   assert.equal(names(coldUltralight), names(coldRecommended),
@@ -403,6 +466,37 @@ function run() {
     'winter fuel has its own one-item layer policy');
   assert.equal(k.layerSelectionPolicy('Shelter', 'tent').group, 'shelter-system',
     'tent belongs to the declarative shelter alternative group');
+  // The band × mode → system table, and the invariant that makes it safe: the
+  // catalog must CARRY whatever the table picks for every band and both modes
+  // (the condition used to be a mode-only ternary with Recommended pinned to
+  // 'tent', which filtered every warm band down to no shelter at all).
+  assert.equal(k.shelterSystemForBand('lt0', 'recommended'), 'tent', 'sub-freezing is the tent system');
+  assert.equal(k.shelterSystemForBand('range8_12', 'ultralight'), 'tent', 'up to 12 °C is the tent system in both strategies');
+  assert.equal(k.shelterSystemForBand('range12_15', 'recommended'), 'tent', '12–15 °C is still the tent for Recommended');
+  assert.equal(k.shelterSystemForBand('range12_15', 'ultralight'), 'tent', 'Ultralight keeps the tent to 15 °C');
+  assert.equal(k.shelterSystemForBand('range15_18', 'recommended'), 'tent',
+    '15–18 °C Recommended stays on the conventional Tent');
+  assert.equal(k.shelterSystemForBand('range15_18', 'ultralight'), 'tarp',
+    '15–18 °C Ultralight drops to the lightest system the band admits — the Tarp');
+  assert.equal(k.shelterSystemForBand('gt18', 'recommended'), 'bivy', 'above 18 °C is the bivy for Recommended');
+  assert.equal(k.shelterSystemForBand('gt18', 'ultralight'), 'bivy', 'above 18 °C is the bivy for Ultralight too');
+  assert.equal(k.shelterSystemForBand('any', 'ultralight'), 'tent',
+    'a band nothing covers falls back to the most capable system, never to none');
+  for (const mode of ['recommended', 'ultralight']) {
+    for (const band of ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18']) {
+      const system = k.shelterSystemForBand(band, mode);
+      assert.ok(['tent', 'tarp', 'bivy'].indexOf(system) !== -1
+        && k.suggestFor('Shelter', band, 'any', mode, 'overnight').some((s) => s.layer === system),
+        mode + ' ' + band + ' picks the ' + system + ' and the CATALOG carries it at that band');
+    }
+  }
+  // One table, one answer: the surfaces must read the seam, not restate it.
+  const kitSrc = fs.readFileSync(path.join(__dirname, 'GearKit.mjs'), 'utf8');
+  assert.ok(/var shelter = shelterSystemForBand\(tempKey, mode\);/.test(kitSrc),
+    'selectStrategyItems takes its shelter system from the shared band × mode seam');
+  assert.ok(/return SHELTER_SYSTEMS\[i\];/.test(kitSrc)
+    && kitSrc.indexOf('SUGGEST.Shelter') !== -1,
+    'every band the table does not state is answered by the catalog itself, so the two cannot drift');
   assert.equal(k.wtNum({ wt: '1.5 kg' }), 1500, 'suggestion weight strings are understood in grams');
 
   // ── Every weather trigger is WIRED, or declared advisory-only ──────────
@@ -633,6 +727,11 @@ function run() {
   const overnightAdds = ENGINE_FIXTURE.strategyShapePolicy.overnight;
   assert.deepEqual(Object.keys(overnightAdds).sort(), ['Clothing', 'Shelter', 'Sleep'],
     'the overnight shape declares exactly the three categories it acts on');
+  // The DAY shape's own list, which now carries the headlamp trim beside the
+  // Sleep/Shelter exclusions and the kitchen roles.
+  assert.deepEqual(Object.keys(ENGINE_FIXTURE.strategyShapePolicy.day).sort(),
+    ['Cook & Hydration', 'Essentials', 'Shelter', 'Sleep'],
+    'the day shape declares the categories it acts on (two exclusions + two trims)');
   for (const [cat, spec] of Object.entries(overnightAdds)) {
     // The invariant that made this worth declaring: for every band, the
     // overnight requirement is the DAY requirement plus the declared roles —
@@ -699,6 +798,52 @@ function run() {
   // is what makes it a SHAPE rule rather than a Shelter rule.
   assert.equal(k.requiredLayersForMode('Shelter', 'gt18', 'clear', 'recommended', 'day').req.indexOf('ground'), -1,
     'a day trip still requires no ground under the shelter');
+
+  // ── 'multi' INHERITS the overnight's gear, and differs only in LENGTH ────
+  // The invariant: a multi-day trek is not a smaller or a bigger night out, it
+  // is the SAME equipment for longer. So every GEAR question — the ladder, the
+  // category gate, the catalog shape filter — must answer for 'multi' exactly
+  // as it answers for 'overnight', at every band, in both modes, and for every
+  // catalog row that declares a shape.
+  //
+  // This is the group that makes the simulator's Multi-Day filter a real one.
+  // It used to fold 'multi' into 'overnight' at normalization, so the picker's
+  // "extra food & fuel" style produced byte-identical weights.
+  assert.deepEqual(ENGINE_FIXTURE.strategyShapePolicy.multi, { $inherits: 'overnight' },
+    "the multi-day shape declares its gear by INHERITING the overnight, not by copying its rows");
+  for (const cat of ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Companion', 'Essentials']) {
+    for (const band of k.TEMPS.map((b) => b.key)) {
+      for (const mode of ['recommended', 'ultralight']) {
+        const night = k.requiredLayersForMode(cat, band, 'clear', mode, 'overnight');
+        const multi = k.requiredLayersForMode(cat, band, 'clear', mode, 'multi');
+        assert.equal(JSON.stringify(multi), JSON.stringify(night),
+          `${cat} ${band} ${mode}: a multi-day trek requires exactly what a night out requires`);
+      }
+    }
+  }
+  assert.equal(k.categoryInShape('Sleep', 'multi'), k.categoryInShape('Sleep', 'overnight'),
+    "a multi-day trek's category gate is the overnight's, not a second answer");
+  assert.equal(k.categoryInShape('Sleep', 'multi'), true,
+    'a multi-day trek still plans Sleep and Shelter (precondition)');
+  // The catalog filter resolves the same way, or a long trip would silently
+  // lose every entry declared `shapes: ['overnight']` — the carry layer and the
+  // static layer, both of which a multi-day trek plainly still needs.
+  const overnightOnlySuggestion = k.SUGGEST.Clothing.find((s) => Array.isArray(s.shapes) && s.shapes.indexOf('overnight') !== -1)
+    || k.SUGGEST['Cook & Hydration'].find((s) => Array.isArray(s.shapes) && s.shapes.indexOf('overnight') !== -1);
+  assert.ok(overnightOnlySuggestion, 'precondition: the catalog declares at least one overnight-only entry');
+  assert.equal(k.suggestMatchesShape(overnightOnlySuggestion, 'multi'), true,
+    "a catalog entry declared shapes:['overnight'] still matches a multi-day trek (it inherits that shape)");
+  assert.equal(k.suggestMatchesShape(overnightOnlySuggestion, 'day'), false,
+    'and it still does not match a day trip (precondition)');
+  // …and the ONE axis that separates them is the length floor.
+  const multiLoad = k.consumableLoad({ shape: 'multi', tempC: 10 });
+  const nightLoad = k.consumableLoad({ shape: 'overnight', tempC: 10 });
+  assert.equal(multiLoad.days, 3, 'a multi-day trek carries three days of food and water');
+  assert.equal(nightLoad.days, 2, 'a night out carries two (precondition)');
+  assert.ok(multiLoad.totalG > nightLoad.totalG,
+    `so a multi-day trip weighs more to carry than a night out (${multiLoad.totalG}g > ${nightLoad.totalG}g)`);
+  assert.equal(k.strategyPlan('recommended', { shape: 'multi', tempKey: 'range0_2', activity: 'hiking', weather: 'clear' }).shapeKey,
+    'multi', 'and a plan built for it REPORTS the multi shape rather than relabelling itself overnight');
   // …and every required role must have an ANSWER. This is the check that
   // caught the two catalog holes the new sleep roles exposed: `top` had no
   // entry at 2–5 °C (a hole the model already had) and `bottom` had none at
@@ -881,25 +1026,127 @@ function run() {
     const ultraCook = k.requiredLayersForMode('Cook & Hydration', 'range8_12', 'clear', 'ultralight', 'day');
     assert.equal(ultraCook.req.indexOf('stove'), -1, 'Ultralight removes the stove role (precondition)');
     assert.equal(ultraCook.reasons.stove, undefined, 'and its trigger is gone with it, not left dangling');
-    // The TIER is the same projection of the same trigger: the base ladder,
-    // the temperature tiers and the weather are REQUIREMENTS ('must'), while
-    // the layer a night out adds "just in case" is the plan's SUGGESTION
-    // ('auto'). Both surfaces render this table (the Gear Pack's row tiers,
-    // the optimizer's required-slot indicators), so it is pinned here.
-    assert.equal(base.tiers.active, 'must', 'a base role is a hard requirement');
-    assert.equal(tiered.tiers.static, 'must', 'a cold tier is a requirement too');
-    assert.equal(windy.tiers.shell, 'must', 'a weather-forced shell is required, not merely suggested');
-    assert.equal(rainy.tiers.shell, 'must', '...and rain agrees with wind');
-    assert.equal(night.tiers.static, 'auto', 'the layer a night out adds is the plan’s suggestion');
-    assert.equal(k.tierForReason('shape'), 'auto', 'tierForReason exposes the tier rule the tables are built from');
-    assert.equal(k.tierForReason('base'), 'must', '...and every other trigger is a requirement');
-    assert.equal(k.tierForReason('temp'), 'must', '...including the temperature ladder');
-    assert.equal(k.tierForReason('weather'), 'must', '...and the weather');
+
+    // ── THE DAY KITCHEN TRIM (`strategyShapePolicy.day` excludeLayers) ─────
+    // A day trip has no kitchen. Five things have to hold, and each was a way
+    // this could have shipped broken:
+    //
+    //  1. The trim is a real trim. `excludeLayers` was a MODE-table key, so
+    //     writing it on the SHAPE table was a silent no-op until the ladder
+    //     learned to read it — found by mutation, not by reading. These two
+    //     assertions are that test.
+    //  2. The trim is the whole KITCHEN, not just the burner: a pot is only
+    //     carried to cook with, so `cookware` goes with the stove.
+    //  3. The trim does not consult the activity. It used to — a day hike,
+    //     walk or camp kept the stove via a `cookActivities` exception — and
+    //     that was worse than the straight trim, because `any` was deliberately
+    //     NOT in the list, so narrowing a day trip's activity made the plan
+    //     HEAVIER than leaving it unnarrowed. The trip you cook on is an
+    //     overnight one, and `overnight` declares no trim, so the capability
+    //     is still reachable; the escape hatch itself is gone with the row,
+    //     because a mechanism nothing declares is one that silently rots.
+    //  4. Water is never the casualty: "no cook" must not read as "no water".
+    //  5. The requirement and the CATALOG agree. They are two lookups, and a
+    //     trim applied to only one of them is how a surface ends up naming a
+    //     role the plan does not have.
+    const dayRun = k.requiredLayersForMode('Cook & Hydration', 'range8_12', 'clear', 'recommended', 'day', 'running');
+    assert.equal(dayRun.req.join(','), 'filter,bottle',
+      'a day run requires only the water kit');
+    // The activity is not an input to the trim, so every activity must give
+    // the SAME answer. This is the assertion that fails if the exception is
+    // ever reintroduced — and it is checked by VALUE across the whole set,
+    // not by spot-checking one activity, because the old bug was a value that
+    // differed for exactly three of the seven.
+    for (const act of ['any', 'hiking', 'walk', 'camping', 'running', 'cycling', 'climbing']) {
+      assert.equal(k.requiredLayersForMode('Cook & Hydration', 'range8_12', 'clear', 'recommended', 'day', act).req.join(','),
+        'filter,bottle', `a day ${act} plans the same kitchen — the trim takes no activity`);
+    }
+    // The stove is NOT deleted from the engine. A night out is a trip you cook
+    // on, so the capability survives there — including on the activities that
+    // lose it by day.
+    for (const act of ['any', 'running', 'cycling', 'climbing', 'hiking', 'camping']) {
+      assert.equal(k.requiredLayersForMode('Cook & Hydration', 'range8_12', 'clear', 'recommended', 'overnight', act).req.join(','),
+        'stove,cookware,filter,bottle', `an overnight ${act} trip still carries the whole kitchen`);
+    }
+    // It runs on EVERY mode, not only Recommended: a day trip has no kitchen
+    // whatever you asked for.
+    assert.equal(k.requiredLayersForMode('Cook & Hydration', 'range8_12', 'clear', 'ultralight', 'day', 'hiking').req.indexOf('stove'), -1,
+      'Ultralight on a day is still no-cook, and the activity does not buy the stove back');
+    // The cold band trims winter fuel on the same rule, at every activity now.
+    for (const act of ['any', 'hiking', 'cycling']) {
+      assert.equal(k.requiredLayersForMode('Cook & Hydration', 'range0_2', 'clear', 'recommended', 'day', act).req.indexOf('winter-fuel'), -1,
+        `a 0 °C day ${act} carries no winter fuel`);
+    }
+    assert.equal(k.requiredLayersForMode('Cook & Hydration', 'range0_2', 'clear', 'recommended', 'overnight', 'hiking').req.indexOf('winter-fuel') !== -1, true,
+      'a 0 °C night out still carries winter fuel — the tier is the trip\u2019s, not the day\u2019s');
+    // …and an unnamed SHAPE is not a day trip, it is no trip: the
+    // whole-catalog checklist renders every layer the catalog owns and must
+    // not lose one.
+    assert.equal(k.requiredLayersForMode('Cook & Hydration', 'range8_12', 'clear', 'recommended').req.indexOf('stove') !== -1, true,
+      'a caller that supplies no shape is projecting no trip, so no shape trim applies');
+    assert.equal(k.requiredLayersForMode('Cook & Hydration', 'range8_12', 'clear', 'recommended', null, 'cycling').req.indexOf('stove') !== -1, true,
+      '...including when it is explicit about the activity it still does not know the shape');
+    // The CATALOG half. One trim, two lookups, and they must not disagree.
+    for (const act of ['any', 'walk', 'hiking', 'running', 'cycling', 'camping', 'climbing']) {
+      for (const shape of ['day', 'overnight']) {
+        const plan = k.strategyPlan('recommended', { tempKey: 'range8_12', activity: act, shape, weather: 'clear' });
+        const cook = plan.categories['Cook & Hydration'];
+        for (const layer of ['stove', 'winter-fuel', 'cookware']) {
+          const required = cook.required.req.indexOf(layer) !== -1;
+          const offered = cook.suggestions.some((s) => s.layer === layer);
+          assert.equal(required, offered,
+            `${shape}/${act}: the catalog offers ${layer} exactly when the ladder requires it`);
+        }
+      }
+    }
+    assert.equal(k.suggestFor('Cook & Hydration', 'range8_12', 'hiking', 'recommended', 'day', 'clear')
+      .some((s) => s.layer === 'stove'), false, 'a day HIKE is offered no stove from the catalog either');
+    // `completeCatalog` has exactly ONE job left: keep every CATEGORY listed
+    // for a surface with no trip to project (the rail must not hide a category
+    // its own matrix still renders). It deliberately does NOT exempt the
+    // per-ROLE trim, which is what used to hand the simulator-off "Day
+    // Fastpack" checklist a stove the ladder had already dropped — one trip,
+    // two answers. Both halves are pinned, because "it no longer exempts the
+    // trim" is only meaningful while "it still exempts the category gate"
+    // holds.
+    assert.equal(k.suggestFor('Cook & Hydration', 'any', 'any', 'recommended', 'day', '', { completeCatalog: true })
+      .some((s) => s.layer === 'stove'), false,
+      'completeCatalog does not buy back a role the day shape drops');
+    assert.equal(k.suggestFor('Cook & Hydration', 'any', 'running', 'recommended', 'day', '', { completeCatalog: true })
+      .some((s) => s.layer === 'stove'), false,
+      '...on any activity, because the trim no longer has one');
+    assert.equal(k.suggestFor('Cook & Hydration', 'any', 'any', 'recommended', null, '', { completeCatalog: true })
+      .some((s) => s.layer === 'stove'), true, 'a caller that supplies no shape is projecting no trip, so no shape trim applies');
+    assert.equal(k.suggestFor('Shelter', 'any', 'any', 'recommended', 'day', '', { completeCatalog: true }).length > 0, true,
+      'completeCatalog still does its remaining job: a day shape still lists every CATEGORY');
+    // The TIER is the same projection of the same trigger. There are exactly
+    // TWO words for it, declared once as `GearKit.TIER`: 'recommended' for the
+    // base ladder, the temperature ladder and the weather, and 'optional' for
+    // the layer a night out adds "just in case". The old vocabulary was
+    // 'must' / 'auto', which is why no surface may hardcode a tier literal —
+    // both read this table (the Gear Pack's row tiers, the optimizer's
+    // required-slot indicators), and it is pinned here.
+    // Compared value by value rather than with `deepStrictEqual`: this module
+    // is loaded in a `vm` sandbox, so its object literals carry the SANDBOX's
+    // Object.prototype and a prototype-identity check fails on two visibly
+    // identical objects.
+    assert.equal(JSON.stringify(k.TIER),
+      JSON.stringify({ RECOMMENDED: 'recommended', OPTIONAL: 'optional' }),
+      'the tier vocabulary is exactly these two words');
+    assert.equal(base.tiers.active, k.TIER.RECOMMENDED, 'a base role is recommended');
+    assert.equal(tiered.tiers.static, k.TIER.RECOMMENDED, 'a cold tier is recommended too');
+    assert.equal(windy.tiers.shell, k.TIER.RECOMMENDED, 'a weather-forced shell is recommended, not merely optional');
+    assert.equal(rainy.tiers.shell, k.TIER.RECOMMENDED, '...and rain agrees with wind');
+    assert.equal(night.tiers.static, k.TIER.OPTIONAL, 'the layer a night out adds is optional');
+    assert.equal(k.tierForReason('shape'), k.TIER.OPTIONAL, 'tierForReason exposes the tier rule the tables are built from');
+    assert.equal(k.tierForReason('base'), k.TIER.RECOMMENDED, '...and every other trigger is recommended');
+    assert.equal(k.tierForReason('temp'), k.TIER.RECOMMENDED, '...including the temperature ladder');
+    assert.equal(k.tierForReason('weather'), k.TIER.RECOMMENDED, '...and the weather');
     for (const cat of ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Companion']) {
       for (const band of k.TEMPS.map((b) => b.key)) {
         const spec = k.requiredLayersForMode(cat, band, 'rain', 'recommended', 'overnight');
         for (const layer of spec.req) {
-          assert.ok(spec.tiers[layer] === 'must' || spec.tiers[layer] === 'auto',
+          assert.ok(spec.tiers[layer] === k.TIER.RECOMMENDED || spec.tiers[layer] === k.TIER.OPTIONAL,
             `${cat}/${band}: ${layer} states a tier`);
           assert.equal(spec.tiers[layer], k.tierForReason(spec.reasons[layer]),
             `${cat}/${band}: ${layer}’s tier matches its trigger`);
@@ -909,6 +1156,147 @@ function run() {
         }
       }
     }
+  }
+
+  // \u2500\u2500 The NAME beats the filing, for a warm garment in the shell bucket \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+  // `shell` is a broad outerwear bucket, so a Down Parka filed under
+  // `Clothing > Shell` classified as a shell and then SATISFIED a rain
+  // requirement: the pack offered a down bag where the optimizer named a Fleece
+  // / Grid Layer (user report). The same item filed as `> Insulation` was
+  // already `static`, so one garment had two answers decided by the filing.
+  //
+  // The name is the better signal ONLY for a garment with no water/wind claim
+  // of its own. That guard is the whole difficulty: without it the same rule
+  // reclassifies "Softshell Pants" and "Camp Booties", both of which are
+  // correct today. Every row below is a case that must not move.
+  {
+    const CASES = [
+      // [name, subcategory, expected]
+      ['Down Parka', 'Clothing \U0001F9E5>Shell', 'static', 'the reported case'],
+      ['Down Parka', 'Clothing \U0001F9E5>Insulation', 'static', 'unchanged on the other filing'],
+      ['Patagonia Nano Puff', 'Clothing \U0001F9E5>Shell', 'static', '"puff", not only "puffy"'],
+      ['Fleece / Grid Jacket', 'Clothing \U0001F9E5>Shell', 'static', 'the engine\u2019s own static pick'],
+      ['Rain Shell', 'Clothing \U0001F9E5>Shell', 'shell', 'the guard: it stops at "rain"'],
+      ['Rain Vest', 'Clothing \U0001F9E5>Shell', 'shell', '...on a compound the list does not name'],
+      ['Windbreaker', 'Clothing \U0001F9E5>Shell', 'shell', 'the guard: a wind layer'],
+      ['Softshell', 'Clothing \U0001F9E5>Shell', 'shell', 'the guard: "softshell" is a shell word'],
+      ['Waterproof Smock', 'Clothing \U0001F9E5>Shell', 'shell', '...and so is "waterproof"'],
+      ['Softshell Pants', 'Clothing \U0001F9E5>Bottoms', 'bottom', 'NOT reclassified to static'],
+      ['Camp Booties', 'Clothing \U0001F9E5>Accessories', 'acc', 'NOT reclassified: "camp" is a role word'],
+      ['Camp Hoodie', 'Clothing \U0001F9E5>Active Layer', 'active', 'NOT reclassified either'],
+      ['Merino Base Layer', 'Clothing \U0001F9E5>Active Layer', 'active', 'unchanged'],
+      ['Insulated Pants', 'Clothing \U0001F9E5>Bottoms', 'bottom', 'unchanged'],
+    ];
+    for (const [name, sub, want, why] of CASES) {
+      const cat = sub.indexOf('Clothing') === 0 ? 'Clothing' : 'Shelter';
+      const got = k.layerFor({ name, subcategory: sub, category: sub.split('>')[0] }, cat);
+      assert.equal(got, want, `"${name}" [${sub.split('>')[1]}] \u2192 ${want} \u2014 ${why} (got ${got})`);
+    }
+    // The probe is the engine's own, and it is exported so no surface keeps a
+    // second copy of the word list.
+    assert.equal(typeof k.isInsulatingGarment, 'function', 'the insulating probe is part of the public surface');
+    assert.equal(k.isInsulatingGarment('Down Parka'), true, '...and it recognises a parka');
+    assert.equal(k.isInsulatingGarment('Camp Booties'), false, '...and not a role word');
+    // The probe answers ONE question ("does this name claim insulation?"); the
+    // water/wind guard is a separate test, and it is the PAIR that decides.
+    // A shell must not match the insulating list, or the guard would be
+    // redundant and the rule would be one word away from eating a rain jacket.
+    assert.equal(k.isInsulatingGarment('Rain Shell'), false, '...a rain shell is not an insulating word');
+    assert.equal(k.isInsulatingGarment('Windbreaker'), false, '...nor is a windbreaker');
+  }
+
+  // \u2500\u2500 `foot` is retired: a groundsheet and a footprint are one role \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+  // It was in no requirement ladder, and the engine already folded a footprint
+  // into `ground` \u2014 so `foot` was a dead key that still produced a SECOND
+  // matrix column and a SECOND checklist row for the same job.
+  {
+    assert.equal(k.LAYER_CLASSIFIER.Shelter.foot, undefined,
+      'the duplicate Shelter role is gone from the classifier');
+    assert.equal(k.LAYER_CLASSIFIER.Shelter.ground.indexOf('footprint') !== -1, true,
+      '...and its words belong to `ground`');
+    // A label for a role nothing produces is worse than no label: it is a live
+    // second vocabulary entry for a retired key. Swept rather than spot-checked,
+    // because the first pass of this change left exactly one behind.
+    for (const [name, table] of Object.entries({ LAYER_LABELS: k.LAYER_LABELS, LAYER_CLASSIFIER: k.LAYER_CLASSIFIER })) {
+      for (const [cat, roles] of Object.entries(table)) {
+        for (const role of Object.keys(roles)) {
+          assert.notEqual(role, 'foot', `${name}.${cat} still declares the retired \u2018foot\u2019 role`);
+        }
+      }
+    }
+    assert.equal(k.LAYER_SETS.Shelter && k.LAYER_SETS.Shelter.foot, undefined,
+      'and no requirement ladder asks for it');
+    // Repo-wide, because the retirement touched four files and two of them
+    // kept a vestigial entry long after the role stopped existing: a typical
+    // WEIGHT of 150 g and a subcategory LABEL, both of which made the retired
+    // Footprint row look like a real second requirement. Read the sources, not
+    // just the exported tables \u2014 an unexported table is exactly what was missed.
+    const SRC = path.join(__dirname, '..', '..');
+    const SWEPT = [
+      'src/services/GearKit.mjs',
+      'src/views/widgets/GearPackCore.mjs',
+      'src/panels/GearOptimizerPanel.mjs',
+      'fixtures/gear-optimizer-engine.json5',
+    ];
+    for (const rel of SWEPT) {
+      const text = fs.readFileSync(path.join(SRC, rel), 'utf8');
+      const hits = [];
+      // A `foot` KEY or a `foot` role string. Comments and prose are excluded
+      // deliberately \u2014 this document describes the retirement.
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      if (/\bfoot\s*:/.test(code)) hits.push('a foot key');
+      // Quoted on BOTH sides, so the English word in a description
+      // ("quick-drying foot protection") is prose, not a role key.
+      if (/["']foot["']/.test(code)) hits.push('a "foot" role string');
+      assert.equal(hits.length, 0, `${rel} still carries ${hits.join(' and ')}`);
+    }
+    const groundCases = [
+      ['Tent Footprint', 'Shelter \u26FA>Footprint'],
+      ['Groundsheet', 'Shelter \u26FA>Groundsheet'],
+      ['Tyvek', 'Shelter \u26FA>Groundsheet'],
+      ['Polycro', 'Shelter \u26FA>Groundsheet'],
+    ];
+    for (const [name, sub] of groundCases) {
+      assert.equal(k.layerFor({ name, subcategory: sub, category: 'Shelter' }, 'Shelter'), 'ground',
+        `"${name}" answers the one ground role`);
+    }
+    // And the catalogue: BOTH products serve that role, so either may be named
+    // \u2014 what must not happen is a suggestion that claims the retired key.
+    const shelterSug = k.SUGGEST['Shelter'] || [];
+    const groundSugs = shelterSug.filter((s) => s.layer === 'ground').map((s) => s.name).sort();
+    // JSON-compared, not `deepStrictEqual`: the catalogue is parsed inside the
+    // `vm` sandbox, so its arrays carry the SANDBOX's Array.prototype.
+    assert.equal(JSON.stringify(groundSugs), JSON.stringify(['Groundsheet', 'Tent Footprint']),
+      'both ground products are catalogue entries for the one role');
+    for (const s of shelterSug) {
+      assert.notEqual(s.layer, 'foot', `${s.name} does not claim the retired foot role`);
+    }
+    // The requirement ladder never asked for it, which is why deleting it is
+    // safe: the Shelter requirement set is unchanged by the merge.
+    const shelter = k.requiredLayers('Shelter', 'range0_2');
+    assert.equal(shelter.req.indexOf('ground') !== -1, true, 'Shelter still requires the ground role when it is cold');
+    assert.equal(shelter.req.indexOf('foot') === -1, true, '...and never required a foot role');
+  }
+
+  // \u2500\u2500 The catalogue's own tier flag carries the SAME word \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+  // It means something different from the requirement tier \u2014 "this is THE pick
+  // for this band", not "this is required" \u2014 but it must not be a third word.
+  {
+    const all = [];
+    for (const cat of Object.keys(k.SUGGEST || {})) for (const s of k.SUGGEST[cat]) all.push([cat, s]);
+    assert.ok(all.length > 0, 'the sweep read a catalogue (otherwise this proves nothing)');
+    for (const [cat, s] of all) {
+      assert.equal(s.must, undefined, `${s.name} carries no retired \u2018must\u2019 flag`);
+      if (s.recommended !== undefined) {
+        assert.equal(typeof s.recommended, 'boolean', `${s.name}: recommended is a boolean`);
+      }
+    }
+    // The flag is load-bearing: without it there is no way to say "the one pick
+    // for this band", and the pack's row badge would flatten.
+    const flagged = all.filter(([, s]) => s.recommended === true);
+    assert.ok(flagged.length > 0, 'some catalogue entries ARE the definitive pick for their band');
+    const unflagged = all.filter(([, s]) => s.recommended === undefined);
+    assert.ok(unflagged.length > 0, '...and some are not, so the flag discriminates');
   }
 
   // The shape gate decides which CATEGORIES a trip has, not just which extra
@@ -948,17 +1336,176 @@ function run() {
   // ── ONE LAYER VOCABULARY ──────────────────────────────────
   // The layer KEY is the engine's; its LABEL belongs beside it. The two
   // surfaces had invented their own ('Static/Carry' vs 'Camp Layer'), which is
-  // how one layer wore two names on two screens.
+  // how one layer wore two names on two screens — and the taxonomy value that
+  // fed the second name is now 'Static' as well (user request), so every name
+  // this layer wears is one word.
   {
-    assert.equal(k.layerLabel('static'), 'Static / Carry', 'the static layer has ONE label');
-    assert.equal(k.layerLabel('static', 'Clothing'), 'Static / Carry', '...the same for the Clothing category');
-    assert.equal(k.layerLabel('Camp Layer'), 'Static / Carry', 'a stored subcategory folds onto the same label');
+    assert.equal(k.layerLabel('static'), 'Static', 'the static layer has ONE label');
+    assert.equal(k.layerLabel('static', 'Clothing'), 'Static', '...the same for the Clothing category');
+    assert.equal(k.layerLabel('Camp Layer'), 'Static', 'the pre-rename stored value folds onto the same label');
+    assert.equal(k.layerLabel('Static'), 'Static', 'and the stored value itself does too');
     assert.equal(k.layerLabel('active'), 'Active', 'the active layer is Active');
     assert.equal(k.layerLabel('bottom'), 'Bottoms', 'the Clothing bottom role is Bottoms');
     assert.equal(k.layerLabel('bottom', 'Sleep'), 'Sleep Bottom', 'Sleep’s bottom role is not the Clothing one');
     assert.equal(k.layerLabel('top', 'Sleep'), 'Sleep Top', 'and its top role says so');
     assert.equal(k.layerLabel('unknown-key', null, 'Fallback'), 'Fallback', 'an unknown key keeps the caller’s fallback');
-    assert.equal(JSON.stringify(k.LAYER_LABELS.static), '"Static / Carry"', 'the map itself is exported for renderers');
+    assert.equal(JSON.stringify(k.LAYER_LABELS.static), '"Static"', 'the map itself is exported for renderers');
+  }
+
+  // ── THE MATCHER, PER AXIS ───────────────────────────────
+  // `matchForBandActivity` answers one boolean, and every surface that
+  // EXPLAINED a risky pick through it named the temperature — which is wrong
+  // for the item that matches the band and misses the activity (a Cycling Cap
+  // standing in for a hiking layer). `matchAxes` is the decomposition those
+  // explanations read, so it is pinned here, per axis, and as the exact
+  // conjunction the boolean is defined to be.
+  {
+    const cap = { temp: ['range8_12'], act: ['cycling'] };
+    const warmHat = { temp: ['gt18'], act: ['hiking'] };
+    const neither = { temp: ['gt18'], act: ['cycling'] };
+    const anyBoth = { temp: ['any'], act: ['any'] };
+
+    assert.deepEqual(
+      { ...k.matchAxes(cap, 'range8_12', 'hiking') },
+      { temp: true, act: false, covers: false },
+      'a Cycling Cap in a covered band but the wrong activity misses the ACTIVITY axis only'
+    );
+    assert.deepEqual(
+      { ...k.matchAxes(warmHat, 'range8_12', 'hiking') },
+      { temp: false, act: true, covers: false },
+      '...and a warm-rated hat in the right activity misses the TEMPERATURE axis only'
+    );
+    assert.deepEqual(
+      { ...k.matchAxes(neither, 'range8_12', 'hiking') },
+      { temp: false, act: false, covers: false },
+      '...and an item that misses both reports both, not the first one'
+    );
+    assert.deepEqual(
+      { ...k.matchAxes(cap, 'range8_12', 'cycling') },
+      { temp: true, act: true, covers: true },
+      'the covered pair covers, and the two axes are each reported true'
+    );
+    assert.deepEqual(
+      { ...k.matchAxes(anyBoth, 'lt0', 'cycling') },
+      { temp: true, act: true, covers: true },
+      'a wildcard passes both axes at any band and any activity'
+    );
+    assert.deepEqual(
+      { ...k.matchAxes(cap, 'range8_12', 'any') },
+      { temp: true, act: true, covers: true },
+      "an 'any' ACTIVITY asks nothing of the activity axis"
+    );
+
+    // The boolean IS the conjunction — the two cannot drift, and the
+    // name-normalising forms (bestForTemp / bestForActivity strings, legacy
+    // 'range_*' tokens) feed the same answer as the arrays.
+    for (const [item, tKey, aKey] of [
+      [cap, 'range8_12', 'hiking'], [cap, 'range8_12', 'cycling'],
+      [warmHat, 'range8_12', 'hiking'], [warmHat, 'gt18', 'hiking'],
+      [neither, 'range8_12', 'hiking'], [anyBoth, 'lt0', 'cycling'],
+    ]) {
+      assert.equal(k.matchForBandActivity(item, tKey, aKey), k.matchAxes(item, tKey, aKey).covers,
+        `matchForBandActivity === matchAxes().covers for ${JSON.stringify(item.temp)}×${JSON.stringify(item.act)} @ ${tKey}/${aKey}`);
+    }
+    assert.deepEqual(
+      { ...k.matchAxes({ bestForTemp: 'range_8_12', bestForActivity: 'Cycling' }, 'range8_12', 'hiking') },
+      { temp: true, act: false, covers: false },
+      'the legacy token and label spellings normalise onto the same axes as the arrays'
+    );
+    assert.deepEqual(
+      { ...k.matchAxes(null, 'range8_12', 'hiking') },
+      { temp: false, act: false, covers: false },
+      'no item is a mismatch, never a crash and never a silent cover'
+    );
+  }
+
+  // ── The projection cache: a hit must be indistinguishable from a miss ────
+  //
+  // `suggestFor` / `requiredLayersForMode` are memoized because the Gear
+  // Optimizer's sheet build re-projected every category — including the seven
+  // it was not showing — and that re-projection was ~35 ms of a category
+  // switch, which is what made the switch feel like it invalidated the live
+  // simulator. Memoizing a RULES ENGINE is only safe if a hit cannot differ
+  // from a miss, so these four properties are the whole contract:
+  //
+  //   1. the same inputs answer the same thing, however many times asked;
+  //   2. a caller that MUTATES the answer cannot poison the next caller;
+  //   3. the key covers every argument, so two different trips never share a
+  //      projection — including the STRUCTURED weather spelling the Gear Pack
+  //      passes, which is a different argument type from a token;
+  //   4. the item-axis memo does not survive a rating edited in place, and
+  //      does not leak into a JSON payload.
+  {
+    const sig = (arr) => (arr || []).map((s) => (s && (s.id || s.name)) || s).join(',');
+
+    // 1 + 2 — repeat answers, and a hostile caller.
+    const first = k.requiredLayersForMode('Clothing', 'gt18', 'rain', 'recommended', 'overnight', 'hiking');
+    const second = k.requiredLayersForMode('Clothing', 'gt18', 'rain', 'recommended', 'overnight', 'hiking');
+    assert.deepEqual({ ...first, req: [...first.req] }, { ...second, req: [...second.req] },
+      'a cached requirement projection equals the uncached one');
+    first.req.push('__poison__');
+    const third = k.requiredLayersForMode('Clothing', 'gt18', 'rain', 'recommended', 'overnight', 'hiking');
+    assert.ok(third.req.indexOf('__poison__') === -1,
+      'a caller pushing into the requirement list cannot poison the cache');
+
+    const sFirst = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'overnight', 'rain');
+    sFirst.push({ id: '__poison__' });
+    const sSecond = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'overnight', 'rain');
+    assert.ok(sig(sSecond).indexOf('__poison__') === -1,
+      'a caller pushing into the suggestion list cannot poison the cache');
+    assert.ok(sFirst !== sSecond, 'and the two callers get DIFFERENT array objects, so neither can alias the other');
+
+    // 3 — every argument is in the key. A shared projection across two
+    // different trips is the failure this cache could cause, so each argument
+    // is varied on its own and the answer must move with it.
+    const baseArgs = ['Clothing', 'gt18', 'clear', 'recommended', 'overnight', 'hiking'];
+    const baseReq = k.requiredLayersForMode(...baseArgs).req.join(',');
+    const vary = [
+      ['category', ['Sleep', 'gt18', 'clear', 'recommended', 'overnight', 'hiking']],
+      ['band', ['Clothing', 'range0_2', 'clear', 'recommended', 'overnight', 'hiking']],
+      ['weather', ['Clothing', 'gt18', 'rain', 'recommended', 'overnight', 'hiking']],
+      ['mode', ['Clothing', 'gt18', 'clear', 'ultralight', 'overnight', 'hiking']],
+      ['shape', ['Clothing', 'gt18', 'clear', 'recommended', 'day', 'hiking']],
+    ];
+    for (const [label, args] of vary) {
+      const changed = k.requiredLayersForMode(...args).req.join(',');
+      assert.ok(changed !== baseReq || label === 'weather' || label === 'activity',
+        `changing the ${label} does not change the projection — it is missing from the cache key`);
+    }
+    // The day shape is the one that must differ (its kitchen trim), so pin it
+    // explicitly rather than relying on the loop above.
+    assert.notDeepEqual(
+      k.requiredLayersForMode('Cook & Hydration', 'gt18', 'clear', 'recommended', 'overnight', 'hiking').req,
+      k.requiredLayersForMode('Cook & Hydration', 'gt18', 'clear', 'recommended', 'day', 'hiking').req,
+      'the same category answers differently for a day and an overnight trip (the shape is in the key)'
+    );
+
+    // The STRUCTURED weather spelling (the Gear Pack passes
+    // `{rainPercent, windKmh}`, not a token) must key on its numbers.
+    const wet = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'overnight', { rainPercent: 70, windKmh: 30 });
+    const wetAgain = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'overnight', { rainPercent: 70, windKmh: 30 });
+    const dry = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'overnight', { rainPercent: 0, windKmh: 0 });
+    assert.equal(sig(wet), sig(wetAgain), 'a structured forecast is stable across calls');
+    assert.notEqual(sig(wet), sig(dry), 'a 70%/30 km/h forecast and a dry one are DIFFERENT projections');
+    // The same conditions spelled as a token answer the same, which is what
+    // makes the two spellings one key space rather than two caches. (A 70% /
+    // 30 km/h reading is CRITICAL severity, so it is deliberately not equal to
+    // the plain `rain` token — the severe-only catalog rules apply to it.)
+    assert.equal(sig(dry), sig(k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'overnight', 'clear')),
+      'a dry structured forecast answers exactly as the `clear` token does');
+    assert.equal(sig(k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'overnight', 'rain')),
+      sig(k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'overnight', { rainPercent: 30, windKmh: 5 })),
+      'a 30% / 5 km/h structured forecast answers exactly as the `rain` token does');
+
+    // 4 — the item-axis memo invalidates on an in-place rating edit and stays
+    // out of the serialized record.
+    const item = { name: 'Probe', bestForTemp: 'range_gt18', bestForActivity: 'hiking' };
+    assert.equal(k.matchForBandActivity(item, 'gt18', 'hiking'), true, 'the item covers its own band to start with');
+    item.bestForTemp = 'range0_2';
+    assert.equal(k.matchForBandActivity(item, 'gt18', 'hiking'), false,
+      'a rating edited IN PLACE is re-read — the axis memo is keyed on the references, not trusted blindly');
+    assert.equal(JSON.stringify(item), '{"name":"Probe","bestForTemp":"range0_2","bestForActivity":"hiking"}',
+      'the axis memo never reaches a JSON payload');
   }
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);

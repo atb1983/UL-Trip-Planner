@@ -35,7 +35,7 @@
  *
  *   - `EXPECTED.phase141Banner`     = 1   (per file; post-Phase-146)
  *   - `EXPECTED.phase142Banner`     = 2   (per file; 1 in en + 1 in es)
- *   - `EXPECTED.charcountMin/Max`   = 20000 / 715000
+ *   - `EXPECTED.charcountMin/Max`   = 20000 / 720000
  *   (current file ≈ 128,117 chars; the ceiling leaves measured headroom
  *    for the next catalog expansion while still catching runaway insertion)
  *
@@ -79,7 +79,52 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-      charcountMax:   715_000, // raised 710K → 715K (2026-09, shared-checkout pair):
+    // raised 720K → 721K (2026-09, twenty-eighth pass):
+    // the Simulated Trip Pack Summary's section-head food tally
+    // (panel.gearOptimizer.foodItems, EN+ES) — the kitchen header states its
+    // GEAR count and its food count as two numbers, because the food rows are
+    // listed and badged consumable rather than hidden. Measured 720,200 at the
+    // raise, so the 720K cap was tripped by 200 characters of legitimate
+    // localization. Same reasoning as every prior raise: the bound exists to
+    // catch a runaway insertion or an accidental dict reset, not to cap copy.
+    // Headroom kept at ~0.8K.
+      // raised 721K → 725K (2026-09, twenty-ninth pass):
+    // the dashboard radar telemetry strip's full copy set
+    // (dashboard.widget.tripDialer.radar* — 28 keys, EN+ES). The strip is now
+    // four cells filled from a prioritised pool of facts (Home Base, Gear
+    // Closet, Saved Routes, Favourites, Trip History, Achievements, Emergency
+    // Contact, Crew) instead of one core cell plus three plugin-gated ones, so
+    // it reads 4 cells on any plugin set. Two things land together here: the
+    // four pre-existing radar keys were English-only inline fallbacks and are
+    // keyed now, so the whole strip localizes together; and every COUNTED cell
+    // gained a singular form, because the one-string "{n} Spots" rendered
+    // "1 Spots" (Items / Routes / Spots were already wrong that way; Trips and
+    // Unlocked are new and would have inherited it). Measured 723,980 at the
+    // raise, so the 721K cap was tripped by ~3K. Same reasoning as every prior
+    // raise: the bound exists to catch a runaway insertion or an accidental
+    // dict reset, not to cap localization. Headroom kept at ~1K.
+      // raised 725K → 729K (2026-09, thirtieth pass):
+    // the Gear Pack backpack advisory's ULTRALIGHT DELTA copy
+    // (widget.gearPack.delta.* — 9 keys, EN+ES). Choosing the ultralight
+    // strategy used to silently change the list with nothing stating what it
+    // bought; the advisory now says which items the engine's plan drops and
+    // adds, the net weight, and — when both plans agree, which a mild day trip
+    // makes the truthful answer — that ultralight changes nothing here.
+    // Measured 725,388 at the raise, so the 725K cap was tripped by ~390
+    // characters. Same reasoning as every prior raise: the bound exists to
+    // catch a runaway insertion or an accidental dict reset, not to cap
+    // localization. Headroom kept at ~3.6K.
+      charcountMax:   729_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
+    // the Trip Dialer panel's LOGIC RULES box copy (dashboard.widget.tripDialerFull.rules*:
+    // the three honest states — loading, unavailable, count — plus the INACTIVE chip and the
+    // RULES tab label) and the Gear Pack card's MINI preview readings
+    // (widget.gearpack.miniNonePacked / miniRecommendedMissing / miniUnconfirmed — the
+    // percent/weight/bar removal left a 3-key prose line to read instead) — EN+ES.
+    // Measured 716,150 at the raise, so the 715K cap was tripped by ~1.15K of
+    // legitimate localization. Same reasoning as every prior raise: the bound
+    // exists to catch a runaway insertion or an accidental dict reset, not to
+    // cap localization. Headroom kept at ~3.8K.
+      // raised 710K → 715K (2026-09, shared-checkout pair):
     // the Gear Optimizer's weather SEVERITY picks (panel.gearOptimizer.wxDownpour/
     // wxGale/wxStorm + their wxOpt*/wxDesc* pairs — EN+ES, so the simulator can say
     // HOW BAD the weather is) landed beside the optimizer scenario why-line copy

@@ -58,11 +58,11 @@ const CATEGORIES = Object.freeze({
   'Clothing': {
     label: 'Clothing', icon: '🧥', color: '#38bdf8',
     // Clothing subcategory ORDER is the body-part progression (user request):
-    // head (Accessories, Gloves) → torso (Active Layer, Camp Layer, Shell) →
+    // head (Accessories, Gloves) → torso (Active Layer, Static, Shell) →
     // legs (Bottoms) → bottom/feet (Socks, Shoes). This is the SINGLE source
     // of truth — GearOptimizerPanel, GearEditDialog, GearPackWidget and
     // GearClosetPanel all render their Clothing subs in this order.
-    subs: Object.freeze(['Accessories', 'Gloves', 'Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes']),
+    subs: Object.freeze(['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes']),
   },
   'Companion': {
     label: 'Companion', icon: '🐕', color: '#52d399',
@@ -85,17 +85,98 @@ const CATEGORIES = Object.freeze({
   },
   'Essentials': {
     label: 'Essentials', icon: '🧭', color: '#f59e0b',
-    // 'Pack' is the backpack-as-gear subcategory (docs/backpack-gear-feature.md
-    // §3.1a): an owned backpack is a first-class, capacity-aware item. Kept
-    // first so the dialog's Essentials row opens on the Pack sub for legacy
-    // Essentials>Pack backpacks and the optimizer's pre-filled pack cells.
-    subs: Object.freeze(['Pack', 'Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
+    // NO 'Pack' sub: a backpack is its own CATEGORY (`BACKPACK` below), not an
+    // Essentials subcategory (user request: "Backpack has its own category
+    // called Backpack … remove the Essentials > Backpack subcategory"). Items
+    // saved before that split carry `Essentials 🧭>Pack`; they are relocated to
+    // the Backpack category on read (`resolveCategory`) and rewritten in one
+    // pass by the same migrations that handle the renamed Static sub.
+    subs: Object.freeze(['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',
     subs: Object.freeze([]),
   },
 });
+
+// ═══ Backpack — a CATEGORY, not an Essentials subcategory ════════════════
+// docs/backpack-gear-feature.md §3.1a made an owned backpack a first-class,
+// capacity-aware item. It was stored as `Essentials 🧭>Pack`, and every surface
+// then routed it back out into its own Backpack group — so the stored value and
+// the displayed category said two different things (the user's report: a
+// "Backpack" row still arriving under Essentials). It is a category now, with
+// ONE owner for its four facts: the pack's groups/tabs, the optimizer's rail
+// and the edit dialog all read these instead of keeping private copies.
+//
+// Deliberately NOT in `ORDER`: the engine plans seven categories and does not
+// plan which bag you carry (docs/gear-optimizer-engine.md §12a), so adding it to
+// the planned set would give `strategyPlan` a category it must answer for.
+// `storageId` is the value a gear item STORES ('Backpack 🎒', the emoji-suffixed
+// form every category uses).
+const BACKPACK = Object.freeze({
+  key: 'Backpack',
+  label: 'Backpack',
+  icon: '🎒',
+  color: '#2dd4bf',
+  storageId: 'Backpack 🎒',
+});
+
+// The legacy subcategory token that means "this is the backpack" — the sub half
+// of a stored `Essentials 🧭>Pack` (and the modern `Backpack 🎒>Pack`).
+const BACKPACK_SUB_TOKENS = Object.freeze(['pack', 'backpack']);
+
+/** Does a stored subcategory say "backpack"? Anchored to the END of the token,
+ *  exactly like the pack's `_isBackpackItem` regex, so a 'Dog Pack' (Companion
+ *  gear) and a 'Pack Liner' (an Essentials item in its own right) are not
+ *  stolen into the Backpack category. */
+function isBackpackSubcategory(sub) {
+  return _tokenSegments(sub).some((seg) => BACKPACK_SUB_TOKENS.indexOf(seg.toLowerCase()) !== -1);
+}
+
+// ═══ Legacy subcategory VALUES — one owner for the rename ═════════════════
+// 'Camp Layer' was this subcategory's stored value (user request: "this should
+// be renamed to 'Static' layer. we need to rename it anywhere else we still
+// show Camp Layer"). The value is DATA — it is written onto every gear item
+// (`subcategory: 'Clothing 🧥>Camp Layer'`) and lives in the closet array, so a
+// rename is a migration, never just a caption edit (AGENTS.md §2/§4.3: never
+// silently rename a user data key).
+//
+// This map is the ONE place the old value is understood:
+//   • display/normalize seams read it through `normalizeSubcategory`, so an
+//     item that has not been migrated yet still READS as 'Static';
+//   • the one-pass store migration (src/stores/appDataStore.mjs
+//     `healGearSubcategories`, plus scripts/migrate-gear-subcategory-static.mjs
+//     for the server rows) uses the same map to REWRITE it;
+//   • nothing may re-introduce the old token as a written value.
+// Keys are lowercased subcategory names; values are the canonical subcategory.
+const SUBCATEGORY_ALIASES = Object.freeze({
+  'camp layer': 'Static',
+  'camp': 'Static',
+});
+
+/** Canonical subcategory for a stored sub name (single token, bare or
+ *  'Parent>Sub'). Unknown names pass through unchanged — a value this taxonomy
+ *  does not own must never be rewritten. */
+function normalizeSubcategory(sub) {
+  const raw = String(sub == null ? '' : sub).trim();
+  if (!raw) return '';
+  const gt = raw.lastIndexOf('>');
+  const parent = gt >= 0 ? raw.slice(0, gt + 1) : '';
+  const last = (gt >= 0 ? raw.slice(gt + 1) : raw).trim();
+  const canon = SUBCATEGORY_ALIASES[last.toLowerCase()];
+  return canon ? (parent + canon) : raw;
+}
+
+/** Normalize a whole stored subcategory field — a string ('A>B;C>D'), an
+ *  array of tokens, or empty. Shape is preserved so a caller can hand the
+ *  result straight back to storage (the migration does exactly that). */
+function normalizeSubcategoryValue(value) {
+  if (Array.isArray(value)) return value.map(normalizeSubcategory).filter(Boolean);
+  if (typeof value === 'string' && value.trim()) {
+    return value.split(';').map((s) => normalizeSubcategory(s)).filter(Boolean).join(';');
+  }
+  return value;
+}
 
 // Shelter elements — subcategory tokens (or name fragments) that force a
 // legacy 'Sleep' item into the 'Shelter' group. Kept here (not duplicated as
@@ -190,6 +271,12 @@ function resolveCategory(item) {
     const name = ((item.name || item.item) || '').toString();
     if (SHELTER_NAME_RE.test(name)) return 'Shelter';
   }
+  // Backpack-as-gear: the explicit flag wins, then a standalone Backpack
+  // category, then the legacy `Essentials 🧭>Pack` sub — all four answer the
+  // same category, so a viewer never sees a pack under Essentials.
+  if (item.isBackpack === true) return BACKPACK.key;
+  if (key === BACKPACK.key || key.indexOf('🎒') !== -1) return BACKPACK.key;
+  if (key === 'Essentials' && isBackpackSubcategory(item.subcategory)) return BACKPACK.key;
   return key;
 }
 
@@ -233,7 +320,13 @@ function storageId(key) {
 const GearTaxonomy = {
   ORDER,
   CATEGORIES,
+  BACKPACK,
+  BACKPACK_SUB_TOKENS,
+  isBackpackSubcategory,
+  SUBCATEGORY_ALIASES,
   normalizeCategory,
+  normalizeSubcategory,
+  normalizeSubcategoryValue,
   resolveCategory,
   isCanonical,
   label,

@@ -103,6 +103,23 @@ function _preferencesPanelBuildBodyHtml(props) {
     + '<div class="sheet-full-only">' + fullMarkup + '</div>';
 }
 
+// Callers address Preferences by a SHORT name ('plugins', 'apikeys') — that is
+// the vocabulary of every drill-down in the app — while the hub's own sections
+// are `sec-*` ids (see the quick-jump table in PreferencesPanel.html). The two
+// were never reconciled, so a caller passing 'plugins' produced a section id
+// that matches no element: the panel mounted, the jump was a silent no-op, and
+// the user landed on the default section. This map is the ONE place a short
+// name becomes an id, so a call site can name the section the way it reads and
+// still land on it.
+var PREF_SECTION_ALIASES = { plugins: 'sec-plugins', apikeys: 'sec-apikeys' };
+// @returns {string|null} a `sec-*` id, or null when the caller named no section
+function _normalizePrefSection(section) {
+  if (!section) return null;
+  var id = String(section);
+  if (PREF_SECTION_ALIASES[id]) return PREF_SECTION_ALIASES[id];
+  return id.indexOf('sec-') === 0 ? id : 'sec-' + id;
+}
+
 /**
  * Mount the Preferences panel into the inspector slot.
  * @param {HTMLElement} slotEl — the #shell-inspector container
@@ -115,7 +132,10 @@ function preferencesPanelMount(slotEl, props) {
 
   // Wire event handlers — the global wirePreferenceHandlers(root, initialSection)
   // function is defined in PreferencesPanel.html and handles all toggle/save/CTA logic.
-  var initialSection = (props && props.section) || 'sec-preferences';
+  // The caller's short name is normalized here (see PREF_SECTION_ALIASES) so the
+  // section actually resolves.
+  var requestedSection = _normalizePrefSection(props && props.section);
+  var initialSection = requestedSection || 'sec-preferences';
 
   // The full panel (.sheet-full-only .pref-root) renders with a "Loading
   // extension configurations…" placeholder inside [data-pref-content]. The
@@ -149,6 +169,19 @@ function preferencesPanelMount(slotEl, props) {
   // the .sheet-full-only panel, so a chip click enters fullscreen and then
   // jumps the full panel to the matching section/tab.
   _preferencesPanelWireCondensedChips(slotEl);
+
+  // ASKING FOR A SECTION IMPLIES THE FULL PANEL. This is the same rule the
+  // condensed chips already follow, and for the same stated reason: the
+  // sections exist only inside .sheet-full-only, which stays hidden while the
+  // wrapper is not fullscreen. So a drill-down that NAMED a section (the Trip
+  // Dialer's "Manage Plugins", the readiness rows, the API-key jumps) used to
+  // mount the section, activate it on the hidden full layer, and then show the
+  // user the CONDENSED drawer with none of it visible - the activation was real
+  // and the result was invisible. Entering fullscreen here makes the section
+  // the user was sent to actually be the section they see.
+  if (requestedSection) {
+    try { _preferencesPanelEnterFullscreen(slotEl, requestedSection); } catch (_) { /* best-effort */ }
+  }
 }
 
 /**

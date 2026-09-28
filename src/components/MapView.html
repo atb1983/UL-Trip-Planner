@@ -236,16 +236,15 @@
      Compact thumbnails (.mp-cond-map, the 180px preview) hide ALL chrome.
      A read-only FULL map (.map-readonly — the Map panel viewer and the Saved
      Routes route preview) keeps the navigation kit — zoom +/−, the scale rule,
-     the north compass — AND the ONE viewer tool, 📍 locate-me: the user's
-     position is the one thing a viewer map may show about them, and the
-     button only moves the camera. The EDITING tools (🧭 reset view, 📏
-     measure) and the right-click context popover are hidden there, so the map
-     reads as a picture of the route instead of an editor. */
+     the north compass — AND both camera-only tools, 📍 locate-me and 🧭 reset
+     view: each one only moves the camera, so neither can mutate the route and
+     both are safe on a viewer. The ONE editing tool (📏 measure, which draws
+     tool layers on the shared map) and the right-click context popover stay
+     hidden there, so the map reads as a picture of the route. */
   #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
   #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
   #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
   #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
-  #map-inline-container.map-readonly #map-view-modal .map-action-reset,
   #map-inline-container.map-readonly #map-view-modal .map-action-measure,
   #map-inline-container.map-readonly #map-view-modal .map-ctx-popover {
     display: none !important;
@@ -872,10 +871,11 @@
           var div = L.DomUtil.create('div', 'leaflet-bar leaflet-control map-actions-ctrl');
           // Each tool carries a ROLE class on top of the shared .map-action-btn
           // look. A viewer map (read-only preview / expanded preview) hides the
-          // EDITING tools by role — reset view + measure — while keeping
-          // locate-me, which answers "where am I on this map?" without touching
-          // the route. Selecting by title/aria-label instead would break the
-          // moment either string is translated.
+          // EDITING tool by role — measure — while keeping the two camera-only
+          // tools, locate-me and reset view, which answer "where am I?" and
+          // "take me back" without touching the route. Selecting by
+          // title/aria-label instead would break the moment either string is
+          // translated.
           // Locate Me
           var locBtn = L.DomUtil.create('a', 'map-action-btn map-action-locate', div);
           locBtn.href = '#'; locBtn.title = 'Locate me'; locBtn.setAttribute('aria-label', 'Locate me');
@@ -884,8 +884,9 @@
             L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
             locateUser();
           });
-          // Reset view to initial center / North — an EDITING tool (it throws
-          // away the bounds the viewer fitted), hidden in viewer maps.
+          // Reset view to the initial center — camera-only, so it stays visible
+          // in viewer maps (user request): the map was fitted to the route, and
+          // the user needs a way back to their home area.
           var compassBtn = L.DomUtil.create('a', 'map-action-btn map-action-reset', div);
           compassBtn.href = '#'; compassBtn.title = 'Reset view to home'; compassBtn.setAttribute('aria-label', 'Reset view to home');
           compassBtn.innerHTML = '<span aria-hidden="true">🧭</span>';
@@ -895,8 +896,8 @@
               mapInstance.setView(initialCenter, (config.defaults && config.defaults.zoom) || 12, { animate: true });
             }
           });
-          // Measure distance — also an EDITING tool (it draws tool layers on
-          // the shared map), hidden in viewer maps.
+          // Measure distance — the one tool hidden in viewer maps: it draws
+          // tool layers on the SHARED map, not just on this surface.
           measBtn = L.DomUtil.create('a', 'map-action-btn map-action-measure', div);
           measBtn.href = '#'; measBtn.title = 'Measure distance (click two points)'; measBtn.setAttribute('aria-label', 'Measure distance');
           measBtn.innerHTML = '<span aria-hidden="true">📏</span>';

@@ -80,24 +80,6 @@ const DOUBLE_DECODE = '&quot;&quot; onmouseover=&quot;alert(1)&quot;';
     t.assert(escapeHtml(SCRIPT_PAYLOAD).includes('&lt;script&gt;'), 'escapeHtml neutralizes <script>');
   });
 
-  // ── Group 3: gearLogicActions helpers ──────────────────────────────────
-  await tester.group('3. gearLogicActions — gear-name sinks', async (t) => {
-    const gla = await import(path.join(ROOT, 'src/components/gearLogicActions.mjs'));
-
-    t.assert(!gla._escHtmlText(IMG_PAYLOAD).includes('<img'), 'gla _escHtmlText neutralizes <img onerror>');
-    t.assert(!gla._escHtmlText(ATTR_PAYLOAD).includes('"'), 'gla _escHtmlText escapes double quotes');
-    t.assert(gla._escHtmlText('<b>&"\'</b>') === '&lt;b&gt;&amp;&quot;&#39;&lt;/b&gt;',
-      'gla _escHtmlText full 5-char map exact');
-
-    t.assert(gla._escJsAttr("a'b") === "a\\'b", 'gla _escJsAttr: single quote -> backslash-quote');
-    t.assert(gla._escJsAttr('a\\b') === 'a\\\\b', 'gla _escJsAttr: backslash doubled');
-    t.assert(gla._escJsAttr("\\'") === "\\\\\\'", 'gla _escJsAttr: backslash-first then quote order');
-    t.assert(gla._escJsAttr('a"b') === 'a&quot;b', 'gla _escJsAttr: double quote entity-escaped');
-    t.assert(gla._escJsAttr('&quot;') === '&amp;quot;', 'gla _escJsAttr: & escaped before quotes');
-    // A name like `');alert(1)//` cannot terminate the onclick JS string.
-    t.assert(gla._escJsAttr(JS_PAYLOAD) === "\\');alert(1)//", 'gla _escJsAttr neutralizes JS breakout payload');
-  });
-
   // ── Group 4: LunarForecastPanel — phase/hint sinks ─────────────────────
   // LunarForecastPanel is a window-attached panel (shell contract: no export
   // statements), so its helpers are pinned by source shape, not imported.

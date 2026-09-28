@@ -11,10 +11,6 @@ async function run() {
   };
   const gearRepo = { async getGearLibraryFull() { return [{ item: 'Tent' }]; } };
   const gearManager = { render(items, viewMode, weightUnit) { return `gear:${items.length}:${viewMode}:${weightUnit}`; } };
-  const gearLogicService = {
-    async getClothingLogicData(overrides) { return [['clothing']]; },
-    async getSleepLogicData(overrides, activity) { return [['sleep', activity]]; },
-  };
   const astroPresenter = {
     getForecast(locationInfo, mode, forceRefresh) {
       if (mode === 'error') return { error: true, message: '<script>alert(1)</script>' };
@@ -34,14 +30,13 @@ async function run() {
   const renderHandler = createRenderHandler({
     renderTemplate,
     getRepo: () => gearRepo,
-    getGearLogicService: () => gearLogicService,
     getAstroPresenter: () => astroPresenter,
     getLunarPresenter: () => lunarPresenter,
     getAllGearManager: () => gearManager,
   });
 
   assert.deepEqual([...RENDER_METHODS].sort(), [
-    'getAllGearHtml', 'getGearLogicHtml', 'globalOpenBucketListModal',
+    'getAllGearHtml', 'globalOpenBucketListModal',
     'showLunarPhaseDialog',
   ]);
   assert.equal(renderHandler.canHandle('getAllGearHtml'), true);
@@ -51,9 +46,12 @@ async function run() {
   const gearHtml = await renderHandler.execute('getAllGearHtml', ['list', 'g'], 'user-a');
   assert.equal(gearHtml, 'gear:1:list:g');
 
-  // getGearLogicHtml → static reconstruction placeholder
-  const logicHtml = await renderHandler.execute('getGearLogicHtml', [{ o: 1 }, 'hiking', false], 'user-a');
-  assert.match(logicHtml, /Rules Engine Under Reconstruction/);
+  // getGearLogicHtml is GONE — the Pack List Optimizer modal was retired in
+  // favour of the Gear Optimizer panel, so the render handler no longer claims it
+  // and a call falls through to the transport's unknown-method error.
+  assert.equal(renderHandler.canHandle('getGearLogicHtml'), false);
+  await assert.rejects(() => renderHandler.execute('getGearLogicHtml', [], 'user-a'),
+    /Unsupported render RPC method/);
 
   // globalOpenBucketListModal → DialogSavedLocation render
   const bucketHtml = await renderHandler.execute('globalOpenBucketListModal', [], 'user-a');
@@ -72,13 +70,11 @@ async function run() {
   const missingHandler = createRenderHandler({
     renderTemplate,
     getRepo: () => null,
-    getGearLogicService: () => null,
     getAstroPresenter: () => null,
     getLunarPresenter: () => null,
     getAllGearManager: () => null,
   });
   assert.match(await missingHandler.execute('getAllGearHtml', [], 'user-a'), /Could not load your gear inventory/);
-  assert.match(await missingHandler.execute('getGearLogicHtml', [], 'user-a'), /Could not load the pack list optimizer/);
   assert.match(await missingHandler.execute('showLunarPhaseDialog', [], 'user-a'), /Could not load lunar forecast/);
 
   await assert.rejects(() => renderHandler.execute('nope', [], 'user-a'), /Unsupported render RPC method/);

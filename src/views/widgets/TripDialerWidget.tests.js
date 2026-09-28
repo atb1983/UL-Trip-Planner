@@ -173,6 +173,11 @@ function buildSandbox(opts) {
   const win = {
     localStorage: localStorageMock,
     i18nDict: i18n,
+    // NOTE: the canonical trip-shape seam (window.__tdTripShapeFacts) is NOT
+    // stubbed here on purpose — this harness already runs the REAL
+    // GearPackCore in the context, which publishes it. A stub would hide the
+    // point of the gate: a fixture draft with no overnight signal really is a
+    // day trip, and the pitch surface really does disappear for it.
     globalOpenWidgetFullPanel: function (name) { openedFullPanels.push(name); return true; },
     _openedFullPanels: openedFullPanels,
     navigator: { language: locale + '-XX' },
@@ -243,6 +248,14 @@ function buildSandbox(opts) {
   if (opts.overrides && opts.overrides.weatherData) {
     win.__tdWeatherService = { getWeatherData: function () { return opts.overrides.weatherData; } };
   }
+  // A weather seam supplied whole, for the FAILURE shapes the fixture above
+  // cannot express: a service that returns null, or one that THROWS (invalid
+  // API key / location not found / offline). Overrides are picked explicitly
+  // rather than copied, so the seam has to be forwarded deliberately.
+  if (opts.overrides && opts.overrides.__tdWeatherService) {
+    win.__tdWeatherService = opts.overrides.__tdWeatherService;
+  }
+
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
@@ -252,6 +265,15 @@ function buildSandbox(opts) {
     // asserted at a fixed time of day.
     Date: (opts.overrides && opts.overrides.Date) || Date,
   };
+  // Log seam: readWeatherData reports a failed weather read through
+  // globalThis._Logger rather than swallowing it, so a test can assert the
+  // reason reached a seam. Absent by default, which is also the real-browser
+  // pre-boot case the code has to tolerate. Set on BOTH the context and the
+  // window because the widget reads it off globalThis.
+  if (opts.overrides && opts.overrides._Logger) {
+    sb._Logger = opts.overrides._Logger;
+    win._Logger = opts.overrides._Logger;
+  }
   vm.createContext(sb);
   // Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the widget in
   // index-shell.html — the on-trail rules delegate the trip-route resolution
@@ -292,11 +314,43 @@ function minimalI18nDict() {
 }
 
 // Rain > 40% at 08:00 local (start-hour default) so the weather rule fires.
+//
+// The payload is in the ENGINE'S REAL shape: a day object has NO top-level
+// `wind`, and each hourly entry nests its readings under `slot` (that is what
+// `WeatherService._processForecastDays` emits via `provider.formatSlot`).
+// This fixture used to hand the widget a hand-made `{ days: [{ wind: 12 }] }`,
+// which the engine never produces — so the Camp Wind cell could render an em
+// dash on every real payload while its test still passed, because the test was
+// feeding it a field that only exists in the test.
 function weatherDataWithRainAt8() {
   const hour8 = Math.floor(new Date(new Date().setHours(8, 0, 0, 0)).getTime() / 1000);
   return {
-    days: [{ wind: 12, hourly: [{ dt: hour8, rain: 60, wind: 12, temp: 18 }] }],
+    days: [{
+      hourly: [
+        { dt: hour8, slot: { rain: 60, wind: 12, temp: 18, condition: 'Partly cloudy' } },
+      ],
+    }],
     current: { wind: 8, rain: 60, temp: 18, condition: 'Partly cloudy' },
+  };
+}
+
+// The real shape, with hours that make the PEAK the answer: the current
+// reading is calm, and the worst hour on the second day is not. Camp Wind has
+// to report the peak the trip has to camp in, so this is the number the cell
+// owes the user — 44, not 8.
+function weatherDataWithWindyCamp() {
+  const h = (n) => Math.floor(new Date(new Date().setHours(n, 0, 0, 0)).getTime() / 1000);
+  return {
+    days: [
+      { hourly: [{ dt: h(10), slot: { rain: 0, wind: 12, temp: 18 } }] },
+      {
+        hourly: [
+          { dt: h(14), slot: { rain: 0, wind: 44, temp: 21 } },
+          { dt: h(15), slot: { rain: 0, wind: 31, temp: 20 } },
+        ],
+      },
+    ],
+    current: { wind: 8, rain: 0, temp: 18, condition: 'Clear' },
   };
 }
 
@@ -357,6 +411,201 @@ async function runTests() {
       'no ::before top-accent override — shared .widget::before applies');
     t.assert(!/\.tp-header\{/.test(mjsSrc),
       'no custom .tp-header CSS — canonical .w-h chrome is used');
+  });
+
+  await tester.group('every face this card names is a face the app actually SHIPS', (t) => {
+    // The app's whole type system is two @font-face rules
+    // (src/styles/styles/_fonts.css). Read them, so this pin cannot rot into a
+    // restatement of today's two names: a family the card names that is not one
+    // of them NEVER PAINTS — the browser substitutes silently, which is how
+    // eight `JetBrains Mono` readouts ended up in the platform's system
+    // monospace while every other widget rendered Inter. Measured in the built
+    // app: `font-family:JetBrains Mono,monospace` advanced an identical width
+    // to plain `monospace` (480.08px), i.e. the named face was never selected.
+    const fontsCss = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'styles', 'styles', '_fonts.css'), 'utf8');
+    const shipped = Array.from(fontsCss.matchAll(/@font-face\s*\{[^}]*font-family:\s*['"]([^'"]+)['"]/g))
+      .map((m) => m[1]);
+    t.assert(shipped.length > 0,
+      'the app declares at least one @font-face (this pin is reading the real set, got none)');
+
+    // Every family named in this file, with any var() fallback unwrapped, so a
+    // tokenised rule is judged on the face it would actually paint. Paren-aware
+    // on purpose: `var(--font-display,"Sora",sans-serif)` holds commas INSIDE
+    // the call, so a plain split() leaves `sans-serif)` as a "family" and the
+    // check quietly stops meaning anything.
+    const familiesIn = (decl) => {
+      const out = [];
+      let cur = '';
+      for (let i = 0; i < decl.length; i++) {
+        const c = decl[i];
+        if (c === '(') {
+          let depth = 1;
+          let j = i + 1;
+          while (j < decl.length && depth) {
+            if (decl[j] === '(') depth++;
+            else if (decl[j] === ')') depth--;
+            j++;
+          }
+          const inner = decl.slice(i + 1, j - 1);
+          const comma = inner.indexOf(',');
+          if (comma !== -1) out.push(...familiesIn(inner.slice(comma + 1)));
+          i = j - 1;
+          cur = '';
+          continue;
+        }
+        if (c === ',') { out.push(cur); cur = ''; continue; }
+        cur += c;
+      }
+      out.push(cur);
+      return out.map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
+        .filter((s) => s && s !== 'inherit');
+    };
+    const decls = Array.from(mjsSrc.matchAll(/font-family:\s*([^;}]+)/g)).map((m) => m[1].trim());
+    // Generic keywords resolve to whatever the platform provides; they are not
+    // a named face and cannot be "missing".
+    const GENERIC = /^(sans-serif|serif|monospace|system-ui|ui-monospace|ui-sans-serif|ui-serif|cursive|fantasy)$/;
+    const named = decls.flatMap(familiesIn).filter((f) => !GENERIC.test(f));
+    t.assert(named.length > 0, 'the card still states at least one font-family (this pin would be vacuous otherwise)');
+    const unloadable = named.filter((f) => shipped.indexOf(f) === -1);
+    t.assert(unloadable.length === 0,
+      'no rule names a family with no @font-face in _fonts.css — each would silently '
+      + 'substitute at paint time: ' + (unloadable.join(', ') || '(none)') + ' (shipped: ' + shipped.join(', ') + ')');
+    // The same fact, reached the other way: the app ships NO monospace face, so
+    // any rule that resolves to a monospace generic is asking the platform for
+    // a typeface this product does not use — that is what put eight readouts in
+    // the system mono, and a `var(--font-mono, monospace)` fallback would do it
+    // again just as silently as the hardcoded name did.
+    const monoGen = decls.flatMap(familiesIn).filter((f) => /^(monospace|ui-monospace)$/.test(f));
+    t.assert(monoGen.length === 0,
+      'no rule resolves to a monospace generic — the app ships no mono face, so that is the '
+      + 'platform picking the typeface: ' + (monoGen.join(', ') || '(none)'));
+
+    // The app's documented form for a tokenised family (styles.tests.js rule 7
+    // names it): a family that is not `inherit` arrives through var() with a
+    // fallback, so one :root token can retype the card.
+    const bare = decls.filter((v) => v !== 'inherit' && v.indexOf('var(') === -1);
+    t.assert(bare.length === 0,
+      'every font-family goes through var(--font-*, fallback): ' + (bare.join(' | ') || '(none)'));
+
+    // VALUES on the display face, PROSE on the body face. The collapsed
+    // mini summary is the only prose string in this card's chrome ("N
+    // action(s) available") and it is the one the user reads most (the card's
+    // default state), so it is pinned explicitly: a value face there made the
+    // collapsed card read as a different app from its neighbours.
+    t.assert(/\.tp-mini-preview\{[^}]*font-family:var\(--font-sans/.test(mjsSrc),
+      'the collapsed mini summary is PROSE, so it states the body face (--font-sans)');
+    const valueSels = ['.tp-sug-counter', '.tp-sug-draft-meta', '.tp-compare-row', '.tele-cell-val',
+      '.dial-pct-label', '.tp-rslot-hour', '.tp-cell-val'];
+    valueSels.forEach((sel) => {
+      t.assert(new RegExp(sel.replace(/[.]/g, '\\.') + '\\{[^}]*font-family:var\\(--font-display').test(mjsSrc),
+        sel + ' is a value readout and states the display face (--font-display)');
+    });
+    // The card's own two words must not be set in two typefaces: the header
+    // `.w-title` is Sora, so the suggestion head directly below it is Sora too.
+    t.assert(/\.tp-sug-title\{[^}]*font-family:var\(--font-display/.test(mjsSrc),
+      '.tp-sug-title takes the display face like the .w-title header (was inheriting Inter: '
+      + '"Trip Dialer" was set in two typefaces inside one card)');
+
+    // Omission is the same defect as naming: a <button> that states no family
+    // falls to the browser's own default, because the app's global
+    // form-control reset covers `margin` only. Measured in the built app, the
+    // carousel's two ‹ › arrows and the ✕ computed `Arial` — a fourth typeface
+    // in this card, and nothing in the SOURCE named it, so the check above
+    // cannot see it. Every control this card styles must therefore state one.
+    ['.tp-sug-nav-btn', '.tp-btn-dismiss'].forEach((sel) => {
+      t.assert(new RegExp(sel.replace(/[.]/g, '\\.') + '\\{[^}]*font-family:var\\(--font-display').test(mjsSrc),
+        sel + ' is a <button> and states a family — otherwise the browser\'s default (Arial) paints it');
+    });
+  });
+
+  await tester.group('the draft card names the places it has names for (user request)', (t) => {
+    // The card read `draft.origin` — the picker's LABEL, not its name. A start
+    // point chosen by coordinates stores "38.9840,-3.9298" there and the name
+    // beside it (`originName`), so the card printed raw coordinates while a
+    // place name sat in the very same draft (user report). The resolver is one
+    // seam: a real name → a typed (non-coordinate) label → the coordinates.
+    const metaOf = (html) => {
+      const m = /<span class="tp-sug-draft-meta">([\s\S]*?)<\/span>/.exec(html || '');
+      return m ? m[1] : '';
+    };
+    const mountDash = (draft) => {
+      const lsMock = {
+        _store: { td_shell_designer_draft: JSON.stringify(draft) },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsMock } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot('slot-trip-dialer');
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft, span: 2 });
+      return slot._innerHTML;
+    };
+
+    // (a) The reported shape: coordinates as the label, the name beside it.
+    const named = mountDash({
+      origin: '38.9840,-3.9298', originName: 'Toledo', originLat: 38.984, originLon: -3.9298,
+      startDate: '2027-09-25T08:00',
+    });
+    t.assert(metaOf(named).indexOf('Toledo') !== -1,
+      'a coordinate label with a name beside it prints the NAME');
+    t.assert(metaOf(named).indexOf('38.9840') === -1 && metaOf(named).indexOf('3.9298') === -1,
+      'the coordinates are not printed when the draft carries a name (got: ' + metaOf(named) + ')');
+
+    // (b) No name anywhere → the coordinates, which is all such a draft has.
+    //     The label is deliberately written LOOSELY ("38.98 , -3.93"): the
+    //     answer must be the normalised pair rebuilt from lat/lon, so this case
+    //     cannot be satisfied by simply echoing whatever the label said — which
+    //     is the whole question (a coordinate is not a name, and a coordinate
+    //     label must not masquerade as one).
+    const coordsOnly = mountDash({
+      origin: '38.98 , -3.93', originLat: 38.984, originLon: -3.9298,
+    });
+    t.assert(metaOf(coordsOnly).indexOf('38.9840,-3.9298') !== -1,
+      'a draft with no name shows the coordinates normalised from lat/lon (got: ' + metaOf(coordsOnly) + ')');
+
+    // (c) A coordinate label and no numeric pair either: keep the text the
+    //     draft DID have rather than printing an empty end of the arrow.
+    const labelOnly = mountDash({ origin: '38.9840,-3.9298' });
+    t.assert(metaOf(labelOnly).indexOf('38.9840,-3.9298') !== -1,
+      'a coordinate label with no lat/lon to rebuild it from is kept verbatim (got: '
+      + metaOf(labelOnly) + ')');
+
+    // (d) A plain name label is still a name (the fixtures the rest of this
+    //     suite mounts on must not change).
+    t.assert(metaOf(mountDash({ origin: 'Yosemite', destination: 'Half Dome' })).indexOf('Yosemite → Half Dome') !== -1,
+      'a name label reads as "from → to" exactly as before');
+
+    // (e) The object form carries the name too.
+    t.assert(metaOf(mountDash({ origin: '38.98, -3.93', originObj: { name: 'Cuenca', lat: 38.98, lon: -3.93 } }))
+      .indexOf('Cuenca') !== -1, 'originObj.name is used when originName is absent');
+
+    // (f) The destination end is resolved the same way, not by a second rule.
+    t.assert(metaOf(mountDash({ originName: 'Toledo', origin: '38.98,-3.93', destination: '-2.0,1.0', destinationName: 'Sabadell' }))
+      .indexOf('Toledo → Sabadell') !== -1, 'the destination end names itself the same way');
+
+    // (g) ONE resolver: the header trailhead states the same place the same way,
+    //     or the card contradicts itself two lines apart.
+    const both = mountDash({ origin: '38.9840,-3.9298', originName: 'Toledo', originLat: 38.984, originLon: -3.9298 });
+    const th = /data-bind="tp-trailhead"[^>]*>([^<]*)</.exec(both);
+    t.assert(!!th && th[1] === 'Toledo',
+      'the header trailhead uses the same resolver (got: ' + (th ? th[1] : 'no tp-trailhead bind') + ')');
+
+    // (h) A name is draft data and the card body is injected as HTML.
+    // (h) A place name is DRAFT data and the card body is injected as HTML, so
+    //     it is escaped at the boundary. Scoped to the meta span, not the whole
+    //     card: the card legitimately contains its own <img class="w-emoji-img">.
+    const nasty = mountDash({ origin: '<img src=x onerror=alert(1)>', originLat: 1, originLon: 2 });
+    t.assert(metaOf(nasty).indexOf('<img') === -1 && metaOf(nasty).indexOf('&lt;img') !== -1,
+      'a hostile place name is escaped in the meta line (got: ' + metaOf(nasty) + ')');
+    // The hidden tp-active-name / tp-trailhead binds are concatenated into
+    // innerHTML in the template (setBind uses textContent and is safe), so
+    // they need their own escape — a place named `<img onerror=…>` executed
+    // there before it was fixed.
+    t.assert(nasty.indexOf('data-bind="tp-trailhead"><img') === -1
+      && nasty.indexOf('data-bind="tp-trailhead">&lt;img') !== -1,
+      'the hidden trailhead bind escapes the place name too (template is an HTML boundary)');
   });
 
   await tester.group('mount with draft populates readiness %, countdown, trailhead', (t) => {
@@ -728,7 +977,9 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: {
-        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00:00Z' }),
+        // The stored draft is what the widget reads; it is an overnight trip
+        // (the pitch suggestion is one of the four it is counting).
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00:00Z', nights: 1 }),
         td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
         // Contact set → crew_check rule stays silent, keeping the count at 4.
         td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' })
@@ -742,7 +993,7 @@ async function runTests() {
     const slot = buildMockSlot();
     // span: 2 exercises the full 2-column suggestion feed (mock slots report
     // width 0 → 1-slot mode, which only shows the first suggestion).
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
     t.assert(slot._innerHTML.includes('tp-sug-weather'),
       'weather rule fires when the service reports rain > 40% at the start hour');
@@ -773,7 +1024,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
     t.assert(!slot._innerHTML.includes('tp-sug-weather'),
       'no weather suggestion when the weather seam provides no data');
@@ -787,7 +1038,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     // User request: the “Why this suggestion” explainer line was removed —
     // the suggestion body opens directly with the actionable text.
     t.assert(!slot._innerHTML.includes('tp-sug-why'), 'no why-this-suggestion line in the suggestion');
@@ -809,7 +1060,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
     t.assert(!slot._innerHTML.includes('tp-sug-weather'),
       'dismissed weather suggestion is not rendered');
@@ -832,7 +1083,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
     t.assert(!slot._innerHTML.includes('tp-sug-weather'),
       'disabled weather plugin does not render weather suggestion even with data');
@@ -853,7 +1104,7 @@ async function runTests() {
     // Low score available: with insights ON the suggestion must render...
     sb.sandbox.window.atComputeTripScore = function () { return { score: 30 }; };
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotA._innerHTML.includes('tp-sug-score'),
       'insights ON + low score: score suggestion renders');
     // ...but with the insights plugin DISABLED the score must never appear
@@ -861,7 +1112,7 @@ async function runTests() {
     // insights plugin is not enabled — don't show the Trip score").
     lsMock._store.plugin_insights = 'false';
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(!slotB._innerHTML.includes('tp-sug-score') && !slotB._innerHTML.includes('Trip score'),
       'insights OFF + low score: score suggestion suppressed (no Trip score mention)');
   });
@@ -951,13 +1202,13 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     // (a) Pre-trip paperwork suggestion (docs/permissions/visa/physical map).
     //     Higher-priority rules (crew_check, camp_pitch) are dismissed so the
     //     carousel shows the paperwork card.
     lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['crew_check', 'camp_pitch']);
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotA._innerHTML.includes('tp-sug-docs')
       && slotA._innerHTML.includes('documentation, permits/visa')
       && slotA._innerHTML.includes('physical map'),
@@ -986,7 +1237,7 @@ async function runTests() {
     //     column (sibling of the suggestion area, BEFORE the tracker box).
     lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']);
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     const hintIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
     const trackerIdx = slotB._innerHTML.indexOf('class="tp-tracker-box"');
     t.assert(hintIdx !== -1 && hintIdx < trackerIdx,
@@ -1391,7 +1642,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: { current: { condition: 'Thunderstorm' } } } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
     const metricBtn = slot.querySelector('#tp-metric-weather');
     t.assert(metricBtn !== null,
@@ -1417,7 +1668,7 @@ async function runTests() {
     } } });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
-    sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slot2.querySelector('#tp-metric-weather') === null &&
       slot2._innerHTML.indexOf('id="tp-metric-weather"') === -1,
       'weather metric is NOT a button when the weather plugin is off');
@@ -1427,7 +1678,11 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: {
-        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+        // The STORED draft is the one the widget reads, and the campsite-pitch
+        // card is one of the four it is counting — so this trip declares an
+        // overnight shape. (A shape-less draft is a day trip under the
+        // canonical rule, and the carousel correctly drops to 3.)
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', nights: 1 }),
         td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
         // Contact set → crew_check rule stays silent, keeping the count at 4.
         td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' })
@@ -1439,7 +1694,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
     // Initial state: slide 1 of 4 (Weather Window Shift)
     t.assert(slot._innerHTML.includes('1 of 4'), 'initial counter is 1 of 4');
@@ -1495,7 +1750,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
     t.assert(slot._innerHTML.includes('id="tp-sug-notes-prio"'),
       'priority notes suggestion renders when high/medium notes are open');
@@ -1844,7 +2099,7 @@ async function runTests() {
     const sbA = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockA } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
-    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotA._innerHTML.includes('id="tp-sug-crew"'),
       'solo trip without a contact: the merged Crew & SOS card renders');
     t.assert(slotA._innerHTML.includes('id="tp-act-crew"'),
@@ -1874,7 +2129,7 @@ async function runTests() {
     const sbB = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockB } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
-    sbB.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbB.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(!slotB._innerHTML.includes('tp-sug-crew'),
       'emergency contact configured + solo: the crew card is suppressed');
 
@@ -1896,7 +2151,7 @@ async function runTests() {
     const sbC = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockC } });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
-    sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     // Merged card (audit 2026-09): 2+ humans is NOT "no card" any more — the
     // SOS line drops out but the crew-size logistics line keeps the card.
     t.assert(slotC._innerHTML.includes('tp-sug-crew'),
@@ -1914,7 +2169,7 @@ async function runTests() {
     const sbD = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockD } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
-    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(!slotD._innerHTML.includes('tp-sug-crew'),
       'adventureTeam plugin off: the merged crew card is suppressed');
   });
@@ -1950,7 +2205,7 @@ async function runTests() {
       mountPanel: function (panel) { this.calls = this.calls || []; this.calls.push(panel); return true; },
     };
     const slotPet = buildMockSlot();
-    sbPet.sandbox.window.mountTripDialerWidget(slotPet, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbPet.sandbox.window.mountTripDialerWidget(slotPet, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotPet._innerHTML.indexOf('id="tp-sug-crew"') !== -1,
       'active pet on the crew: the merged crew card renders');
     t.assert(slotPet._innerHTML.indexOf('Koda') !== -1,
@@ -1975,7 +2230,7 @@ async function runTests() {
     const sbInactive = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsInactive } });
     vm.runInContext(stripEsm(mjsSrc), sbInactive.sandbox);
     const slotInactive = buildMockSlot();
-    sbInactive.sandbox.window.mountTripDialerWidget(slotInactive, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbInactive.sandbox.window.mountTripDialerWidget(slotInactive, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotInactive._innerHTML.indexOf('tp-sug-crew') === -1,
       'inactive pet: the crew card is suppressed');
 
@@ -1987,7 +2242,7 @@ async function runTests() {
     const sbCrew = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsCrew } });
     vm.runInContext(stripEsm(mjsSrc), sbCrew.sandbox);
     const slotCrew = buildMockSlot();
-    sbCrew.sandbox.window.mountTripDialerWidget(slotCrew, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbCrew.sandbox.window.mountTripDialerWidget(slotCrew, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotCrew._innerHTML.indexOf('id="tp-sug-crew"') !== -1
       && slotCrew._innerHTML.indexOf('Crew Coordination') !== -1,
       'crew of 2+: the merged card renders the coordination title');
@@ -2000,7 +2255,7 @@ async function runTests() {
     const sbSolo = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs() } });
     vm.runInContext(stripEsm(mjsSrc), sbSolo.sandbox);
     const slotSolo = buildMockSlot();
-    sbSolo.sandbox.window.mountTripDialerWidget(slotSolo, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbSolo.sandbox.window.mountTripDialerWidget(slotSolo, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotSolo._innerHTML.indexOf('tp-sug-crew') === -1,
       'solo trip with an emergency contact (isolated crew rule): no crew card');
 
@@ -2011,7 +2266,7 @@ async function runTests() {
     const sbOff = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsOff } });
     vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
     const slotOff = buildMockSlot();
-    sbOff.sandbox.window.mountTripDialerWidget(slotOff, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbOff.sandbox.window.mountTripDialerWidget(slotOff, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotOff._innerHTML.indexOf('tp-sug-crew') === -1,
       'adventureTeam off: crew card suppressed');
 
@@ -2035,7 +2290,7 @@ async function runTests() {
     const sbDict = buildSandbox({ overrides: { i18nDict: i18nDictPath, localStorage: lsDict } });
     vm.runInContext(stripEsm(mjsSrc), sbDict.sandbox);
     const slotDict = buildMockSlot();
-    sbDict.sandbox.window.mountTripDialerWidget(slotDict, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbDict.sandbox.window.mountTripDialerWidget(slotDict, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     // Both lines live on ONE card now, so the name, verb and count all
     // interpolate in the same render pass.
     t.assert(slotDict._innerHTML.indexOf('Koda on the trip') !== -1 &&
@@ -2144,7 +2399,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: wData } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
-    const draft = { origin: 'Yosemite', destination: 'Half Dome', startDate: futureDate };
+    const draft = { origin: 'Yosemite', destination: 'Half Dome', startDate: futureDate, nights: 1 };
 
     // (a) All other pillars green, but NO emergency contact → 4/5 = 80%, never 100%.
     const slotA = buildMockSlot();
@@ -2175,7 +2430,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: wData } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
-    const draft = { origin: 'Yosemite', destination: 'Half Dome', startDate: futureDate };
+    const draft = { origin: 'Yosemite', destination: 'Half Dome', startDate: futureDate, nights: 1 };
 
     // (a) Every pillar green BUT serious hazards are unacknowledged (hero CTA
     //     is warn-red) → weather pillar undone → 4/5 = 80%, amber dial label.
@@ -2207,7 +2462,7 @@ async function runTests() {
 
     // (a) Suggestions present → hint hidden (no duplicate banners).
     const slotA = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     // Any prep suggestion counts — which one is visible depends on the
     // priority matrix, and this group only cares that the column is occupied.
     t.assert(/id="tp-sug-[a-z-]+"/.test(slotA._innerHTML),
@@ -2218,7 +2473,7 @@ async function runTests() {
     // (b) All suggestions dismissed → hint appears (before the tracker box).
     lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']);
     const slotB = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     const hintIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
     const trackerIdx = slotB._innerHTML.indexOf('class="tp-tracker-box"');
     t.assert(hintIdx !== -1 && hintIdx < trackerIdx,
@@ -2229,7 +2484,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: {
-        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' })
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 })
       },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
@@ -2238,7 +2493,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
 
     // (a) Shift opens the comparison (no immediate apply). V2 upgrade: with
     // hourly rain data the comparison renders as the interactive 12-hour
@@ -2259,7 +2514,7 @@ async function runTests() {
     const sbFallback = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: { current: { rain: 60, temp: 18 } } } });
     vm.runInContext(stripEsm(mjsSrc), sbFallback.sandbox);
     const slotFb = buildMockSlot();
-    sbFallback.sandbox.window.mountTripDialerWidget(slotFb, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }, span: 2 });
+    sbFallback.sandbox.window.mountTripDialerWidget(slotFb, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
     const shiftFb = slotFb.querySelector('#tp-act-shift');
     (shiftFb._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
     t.assert(slotFb._innerHTML.includes('Departure Window Diff') && slotFb._innerHTML.includes('Original Start'),
@@ -2296,7 +2551,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: {
-        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' })
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 })
       },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
@@ -2305,7 +2560,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
 
     // (a) Rain at the planned start hour → the weather suggestion is a
     // severe-red hazard card (tp-sug-red, since ≥ 30% rain is a HIGH hazard
@@ -2330,7 +2585,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: {
-        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }),
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }),
         td_gear_checklist: JSON.stringify({ Tent: true, Stove: false })
       },
       getItem(k) { return this._store[k] || null; },
@@ -2340,7 +2595,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
 
     // (a) Telemetry cells carry the V2 title label + value-state classes
     //     (mockup tele-cell): Gear Packed amber while items remain, Camp
@@ -2394,7 +2649,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: {
-        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }),
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }),
         td_gear_checklist: JSON.stringify({ Tent: true, Stove: true })
       },
       getItem(k) { return this._store[k] || null; },
@@ -2404,7 +2659,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
 
     // (a) Header 5-Pillar Readiness Dial (mockup .td-readiness-dial): 5
     //     vertical arc-pips — route/weather/gear/pitch done, crew warn (no
@@ -2449,7 +2704,7 @@ async function runTests() {
     const sbPlug = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsPlug, weatherData: weatherDataWithRainAt8() } });
     vm.runInContext(stripEsm(mjsSrc), sbPlug.sandbox);
     const slotPlug = buildMockSlot();
-    sbPlug.sandbox.window.mountTripDialerWidget(slotPlug, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }, span: 2 });
+    sbPlug.sandbox.window.mountTripDialerWidget(slotPlug, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
     const plugPips = (slotPlug._innerHTML.match(/class="arc-pip /g) || []).length;
     t.assert(plugPips === 3, 'plugin-aware: only 3 pips render when gearManager + pitch are off (got ' + plugPips + ')');
     t.assert(slotPlug._innerHTML.indexOf('data-tp-pillar="gear"') === -1
@@ -2513,7 +2768,7 @@ async function runTests() {
     // (c) With an emergency contact the SOS cell + crew pip flip to ready.
     lsMock._store.td_user_profile = JSON.stringify({ emergencyName: 'Ana', emergencyPhone: '+34 600 000 000' });
     const slot2 = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
     t.assert(slot2._innerHTML.indexOf('data-bind="tp-sos">Configured ✓<') !== -1,
       'Emergency SOS cell shows Configured with a contact');
     t.assert(slot2._innerHTML.indexOf('class="arc-pip done" data-tp-pillar="crew"') !== -1
@@ -2525,6 +2780,198 @@ async function runTests() {
     (shiftBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
     t.assert(slot2._innerHTML.includes('⚡ Lock Start 06:00'),
       'ribbon Apply button locks the resolved hour (⚡ Lock Start 06:00)');
+  });
+
+  // ── Camp Wind: the cell must state the PEAK the trip camps in ──────────
+  // User report: "it says camp wind nil, I am sure we can get that info."
+  //
+  // The fix is upstream of the em dash: `peakWind` read `days[0].wind`, a field
+  // the weather engine NEVER emits (a day object carries dateLabel/weekday/dt/
+  // peak/cold/start/hourly/sun/moon keys — the per-hour readings live at
+  // `hourly[i].slot.*`). So on every real payload that branch was dead and the
+  // cell fell through to `current.wind` — a cell labelled "Camp Wind", and
+  // documented as the peak, showing the current reading, and an em dash
+  // whenever the payload carried no `current`.
+  //
+  // Both halves are pinned here, because the old suite could not catch either:
+  // its fixture hand-made `{ days: [{ wind: 12 }] }`, a shape the engine does
+  // not produce, so the test agreed with itself about a field that never
+  // existed in the wild.
+  await tester.group('Camp Wind: peak (not current) wind, in the engine\'s real payload shape', (t) => {
+    const i18n = minimalI18nDict();
+    const mkLs = () => ({
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    });
+    const mountWith = (weatherData) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs(), weatherData } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
+      return slot._innerHTML;
+    };
+
+    // (a) The peak is the worst hour of the worst DAY, not the current
+    //     reading: this fixture camps in calm 8 km/h right now and faces 44.
+    const windy = mountWith(weatherDataWithWindyCamp());
+    t.assert(windy.indexOf('data-bind="tp-wind">44 km/h<') !== -1,
+      'Camp Wind states the PEAK sustained wind (44), not the calm current reading (8)');
+    t.assert(windy.indexOf('data-bind="tp-wind">8 km/h<') === -1,
+      'Camp Wind never falls back to current.wind while hourly blocks exist');
+    // 30 km/h is the cell's amber threshold, so a 44 peak must grade warn,
+    // not the succ the (wrong) current reading earned.
+    t.assert(windy.indexOf('tp-cell-val is-warn" data-bind="tp-wind"') !== -1,
+      'a 44 km/h peak grades is-warn (>= 30 km/h threshold)');
+    t.assert(windy.indexOf('tp-cell-val is-succ" data-bind="tp-wind"') === -1,
+      'a 44 km/h peak is not graded is-succ');
+
+    // (b) A calm trip keeps the succ grade and still states a number — i.e.
+    //     the fix did not simply make every cell warn.
+    const calm = mountWith(weatherDataWithRainAt8());
+    t.assert(calm.indexOf('data-bind="tp-wind">12 km/h<') !== -1,
+      'a 12 km/h peak reads as 12 km/h (regression: real slot shape, not days[0].wind)');
+    t.assert(calm.indexOf('tp-cell-val is-succ" data-bind="tp-wind"') !== -1,
+      'a 12 km/h peak grades is-succ (below the 30 km/h threshold)');
+
+    // (c) A payload with hourly but NO wind anywhere is the honest empty
+    //     state — the cell owes the user "no reading", not a fabricated 0.
+    const nowind = mountWith({ days: [{ hourly: [{ dt: Math.floor(Date.now() / 1000), slot: { rain: 0, temp: 18 } }] }] });
+    t.assert(nowind.indexOf('data-bind="tp-wind">—<') !== -1,
+      'no wind anywhere in the payload renders the em dash (never a fabricated 0)');
+
+    // (d) The dead branch is gone from the source. This is the mutation that
+    //     shipped the defect, so it is asserted on the source as well as the
+    //     behaviour: `days[0].wind` cannot come back unnoticed.
+    // The source half is asserted on peakWind's OWN BODY, with comments
+    // stripped, and it is stated as "reads no wind off a day object" rather
+    // than as a literal `days[0].wind`. Both details are load-bearing:
+    //
+    //  - comments are stripped because the fix documents the dead branch by
+    //    name, and a raw regex would read its own explanation as the
+    //    regression it guards against;
+    //  - the literal form is too weak, because the dead read can be written
+    //    any number of ways (`days[0].wind`, `d[0].wind`, `d0.wind`) and a
+    //    mutation probe proved the literal pin does NOT catch a rename —
+    //    the branch is behaviourally INERT on a real payload, so nothing
+    //    rendered can distinguish it and only a body-level invariant can.
+    //
+    // So the rule is: the only `.wind` peakWind may read is `current.wind`,
+    // the documented last-resort fallback. A day-level wind read is the
+    // defect, whatever it is called.
+    const peakWindBody = (() => {
+      const start = mjsSrc.indexOf('function peakWind(wData)');
+      if (start === -1) return '';
+      let depth = 0, i = mjsSrc.indexOf('{', start), end = i;
+      for (; i < mjsSrc.length; i++) {
+        if (mjsSrc[i] === '{') depth++;
+        else if (mjsSrc[i] === '}') { depth--; if (depth === 0) { end = i; break; } }
+      }
+      return mjsSrc.slice(start, end + 1)
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/[^\n]*/g, '');
+    })();
+    t.assert(peakWindBody !== '', 'precondition: peakWind is present in the source');
+    const windReads = peakWindBody.match(/[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\.wind/g) || [];
+    const strayWindReads = windReads.filter((read) => read !== 'wData.current.wind');
+    t.assert(strayWindReads.length === 0,
+      'peakWind reads NO day-level wind (the field the engine never emits); only current.wind: '
+      + (strayWindReads.length ? strayWindReads.join(', ') : 'none'));
+    t.assert(/dialerHourlyPeak\(wData, 'wind', 'max'\)/.test(peakWindBody),
+      'peakWind sources the peak through the shared slot-aware hourly reader');
+  });
+
+  // ── The em dash must at least be DIAGNOSABLE ──────────────────────────
+  // The `—` the user reported is produced by ONE path: the weather payload
+  // never arrives. Measured against five failure shapes, a null payload
+  // paints exactly one em dash while Start Hour, Gear and SOS all keep
+  // their values — because Camp Wind is the only cell in the grid that reads
+  // the weather service. That is the report's exact shape, and it is
+  // consistent with a provider throwing for a reason it already explains
+  // (invalid API key, location not found, offline).
+  //
+  // That catch used to be `catch (_) {}` — no throw, no log, no cell state
+  // that distinguishes "unavailable" from "calm". The cell still refuses to
+  // fabricate a number (AGENTS.md: never fabricate conditions), so the
+  // contract pinned here is that the failure is REPORTED, not that it is
+  // hidden: the reason must reach a log seam.
+  await tester.group('weather read failure is logged, never silently swallowed', (t) => {
+    const i18n = minimalI18nDict();
+    const warnings = [];
+    const mkLs = () => ({
+      _store: { td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    });
+    const mountThrowing = (seam) => {
+      const sb = buildSandbox({
+        overrides: {
+          i18nDict: i18n, localStorage: mkLs(),
+          _Logger: { warn: (msg, meta) => warnings.push({ msg, meta }), info() {}, debug() {}, error() {} },
+          ...seam,
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
+      return slot._innerHTML;
+    };
+
+    // A provider that throws for a reason it already explains (here: an
+    // invalid API key, which is the single most common real cause).
+    const html = mountThrowing({
+      __tdWeatherService: { getWeatherData: () => { throw new Error('Invalid OpenWeatherMap API Key.'); } },
+    });
+    t.assert(warnings.length > 0,
+      'a throwing weather service is reported, not swallowed (the em dash had no trace)');
+    // Every assertion below reads warnings[0], so they are all guarded: a
+    // mutation probe showed that dereferencing an empty array here crashed the
+    // whole runner AFTER the first assertion had already failed, which turns a
+    // clean signal into a truncated run and hides every group after it.
+    const w0 = warnings[0] || { msg: '', meta: {} };
+    t.assert(String(w0.msg).indexOf('weather unavailable') !== -1,
+      'the warning names the failure instead of logging a bare exception');
+    t.assert(String(w0.meta && w0.meta.error).indexOf('Invalid OpenWeatherMap API Key') !== -1,
+      'the warning carries the provider\'s reason (so the user has something to act on)');
+    t.assert(w0.meta && w0.meta.origin === 'Yosemite',
+      'the warning names the trip origin the request was made for');
+
+    // The cell must STILL refuse to invent a number. Logging the reason is
+    // the fix; fabricating calm weather would be a second, worse bug.
+    t.assert(html.indexOf('data-bind="tp-wind">—<') !== -1,
+      'a failed weather read still renders the em dash (never a fabricated reading)');
+    t.assert(html.indexOf('data-bind="tp-sos">') !== -1,
+      'the weather failure does not blank the non-weather cells in the same grid');
+
+    // The source half: the weather CALL's own catch must not go back to
+    // swallowing. Scoped to that catch rather than to the whole function
+    // because the logging body is itself wrapped in `try { ... } catch (_) {}`
+    // on purpose — a logger that throws must not be able to break the render,
+    // and that nested guard is not the defect being guarded against.
+    const rwBody = (() => {
+      const start = mjsSrc.indexOf('function readWeatherData(draft)');
+      if (start === -1) return '';
+      const callAt = mjsSrc.indexOf('return ws.getWeatherData', start);
+      if (callAt === -1) return '';
+      // The whole weather-call catch, logging body included: the seam has to
+      // be asserted where it is actually used, and that is inside this catch.
+      return mjsSrc.slice(callAt, mjsSrc.indexOf('\n  return null;', callAt));
+    })();
+    t.assert(rwBody !== '', 'precondition: readWeatherData still calls the weather service');
+    t.assert(/catch\s*\(\s*err\s*\)/.test(rwBody),
+      'the weather call catches as `err`, so the reason survives to be reported');
+    // The bare-catch check strips the nested `catch (_) {}` around the logging
+    // body first: a logger that throws must never break the render, and that
+    // guard is deliberate, not the swallowed reason this guards against.
+    const rwOuter = rwBody.replace(/\}\s*catch\s*\(\s*_\s*\)\s*\{\s*\}/g, '}');
+    t.assert(!/catch\s*\(\s*_\s*\)\s*\{\s*\}/.test(rwOuter),
+      'the weather call no longer swallows the reason with a bare catch-all');
+    t.assert(/_Logger/.test(rwBody),
+      'the weather call reports the failure through the shared _Logger seam');
   });
 
   // ── Suggestion/action consistency audit regression group ──────────────
@@ -2553,7 +3000,7 @@ async function runTests() {
     sb.sandbox.window.atComputeLunarPhase = function () { return { phaseName: 'New Moon' }; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
 
     // Every rendered ✕ dismiss button must have a wired click handler. The
     // carousel renders ONE suggestion at a time, so walk it via the next
@@ -2604,7 +3051,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slot._innerHTML.includes('id="tp-sug-heat"')
       && slot._innerHTML.includes('id="tp-act-hydrate"'),
       'heat card renders with its dedicated Hydration action (tp-act-hydrate)');
@@ -2759,7 +3206,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     const act = slot.querySelector('#tp-act-update-start');
     t.assert(act && act._handlers && act._handlers.click && act._handlers.click.length === 1,
       'Update Start has exactly ONE wired handler (got ' + ((act && act._handlers && act._handlers.click) || []).length + ')');
@@ -2790,7 +3237,7 @@ async function runTests() {
     sb.sandbox.window.tdShowTimeChangeConfirm = function (o) { confirmOpts = o; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     const act = slot.querySelector('#tp-act-update-start');
     (act._handlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(confirmOpts && typeof confirmOpts.onConfirm === 'function'
@@ -2843,7 +3290,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
-    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotA._innerHTML.includes('tp-sug-weather'),
       'weather_shift fires from the real hourly slot.rain shape');
     // (b) Start hour CLEAR but current rain high → must stay silent (the
@@ -2854,7 +3301,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
-    sbB.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbB.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(!slotB._innerHTML.includes('tp-sug-weather'),
       'clear start hour keeps weather_shift silent even when current rain is high');
     // (c) freezing reads the real cold slot; heat reads the real peak slot.
@@ -2864,7 +3311,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
-    sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotC._innerHTML.includes('tp-sug-freeze'),
       'freezing_hazard fires from the real day cold.slot.temp shape');
     const sbD = buildSandbox({ overrides: {
@@ -2873,7 +3320,7 @@ async function runTests() {
     } });
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
-    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotD._innerHTML.includes('tp-sug-heat'),
       'heat_hazard fires from the real day peak.slot.temp shape');
   });
@@ -3011,10 +3458,13 @@ async function runTests() {
       const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weather } });
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
-      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
       return slot;
     }
-    const base = function () { return JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }); };
+    // The single-card carousel fixture walks EVERY suggestion rule including the
+    // pitch one, so its draft is an overnight trip — the pitch surface is
+    // overnight-only and a shape-less draft is a day trip by the canonical rule.
+    const base = function () { return JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', nights: 1 }); };
     const allBut = function (keep) {
       var rules = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard', 'score_hazard',
         'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_check', 'camp_pitch',
@@ -3113,7 +3563,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slot._innerHTML.indexOf('id="tp-act-wn-pack"') !== -1,
       'unpacked gear + all suggestions dismissed: Pack All action renders in What\'s next');
     sb.sandbox.window._firedEvents = [];
@@ -3154,7 +3604,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsConfirmed } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     const packBtn = slot.querySelector('#tp-act-wn-pack');
     t.assert(packBtn && packBtn._handlers && packBtn._handlers.click && packBtn._handlers.click.length > 0,
       'precondition: Pack All is wired on a confirmed trip');
@@ -3176,7 +3626,7 @@ async function runTests() {
     const toasts = [];
     sbEmpty.sandbox.window.showToast = function (m) { toasts.push(m); };
     const slotEmpty = buildMockSlot();
-    sbEmpty.sandbox.window.mountTripDialerWidget(slotEmpty, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbEmpty.sandbox.window.mountTripDialerWidget(slotEmpty, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     const emptyBtn = slotEmpty.querySelector('#tp-act-wn-pack');
     if (emptyBtn && emptyBtn._handlers && emptyBtn._handlers.click && emptyBtn._handlers.click.length) {
       emptyBtn._handlers.click[0]({ stopPropagation: function () {} });
@@ -3227,6 +3677,10 @@ async function runTests() {
       const lsMock = {
         _store: Object.assign({
           mission_deployed_at: new Date().toISOString(),
+          // The carousel renders ONE card at a time, so the other rules are
+          // dismissed here to leave the pitch card on screen. Without this the
+          // anchor below would be asserting on a card the DOM never holds.
+          td_guide_dismissed_suggestions: JSON.stringify(['weather_shift', 'gear_pack', 'crew_check', 'start_time_passed', 'freezing_hazard', 'heat_hazard']),
         }, extraStore || {}),
         getItem(k) { return this._store[k] || null; },
         setItem(k, v) { this._store[k] = String(v); },
@@ -3239,7 +3693,9 @@ async function runTests() {
       sb.sandbox.window.isMissionLocked = true;
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot(slotId);
-      const props = Object.assign({ draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 }, mountProps || {});
+      // Sunset camp pitch is an overnight surface, so this fixture's trip says so —
+    // a shape-less draft is a day trip under the canonical rule.
+    const props = Object.assign({ draft: { origin: 'Trailhead', destination: 'Summit', nights: 1 }, span: 2 }, mountProps || {});
       sb.sandbox.window.mountTripDialerWidget(slot, props);
       return slot;
     }
@@ -3319,7 +3775,7 @@ async function runTests() {
     const sbPrep = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsPrep } });
     vm.runInContext(stripEsm(mjsSrc), sbPrep.sandbox);
     const slotPrep = buildMockSlot('slot-trip-dialer-at');
-    sbPrep.sandbox.window.mountTripDialerWidget(slotPrep, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbPrep.sandbox.window.mountTripDialerWidget(slotPrep, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotPrep._innerHTML.indexOf('id="tp-dash-sug-') === -1,
       'active-trip surface: dashboard app-level suggestions (tp-dash-sug-*) never render on the AT canvas');
     t.assert(slotPrep._innerHTML.indexOf('tp-tracker-box') !== -1
@@ -3329,7 +3785,7 @@ async function runTests() {
     const sbDash = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsPrep } });
     vm.runInContext(stripEsm(mjsSrc), sbDash.sandbox);
     const slotDash = buildMockSlot('slot-trip-dialer');
-    sbDash.sandbox.window.mountTripDialerWidget(slotDash, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    sbDash.sandbox.window.mountTripDialerWidget(slotDash, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     t.assert(slotDash._innerHTML.indexOf('id="tp-dash-sug-draft"') !== -1,
       'dashboard surface: the same prep draft renders the §12 draft-in-progress card');
 
@@ -3602,8 +4058,21 @@ async function runTests() {
     // Excluded entries never leak into the copy. (Gear Manager is the 4th
     // off plugin here — counted in "4 plugins are off" but capped out of
     // the 3-name label list; the (e2) case proves it renders by name.)
-    t.assert(dashE._innerHTML.indexOf('Mock') === -1
-      && dashE._innerHTML.indexOf('System') === -1 && dashE._innerHTML.indexOf('History') === -1,
+    // Scoped to the card's own COPY div, not to the whole dashboard. What this
+    // asserts is which plugin NAMES reach that copy, and a whole-dashboard
+    // scan makes it a substring collision waiting to happen: the radar strip's
+    // own "Trip History" cell is a CORE fact owned by no plugin, and it
+    // contains the excluded settings plugin's shortLabel. The card has no
+    // following sibling to bound the slice, so the tp-sug-text div is the
+    // boundary that actually exists.
+    const plugCardAt = dashE._innerHTML.indexOf('id="tp-dash-sug-plugins"');
+    const copyAt = dashE._innerHTML.indexOf('tp-sug-text">', plugCardAt);
+    const copyEnd = dashE._innerHTML.indexOf('</div>', copyAt);
+    const plugCardCopy = dashE._innerHTML.slice(copyAt, copyEnd);
+    t.assert(plugCardAt !== -1 && copyAt !== -1,
+      'precondition: the plugins card renders its copy (the exclusion scan is scoped to it)');
+    t.assert(plugCardCopy.indexOf('Mock') === -1
+      && plugCardCopy.indexOf('System') === -1 && plugCardCopy.indexOf('History') === -1,
       'dashboard: developer / system / settings plugins are excluded');
     // Manage Plugins → the Preferences plugins-section seam.
     const pluginsAct = dashE.querySelector('#tp-dash-act-plugins');
@@ -3985,6 +4454,105 @@ async function runTests() {
       && dashALL._innerHTML.indexOf('Saved Routes') === -1
       && dashALL._innerHTML.indexOf('Favourites') === -1,
       'all gated plugins off: radar shows only the core Home Base cell');
+
+    // (g) THE 4-CELL FLOOR. The strip is filled from a prioritised pool, so
+    //     a switched-off plugin (the reported state was locations off, which
+    //     left a lone row of THREE) no longer shrinks it: the next core fact
+    //     takes the free slot. The floor has to hold on ANY plugin set, so it
+    //     is checked with EVERY gated plugin off as well as with the reported
+    //     one.
+    const cellsOf = (html) => (html.match(/class="tele-cell"/g) || []).length;
+    const allOff = { plugin_gearManager: 'false', plugin_map: 'false', plugin_locations: 'false' };
+    const pop = Object.assign({}, full, {
+      td_trip_history: JSON.stringify([{ name: 'Chamonix' }, { name: 'Torres' }]),
+      td_achievements: JSON.stringify([{ id: 'a1', unlocked: true }, { id: 'a2', unlocked: true }, { id: 'a3' }]),
+    });
+
+    // The reported case: locations off, the other two on → 4 cells, Trip
+    // History as the 4th, and the count read from td_trip_history.
+    const sb4 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, pop, { plugin_locations: 'false' })) } });
+    vm.runInContext(stripEsm(mjsSrc), sb4.sandbox);
+    const dash4 = mountDash(sb4);
+    t.assert(cellsOf(dash4._innerHTML) === 4,
+      'locations off: the strip still renders 4 cells (got ' + cellsOf(dash4._innerHTML) + ')');
+    t.assert(dash4._innerHTML.indexOf('Favourites') === -1,
+      'and the 4th slot was NOT filled by a cell for the switched-off plugin');
+    t.assert(dash4._innerHTML.indexOf('Trip History') !== -1 && dash4._innerHTML.indexOf('2 Trips') !== -1,
+      'locations off: Trip History takes the free slot and states the trip count');
+
+    // The floor itself: EVERY gated plugin off, and it is still 4 - filled
+    // from core facts no plugin owns.
+    const sbFloor = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, pop, allOff)) } });
+    vm.runInContext(stripEsm(mjsSrc), sbFloor.sandbox);
+    const dashFloor = mountDash(sbFloor);
+    t.assert(cellsOf(dashFloor._innerHTML) === 4,
+      'every gated plugin off: the strip STILL renders 4 cells (got ' + cellsOf(dashFloor._innerHTML) + ')');
+    t.assert(dashFloor._innerHTML.indexOf('Home Base') !== -1
+      && dashFloor._innerHTML.indexOf('Trip History') !== -1
+      && dashFloor._innerHTML.indexOf('Achievements') !== -1
+      && dashFloor._innerHTML.indexOf('Emergency Contact') !== -1,
+      'every gated plugin off: the four are core facts, none of which a plugin owns');
+
+    // The cap: a full plugin set does not overflow into 5+ cells, which is
+    // what keeps the compact mode's 1fr 1fr grid an actual 2x2.
+    const sbFull = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(pop) } });
+    vm.runInContext(stripEsm(mjsSrc), sbFull.sandbox);
+    const dashFull = mountDash(sbFull);
+    t.assert(cellsOf(dashFull._innerHTML) === 4,
+      'all plugins on: the strip caps at 4 cells, it does not grow (got ' + cellsOf(dashFull._innerHTML) + ')');
+
+    // (h) COUNTED CELLS READ CORRECTLY AT ONE. The strip's counts all came
+    //     from one "{n} X" string, so a closet of exactly one item read
+    //     "1 Items" - observed live on the strip before the singular forms
+    //     existed. Every counted cell is checked, because they are five
+    //     separate call sites that can each regress alone.
+    //
+    //     The three runs are the CELL REACHABILITY question, not repetition:
+    //     the strip caps at 4, so with every plugin on the core facts (Trips,
+    //     Unlocked) sit at pool positions 5 and 6 and are never painted. Each
+    //     plural check therefore runs in the configuration that actually shows
+    //     that cell - which is itself the honest way to read this: a cell that
+    //     is not on screen cannot be spelled wrong.
+    const oneEach = Object.assign({}, pop, {
+      td_gear_closet: JSON.stringify([{ name: 'Pack' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Loop', distance: 46 }]),
+      td_favourite_places: JSON.stringify([{ name: 'A' }]),
+      td_trip_history: JSON.stringify([{ name: 'Chamonix' }]),
+      td_achievements: JSON.stringify([{ id: 'a1', unlocked: true }]),
+    });
+    const mountedWith = (store) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(store) } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return mountDash(sb)._innerHTML;
+    };
+    const readsSingular = (html, one, many) =>
+      html.indexOf(one) !== -1 && html.indexOf('1 ' + many) === -1;
+    // All plugins on: the three plugin-gated counted cells are the ones shown.
+    const hAll = mountedWith(oneEach);
+    t.assert(readsSingular(hAll, '1 Item', 'Items'),
+      'at exactly one, Gear Closet reads "1 Item" and never "1 Items"');
+    t.assert(readsSingular(hAll, '1 Route (46 km)', 'Routes'),
+      'at exactly one, Saved Routes reads "1 Route (46 km)" and never "1 Routes"');
+    t.assert(readsSingular(hAll, '1 Spot', 'Spots'),
+      'at exactly one, Favourites reads "1 Spot" and never "1 Spots"');
+    // locations off -> Trip History becomes the 4th cell and is on screen.
+    const hNoLoc = mountedWith(Object.assign({}, oneEach, { plugin_locations: 'false' }));
+    t.assert(readsSingular(hNoLoc, '1 Trip', 'Trips'),
+      'at exactly one, Trip History reads "1 Trip" and never "1 Trips"');
+    // locations + map off -> Achievements reaches the 4th slot. This cell
+    // gets a weaker check than the others ON PURPOSE: "Unlocked" is the same
+    // word in both numbers, so there is no distinct plural string to rule out
+    // and a readsSingular() call would only be asserting that the cell is not
+    // itself. What is worth pinning is that the COUNT flows: one unlocked
+    // reads "1 Unlocked" and two read "2 Unlocked".
+    const oneAch = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, oneEach, { plugin_locations: 'false', plugin_map: 'false' })) } });
+    vm.runInContext(stripEsm(mjsSrc), oneAch.sandbox);
+    t.assert(mountDash(oneAch)._innerHTML.indexOf('1 Unlocked') !== -1,
+      'at exactly one, Achievements reads "1 Unlocked"');
+    const twoAch = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, oneEach, { plugin_locations: 'false', plugin_map: 'false', td_achievements: JSON.stringify([{ id: 'a1', unlocked: true }, { id: 'a2', unlocked: true }]) })) } });
+    vm.runInContext(stripEsm(mjsSrc), twoAch.sandbox);
+    t.assert(mountDash(twoAch)._innerHTML.indexOf('2 Unlocked') !== -1,
+      'at two, Achievements reads "2 Unlocked" - the count reaches this cell too');
   });
 
   await tester.group('unmountTripDialerWidget clears the slot', (t) => {
@@ -3996,6 +4564,89 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
     sb.sandbox.window.unmountTripDialerWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
+  });
+
+  // ── The Clear Weather Window must not point at the middle of the night ──
+  // The card this feeds reads "Clear weather window in ~4h - ideal for
+  // planning your trip start", so its CTA is advice to START A TRIP. The scan
+  // filtered rain and condition only, so a dry, calm 02:00 was a perfectly good
+  // window and the advisor was recommending a start in the dark (user: "are we
+  // taking into account the night? do not suggest to go for a trip at night").
+  await tester.group('weather_planning_window: a clear window must be a DAYLIGHT hour', (t) => {
+    const i18n = minimalI18nDict();
+    // Everything here is built as an OFFSET FROM NOW, never as a wall-clock
+    // hour. A first version of this test used 02:00 / 22:00 and was quietly
+    // vacuous: run after 02:00, those slots are already in the PAST, so the
+    // scan skipped them on its minHours rule and the case passed with the
+    // daylight gate deleted (proved by mutation). Offsets keep the test
+    // meaning the same thing at any hour it runs, and minHours is 0 because
+    // "how far ahead must a window be" is not what this group is about.
+    const NOW = Date.now();
+    const at = (hoursFromNow) => Math.floor((NOW + hoursFromNow * 3600 * 1000) / 1000);
+    // A day whose daylight is the absolute interval [riseH, setH) in
+    // now-relative hours. The scan compares the slot against THESE, so the
+    // sun decides - not the machine's timezone and not a fixed clock band.
+    const day = (riseH, setH, hours) => ({
+      sunrise: at(riseH),
+      sunset: at(setH),
+      hourly: hours.map((h) => ({ dt: at(h), slot: { rain: 0, condition: 'Clear' } })),
+    });
+    const windowFor = (d) => {
+      // Drive the scan directly so the assertion is about the WINDOW itself,
+      // not about which advisor rules happen to outrank this one in the
+      // carousel. stripEsm turns the module's declarations into context
+      // globals, which is how this file reaches the widget's internals.
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const payload = { isDemo: false, days: [d], current: { condition: 'Clear', rain: 0 } };
+      return sb.sandbox.nextGoodWeatherWindow(payload, { minHours: 0, maxHours: 48 });
+    };
+
+    // 1. The reported case: every clear hour falls outside the daylight window.
+    //    Daylight is a 1-hour sliver at +1h; the clear hours are at +5h/+7h.
+    t.assert(windowFor(day(1, 2, [5, 7])) === null,
+      'clear hours outside the daylight window are not a planning window (no night start is offered)');
+
+    // 2. The control: the same night with one hour INSIDE the daylight window
+    //    is still found, so the gate refuses darkness rather than the advice.
+    t.assert(windowFor(day(1, 2, [5, 1.5])) !== null,
+      'a clear DAYLIGHT hour in the same payload is still offered (the gate refuses dark, not advice)');
+
+    // 3. The sun decides, not a fixed clock band: the SAME +22h slot is offered
+    //    on a day that sets at +30h and refused on a day that sets at +5h.
+    //    A 06:00-20:00 band would have given one answer for both.
+    t.assert(windowFor(day(0, 30, [22])) !== null,
+      '+22h is offered on a day whose sunset is at +30h (the sun decides, not a clock band)');
+    t.assert(windowFor(day(0, 5, [22])) === null,
+      'and the same +22h is refused on a day whose sunset is at +5h');
+
+    // 4. Before sunrise is refused too - the gate is the whole daylight span,
+    //    not only "after sunset".
+    t.assert(windowFor(day(10, 30, [5])) === null,
+      'an hour BEFORE sunrise is refused as well (a 05:00 start is not a daylight plan)');
+
+    // 5. No sun times at all: the local-clock fallback still refuses the small
+    //    hours instead of defaulting to "any hour is fine". Anchored to LOCAL
+    //    midnight so it holds in any timezone.
+    const localAt = (h) => {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setHours(h, 0, 0, 0);
+      return Math.floor(d.getTime() / 1000);
+    };
+    const noSun = { hourly: [
+      { dt: localAt(2), slot: { rain: 0, condition: 'Clear' } },
+      { dt: localAt(3), slot: { rain: 0, condition: 'Clear' } },
+    ] };
+    const sbNS = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sbNS.sandbox);
+    // maxHours is large enough to cover a slot earlier today, so the only
+    // thing that can reject 02:00/03:00 is the daylight fallback itself.
+    const nsOff = sbNS.sandbox.nextGoodWeatherWindow(
+      { isDemo: false, days: [noSun], current: { condition: 'Clear', rain: 0 } },
+      { minHours: -48, maxHours: 48 });
+    t.assert(nsOff === null,
+      'with no sunrise/sunset the local-clock fallback still refuses a 02:00 hour');
   });
 
   await tester.group('span toggle: header button switches 1-slot ↔ 2-slot and persists', (t) => {
@@ -4343,6 +4994,225 @@ async function runTests() {
       'exactly one globalOpenWidgetFullPanel(\'Map\') call site in the widget');
     t.assert(/function openOnTrailMap\(\)[\s\S]{0,900}?globalOpenWidgetFullPanel\('Map'\)/.test(mjsSrc),
       '...and it is the fallback INSIDE the deployed-aware opener');
+  });
+
+  // ── The pitch surface is overnight-only ────────────────────────────────
+  // User report: a quick "Day Fastpack" trip showed the suggestion card
+  // "Campsite Pitch — Verify your campsite pitch before departure" with a
+  // "Check Pitch" button, for a trip that has no overnight at all. The Pitch
+  // Guide is gated on the trip shape everywhere else — the rail already HIDES
+  // its tab for a day trip — so the dialer was advertising a surface it had
+  // itself just declared inapplicable.
+  //
+  // It was not only the card: the readiness dial carried a "Campsite Pitch
+  // Model" pillar a day trip could never satisfy, dragging the score down for
+  // work the trip shape makes impossible, and the telemetry grid showed a
+  // "Camp Wind" cell for a trip with no camp.
+  //
+  // EVERY assertion below is written as a PAIR — the same fixture overnight,
+  // then the same fixture as a day trip — because an "is absent" assertion on
+  // its own passes just as well when the card never rendered for any reason at
+  // all. The overnight half is the anti-vacuity anchor: if that stops holding,
+  // the absence below means nothing.
+  await tester.group('a DAY trip gets no pitch surface at all', (t) => {
+    const i18n = minimalI18nDict();
+    function mount(extraStore, props) {
+      const lsMock = {
+        _store: Object.assign({
+          td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
+          td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+        }, extraStore || {}),
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, props);
+      return { slot: slot, win: sb.sandbox.window };
+    }
+
+    // The suggestion column is a ONE-AT-A-TIME carousel ("N of M" + the two
+    // nav arrows), so a single mount can only ever hold the card sitting at
+    // index 0. Asserting "the pitch card is absent" on one position would
+    // then pass just as well for a trip that DOES have it, one page later --
+    // the strongest form of the vacuous assertion this group is written to
+    // avoid. (An earlier draft of this fixture tried to solve it by
+    // dismissing every other rule id in localStorage, and asserted on a card
+    // the DOM never held.) So each fixture is walked over EVERY carousel
+    // position and the assertions below read the union: a card counts as
+    // present only if it appears somewhere in the whole feed.
+    function carouselUnion(draft) {
+      const props = { draft: draft, span: 2 };
+      const m = mount({ td_shell_designer_draft: JSON.stringify(draft) }, props);
+      const counter = /tp-sug-counter[^>]*>\s*1 of (\d+)</.exec(m.slot._innerHTML);
+      const total = counter ? parseInt(counter[1], 10) : 1;
+      let html = '';
+      for (let i = 0; i < total; i++) {
+        m.slot._tpSugIndex = i;
+        m.win.mountTripDialerWidget(m.slot, props);
+        html += m.slot._innerHTML;
+      }
+      return html;
+    }
+
+    const NIGHT = { origin: 'Trailhead', destination: 'Summit', nights: 1 };
+    const DAY = { origin: 'Trailhead', destination: 'Summit', durationHours: 5 };
+
+    const night = carouselUnion(NIGHT);
+    const day = carouselUnion(DAY);
+
+    // ── ANCHOR: the identical overnight fixture really does carry the pitch
+    //    surface. Everything below is meaningless without this.
+    t.assert(night.indexOf('id="tp-sug-pitch"') !== -1,
+      'precondition: the OVERNIGHT trip does get the Campsite Pitch card');
+    t.assert(night.indexOf('Campsite Pitch Model') !== -1,
+      'precondition: and the pitch readiness pillar');
+    t.assert(night.indexOf('Camp Wind') !== -1,
+      'precondition: and the Camp Wind telemetry cell');
+
+    // ── The reported bug.
+    t.assert(day.indexOf('id="tp-sug-pitch"') === -1,
+      'the day trip is NOT offered the Campsite Pitch card');
+    t.assert(day.indexOf('id="tp-act-pitch"') === -1,
+      'nor its Check Pitch action');
+    t.assert(day.indexOf('tp-sug-pitch') === -1,
+      'no pitch card markup of any kind reaches the DOM');
+    t.assert(day.indexOf('Campsite Pitch Model') === -1,
+      'the readiness verdict drops the pitch pillar (it is `na`, so it leaves the '
+      + 'denominator instead of sitting there unsatisfiable)');
+    t.assert(day.indexOf('Camp Wind') === -1,
+      'the Camp Wind telemetry cell is gone too — a day trip has no camp to measure');
+    // The rest of the surface is untouched: this is a gate on PITCH, not on
+    // the trip.
+    t.assert(day.indexOf('tp-sug-weather') !== -1,
+      'the weather suggestion still fires for the same day trip');
+    t.assert(day.indexOf('tp-metric-item') !== -1,
+      'the telemetry grid still renders its other cells');
+  });
+
+  // The prep card is only HALF the pitch surface. Once the trip is LIVE the
+  // dialer raises a second, different nudge on the Active Trip surface --
+  // "Sunset in N min. Check the camp pitch" -- which is a camp instruction
+  // for the same reason the prep card is, so it reads the same owner. A day
+  // fastpack has no camp to pitch at sunset, so the nudge is withheld there
+  // too.
+  await tester.group('the ACTIVE-phase sunset camp-pitch nudge is overnight-only too', (t) => {
+    function activeUnion(draft) {
+      const lsMock = {
+        _store: {
+          mission_deployed_at: new Date().toISOString(),
+          td_shell_designer_draft: JSON.stringify(draft),
+          td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
+        },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsMock, weatherData: {
+        // Sunset ~1h out, so the rule's time gate is satisfied and the only
+        // thing under test is the trip shape.
+        days: [{ wind: 12, hourly: [], sunsetRaw: sunsetInMinutes(60) }],
+        current: { wind: 8, rain: 60, temp: 18, condition: 'Rain' },
+      } } });
+      sb.sandbox.window.isMissionLocked = true;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot('slot-trip-dialer-at');
+      const props = { draft: draft, span: 2 };
+      sb.sandbox.window.mountTripDialerWidget(slot, props);
+      const counter = /tp-sug-counter[^>]*>\s*1 of (\d+)</.exec(slot._innerHTML);
+      const total = counter ? parseInt(counter[1], 10) : 1;
+      let html = '';
+      for (let i = 0; i < total; i++) {
+        slot._tpSugIndex = i;
+        sb.sandbox.window.mountTripDialerWidget(slot, props);
+        html += slot._innerHTML;
+      }
+      return html;
+    }
+
+    const night = activeUnion({ origin: 'Trailhead', destination: 'Summit', nights: 1 });
+    const day = activeUnion({ origin: 'Trailhead', destination: 'Summit', durationHours: 5 });
+
+    t.assert(night.indexOf('id="tp-sug-sunset"') !== -1,
+      'precondition: the LIVE overnight trip does get the sunset camp-pitch nudge');
+    t.assert(day.indexOf('id="tp-sug-sunset"') === -1,
+      'the same LIVE trip as a day fastpack is NOT told to check its camp pitch at sunset');
+    t.assert(day.indexOf('tp-act-sunset') === -1,
+      'nor is it offered the Camp Pitch action');
+    // The on-trail feed is otherwise intact, so the absence above is measured
+    // against a feed that is rendering other cards for the very same trip.
+    t.assert(day.indexOf('id="tp-sug-water"') !== -1,
+      'the rest of the on-trail suggestion feed still renders for the day trip');
+  });
+
+  // The gate reads ONE owner (GearPackCore `_tripShapeFacts`) through a window
+  // seam, because the dialer is import-free by contract
+  // (docs/trip-guide-widget-spec.md §"Co-located Rule Engine"). Five private
+  // copies of this predicate had accumulated and disagreed — the rail hid the
+  // Pitch Guide for a quick day fastpack while the dialer still advertised it.
+  await tester.group('the trip-shape answer is read from ONE owner, not restated', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const shape = sb.sandbox.window.__tdTripShapeFacts;
+    t.assert(typeof shape === 'function',
+      'GearPackCore publishes the canonical trip-shape seam on window (this harness runs the real core)');
+    t.assert(shape({ nights: 1 }).overnight === true, 'a trip with a night is overnight');
+    t.assert(shape({ durationHours: 5 }).overnight === false, 'a five-hour day trip is not');
+    t.assert(shape({ durationDays: 2 }).overnight === true, 'two days is overnight');
+    // A QUICK trip stays a day trip even when its length would read as
+    // overnight — the engine's trip-SHAPE verdict wins, which is exactly the
+    // rule the private copies of this predicate were missing (this is the
+    // user's "quick day fastpack", and a length-only check called it overnight).
+    t.assert(shape({ durationDays: 2, durationHours: 4 }).overnight === false,
+      'a quick trip flagged by the engine is a DAY trip even at 2 days of length');
+  });
+
+  // Fails CLOSED: with no seam loaded there is no positive overnight evidence,
+  // so the pitch surface is withheld. The direction matters — the bug was
+  // pitch advice on a day trip, and a missing owner must not invert that.
+  await tester.group('the pitch gate FAILS CLOSED when the shape owner is missing', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Trailhead', destination: 'Summit', nights: 1 }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+    // A sandbox with NO GearPackCore: the real seam is never published.
+    // BuildSandbox already ran the real core, so the seam is on that window —
+    // remove it to simulate the owner never having loaded.
+    const bare = Object.create(sb.sandbox.window);
+    delete sb.sandbox.window.__tdTripShapeFacts;
+    const noCore = { console: console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: sb.sandbox.window, Date: Date };
+    vm.createContext(noCore);
+    vm.runInContext(stripEsm(mjsSrc), noCore);
+    t.assert(noCore.window.__tdTripShapeFacts === undefined,
+      'precondition: the shape owner really is absent in this sandbox');
+    const slot = buildMockSlot();
+    const props = { draft: { origin: 'Trailhead', destination: 'Summit', nights: 1 }, span: 2 };
+    noCore.window.mountTripDialerWidget(slot, props);
+    // Same reason as the group above: the feed is a one-at-a-time carousel, so
+    // the union over every position is what "withheld" has to be measured
+    // against -- otherwise the anchor below would be asserting on a feed
+    // that never had the chance to show it.
+    const counter = /tp-sug-counter[^>]*>\s*1 of (\d+)</.exec(slot._innerHTML);
+    const total = counter ? parseInt(counter[1], 10) : 1;
+    let union = '';
+    for (let i = 0; i < total; i++) {
+      slot._tpSugIndex = i;
+      noCore.window.mountTripDialerWidget(slot, props);
+      union += slot._innerHTML;
+    }
+    t.assert(union.indexOf('id="tp-sug-pitch"') === -1,
+      'with no owner, the pitch card is WITHHELD rather than invented for a trip whose shape is unknown');
+    t.assert(union.indexOf('tp-sug-weather') !== -1,
+      'and the rest of the suggestion surface is unaffected (the weather card is in the same feed)');
   });
 
   return tester.report();

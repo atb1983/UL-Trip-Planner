@@ -12,7 +12,6 @@
 
 /* -- Shared glass surface ------------------------------------------------- */
 #all-gear-manager-root,
-#logic-manager-root,
 #gear-optimizer-rules-container {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important; /* pre-color-mix fallback */
   background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 55%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 75%, transparent) 100%) !important;
@@ -577,7 +576,6 @@
 /* ==========================================================================
    LOADING SPINNERS
    ========================================================================== */
-#logic-manager-root .spinner-ring,
 #all-gear-manager-root .spinner-ring,
 #glm-loading-spinner,
 #agm-loading-spinner {
@@ -593,8 +591,7 @@
 /* ==========================================================================
    GENERAL BUTTON RESETS (within gear views)
    ========================================================================== */
-#all-gear-manager-root button,
-#logic-manager-root button {
+#all-gear-manager-root button {
   font-family: 'Inter', sans-serif;
   font-weight: 700;
   font-size: 11px;
@@ -603,29 +600,25 @@
   transition: all 0.12s ease;
 }
 
-#all-gear-manager-root button.primary,
-#logic-manager-root button.primary {
+#all-gear-manager-root button.primary {
   background: linear-gradient(135deg, #06b6d4, #0891b2);
   color: #fff;
   border: none;
   box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
 }
 
-#all-gear-manager-root button.primary:hover,
-#logic-manager-root button.primary:hover {
+#all-gear-manager-root button.primary:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 20px rgba(6, 182, 212, 0.35);
 }
 
-#all-gear-manager-root button.danger,
-#logic-manager-root button.danger {
+#all-gear-manager-root button.danger {
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.25);
   color: var(--critical);
 }
 
-#all-gear-manager-root button.danger:hover,
-#logic-manager-root button.danger:hover {
+#all-gear-manager-root button.danger:hover {
   background: rgba(239, 68, 68, 0.18);
   border-color: rgba(239, 68, 68, 0.4);
 }
@@ -660,8 +653,7 @@
   .tuneable-gear-item,
   .glm-tab-btn,
   .agm-unit-btn,
-  #all-gear-manager-root button,
-  #logic-manager-root button {
+  #all-gear-manager-root button {
     transition: none !important;
   }
 }

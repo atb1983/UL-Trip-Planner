@@ -1783,24 +1783,40 @@ function atFormatLocation(value, fallback) {
 //   - raw "lat, lon" string → { label: '38.98, -3.93', isCoords: true } — the
 //     home location's display name ONLY when the coords ARE the stored home
 //     coords (never a foreign place name), else the 2-decimal label.
+//
+// The NAME comes from the shared owner (RouteUiHelpers.tripPlaceLabel) and
+// the coordinate test from the shared owner too, so an archived trip is named
+// by the same rule the designer, the Trip Dialer and the hero use. Two things
+// stay local on purpose, and both are stated here so they are not mistaken
+// for a second rule: `cityInput` is a LEGACY mission-params field the shared
+// draft vocabulary does not carry, and it outranked the raw `origin` LABEL
+// before (a route's "Waypoint 1" is a label, not a place); and the home-base
+// substitution + 2-decimal formatting belong to the ARCHIVE's own contract
+// (its `isCoords` flag is read by the title builder).
 function _atPlaceLabel(mp) {
-  var candidates = [mp.originName, mp.cityInput, mp.origin];
-  for (var i = 0; i < candidates.length; i++) {
-    var s = (candidates[i] == null) ? '' : String(candidates[i]).trim();
-    if (!s) continue;
-    var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
-    if (m) {
-      var lat = parseFloat(m[1]);
-      var lon = parseFloat(m[2]);
-      if (!isNaN(lat) && !isNaN(lon)) {
-        var homeName = _atHomeNameFor(lat, lon);
-        if (homeName) return { label: homeName, isCoords: false };
-        return { label: lat.toFixed(2) + ', ' + lon.toFixed(2), isCoords: true };
-      }
-    }
-    return { label: s, isCoords: false };
+  if (!mp || typeof mp !== 'object') return { label: '', isCoords: false };
+  var RH = atPlaceSeams();
+  if (!RH || typeof RH.tripPlaceLabel !== 'function') {
+    return { label: String(mp.originName || mp.cityInput || mp.origin || '').trim(), isCoords: false };
   }
-  return { label: '', isCoords: false };
+  var label = String(RH.tripPlaceLabel(mp, 'origin') || '').trim();
+  // A name the shared owner can vouch for (originName / originObj.name) is
+  // final. Otherwise `cityInput` gets its old turn BEFORE a non-coordinate
+  // `origin` is believed, so a mission that stored its place only there is
+  // not archived under "Waypoint 1".
+  var hasOwnName = !!(String(mp.originName || '').trim() ||
+    (mp.originObj && String(mp.originObj.name || '').trim()));
+  if (!hasOwnName) {
+    var ci = String(mp.cityInput == null ? '' : mp.cityInput).trim();
+    if (ci && !RH.isCoordinateLabel(ci)) label = ci;
+  }
+  if (!label) return { label: '', isCoords: false };
+  if (!RH.isCoordinateLabel(label)) return { label: label, isCoords: false };
+  var pair = (typeof RH.coordinatePair === 'function') ? RH.coordinatePair(label) : null;
+  if (!pair) return { label: label, isCoords: true };
+  var homeName = _atHomeNameFor(pair.lat, pair.lon);
+  if (homeName) return { label: homeName, isCoords: false };
+  return { label: pair.lat.toFixed(2) + ', ' + pair.lon.toFixed(2), isCoords: true };
 }
 
 // The stored home location's display name, but ONLY when `lat`/`lon` match
@@ -4158,6 +4174,12 @@ function atWeatherWarningCounts() {
 // the deploy CTA, stepper, warning reasons, and deploy gate all treat it
 // as confirmed without a user click.
 function atWeatherStepSatisfied(cs) {
+  // Default the state, exactly as atGearPackPending does below. Every
+  // in-file caller already passed `cs`, which is why the omission never
+  // showed: an external reader calling this with no argument skipped
+  // `weatherConfirmed` entirely and reported the step unsatisfied even after
+  // the user confirmed it (that is the Trip Dialer's 100%-while-pending bug).
+  cs = cs || tdTripConfirmState || atLoadConfirmState();
   if (cs && cs.weatherConfirmed) return true;
   try {
     var counts = atWeatherWarningCounts();
@@ -6853,6 +6875,30 @@ function atFooterReviewPending(state, cs) {
   return false;
 }
 
+// ONE predicate for "the footer Review gear pack pill is on screen".
+//
+// It used to be re-derived independently by each consumer — `atHydrateDeployBtn`
+// and `atHydrateHeroTools` each recomputed "pre-deploy + a real unconfirmed
+// pack" — which is precisely the shape of bug the hero chip was written to
+// prevent: its entire reason for standing down is that the pill took its
+// place, so the two must be the SAME question, asked once.
+//
+// The hazard exclusion (user request): a red REVIEW HAZARDS & CONTINUE CTA and
+// a hint reading "Serious hazards require review before you can continue" are
+// already telling the user what to do. An amber "Review gear pack" pill beside
+// them is a second, competing instruction in the same row, and the pack is not
+// what is blocking. Nothing is lost by dropping it — the hazard review dialog
+// lists the unconfirmed pack as its first row, the CTA's title says "gear pack
+// also pending", and the hero Gear tool chip comes BACK for it (this predicate
+// is what that chip reads, so the two can never disagree).
+function atFooterGearPillShown(state, cs) {
+  try {
+    if ((state || atDeriveTripState()) !== 'pre-deploy') return false;
+    if (!atGearPackCautionText()) return false;
+    return !atHazardsNeedAcknowledgement(cs || tdTripConfirmState || atLoadConfirmState());
+  } catch (_) { return false; }
+}
+
 function atHydrateDeployBtn(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var btn = canvas.querySelector('#at-deploy-btn');
@@ -7084,7 +7130,14 @@ function atHydrateDeployBtn(canvas) {
       var locBandEl = canvas.querySelector('#at-hero-current-loc');
       var showWarnNow = state === 'pre-deploy' && !wxConfirmed && !redPending
         && warnCounts.high === 0 && warnCounts.med > 0;
-      var showGearNow = state === 'pre-deploy' && gearPending;
+      // The band's rule is its OWN and it is not the pill's: the band stands
+      // down while ANY review is still owed, which is atFooterReviewPending —
+      // the same predicate the hero markup documents. Copying the pill's rule
+      // here would be wrong in the new hazard case (the pill stands down for an
+      // unacknowledged hazard while the gear review is STILL owed, and a live
+      // pointer must not take the slot), and copying the OLD pill rule would be
+      // wrong the other way, hiding the band for a pill that is not on screen.
+      var showGearNow = atFooterReviewPending(state, cs);
       if ((showWarnNow || showGearNow) && locBandEl) {
         locBandEl.hidden = true;
         if (typeof atReleaseFooterHintSlot === 'function') atReleaseFooterHintSlot(canvas);
@@ -7121,8 +7174,14 @@ function atHydrateDeployBtn(canvas) {
   // amber pill while the pack is pending — tapping opens the gear-checklist
   // full panel where the pack gets packed + confirmed. Same chrome family
   // as the weather Review Warnings pill (hint-warn-btn warn-amber).
+  //
+  // It stands down while serious hazards are unacknowledged (user request) —
+  // see atFooterGearPillShown for why, and for where the pack stays
+  // reachable. `gearCaution` is still read above for the CTA label, the title
+  // and the hint, so the pack is not dropped from the footer, only from this
+  // second CTA beside the red one.
   var gearBtn = canvas.querySelector('#at-footer-gear-btn');
-  var showGearBtn = state === 'pre-deploy' && gearPending;
+  var showGearBtn = atFooterGearPillShown(state, cs);
   if (gearBtn) {
     if (gearBtn.style) gearBtn.style.display = showGearBtn ? '' : 'none';
     if (showGearBtn) {
@@ -9713,7 +9772,24 @@ function atCurrentLocation(draft) {
 // the two surfaces can never disagree, and the label reuses the shell's
 // existing key for exactly this case (shell.topbar.myLocation) rather than
 // inventing a second phrase for it.
-var AT_COORD_NAME_RE = /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/;
+//
+// "Is this label a coordinate or a name?" is NOT answered here. It is the
+// shared owner's (RouteUiHelpers.isCoordinateLabel / .coordinatePair —
+// js/route-ui-helpers.mjs, loaded before this view by index-shell.html),
+// alongside tripPlaceLabel for the "what do we CALL this end" question.
+// This file used to carry its own regex, one of four private copies with
+// four different separator rules: the hero's matched a comma only, so a
+// waypoint stored as "38.9840 -3.9298" kept its numbers here while the Trip
+// Dialer read the very same label as a coordinate. A missing bridge leaves
+// the label untouched — the conservative reading, and this view never
+// invents a name for a place it cannot resolve.
+function atPlaceSeams() {
+  try {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    return (RH && typeof RH.isCoordinateLabel === 'function') ? RH : null;
+  } catch (_) { return null; }
+}
+
 
 /** The saved home base as { lat, lon }, or null. Store first (the live
  *  value), then the persisted keys — after a restart the store may not be
@@ -9758,7 +9834,8 @@ function atSamePlace(aLat, aLon, bLat, bLon) {
 function atPlaceDisplayName(name, lat, lon) {
   var raw = String(name == null ? '' : name).trim();
   if (!raw) return '';
-  if (!AT_COORD_NAME_RE.test(raw)) return raw;
+  var RH = atPlaceSeams();
+  if (!RH || !RH.isCoordinateLabel(raw)) return raw;
   var home = atReadHomeBase();
   if (home && atSamePlace(lat, lon, home.lat, home.lon)) {
     return _atT('shell.topbar.myLocation', 'My Location');
@@ -10011,16 +10088,18 @@ function atHydrateHeroTools(canvas) {
   var gearOn = atIsPluginEnabled('gearManager');
   var journalOn = atIsPluginEnabled('journal');
   // User request: while the footer "Review gear pack" pill is on screen
-  // (#at-footer-gear-btn — the SAME predicate atHydrateDeployBtn shows it
-  // with: pre-deploy + a real unconfirmed pack, see atGearPackCautionText),
-  // the hero Gear chip stands down — two identical "review your gear"
-  // nudges on one screen. The pill is pre-deploy-only, so the chip returns
-  // the moment the pack is confirmed (or the trip goes live) with no extra
-  // wiring. atDeriveTripState runs FIRST so a stale 'complete' reset lands
-  // before the caution read, exactly like the deploy hydrator's own order.
-  var footerGearShown = false;
-  try { footerGearShown = atDeriveTripState() === 'pre-deploy' && !!atGearPackCautionText(); }
-  catch (_) { footerGearShown = false; }
+  // (#at-footer-gear-btn) the hero Gear chip stands down — two identical
+  // "review your gear" nudges on one screen. The pill is pre-deploy-only, so
+  // the chip returns the moment the pack is confirmed (or the trip goes live)
+  // with no extra wiring.
+  //
+  // It reads the SAME predicate the pill is painted with (atFooterGearPillShown)
+  // rather than re-deriving "pre-deploy + unconfirmed pack" here. That matters
+  // twice over now: hydration order between the two hydrators can never make
+  // them disagree, AND when the pill stands down for an unacknowledged hazard
+  // this chip comes BACK — which is what keeps the gear review reachable
+  // instead of the pill's removal quietly deleting it from the screen.
+  var footerGearShown = atFooterGearPillShown();
   var gearChipOn = gearOn && !footerGearShown;
   var cluster = canvas.querySelector('#at-hero-tools');
   var sep = canvas.querySelector('.hf-tool-sep');
@@ -14171,6 +14250,13 @@ if (typeof window !== 'undefined') {
   window.atDeployWarningReasons = atDeployWarningReasons;
   window.atHasRedHazards = atHasRedHazards;
   window.atHazardsNeedAcknowledgement = atHazardsNeedAcknowledgement;
+  // The two readiness questions the Trip Dialer had been re-deriving badly
+  // (user report: the dialer read 100% Ready / "no blockers" while the user
+  // still had weather warnings to review and an unconfirmed gear pack).
+  // Exposed here so the dialer READS the canonical rules instead of
+  // approximating them — the same pattern as atHasRedHazards above.
+  window.atWeatherStepSatisfied = atWeatherStepSatisfied;
+  window.atGearPackPending = atGearPackPending;
   window.atReviewHazards = atReviewHazards;
   window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;

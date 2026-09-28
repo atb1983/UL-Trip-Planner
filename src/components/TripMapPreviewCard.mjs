@@ -174,6 +174,39 @@
     return lat.toFixed(2) + ', ' + lon.toFixed(2);
   }
 
+  /**
+   * Does this trip HAVE a start point? ONE answer, and deliberately NOT
+   * `!!state.origin`: that asks whether the start point carries a TEXT label,
+   * while a start point picked by coordinates — the geolocation home base, a
+   * placed `originObj`, the active trip's stored start — is a real start point
+   * with no label at all. The card draws the map from the SHARED
+   * `RouteUiHelpers.orderedTripPoints` (which reads every one of those
+   * shapes), so asking the narrower question let the card contradict itself:
+   * a map with the start pinned under "No trip map yet" / "Set your origin"
+   * (user report: "why is it saying that we don't have an origin point? the
+   * start point of an active trip is mandatory we always have 1").
+   *
+   * The answer is therefore: a named or coordinate start in the state, or at
+   * least one located point the card itself resolved — the same points the
+   * map is drawing, so the guidance can never contradict the map.
+   */
+  function hasStartPoint(state, locatedPts) {
+    if (String((state && state.origin) || '').trim()) return true;
+    var lat = (state && state.originObj && state.originObj.lat);
+    var lon = (state && state.originObj && state.originObj.lon);
+    if (lat == null || lon == null) { lat = state && state.originLat; lon = state && state.originLon; }
+    if (typeof lat === 'number' && typeof lon === 'number' && isFinite(lat) && isFinite(lon)) return true;
+    return Array.isArray(locatedPts) && locatedPts.length >= 1;
+  }
+
+  /** A located point's POSITION as '38.98, -3.93' — the fallback when the
+   *  state carries coordinates but no label to name the place. */
+  function pointCoords(p) {
+    if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') return '';
+    if (!isFinite(p.lat) || !isFinite(p.lon)) return '';
+    return p.lat.toFixed(2) + ', ' + p.lon.toFixed(2);
+  }
+
   /** Distance in the user's unit system (km/m or mi/ft), matching the panels. */
 
   function formatDistanceKm(km) {
@@ -622,16 +655,24 @@
         : routeName;
     } else {
       if (routeSvg) routeSvg.hidden = true;
-      if (state.origin) {
+      // The ONE start-point answer (see hasStartPoint), taken from the same
+      // located points the map is drawing — so this branch can never claim the
+      // trip has no origin while the map below it shows one.
+      var locatedPts = routePts.length ? routePts : (singlePoint ? [singlePoint] : []);
+      var tripHasStart = hasStartPoint(state, locatedPts);
+      if (tripHasStart) {
         if (pin) pin.style.display = originMap ? 'none' : 'flex';
         // TWO lines, one fact each (user report: "instead of showing 'my
         // location' or location name and then the coordinates, we show the
         // coordinates twice"): the hint names the PLACE, the right-hand span
         // states its POSITION. A point with no position — or one whose label
         // already IS the position ('38.98, -3.93' for a bare coordinate start
-        // point) — states the name only, never the same string twice.
-        var oName = originName(state);
-        var oCoords = originCoords(state);
+        // point) — states the name only, never the same string twice. A start
+        // that is COORDINATES ONLY has no label to name, so the position falls
+        // back to the located point the map drew it from — a start with no name
+        // states its position, never nothing.
+        var oName = originName(state) || (locatedPts[0] && locatedPts[0].name) || '';
+        var oCoords = originCoords(state) || pointCoords(locatedPts[0]);
         if (hint && oName) hint.textContent = oName;
         if (coords) coords.textContent = (oCoords && oCoords !== oName) ? oCoords : '';
       } else {
@@ -640,11 +681,17 @@
         if (hint) hint.textContent = resolveText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');
       }
     }
-    // Empty-state guidance layer — visible only until an origin is set or a
-    // route is applied, so the placeholder explains what the map will show
-    // (route, pins) instead of looking broken.
+    // Empty-state guidance layer — visible only while the trip has no start
+    // point AND nothing to draw, so the placeholder explains what the map will
+    // show (route, pins) instead of looking broken. It asks the SAME question
+    // as the branch above: `!!state.origin` used to mean a start point picked
+    // by coordinates was "no origin", and the card printed "No trip map yet"
+    // over its own drawn pin.
     var empty = mapCard.querySelector('#td-canvas-map-empty');
-    if (empty) empty.hidden = !!(!!state.origin || routePts.length >= 2);
+    if (empty) {
+      empty.hidden = hasStartPoint(state,
+        routePts.length ? routePts : (singlePoint ? [singlePoint] : []));
+    }
     // ── Route action bar (below the map) ────────────────────────────────
     // Summary: what the preview above is drawing — distance · duration ·
     // stops (the trip's own chain is labelled as the straight line it is).

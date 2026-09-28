@@ -99,14 +99,33 @@ var TP_CSS = ''
   + '.tp-sug-head{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}'
   + '.tp-sug-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}'
   + '.tp-sug-icon{font-size:13px;flex-shrink:0}'
-  + '.tp-sug-title{font-size:11px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:0.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  // FONT CONTRACT for this card (stated once, obeyed by every rule below):
+  // the app loads EXACTLY two faces — Inter and Sora (src/styles/styles/
+  // _fonts.css; verified in the built app: the browser resolved those two and
+  // no others). A family named here that is not one of them NEVER PAINTS — the
+  // browser substitutes silently, which is how eight `JetBrains Mono` readouts
+  // ended up in the platform's system monospace and the collapsed card read as
+  // a different app from its neighbours. So: VALUES (counters, cells,
+  // percentages, coordinates) take the display face per the design system's
+  // "Sora for headings / numeric emphasis", PROSE (the mini summary) takes the
+  // body face, and every family arrives as `var(--font-*, fallback)` (the form
+  // styles.tests.js rule 7 documents) so one :root token can retype the card.
+  // `.tp-sug-title` is a HEADING and was inheriting Inter, which set the card's
+  // own two words in a different face from the `.w-title` header above it —
+  // "Trip Dialer" in two typefaces, one card.
+  + '.tp-sug-title{font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:0.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   + '.tp-sug-nav{display:flex;align-items:center;gap:4px;flex-shrink:0}'
-  + '.tp-sug-counter{font-size:9.5px;font-weight:700;color:var(--text-muted,#94a3b8);background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);padding:1px 6px;border-radius:99px;font-family:JetBrains Mono,monospace}'
-  + '.tp-sug-nav-btn{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:var(--text-secondary,#cbd5e1);font-size:12px;font-weight:800;cursor:pointer;padding:1px 6px;border-radius:4px;width:auto;margin:0;line-height:1;transition:all 0.15s}'
+  + '.tp-sug-counter{font-size:9.5px;font-weight:700;color:var(--text-muted,#94a3b8);background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);padding:1px 6px;border-radius:99px;font-family:var(--font-display,"Sora",sans-serif)}'
+  // The carousel's ‹ › arrows and the ✕ are <button>s, and the app's global
+  // form-control reset covers `margin` only — so a button stating no family
+  // falls to the browser's own default. Measured in the built app: these three
+  // controls computed `Arial`, a fourth typeface in one card, the same defect by
+  // omission instead of by name. Glyph controls, so display face.
+  + '.tp-sug-nav-btn{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:var(--text-secondary,#cbd5e1);font-family:var(--font-display,"Sora",sans-serif);font-size:12px;font-weight:800;cursor:pointer;padding:1px 6px;border-radius:4px;width:auto;margin:0;line-height:1;transition:all 0.15s}'
   + '.tp-sug-nav-btn:hover{color:#fff;background:rgba(255,255,255,0.15);border-color:var(--accent,#06b6d4)}'
   + '.tp-sug-nav-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
   + '.tp-sug-body{width:100%}'
-  + '.tp-sug-draft-meta{display:block;margin-top:3px;font-family:JetBrains Mono,monospace;font-size:10.5px;letter-spacing:0.3px;color:var(--text-secondary,#94a3b8)}'
+  + '.tp-sug-draft-meta{display:block;margin-top:3px;font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;letter-spacing:0.3px;color:var(--text-secondary,#94a3b8)}'
   + '.tp-sug-text{font-size:11.5px;color:var(--text-primary,#f8fafc);line-height:1.35}'
   + '.tp-span-2 .tp-sug-text{white-space:normal}'
   // Important advice emphasis (freeze/heat/water/pre-trip instructions):
@@ -116,7 +135,7 @@ var TP_CSS = ''
   // Departure-Window Diff (comparison dialog inside the weather suggestion)
   + '.tp-compare{display:flex;flex-direction:column;gap:3px;margin-top:5px;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:6px 8px;background:rgba(0,0,0,0.25)}'
   + '.tp-compare-title{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;color:var(--text-muted,#94a3b8);margin-bottom:2px}'
-  + '.tp-compare-row{font-size:11px;font-family:JetBrains Mono,monospace;line-height:1.5}'
+  + '.tp-compare-row{font-size:11px;font-family:var(--font-display,"Sora",sans-serif);line-height:1.5}'
   + '.tp-compare-row.tp-compare-orig{color:var(--text-warning,#fbbf24)}'
   + '.tp-compare-row.tp-compare-rec{color:var(--text-success,#34d399)}'
   + '.tp-sug-footer{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;padding-top:2px}'
@@ -126,7 +145,7 @@ var TP_CSS = ''
   // bordered ghost (btn-action-ghost). The glow IS the hierarchy signal —
   // the primary (rightmost) button always carries it; the order in the
   // markup keeps ghost/secondary on the left, primary glow on the right.
-  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),#3b82f6);color:#fff;border:none;font-family:Sora,sans-serif;font-size:11px;font-weight:800;padding:6px 13px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease,box-shadow 0.15s ease;margin:0;width:auto;box-shadow:0 4px 14px rgba(6,182,212,0.35)}'
+  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),#3b82f6);color:#fff;border:none;font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:800;padding:6px 13px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease,box-shadow 0.15s ease;margin:0;width:auto;box-shadow:0 4px 14px rgba(6,182,212,0.35)}'
   + '.tp-btn-action:hover{transform:translateY(-1px);filter:brightness(1.1);box-shadow:0 6px 20px rgba(6,182,212,0.5)}'
   + '.tp-btn-action.tp-btn-warn{background:linear-gradient(135deg,var(--warning,#f59e0b),#d97706);box-shadow:0 4px 14px rgba(245,158,11,0.35)}'
   + '.tp-btn-action.tp-btn-warn:hover{box-shadow:0 6px 20px rgba(245,158,11,0.5)}'
@@ -145,11 +164,11 @@ var TP_CSS = ''
   + '.tp-btn-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   // V2 secondary/ghost action (btn-action-ghost): bordered translucent, no
   // glow — sits LEFT of the primary glow action.
-  + '.tp-btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);font-family:Sora,sans-serif;font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:99px;cursor:pointer;transition:all 0.15s;margin:0;width:auto;white-space:nowrap}'
+  + '.tp-btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:99px;cursor:pointer;transition:all 0.15s;margin:0;width:auto;white-space:nowrap}'
   + '.tp-btn-ghost:hover{background:rgba(255,255,255,0.12);color:#fff}'
   + '.tp-btn-ghost:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   // Neutralize the legacy unscoped _forms.css `button { width:100%; margin-top:10px; padding:20px }` / `button { margin-top:25px }` leaks (AGENTS.md §5.2): the ✕ was pushed downwards into the box. Same width:auto/margin:0/box-sizing pattern as .tp-btn-action and the other in-card buttons.
-  + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;line-height:1}'
+  + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-family:var(--font-display,"Sora",sans-serif);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;line-height:1}'
 
   + '.tp-btn-dismiss:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08)}'
   + '.tp-all-clear{background:rgba(0,0,0,0.25);border:1px dashed var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);padding:8px 11px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-secondary,#94a3b8)}'
@@ -169,7 +188,7 @@ var TP_CSS = ''
   + '.tele-cell-left{display:flex;align-items:center;gap:6px;min-width:0}'
   + '.tele-cell-icon{font-size:13px;flex-shrink:0}'
   + '.tele-cell-title{font-size:10.5px;color:var(--text-secondary,#94a3b8);font-weight:600;white-space:nowrap}'
-  + '.tele-cell-val{font-family:JetBrains Mono,monospace;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tele-cell-val{font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   + '.tele-cell-val.is-warn{color:var(--text-warning,#fbbf24)}'
   + '.tele-cell-val.is-succ{color:var(--text-success,#34d399)}'
   // 3-Pip Waypoint Stepper
@@ -191,15 +210,20 @@ var TP_CSS = ''
   // Telemetry Metrics Strip
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
   + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
-  + '.tp-metric-item strong{font-family:Sora,sans-serif;font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+  + '.tp-metric-item strong{font-family:var(--font-display,"Sora",sans-serif);font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
   // Collapsed mini-preview (user request: the mini widget showed a BLANK
   // body — WidgetActionMenu's collapse hides every wrapper child except
   // .w-h and .widget-mini-preview, and Trip Dialer shipped neither). The
   // generic .widget-mini-preview chrome (flex, ellipsis, padding) applies;
-  // these rules make the summary mono + scannable. No mini-state gap: the
-  // collapsed card's spacing is owned by the one box rule in
-  // src/styles/styles/_widgets.css (a `gap:2px` here took 2px of the row).
-  + '.tp-mini-preview{font-family:JetBrains Mono,monospace;font-size:10px;font-weight:700;letter-spacing:0.2px;color:var(--text-secondary,#94a3b8)}'
+  // these rules make the summary scannable. It is PROSE ("5 action(s)
+  // available"), so it takes the BODY face — the readouts elsewhere in this
+  // card take the display face (see the note on the Sora token below). It used
+  // to ask for `JetBrains Mono`, a family the app never loads: the browser
+  // fell through to the system monospace on every platform, so the collapsed
+  // card was the one surface whose type did not match the rest of the app.
+  // No mini-state gap: the collapsed card's spacing is owned by the one box
+  // rule in src/styles/styles/_widgets.css (a `gap:2px` here took 2px of the row).
+  + '.tp-mini-preview{font-family:var(--font-sans,"Inter",sans-serif);font-size:10px;font-weight:700;letter-spacing:0.2px;color:var(--text-secondary,#94a3b8)}'
   + '.tp-mini-preview .tp-mp-ico{flex-shrink:0;font-size:13px;line-height:1}'
   + '.tp-mini-preview .tp-mp-pct{color:var(--text-primary,#f8fafc);font-weight:800}'
   // Wrap stats row
@@ -241,7 +265,7 @@ var TP_CSS = ''
   + '.arc-pip.done .arc-pip-bar{background:var(--success,#10b981);box-shadow:0 0 6px rgba(16,185,129,0.4)}'
   + '.arc-pip.warn .arc-pip-bar{background:var(--warning,#f59e0b);box-shadow:0 0 6px rgba(245,158,11,0.4)}'
   + '.arc-pip.crit .arc-pip-bar{background:var(--critical,#ef4444);box-shadow:0 0 6px rgba(239,68,68,0.4)}'
-  + '.dial-pct-label{font-family:JetBrains Mono,monospace;font-weight:800;font-size:12px;color:#fff;white-space:nowrap;letter-spacing:0.2px}'
+  + '.dial-pct-label{font-family:var(--font-display,"Sora",sans-serif);font-weight:800;font-size:12px;color:#fff;white-space:nowrap;letter-spacing:0.2px}'
   + '.dial-pct-label.is-warn{color:var(--text-warning,#fbbf24)}'
   + '.dial-pct-label.is-succ{color:var(--text-success,#34d399)}'
   // The ⋯ trigger neutralizes the shared .wam-trigger margin-left:auto
@@ -299,7 +323,7 @@ var TP_CSS = ''
   + '.tp-rslot.is-orig .tp-rslot-bar-wrap{box-shadow:inset 0 0 0 1.5px var(--warning,#f59e0b)}'
   + '.tp-rslot.is-rec .tp-rslot-bar-wrap{box-shadow:inset 0 0 0 1.5px var(--success,#10b981);background:rgba(16,185,129,0.12)}'
   + '.tp-rslot.is-rec .tp-rslot-hour{color:var(--text-success,#34d399);font-weight:800}'
-  + '.tp-rslot-hour{font-size:8px;font-weight:700;color:var(--text-muted,#64748b);font-family:JetBrains Mono,monospace;line-height:1}'
+  + '.tp-rslot-hour{font-size:8px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-display,"Sora",sans-serif);line-height:1}'
   // V2 prep telemetry strip (trip_dialer_v2_mockup): 2x2 grid of metric
   // cells (Start Hour, Gear, Camp Wind, Emergency SOS). The grid ALWAYS
   // renders exactly 4 cells — when a plugin is off its slot is filled with an
@@ -311,7 +335,7 @@ var TP_CSS = ''
   // RIGHT, with is-warn / is-succ state coloring on the value.
   + '.tp-metrics-grid .tp-metric-item{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;padding:5px 8px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;min-width:0}'
   + '.tp-cell-lbl{display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-secondary,#94a3b8);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-  + '.tp-cell-val{font-family:JetBrains Mono,monospace;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap}'
+  + '.tp-cell-val{font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap}'
   + '.tp-cell-val.is-warn{color:var(--text-warning,#fbbf24)}'
   + '.tp-cell-val.is-succ{color:var(--text-success,#34d399)}'
   // Live-conditions row (user request): the 🌤️ Conditions metric is a
@@ -462,6 +486,35 @@ function isPluginEnabled(pluginId) {
 // wording. Primary signal is the AT view's own atHazardsNeedAcknowledgement
 // (exposed on window); the hydrated CTA DOM is the exact-parity fallback
 // (classList + .cta-label text).
+// Weather advisories the user has not confirmed. The weather pillar used to
+// answer a different question — "did the forecast load?" — so it went green
+// the moment a payload arrived, even with HIGH/MED advisories still awaiting
+// review, and the dialer claimed 100% Ready (user report 2026-09). The
+// canonical rule is the Active Trip view's atWeatherStepSatisfied; read it
+// rather than re-deriving a weaker one. Degrades to false when that view is
+// not mounted, which is the pre-existing behaviour.
+function dialerWeatherNeedsReview() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atWeatherStepSatisfied === 'function') {
+      return !window.atWeatherStepSatisfied();
+    }
+  } catch (_) {}
+  return false;
+}
+
+// A ticked-but-unconfirmed gear pack. `packedComplete` is set by the pack's own
+// Confirm bar (globalFinishPacking), so "every box ticked" is not the same as
+// "the pack is confirmed" — the pre-deploy hero already raises a gear caution
+// for the difference. Canonical rule: atGearPackPending. Advisory only.
+function dialerGearNeedsConfirm() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atGearPackPending === 'function') {
+      return !!window.atGearPackPending();
+    }
+  } catch (_) {}
+  return false;
+}
+
 function readCtaHazardMode() {
   var red = false;
   var label = '';
@@ -1297,6 +1350,15 @@ function detectSurface(slotEl, props) {
 // Weather data seam (same as ForecastWidget/InsightsWidget). Returns null
 // when the service is unavailable or the weather plugin is off — callers
 // must treat null as "no weather data" and never fabricate conditions.
+//
+// A THROW is logged rather than swallowed. This is not cosmetic: Camp Wind is
+// the only cell in the 2×2 telemetry grid that reads the weather payload
+// (Start Hour, Gear and SOS are all local), so when this returns null the grid
+// paints exactly one `—` beside three healthy values — measured, and the
+// shape in the user report. A provider that throws for a reason it already
+// explains (invalid API key, location not found, offline) reached this catch
+// as pure silence, so the widget could only ever show an em dash with nothing
+// to act on. The log states the reason; the cell still refuses to fabricate.
 function readWeatherData(draft) {
   if (!isPluginEnabled('weather')) return null;
   try {
@@ -1309,7 +1371,18 @@ function readWeatherData(draft) {
       var src = (draft && draft.forecastSource) || 'live';
       return ws.getWeatherData(origin, false, src);
     }
-  } catch (_) {}
+  } catch (err) {
+    try {
+      var _Logger = globalThis._Logger;
+      if (_Logger && typeof _Logger.warn === 'function') {
+        _Logger.warn('[TripDialer] weather unavailable; telemetry cells will read as no-data', {
+          origin: (draft && draft.origin) || null, source: src, error: (err && err.message) || String(err),
+        });
+      } else if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+        console.warn('[TripDialer] weather unavailable:', (err && err.message) || String(err));
+      }
+    } catch (_) {}
+  }
   return null;
 }
 
@@ -1426,10 +1499,14 @@ function rainAtStart(wData, hour) {
 // Next-good-window (weather_planning_window dashboard rule): scans the
 // hourly payload for the FIRST hour (≥ minHoursFromNow, ≤ maxHoursFromNow)
 // whose rain is below the threshold AND whose condition is not a wet/storm
-// one. Returns the whole-hour offset from NOW, or null when no window is
-// clear enough in range. Data-gated — never fabricates: returns null for
-// demo payloads (callers check !wData.isDemo first) or when hourly slots
-// are missing.
+// one AND which falls inside that day's daylight. Returns the whole-hour
+// offset from NOW, or null when no window is clear enough in range.
+// Data-gated - never fabricates: returns null for demo payloads (callers
+// check !wData.isDemo first) or when hourly slots are missing.
+//
+// The daylight half is load-bearing, not decoration: the card this feeds
+// says "ideal for planning your trip start", so without it the advisor was
+// recommending 02:00 starts because the air was dry. See isDaylightHour.
 function nextGoodWeatherWindow(wData, opts) {
   if (!wData || wData.isDemo || !wData.days) return null;
   var minH = (opts && typeof opts.minHours === 'number') ? opts.minHours : 2;
@@ -1451,6 +1528,13 @@ function nextGoodWeatherWindow(wData, opts) {
         var cond = String(((h.slot && h.slot.condition) || h.condition || '')).toLowerCase();
         if (cond.indexOf('rain') !== -1 || cond.indexOf('storm') !== -1 || cond.indexOf('thunder') !== -1
           || cond.indexOf('snow') !== -1 || cond.indexOf('sleet') !== -1) continue;
+        // ...and the hour must be one you can actually leave in. A clear night
+        // is not a planning window: the card asks the user to start a trip,
+        // and a trip that starts in the dark is not a trip the advisor should
+        // be recommending. Checked last so a slot is rejected for being wet OR
+        // for being dark, and so the scan keeps looking for a later DAYLIGHT
+        // hour in the same day rather than settling on the first clear one.
+        if (!isDaylightHour(h, day)) continue;
         if (best === null || offset < best) best = offset;
         break;
       }
@@ -1460,12 +1544,72 @@ function nextGoodWeatherWindow(wData, opts) {
   return best;
 }
 
+// The peak wind the trip actually has to camp in — the number the Camp Wind
+// cell claims to show.
+//
+// The old version read `days[0].wind`. **The engine's day object has no such
+// field** (measured against a real normalized payload: its keys are dateLabel,
+// weekday, dt, peak, peakTime, cold, coldTime, actualHigh, actualLow, start,
+// startTime, hourly, sunrise, sunset, sunriseRaw, sunsetRaw, moonrise,
+// moonset, moonPhase). So that branch was dead code on every real payload and
+// the cell silently fell through to `current.wind` — meaning a cell labelled
+// "Camp Wind", documented as "the weather service's peak wind", displayed the
+// CURRENT wind. On a real payload that understates the day (72 km/h shown
+// against an 82 km/h hourly peak here), and it shows an em dash outright
+// whenever the payload has no `current` reading.
+//
+// The peak is not missing from the payload: the hours are. `hourly[i].slot`
+// carries `wind` per hour, which is what `dialerHourlyPeak` and `rainAtStart`
+// already read (both with the same documented `slot`-first tolerance for the
+// legacy flat shape). This function was the one reader left on the old shape.
+//
+// Sourced through `dialerHourlyPeak` rather than a third copy of the loop, so
+// the tolerance and the two-lookup style live in one place. It scans every
+// day, so a multi-day trip reports its worst day — which is the day that
+// decides whether the pitch is survivable. Gusts are carried by the same slots
+// (`slot.gust`) and are deliberately NOT folded in here: the cell's 30 km/h
+// amber threshold is a sustained-wind rule, and changing what the number means
+// is a product decision rather than a bug fix.
+// Is this trip an OVERNIGHT trip? Read from the ONE owner
+// (GearPackCore's `_tripShapeFacts`, published as `window.__tdTripShapeFacts`
+// because this widget is import-free by contract —
+// docs/trip-guide-widget-spec.md §"Co-located Rule Engine").
+//
+// It fails CLOSED: with no bridge, a draft carries no positive overnight
+// evidence, so the answer is false. That is deliberate — the bug this fixes is
+// pitch advice on a day trip, and "withhold the advice" is the safe direction
+// if the owner is ever not loaded. Five hand-written copies of this predicate
+// had accumulated and disagreed; this reads the one that also honours the
+// engine's `quick` trip shape.
+function dialerTripIsOvernight(draft) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.__tdTripShapeFacts === 'function') {
+      var facts = window.__tdTripShapeFacts(draft);
+      return !!(facts && facts.overnight);
+    }
+  } catch (_) {}
+  return false;
+}
+
+// The whole PITCH surface is overnight-only: you do not pitch a tent on a
+// four-hour day fastpack, and the rail already hides the Pitch Guide tab for
+// exactly this reason. The dialer ignored that, so a quick day trip was told
+// to "Verify your campsite pitch before departure" and offered a button that
+// opened a panel it had itself just declared inapplicable (user report).
+// One predicate, four call sites: the two pitch suggestions, the readiness
+// pillar and the Camp Wind telemetry cell.
+function dialerPitchApplies(draft) {
+  return isPluginEnabled('pitch') && dialerTripIsOvernight(draft);
+}
+
 function peakWind(wData) {
   if (!wData) return null;
   try {
-    if (wData.days && wData.days[0] && typeof wData.days[0].wind === 'number') {
-      return wData.days[0].wind;
-    }
+    var peak = dialerHourlyPeak(wData, 'wind', 'max');
+    if (peak && typeof peak.value === 'number' && isFinite(peak.value)) return peak.value;
+    // No hourly blocks at all (a payload that only carries a current reading):
+    // the current wind is then the best the payload states, and saying so is
+    // better than an em dash.
     if (wData.current && typeof wData.current.wind === 'number') return wData.current.wind;
   } catch (_) {}
   return null;
@@ -1513,13 +1657,46 @@ function sunEpochMs(wData, which) {
   if (!wData) return null;
   try {
     var d0 = (wData.days && wData.days[0]) ? wData.days[0] : null;
-    var raw = which === 'sunrise'
-      ? ((d0 && (d0.sunriseRaw || d0.sunrise)) || (wData.current && wData.current.sunrise))
-      : ((d0 && (d0.sunsetRaw || d0.sunset)) || (wData.current && wData.current.sunset));
+    return sunEpochMsFromDay(d0, which)
+      || (wData.current ? sunEpochMsFromDay(wData.current, which) : null);
+  } catch (_) { return null; }
+}
+
+// Sunrise / sunset epoch ms from ONE day of the timeline — the per-day form of
+// the seam above. Needed because a planning window can land on tomorrow, and
+// days[0]'s sunrise would be the wrong day's: a 06:00 start tomorrow is
+// daylight even when today sets at 21:30. The raw->ms conversion lives here
+// so both readers share it rather than each spelling the unit question.
+function sunEpochMsFromDay(day, which) {
+  if (!day) return null;
+  try {
+    var raw = which === 'sunrise' ? (day.sunriseRaw || day.sunrise) : (day.sunsetRaw || day.sunset);
     if (!raw) return null;
     var ms = typeof raw === 'number' ? raw * 1000 : Date.parse(String(raw));
     return isNaN(ms) ? null : ms;
   } catch (_) { return null; }
+}
+
+// Is this hourly slot a DAYLIGHT hour? The window scan used to look at rain
+// and condition ONLY, so a calm 02:00 read as a clear window "ideal for
+// planning your trip start" - it was advising a start in the dark because the
+// weather there happened to be dry (user: "are we taking into account the
+// night? do not suggest to go for a trip at night").
+//
+// The day's own sunrise/sunset is the answer, not a clock band, because the
+// question is "when is the sun up where this trip is". The local-hour band is
+// only the fallback for a payload carrying no real sun times, and it is the
+// same question asked by a second spelling rather than a second rule.
+function isDaylightHour(h, day) {
+  try {
+    var ms = (h && typeof h.dt === 'number') ? h.dt * 1000 : null;
+    if (ms == null) return true; // no clock on the slot - never invent a veto
+    var rise = sunEpochMsFromDay(day, 'sunrise');
+    var set = sunEpochMsFromDay(day, 'sunset');
+    if (rise != null && set != null && set > rise) return ms >= rise && ms <= set;
+    var localHour = new Date(ms).getHours();
+    return localHour >= 6 && localHour < 20;
+  } catch (_) { return true; }
 }
 
 // Active-phase sun metric (user request): while the sun is up it shows the
@@ -1710,28 +1887,46 @@ function buildReadiness(draft, wData, gc, phase) {
     pillars.push({ icon: '🌤️', key: 'weather', title: 'Weather Window', desc: 'Weather plugin disabled — n/a', done: false, na: true });
   } else {
     var _hazNeedAck = readCtaHazardMode().red;
+    var _wxNeedsReview = dialerWeatherNeedsReview();
     pillars.push({
       icon: '🌤️', key: 'weather', title: 'Weather Window',
       desc: _hazNeedAck
         ? 'Serious hazards need review — confirm in the forecast'
-        : (wData ? 'Forecast reviewed for departure & camp windows' : 'Forecast not loaded yet'),
-      done: !!wData && !_hazNeedAck, na: false
+        : (_wxNeedsReview
+            ? 'Weather warnings need review — confirm in the forecast'
+            : (wData ? 'Forecast reviewed for departure & camp windows' : 'Forecast not loaded yet')),
+      // Loaded is not reviewed: the payload, the red-hazard ack, AND the
+      // conditions confirmation must all hold.
+      done: !!wData && !_hazNeedAck && !_wxNeedsReview, na: false
     });
   }
   // Gear pack (n/a when gearManager off)
   if (!isPluginEnabled('gearManager')) {
     pillars.push({ icon: '🎒', key: 'gear', title: 'Gear Checklist', desc: 'Gear plugin disabled — n/a', done: false, na: true });
   } else {
-    var gearDone = gc.total > 0 && gc.packed === gc.total;
+    var gearPacked = gc.total > 0 && gc.packed === gc.total;
+    var _gearNeedsConfirm = dialerGearNeedsConfirm();
     pillars.push({
       icon: '🎒', key: 'gear', title: 'Gear Checklist',
-      desc: gc.total > 0 ? (gc.packed + ' of ' + gc.total + ' items packed') : 'Verify all essential pack items',
-      done: gearDone, na: false
+      desc: gc.total > 0
+        ? (gc.packed + ' of ' + gc.total + ' items packed'
+          + (_gearNeedsConfirm && gearPacked ? ' — confirm the pack' : ''))
+        : 'Verify all essential pack items',
+      // Packed is not confirmed: the Confirm bar sets packedComplete.
+      done: gearPacked && !_gearNeedsConfirm, na: false
     });
   }
-  // Campsite pitch (n/a when pitch plugin off)
-  if (!isPluginEnabled('pitch')) {
-    pillars.push({ icon: '🏕️', key: 'pitch', title: 'Campsite Pitch Model', desc: 'Pitch plugin disabled — n/a', done: false, na: true });
+  // Campsite pitch — n/a when the plugin is off, and equally n/a on a DAY
+  // trip. Marked `na` (not "done") so it leaves the denominator, exactly like
+  // the disabled-plugin case: a day trip was otherwise counted as NOT ready
+  // for a campsite it is not going to camp at, dragging the readiness score
+  // down for work the trip shape makes impossible.
+  if (!isPluginEnabled('pitch') || !dialerTripIsOvernight(draft)) {
+    pillars.push({
+      icon: '🏕️', key: 'pitch', title: 'Campsite Pitch Model',
+      desc: !isPluginEnabled('pitch') ? 'Pitch plugin disabled — n/a' : 'Day trip — no overnight camp',
+      done: false, na: true
+    });
   } else {
     var wind = peakWind(wData);
     // No wind data ⇒ not yet verified (spec: the generic "verify pitch" rule
@@ -1786,12 +1981,48 @@ function _openFullPanel() {
 // one-liner became a line that names WHAT is being planned — the widget
 // already holds the draft, so "continue planning" can point at the trip.
 // Every draft value is escaped: the card body is injected as HTML.
+
+// ONE resolver for "what do we CALL this end of the trip", used by every
+// surface in this card that states a place — the draft card's meta line, the
+// header trailhead and the waypoint pip. Before it existed each of them read
+// `draft.origin`, which is the picker's LABEL, not its name: a start point
+// chosen by coordinates stores "38.9840,-3.9298" there and the name beside it,
+// so the card printed raw coordinates where a place name was sitting in the very
+// same draft (user report).
+//
+// The rule lives in ONE place — RouteUiHelpers.tripPlaceLabel
+// (js/route-ui-helpers.mjs), the module that already owns trip-point naming and
+// the "a coordinate is not a name" test — so the full inspector's itinerary
+// cannot name the same trip differently. This file is a classic include with no
+// imports, so it reaches the owner through the sanctioned `window.RouteUiHelpers`
+// bridge, which index-shell.html loads ahead of the widgets. With no bridge the
+// raw label is shown: degraded, but never a second opinion about what a place
+// is called.
+function _draftPlaceLabel(draft, role) {
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (RU && typeof RU.tripPlaceLabel === 'function') {
+    try { return RU.tripPlaceLabel(draft, role); } catch (_) {}
+  }
+  return String((draft && draft[role]) || '');
+}
+
+function _draftEndsLabel(draft) {
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (RU && typeof RU.tripEndsLabel === 'function') {
+    try { return RU.tripEndsLabel(draft); } catch (_) {}
+  }
+  var from = _draftPlaceLabel(draft, 'origin');
+  var to = _draftPlaceLabel(draft, 'destination');
+  if (from && to) return from + ' → ' + to;
+  return from || to || '';
+}
+
 function _draftCardHtml(locale, draft) {
   var base = _t(locale, 'dashboard.widget.tripDialerDash.draftInProgress',
     'You have a trip draft in progress. Continue planning when you\u2019re ready.');
   var bits = [];
-  var from = (draft && draft.origin) ? String(draft.origin) : '';
-  var to = (draft && draft.destination) ? String(draft.destination) : '';
+  var from = _draftPlaceLabel(draft, 'origin');
+  var to = _draftPlaceLabel(draft, 'destination');
   if (from || to) {
     bits.push(_esc(_t(locale, 'dashboard.widget.tripDialerDash.draftRoute', '{from} → {to}', {
       from: from || '—', to: to || '—'
@@ -2306,41 +2537,131 @@ function _wireCardInspectorClick(slotEl) {
 function _teleCell(icon, title, val, state) {
   return '<div class="tele-cell"><div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">' + icon + '</span><span class="tele-cell-title">' + _esc(title) + '</span></div><span class="tele-cell-val ' + (state || '') + '">' + _esc(val) + '</span></div>';
 }
+
+// The radar renders a FIXED 4 cells, filled from a PRIORITISED POOL of
+// candidate facts (user: "let's try to have a min of 4 cells" - with the
+// Favourites plugin off the strip was rendering THREE, a lone row of three
+// where the compact mode's grid is a 2x2).
+//
+// Two rules make the floor of 4 real rather than hoped for:
+//
+//   1. A fact whose PLUGIN is off is SKIPPED, never shown dangling. This is
+//      the original contract, kept as-is: a plugin the user switched off must
+//      not leave a cell asserting "No spots" for a feature they no longer
+//      have. Skipping, not disabling.
+//   2. The pool is ordered PLUGIN facts first, then CORE facts, and it holds
+//      MORE than four core facts. That surplus is the whole point: whatever
+//      the user switches off, the four slots can still be filled from facts
+//      owned by no plugin, so the strip never renders fewer than 4 cells.
+//
+// Trip History is the first core fact because it is the archive of trips
+// actually completed - the thing a dialer is ultimately about - and it sits
+// directly after the three plugin cells, which is why a user with
+// gearManager + map on and locations off sees it as the 4th.
+var RADAR_CELL_COUNT = 4;
 function _buildDashboardRadar(locale) {
-  // Home Base is core (owned by no plugin); every other cell is gated by the
-  // plugin that owns its data source, so a disabled plugin never shows a
-  // dangling telemetry cell in the radar (user request). Plugins: Gear
-  // Closet → gearManager; Saved Routes → map; Favourites → locations.
   var baseName = readHomeBaseName();
-  var cells = ''
-    + _teleCell('📍', _t(locale, 'dashboard.widget.tripDialer.radarHomeBase', 'Home Base'),
-        baseName || _t(locale, 'dashboard.widget.tripDialer.radarNotSet', 'Not set'),
-        baseName ? 'is-succ' : 'is-warn');
-  if (isPluginEnabled('gearManager')) {
-    var gearCount = readGearItemCount();
-    cells += _teleCell('🎒', _t(locale, 'dashboard.widget.tripDialer.radarGearCloset', 'Gear Closet'),
-      gearCount > 0
-        ? _t(locale, 'dashboard.widget.tripDialer.radarItems', '{n} Items', { n: gearCount })
-        : _t(locale, 'dashboard.widget.tripDialer.radarItemsEmpty', '0 Items ⚠️'),
-      gearCount > 0 ? 'is-succ' : 'is-warn');
-  }
-  if (isPluginEnabled('map')) {
-    var routes = readSavedRoutesSummary();
-    cells += _teleCell('🗺️', _t(locale, 'dashboard.widget.tripDialer.radarSavedRoutes', 'Saved Routes'),
-      routes.count > 0
-        ? (routes.km > 0
-            ? _t(locale, 'dashboard.widget.tripDialer.radarRoutesKm', '{n} Routes ({km} km)', { n: routes.count, km: routes.km })
-            : _t(locale, 'dashboard.widget.tripDialer.radarRoutes', '{n} Routes', { n: routes.count }))
-        : _t(locale, 'dashboard.widget.tripDialer.radarRoutesNone', 'No routes'),
-      routes.count > 0 ? 'is-succ' : 'is-warn');
-  }
-  if (isPluginEnabled('locations')) {
-    var favCount = readFavouritesCount();
-    cells += _teleCell('🌟', _t(locale, 'dashboard.widget.tripDialer.radarFavourites', 'Favourites'),
-      favCount > 0
-        ? _t(locale, 'dashboard.widget.tripDialer.radarSpots', '{n} Spots', { n: favCount })
-        : _t(locale, 'dashboard.widget.tripDialer.radarSpotsNone', 'No spots'),
-      favCount > 0 ? 'is-succ' : 'is-warn');
+  // Each entry is { plugin? , html() } - html() is called only once the entry
+  // is known to be available, so an off plugin's reader is never even read.
+  var pool = [
+    { // Home Base is core (owned by no plugin).
+      html: function () {
+        return _teleCell('📍', _t(locale, 'dashboard.widget.tripDialer.radarHomeBase', 'Home Base'),
+          baseName || _t(locale, 'dashboard.widget.tripDialer.radarNotSet', 'Not set'),
+          baseName ? 'is-succ' : 'is-warn');
+      }
+    },
+    { plugin: 'gearManager', html: function () {
+        var gearCount = readGearItemCount();
+        return _teleCell('🎒', _t(locale, 'dashboard.widget.tripDialer.radarGearCloset', 'Gear Closet'),
+          gearCount > 0
+            ? (gearCount === 1
+                ? _t(locale, 'dashboard.widget.tripDialer.radarItemOne', '1 Item')
+                : _t(locale, 'dashboard.widget.tripDialer.radarItems', '{n} Items', { n: gearCount }))
+            : _t(locale, 'dashboard.widget.tripDialer.radarItemsEmpty', '0 Items ⚠️'),
+          gearCount > 0 ? 'is-succ' : 'is-warn');
+      }
+    },
+    { plugin: 'map', html: function () {
+        var routes = readSavedRoutesSummary();
+        return _teleCell('🗺️', _t(locale, 'dashboard.widget.tripDialer.radarSavedRoutes', 'Saved Routes'),
+          routes.count > 0
+            ? (routes.count === 1 && routes.km > 0
+                ? _t(locale, 'dashboard.widget.tripDialer.radarRouteKmOne', '1 Route ({km} km)', { km: routes.km })
+                : routes.km > 0
+                  ? _t(locale, 'dashboard.widget.tripDialer.radarRoutesKm', '{n} Routes ({km} km)', { n: routes.count, km: routes.km })
+                  : (routes.count === 1
+                      ? _t(locale, 'dashboard.widget.tripDialer.radarRouteOne', '1 Route')
+                      : _t(locale, 'dashboard.widget.tripDialer.radarRoutes', '{n} Routes', { n: routes.count })))
+            : _t(locale, 'dashboard.widget.tripDialer.radarRoutesNone', 'No routes'),
+          routes.count > 0 ? 'is-succ' : 'is-warn');
+      }
+    },
+    { plugin: 'locations', html: function () {
+        var favCount = readFavouritesCount();
+        return _teleCell('🌟', _t(locale, 'dashboard.widget.tripDialer.radarFavourites', 'Favourites'),
+          favCount > 0
+            ? (favCount === 1
+                ? _t(locale, 'dashboard.widget.tripDialer.radarSpotOne', '1 Spot')
+                : _t(locale, 'dashboard.widget.tripDialer.radarSpots', '{n} Spots', { n: favCount }))
+            : _t(locale, 'dashboard.widget.tripDialer.radarSpotsNone', 'No spots'),
+          favCount > 0 ? 'is-succ' : 'is-warn');
+      }
+    },
+    // ── Core facts: the fill. No plugin owns these, so they are the ones
+    //    that make the 4-cell floor hold on any plugin set.
+    { html: function () { // Trip History
+        var trips = readTripCount();
+        return _teleCell('📜', _t(locale, 'dashboard.widget.tripDialer.radarTripHistory', 'Trip History'),
+          trips > 0
+            ? (trips === 1
+                ? _t(locale, 'dashboard.widget.tripDialer.radarTripOne', '1 Trip')
+                : _t(locale, 'dashboard.widget.tripDialer.radarTrips', '{n} Trips', { n: trips }))
+            : _t(locale, 'dashboard.widget.tripDialer.radarTripsNone', 'No trips'),
+          trips > 0 ? 'is-succ' : 'is-warn');
+      }
+    },
+    { html: function () { // Achievements
+        var unlocked = readAchievementCount();
+        return _teleCell('🏅', _t(locale, 'dashboard.widget.tripDialer.radarAchievements', 'Achievements'),
+          unlocked > 0
+            ? (unlocked === 1
+                ? _t(locale, 'dashboard.widget.tripDialer.radarUnlockedOne', '1 Unlocked')
+                : _t(locale, 'dashboard.widget.tripDialer.radarUnlocked', '{n} Unlocked', { n: unlocked }))
+            : _t(locale, 'dashboard.widget.tripDialer.radarUnlockedNone', 'None yet'),
+          unlocked > 0 ? 'is-succ' : 'is-warn');
+      }
+    },
+    { html: function () { // Emergency contact - the SOS channel
+        var emg = readEmergencyContact();
+        var emgName = (emg && emg.name) ? String(emg.name) : '';
+        return _teleCell('🚨', _t(locale, 'dashboard.widget.tripDialer.radarEmergency', 'Emergency Contact'),
+          emgName || _t(locale, 'dashboard.widget.tripDialer.radarNotSet', 'Not set'),
+          emgName ? 'is-succ' : 'is-warn');
+      }
+    },
+    { html: function () { // Crew - readCrewCount() is 1 (you) unless humans are set
+        var crew = readCrewCount();
+        return _teleCell('👥', _t(locale, 'dashboard.widget.tripDialer.radarCrew', 'Crew'),
+          crew > 1
+            ? _t(locale, 'dashboard.widget.tripDialer.radarCrewN', '{n} Crew', { n: crew })
+            : _t(locale, 'dashboard.widget.tripDialer.radarSolo', 'Solo'),
+          // Solo is a complete, healthy crew - never a warn state.
+          'is-succ');
+      }
+    }
+  ];
+
+  var cells = '';
+  // `rendered` counts EMITTED cells, not pool positions: a skipped entry must
+  // not consume a slot, or an off plugin would shrink the strip to 3 and the
+  // next fact in the pool would never be reached.
+  var rendered = 0;
+  for (var i = 0; i < pool.length && rendered < RADAR_CELL_COUNT; i++) {
+    var entry = pool[i];
+    if (entry.plugin && !isPluginEnabled(entry.plugin)) continue;
+    cells += entry.html();
+    rendered++;
   }
   return '<div class="tp-tracker-box td-radar-block" id="radar-block">'
     + '<div class="td-telemetry-strip" id="prep-telemetry">' + cells + '</div></div>';
@@ -2490,7 +2811,7 @@ function mountTripDialerWidget(slotEl, props) {
   else if (d === 0) departs = _t(locale, 'dashboard.widget.tripDialer.departToday', 'Today');
   else if (typeof d === 'number') departs = _t(locale, 'dashboard.widget.tripDialer.departDays', d + 'd left', { d: d });
 
-  var trailhead = draft ? (draft.origin ? (draft.destination ? draft.origin + ' → ' + draft.destination : draft.origin) : (draft.destination || '—')) : '—';
+  var trailhead = draft ? (_draftEndsLabel(draft) || '—') : '—';
   var milestone = '—';
   if (draft && draft.startDate && draft.durationDays) {
     try {
@@ -2881,7 +3202,7 @@ function mountTripDialerWidget(slotEl, props) {
       }
     }
     // camp_pitch: pitch plugin on; wind data when available
-    if (isPluginEnabled('pitch') && !isSuggestionDismissed('camp_pitch')) {
+    if (dialerPitchApplies(draft) && !isSuggestionDismissed('camp_pitch')) {
       var wind = peakWind(wData);
       sugs.push({
         cls: 'tp-tint-forest', icon: '🏕️', id: 'tp-sug-pitch',
@@ -2918,7 +3239,7 @@ function mountTripDialerWidget(slotEl, props) {
     // sunset_pitch: weather + pitch on AND a real sunset within the carry
     // window. Unknown sunset ⇒ no card: the old advisory fired at any hour
     // with no actionable target.
-    if (isPluginEnabled('weather') && isPluginEnabled('pitch') && !isSuggestionDismissed('sunset_pitch')) {
+    if (isPluginEnabled('weather') && dialerPitchApplies(draft) && !isSuggestionDismissed('sunset_pitch')) {
       var mins = sunsetMinutes(wData);
       if (mins != null && mins <= SUNSET_PITCH_WINDOW_MINUTES) {
         sugs.push({
@@ -3406,7 +3727,7 @@ function mountTripDialerWidget(slotEl, props) {
     // (4-cell fill, user request); when even distance is missing the cell
     // still renders with a neutral — so the 2×2 grid never has a hole.
     var windMetricHtml = '';
-    if (isPluginEnabled('pitch')) {
+    if (dialerPitchApplies(draft)) {
       var windVal = (function () {
         var w = peakWind(wData);
         return w == null ? null : Math.round(w);
@@ -3440,7 +3761,7 @@ function mountTripDialerWidget(slotEl, props) {
     var _stopList = (draft && Array.isArray(draft.destinations))
       ? draft.destinations.filter(function (s) { return s != null && String(s).trim() !== ''; })
       : [];
-    pips.push({ label: (draft && draft.origin) || _t(locale, 'dashboard.widget.tripDialer.pipTrailhead', 'Trailhead'), state: 'done' });
+    pips.push({ label: _draftPlaceLabel(draft, 'origin') || _t(locale, 'dashboard.widget.tripDialer.pipTrailhead', 'Trailhead'), state: 'done' });
     for (var s = 0; s < _stopList.length; s++) {
       var isLastStop = (s === _stopList.length - 1 && !(draft && draft.destination));
       pips.push({ label: String(_stopList[s]), state: '', camp: isLastStop });
@@ -3605,11 +3926,18 @@ function mountTripDialerWidget(slotEl, props) {
     + '<div style="display:flex;flex-direction:column;gap:6px;">' + sugHtml + whatsNextHtml + '</div>'
     + trackerHtml
     + '</div>'
-    // Hidden test-contract binds (kept for parity)
-    + '<div style="display:none;" data-bind="tp-active-name">' + trailhead + '</div>'
-    + '<div style="display:none;" data-bind="tp-trailhead">' + trailhead + '</div>'
+    // Hidden test-contract binds (kept for parity).
+    // These four are concatenated into `slotEl.innerHTML` below, so anything
+    // user- or draft-derived must be escaped HERE — `setBind` uses textContent
+    // and is safe, but the template render is an HTML boundary. `trailhead`
+    // carries the trip's place names and `baseName` the user's home base, both
+    // of which arrive from storage/pickers; unescaped, a place named
+    // `<img src=x onerror=…>` executed (measured in the sandbox). milestone
+    // and phase are app-computed (month names, enum), so they are left as-is.
+    + '<div style="display:none;" data-bind="tp-active-name">' + _esc(trailhead) + '</div>'
+    + '<div style="display:none;" data-bind="tp-trailhead">' + _esc(trailhead) + '</div>'
     + '<div style="display:none;" data-bind="tp-milestone">' + milestone + '</div>'
-    + '<div style="display:none;" data-bind="tp-base">' + _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }) + '</div>'
+    + '<div style="display:none;" data-bind="tp-base">' + _esc(_t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' })) + '</div>'
     + '<div style="display:none;" data-bind="tp-day">' + (phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase) + '</div>'
     + '</div>';
 

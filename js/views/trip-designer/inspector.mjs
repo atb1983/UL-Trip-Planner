@@ -1116,37 +1116,10 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setGrad('env-temp-now', 'temp', tempColor((scopeAgg && scopeAgg.hi != null)
       ? scopeAgg.hi
       : (subDayAgg && subDayAgg.tempMax != null ? subDayAgg.tempMax : wxAll.temp)));
-    // Hover-revealed low/high for the scope on screen (user request: hovering
-    // the banner states the min and the max to the LEFT of the condition
-    // text). ONE resolver for the shapes the banner can be in: the window /
-    // selected-day aggregate, the sub-day trip window (a trip shorter than a
-    // day is window-scoped, not day-scoped), else day 0's own aggregate — a
-    // 1-day trip's banner temp is a single reading and the day is exactly what
-    // the pair describes. A pair of ONE value is not a min and a max, so it is
-    // suppressed rather than printed; otherwise the node stays `hidden`.
-    var hiloLo = null, hiloHi = null;
-    if (scopeAgg && scopeAgg.lo != null && scopeAgg.hi != null) {
-      hiloLo = scopeAgg.lo; hiloHi = scopeAgg.hi;
-    } else if (subDayAgg && subDayAgg.tempMin != null && subDayAgg.tempMax != null) {
-      hiloLo = Math.round(subDayAgg.tempMin); hiloHi = Math.round(subDayAgg.tempMax);
-    } else if (!subDayAgg && !_isNowScope && _scopeDayIdx < 0 && _aggRaw && state && state.startDate
-      && !isNaN(new Date(state.startDate).getTime()) && typeof tdEnvDayAggregate === 'function') {
-      var _d0Agg = tdEnvDayAggregate(state, _aggRaw, wxAll, 0);
-      if (_d0Agg && _d0Agg.lo != null && _d0Agg.hi != null) {
-        hiloLo = _d0Agg.lo; hiloHi = _d0Agg.hi;
-      }
-    }
-    var hiloEl = q('[data-bind="env-temp-range"]');
-    if (hiloEl) {
-      if (hiloLo == null || hiloHi == null || hiloLo === hiloHi) {
-        hiloEl.setAttribute('hidden', '');
-        hiloEl.textContent = '';
-      } else {
-        hiloEl.textContent = tdI18nFmt('designer.env.hilo', 'Lo {lo}\u00B0C \u00B7 Hi {hi}\u00B0C',
-          { lo: hiloLo, hi: hiloHi });
-        hiloEl.removeAttribute('hidden');
-      }
-    }
+    // (the hover-revealed "Lo … \u00B7 Hi …" pair that used to sit here is
+    // RETIRED \u2014 user request: the banner already states the window range in
+    // its own temp line, so the pair only repeated it. The wind/rain metrics
+    // below are the whole of the hover reveal now.)
     var dispFeel = (subDayAgg && subDayAgg.feel != null)
       ? subDayAgg.feel
       : wxAll.feel;
@@ -1215,10 +1188,6 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setText('env-cond-ico', '🌡️');
     var condCapNoData = card.querySelector('.td-env-cond-cap');
     if (condCapNoData) condCapNoData.hidden = true;
-    // No payload at all: the lo/hi pair has nothing to state either — hidden,
-    // so a previous render's pair can never survive into an empty card.
-    var hiloNoDataEl = q('[data-bind="env-temp-range"]');
-    if (hiloNoDataEl) { hiloNoDataEl.setAttribute('hidden', ''); hiloNoDataEl.textContent = ''; }
     setGrad('env-temp-now', '', null);
     setGrad('env-wind', '', null);
     setGrad('env-rain', '', null);

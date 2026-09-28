@@ -116,7 +116,6 @@ export const CACHE_POLICIES = {
   listPois:             { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'poi-mutation' },
   getGearItems:         { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'gear-import' },
   getAllGearHtml:       { ttl: 3600,  private: true, scope: 'user', owner: 'user', invalidation: 'gear-import' },
-  getGearLogicHtml:     { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'gear-import' },
   getCategoryValuesServer: { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'gear-import' },
   getSleepLogicData:    { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'logic-rule-mutation' },
   getClothingLogicData: { ttl: 21600, private: true, scope: 'user', owner: 'user', invalidation: 'logic-rule-mutation' },

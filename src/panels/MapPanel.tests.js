@@ -453,30 +453,43 @@ async function runTests() {
     'MapView hides the compass in condensed previews');
   t.assert(mapPanelCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .map-compass-rose') !== -1,
     'MapPanel hides the compass in condensed previews');
-  t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') !== -1
-    && mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+  // A read-only viewer map keeps the two CAMERA-ONLY tools — 📍 locate-me and
+  // 🧭 reset view (user request) — and hides the one EDITING tool, 📏 measure,
+  // plus the context menu. Measure is the one that can hurt: it draws tool
+  // layers on the SHARED map. Locate/reset only call setView / locateUser, so
+  // neither can mutate a route. The three are told apart by ROLE classes, never
+  // by title/aria-label text, which the i18n pass can move.
+  t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+    && mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') === -1
     && mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') === -1,
-    'MapView keeps the locate tool in read-only previews and hides reset + measure');
-  t.assert(mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') !== -1
-    && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+    'MapView keeps the locate + reset tools in read-only previews and hides measure');
+  t.assert(mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+    && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') === -1
     && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') === -1,
-    'MapPanel keeps the locate tool in read-only previews and hides reset + measure');
-  // A viewer map may show the user where THEY are — that is the one map action
-  // that reveals nothing about the route and edits nothing — so 📍 locate-me
-  // stays while 🧭 reset view and 📏 measure (both editing tools) go. The three
-  // are told apart by ROLE classes, never by title/aria-label text, which the
-  // i18n pass can move.
+    'MapPanel keeps the locate + reset tools in read-only previews and hides measure');
   t.assert(mapViewCss.indexOf('map-action-btn map-action-locate') !== -1
     && mapViewCss.indexOf('map-action-btn map-action-reset') !== -1
     && mapViewCss.indexOf('map-action-btn map-action-measure') !== -1,
     'the shared map tags locate / reset / measure with role classes');
-  t.assert(mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .map-action-reset') !== -1
-    && mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .map-action-measure') !== -1
+  t.assert(mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .map-action-measure') !== -1
+    && mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .map-action-reset') === -1
     && mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .map-actions-ctrl') === -1,
-    'an expanded preview keeps locate and hides reset + measure too');
+    'an expanded preview keeps locate + reset and hides measure too');
+  // The rule above is only safe because 🧭 reset is CAMERA-ONLY. That is the
+  // whole reason it is allowed on a read-only viewer, so pin the property and
+  // not just the selector: the reset control's own source slice (between its
+  // role class and the next tool's) may move the camera and nothing else.
+  // If someone later makes it draft, drop or measure, a viewer map would gain
+  // an editing tool again with no CSS change to reveal it.
+  var resetSlice = mapViewCss.slice(
+    mapViewCss.indexOf("map-action-btn map-action-reset"),
+    mapViewCss.indexOf('map-action-btn map-action-measure'));
+  t.assert(resetSlice !== '' && resetSlice.indexOf('setView(initialCenter') !== -1
+    && !/_toggleMeasureMode|addWaypoint|_addWp|setDraft|saveRoute|deleteRoute|markers?\.(add|remove|clear)/.test(resetSlice),
+    'the reset control only moves the camera (setView) — nothing a viewer map could edit');
   // The read-only full map keeps the navigation kit: zoom +/−, the scale
-  // rule, and the north compass stay visible — only the editing tools
-  // (reset/measure) and the context menu are suppressed.
+  // rule, and the north compass stay visible — only the editing tool
+  // (measure) and the context menu are suppressed.
   t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom') === -1
     && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom') === -1,
     'read-only full map keeps zoom in/out controls (no zoom hiding rule)');
@@ -7884,6 +7897,30 @@ async function runTests() {
     && goneTileSlot._innerHTML.indexOf('data-tile-id="osm" role="menuitemradio" aria-checked="true"') !== -1,
     'a persisted tile that is no longer configured adopts the first configured tile');
   goneTileWin.MapPanel.unmount();
+
+  // ── Place-name readers read through the ONE owner (Map)
+  // The search box's parse is inline in its handler, so it is pinned by source:
+  // the owner answers the raw query, and the only decision left local is the
+  // range guard (which needs the box's own message). Its own copy accepted comma,
+  // semicolon OR space between the numbers — a rule no other surface used — so
+  // the same string could fly the map here and read as a place name elsewhere.
+  {
+      // Map: the search box's parse is inline in its handler, so it is pinned by
+      // source — the owner answers the raw query, and the only decision left local
+      // is the range guard (which needs the box's own message).
+      {
+        const mapSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8').replace(/\r\n/g, '\n');
+        const call = mapSrc.match(/window\.RouteUiHelpers\.coordinatePair\(([^)]*)\)/);
+        t.assert(!!call, 'the search box parses through RouteUiHelpers.coordinatePair');
+        if (call) {
+          t.assert(call[1].trim() === 'query',
+            'it hands the owner the RAW query, not a locally pre-filtered string (got ' + call[1] + ')');
+          const seg = mapSrc.slice(Math.max(0, call.index - 900), call.index + 900);
+          t.assert(/cLat >= -90 && cLat <= 90 && cLon >= -180 && cLon <= 180/.test(seg),
+            'the range guard stays local, so an impossible pair gets the search box\'s own message');
+        }
+      }
+  }
 
   // ── Done ──
   const ok = t.report();

@@ -32,6 +32,18 @@ export function computeCompanionReadiness(draft, gear, env) {
   var wind = env && env.peakWind;
   var contact = (env && env.emergencyContact) || {};
   var hazNeedAck = env && env.hazardsNeedAck;
+  // Both fall back to the canonical AT readers when the host did not supply
+  // them, so a caller that only fills the old env shape still gets the fix.
+  var weatherNeedsReview = (env && typeof env.weatherNeedsReview === 'boolean') ? env.weatherNeedsReview : _weatherNeedsReview();
+  var gearNeedsConfirm = (env && typeof env.gearNeedsConfirm === 'boolean') ? env.gearNeedsConfirm : _gearNeedsConfirm();
+  // The PITCH pillar is overnight-only — there is no campsite on a four-hour
+  // day fastpack, which is also why the rail hides the Pitch Guide for one.
+  // The host may state it; otherwise it reads the canonical seam (GearPackCore
+  // `_tripShapeFacts`), so the card cannot quietly disagree with the Trip
+  // Dialer's own readiness over the same trip. Fails CLOSED: no bridge ⇒ not
+  // an overnight trip ⇒ no pitch pillar, which is the safe direction.
+  var overnightTrip = (env && typeof env.overnight === 'boolean') ? env.overnight : _overnightTrip(draft);
+  var pitchApplies = isPluginEnabled('pitch') && overnightTrip;
 
   // Pillar order IS the blocker priority: route → weather → gear → pitch → sos,
   // matching the compact widget's readiness order and the order the radar
@@ -43,13 +55,24 @@ export function computeCompanionReadiness(draft, gear, env) {
     { key: 'route', icon: '🗺️', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: false },
     { key: 'weather', icon: '🌤️', label: hazNeedAck
         ? _tdccT('dashboard.widget.tripDialerCompanion.pillarHazards', 'Review serious hazards')
-        : _tdccT('dashboard.widget.tripDialerCompanion.pillarWeather', 'Review the forecast'), done: !!wData && !hazNeedAck, na: !isPluginEnabled('weather') },
+        : (weatherNeedsReview
+            ? _tdccT('dashboard.widget.tripDialerCompanion.pillarWeatherReview', 'Review the weather warnings')
+            : _tdccT('dashboard.widget.tripDialerCompanion.pillarWeather', 'Review the forecast')),
+      // Forecast LOADED is not forecast REVIEWED. All three must hold: the
+      // payload arrived, no red hazard is unacknowledged, and the conditions
+      // step itself is satisfied (confirmed, or nothing to confirm).
+      done: !!wData && !hazNeedAck && !weatherNeedsReview, na: !isPluginEnabled('weather') },
     { key: 'gear', icon: '🎒', label: (gear && gear.total > 0
-        ? _tdccT('dashboard.widget.tripDialerCompanion.pillarGearPacked', '{packed} of {total} gear packed', { packed: gear.packed, total: gear.total })
-        : _tdccT('dashboard.widget.tripDialerCompanion.pillarGearPack', 'Pack your checklist')), done: !!(gear && gear.total > 0 && gear.packed === gear.total), na: !isPluginEnabled('gearManager') },
+        ? (gearNeedsConfirm
+            ? _tdccT('dashboard.widget.tripDialerCompanion.pillarGearConfirm', '{packed} of {total} packed — confirm the pack', { packed: gear.packed, total: gear.total })
+            : _tdccT('dashboard.widget.tripDialerCompanion.pillarGearPacked', '{packed} of {total} gear packed', { packed: gear.packed, total: gear.total }))
+        : _tdccT('dashboard.widget.tripDialerCompanion.pillarGearPack', 'Pack your checklist')),
+      // Packed is not CONFIRMED: the pack's Confirm bar sets packedComplete,
+      // and until it does the pre-deploy hero already raises a gear caution.
+      done: !!(gear && gear.total > 0 && gear.packed === gear.total) && !gearNeedsConfirm, na: !isPluginEnabled('gearManager') },
     { key: 'pitch', icon: '🏕️', label: wind != null
         ? _tdccT('dashboard.widget.tripDialerCompanion.pillarPitchWind', 'Wind {wind} km/h at camp', { wind: wind })
-        : _tdccT('dashboard.widget.tripDialerCompanion.pillarPitch', 'Verify camp pitch'), done: wind != null && wind <= 20, na: !isPluginEnabled('pitch') },
+        : _tdccT('dashboard.widget.tripDialerCompanion.pillarPitch', 'Verify camp pitch'), done: wind != null && wind <= 20, na: !pitchApplies },
     { key: 'sos', icon: '📡', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarSos', 'Set an emergency contact'), done: !!(contact.name || contact.phone), na: false }
   ];
 
@@ -63,16 +86,37 @@ export function computeCompanionReadiness(draft, gear, env) {
     if (!pillars[b].na && !pillars[b].done) blocker = pillars[b];
   }
 
+  // The radar map is DERIVED from the same `pillars` array that picks the
+  // blocker, so the dots and the blocker line can never disagree.
+  //
+  // It used to be a second, hand-written copy of every rule above — which is
+  // why fixing the `pillars` array alone changed the blocker text but left the
+  // radar dots green (user report: the card showed 100% Ready with five green
+  // dots while warnings and a pack confirm were still outstanding). Two
+  // implementations of one rule is the defect; there is now one.
+  //
+  // `na` (plugin disabled) maps to true, matching the loop above: a pillar that
+  // does not apply is never counted as pending.
+  var pillarMap = {};
+  for (var k = 0; k < pillars.length; k++) {
+    pillarMap[pillars[k].key] = pillars[k].na ? true : pillars[k].done;
+  }
+
   return {
     pct: pct,
     blocker: blocker,
-    pillars: {
-      route: hasRoute && !startPassed,
-      weather: !isPluginEnabled('weather') || (!!wData && !hazNeedAck),
-      gear: !isPluginEnabled('gearManager') || (gear && gear.total > 0 && gear.packed === gear.total),
-      pitch: !isPluginEnabled('pitch') || (wind != null && wind <= 20),
-      sos: !!(contact.name || contact.phone)
-    }
+    pillars: pillarMap,
+    // How many applicable pillars are still outstanding. The pill needs this
+    // to stop over-claiming (see below); the radar cannot: a `na` pillar is
+    // neither done nor pending, so counting them would over-state the work.
+    pending: pending,
+    total: done + pending,
+    // Whether the pitch pillar counted at all. The radar is DERIVED from this
+    // verdict, so the dot set has to be able to ask it here rather than
+    // re-deriving the trip shape a second time (which is how a dot would end
+    // up drawn for a pillar the verdict had already excluded).
+    pitchApplies: pitchApplies,
+    overnight: overnightTrip
   };
 }
 
@@ -95,16 +139,34 @@ export function renderCompanionCardHtml(params) {
   var pill = '', pillClass = '';
   if (phase === 'wrap') { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillCompleted', 'Completed'); pillClass = 'success'; }
   else if (phase === 'active') { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillOnTrail', '\uD83D\uDFE2 On Trail'); pillClass = 'live'; }
-  else { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = verdict.pct === 100 ? 'success' : 'warn'; }
+  else if (verdict.pending > 0) {
+    // "% READY" was the defect (user report: 60% Ready with a serious hazard
+    // still to acknowledge). The arithmetic was never wrong — 3 of 5 pillars
+    // clear IS 60% — but the word beside it claimed something the score does
+    // not mean: a percentage says how much is done, never that you may go.
+    // A departure gate counted the same as "set an emergency contact", so a
+    // trip that cannot legally start still read as 60% of the way there.
+    //
+    // The number is untouched and the outstanding count is the same set the
+    // radar dots and the blocker line are drawn from, so the pill, the dots
+    // and the blocker can no longer tell three different stories.
+    pill = _tdccT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} to review', { pct: verdict.pct, n: verdict.pending });
+    pillClass = 'warn';
+  }
+  else { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }
 
   var radarLabel = function (key, fallback) {
     return '<span>' + _tdccEsc(_tdccT(key, fallback)) + '</span>';
   };
-  var microRadarHtml = '<div class="br-micro-radar" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.radarAria', '5-pillar readiness summary')) + '">'
+  // The label states the pillars this radar ACTUALLY draws. It used to be the literal
+  // "5-pillar", which already lied whenever the pitch plugin was off and now
+  // lies on every day trip (no camp ⇒ no pitch pillar) — a screen reader would
+  // announce a fifth pillar that is not on screen.
+  var microRadarHtml = '<div class="br-micro-radar" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.radarAria', '{n}-pillar readiness summary', { n: verdict.total })) + '">'
     + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.route ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarRoute', 'Route') + '</div>'
     + (isPluginEnabled('weather') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.weather ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarWeather', 'Weather') + '</div>' : '')
     + (isPluginEnabled('gearManager') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.gear ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarGear', 'Gear') + '</div>' : '')
-    + (isPluginEnabled('pitch') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.pitch ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarPitch', 'Pitch') + '</div>' : '')
+    + (verdict.pitchApplies ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.pitch ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarPitch', 'Pitch') + '</div>' : '')
     + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.sos ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarSos', 'SOS') + '</div>'
     + '</div>';
 
@@ -130,10 +192,15 @@ export function renderCompanionCardHtml(params) {
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'
-    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val">' + _tdccEsc(departs) + '</strong></div>'
-    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
-    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellCrew', 'Crew')) + '</span><strong class="br-tp-val">' + _tdccEsc(crewTxt) + '</strong></div>' : '')
-    +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellGear', 'Gear')) + '</span><strong class="br-tp-val">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
+  // Each value carries a `title` holding the same escaped string: the value is
+  // clamped to ONE line (see .br-tp-val in BriefingPanel.css), so a long window
+  // like "Sep 25 23:33 – Sep 26 08:25" ellipsizes and the tooltip keeps the
+  // full text reachable. A `title` is a TEXT attribute, so it carries the plain
+  // escaped string — never markup (AGENTS.md §3.6).
+    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(departs) + '">' + _tdccEsc(departs) + '</strong></div>'
+    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(tripWindow) + '">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(crewTxt) + '">' + _tdccEsc(crewTxt) + '</strong></div>' : '')
+    +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(gearTxt) + '">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }
@@ -177,7 +244,12 @@ export function collectCompanionParams(draft, opts) {
       weatherData: wData || null,
       peakWind: wind,
       emergencyContact: contact,
-      hazardsNeedAck: hazNeedAck
+      hazardsNeedAck: hazNeedAck,
+      weatherNeedsReview: _weatherNeedsReview(),
+      gearNeedsConfirm: _gearNeedsConfirm(),
+      // Stated, not re-derived: the host already knows the trip shape, and the
+      // card is asked about pitch only when the trip actually camps.
+      overnight: _overnightTrip(draft)
     }
   };
 }
@@ -285,6 +357,59 @@ function _emergencyContact() {
     }
   } catch (_) {}
   return out;
+}
+
+// Has the user still got weather warnings to review?
+//
+// The pillar used to answer a DIFFERENT question — "did the weather request
+// return anything?" (`done: !!wData && !hazNeedAck`). Those are not the same
+// question: a forecast that loads fine can still carry HIGH/MED advisories
+// the user has not confirmed, so the pillar read green and the card claimed
+// 100% Ready while the review was still outstanding (user report: "I still
+// have to review the weather condition warnings… the trip dialer doesn't
+// detect that that is the case"). The canonical rule already existed in the
+// Active Trip view — atWeatherStepSatisfied — so this READS it rather than
+// re-deriving a weaker version. Degrades to `false` when that view is not
+// mounted, which is the pre-existing behaviour.
+function _weatherNeedsReview() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atWeatherStepSatisfied === 'function') {
+      return !window.atWeatherStepSatisfied();
+    }
+  } catch (_) {}
+  return false;
+}
+
+// Is the gear pack ticked but NOT confirmed?
+//
+// The pillar used to answer "is every box ticked?" (`packed === total`).
+// Ticking is not confirming: `packedComplete` is set by the pack's own Confirm
+// bar (globalFinishPacking), and the app already treats an unconfirmed pack as
+// a real outstanding state — the pre-deploy hero shows a gear caution and the
+// start dialog warns before proceeding. The canonical rule is
+// atGearPackPending, so this reads it. It is deliberately NOT a hard gate: it
+// only colours the pillar, matching that rule's documented "never a hard gate"
+// stance (Start stays reachable through the soft-caution dialog).
+// The canonical trip-shape answer (GearPackCore `_tripShapeFacts`), reached
+// through the `window.__tdTripShapeFacts` seam because this card is loaded as
+// a classic include. Fails CLOSED: no bridge ⇒ not an overnight trip.
+function _overnightTrip(draft) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.__tdTripShapeFacts === 'function') {
+      var facts = window.__tdTripShapeFacts(draft || (typeof window !== 'undefined' && window.atReadTripDraft ? window.atReadTripDraft() : null));
+      return !!(facts && facts.overnight);
+    }
+  } catch (_) {}
+  return false;
+}
+
+function _gearNeedsConfirm() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atGearPackPending === 'function') {
+      return !!window.atGearPackPending();
+    }
+  } catch (_) {}
+  return false;
 }
 
 // Serious (red) hazards still awaiting acknowledgement — the live confirm

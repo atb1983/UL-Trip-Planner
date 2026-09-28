@@ -420,7 +420,41 @@
     for (var i = 0; i < routes.length; i++) {
       if (routes[i] && routes[i].id != null) byId[String(routes[i].id)] = routes[i];
     }
-    return window.OfflineMapAction.hydrateBadges({
+    // Mirror the resolved badge state onto the inline status dots beside the
+    // overflow button (`[data-route-status]`).
+    //
+    // This block used to sit AFTER a bare `return hydrateBadges({...})`, which
+    // made every line of it unreachable — the dots were never updated, so a
+    // route with a real offline copy still read as uncached in the list. It
+    // cannot simply move above the call either: `hydrateBadges` paints the
+    // badges ASYNCHRONOUSLY (one shared `isRouteCached` read per route, settled
+    // through Promise.all) and this block READS that painted state
+    // (`badgeEl.hidden` / `.cached` / `.partial`), so a synchronous run would
+    // read the PREVIOUS render's badges. It runs when the promise settles, on
+    // BOTH outcomes — a failed read resets the badges, and the dots must
+    // follow that rather than keep claiming a cached copy.
+    //
+    // This is the same seam and the same ordering as the trip designer's
+    // tdRefreshRouteCacheBadges (js/views/trip-designer/map.mjs), which had the
+    // identical defect.
+    var syncStatusDots = function () {
+      var statusEls = slotEl.querySelectorAll('[data-route-status]');
+      for (var j = 0; j < statusEls.length; j++) {
+        var el = statusEls[j];
+        var rid = el.getAttribute('data-route-status');
+        var rt = byId[String(rid)] || null;
+        var cached = !!(rt && rt.mapCachedAt);
+        el.setAttribute('data-cached', cached ? 'true' : 'false');
+        var badgeEl = slotEl.querySelector('.sr-cache-badge[data-cache-route="' + rid + '"]');
+        var isCached = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('cached');
+        var isPartial = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('partial');
+        var cacheItem = el.querySelector('.sr-route-status-item.is-cache');
+        var partialItem = el.querySelector('.sr-route-status-item.is-partial');
+        if (cacheItem) cacheItem.hidden = !isCached;
+        if (partialItem) partialItem.hidden = !isPartial;
+      }
+    };
+    var painted = window.OfflineMapAction.hydrateBadges({
       root: slotEl,
       selector: '[data-cache-route]',
       attr: 'data-cache-route',
@@ -447,22 +481,14 @@
         partial: 'panel.savedRoutes.cachePartial'
       }
     });
-    // Update the inline status dots next to the overflow button
-    var statusEls = slotEl.querySelectorAll('[data-route-status]');
-    for (var j = 0; j < statusEls.length; j++) {
-      var el = statusEls[j];
-      var rid = el.getAttribute('data-route-status');
-      var rt = byId[String(rid)] || null;
-      var cached = !!(rt && rt.mapCachedAt);
-      el.setAttribute('data-cached', cached ? 'true' : 'false');
-      var badgeEl = slotEl.querySelector('.sr-cache-badge[data-cache-route="' + rid + '"]');
-      var isCached = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('cached');
-      var isPartial = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('partial');
-      var cacheItem = el.querySelector('.sr-route-status-item.is-cache');
-      var partialItem = el.querySelector('.sr-route-status-item.is-partial');
-      if (cacheItem) cacheItem.hidden = !isCached;
-      if (partialItem) partialItem.hidden = !isPartial;
+    if (painted && typeof painted.then === 'function') {
+      painted.then(syncStatusDots, syncStatusDots);
+    } else {
+      // A seam that painted synchronously (or returned nothing) still owes the
+      // dots a sync, or they would keep the previous render's state.
+      syncStatusDots();
     }
+    return painted;
   }
 
   // The detail view's Download-map CTA — the SHARED offline-map flow

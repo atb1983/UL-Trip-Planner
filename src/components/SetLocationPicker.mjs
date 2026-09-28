@@ -1133,14 +1133,19 @@
     /** Open Preferences at the section that fixes the badge (Extensions
      *  tab to re-enable the plugin, API keys to add the key). Same seam as
      *  the dashboard widgets: globalOpenPreferencesModal first, inspector
-     *  mountPanel fallback. */
+     *  mountPanel fallback.
+     *
+     *  `section` is passed as the SHORT name on purpose ('plugins' /
+     *  'apikeys'). PreferencesPanel owns the short-name -> `sec-*` id mapping
+     *  (PREF_SECTION_ALIASES) and is also what turns a section request into
+     *  the full panel; a second translator here would be a second owner that
+     *  can only ever agree by accident. */
     function deepLinkPreferences(section) {
       if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
         window.globalOpenPreferencesModal(section);
       } else if (typeof window !== 'undefined' && window.globalRightInspector
         && typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('preferences',
-          { section: section === 'plugins' ? 'sec-plugins' : 'sec-apikeys' });
+        window.globalRightInspector.mountPanel('preferences', { section: section });
       }
     }
 

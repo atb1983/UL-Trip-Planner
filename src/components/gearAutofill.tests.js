@@ -697,20 +697,17 @@ async function run() {
 
   // ── 11. NotFoundError hardening (user report: "Child to insert before
   // is not a child of this node") ────────────────────────────────────────
-  // The gear-edit save-error insert and the rule-row clone insert must
-  // never throw when the reference node was detached by a re-render —
-  // both fall back to appendChild.
+  // The gear-edit save-error insert must never throw when the reference
+  // node was detached by a re-render — it falls back to appendChild.
+  // (The sibling rule-row clone insert lived in gearLogicActions.mjs, the
+  // retired Pack List Optimizer's action layer; that file is gone with the
+  // modal, so only the surviving gear-edit half is pinned here.)
   {
     const dialogSrc = fs.readFileSync(path.join(__dirname, 'GearEditDialog.html'), 'utf8');
-    const actionsSrc = fs.readFileSync(path.join(__dirname, 'gearLogicActions.mjs'), 'utf8');
     assert.ok(/firstChild\.parentNode === footer/.test(dialogSrc),
       'save-error insert guards that the reference node is still a footer child');
     assert.ok(/footer\.appendChild\(errEl\)/.test(dialogSrc),
       'save-error insert falls back to appendChild when the reference is stale');
-    assert.ok(/next\.parentNode === sourceRow\.parentNode/.test(actionsSrc),
-      'rule-row clone insert guards that the reference node is still a sibling');
-    assert.ok(/sourceRow\.parentNode\.appendChild\(clone\)/.test(actionsSrc),
-      'rule-row clone insert falls back to appendChild when the reference is stale');
   }
 
   // ── 12. Capacity popover: ONE scrollable pill line + a range slider
