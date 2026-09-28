@@ -2706,6 +2706,58 @@ async function runTests() {
     const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/lunar-data-status/.test(lunarSrc), 'Lunar Forecast renders an accessible status region');
     t.assert(/device timezone/.test(lunarSrc), 'Lunar Forecast labels timezone assumptions');
+
+    // ONE owner for the status line: the mount appends it (it needs the base
+    // location, which the body builder cannot see). A second copy inside the
+    // body builder is what shipped a cross-scope `statusMsg` reference — a
+    // ReferenceError on every build, swallowed by the sidebar's mountPanel
+    // guard as an empty panel.
+    t.assert((lunarSrc.match(/class="lunar-data-status"/g) || []).length === 1,
+      'the status line has exactly one owner (the mount appends it)');
+
+    // Build the REAL condensed body in the sandbox. Without LunarUtils
+    // preloaded the builder returns its "data unavailable" placeholder at the
+    // top, so every string assertion above (and the A.1 getContent loop) was
+    // measuring an early return — which is exactly how a broken reference
+    // deep in the condensed view reached production. LunarUtils attaches
+    // window.LunarUtils as a side effect, so preloading the module exercises
+    // the shipping render path.
+    const lunarWin = loadPanel('LunarForecastPanel.mjs', undefined, ['../utils/LunarUtils.mjs']);
+    let lunarHtml = null;
+    let lunarErr = null;
+    try { lunarHtml = lunarWin.LunarForecastPanel.getContent({}); } catch (e) { lunarErr = e; }
+    t.assert(lunarErr === null,
+      'LunarForecastPanel builds its condensed body without a ReferenceError (' + (lunarErr && lunarErr.message) + ')');
+    t.assert(typeof lunarHtml === 'string' && lunarHtml.indexOf('Lunar data unavailable') === -1,
+      'the condensed body renders the real forecast (LunarUtils was resolved)');
+    t.assert(typeof lunarHtml === 'string' && lunarHtml.indexOf('lunar-data-status') === -1,
+      'the body builder leaves the status line to the mount (no duplicate)');
+
+    // The condensed CTA + the hero/nav aria labels are user-facing copy: they
+    // must go through _lunarT and have EN + ES entries, not ship English
+    // fallbacks (the CTA read "Open Full 28-Day Forecast" in every locale).
+    t.assert(lunarSrc.indexOf("_lunarT('lunar.openFullForecast'") !== -1
+      && lunarSrc.indexOf("'Open Full ' + lunarDays + '-Day Forecast'") === -1,
+      'the condensed open-full CTA label is a dict lookup');
+    ['lunar.dataUnavailable', 'lunar.planTripAria', 'lunar.prevDayAria', 'lunar.nextDayAria',
+      'lunar.tripPlanningAria', 'lunar.openFullForecast', 'lunar.icsDescription',
+      'lunar.cycleGridAria', 'lunar.setHomeArrow',
+      'lunar.tripSetupToast', 'lunar.calendarOpeningToast',
+      'lunar.filteredToToast'].forEach((k) => {
+      t.assert(lunarSrc.indexOf("_lunarT('" + k + "'") !== -1,
+        'Lunar Forecast routes ' + k + ' through _lunarT');
+    });
+    const lunarDict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const enDict = lunarDict.slice(lunarDict.indexOf('\n  en: {'), lunarDict.indexOf('\n  es: {'));
+    const esDict = lunarDict.slice(lunarDict.indexOf('\n  es: {'));
+    ['lunar.dataUnavailable', 'lunar.planTripAria', 'lunar.prevDayAria', 'lunar.nextDayAria',
+      'lunar.tripPlanningAria', 'lunar.openFullForecast', 'lunar.icsDescription',
+      'lunar.cycleGridAria', 'lunar.setHomeArrow',
+      'lunar.tripSetupToast', 'lunar.calendarOpeningToast',
+      'lunar.filteredToToast'].forEach((k) => {
+      t.assert(enDict.indexOf("'" + k + "':") !== -1, k + ' has an EN dict entry');
+      t.assert(esDict.indexOf("'" + k + "':") !== -1, k + ' has an ES dict entry');
+    });
   });
 
   // ─── Stats offline summary contract ──────────────────────────────
@@ -2713,6 +2765,13 @@ async function runTests() {
     const statsSrc = readSrc(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
     t.assert(/stats-data-status/.test(statsSrc), 'Stats renders an accessible data-status region');
     t.assert(/Local summary/.test(statsSrc) && /pending sync/.test(statsSrc), 'Stats labels local totals and pending synchronization');
+    // The status line is a per-user aria-live announcement, so its English
+    // fallback is NOT an acceptable shipped state: the key must exist in both
+    // locales or every Spanish user reads English on an announce-only region.
+    const statsDict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(statsDict.includes("'panel.stats.localSummary': 'Local summary — totals may be pending sync'")
+      && statsDict.includes("'panel.stats.localSummary': 'Resumen local: los totales pueden estar pendientes de sincronización'"),
+      'local-summary status copy has EN + ES dict entries');
   });
 
   // ─── Discovery offline status contract ───────────────────────────

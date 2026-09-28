@@ -475,4 +475,36 @@ checkPresent(compactHeaderCss, 'width: 44px;', '44px chevron control width');
   checkPresent(spanishDictionary, marker, 'Spanish compact Preferences translations');
 });
 
+// The condensed quick-jump row + tier line must be LOCALIZED, not merely
+// keyed. It read strings through a `window.i18n` probe that does not exist in
+// this app, so every chip label, the nav's accessible name, the counter
+// badge's aria-label, the Pro-only suffix and the plan pill silently rendered
+// English — and because that resolver's fallback helper was `fallback || key`,
+// the tier microcopy (empty fallback) printed "preferences.upsell.tier.globalLine"
+// as visible copy. The canonical translator is window.globalT, and an
+// unresolvable key must now yield '' rather than the key itself.
+const quickJumpStart = component.indexOf('window.globalRenderPrefQuickJump = function');
+const quickJumpEnd = component.indexOf('window.globalRenderProUpsellStrip = function', quickJumpStart);
+if (quickJumpStart < 0 || quickJumpEnd < 0) throw new Error('Could not isolate globalRenderPrefQuickJump()');
+const quickJump = component.slice(quickJumpStart, quickJumpEnd);
+checkPresent(quickJump, "typeof window.globalT === 'function'", 'quick-jump row resolves strings through the canonical window.globalT');
+checkAbsent(quickJump, 'window.i18n', 'quick-jump row no longer probes the non-existent window.i18n object');
+checkAbsent(quickJump, '|| key;', 'quick-jump resolver never falls back to printing a raw dotted key');
+checkPresent(quickJump, "aria-label=\"' + _t('preferences.quickjump.aria'", 'quick-jump nav carries a localized accessible name');
+checkPresent(quickJump, "'preferences.quickjump.proOnly'", 'Pro-only chip suffix is a dict lookup');
+checkPresent(quickJump, "'preferences.quickjump.itemCountAria'", 'counter badge aria-label is a dict lookup');
+checkPresent(quickJump, "'preferences.quickjump.itemCountOneAria'", 'counter badge aria-label has a singular form (Support is always 1)');
+checkPresent(quickJump, "var tierLine = tierCopy ? '<p class=\"pref-tier-microcopy\">'", 'tier microcopy is omitted rather than left as an empty paragraph');
+// The condensed hero's tier pill: the Basic label must resolve too, not only Pro.
+checkPresent(renderer, "_t('preferences.tier.basic', 'Basic')", 'condensed hero tier pill localizes the Basic label');
+[
+  "'preferences.quickjump.aria':",
+  "'preferences.quickjump.itemCountAria':",
+  "'preferences.quickjump.itemCountOneAria':",
+  "'preferences.quickjump.proOnly':"
+].forEach((marker) => {
+  checkPresent(englishDictionary, marker, 'English quick-jump chrome translations');
+  checkPresent(spanishDictionary, marker, 'Spanish quick-jump chrome translations');
+});
+
 console.log('PreferencesCondensed.tests.js: ' + checks + ' passed, 0 failed');

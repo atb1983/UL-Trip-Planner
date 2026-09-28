@@ -114,7 +114,17 @@ export const EXPECTED = Object.freeze({
     // characters. Same reasoning as every prior raise: the bound exists to
     // catch a runaway insertion or an accidental dict reset, not to cap
     // localization. Headroom kept at ~3.6K.
-      charcountMax:   729_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
+      // raised 732K → 735K (2026-09, thirty-second pass):
+    // the Lunar Forecast panel stops shipping hardcoded English: the condensed
+    // "Open Full {n}-Day Forecast" CTA, the hero day-nav / Plan-Trip / trip-
+    // planning aria labels, the grid's "{n}-day lunar cycle" name, the
+    // no-LunarUtils placeholder, "Set home →", the ICS description and the
+    // three remaining toasts (lunar.* — EN+ES).
+    // Measured 732,092 at the raise, so the 732K cap was tripped by ~92
+    // characters. Same reasoning as every prior raise: the bound exists to
+    // catch a runaway insertion or an accidental dict reset, not to cap
+    // localization. Headroom kept at ~2.9K.
+      charcountMax:   735_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
     // the Trip Dialer panel's LOGIC RULES box copy (dashboard.widget.tripDialerFull.rules*:
     // the three honest states — loading, unavailable, count — plus the INACTIVE chip and the
     // RULES tab label) and the Gear Pack card's MINI preview readings
