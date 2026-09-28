@@ -642,7 +642,11 @@
 
       document.addEventListener('DOMContentLoaded', () => {
         if (typeof globalUpdateLoader === 'function') {
-          globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', true);
+          globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', {
+            showLoader: true,
+            msgKey: 'loader.boot.title',
+            subKey: 'loader.boot.sub'
+          });
           // Phase 129 PR-N — boot-log: DOM is parsed, all includes mounted,
           // ready to drive the staged initialization. The `window.__bootLog`
           // mirror is defined in <head> so it's available synchronously.
@@ -652,7 +656,10 @@
         }
         if (typeof globalApplyPlugins === 'function') {
           if (typeof globalUpdateLoader === 'function') {
-            globalUpdateLoader(20, 'Loading workspace', 'Applying preset…');
+            globalUpdateLoader(20, 'Loading workspace', 'Applying preset…', {
+              msgKey: 'loader.workspace.title',
+              subKey: 'loader.workspace.sub'
+            });
           }
           globalApplyPlugins();
         }
@@ -731,7 +738,11 @@
       };
 
       if (typeof window.globalUpdateLoader === 'function') {
-        window.globalUpdateLoader(40, 'Refreshing context', 'Pulling updated configurations…', true);
+        window.globalUpdateLoader(40, 'Refreshing context', 'Pulling updated configurations…', {
+          showLoader: true,
+          msgKey: 'loader.context.title',
+          subKey: 'loader.context.sub'
+        });
       }
 
       window.API.rpc('getGearData', rpcParams)

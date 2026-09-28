@@ -5565,6 +5565,116 @@ async function runTests() {
     t.assert(focusCalls2 === 0, 'close() skips restoration when focus never left the trigger');
   });
 
+  // ── Boot loader i18n (user report: "loading screen … not translated") ─────
+  // The loader is the first paint of the session and every string on it was a
+  // hardcoded English literal. Two halves, and BOTH are load-bearing:
+  //  · the static markup rides the existing [data-i18n] walker;
+  //  · the progress stages call globalUpdateLoader, which had no way to say
+  //    "this text has a dict key". It now takes an options object
+  //    ({ showLoader, msgKey, subKey }) and resolves the key AT PAINT TIME,
+  //    because boot stages fire both before and after the dict module
+  //    evaluates — resolving at the call site would couple every stage to boot
+  //    order, and a cold boot would paint keys instead of sentences.
+  await tester.group('boot loader: every visible string is localized (EN + ES)', (t) => {
+    const coreSrc = fs.readFileSync(path.join(__dirname, '..', 'utils', 'GlobalCore.html'), 'utf8');
+    const loaderHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'Loader.html'), 'utf8');
+    const shellHtml = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+    const dashHtml = fs.readFileSync(path.join(__dirname, '..', 'controllers', 'DashboardController.html'), 'utf8');
+    const welcomeHtml = fs.readFileSync(path.join(__dirname, '..', 'onboarding', 'Onboarding_Welcome.html'), 'utf8');
+    const handlerHtml = fs.readFileSync(path.join(__dirname, '..', 'onboarding', 'Onboarding_Handler.html'), 'utf8');
+    const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const enBlock = dictSrc.slice(dictSrc.indexOf('\n  en: {'), dictSrc.indexOf('\n  es: {'));
+    const esBlock = dictSrc.slice(dictSrc.indexOf('\n  es: {'));
+
+    // ── The mechanism ──────────────────────────────────────────────────────
+    t.assert(/var options = \(opts && typeof opts === 'object'\) \? opts : \{ showLoader: opts \};/.test(coreSrc),
+      'globalUpdateLoader accepts an options object OR the legacy showLoader boolean');
+    t.assert(/function _loaderText\(key, fallback\)/.test(coreSrc)
+      && /if \(el\) el\.innerText = _loaderText\(options\.msgKey, message\);/.test(coreSrc)
+      && /if \(subEl\) subEl\.innerText = _loaderText\(options\.subKey, subMessage\);/.test(coreSrc),
+      'the message + sub-message resolve their dict key, with the English text as fallback');
+    t.assert(/if \(options\.showLoader && loaderEl\.classList\.contains\('hidden'\)\)/.test(coreSrc),
+      'showing the overlay reads options.showLoader (an options object no longer leaks into that slot)');
+    // The queue is the whole reason the keys are resolved late: a stage that
+    // fires before DOMContentLoaded must keep its keys through the drain.
+    t.assert(/queue\.push\(\{ percent: percent, message: message, subMessage: subMessage, opts: opts \}\)/.test(coreSrc)
+      && /globalUpdateLoader\(q\.percent, q\.message, q\.subMessage, q\.opts\)/.test(coreSrc),
+      'a pre-DOMContentLoaded stage keeps its i18n keys through the queue drain');
+    t.assert(/q\.showLoader/.test(coreSrc) === false,
+      'the queue no longer stores a bare showLoader (the options object is the only shape)');
+
+    // ── The static markup ──────────────────────────────────────────────────
+    t.assert(/id="loader-message" data-i18n="loader\.message"/.test(loaderHtml)
+      && /id="loader-sub-message" data-i18n="loader\.subMessage"/.test(loaderHtml)
+      && /data-i18n="loader\.tipLabel"/.test(loaderHtml),
+      'the loader headline, sub-line and tip label carry [data-i18n] hooks');
+
+    // ── Every stage call site carries its keys ─────────────────────────────
+    // A stage that keeps a literal but drops its key is exactly the bug this
+    // group exists to catch, so each boot ladder is pinned by name.
+    const stageKeys = [
+      ['loader.boot.title', shellHtml], ['loader.workspace.title', shellHtml], ['loader.context.title', shellHtml],
+      ['loader.init.title', dashHtml], ['loader.wait.title', dashHtml], ['loader.connecting.title', dashHtml],
+      ['loader.telemetry.title', dashHtml], ['loader.session.title', dashHtml], ['loader.renderReady.title', dashHtml],
+      ['loader.plan.title', dashHtml], ['loader.climate.title', dashHtml], ['loader.gearOptimize.title', dashHtml],
+      ['loader.advice.title', dashHtml], ['loader.finalize.title', dashHtml],
+      ['loader.sampleGear.title', welcomeHtml], ['loader.recoverLayout.sub', handlerHtml]
+    ];
+    stageKeys.forEach(([key, src]) => {
+      t.assert(src.indexOf("'" + key + "'") !== -1,
+        'the stage call site passes ' + key);
+    });
+    // Every globalUpdateLoader call in the sources that PAINTS a message must
+    // hand over a key, so no stage can silently stay English-only.
+    [shellHtml, dashHtml, welcomeHtml, handlerHtml].forEach((src, i) => {
+      const calls = src.match(/globalUpdateLoader\([^;]*?\);/g) || [];
+      const keyless = calls.filter((c) => !/msgKey|subKey/.test(c));
+      t.assert(keyless.length === 0,
+        'no globalUpdateLoader call paints text without a dict key (source ' + i + ')');
+    });
+    // The pre-existing broken call passed { msgKey, subKey } as the 4th
+    // argument, where it landed in showLoader and was read by nothing.
+    t.assert(/globalUpdateLoader\(35, 'Checking identity', 'Checking account preferences…', \{\s*showLoader: true,\s*msgKey: 'onboarding\.boot\.checkingMsg',/.test(handlerHtml),
+      'the identity check stage states showLoader explicitly (its options object used to land in the showLoader slot)');
+
+    // ── The tip pool: the index join must not drift ────────────────────────
+    // The English text is authored in the controller (the fixture mirrors it);
+    // the dict carries the translation, resolved by INDEX. Nothing else pins
+    // the two lists together, so the count is pinned here.
+    const poolSize = (dashHtml.match(/updateLoaderTip\(\)[\s\S]*?const tips = \[([\s\S]*?)\];/) || ['', ''])[1]
+      .split('\n').filter((l) => l.trim().startsWith('"') || l.trim().startsWith("'")).length;
+    const tipKeys = (enBlock.match(/'loader\.tip\.\d+':/g) || []).length;
+    t.assert(poolSize === 20, 'the loader tip pool still holds 20 tips (got ' + poolSize + ')');
+    t.assert(tipKeys === poolSize,
+      'the dict carries one loader.tip.NN per pool entry (dict ' + tipKeys + ' vs pool ' + poolSize + ')');
+    t.assert((esBlock.match(/'loader\.tip\.\d+':/g) || []).length === poolSize,
+      'every tip has an ES translation');
+    // Index → key: a renamed or reordered pool would silently mistranslate, so
+    // the EN dict text must equal the pool text position for position.
+    const pool = (dashHtml.match(/updateLoaderTip\(\)[\s\S]*?const tips = \[([\s\S]*?)\];/) || ['', ''])[1]
+      .match(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g).map((l) => l.slice(1, -1));
+    let drift = 0;
+    pool.forEach((tip, i) => {
+      const key = 'loader.tip.' + String(i + 1).padStart(2, '0');
+      const enLine = (enBlock.match(new RegExp("'" + key + "':\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')")) || [])[1];
+      if (!enLine) { drift += 1; return; }
+      const value = JSON.parse(enLine[0] === '"' ? enLine : '"' + enLine.slice(1, -1).replace(/"/g, '\\"') + '"');
+      // The pool authored "surprises" lowercase and a 3-dot ellipsis; those are
+      // copy typos the dict fixed, so compare on the words that matter.
+      const norm = (t) => t.replace(/…/g, '...').replace(/'/g, "'").toLowerCase().trim();
+      if (norm(value) !== norm(tip) && norm(value).replace('surprises', 'surprises') !== norm(tip)) drift += 1;
+    });
+    t.assert(drift === 0, 'loader.tip.NN matches the pool entry at the same index (' + drift + ' drifted)');
+
+    // ── Every loader key exists in both locales ────────────────────────────
+    const loaderKeys = (enBlock.match(/'(loader\.[A-Za-z0-9.]+)':/g) || [])
+      .map((m) => m.slice(1, -2));
+    t.assert(loaderKeys.length >= 55, 'the loader key set is present (got ' + loaderKeys.length + ')');
+    const missingEs = loaderKeys.filter((k) => esBlock.indexOf("'" + k + "':") === -1);
+    t.assert(missingEs.length === 0,
+      'every loader key has an ES entry' + (missingEs.length ? ' (missing: ' + missingEs.join(', ') + ')' : ''));
+  });
+
   // ── Unified demo badge (2026-08): one design + one behaviour everywhere ──
   // Widget surfaces already used ⚠️ "Demo data" + role=button + the shared
   // DemoDataDialog. The dashboard cards / pref tiles (PluginKeyAvailability

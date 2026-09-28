@@ -30,6 +30,14 @@ let dashboardCountdownInterval = null;
 
 /**
  * Injects a randomized Adventure Fact or UL Tip into the loader.
+ *
+ * The pool below stays the ENGLISH source of truth (fixtures/
+ * loader-tips-content.mjs mirrors it and its test asserts these literals are
+ * present here), and it is also the pre-dict fallback: the loader paints
+ * before the i18n module has evaluated on a cold boot, so a tip must never
+ * render blank. `loader.tip.NN` carries the translation; the index is the
+ * join, so the pool and the dict can only drift by count, which the
+ * LoaderTips parity test pins.
  */
 function updateLoaderTip() {
   const tips = [
@@ -58,7 +66,17 @@ function updateLoaderTip() {
   if (tipEl) {
     tipEl.style.opacity = '0';
     setTimeout(() => {
-      tipEl.innerText = tips[Math.floor(Math.random() * tips.length)];
+      const index = Math.floor(Math.random() * tips.length);
+      // Resolve by INDEX, not by content: the dict carries the translation,
+      // this array carries the English the pool was authored in.
+      let text = tips[index];
+      if (typeof window.globalT === 'function') {
+        try {
+          const translated = window.globalT('loader.tip.' + String(index + 1).padStart(2, '0'));
+          if (translated && translated.indexOf('loader.tip.') !== 0) text = translated;
+        } catch (_) { /* dict not ready — keep the English tip */ }
+      }
+      tipEl.innerText = text;
       tipEl.style.opacity = '1';
     }, 400);
   }
@@ -282,7 +300,11 @@ window.addEventListener('load', function() {
   const loaderEl = document.getElementById('loader');
   const loaderAlreadyHidden = !loaderEl || loaderEl.classList.contains('hidden');
   if (typeof globalUpdateLoader === 'function') {
-    globalUpdateLoader(bootProgress, 'Initializing App', 'Verifying local preferences…', !loaderAlreadyHidden);
+    globalUpdateLoader(bootProgress, 'Initializing App', 'Verifying local preferences…', {
+      showLoader: !loaderAlreadyHidden,
+      msgKey: 'loader.init.title',
+      subKey: 'loader.init.sub'
+    });
   } else if (!loaderAlreadyHidden) {
     loaderEl.classList.remove('hidden');
   }
@@ -294,22 +316,32 @@ window.addEventListener('load', function() {
 
       let msg = 'Loading';
       let sub = 'Please wait…';
+      let msgKey = 'loader.wait.title';
+      let subKey = 'loader.wait.sub';
       if (bootProgress >= 85) {
         msg = "Ready to Render";
         sub = "Preparing layout viewports…";
+        msgKey = 'loader.renderReady.title';
+        subKey = 'loader.viewports.sub';
       } else if (bootProgress >= 65) {
         msg = "Restoring Session";
         sub = "Parsing cached parameters…";
+        msgKey = 'loader.session.title';
+        subKey = 'loader.session.sub';
       } else if (bootProgress >= 45) {
         msg = "Fetching Telemetry";
         sub = "Reading last trip configuration…";
+        msgKey = 'loader.telemetry.title';
+        subKey = 'loader.telemetry.sub';
       } else if (bootProgress >= 25) {
         msg = "Connecting to Server";
         sub = "Establishing secure handshake…";
+        msgKey = 'loader.connecting.title';
+        subKey = 'loader.connecting.sub';
       }
 
       if (typeof globalUpdateLoader === 'function') {
-        globalUpdateLoader(bootProgress, msg, sub);
+        globalUpdateLoader(bootProgress, msg, sub, { msgKey: msgKey, subKey: subKey });
       }
     }
   }, 150);
@@ -1127,7 +1159,10 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     const planProgressBase = 60;
     const progressBar = document.getElementById('main-loader-progress');
     if (typeof globalUpdateLoader === 'function') {
-      globalUpdateLoader(planProgressBase, 'Computing mission plan', 'Calibrating forecast parameters…');
+      globalUpdateLoader(planProgressBase, 'Computing mission plan', 'Calibrating forecast parameters…', {
+        msgKey: 'loader.plan.title',
+        subKey: 'loader.plan.sub'
+      });
     } else {
       const loaderMessage = document.getElementById('loader-message');
       if (loaderMessage) loaderMessage.innerText = "Computing mission plan…";
@@ -1144,21 +1179,31 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
 
         let msg = null;
         let sub = null;
+        let msgKey = null;
+        let subKey = null;
         if (mapped >= 92) {
           msg = "Finalizing Dashboard";
           sub = "Structuring travel timeline…";
+          msgKey = 'loader.finalize.title';
+          subKey = 'loader.finalize.sub';
         } else if (mapped >= 84) {
           msg = "Generating Tactical Advice";
           sub = "Simulating weather scenarios…";
+          msgKey = 'loader.advice.title';
+          subKey = 'loader.advice.sub';
         } else if (mapped >= 76) {
           msg = "Optimizing Gear Selections";
           sub = "Analyzing weight distribution…";
+          msgKey = 'loader.gearOptimize.title';
+          subKey = 'loader.gearOptimize.sub';
         } else if (mapped >= 68) {
           msg = "Retrieving Climate Metrics";
           sub = "Downloading regional wind maps…";
+          msgKey = 'loader.climate.title';
+          subKey = 'loader.climate.sub';
         }
 
-        globalUpdateLoader(mapped, msg, sub);
+        globalUpdateLoader(mapped, msg, sub, { msgKey: msgKey, subKey: subKey });
       } else if (progressBar) {
         progressBar.style.width = Math.min(95, p) + '%';
       }

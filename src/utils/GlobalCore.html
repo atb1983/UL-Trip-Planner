@@ -1684,6 +1684,14 @@
    * Safe to call before the loader DOM is mounted — early calls are queued and
    * flushed on DOMContentLoaded so first-run scripts can stage progress immediately.
    *
+   * The 4th argument is EITHER a boolean (legacy `showLoader`) or an options
+   * object `{ showLoader, msgKey, subKey }`. The keys are dict keys resolved
+   * HERE, at paint time, not at the call site: the loader is the first thing
+   * the user sees and boot stages fire both before and after the i18n dict
+   * module has evaluated. Resolving late means a stage that runs too early
+   * still paints its English fallback (never a blank line) and every later
+   * stage is translated, with no boot-order coupling at any call site.
+   *
    * `globalHideLoader` enforces a minimum display time so fast cache hits don't
    * cause the overlay to flicker on and off; it pairs the existing fade-out
    * transition with a stable visual baseline.
@@ -1694,30 +1702,41 @@
     queue: []
   };
 
-  function globalUpdateLoader(percent, message, subMessage, showLoader) {
-    const loaderEl = document.getElementById('loader');
+  function _loaderText(key, fallback) {
+    if (key && typeof window.globalT === 'function') {
+      try {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      } catch (_) { /* dict not ready — fall through to the English text */ }
+    }
+    return fallback;
+  }
+
+  function globalUpdateLoader(percent, message, subMessage, opts) {
+    var loaderEl = document.getElementById('loader');
+    var options = (opts && typeof opts === 'object') ? opts : { showLoader: opts };
 
     // Queue calls arriving before the loader DOM is mounted so the first stage
     // ("Booting Trip Planner…") still appears during the very early boot window.
     if (!loaderEl) {
-      window._globalLoaderState.queue.push({ percent, message, subMessage, showLoader });
+      window._globalLoaderState.queue.push({ percent: percent, message: message, subMessage: subMessage, opts: opts });
       return;
     }
 
     if (typeof message === 'string') {
-      const el = document.getElementById('loader-message');
-      if (el) el.innerText = message;
+      var el = document.getElementById('loader-message');
+      if (el) el.innerText = _loaderText(options.msgKey, message);
     }
     if (typeof subMessage === 'string') {
-      const el = document.getElementById('loader-sub-message');
-      if (el) el.innerText = subMessage;
+      var subEl = document.getElementById('loader-sub-message');
+      if (subEl) subEl.innerText = _loaderText(options.subKey, subMessage);
     }
     if (typeof percent === 'number' && !isNaN(percent)) {
-      const el = document.getElementById('main-loader-progress');
-      if (el) el.style.width = Math.min(100, Math.max(0, percent)) + '%';
+      var barEl = document.getElementById('main-loader-progress');
+      if (barEl) barEl.style.width = Math.min(100, Math.max(0, percent)) + '%';
     }
 
-    if (showLoader && loaderEl.classList.contains('hidden')) {
+    if (options.showLoader && loaderEl.classList.contains('hidden')) {
       loaderEl.classList.remove('hidden');
       loaderEl.classList.remove('loader-fade-out');
       if (!window._globalLoaderState.displayedAt) {
@@ -1779,7 +1798,7 @@
     const queue = window._globalLoaderState.queue;
     while (queue.length > 0) {
       const q = queue.shift();
-      globalUpdateLoader(q.percent, q.message, q.subMessage, q.showLoader);
+      globalUpdateLoader(q.percent, q.message, q.subMessage, q.opts);
     }
   });
 

@@ -2783,11 +2783,92 @@ async function runTests() {
   });
 
   // ─── Celestial freshness/status contract ─────────────────────────
-  await tester.group('CelestialOutlookPanel: cached freshness status is visible', (t) => {
+  // The condensed sheet's status line, brought to the Lunar panel's standard:
+  // one localized sentence saying where the SKY DATA came from and whether it
+  // is available offline. Two facts make this subtle enough to pin by
+  // behaviour:
+  //  · the line is driven by the PAYLOAD's provenance, never by the event
+  //    count — the panel always lists locally-computed constellations and
+  //    planets, so a non-zero count says nothing about a fetch;
+  //  · "available offline" is only claimed when a stored copy actually exists
+  //    (td_astro_events_v3 / insp_cache_astro_v3, both of which the reader
+  //    falls back through), because promising offline data that is not on the
+  //    device is the one thing this line must never do.
+  await tester.group('CelestialOutlookPanel: the status line states offline availability', (t) => {
     const celestialSrc = readSrc(path.join(__dirname, 'CelestialOutlookPanel.mjs'), 'utf8');
     t.assert(/td_astro_events_v3_ts/.test(celestialSrc), 'celestial panel reads its cached update timestamp');
     t.assert(/cel-data-status/.test(celestialSrc), 'celestial panel renders an accessible freshness status');
-    t.assert(/Astronomy data unavailable/.test(celestialSrc), 'celestial panel has an honest unavailable fallback');
+    t.assert(/_celestialDataStatus\(\s*\{ cachedMs: cachedMs, hasStoredCopy: hasStoredCopy, hasLivePayload: hasLivePayload \}/.test(celestialSrc),
+      'the line is one resolver over (cached timestamp, stored copy, live payload)');
+    t.assert(/hasLivePayload = !!\(lar && lar\.weather && Array\.isArray\(lar\.weather\.astroEvents\)/.test(celestialSrc),
+      'the live-payload probe reads the in-memory fetch result, not the rendered events');
+    t.assert(/events\.length, cachedMs/.test(celestialSrc) === false,
+      'the line no longer branches on the rendered event count (local constellations always make it non-zero)');
+    t.assert(/'Updated ' \+ new Date\(freshnessMs\)\.toLocaleTimeString/.test(celestialSrc) === false,
+      'the hardcoded "Updated HH:MM" English string is gone');
+    // The writer stores String(epochMs); a numeric string is not a date string,
+    // so Date.parse() alone made the timestamp unreadable and the time could
+    // never render.
+    t.assert(/var asNumber = Number\(storedFreshness\);\s*var freshnessMs = isFinite\(asNumber\) \? asNumber : Date\.parse\(storedFreshness\);/.test(celestialSrc),
+      'the stored timestamp is coerced as a number before falling back to Date.parse');
+    t.assert(/getItem\('td_astro_events_v3'\)/.test(celestialSrc)
+      && /getItem\('insp_cache_astro_v3'\)/.test(celestialSrc),
+      'the stored-copy probe covers both astro cache keys');
+
+    // Behaviour: render the real condensed body in each state.
+    const future = new Date(Date.now() + 5 * 86400000).toISOString();
+    const event = { name: 'Perseids', type: 'meteor', date: future };
+    const stamp = String(Date.parse('2026-09-28T14:32:00Z'));
+    const statusOf = (store, lastApiResult) => {
+      const ls = {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: () => {},
+        removeItem: () => {},
+      };
+      const win = loadPanel('CelestialOutlookPanel.mjs', { localStorage: ls, lastApiResult });
+      const m = win.CelestialOutlookPanel.getContent({})
+        .match(/class="panel-data-status cel-data-status"[^>]*>([\s\S]*?)<\/div>/);
+      return m ? m[1] : '';
+    };
+    const CLAIMS_OFFLINE = /available offline/;
+
+    // Nothing anywhere → the honest local-computation note, and NO offline claim.
+    const empty = statusOf({});
+    t.assert(/locally computed sky objects/.test(empty), 'no payload → the line says the sky objects are local');
+    t.assert(!CLAIMS_OFFLINE.test(empty), 'no payload → the line does not claim offline availability');
+    // A stale timestamp with no payload must not read as an offline copy.
+    t.assert(!CLAIMS_OFFLINE.test(statusOf({ td_astro_events_v3_ts: stamp })),
+      'a timestamp without a payload still does not claim offline availability');
+    // Live in memory, nothing on disk → says live AND that it will not load
+    // offline (the honest half of the claim).
+    const live = statusOf({}, { weather: { astroEvents: [event] } });
+    t.assert(/Live sky data/.test(live) && /will not load offline/.test(live),
+      'a live-only payload is labelled live and says it will not load offline');
+    // Stored without a timestamp → offline, without inventing a refresh time.
+    const storedNoStamp = statusOf({ insp_cache_astro_v3: JSON.stringify({ events: [event] }) });
+    t.assert(CLAIMS_OFFLINE.test(storedNoStamp) && /updated/.test(storedNoStamp) === false,
+      'a stored payload without a timestamp claims offline and states no time');
+    // Stored with a timestamp → offline, with the time (this is the state the
+    // numeric-string bug made unreachable).
+    const cached = statusOf({ td_astro_events_v3: JSON.stringify([event]), td_astro_events_v3_ts: stamp });
+    t.assert(/Sky data updated/.test(cached) && CLAIMS_OFFLINE.test(cached),
+      'a stored payload with a timestamp claims offline and shows the refresh time');
+    t.assert(/updated \d{1,2}:\d{2}/.test(cached),
+      'the refresh time is rendered (got: ' + cached + ')');
+    // Stored beats live: the stored copy is what survives a reload.
+    t.assert(CLAIMS_OFFLINE.test(statusOf(
+      { td_astro_events_v3: JSON.stringify([event]), td_astro_events_v3_ts: stamp },
+      { weather: { astroEvents: [event] } })),
+      'a stored copy is preferred over the live in-memory payload');
+
+    // Every sentence exists in both locales.
+    const celDict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const enBlock = celDict.slice(celDict.indexOf('\n  en: {'), celDict.indexOf('\n  es: {'));
+    const esBlock = celDict.slice(celDict.indexOf('\n  es: {'));
+    ['statusCached', 'statusStored', 'statusLive', 'statusLocal'].forEach((k) => {
+      t.assert(enBlock.indexOf("'panel.celestial." + k + "':") !== -1, k + ' has an EN dict entry');
+      t.assert(esBlock.indexOf("'panel.celestial." + k + "':") !== -1, k + ' has an ES dict entry');
+    });
   });
 
   // ─── MapPanel edit-override contract ───────────────────────────────

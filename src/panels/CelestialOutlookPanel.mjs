@@ -1335,15 +1335,82 @@ function _celCompassDir(azDeg) {
   return dirs[Math.round(((azDeg % 360) + 360) % 360 / 22.5) % 16];
 }
 
+/**
+ * The condensed sheet's data-provenance line, in the Lunar panel's shape: one
+ * sentence saying where the SKY DATA came from and whether it survives a
+ * connection loss.
+ *
+ * Driven by the PROVIDER PAYLOAD's provenance, never by the rendered event
+ * count: the panel always lists locally-computed objects (visible
+ * constellations, planets) alongside provider events, so a non-zero count says
+ * nothing about whether any sky data was fetched. The payload IS cached on the
+ * device — the fetch path writes `td_astro_events_v3` + `td_astro_events_v3_ts`
+ * and _celestialPanelReadEvents() reads both back with no live payload — so
+ * "available offline" is a fact about this device, and it is only claimed when
+ * a stored copy actually exists.
+ *
+ * @param {{cachedMs: (number|null), hasStoredCopy: boolean, hasLivePayload: boolean}} state
+ * @param {{t: Function, locale: string}} deps injected for testing
+ * @returns {string}
+ */
+function _celestialDataStatus(state, deps) {
+  var t = deps.t;
+  var locale = deps.locale || 'en';
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var timeLabel = '';
+  if (state.cachedMs) {
+    var d = new Date(state.cachedMs);
+    try {
+      timeLabel = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(d);
+    } catch (_) {
+      timeLabel = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+  }
+  if (state.hasStoredCopy) {
+    if (timeLabel) {
+      return t('panel.celestial.statusCached',
+        'Sky data updated {time} — stored on this device, available offline.').replace('{time}', timeLabel);
+    }
+    return t('panel.celestial.statusStored',
+      'Sky data stored on this device — available offline.');
+  }
+  if (state.hasLivePayload) {
+    return t('panel.celestial.statusLive',
+      'Live sky data — not stored on this device yet, so it will not load offline.');
+  }
+  return t('panel.celestial.statusLocal',
+    'Showing locally computed sky objects — live sky data has not loaded yet.');
+}
+
 function _celestialPanelBuildBodyHtml(props) {
   var S = window._sharedPanel;
   var events = _celestialPanelReadEvents();
-  var freshness = '';
+  // Provenance facts, read once. The two cache questions are separate: a
+  // payload can be cached without its timestamp, and a live in-memory payload
+  // can have neither. `lastApiResult` is the in-memory copy the fetch path
+  // fills, so it answers "is there a live payload" without re-reading storage.
+  var cachedMs = null;
+  var hasStoredCopy = false;
+  var hasLivePayload = false;
   try {
-    var storedFreshness = window.localStorage && window.localStorage.getItem('td_astro_events_v3_ts');
-    if (storedFreshness) {
-      var freshnessMs = typeof storedFreshness === 'number' ? storedFreshness : Date.parse(storedFreshness);
-      if (isFinite(freshnessMs)) freshness = 'Updated ' + new Date(freshnessMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    var lar = window.lastApiResult;
+    hasLivePayload = !!(lar && lar.weather && Array.isArray(lar.weather.astroEvents) && lar.weather.astroEvents.length);
+  } catch (_) {}
+  try {
+    if (window.localStorage) {
+      var storedFreshness = window.localStorage.getItem('td_astro_events_v3_ts');
+      if (storedFreshness) {
+        // The writer stores String(epochMs), and a numeric string is not a
+        // date string — Date.parse('1789…') is NaN, which is why this line
+        // could never render a time before. Coerce a number first.
+        var asNumber = Number(storedFreshness);
+        var freshnessMs = isFinite(asNumber) ? asNumber : Date.parse(storedFreshness);
+        if (isFinite(freshnessMs)) cachedMs = freshnessMs;
+      }
+      // Either cache key counts: _celestialPanelReadEvents() falls back
+      // through both, so a panel that rendered from disk HAS a stored copy.
+      hasStoredCopy = !!(window.localStorage.getItem('td_astro_events_v3')
+        || window.localStorage.getItem('insp_cache_astro_v3'));
     }
   } catch (_) {}
 
@@ -1476,7 +1543,11 @@ function _celestialPanelBuildBodyHtml(props) {
 
   // ── Condensed view ──
   var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--violet">';
-  html += '<div class="panel-data-status cel-data-status" role="status" aria-live="polite">' + _escCele(freshness || (events.length ? 'Cached astronomy data' : 'Astronomy data unavailable')) + '</div>';
+  html += '<div class="panel-data-status cel-data-status" role="status" aria-live="polite">'
+    + _escCele(_celestialDataStatus(
+      { cachedMs: cachedMs, hasStoredCopy: hasStoredCopy, hasLivePayload: hasLivePayload },
+      { t: S.t, locale: _celLocale() }))
+    + '</div>';
 
   // Canonical header: emoji + title. The numeric summary line was removed
   // because the mini-stats row right below already shows the same three
