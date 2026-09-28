@@ -1,0 +1,90 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Pitch night rows</title>
+<style>
+  body{margin:0;padding:24px;background:#0b1324;color:#e2e8f0;font:13px/1.4 system-ui,sans-serif}
+  h2{font-size:13px;color:#94a3b8;margin:24px 0 8px;font-weight:700}
+  .pg-day-card{display:block;width:340px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);
+    border-radius:12px;padding:10px 12px;margin-bottom:10px;text-align:left}
+  .pg-day-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .pg-day-label{font-weight:700;font-size:12px}
+  .pg-day-date{color:#64748b;font-weight:500;margin-left:4px}
+  .pg-day-score{font-size:11px;color:#67e8f9;font-weight:700}
+  .pg-night{display:flex;flex-direction:column;gap:5px;margin-top:6px}
+  .pg-night-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+  .pg-night-row+.pg-night-row{border-top:1px solid rgba(255,255,255,.05);padding-top:5px}
+  .pg-night-tag{display:inline-flex;align-items:center;gap:2px;font-size:9px;font-weight:800;
+    letter-spacing:.03em;text-transform:uppercase;color:#64748b;white-space:nowrap}
+  .pg-night-tag--primary{color:#06b6d4;text-transform:none;letter-spacing:0;font-size:10px}
+  .pg-night-chip{display:inline-flex;align-items:center;gap:3px;font-size:9px;line-height:1.25;font-weight:600;
+    color:#94a3b8;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);
+    border-radius:6px;padding:2px 6px;white-space:nowrap}
+  .pg-night-val{color:var(--gx,inherit);font-weight:700}
+  .pg-night-chip--wind[style*="--gx"],.pg-night-chip--temp[style*="--gx"],
+  .pg-night-chip--rain[style*="--gx"]{border-color:color-mix(in srgb,var(--gx) 30%,rgba(255,255,255,.07))}
+  .pg-night-chip--moon{color:#e2e8f0;background:rgba(147,197,253,.08);border-color:rgba(147,197,253,.22)}
+  .pg-night-chip--low{color:var(--gx,#bae6fd);background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.22)}
+</style></head><body>
+<h2>DAY 1 — the reported state (low falls in tomorrow's pre-dawn)</h2>
+<div class="pg-day-card">
+  <div class="pg-day-head"><span class="pg-day-label">Day 1 <span class="pg-day-date">Aug 22</span></span><span class="pg-day-score">72/100</span></div>
+  <div class="pg-night">
+    <div class="pg-night-row">
+      <span class="pg-night-tag pg-night-tag--primary">🏕️ Camp 20:30</span>
+      <span class="pg-night-chip pg-night-chip--wind" style="--gx:#6ee7b7;">💨 Wind <span class="pg-night-val">4 km/h E</span></span>
+      <span class="pg-night-chip pg-night-chip--temp" style="--gx:#6ee7b7;">🌡️ Temp <span class="pg-night-val">14°C</span></span>
+      <span class="pg-night-chip pg-night-chip--rain" style="--gx:#93c5fd;">🌧️ Rain <span class="pg-night-val">0%</span></span>
+    </div>
+    <div class="pg-night-row"><span class="pg-night-chip pg-night-chip--moon">🌕 Moon · Full Moon 98%</span></div>
+    <div class="pg-night-row">
+      <span class="pg-night-tag">❄️ Overnight low · Aug 23</span>
+      <span class="pg-night-chip pg-night-chip--low pg-night-chip--temp" style="--gx:#6ee7b7;">11°C · 08:00</span>
+    </div>
+    <div class="pg-night-row">
+      <span class="pg-night-tag">🌅 Next day · Aug 23 · Dawn 06:00</span>
+      <span class="pg-night-chip pg-night-chip--wind wx-calm" style="--gx:#6ee7b7;">💨 Wind <span class="pg-night-val">4 km/h E</span></span>
+      <span class="pg-night-chip pg-night-chip--temp" style="--gx:#6ee7b7;">🌡️ Temp <span class="pg-night-val">11°C</span></span>
+      <span class="pg-night-chip pg-night-chip--rain wx-low" style="--gx:#93c5fd;">🌧️ Rain <span class="pg-night-val">0%</span></span>
+    </div>
+  </div>
+</div>
+
+<h2>DAY 2 — a warm front: the low is 20:00 on THIS day, not tomorrow</h2>
+<div class="pg-day-card">
+  <div class="pg-day-head"><span class="pg-day-label">Day 2 <span class="pg-day-date">Aug 23</span></span><span class="pg-day-score">64/100</span></div>
+  <div class="pg-night">
+    <div class="pg-night-row">
+      <span class="pg-night-tag pg-night-tag--primary">🏕️ Camp 20:30</span>
+      <span class="pg-night-chip pg-night-chip--temp" style="--gx:#6ee7b7;">🌡️ Temp <span class="pg-night-val">9°C</span></span>
+    </div>
+    <div class="pg-night-row"><span class="pg-night-chip pg-night-chip--moon">🌙 Moon · Waning Gibbous 62%</span></div>
+    <div class="pg-night-row">
+      <span class="pg-night-tag">❄️ Overnight low · Aug 23</span>
+      <span class="pg-night-chip pg-night-chip--low pg-night-chip--temp" style="--gx:#fde68a;">9°C · 20:00</span>
+    </div>
+    <div class="pg-night-row">
+      <span class="pg-night-tag">🌅 Next day · Aug 24 · Dawn 06:00</span>
+      <span class="pg-night-chip pg-night-chip--temp" style="--gx:#6ee7b7;">🌡️ Temp <span class="pg-night-val">11°C</span></span>
+    </div>
+  </div>
+</div>
+
+<h2>NO TRIP DATES — plain labels, never "· undefined"</h2>
+<div class="pg-day-card">
+  <div class="pg-day-head"><span class="pg-day-label">Day 1 <span class="pg-day-date">—</span></span><span class="pg-day-score">—</span></div>
+  <div class="pg-night">
+    <div class="pg-night-row">
+      <span class="pg-night-tag pg-night-tag--primary">🏕️ Camp 20:30</span>
+      <span class="pg-night-chip pg-night-chip--temp" style="--gx:#6ee7b7;">🌡️ Temp <span class="pg-night-val">14°C</span></span>
+    </div>
+    <div class="pg-night-row"><span class="pg-night-chip pg-night-chip--moon">🌙 No lunar data — phase is not shown</span></div>
+    <div class="pg-night-row">
+      <span class="pg-night-tag">❄️ Overnight low</span>
+      <span class="pg-night-chip pg-night-chip--none" style="font-style:italic;background:transparent;border-style:dashed;border-color:rgba(148,163,184,.25);">No hourly forecast</span>
+    </div>
+    <div class="pg-night-row">
+      <span class="pg-night-tag">🌅 Next morning</span>
+      <span class="pg-night-chip pg-night-chip--none" style="font-style:italic;background:transparent;border-style:dashed;border-color:rgba(148,163,184,.25);">Trip ends — no later morning</span>
+    </div>
+  </div>
+</div>
+</body></html>
