@@ -109,6 +109,46 @@ test('TripDialerCompanionCard: calculates readiness & radar state correctly', ()
   assert.match(html, /3d left/);
 });
 
+test('TripDialerCompanionCard: a RED hazard blocker escalates the line (user request)', () => {
+  // "Review serious hazards" is not the same kind of blocker as "pack your
+  // checklist": the trip is fine to plan and not fine to leave. The verdict
+  // carries the severity on the PILLAR, so the renderer reads one answer
+  // instead of re-deriving hazardsNeedAck — which is how the card and the
+  // panel's fallback renderer used to be able to disagree.
+  const draft = { origin: 'Trailhead', startDate: '2028-09-01T08:00:00' };
+  const gear = { packed: 3, total: 3 };
+  const base = {
+    isPluginEnabled: () => true,
+    weatherData: { temp: 20 },
+    peakWind: 10,
+    emergencyContact: { name: 'Alex' }
+  };
+
+  const hazardEnv = Object.assign({}, base, { hazardsNeedAck: true });
+  const verdict = computeCompanionReadiness(draft, gear, hazardEnv);
+  assert.equal(verdict.blocker.label, 'Review serious hazards');
+  assert.equal(verdict.blocker.critical, true, 'the hazard pillar carries the severity');
+  const hazardHtml = renderCompanionCardHtml({ draft, gear, env: hazardEnv, departs: '3d left' });
+  assert.match(hazardHtml, /class="br-tp-blocker critical"/, 'the blocker line is red');
+  assert.match(hazardHtml, /Review serious hazards/);
+
+  // Every OTHER blocker stays amber — a red line must mean "serious", not
+  // "something is outstanding".
+  const gearEnv = Object.assign({}, base, { hazardsNeedAck: false });
+  const gearVerdict = computeCompanionReadiness(draft, { packed: 1, total: 3 }, gearEnv);
+  assert.equal(gearVerdict.blocker.critical, undefined, 'a plain blocker carries no severity');
+  const gearHtml = renderCompanionCardHtml({ draft, gear: { packed: 1, total: 3 }, env: gearEnv, departs: '3d left' });
+  assert.match(gearHtml, /class="br-tp-blocker"/, 'an ordinary blocker keeps the amber line');
+  assert.doesNotMatch(gearHtml, /br-tp-blocker critical/);
+
+  // All-clear is still green, never red.
+  const clearVerdict = computeCompanionReadiness(draft, gear, gearEnv);
+  assert.equal(clearVerdict.blocker, null);
+  const clearHtml = renderCompanionCardHtml({ draft, gear, env: gearEnv, departs: '3d left' });
+  assert.match(clearHtml, /class="br-tp-blocker ok"/);
+  assert.doesNotMatch(clearHtml, /br-tp-blocker critical/);
+});
+
 test('TripDialerCompanionCard: 100% readiness when all items packed', () => {
   const draft = { origin: 'Trailhead', startDate: '2028-09-01T08:00:00' };
   const gear = { packed: 3, total: 3 };

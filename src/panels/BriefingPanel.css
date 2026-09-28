@@ -292,6 +292,16 @@
   background: rgba(16, 185, 129, 0.09);
   border-color: rgba(16, 185, 129, 0.28);
 }
+/* A blocker that is a RED hazard is not the same kind of "not done yet" as an
+   amber one: the trip is fine to plan and not fine to leave. The pill and the
+   radar dot stay amber (they answer "is this pillar reviewed?"), and only the
+   blocker line — the synthesis of what is actually holding the trip back —
+   escalates. */
+.br-tp-blocker.critical {
+  color: var(--critical, #ef4444);
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.45);
+}
 .br-tp-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
