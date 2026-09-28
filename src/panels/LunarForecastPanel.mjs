@@ -101,7 +101,7 @@ function _hasHomeLocation() {
  */
 function _lunarForecastPanelBuildBodyHtml(props) {
   var L = LU();
-  if (!L) return '<div class="sheet-condensed"><div class="panel-condensed"><div class="panel-condensed-title">🌙 Lunar Forecast</div><div class="panel-condensed-sub">Lunar data unavailable</div></div></div>';
+  if (!L) return '<div class="sheet-condensed"><div class="panel-condensed"><div class="panel-condensed-title">🌙 ' + _esc(_lunarT('lunar.forecast', 'Lunar Forecast')) + '</div><div class="panel-condensed-sub">' + _esc(_lunarT('lunar.dataUnavailable', 'Lunar data unavailable')) + '</div></div></div>';
 
   var now = Date.now();
   // User request: with a base location set, moonrise/moonset hours shift to
@@ -138,7 +138,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     // leaving the visible full-view button dead (user report 2026-08).
     idSuffix = idSuffix || '';
     var planTripBtn = showCalendar && planMoonTs
-      ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '" aria-label="Plan a trip during this dark-sky window">🧭 Plan Trip</button>'
+      ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '" aria-label="' + _esc(_lunarT('lunar.planTripAria', 'Plan a trip during this dark-sky window')) + '">🧭 ' + _esc(_lunarT('lunar.planTrip', 'Plan Trip')) + '</button>'
       : '';
     var overflowBtn = showCalendar
       ? '<div class="lunar-hero-overflow-wrap panel-overflow-wrap" id="lunar-overflow-wrap">'
@@ -165,7 +165,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
         + '<b class="lunar-hero-home-val">' + (hasHome
           ? _esc(home.name || ((typeof home.lat === 'number' && typeof home.lon === 'number')
               ? home.lat.toFixed(2) + ', ' + home.lon.toFixed(2) : ''))
-          : 'Set home →') + '</b>'
+          : _lunarT('lunar.setHomeArrow', 'Set home →')) + '</b>'
       + '</div>'
       : '';
     // Count dark-sky nights (illumination ≤ 20%) across the current view range.
@@ -183,9 +183,9 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<div class="pp-flex-1">'
       + '<div class="lunar-hero-phase">' + _esc(selectedPhase)
       + ' <span class="lunar-nav-inline">'
-      + '<button class="lunar-nav-btn" id="lunar-day-prev' + idSuffix + '" type="button" aria-label="Previous lunar day"' + (selectedDay <= 0 ? ' disabled' : '') + '>‹</button>'
+      + '<button class="lunar-nav-btn" id="lunar-day-prev' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.prevDayAria', 'Previous lunar day')) + '"' + (selectedDay <= 0 ? ' disabled' : '') + '>‹</button>'
       + '<span class="lunar-hero-day-label"><span aria-hidden="true">📅</span> ' + selectedDateLabel + '</span>'
-      + '<button class="lunar-nav-btn" id="lunar-day-next' + idSuffix + '" type="button" aria-label="Next lunar day">›</button>'
+      + '<button class="lunar-nav-btn" id="lunar-day-next' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.nextDayAria', 'Next lunar day')) + '">›</button>'
       + '</span>'
       + '</div>'
       + '<div class="lunar-hero-illum">' + selectedIllum + '% ' + _lunarT('lunar.illuminated', 'Illuminated') + '</div>'
@@ -202,7 +202,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<span class="lunar-hero-stat">💡 <b>' + selectedIllum + '%</b><span class="lunar-stat-caption">' + _lunarT('lunar.illuminatedLower', 'illuminated') + '</span></span>'
       + (showCalendar ? '<span class="lunar-hero-stat lunar-hero-rise-set"><span class="lunar-rise-icon" aria-hidden="true">🌙↑</span> <span><b>' + _lunarT('lunar.moonrise', 'Moonrise') + '</b> ' + _esc(selectedRs.moonrise) + '</span><span class="lunar-set-icon" aria-hidden="true">🌙↓</span> <span><b>' + _lunarT('lunar.moonset', 'Moonset') + '</b> ' + _esc(selectedRs.moonset) + '</span></span>' : '')
       + '</div>'
-      + (showCalendar ? '<div class="lunar-hero-plan" aria-label="Trip planning">' + planTripBtn + '</div>' : '')
+      + (showCalendar ? '<div class="lunar-hero-plan" aria-label="' + _esc(_lunarT('lunar.tripPlanningAria', 'Trip planning')) + '">' + planTripBtn + '</div>' : '')
       + '</div>'
       + '</div>';
   }
@@ -277,8 +277,9 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '</div>'
     + '</div></div>';
 
-  html += '<button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span style="font-size:15px">⛶</span> Open Full ' + lunarDays + '-Day Forecast</button>'
-    + '<div class="lunar-data-status" role="status" aria-live="polite">' + statusMsg + '</div>'
+  html += '<button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span style="font-size:15px">⛶</span> '
+    + _esc(_lunarT('lunar.openFullForecast', 'Open Full {n}-Day Forecast').replace('{n}', String(lunarDays)))
+    + '</button>'
     + '</div>';
 
   // ── Full-only view ──
@@ -322,7 +323,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   // Grid
   html += '<div id="lunar-view-grid-container" style="display:block;margin-bottom:16px;">'
-    + '<div class="lunar-section-title"><span>' + lunarDays + ' ' + _lunarT('lunar.dayCycle', '-Day Lunar Cycle') + '</span></div>'      + '<div role="grid" aria-label="' + lunarDays + '-day lunar cycle">' + illumStrip(lunarDays, pageOffset) + '</div>'
+    + '<div class="lunar-section-title"><span>' + lunarDays + ' ' + _esc(_lunarT('lunar.dayCycle', '-Day Lunar Cycle')) + '</span></div>'      + '<div role="grid" aria-label="' + _esc(_lunarT('lunar.cycleGridAria', '{n}-day lunar cycle').replace('{n}', String(lunarDays))) + '">' + illumStrip(lunarDays, pageOffset) + '</div>'
     + '</div>';
 
   // Table
@@ -454,7 +455,7 @@ function _planTripFromDate(dateStr) {
       try { window.globalRightInspector.close(); } catch (_) {}
     }
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('🧭 Setting up trip for ' + dateStr + '…', 'info');
+      window.globalShowToast(_lunarT('lunar.tripSetupToast', '🧭 Setting up trip for {date}…').replace('{date}', dateStr), 'info');
     }
     if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
       window.globalShellMode.set('designing');
@@ -489,9 +490,9 @@ function _exportLunarICS(eventDate, eventTitle, eventDesc) {
     var url = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='
       + encodeURIComponent(eventTitle)
       + '&dates=' + start + '/' + end
-      + '&details=' + encodeURIComponent(eventDesc || 'Lunar event from UL Trip Planner');
+      + '&details=' + encodeURIComponent(eventDesc || _lunarT('lunar.icsDescription', 'Lunar event from UL Trip Planner'));
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('📅 Opening Google Calendar for ' + eventTitle, 'info');
+      window.globalShowToast(_lunarT('lunar.calendarOpeningToast', '📅 Opening Google Calendar for {title}').replace('{title}', eventTitle), 'info');
     }
     window.open(url, '_blank');
     return;
@@ -800,7 +801,7 @@ function lunarForecastPanelMount(slotEl, props) {
           targetChip.click();
           if (typeof window.globalShowToast === 'function') {
             var label = targetChip.textContent.trim();
-            window.globalShowToast('🔍 Filtered to: ' + label, 'info');
+            window.globalShowToast(_lunarT('lunar.filteredToToast', '🔍 Filtered to: {label}').replace('{label}', label), 'info');
           }
         }
       };

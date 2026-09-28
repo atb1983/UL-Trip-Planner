@@ -408,17 +408,28 @@
       opts = opts || {};
       var proLocked = !!opts.proLocked;
       var currentTier = opts.currentTier || 'basic';
-      var i18n = (typeof window.i18n === 'object' && window.i18n && window.i18n.apply)
-        ? window.i18n
-        : null;
+      // window.globalT is the app's canonical translator (the one every other
+      // Preferences surface reads). An unresolvable key yields '' rather than
+      // the key: a `fallback || key` helper prints "preferences.some.key"
+      // verbatim as copy whenever the fallback is empty (which is what put the
+      // tier microcopy's dotted key on screen), and no surface should ever
+      // show a raw key.
       var _t = function (key, fallback) {
-        try {
-          if (i18n && typeof i18n.t === 'function') {
-            var v = i18n.t(key);
-            if (v && v !== key) return v;
-          }
-        } catch (e) { }
-        return fallback || key;
+        if (key) {
+          try {
+            if (typeof window.globalT === 'function') {
+              var v = window.globalT(key);
+              if (v && v !== key) return v;
+            }
+          } catch (e) { }
+        }
+        return fallback || '';
+      };
+      // globalT does a lookup only — dict placeholders are filled here.
+      var _fill = function (str, vars) {
+        return String(str == null ? '' : str).replace(/\{(\w+)\}/g, function (m, name) {
+          return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : m;
+        });
       };
 
       var counts = opts.counts || {};
@@ -434,18 +445,26 @@
         // Consolidated API-Keys entry (the standalone condensed API card was
         // folded into this chip): amber attention styling when keys are missing.
         var warnCls = (it.section === 'sec-apikeys' && keysMissing) ? ' pref-chip--warn' : '';
-        var ariaLocked = it.proOnly && proLocked ? ', Pro only' : '';
+        var ariaLocked = (it.proOnly && proLocked) ? ', ' + _t('preferences.quickjump.proOnly', 'Pro only') : '';
         var lockGlyph = it.proOnly && proLocked
           ? '<span class="pref-chip-lock" aria-hidden="true">🔒</span>'
           : '';
         var count = counts[targetId] || counts[it.id] || 0;
-        var countBadge = count ? '<span class="pref-chip-count" aria-label="' + count + ' items">' + count + '</span>' : '';
+        // countOne/countMany so a badge of 1 reads "1 element" (ES) rather
+        // than "1 elementos" — the Support chip is always 1.
+        var countLabel = String(count) === '1'
+          ? _t('preferences.quickjump.itemCountOneAria', '{n} item')
+          : _t('preferences.quickjump.itemCountAria', '{n} items');
+        var countBadge = count ? '<span class="pref-chip-count" aria-label="' + _fill(countLabel, { n: count }) + '">' + count + '</span>' : '';
         return '<button type="button" class="pref-chip' + lockedCls + warnCls + '" data-pref-chip="' + targetId + '" aria-label="' + (label + ariaLocked).replace(/"/g, '&quot;') + '"><span class="pref-chip-icon" aria-hidden="true">' + (it.icon || '') + '</span><span class="pref-chip-label">' + label + '</span>' + lockGlyph + countBadge + '</button>';
       }).join('');
 
-      var nav = '<nav class="pref-quick-jump" aria-label="Quick jump"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
+      var nav = '<nav class="pref-quick-jump" aria-label="' + _t('preferences.quickjump.aria', 'Quick jump') + '"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
       var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? _t('preferences.tier.pro', 'Pro') : _t('preferences.tier.basic', 'Basic')) + '</span>';
-      var tierLine = '<p class="pref-tier-microcopy">' + _t('preferences.upsell.tier.globalLine', '') + '</p>';
+      var tierCopy = _t('preferences.upsell.tier.globalLine', '');
+      // The microcopy line is omitted rather than left empty — an empty
+      // <p> would still reserve a gap in the tier card.
+      var tierLine = tierCopy ? '<p class="pref-tier-microcopy">' + tierCopy + '</p>' : '';
       var tier = '<div class="pref-tier-comparison">' + tierPill + tierLine + '</div>';
 
       return nav + tier;
@@ -7164,7 +7183,7 @@
       // condensed surface should stay focused on workspace configuration.
       // The "Workspace settings" kicker title and its ⚙ icon were removed
       // (user requests 2026-08) — the tier pill + stats read the intent.
-      + '<span class="pref-tier-pill pref-tier-pill-' + tier + ' pref-condensed-tier">' + (userPro ? '⭐ Pro' : '👤 Basic') + '</span>'
+      + '<span class="pref-tier-pill pref-tier-pill-' + tier + ' pref-condensed-tier">' + (userPro ? '⭐ ' + _t('preferences.tier.pro', 'Pro') : '👤 ' + _t('preferences.tier.basic', 'Basic')) + '</span>'
       + '<div class="pref-condensed-stats" role="list" data-i18n-aria-label="preferences.condensed.summaryAria" aria-label="Preferences summary">'
       + '<div class="pref-condensed-stat" role="listitem"><span class="pref-condensed-stat-icon" aria-hidden="true">🔑</span><span class="pref-condensed-stat-value">' + setKeys + '/' + totalKeys + '</span><span class="pref-condensed-stat-label" data-i18n="preferences.condensed.apiKeysReady">API keys ready</span></div>'
       + '<div class="pref-condensed-stat" role="listitem"><span class="pref-condensed-stat-icon" aria-hidden="true">🧩</span><span class="pref-condensed-stat-value">' + catalog.length + '</span><span class="pref-condensed-stat-label" data-i18n="preferences.condensed.extensions">Extensions</span></div>'
