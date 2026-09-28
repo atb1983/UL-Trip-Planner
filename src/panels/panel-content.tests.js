@@ -4958,6 +4958,15 @@ async function runTests() {
     t.assert(!!sleepHdr && sleepHdr.querySelector('.gc-group-count').textContent === '1',
       'second group counter starts at its own total');
 
+    // The TABLE view's group header is the same counter one level deeper: its
+    // contents sit in the .gc-group-hdr-in centred row (label + count pill + the
+    // "+"). Asserted on the rendered markup — the mock DOM's parser does not
+    // build td/row nodes, so a querySelector into the table cannot see them.
+    const tblHtml = slotEl.innerHTML;
+    t.assert(/<td colspan="8" class="gc-group-hdr-cell" data-gc-depth="\d"><span class="gc-group-hdr-in">/.test(tblHtml)
+      && /<span class="gc-group-hdr-in">[^<]*<span class="gc-group-count">\d+<\/span>/.test(tblHtml),
+      'the table group header wraps label + count + "+" in one centred row');
+
     // A search that matches only ONE item of a leaf group → that group's
     // counter reads "visible/total" and the groups with nothing left hide.
     const searchInput = slotEl.querySelector('#gc-panel-search');
@@ -16883,11 +16892,16 @@ async function runTests() {
       'activity chips use the .gop-act-chip metrics (5px/13px, no 44px minimum)');
     t.assert(/#gc-act-chips \.gc-chip\.active \{[\s\S]{0,240}--success/.test(gcCss),
       'the active activity chip still falls back to green (All Activities)');
-    // Each activity carries its OWN border hue (--act-c from GearKit's
-    // ACT_BASE_COLORS) — not one shared accent (user: "each activity should
-    // have its own border").
-    t.assert(/#gc-act-chips \.gc-chip \{[^}]*--act-c/.test(gcCss),
-      'the Gear Closet activity chip keeps its per-activity tinted border');
+    // Each activity carries its OWN hue (--act-c from GearKit's
+    // ACT_BASE_COLORS) — but in the BOTTOM BAR, not the outline (user: "remove
+    // the tint border and just leave the bottom line part"): the pill edge is
+    // transparent at rest, on hover and when active, so the one selected chip
+    // is the only tinted pill in the ribbon. .gop-act-chip parity.
+    t.assert(/#gc-act-chips \.gc-chip \{[^}]*border-color:\s*transparent/.test(gcCss)
+      && /#gc-act-chips \.gc-chip:hover \{[^}]*border-color:\s*transparent/.test(gcCss)
+      && /#gc-act-chips \.gc-chip\.active \{[^}]*border-color:\s*transparent/.test(gcCss)
+      && /#gc-act-chips \.gc-chip::after \{[^}]*--act-c/.test(gcCss),
+      'the Gear Closet activity chip draws no tint border — the bottom bar carries --act-c');
     const gopChipBase = gopCss.match(/\.gop-act-chip \{[^}]*\}/);
     const gopChipHover = gopCss.match(/\.gop-act-chip:hover \{[^}]*\}/);
     const gopChipActive = gopCss.match(/\.gop-act-chip\.active \{[^}]*\}/);
@@ -16931,6 +16945,39 @@ async function runTests() {
       'All Items stamps --cat-c (taxonomy cyan); named chips use _catColor(GearTaxonomy)');
     t.assert(/#gc-cat-chips \.gc-chip \{[\s\S]{0,80}overflow:\s*hidden/.test(gcCss),
       'category rail clips the bottom bar to its radius (position/overflow)');
+
+    // 3b. The TABLE view's group header is padded and vertically centred (user
+    //     request: "need some gap or padding ... make sure everything is
+    //     vertically centered"). One inline-flex wrapper per cell holds the
+    //     label, the count pill and the 20px "+" on ONE centre line — the td
+    //     itself stays display:table-cell, because a flex td loses its colspan
+    //     box.
+    const gcMjs = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(/gc-group-hdr-cell[\s\S]{0,400}?<span class="gc-group-hdr-in">/.test(gcMjs)
+      && /_groupAddHtml\(grp, _groupAddOpts\(grp, depth\)\) \+ '<\/span><\/td><\/tr>'/.test(gcMjs),
+      'the table group header wraps label + count + "+" in one .gc-group-hdr-in row');
+    const hdrIn = gcCss.match(/\.gc-group-hdr-in \{[^}]*\}/);
+    t.assert(!!hdrIn && /display:\s*inline-flex/.test(hdrIn[0]) && /align-items:\s*center/.test(hdrIn[0])
+      && /gap:\s*6px/.test(hdrIn[0]) && /vertical-align:\s*middle/.test(hdrIn[0]),
+      'the header row centres label + count pill + "+" on one line (inline-flex)');
+    const hdrCell = gcCss.match(/\.gc-group-row td\.gc-group-hdr-cell \{[^}]*\}/);
+    t.assert(!!hdrCell && /padding:\s*7px 10px/.test(hdrCell[0])
+      && /border-bottom:\s*none/.test(hdrCell[0]),
+      'the header cell has side padding and SYMMETRIC vertical padding (centred band)');
+    // …and it must outrank `.gc-group-row td { padding: 0 !important }`, which
+    // silently stripped the depth-1 band's padding AND its border-bottom.
+    t.assert(/\.gc-group-row td \{[^}]*padding:\s*0 !important/.test(gcCss)
+      && /^\.gc-group-row td\.gc-group-hdr-cell \{/m.test(gcCss),
+      'the depth-1 header cell outranks the group row padding reset (measured 1px inset before)');
+    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*6px 10px 6px 18px/.test(gcCss)
+      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,120}padding:\s*5px 10px 5px 30px/.test(gcCss),
+      'the nested depths keep the indent ladder, re-based on the 10px side padding');
+    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*content:\s*'▸'/.test(gcCss),
+      'the depth-3 ▸ marker is a flex item INSIDE the centred row, not on the td baseline');
+    t.assert(gcCss.indexOf('.gc-group-hdr-cell[data-gc-depth="3"]::before') === -1,
+      'the old td-level depth-3 marker is gone (it would sit beside the row, not on its centre)');
+    t.assert(/#gc-view-table \{[^}]*padding:\s*10px 0 0/.test(gcCss),
+      'the table card carries top padding (its column-header row is not flush with the border)');
 
     // 4. The Auto-Fill robot + its label share one centre line (user request).
     const editCss = readSrc(path.join(__dirname, '..', 'components', 'GearEditDialog.html'), 'utf8');

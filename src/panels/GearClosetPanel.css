@@ -572,26 +572,32 @@
 }
 /* The ACTIVITY ribbon's active chip tints with ITS OWN activity hue
    (--act-c, set inline from GearKit ACT_BASE_COLORS). "All Activities"
-   carries #10b981 so it stays green (the established active-all look);
-   each sport gets its own border + wash. Scoped to the activity row so the
-   category rail below keeps its per-category tint (--cat-c). */
+   carries #10b981 so it stays green (the established active-all look).
+   Scoped to the activity row so the category rail below keeps its
+   per-category tint (--cat-c).
+
+   Per-activity color lives in the BOTTOM BAR ONLY (user request: "remove the
+   tint border and just leave the bottom line part") — the pill edge is
+   transparent in every state, .gop-act-chip parity, so six colored outlines
+   stop competing with the one selected chip. The 1px border WIDTH stays, so
+   no state changes the box. */
 #gc-act-chips .gc-chip {
   position: relative; overflow: hidden; /* bottom accent bar clips to the pill radius */
-  /* Each activity carries its own hue — the border is that activity's color. */
-  border-color: color-mix(in srgb, var(--act-c, #94a3b8) 55%, transparent);
+  border-color: transparent;
 }
 #gc-act-chips .gc-chip:hover {
-  border-color: color-mix(in srgb, var(--act-c, #22d3ee) 85%, transparent);
+  border-color: transparent;
 }
 #gc-act-chips .gc-chip.active {
   background: color-mix(in srgb, var(--act-c, #10b981) 14%, rgba(255,255,255,0.05));
-  border-color: color-mix(in srgb, var(--act-c, #10b981) 70%, transparent);
+  border-color: transparent;
   color: var(--act-c, var(--success, #10b981));
   box-shadow: none;
 }
 /* Bottom accent bar — .gop-act-chip / .gop-cat-tab .gop-fill parity (3px +
-   glow), full width. Uses the SAME --act-c as the border so edge + outline
-   agree (All = green; Hiking emerald; Walk blue; Running rose; Cycling cyan). */
+   glow), full width. Carries the SAME --act-c as the label/tint, so it is the
+   one per-activity signal left on the pill (All = green; Hiking emerald; Walk
+   blue; Running rose; Cycling cyan). */
 #gc-act-chips .gc-chip::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
   background: var(--act-c, var(--accent, #06b6d4));
@@ -872,6 +878,11 @@
   display: none;
   overflow-x: auto;
   margin: 0 20px 16px;
+  /* Breathing room INSIDE the card: the column-header row sat flush against the
+     card's own top border (user request). The grid view's equivalent inset is
+     the 2px top on .gc-grid — the table needs more because the header band is
+     a solid strip. */
+  padding: 10px 0 0;
   background: rgba(15, 23, 42, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
@@ -1154,25 +1165,48 @@
 .gc-group-row td { padding: 0 !important; }
 .gc-group-row:hover td { background: transparent !important; box-shadow: none !important; }
 .gc-table tbody tr.gc-group-row:nth-child(even) { background: transparent; }
-.gc-group-hdr-cell {
+/* Specificity is load-bearing: `.gc-group-row td { padding: 0 !important }`
+   (0,1,1) outranks a bare class (0,1,0), so the DEPTH-1 header cell was losing
+   its padding AND its `border-bottom: none` to that reset — measured at 1px of
+   inset against the card edge, while depths 2/3 (their attribute selector wins)
+   showed 19/31px. The row>td compound is what puts this rule back on top. */
+.gc-group-row td.gc-group-hdr-cell {
   font-size: 10.5px; font-weight: 850; letter-spacing: 0.4px;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--gc-group-tint, #94a3b8) 82%, #fff);
-  padding: 8px 2px 4px !important;
+  /* Side padding so the group label is not flush against the table card's own
+     rounded edge, and SYMMETRIC vertical padding so the band centres what it
+     holds (user request). The per-level indent ladder below is re-based on the
+     10px, so depth still reads. */
+  padding: 7px 10px !important;
   border-bottom: none !important;
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--gc-group-tint, #94a3b8) 12%, transparent),
     color-mix(in srgb, var(--gc-group-tint, #94a3b8) 2%, transparent) 60%,
     transparent 85%) !important;
 }
+/* The cell's contents are ONE centred row — label + count pill + "+" on a
+   single centre line. The td keeps display:table-cell (a flex td loses its
+   colspan box); this inline-flex wrapper is what aligns them, .gc-group-hdr
+   (the grid header) parity. `gap` owns the spacing, so the children's own
+   inline margins are zeroed here rather than left to stack on top of it. */
+.gc-group-hdr-in {
+  display: inline-flex; align-items: center; gap: 6px;
+  vertical-align: middle; max-width: 100%;
+}
+.gc-group-hdr-in > .gc-group-count,
+.gc-group-hdr-in > .gc-add-in-group { margin-left: 0 !important; }
 /* Same depth ladder for the table view's header rows. */
-.gc-group-hdr-cell[data-gc-depth="2"] { font-size: 9.5px; padding: 6px 2px 3px 12px !important; }
+.gc-group-hdr-cell[data-gc-depth="2"] { font-size: 9.5px; padding: 6px 10px 6px 18px !important; }
 .gc-group-hdr-cell[data-gc-depth="3"] {
-  font-size: 9px; padding: 5px 2px 2px 24px !important;
+  font-size: 9px; padding: 5px 10px 5px 30px !important;
   text-transform: none; background: none !important;
 }
-.gc-group-hdr-cell[data-gc-depth="3"]::before {
-  content: '▸ ';
+/* The depth-3 marker lives INSIDE the centred row (it is a flex item with the
+   rest), not on the td — a ::before on the cell would sit on the text baseline
+   beside the row instead of on its centre line. */
+.gc-group-hdr-cell[data-gc-depth="3"] .gc-group-hdr-in::before {
+  content: '▸';
   color: var(--gc-group-tint, var(--accent, #06b6d4));
   opacity: 0.7;
 }
@@ -1183,7 +1217,8 @@
   border: 1px solid color-mix(in srgb, var(--gc-group-tint, var(--accent, #06b6d4)) 32%, transparent);
   border-radius: 999px;
   padding: 1px 7px;
-  margin-left: 6px;
+  margin-left: 8px; /* breathing room between the group label and the pill
+                       (.gc-group-hdr-in's gap owns it inside the table row) */
 }
 .gc-table-edit-btn { font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s; background: none; border: none; padding: 3px 6px; border-radius: 4px; color: var(--text-secondary, #94a3b8); font-family: inherit; margin: 0 !important; width: auto !important; flex: 0 0 auto; vertical-align: middle; }
 .gc-table-edit-btn:hover { opacity: 1; color: var(--accent, #06b6d4); background: rgba(255,255,255,0.06); }
