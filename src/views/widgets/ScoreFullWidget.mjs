@@ -187,9 +187,16 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  function _dedWhyFallback(label) {
+  function _dedWhyFallback(label, val) {
     if (label === 'Temp impact') return _t('widget.score.ded.whyTemp', 'Temperature / wind-chill penalty');
-    if (label === 'Pack weight') return _t('widget.score.ded.whyPack', 'Pack weight tier penalty');
+    // A −0 Pack weight row is the "nothing packed yet" statement, not a tier
+    // penalty: the canonical emits the row at 0 with no `why` precisely so
+    // this copy lives here and can be localized.
+    if (label === 'Pack weight') {
+      return val === 0
+        ? _t('widget.score.ded.whyPackEmpty', 'Nothing packed yet \u2014 packed carry weight is 0, so no weight penalty')
+        : _t('widget.score.ded.whyPack', 'Pack weight tier penalty');
+    }
     return _t('widget.score.ded.whySee', 'See weather conditions');
   }
 
@@ -536,7 +543,7 @@
         var dd = realDeds[di];
         // Skip Pack weight deduction if gear plugin is disabled
         if (!gearPluginOn && dd.label === 'Pack weight') continue;
-        var ddWhy = dd.why || _dedWhyFallback(dd.label);
+        var ddWhy = dd.why || _dedWhyFallback(dd.label, dd.val);
         var sevColor = dd.val >= 15 ? '#ef4444' : (dd.val >= 8 ? '#f59e0b' : '#10b981');
         dedRows += '<div class="at-insp-score-dedrow">' +
           '<div class="at-insp-score-dedhead"><span class="si" aria-hidden="true">' + (dd.icon || '\u26A0\uFE0F') + '</span>' +

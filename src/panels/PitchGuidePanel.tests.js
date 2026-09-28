@@ -637,7 +637,9 @@ function runLowSandbox(dict) {
   return sb.window.PitchGuidePanel.getContent();
 }
 const lowEs = {
-  'widget.pitch.night.lowTag': 'Mínimo nocturno',
+  'widget.pitch.night.tonight': 'Esta noche',
+  'widget.pitch.night.tomorrow': 'Mañana',
+  'widget.pitch.night.morningWord': '{d} · Amanecer {t}',
   'widget.pitch.night.lowTagOn': 'Mínimo nocturno · {d}',
   'widget.pitch.night.morningOn': 'Día siguiente · {d} · Amanecer {t}',
   'widget.pitch.day': 'Día {n}',
@@ -1114,10 +1116,145 @@ const noDates = (function () {
   vm.runInContext(stripEsm(panelSrc), sb);
   return sb.window.PitchGuidePanel.getContent();
 })();
-assert.ok(/<span class="pg-night-tag">❄️ Overnight low<\/span>/.test(noDates),
-  'no trip dates → the low tag is the plain label, never "· undefined" or "· —"');
+assert.ok(/<span class="pg-night-tag">❄️ Overnight low · Tonight<\/span>/.test(noDates),
+  'no trip dates → the low still names its night ("Tonight"), never a bare label '
+  + 'and never "· undefined" / "· —" (got: '
+  + ((noDates.match(/<span class="pg-night-tag">❄️[^<]*<\/span>/) || ['(none)'])[0]) + ')');
+// Regression on the defect itself: the date-less tag is what the user reported,
+// so its return is asserted as an absence rather than left to the line above.
+assert.ok(!/<span class="pg-night-tag">❄️ Overnight low<\/span>/.test(noDates),
+  'the date-less "Overnight low" tag is gone from this row for good');
+// And it is not a fixed string either: a row whose low fell after midnight must
+// say Tomorrow, which is why the word comes from the scan's own stamp rather
+// than from a hardcoded Tonight.
+assert.ok(!/<span class="pg-night-tag">❄️ Overnight low · Tomorrow<\/span>/.test(noDates),
+  'this fixture\'s low fell before midnight, so it must not claim Tomorrow');
 assert.ok(/<span class="pg-night-tag">🌅 Next morning<\/span>/.test(noDates),
   'no trip dates → the dawn row still says "Next morning", the fact it reports');
+
+// ── The day survives a trip with no start date, via the provider's own day
+//    label (the same string the card header prints) ────────────────────────
+// The reported row came from a draft whose start date never resolved, so the
+// trip-start derivation produced nothing. Falling all the way through to a
+// WORD loses information the payload already had: this fixture's days carry
+// `dateLabel`, which is what the card header shows, so the row should show the
+// same thing rather than "Tonight".
+//
+// (Names are suffixed because this file is top-level `var`, which is
+// function-scoped — a `{ }` block does NOT give these their own scope.)
+{
+  var pdBase = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var pdH = function (day, hour) { return pdBase + day * 86400 + hour * 3600; };
+  var pdDay0 = {
+    dateLabel: '22/08',
+    current: { wind: 10, windDeg: 200, temp: 12, rain: 0 },
+    sunrise: '06:00', sunset: '20:00',
+    hourly: [{ dt: pdH(0, 20), temp: 12, wind: 9, windDeg: 200, rain: 0 }]
+  };
+  var pdDay1 = {
+    dateLabel: '23/08',
+    current: { wind: 10, windDeg: 200, temp: 8, rain: 0 },
+    sunrise: '06:00', sunset: '20:00',
+    // 04:00 on the SECOND day is the coldest hour, i.e. AFTER midnight: the
+    // stamp the scan sets, and the case a clock alone cannot resolve.
+    hourly: [{ dt: pdH(1, 4), temp: 4, wind: 9, windDeg: 200, rain: 0 }]
+  };
+  var pdSvc = {
+    getWeatherData: function () { return { current: pdDay0.current, days: [pdDay0, pdDay1] }; }
+  };
+  var pdSb = {
+    window: {
+      // A draft with NO startDate: the derivation cannot run at all.
+      atReadTripDraft: function () { return { origin: 'T' }; },
+      atWxService: function () { return pdSvc; },
+      localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+      globalRightInspector: { registerPanel: function () {} }
+    },
+    console: console, document: {}, Date: Date
+  };
+  vm.createContext(pdSb);
+  vm.runInContext(stripEsm(panelSrc), pdSb);
+  var pdHtml = pdSb.window.PitchGuidePanel.getContent();
+  var pdLowTag = (pdHtml.match(/<span class="pg-night-tag">❄️[^<]*<\/span>/) || ['(none)'])[0];
+
+  assert.ok(/pg-day-date">22\/08/.test(pdHtml),
+    'precondition: the card header reads the provider day label when there is no trip start');
+  // The low landed at 04:00 on the following day, so it must carry THAT day's
+  // label — the successor read off the next horizon day, which is how the row
+  // gets a calendar day at all when the trip start is unknown.
+  // Scoped to the FIRST card, not the whole document: this fixture's second
+  // card's own low ALSO reads 23/08 (that is its dateLabel), so a
+  // whole-document assertion stays green even when day 1 degrades to the
+  // word — which is exactly the regression this test exists to catch.
+  assert.ok(/Overnight low · 23\/08<\/span>/.test(pdLowTag),
+    'with no trip start, the overnight low still names its calendar day from the payload (got: ' + pdLowTag + ')');
+  assert.ok(!/Tonight<\/span>/.test(pdLowTag),
+    'and it does not degrade to the word while the payload carries a real date');
+  // The dawn row on that same card takes its day from the same successor, so
+  // it is checked here too rather than only in the no-date fixture.
+  var pdDawnTag = (pdHtml.match(/<span class="pg-night-tag">🌅[^<]*<\/span>/) || ['(none)'])[0];
+  assert.ok(/23\/08/.test(pdDawnTag),
+    'and the dawn row names the same successor day, so the two rows cannot disagree (got: ' + pdDawnTag + ')');
+}
+
+// ── With no date anywhere, an after-midnight low says Tomorrow, not Tonight
+{
+  var wdBase = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var wdH = function (day, hour) { return wdBase + day * 86400 + hour * 3600; };
+  var wdMk = function (hourly) {
+    return {
+      // deliberately NO dateLabel: this is the no-date-anywhere case
+      current: { wind: 10, windDeg: 200, temp: 12, rain: 0 },
+      sunrise: '06:00', sunset: '20:00',
+      hourly: hourly
+    };
+  };
+  var wdSvc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 10, windDeg: 200, temp: 12, rain: 0 },
+        days: [
+          wdMk([{ dt: wdH(0, 20), temp: 12, wind: 9, windDeg: 200, rain: 0 }]),
+          wdMk([{ dt: wdH(1, 4), temp: 3, wind: 9, windDeg: 200, rain: 0 }]),
+        ]
+      };
+    }
+  };
+  var wdSb = {
+    window: {
+      atReadTripDraft: function () { return { origin: 'T' }; },
+      atWxService: function () { return wdSvc; },
+      localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+      globalRightInspector: { registerPanel: function () {} }
+    },
+    console: console, document: {}, Date: Date
+  };
+  vm.createContext(wdSb);
+  vm.runInContext(stripEsm(panelSrc), wdSb);
+  var wdHtml = wdSb.window.PitchGuidePanel.getContent();
+  var wdLowTag = (wdHtml.match(/<span class="pg-night-tag">❄️[^<]*<\/span>/) || ['(none)'])[0];
+
+  // No start date AND no provider day label: the word is the only honest
+  // answer, and it must be the RIGHT word. The coldest hour is 04:00 on the
+  // second day, so this night is tomorrow's — claiming "Tonight" is exactly
+  // the misreading the stamp exists to prevent.
+  assert.ok(/<span class="pg-night-tag">❄️ Overnight low · Tomorrow<\/span>/.test(wdHtml),
+    'with no date at all, an after-midnight low still says Tomorrow, not Tonight (got: ' + wdLowTag + ')');
+  // Scoped to the FIRST card: this fixture renders two days, and day 2's own
+  // overnight low really does fall before midnight, so a whole-document
+  // negative would be asserting the opposite of the truth.
+  assert.ok(!/Tonight<\/span>/.test(wdLowTag),
+    'and that first card does not claim the wrong night (got: ' + wdLowTag + ')');
+  // The dawn row uses the word variant here, so it must not stutter
+  // "Next day · Tomorrow" — the prefix is dropped when there is no date.
+  var wdDawnTag = (wdHtml.match(/<span class="pg-night-tag">🌅[^<]*<\/span>/) || ['(none)'])[0];
+  assert.ok(!/Next day · Tomorrow/.test(wdHtml),
+    'the dawn row does not stutter "Next day · Tomorrow" when it only has the word');
+  // The complement of the line above: without this, DELETING the day from the
+  // dawn row also satisfied it, and the row would answer only "what time?".
+  assert.ok(/Tomorrow · Dawn \d\d:\d\d<\/span>/.test(wdDawnTag),
+    'the dawn row still names the day it belongs to, using the word variant (got: ' + wdDawnTag + ')');
+}
 
 // The moon row moved ABOVE the overnight low (user request): the card reads
 // top down as a night — moon (this day), overnight low, dawn (next morning).
@@ -1128,6 +1265,29 @@ assert.deepEqual(rowOrder(ribbonHtml),
   ['pg-night-chip--moon', 'pg-night-tag">❄️', 'pg-night-tag">🌅',
     'pg-night-chip--moon', 'pg-night-tag">❄️', 'pg-night-tag">🌅'],
   'each day card orders its rows moon → overnight low → dawn');
+
+// ── NO night row ever answers only with a clock ──
+// The reported defect on the dawn row was the same shape as the low row's: a
+// bare "🌅 Dawn 08:10" that names a time and not the night. The per-fixture
+// assertions above pin each BRANCH, but a branch can be added later and pass
+// all of them while reintroducing the bare form, so the rule is stated once as
+// an invariant over every tag every fixture renders.
+const _pgAllNightTags = (html) => (html.match(/<span class="pg-night-tag">[^<]*<\/span>/g) || []);
+const _pgDayWord = /Next day|Tonight|Tomorrow|Next morning|Today|· \w+ \d+/;
+for (const _pgFx of [['noDates', noDates], ['ribbonHtml', ribbonHtml]]) {
+  for (const _pgTag of _pgAllNightTags(_pgFx[1])) {
+    assert.ok(_pgDayWord.test(_pgTag),
+      'every night tag names the night it belongs to, never a bare clock: ' + _pgTag);
+  }
+}
+// The exact string that was reported, asserted as an absence over the whole
+// rendered surface — it is what the retired `widget.pitch.night.morning`
+// ('Dawn {t}') produced, and that key had no call site left.
+assert.ok(!/🌅 Dawn \d\d:\d\d<\/span>/.test(noDates + ribbonHtml),
+  'the bare "🌅 Dawn HH:MM" tag is gone from the dawn row for good');
+// Source-level: the retired key must not come back as a call site either.
+assert.ok(panelSrc.indexOf('widget.pitch.night.morning\'') === -1,
+  'no call site reads the retired bare-dawn key (it would render "Dawn {t}" again)');
 
 // ── The pitch score depends on the SHELTER, not only the site + weather ──
 // User report: "depending on the shelter we could update the pitch score … a

@@ -491,8 +491,8 @@ var WIDGET_GRID_TEMPLATE = `
            launch prompt otherwise (system-tier, always-on). -->
       <div id="slot-trip-dialer" data-widget="TripDialer" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate-light"></div>
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="sky"></div>
-      <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="emerald"></div>
-      <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="gold"></div>
+      <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="emerald-light"></div>
+      <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-1" data-widget-cat="planning" data-widget-tint="orange"></div>
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
@@ -516,7 +516,7 @@ var WIDGET_GRID_TEMPLATE = `
       <!-- User request: Elevation Profile is an Active-Trip widget ONLY —
            no dashboard slot (the AT mounts it in slot-elevation-at with
            trip context). -->
-      <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="sky"></div>
+      <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="sky-light"></div>
       <!-- User request: Trip Insights & Warnings is an Active-Trip widget
            ONLY — no dashboard slot (the AT mounts it in slot-insights-at
            with its trip context). -->

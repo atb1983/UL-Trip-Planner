@@ -34,6 +34,14 @@ import {
   _catOfItem, _catOrder, _catKey, _catColor, _catLabel
 } from '/js/widgets/GearPackCore.mjs';
 
+// The card's own collapse control (user request): the ▾/▸ switch is the ONE
+// canonical `.br-card-toggle`, owned by js/card-toggle.mjs and styled once in
+// src/styles/styles/_panel-primitives.css — not a third local copy of the
+// Briefing pattern. This widget is an ES module, so it imports the owner
+// directly; the two legacy inline copies exist only because those files are
+// classic GAS includes that forbid `import`.
+import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
+
   'use strict';
 
   // The rows this card describes: the PACKED checklist, read through the one
@@ -244,6 +252,10 @@ import {
       '<div class="gc-head">' +
         '<span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span>' +
         '<span class="gc-total">' + items.length + (items.length === 1 ? ' item' : ' items') + '</span>' +
+        cardToggleButtonHtml({
+          ariaLabel: _tGc('widget.gearCategory.card.toggleAria', 'Collapse or expand the category distribution'),
+          title: _tGc('widget.gearCategory.card.toggleTitle', 'Collapse/Expand')
+        }) +
       '</div>' +
       '<div class="gc-segbar">';
 
@@ -288,6 +300,24 @@ import {
 
     slotEl.innerHTML = html;
 
+    // The head's ▾/▸ switch, wired on EVERY repaint (not once at mount): this
+    // card is rebuilt from innerHTML on every gear change, so a toggle bound to
+    // the previous markup is gone and a collapsed card would spring open on
+    // the next tick. `wireCardToggle` re-reads the key and re-applies, so a
+    // collapsed card STAYS collapsed while its numbers keep updating. Its own
+    // storage key (`td_gc_category_card_expanded`), so it never shares state
+    // with the Weight card's toggle on the same side stack; and a MISSING key
+    // means EXPANDED, so a first-time visitor never opens onto a collapsed
+    // card. `keep` spares the head itself — the title and the item total stay
+    // readable while collapsed, which is the fact the row is reporting.
+    try {
+      wireCardToggle(slotEl, {
+        card: '.gc-card',
+        key: 'td_gc_category_card_expanded',
+        keep: '.gc-head'
+      });
+    } catch (_) { /* a stub slot without a DOM never breaks the card */ }
+
     // Click row to scroll to category group in canvas
     var rows = slotEl.querySelectorAll('.gc-dist-item');
     for (var ri = 0; ri < rows.length; ri++) {
@@ -308,6 +338,21 @@ import {
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // i18n for the toggle's two strings, the same shape as GearWeightWidget's
+  // _tGw: read the EN+ES bridge dict, fall back to English. Absent the bridge
+  // (early boot, tests) the English fallback renders rather than the raw key.
+  function _tGc(key, fallback) {
+    try {
+      var dict = typeof window !== 'undefined' && window.i18nDict;
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') {
+        var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+        return entry[locale] || entry.en || fallback || key;
+      }
+    } catch (_) {}
+    return fallback || key;
   }
 
   function unmountGearCategoryWidget(slotEl) {

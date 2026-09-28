@@ -173,7 +173,8 @@ async function runTests() {
       'the canonical ghost-packed map reader (td_gear_packed_missing) lives in GearPackCore');
     t.assert(mjsSrc.indexOf('function _getGhostPacked') === -1,
       'the ghost reader is NOT duplicated in the widget (single source of truth)');
-    t.assert(/gw-ghost-warn/.test(mjsSrc), 'ghost warning banner CSS/markup exists');
+    t.assert(mjsSrc.indexOf('gw-ghost-warn') === -1 && mjsSrc.indexOf('_ghostWarnHtml') === -1,
+      'the NOT-IN-CLOSET banner MOVED to the pack advisory — no second copy here');
     // Mockup v2 anatomy (user request: match the sidebar mockup).
     t.assert(/gw-bpw-hero/.test(mjsSrc), 'renders the BPW hero display (bpw-hero-display)');
     // Dedup audit (user): the ⚡ SUB-4.5KG flag, the DIALED UL/OVER UL/PACK
@@ -787,8 +788,7 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('Pack is empty') === -1,
       'ghost-packed item → NOT flagged as empty pack');
-    t.assert(html.indexOf('gw-ghost-warn') !== -1,
-      'ghost warning still fires for the not-in-closet item');
+
     t.assert(html.indexOf('450 g') !== -1,
       'ghost weight (450 g) counted in the Packable Base bar');
 
@@ -806,12 +806,17 @@ async function runTests() {
     const html2 = slot2._innerHTML;
     t.assert(html2.indexOf('Pack is empty') === -1, 'resolved ghost pack not empty');
     t.assert(html2.indexOf('gw-ghost-warn') === -1,
-      'ghost backed by a real closet row → no warning (single source of truth)');
+      'resolved ghost renders no banner here either (it lives in the pack advisory)');
     t.assert(html2.indexOf('450 g') !== -1,
       'resolved ghost counted ONCE (450 g) — no double count');
   });
 
-  await tester.group('ghost warning: packed items not in the closet are flagged', (t) => {
+await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (not here)', (t) => {
+    // The warning is advice about the PACK, and it used to render inside this
+    // Weight card — which stated the same fact twice for one pack (side stack +
+    // Edit Pack modal) and put pack advice in a component that owns weight.
+    // It now lives in the pack's own advisory card, so it is asserted ABSENT
+    // here: a second copy would be the regression.
     const sb = buildSandbox({
       lastApiResult: {
         totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }],
@@ -825,144 +830,15 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearWeightWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('gw-ghost-warn') !== -1, 'warning banner rendered');
-    t.assert(html.indexOf('1 packed item') !== -1, 'counts exactly one ghost item');
-    t.assert(html.indexOf('Active Baselayer / Sun Hoody') === -1,
-      'banner stays clean — the ghost name is no longer listed inline');
-    t.assert(html.indexOf('not in your gear closet yet') !== -1, 'explains the warning');
-    t.assert(html.indexOf('data-gw-ghost-view') !== -1, 'banner has a View-all button');
-  });
-
-  await tester.group('ghost warning: purple color + View-all summary modal', (t) => {
-    // The NOT-IN-CLOSET identity color is the app's purple (#a855f7) — the
-    // same palette as the pack's gp-item-missing rows — NOT the amber warning
-    // (user request: "this should be purple").
-    t.assert(/\.gw-ghost-warn\s*\{[^}]*rgba\(168,85,247/.test(mjsSrc),
-      'banner uses the purple NOT-IN-CLOSET color');
-    t.assert(/\.gw-ghost-txt strong\s*\{[^}]*#c084fc/.test(mjsSrc),
-      'banner text highlight uses a light purple');
-    t.assert(/data-gw-ghost-view/.test(mjsSrc), 'View-all button markup exists');
-    t.assert(/\.gw-ghost-overlay\s*\{[^}]*position:fixed/.test(mjsSrc),
-      'summary modal styles exist (fixed overlay)');
-
-    const sb = buildSandbox({
-      lastApiResult: {
-        totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }],
-      },
-      storage: {
-        'td_gear_checklist': JSON.stringify({ Tent: true, 'Active Baselayer / Sun Hoody': true }),
-        'td_gear_packed_missing': JSON.stringify({ 'Active Baselayer / Sun Hoody': { cat: 'Clothing', wt: 150 } }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot({ wire: true });
-    sb.sandbox.window.mountGearWeightWidget(slot);
-
-    // View-all → summary modal teleported to <body> (the AT card's
-    // backdrop-filter is a containing block, so the overlay can't stay
-    // in-card). Rich document stub so the modal can mount + close.
-    const ov = {
-      _html: '', _handlers: {}, _parent: null,
-      className: '',
-      set innerHTML(v) { this._html = String(v); },
-      get innerHTML() { return this._html; },
-      setAttribute() {},
-      addEventListener(type, fn) { this._handlers[type] = fn; },
-      querySelector() { return null; },
-      focus() {},
-      get parentNode() { return this._parent; },
-      set parentNode(v) { this._parent = v; },
-    };
-    const bodyNode = {
-      _children: [],
-      appendChild(node) { this._children.push(node); node.parentNode = this; },
-      removeChild(node) { const i = this._children.indexOf(node); if (i !== -1) this._children.splice(i, 1); node.parentNode = null; },
-    };
-    sb.sandbox.document.createElement = function () { return ov; };
-    sb.sandbox.document.body = bodyNode;
-
-    const viewBtn = slot._handlers['[data-gw-ghost-view]'];
-    t.assert(viewBtn && typeof viewBtn._handlers.click === 'function', 'View-all button wired');
-    viewBtn._handlers.click();
-    t.assert(bodyNode._children.length === 1, 'summary modal mounts on <body>');
-    t.assert(ov.innerHTML.indexOf('Active Baselayer / Sun Hoody') !== -1, 'modal lists the ghost item');
-    t.assert(ov.innerHTML.indexOf('Clothing') !== -1, 'modal shows the ghost category');
-    t.assert(ov.innerHTML.indexOf('150 g') !== -1, 'modal shows the ghost weight');
-    t.assert(ov.innerHTML.indexOf('packed for speed') !== -1, 'modal explains packed-for-speed');
-
-    // Backdrop click closes the modal (and removes it from <body>).
-    ov._handlers.click({ target: ov });
-    t.assert(bodyNode._children.length === 0, 'backdrop click closes the summary modal');
-
-    // Unmount also cleans up any open modal.
-    const sb2 = buildSandbox({
-      lastApiResult: { totalList: [] },
-      storage: {
-        'td_gear_checklist': JSON.stringify({ 'Bivy': true }),
-        'td_gear_packed_missing': JSON.stringify({ 'Bivy': { cat: 'Shelter', wt: 310 } }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
-    const slot2 = buildMockSlot({ wire: true });
-    sb2.sandbox.window.mountGearWeightWidget(slot2);
-    sb2.sandbox.document.createElement = function () { return ov; };
-    sb2.sandbox.document.body = bodyNode;
-    slot2._handlers['[data-gw-ghost-view]']._handlers.click();
-    t.assert(bodyNode._children.length === 1, 'second mount opens its own modal (precondition)');
-    sb2.sandbox.window.unmountGearWeightWidget(slot2);
-    t.assert(bodyNode._children.length === 0, 'unmount removes the teleported modal');
-  });
-
-  await tester.group('ghost warning respects checklist + real rows', (t) => {
-    // A ghost entry that is NOT in the packed checklist must not warn.
-    const sbUnpacked = buildSandbox({
-      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
-      storage: {
-        'td_gear_checklist': JSON.stringify({ Tent: true }),
-        'td_gear_packed_missing': JSON.stringify({ 'Active Baselayer / Sun Hoody': { cat: 'Clothing', wt: 150 } }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbUnpacked.sandbox);
-    const slot1 = buildMockSlot();
-    sbUnpacked.sandbox.window.mountGearWeightWidget(slot1);
-    t.assert(slot1._innerHTML.indexOf('gw-ghost-warn') === -1,
-      'ghost entry that is NOT packed produces no warning');
-
-    // A ghost whose name matches a NON-ghost trip row (user later added it to
-    // the pack properly / created it in the closet) must not be flagged.
-    const sbReal = buildSandbox({
-      lastApiResult: { totalList: [{ name: 'Sun Hoody', weight: 180, weightType: 'worn' }] },
-      storage: {
-        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true }),
-        'td_gear_packed_missing': JSON.stringify({ 'Sun Hoody': { cat: 'Clothing', wt: 180 } }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbReal.sandbox);
-    const slot2 = buildMockSlot();
-    sbReal.sandbox.window.mountGearWeightWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('gw-ghost-warn') === -1,
-      'ghost matching a real (non-ghost) row is not flagged');
-
-    // CRITICAL integrated case: the ghost is pushed into totalList WITH
-    // _ghost:true by the Gear Pack speed path — it must STILL warn (a plain
-    // name check would wrongly suppress it).
-    const sbIntegrated = buildSandbox({
-      lastApiResult: {
-        totalList: [
-          { name: 'Tent', weight: 1200, weightType: 'carry' },
-          { name: 'Active Baselayer / Sun Hoody', weight: 150, _ghost: true },
-        ],
-      },
-      storage: {
-        'td_gear_checklist': JSON.stringify({ Tent: true, 'Active Baselayer / Sun Hoody': true }),
-        'td_gear_packed_missing': JSON.stringify({ 'Active Baselayer / Sun Hoody': { cat: 'Clothing', wt: 150 } }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbIntegrated.sandbox);
-    const slot3 = buildMockSlot();
-    sbIntegrated.sandbox.window.mountGearWeightWidget(slot3);
-    t.assert(slot3._innerHTML.indexOf('gw-ghost-warn') !== -1,
-      'ghost row in totalList with _ghost:true still triggers the warning');
+    t.assert(html.indexOf('gw-ghost-warn') === -1,
+      'the Weight card no longer renders the NOT-IN-CLOSET banner');
+    t.assert(html.indexOf('not in your gear closet yet') === -1,
+      'and none of its copy (the advisory owns the wording now)');
+    t.assert(html.indexOf('data-gw-ghost-view') === -1,
+      'no View-all button here — it moved with the row');
+    // The ghost WEIGHT is still this card's job: the item is still counted.
+    t.assert(html.indexOf('150 g') !== -1 || html.indexOf('1,350') !== -1,
+      'the ghost item\u2019s weight is still counted in this card\u2019s bars');
   });
 
   await tester.group('Summary button opens the shared packed-items summary modal (fix)', (t) => {

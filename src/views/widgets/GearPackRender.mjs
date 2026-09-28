@@ -14,11 +14,32 @@ import { WORN_LAYER_CLS, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
 import { cardToggleButtonHtml } from '/js/card-toggle.mjs';
+import { resolveText } from '/js/i18n-bridge.mjs';
 
 // The engine's two tier words. The render is the THIRD surface that held its
 // own 'must' / 'auto' comparisons, and it is where they were user-visible: the
 // tag column printed the literal words MUST and AUTO. It now asks the engine
 // like the pack and the widget do.
+// ✨ is the app's RECOMMENDED symbol (the same one the achievements and
+// celestial rules already use). It is deliberately the glyph ALONE: the word
+// moves to the tooltip and the accessible name, because a chip on every
+// recommended row was four characters of repeated shouting and the tier was
+// already carried by the yellow rec tint beside it.
+//
+// U+2728 is outside audit:emoji-presentation's text-default set (all 26xx /
+// 1Fxxx), so unlike e.g. 🌡 it needs no variation selector and no
+// .emoji-selector class - which is why the rest of the app writes it bare.
+//
+// One builder for all three call sites. They had drifted into three
+// hand-written copies of the same chip, which is how the ghost row ended up
+// with a different tooltip from the plain one.
+function _recBadge(reason) {
+  var label = resolveText('widget.gearPack.badge.recommended', 'Recommended');
+  var tip = reason ? (label + ' \u00b7 ' + reason) : label;
+  return '<span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="' + _esc(tip) +
+    '" title="' + _esc(tip) + '">\u2728</span>';
+}
+
 function _tierWord(which) {
   const gk = _gk();
   if (gk && gk.TIER && gk.TIER[which]) return gk.TIER[which];
@@ -657,6 +678,94 @@ function _tierWord(which) {
   // (user: "integrate… so we only have the latter component"). Because that
   // advice does not need a backpack, the card renders WITHOUT one too — an
   // empty checklist used to leave this slot empty and the warning with it.
+// ── NOT-IN-CLOSET (ghost) warning row — moved HERE from GearWeightWidget ──
+  // It used to be a banner inside the Weight card, so one fact about the pack
+  // was stated in a component that owns weight, and it appeared twice for one
+  // pack (the side stack and the Edit Pack modal). It is advice about the pack
+  // itself, so it now lives in the pack's own advisory card: one place, one
+  // owner, and the summary modal that lists the items travels with it.
+  var _gpGhostDetails = [];
+
+  // The ghost-packed NOT-IN-CLOSET items (name + weight + category). A ghost
+  // name is only "resolved" when a NON-ghost row backs it (the user later added
+  // the item properly / created it in the closet), so the warning can go quiet
+  // once the item really exists. Only ghosts the user actually has PACKED
+  // (checklist true) are reported — an unpacked ghost is just an unpacked row.
+  function _ghostItems(items, packed) {
+    var ghostMap = _getGhostPacked();
+    var ghosts = [];
+    var real = {};
+    var list = items || [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (it && it._ghost !== true) real[(it.name || it.item || '')] = true;
+    }
+    var packedKeys = _packedKeySet(packed);
+    for (var gk in ghostMap) {
+      if (!Object.prototype.hasOwnProperty.call(ghostMap, gk)) continue;
+      if (!_packedKeyHas(packedKeys, gk)) continue;
+      if (real[gk]) continue;
+      ghosts.push(gk);
+    }
+    var details = [];
+    for (var gi = 0; gi < ghosts.length; gi++) {
+      var gmeta = ghostMap[ghosts[gi]] || {};
+      var gItem = null;
+      for (var fi = 0; fi < list.length; fi++) {
+        var fit = list[fi];
+        if (fit && (fit.name || fit.item || '') === ghosts[gi]) { gItem = fit; break; }
+      }
+      details.push({
+        name: ghosts[gi],
+        wt: gItem && gItem.weight != null ? Number(gItem.weight) : (Number(gmeta.wt) || 0),
+        cat: (gItem && gItem.category) || gmeta.cat || ''
+      });
+    }
+    return details;
+  }
+
+  // The warning row. Returns '' when nothing is ghost-packed so the card
+  // renders unchanged. Purple = the app's NOT-IN-CLOSET identity colour.
+  function _ghostWarnRow(items, packed) {
+    _gpGhostDetails = _ghostItems(items, packed);
+    if (!_gpGhostDetails.length) return '';
+    var n = _gpGhostDetails.length;
+    return '<div class="gw-ghost-warn" data-gp-ghost-warn="1">' +
+      '<span class="gw-ghost-ico" aria-hidden="true">&#9888;&#65039;</span>' +
+      '<span class="gw-ghost-txt" role="status"><strong>' + n + ' packed item' + (n > 1 ? 's' : '')
+      + ' not in your gear closet yet.</strong></span>' +
+      '<button type="button" class="gw-ghost-view" data-gp-ghost-view>View all</button>' +
+    '</div>';
+  }
+
+  // A COPY of the details from the most recent advisory paint, so the host can
+  // capture what is on screen and the summary can never describe a later,
+  // unrelated render (the details are module state; the summary must not read
+  // it lazily at click time).
+  function _gpGhostDetailsSnapshot() { return _gpGhostDetails.slice(); }
+
+  // The View-all summary modal's contents (the host widget teleports this to
+  // <body>, so the advisory card's containing block cannot trap the overlay).
+  // PURE: it describes the `details` it is handed, not ambient state.
+  function _gpGhostSummaryHtml(details) {
+    var items = details || [];
+    var rows = items.map(function (g) {
+      return '<li class="gw-ghost-item">' +
+        '<span class="gw-ghost-item-name">' + _esc(g.name) + '</span>' +
+        (g.cat ? '<span class="gw-ghost-item-cat">' + _esc(g.cat) + '</span>' : '') +
+        '<span class="gw-ghost-item-wt">' + (g.wt ? _fmtWt(g.wt) : '--') + '</span>' +
+      '</li>';
+    }).join('');
+    return '<div class="gw-ghost-modal" role="dialog" aria-modal="true" aria-labelledby="gp-ghost-title">' +
+      '<div class="gw-ghost-head"><strong id="gp-ghost-title">Not in your gear closet</strong>' +
+        '<button type="button" class="gw-ghost-close" data-gp-ghost-close aria-label="Close">&#10005;</button></div>' +
+      '<p class="gw-ghost-sub">These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.</p>' +
+      '<ul class="gw-ghost-list">' + rows + '</ul>' +
+    '</div>';
+  }
+
+  function _gpGhostDetailsCount() { return _gpGhostDetails.length; }
+
   function _buildBackpackAdvisory(filtered, packed) {
     var wornState = _getWornState();
     var bp = null;
@@ -697,7 +806,10 @@ function _tierWord(which) {
       delta = _strategyModeDelta(_gearMode(), null, null);
     } catch (_) { delta = null; }
     var deltaChip = delta ? _modeDeltaChip(delta) : '';
-    if ((!bp || capacityL == null) && !load.chip && !deltaChip) return '';
+    // The NOT-IN-CLOSET warning is part of this card now, so a pack with only
+    // ghost items and no backpack still gets its card rendered.
+    var ghostRow = _ghostWarnRow(filtered, packed);
+    if ((!bp || capacityL == null) && !load.chip && !deltaChip && !ghostRow) return '';
 
     var chips = [];
     if (load.chip) chips.push(load.chip);
@@ -767,6 +879,7 @@ function _tierWord(which) {
       }) +
       '</div>' +
       chips.join('') +
+      ghostRow +
       '</div>';
   }
 
@@ -903,7 +1016,7 @@ function _tierWord(which) {
         // as a second, competing label. NOT IN CLOSET stays a SEPARATE badge:
         // that one is a fact about the closet, not a severity, which is why it
         // survives when the severity word does not.
-        var badgeHtml = '<span class="gp-badge gp-badge-rec" title="' + _esc(m._reason) + '">&#10022; RECOMMENDED</span>' +
+        var badgeHtml = _recBadge(m._reason) +
           (!match
             ? '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>'
             : '');
@@ -938,7 +1051,14 @@ function _tierWord(which) {
         // for REQUIRED, amber for RECOMMENDED.
         var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '">' +
           '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
-          '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
+          // The item's OWN visual, not the category's — the same `_itemVisual`
+          // the quick-add results and the pack rows resolve through. It read
+          // only `photo` before, so an item stored under `imgUrl`/`image` (or
+          // carrying an `emoji`/`icon` instead of a photo) fell through to the
+          // category glyph: two backpacks in one closet both read 🎒 (user
+          // report). An unowned recommendation keeps its engine-supplied
+          // `m._thumb` — that is a suggestion's OWN glyph, not a fallback.
+          '<span class="gp-thumb">' + (match ? _itemVisual(match, mCatKey, { cls: 'gp-item-visual' }) : m._thumb) + '</span>' +
           // Uniform pack checkbox (mockup): white box that turns green + ✓
           // once packed. No data-gp-cb here — the tap bubbles to the row's
           // action (Pack the owned closet item / Pack the missing one), the
@@ -955,7 +1075,7 @@ function _tierWord(which) {
               name: match ? (match.name || match.item) : m._name,
               badgeHtml: badgeHtml,
               closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
-              photoHtml: match ? _thumb(match) : m._thumb,
+              photoHtml: match ? _itemVisual(match, mCatKey) : m._thumb,
               url: match && match.url,
               // Subcategory moved OUT of the unowned tags row into the
               // colored meta line — it previously rendered twice (tags chip
@@ -1031,7 +1151,7 @@ function _tierWord(which) {
           // never strips its badge) +
           // the purple NOT IN CLOSET identity. The tint stays purple (missing).
           badgeHtml = (g._must === true || g._badge === _tierWord('OPTIONAL')
-            ? '<span class="gp-badge gp-badge-rec" title="Recommended for this trip — packed as a placeholder. Add it to the closet to make it real.">&#10022; RECOMMENDED</span>'
+            ? _recBadge(resolveText('widget.gearPack.badge.recGhost', 'Packed as a placeholder. Add it to the closet to make it real.'))
             : '') +
             '<span class="gp-badge gp-badge-missing" title="Not found in your gear closet — packed as a placeholder. Add it to the closet to make it real."><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
           tierCls = ' gp-item-missing';
@@ -1042,8 +1162,7 @@ function _tierWord(which) {
         // RECOMMENDED next to it, so there was nothing to distinguish FROM.
         // An untiered row (the user's own gear, no engine verdict) still gets
         // no badge: this removes a severity, it does not badge every row.
-        else if (g._badge === _tierWord('RECOMMENDED') || g._badge === _tierWord('OPTIONAL')) { badgeHtml = '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>'; tierCls = ' gp-item-rec'; }
-        var thumb = _thumb(g);
+        else if (g._badge === _tierWord('RECOMMENDED') || g._badge === _tierWord('OPTIONAL')) { badgeHtml = _recBadge(); tierCls = ' gp-item-rec'; }
         var lyr = _layer(g);
         // Real category · subcategory caption (user): the item's own
         // taxonomy beats the layer heuristic label (e.g. 'Clothing · Active
@@ -1085,7 +1204,16 @@ function _tierWord(which) {
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
         var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + '>' +
           '<span class="gp-layer-strip gp-ls-' + lyr.cls + '" style="background:' + lyr.color + ';"></span>' +
-          '<span class="gp-thumb">' + (g.photo ? '<img src="' + _esc(g.photo) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:4px;" />' : thumb) + '</span>' +
+          // ONE owner for "what does this item look like": `_itemVisual`
+          // resolves photo → emoji/icon → category glyph, and accepts every
+          // photo key the closet stores (photo/imgUrl/imageUrl/image) rather
+          // than `photo` alone. The row hand-rolled its own <img> from
+          // `g.photo` only, so an item whose picture lived under another key —
+          // or which had an emoji and no photo — showed the 🎒 category glyph
+          // on a row the user owns (user report). The popover below now reads
+          // the SAME resolution, so a row and its own detail card cannot show
+          // two different pictures of one item.
+          '<span class="gp-thumb">' + _itemVisual(g, gCatKey, { cls: 'gp-item-visual' }) + '</span>' +
           '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="">' +
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
@@ -1100,7 +1228,7 @@ function _tierWord(which) {
               name: g._name,
               badgeHtml: badgeHtml,
               closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
-              photoHtml: thumb,
+              photoHtml: _itemVisual(g, gCatKey),
               url: g.url,
               tagsHtml: gHasRealTags ? _tagChips(g, subTxt) : '',
               tempHtml: _tempChipHtml(g),
@@ -1239,7 +1367,7 @@ function _tierWord(which) {
         // SEARCH your closet, or type a NEW name to pack it directly as a
         // not-in-closet placeholder — the placeholder says both.
         '<span class="gp-qa-icon" aria-hidden="true">&#128269;</span>' +
-        '<input type="text" class="gp-qa-input search-input-canonical" placeholder="Search gear closet, or type to pack new\u2026" autocomplete="off" aria-label="Search gear closet, or type to pack a new item directly" />' +
+        '<input type="text" class="gp-qa-input search-input-canonical" placeholder="Search gear closet, or type to add new\u2026" autocomplete="off" aria-label="Search gear closet, or type to add a new item to your checklist" />' +
         // Embedded clear ✕: absolutely positioned over the input's reserved
         // right padding (the canonical input reserves 40px), so it travels
         // with the search component instead of sitting between bar items.
@@ -1258,7 +1386,7 @@ function _tierWord(which) {
       // clears back to the unfiltered search. Filled by _renderQaPill.
       '<button type="button" class="gp-qa-pill" data-gp-qa-pill-clear hidden aria-label="Clear category filter"></button>' +
       '<div class="gp-qa-results" hidden>' +
-        '<div class="gp-qa-empty" hidden>No matching items in your gear closet \u2014 pack it as new below, or add it to the closet first.</div>' +
+        '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
       '</div>' +
     '</div>';
   }
@@ -1645,4 +1773,4 @@ function _tierWord(which) {
     return html;
   }
 
-export { _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _packSummaryPrintDocumentHtml, _printPackSummaryModal, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _buildFilterBar, _getGearShortcutsHtml };
+export { _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _packSummaryPrintDocumentHtml, _printPackSummaryModal, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml };

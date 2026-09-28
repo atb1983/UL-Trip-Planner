@@ -194,63 +194,10 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // The currently ghost-packed NOT-IN-CLOSET items (name + weight + category)
-  // — captured by _ghostWarnHtml and listed in the View-all summary modal so
-  // the banner stays one clean line (user request).
-  var _gwGhostDetails = [];
-  var _gwGhostOv = null; // live ghost-summary modal ref (teleported to <body>)
-  var _gwSummaryOv = null; // live packed-items summary modal ref (teleported to <body>)
+  // Live packed-items summary modal ref (teleported to <body>). The
+  // NOT-IN-CLOSET summary that sat beside it moved to the pack advisory.
+  var _gwSummaryOv = null;
 
-  // Warning banner for ghost-packed items (packed but not in the closet yet).
-  // Returns '' when nothing is ghost-packed so the card renders unchanged.
-  // Purple = the app's NOT-IN-CLOSET identity color (user request); the
-  // inline name list moved behind the View-all button so the banner reads
-  // "N packed items not in your gear closet yet. [View all]".
-  function _ghostWarnHtml(items, packed) {
-    var ghostMap = _getGhostPacked();
-    var ghosts = [];
-    // A ghost name is only "resolved" when a NON-ghost row backs it (the
-    // user later added the item to the pack properly / created it in the
-    // closet). The ghost itself is pushed into totalList with _ghost:true, so
-    // a plain name check would suppress the warning for freshly-packed ghosts
-    // (reviewer catch: the warning never fired in the real flow).
-    var real = {};
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (it && it._ghost !== true) real[(it.name || it.item || '')] = true;
-    }
-    var packedKeys = _packedKeySet(packed);
-    for (var gk in ghostMap) {
-      if (!Object.prototype.hasOwnProperty.call(ghostMap, gk)) continue;
-      // Only warn for ghosts the user actually has packed (checklist true) and
-      // that aren't backed by a real row (i.e. they still only exist as ghosts).
-      if (!_packedKeyHas(packedKeys, gk)) continue;
-      if (real[gk]) continue;
-      ghosts.push(gk);
-    }
-    _gwGhostDetails = [];
-    if (!ghosts.length) return '';
-    for (var gi = 0; gi < ghosts.length; gi++) {
-      var gmeta = ghostMap[ghosts[gi]] || {};
-      var gItem = null;
-      for (var fi = 0; fi < items.length; fi++) {
-        var fit = items[fi];
-        if (fit && (fit.name || fit.item || '') === ghosts[gi]) { gItem = fit; break; }
-      }
-      _gwGhostDetails.push({
-        name: ghosts[gi],
-        wt: gItem && gItem.weight != null ? Number(gItem.weight) : (Number(gmeta.wt) || 0),
-        cat: (gItem && gItem.category) || gmeta.cat || ''
-      });
-    }
-    return '<div class="gw-ghost-warn">' +
-      '<span class="gw-ghost-ico" aria-hidden="true">&#9888;&#65039;</span>' +
-      '<span class="gw-ghost-txt" role="status"><strong>' + ghosts.length + ' packed item' + (ghosts.length > 1 ? 's' : '') + ' not in your gear closet yet.</strong></span>' +
-      '<button type="button" class="gw-ghost-view" data-gw-ghost-view>View all</button>' +
-    '</div>';
-  }
-
-  // Packed backpack on the BPW hero (user request): when the checklist holds
   // a backpack, the hero shows that pack's avatar/image plus its capacity and
   // the UL-specific weight calculated for the item (gear-detection's
   // capacity-scaled grams). Detection shares GearPackCore._isCarryItem with
@@ -300,59 +247,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     return '<div class="gw-bpw-pack-meta" data-gw-bpw-pack="1">' + parts.join('') + '</div>';
   }
 
-  // View-all summary modal (user request): every ghost-packed NOT-IN-CLOSET
-  // item with its weight + category. Teleported to <body> because the AT card's
-  // backdrop-filter is a containing block (same pattern as the Gear Pack's
-  // overlays); closed via ✕, backdrop click, or Escape, and removed on unmount.
-  function _openGhostSummary() {
-    _closeGhostSummary();
-    if (!_gwGhostDetails.length) return;
-    try {
-      if (typeof document === 'undefined' || !document.createElement || !document.body) return;
-      var rows = _gwGhostDetails.map(function (g) {
-        return '<li class="gw-ghost-item">' +
-          '<span class="gw-ghost-item-name">' + _esc(g.name) + '</span>' +
-          (g.cat ? '<span class="gw-ghost-item-cat">' + _esc(g.cat) + '</span>' : '') +
-          '<span class="gw-ghost-item-wt">' + (g.wt ? _fmtWt(g.wt) : '--') + '</span>' +
-        '</li>';
-      }).join('');
-      var ov = document.createElement('div');
-      ov.className = 'gw-ghost-overlay';
-      ov.setAttribute('data-gw-ghost-overlay', '');
-      ov.innerHTML =
-        '<div class="gw-ghost-modal" role="dialog" aria-modal="true" aria-labelledby="gw-ghost-title">' +
-          '<div class="gw-ghost-head"><strong id="gw-ghost-title">Not in your gear closet</strong>' +
-            '<button type="button" class="gw-ghost-close" data-gw-ghost-close aria-label="Close">&#10005;</button></div>' +
-          '<p class="gw-ghost-sub">These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.</p>' +
-          '<ul class="gw-ghost-list">' + rows + '</ul>' +
-        '</div>';
-      document.body.appendChild(ov);
-      _gwGhostOv = ov;
-      ov.addEventListener('click', function (e) {
-        if (!e) return;
-        var t = e.target;
-        if (t === ov || (t && t.closest && t.closest('[data-gw-ghost-close]'))) _closeGhostSummary();
-      });
-      ov.addEventListener('keydown', function (e) {
-        if (e && e.key === 'Escape') _closeGhostSummary();
-      });
-      var closeBtn = ov.querySelector('[data-gw-ghost-close]');
-      if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
-    } catch (_) { /* modal is best-effort — the banner itself never blocks */ }
-  }
-
-  function _closeGhostSummary() {
-    if (_gwGhostOv && _gwGhostOv.parentNode) {
-      try { _gwGhostOv.parentNode.removeChild(_gwGhostOv); } catch (_) {}
-    }
-    _gwGhostOv = null;
-  }
-
-  // 🎒 Packed Items Summary (user: "summary button doesn't work") — the old
-  // handler fell through a chain of globals that exist nowhere, so the click
-  // did nothing. It now opens the canonical `_buildPackSummaryModalHtml`
-  // view shared with the Gear Pack checklist, teleported to <body> like the
-  // ghost modal. Closed via ✕, backdrop click, or Escape.
   function _openPackSummary(items, packed) {
     _closePackSummary();
     try {
@@ -576,10 +470,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         }) +
       '</div>' +
 
-      // Ghost-packed warning (user request): items packed directly from a
-      // NOT-IN-CLOSET recommendation exist only in the pack, not the closet.
-      _ghostWarnHtml(items, packed) +
-
       // Base Pack Weight hero display (mockup bpw-hero-display).
       '<div class="' + heroCls + '">' +
         bpAvatarHtml +
@@ -701,16 +591,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           _refreshSideAndPack();
         });
       }
-      // Ghost warning View-all → NOT-IN-CLOSET summary modal (user request):
-      // the banner keeps one clean line; the button lists every packed item
-      // that only exists as a ghost.
-      var ghostViewBtn = slotEl.querySelector('[data-gw-ghost-view]');
-      if (ghostViewBtn && ghostViewBtn.addEventListener) {
-        ghostViewBtn.addEventListener('click', function () { _openGhostSummary(); });
-      }
-      // The ⓘ advice popover that used to be wired here is GONE: the pack
-      // advisory card beside this one now owns that advice (one component, one
-      // place to read it). Nothing else in this card needed the handler.
+      // Nothing else in this card needed a handler: the NOT-IN-CLOSET warning now
+      // lives in the pack's own advisory card (Edit Pack modal), and the ⓘ
+      // advice popover it replaced is gone with it.
     } catch (_) {}
 
     if (celebrate && window.globalShowToast) {
@@ -743,9 +626,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   }
 
   function unmountGearWeightWidget(slotEl) {
-    // The View-all + Packed Items modals are teleported to <body> — detach
-    // them explicitly so no orphaned overlay survives the card wipe.
-    _closeGhostSummary();
+    // The Packed Items modal is teleported to <body> — detach it explicitly so
+    // no orphaned overlay survives the card wipe. (The NOT-IN-CLOSET modal moved
+    // to the pack advisory and is closed by its own owner.)
     _closePackSummary();
     if (slotEl) slotEl.innerHTML = '';
   }
@@ -852,28 +735,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // Ghost warning — purple = the app's NOT-IN-CLOSET identity color
       // (same palette as the pack's gp-item-missing rows / badges), with the
       // View-all button keeping the banner to one clean line.
-      '.gw-ghost-warn { margin-top:10px; padding:9px 12px; border-radius:10px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.35); font-size:10.5px; line-height:1.5; display:flex; gap:9px; align-items:center; color:var(--text-secondary,#94a3b8); transition:background 0.2s ease,border-color 0.2s ease; } ' +
-      '.gw-ghost-warn:hover { background:rgba(168,85,247,0.14); border-color:rgba(168,85,247,0.6); } ' +
-      '.gw-ghost-ico { font-size:13px; flex-shrink:0; line-height:1.3; } ' +
-      '.gw-ghost-txt { flex:1; min-width:0; } ' +
-      '.gw-ghost-txt strong { color:#c084fc; font-weight:800; } ' +
-      // width:auto + margin:0 + flex-shrink:0 neutralize the legacy unscoped
-      // `button { width:100%; margin-top:25px; padding:20px; font-size:20px }`
-      // from _forms.css (same reset as .gw-pack-btn / .gw-confirm-btn).
-      '.gw-ghost-view { flex-shrink:0; font-family:inherit; font-size:9.5px; font-weight:800; letter-spacing:0.4px; padding:5px 10px; border-radius:99px; border:1px solid rgba(168,85,247,0.45); background:rgba(168,85,247,0.14); color:#d8b4fe; cursor:pointer; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
-      '.gw-ghost-view:hover { background:rgba(168,85,247,0.24); border-color:rgba(168,85,247,0.75); color:#e9d5ff; } ' +
-      '.gw-ghost-overlay { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(7,10,19,0.6); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } ' +
-      '.gw-ghost-modal { width:min(380px,100%); max-height:78vh; overflow-y:auto; background:#0f1629; border:1px solid rgba(168,85,247,0.4); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
-      '.gw-ghost-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; } ' +
-      '.gw-ghost-head strong { font-family:Sora,sans-serif; font-size:13px; font-weight:850; letter-spacing:0.5px; color:#e9d5ff; text-transform:uppercase; } ' +
-      '.gw-ghost-close { margin:0; padding:0; width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#9aa7bd; font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; font-family:inherit; line-height:1; } ' +
-      '.gw-ghost-close:hover { background:rgba(231,76,60,0.2); border-color:rgba(231,76,60,0.4); color:#ff7675; } ' +
-      '.gw-ghost-sub { margin:0 0 10px; font-size:10px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
-      '.gw-ghost-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; } ' +
-      '.gw-ghost-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:9px; background:rgba(168,85,247,0.07); border:1px solid rgba(168,85,247,0.22); } ' +
-      '.gw-ghost-item-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:750; color:var(--text-primary,#f8fafc); } ' +
-      '.gw-ghost-item-cat { flex-shrink:0; font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:#c084fc; } ' +
-      '.gw-ghost-item-wt { flex-shrink:0; font-family:Sora,monospace; font-size:11px; font-weight:800; color:var(--text-secondary,#94a3b8); } ' +
       // Packed Items Summary modal (the weight card's 🎒 Summary button).
       // The shared builder renders the canonical `.pack-summary-modal` view;
       // this block only owns the weight-card overlay positioning.
@@ -900,7 +761,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gw-summary-modal .gp-sm-role.role-consumable { background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); } ' +
       '.gw-summary-modal .gp-sm-empty { font-size:11px; color:var(--text-secondary,#94a3b8); padding:14px; text-align:center; } ' +
       '@keyframes scaleCelebrate { 0% { transform:scale(1); } 30% { transform:scale(1.03); } 60% { transform:scale(0.98); } 100% { transform:scale(1); } } ' +
-      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-bpw-hero,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-tip,.gw-ghost-warn{transition:none!important}.gw-card::after{transform:none}.gw-bpw-hero.celebrate{animation:none!important}} ';
+      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-bpw-hero,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-tip{transition:none!important}.gw-card::after{transform:none}.gw-bpw-hero.celebrate{animation:none!important}} ';
 
     document.head.appendChild(style);
   }

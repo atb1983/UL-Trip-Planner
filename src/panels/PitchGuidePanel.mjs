@@ -1051,6 +1051,32 @@ function _pgGetItineraryDays() {
         }
       } catch (_) {}
     }
+    // No resolvable trip start means it was never derivable, so fall back to
+    // the provider's OWN day label — the very string the card header prints
+    // for this day, not a second calendar (that disagreement is the bug this
+    // row was rebuilt for). The successor is read off the NEXT horizon day
+    // directly, so it is the true calendar successor even when that day is
+    // skipped upstream for having no wind/temp/rain.
+    //
+    // Still nothing? The row falls through to a plain word further down
+    // ("Tonight" / "Tomorrow"). A weaker answer, but never the old one: a bare
+    // clock that cannot say which night it belongs to.
+    if (!day.nextDateLabel || day.nextDateLabel === '—') {
+      var succ = horizon[i + 1];
+      var succLabel = succ && succ.dateLabel;
+      if (succLabel && succLabel !== '—') day.nextDateLabel = succLabel;
+    }
+    // No resolvable trip start means it was never derivable, so fall back to
+    // the provider's OWN day label — the very string the card header prints
+    // for this day, not a second calendar (that disagreement is the bug this
+    // row was rebuilt for). The successor is read off the NEXT horizon day
+    // directly, so it is the true calendar successor even when that day is
+    // skipped upstream for having no wind/temp/rain.
+    //
+    // Still nothing? The row falls through to a plain word further down
+    // ("Tonight" / "Tomorrow"). A weaker answer, but never the old one: a bare
+    // clock that cannot say which night it belongs to.
+
 
     // Next-morning outlook: the weather around the NEXT day's sunrise (the
     // campers wake to it). Uses that day's own hourly row nearest to its
@@ -2047,11 +2073,26 @@ function _pgNightHtml(d) {
   // SAME trip-start derivation as the card's own `dateLabel`, never from the
   // provider, and `lowOnNextDay` is STAMPED by the scan that picked the row —
   // the clock alone cannot tell 04:00 tomorrow from 04:00 tonight.
-  var lowDayLabel = d.lowOnNextDay ? d.nextDateLabel : d.dateLabel;
-  var lowTag = _pgT('widget.pitch.night.lowTag', 'Overnight low');
-  if (lowDayLabel && lowDayLabel !== '—') {
-    lowTag = _pgT('widget.pitch.night.lowTagOn', 'Overnight low · {d}', { d: lowDayLabel });
-  }
+  // Which NIGHT a reading belongs to, in two grades, so the row is never left
+  // answering only "what time?":
+  //   1. the calendar date (trip-start derived, or the provider's own day
+  //      label — the same string the card header prints);
+  //   2. the plain night it is, "Tonight" / "Tomorrow", when no date is
+  //      derivable at all. Grade 2 always answers, so the date-less label
+  //      this row used to fall back to is gone: the user saw "Overnight low
+  //      08:00" with no way to tell which night the 08:00 belonged to.
+  var _pgTonight = function () { return _pgT('widget.pitch.night.tonight', 'Tonight'); };
+  var _pgTomorrow = function () { return _pgT('widget.pitch.night.tomorrow', 'Tomorrow'); };
+  var _pgDayOf = function (label) {
+    return (label && label !== '—') ? label : null;
+  };
+  // The low is stamped with WHICH side of midnight it fell on by the scan that
+  // picked it, so this is not a guess from the clock: a row whose coldest hour
+  // fell after midnight belongs to tomorrow, whatever the clock says.
+  var lowDayLabel = _pgDayOf(d.lowOnNextDay ? d.nextDateLabel : d.dateLabel)
+    || (d.lowOnNextDay ? _pgTomorrow() : _pgTonight());
+  var lowTag = _pgT('widget.pitch.night.lowTagOn', 'Overnight low · {d}', { d: lowDayLabel });
+
   row += '<div class="pg-night-row">' +
     '<span class="pg-night-chip pg-night-chip--moon">' + (d.moon ? (d.moonEmoji || '🌙') + ' ' +
       _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon })) : '🌙 ' +
@@ -2072,12 +2113,15 @@ function _pgNightHtml(d) {
   // Day 1 cannot be read as the same clock on Day 2. With no trip dates at
   // all it still reads "next morning" — the fact the row is reporting —
   // rather than a bare clock.
+  var dawnDayLabel = _pgDayOf(d.nextDateLabel);
   var dawnTag = d.amMin != null
-    ? _pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })
+    // With a real date the row can name the calendar day outright. With only
+    // the word, "Next day · Tomorrow" reads as a stutter, so the word variant
+    // carries the day word alone: "Tomorrow · Dawn 06:00".
+    ? (dawnDayLabel
+        ? _pgT('widget.pitch.night.morningOn', 'Next day · {d} · Dawn {t}', { d: dawnDayLabel, t: _pgClock(d.amMin) })
+        : _pgT('widget.pitch.night.morningWord', '{d} · Dawn {t}', { d: _pgTomorrow(), t: _pgClock(d.amMin) }))
     : _pgT('widget.pitch.night.morningNext', 'Next morning');
-  if (d.nextDateLabel && d.nextDateLabel !== '—') {
-    dawnTag = _pgT('widget.pitch.night.morningOn', 'Next day · {d} · Dawn {t}', { d: d.nextDateLabel, t: _pgClock(d.amMin) });
-  }
   row += '<div class="pg-night-row">' +
     '<span class="pg-night-tag">🌅 ' + _pgEsc(dawnTag) + '</span>' +
     ((d.amWind != null && d.amTemp != null)

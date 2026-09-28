@@ -1213,6 +1213,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // Active Trip wording, so a screen reader says what collapses.
     'widget.gearWeight.card.toggleAria': 'Collapse or expand the weight breakdown',
     'widget.gearWeight.card.toggleTitle': 'Collapse/Expand',
+    'widget.gearCategory.card.toggleAria': 'Collapse or expand the category distribution',
+    'widget.gearCategory.card.toggleTitle': 'Collapse/Expand',
     // Trigger badges — the ONE owner (GearKit.triggerBadges) renders these for
     // BOTH the Gear Pack forecast strip and the Gear Optimizer's Live
     // Simulator, so the two surfaces cannot describe one day differently.
@@ -1278,6 +1280,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // The backpack advisory's own ▾ — the canonical collapsible-card switch
     // (js/card-toggle.mjs), labelled for this card so the accessible name
     // says WHAT collapses rather than a generic "this card".
+    'widget.gearPack.badge.recommended': 'Recommended',
+    'widget.gearPack.badge.recGhost': 'Packed as a placeholder. Add it to the closet to make it real.',
     'widget.gearPack.advisory.toggleAria': 'Collapse or expand the backpack advisory',
     'widget.gearPack.advisory.toggleTitle': 'Collapse/Expand',
     // The Base Pack Weight advice, moved here from the Weight Breakdown
@@ -1523,6 +1527,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.score.ded.hunting': 'Hunting season',
     'widget.score.ded.whyTemp': 'Temperature / wind-chill penalty',
     'widget.score.ded.whyPack': 'Pack weight tier penalty',
+    'widget.score.ded.whyPackEmpty': 'Nothing packed yet — packed carry weight is 0, so no weight penalty',
     'widget.score.ded.whySee': 'See weather conditions',
     'widget.score.cat.weather': 'Weather',
     'widget.score.cat.gear': 'Gear',
@@ -1814,9 +1819,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.night.rain': 'Rain',
     'widget.pitch.night.campAt': 'Camp {t}',
     'widget.pitch.night.daySum': 'Day summary',
-    'widget.pitch.night.morning': 'Dawn {t}',
-    'widget.pitch.night.lowTag': 'Overnight low',
     'widget.pitch.night.lowTagOn': 'Overnight low · {d}',
+    'widget.pitch.night.tonight': 'Tonight',
+    'widget.pitch.night.tomorrow': 'Tomorrow',
+    'widget.pitch.night.morningWord': '{d} · Dawn {t}',
     'widget.pitch.night.morningOn': 'Next day · {d} · Dawn {t}',
     // A day card states the SAME rows as its neighbours: a reading the payload
     // does not cover is a placeholder, never a deleted row (and never a zero).
@@ -7210,6 +7216,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearWeight.confirmBare': 'Confirmar equipo preparado',
     'widget.gearWeight.card.toggleAria': 'Contraer o expandir el desglose de peso',
     'widget.gearWeight.card.toggleTitle': 'Contraer/Expandir',
+    'widget.gearCategory.card.toggleAria': 'Contraer o expandir la distribución por categoría',
+    'widget.gearCategory.card.toggleTitle': 'Contraer/Expandir',
     'gear.trigger.minTemp': 'Temp mínima',
     'gear.trigger.maxTemp': 'Temp máxima',
     'gear.trigger.veryCold': 'Muy frío',
@@ -7264,6 +7272,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.markUnused': 'Marcar como sin usar',
     'widget.gearpack.modal.deadweight.markedUsed': 'Marcado como usado',
     'widget.gearpack.modal.deadweight.markedUnused': 'Marcado como sin usar',
+    'widget.gearPack.badge.recommended': 'Recomendado',
+    'widget.gearPack.badge.recGhost': 'Empacado como marcador de posición. Añádelo al armario para que sea real.',
     'widget.gearPack.advisory.toggleAria': 'Contraer o expandir el aviso de la mochila',
     'widget.gearPack.advisory.toggleTitle': 'Contraer/Expandir',
     'widget.gearPack.advisory.selectToCalculate': 'Selecciona artículos en la lista para calcular tu peso base frente al objetivo de 4,5 kg.',
@@ -7394,6 +7404,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.score.ded.hunting': 'Temporada de caza',
     'widget.score.ded.whyTemp': 'Penalización de temperatura / sensación térmica',
     'widget.score.ded.whyPack': 'Penalización por nivel de peso de la mochila',
+    'widget.score.ded.whyPackEmpty': 'Todavía no has empaquetado nada: el peso transportado es 0, sin penalización',
     'widget.score.ded.whySee': 'Consulta las condiciones meteorológicas',
     'widget.score.cat.weather': 'Clima',
     'widget.score.cat.gear': 'Equipo',
@@ -7681,9 +7692,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.night.rain': 'Lluvia',
     'widget.pitch.night.campAt': 'Acampada {t}',
     'widget.pitch.night.daySum': 'Resumen del día',
-    'widget.pitch.night.morning': 'Amanecer {t}',
-    'widget.pitch.night.lowTag': 'Mínimo nocturno',
     'widget.pitch.night.lowTagOn': 'Mínimo nocturno · {d}',
+    'widget.pitch.night.tonight': 'Esta noche',
+    'widget.pitch.night.tomorrow': 'Mañana',
+    'widget.pitch.night.morningWord': '{d} · Amanecer {t}',
     'widget.pitch.night.morningOn': 'Día siguiente · {d} · Amanecer {t}',
     'widget.pitch.night.noData': 'Sin pronóstico por horas',
     'widget.pitch.night.morningNext': 'Mañana siguiente',

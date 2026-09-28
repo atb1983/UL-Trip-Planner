@@ -191,6 +191,20 @@ var TP_CSS = ''
   + '.tele-cell-val{font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   + '.tele-cell-val.is-warn{color:var(--text-warning,#fbbf24)}'
   + '.tele-cell-val.is-succ{color:var(--text-success,#34d399)}'
+  // A radar cell with a real panel behind it is a native <button>. The reset
+  // below is what makes it look like the inert cells beside it rather than a
+  // UA button: `font` is NOT inherited onto form controls (_preamble.css
+  // resets only their margins), so without an explicit family the title span
+  // computes Arial here — the trap the font-contract gate exists to catch.
+  // `width:auto` is the same guard the waypoint pips below need, for the
+  // legacy unscoped `button{width:100%}` leak.
+  + '.tele-cell-btn{font-family:inherit;font-size:inherit;color:inherit;text-align:left;width:auto;cursor:pointer}'
+  + '.tele-cell-btn:hover{background:rgba(255,255,255,0.06);border-color:var(--border-subtle,rgba(255,255,255,0.16))}'
+  + '.tele-cell-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  // Touch target: documented exception to the 44x44 baseline. These are compact
+  // dashboard stat cells whose height is load-bearing for the 4-cell floor the
+  // user asked for ("a min of 4 cells" in a 2x2 grid); the whole cell is the
+  // hit area, and the strip is pointer-first on a desktop shell.
   // 3-Pip Waypoint Stepper
   + '.tp-pip-stepper{display:flex;align-items:center;justify-content:space-between;position:relative;padding:2px 6px}'
   + '.tp-pip-line{position:absolute;top:50%;left:12px;right:12px;height:2px;background:rgba(255,255,255,0.1);z-index:1;transform:translateY(-50%)}'
@@ -1149,18 +1163,61 @@ function readProfileIncomplete() {
   return out;
 }
 
+// How many trips the user has actually completed.
+//
+// This used to read `td_trip_history` and fall back to
+// `window.lastApiResult.trips`. NEITHER IS EVER WRITTEN: `td_trip_history` is
+// a dead key (grep finds this read and no writer), and no producer sets
+// `lastApiResult.trips`. So the cell asserted "No trips" for users who have
+// completed trips (user report), and it read as a WARNING (`is-warn`) rather
+// than as missing data.
+//
+// The real trip history lives under the SAME key cascade every other stats
+// surface already reads — UserStatsRepository, StatsPanel,
+// AchievementRepository and AchievementsPanel all list these five in this
+// order and take the first non-empty array:
+//
+//   trip_dialed_pastLogs_cache, mission_history_logs, td_trips,
+//   td_trip_logs, td_past_trips
+//
+// The cell prefers the in-memory repository (UserStatsRepository, the owner
+// `globalGetDashboardHeroStats()` already delegates to, so the radar and the
+// dashboard hero cannot disagree about the same number) and falls back to
+// that cascade. Every layer is defensive: a missing repo or unparseable JSON
+// degrades to the next layer, and never throws.
+var TRIP_HISTORY_KEYS = [
+  'trip_dialed_pastLogs_cache',
+  'mission_history_logs',
+  'td_trips',
+  'td_trip_logs',
+  'td_past_trips',
+];
 function readTripCount() {
   if (typeof window === 'undefined' || !window.localStorage) return 0;
+  // 1. The owner. Reads the in-memory TripLogsRepository, then its own
+  //    `td_user_stats` cache, then the array cascade itself.
   try {
-    var raw = window.localStorage.getItem('td_trip_history');
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed.length;
+    var repo = window.UserStatsRepository;
+    if (repo && typeof repo.get === 'function') {
+      var stats = repo.get();
+      if (stats && typeof stats.tripsCount === 'number' && stats.tripsCount > 0) {
+        return stats.tripsCount;
+      }
     }
   } catch (_) {}
+  // 2. The localStorage cascade, in the canonical order.
   try {
-    if (typeof window !== 'undefined' && window.lastApiResult && window.lastApiResult.trips) {
-      return window.lastApiResult.trips;
+    for (var ki = 0; ki < TRIP_HISTORY_KEYS.length; ki++) {
+      var raw = window.localStorage.getItem(TRIP_HISTORY_KEYS[ki]);
+      if (!raw) continue;
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.length;
+      // A {logs:[…]} / {trips:[…]} wrapper is written by the journal surfaces;
+      // count the inner array rather than reporting 0 for a populated history.
+      if (parsed && typeof parsed === 'object') {
+        var inner = parsed.logs || parsed.trips;
+        if (Array.isArray(inner) && inner.length > 0) return inner.length;
+      }
     }
   } catch (_) {}
   return 0;
@@ -2529,13 +2586,58 @@ function _wireCardInspectorClick(slotEl) {
   slotEl.addEventListener('click', onClick);
 }
 
+// ── Dashboard radar cells: one delegated listener for the whole strip ──────
+// Delegated on the slot (not per cell) because the strip is rebuilt by
+// innerHTML on every mount and every live-sync, so per-cell listeners would
+// have to be re-attached on each repaint — the same one-owner argument as
+// wireCardToggle (AGENTS: wire on every repaint, not once).
+//
+// The panel is opened by NAME through globalOpenWidgetFullPanel, which is the
+// single owner of that mapping (PANEL_MAP first, then the `XFull` variant,
+// then a convention mount function). The radar deliberately never hard-codes a
+// panel id, so it cannot drift from the registry.
+function _wireRadarCellClick(slotEl) {
+  if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+  if (slotEl.__tpRadarWired) return;
+  slotEl.__tpRadarWired = true;
+  var onClick = function (ev) {
+    var t = ev && ev.target;
+    var cell = t && t.closest ? t.closest('[data-tp-radar]') : null;
+    if (!cell) return;
+    var name = cell.getAttribute && cell.getAttribute('data-tp-radar');
+    if (!name) return;
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { window.globalOpenWidgetFullPanel(name); } catch (_) { /* best-effort, like every other cell action */ }
+    }
+  };
+  slotEl.__tpRadarClick = onClick;
+  slotEl.addEventListener('click', onClick);
+}
+
 // ── Dashboard radar block (trip_dialer_v2_mockup §13) ───────────────────────
 // App-level prep telemetry for the DASHBOARD surface: Home Base / Gear
 // Closet / Saved Routes / Favourites. Renders in every phase on the
 // dashboard (the dashboard surface owns no trip lifecycle); the trip-level
 // trackers stay on the Active Trip surface.
-function _teleCell(icon, title, val, state) {
-  return '<div class="tele-cell"><div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">' + icon + '</span><span class="tele-cell-title">' + _esc(title) + '</span></div><span class="tele-cell-val ' + (state || '') + '">' + _esc(val) + '</span></div>';
+// `target` is the name of the WIDGET whose panel this cell opens, and it is
+// optional on purpose: a cell becomes a real <button> if and only if a panel
+// genuinely exists behind it. Home Base, Emergency Contact and Crew have no
+// single panel of their own, so they stay inert <div>s rather than shipping a
+// button that opens something unrelated.
+//
+// A native <button>, not a div with role="button": Enter and Space, the tab
+// order and the button role then come from the platform instead of from a
+// hand-rolled keydown handler. Two things fall out of that for free — the
+// accessible name is the cell's own text ("Gear Closet 12 Items", with the
+// emoji already aria-hidden), and _wireCardInspectorClick below already skips
+// clicks landing on a button, so a radar cell can no longer also trigger
+// "open this widget's full panel".
+function _teleCell(icon, title, val, state, target) {
+  var inner = '<div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">' + icon + '</span><span class="tele-cell-title">' + _esc(title) + '</span></div><span class="tele-cell-val ' + (state || '') + '">' + _esc(val) + '</span>';
+  if (target) {
+    return '<button type="button" class="tele-cell tele-cell-btn" data-tp-radar="' + _esc(target) + '">' + inner + '</button>';
+  }
+  return '<div class="tele-cell">' + inner + '</div>';
 }
 
 // The radar renders a FIXED 4 cells, filled from a PRIORITISED POOL of
@@ -2561,8 +2663,13 @@ function _teleCell(icon, title, val, state) {
 var RADAR_CELL_COUNT = 4;
 function _buildDashboardRadar(locale) {
   var baseName = readHomeBaseName();
-  // Each entry is { plugin? , html() } - html() is called only once the entry
-  // is known to be available, so an off plugin's reader is never even read.
+  // Each entry is { plugin? , target? , html(target) } - html() is called
+  // only once the entry is known to be available, so an off plugin's reader is
+  // never even read. `target` is the ONE place a cell's panel is declared:
+  // the render loop hands it to _teleCell, which is what makes the cell a
+  // button. It is deliberately not also passed as a literal at the call site
+  // — that is how it was written first, and the literal silently won, leaving
+  // the descriptor untested.
   var pool = [
     { // Home Base is core (owned by no plugin).
       html: function () {
@@ -2571,7 +2678,7 @@ function _buildDashboardRadar(locale) {
           baseName ? 'is-succ' : 'is-warn');
       }
     },
-    { plugin: 'gearManager', html: function () {
+    { plugin: 'gearManager', target: 'GearCloset', html: function (target) {
         var gearCount = readGearItemCount();
         return _teleCell('🎒', _t(locale, 'dashboard.widget.tripDialer.radarGearCloset', 'Gear Closet'),
           gearCount > 0
@@ -2579,10 +2686,10 @@ function _buildDashboardRadar(locale) {
                 ? _t(locale, 'dashboard.widget.tripDialer.radarItemOne', '1 Item')
                 : _t(locale, 'dashboard.widget.tripDialer.radarItems', '{n} Items', { n: gearCount }))
             : _t(locale, 'dashboard.widget.tripDialer.radarItemsEmpty', '0 Items ⚠️'),
-          gearCount > 0 ? 'is-succ' : 'is-warn');
+          gearCount > 0 ? 'is-succ' : 'is-warn', target);
       }
     },
-    { plugin: 'map', html: function () {
+    { plugin: 'map', target: 'SavedRoutes', html: function (target) {
         var routes = readSavedRoutesSummary();
         return _teleCell('🗺️', _t(locale, 'dashboard.widget.tripDialer.radarSavedRoutes', 'Saved Routes'),
           routes.count > 0
@@ -2594,10 +2701,10 @@ function _buildDashboardRadar(locale) {
                       ? _t(locale, 'dashboard.widget.tripDialer.radarRouteOne', '1 Route')
                       : _t(locale, 'dashboard.widget.tripDialer.radarRoutes', '{n} Routes', { n: routes.count })))
             : _t(locale, 'dashboard.widget.tripDialer.radarRoutesNone', 'No routes'),
-          routes.count > 0 ? 'is-succ' : 'is-warn');
+          routes.count > 0 ? 'is-succ' : 'is-warn', target);
       }
     },
-    { plugin: 'locations', html: function () {
+    { plugin: 'locations', target: 'Favourites', html: function (target) {
         var favCount = readFavouritesCount();
         return _teleCell('🌟', _t(locale, 'dashboard.widget.tripDialer.radarFavourites', 'Favourites'),
           favCount > 0
@@ -2605,12 +2712,12 @@ function _buildDashboardRadar(locale) {
                 ? _t(locale, 'dashboard.widget.tripDialer.radarSpotOne', '1 Spot')
                 : _t(locale, 'dashboard.widget.tripDialer.radarSpots', '{n} Spots', { n: favCount }))
             : _t(locale, 'dashboard.widget.tripDialer.radarSpotsNone', 'No spots'),
-          favCount > 0 ? 'is-succ' : 'is-warn');
+          favCount > 0 ? 'is-succ' : 'is-warn', target);
       }
     },
     // ── Core facts: the fill. No plugin owns these, so they are the ones
     //    that make the 4-cell floor hold on any plugin set.
-    { html: function () { // Trip History
+    { target: 'TripHistory', html: function (target) { // Trip History
         var trips = readTripCount();
         return _teleCell('📜', _t(locale, 'dashboard.widget.tripDialer.radarTripHistory', 'Trip History'),
           trips > 0
@@ -2618,10 +2725,10 @@ function _buildDashboardRadar(locale) {
                 ? _t(locale, 'dashboard.widget.tripDialer.radarTripOne', '1 Trip')
                 : _t(locale, 'dashboard.widget.tripDialer.radarTrips', '{n} Trips', { n: trips }))
             : _t(locale, 'dashboard.widget.tripDialer.radarTripsNone', 'No trips'),
-          trips > 0 ? 'is-succ' : 'is-warn');
+          trips > 0 ? 'is-succ' : 'is-warn', target);
       }
     },
-    { html: function () { // Achievements
+    { target: 'Achievements', html: function (target) { // Achievements
         var unlocked = readAchievementCount();
         return _teleCell('🏅', _t(locale, 'dashboard.widget.tripDialer.radarAchievements', 'Achievements'),
           unlocked > 0
@@ -2629,7 +2736,7 @@ function _buildDashboardRadar(locale) {
                 ? _t(locale, 'dashboard.widget.tripDialer.radarUnlockedOne', '1 Unlocked')
                 : _t(locale, 'dashboard.widget.tripDialer.radarUnlocked', '{n} Unlocked', { n: unlocked }))
             : _t(locale, 'dashboard.widget.tripDialer.radarUnlockedNone', 'None yet'),
-          unlocked > 0 ? 'is-succ' : 'is-warn');
+          unlocked > 0 ? 'is-succ' : 'is-warn', target);
       }
     },
     { html: function () { // Emergency contact - the SOS channel
@@ -2660,7 +2767,9 @@ function _buildDashboardRadar(locale) {
   for (var i = 0; i < pool.length && rendered < RADAR_CELL_COUNT; i++) {
     var entry = pool[i];
     if (entry.plugin && !isPluginEnabled(entry.plugin)) continue;
-    cells += entry.html();
+    // `target` is undefined for a cell with no panel behind it, which is what
+    // makes _teleCell fall back to the inert <div>.
+    cells += entry.html(entry.target);
     rendered++;
   }
   return '<div class="tp-tracker-box td-radar-block" id="radar-block">'
@@ -3947,6 +4056,7 @@ function mountTripDialerWidget(slotEl, props) {
   // listener lives on the persistent slot element (survives innerHTML
   // replacement in the real DOM) and is skipped for interactive targets.
   _wireCardInspectorClick(slotEl);
+  _wireRadarCellClick(slotEl);
 
   // Set bindings explicitly on slot DOM
   setBind(slotEl, 'tp-active-name', trailhead);

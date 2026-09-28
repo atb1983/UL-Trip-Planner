@@ -3727,7 +3727,12 @@
           _insertAtCategorySub(plan, addEntry, opts.category, opts.sub);
         }
       }
-      if (opts.ghost) {
+// The ghost map means "PACKED and not in the closet": _mergeGhostRows
+      // re-renders every entry with `packed: true`, and the Weight widget warns
+      // "packed but not in closet yet". So an UNPACKED add must not be
+      // registered here or the row silently becomes packed again on the next
+      // load — the exact auto-pack the quick-add path stopped doing.
+      if (opts.ghost && !opts.unpacked) {
         ghosts[name] = {
           cat: opts.category || 'Essentials',
           wt: Number(opts.weight) || 0,

@@ -4974,8 +4974,17 @@ tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', func
   tester.assert(sc.seen.weatherFetched === true, 'weather fetched when the weather plugin is on');
   tester.assert(sc.seen.pitchInput && typeof sc.seen.pitchInput === 'object', 'pitch blend runs when the pitch plugin is on');
   tester.assert(sc.seen.moonFetched === true, 'moon fetched when the celestial plugin is on');
-  tester.assert(sc.seen.gearFetched === true, 'packed gear list read when gearManager is on');
-  tester.assert(hasDeduction(r.deductions, 'Pack weight'), 'gear penalty applied when gearManager is on');
+  // The closet list is NOT the pack-weight source any more (Group 24-Z): the
+  // penalty reads the packed checklist. What still gates on gearManager is the
+  // row itself.
+  // getGearList() has ONE remaining reader in this path — atHeadlampStatus,
+  // for the 'No headlamp' row, which is legitimately closet-scoped (do you own
+  // one?). It needs a scored night, which this fixture has none of, so nothing
+  // reads it: pack weight no longer derives from the closet (Group 24-Z pins
+  // the number it derives from instead).
+  // (truthiness, not ===: an untouched spy is undefined, not false)
+  tester.assert(!sc.seen.gearFetched,
+    'scoring no longer reads the whole-closet gear list');
 
   // Weather plugin OFF → no weather fetch, no weather deductions, no pitch blend.
   sc = makeScoreSandbox({ plugin_weather: 'false' });
@@ -5003,11 +5012,100 @@ tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', func
   // goal is skipped too — no gear surface, no gear penalty (2026-08).
   sc = makeScoreSandbox({ plugin_gearManager: 'false' });
   r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
-  tester.assert(sc.seen.gearFetched === undefined, 'gearManager OFF → packed gear list never read');
+  tester.assert(!hasDeduction(r.deductions, 'Pack weight'), 'gearManager OFF → no Pack weight row');
   tester.assert(!hasDeduction(r.deductions, 'Pack weight'), 'gearManager OFF → no gear-list weight penalty');
   r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, packWeight: 12 });
   tester.assert(!hasDeduction(r.deductions, 'Pack weight'),
     'gearManager OFF → no Pack weight penalty even with a designer packWeight goal');
+
+// ── Pack weight counts PACKED CARRY items, not the whole closet ──
+// User report: "is this taking into account the gear checklist packed
+// elements??? or the whole gear closet ??" It was the closet: the deduction
+// summed every item in appDataStore.getGearList() and then printed "Pack
+// 12.3 kg", while the Gear Pack, the pack canvas and the hero BPW chip all
+// counted packed carry items (atComputeBpwG).
+//
+// NOTE on the closet spy below: getGearList IS still read during scoring — but
+// by atHeadlampStatus for the "No headlamp" row, which is legitimately
+// closet-scoped. So the regression is asserted on the NUMBER the row reports,
+// never on whether the closet was touched.
+tester.group('Group 24-Z — pack weight reads the packed checklist, not the closet', function () {
+  function packSandbox(opts) {
+    opts = opts || {};
+    const win = makeDefaultSandboxWindow();
+    win.__lsStore['td_gear_checklist'] = JSON.stringify(opts.checklist || {});
+    const sb = runOrchestratorInSandbox(win);
+    sb.window.appDataStore = {
+      getGearList: function () { return opts.closet || []; },
+      getCrewMembers: function () { return []; }
+    };
+    sb.window.lastApiResult = { totalList: opts.totalList || [] };
+    return sb;
+  }
+  const dedOf = function (deds, label) {
+    for (var i = 0; i < deds.length; i++) { if (deds[i].label === label) return deds[i]; }
+    return null;
+  };
+
+  const CARRY = { name: 'Tent', weight: 6000, weightType: 'carry' };
+  const SHELTER = { name: 'Tarp', weight: 500, weightType: 'carry' };
+
+  // The closet holds 14.5 kg but only the Tent (6.0 kg) is packed. The OLD code
+  // summed the closet and reported 15 points as a "Heavy" tier; the packed figure
+  // is 6.0 kg, a Lightweight tier. This fixture reproduces that exact difference,
+  // so the assertion below IS the reported bug.
+  let sb = packSandbox({
+    totalList: [CARRY, SHELTER, { name: 'Spare', weight: 8500, weightType: 'carry' }],
+    checklist: { Tent: true },
+    closet: [{ name: 'Spare', weight: 8500 }, { name: 'Tent', weight: 6000 }]
+  });
+  let r = sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  let pw = dedOf(r.deductions, 'Pack weight');
+  tester.assert(!!pw, 'the Pack weight row still appears');
+  tester.assert(pw && pw.val === 5,
+    'only PACKED carry weight counts: 6.0 kg packed → Lightweight −5, NOT the 14.5 kg closet’s −15 Heavy tier that was reported (got: '
+    + (pw ? pw.val : 'none') + ')');
+  tester.assert(pw && /6\.0 kg/.test(pw.why || ''),
+    'the row states the packed weight it used (got: ' + JSON.stringify(pw && pw.why) + ')');
+  tester.assert(!/14\.5 kg/.test((pw && pw.why) || ''),
+    'the row never quotes the closet total as the pack weight');
+
+  // Nothing packed → the row is still there, at −0, and takes nothing off.
+  sb = packSandbox({ totalList: [CARRY, SHELTER], checklist: {} });
+  r = sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  pw = dedOf(r.deductions, 'Pack weight');
+  tester.assert(!!pw && pw.val === 0,
+    'nothing packed → the row states the check and takes NO penalty (got: ' + JSON.stringify(pw) + ')');
+  tester.assert(pw && !pw.why,
+    'the empty row leaves its copy to the render layer so it can be localized');
+
+  // No pack data at all → no row (a trip with no gear list has no pack to check).
+  sb = packSandbox({ totalList: [], checklist: {} });
+  r = sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  tester.assert(!dedOf(r.deductions, 'Pack weight'),
+    'no gear list at all → no Pack weight row (a calm trip still shows zero deductions)');
+
+  // Worn and consumable packed items are excluded (the canonical BPW rule).
+  sb = packSandbox({
+    totalList: [CARRY, { name: 'Jacket', weight: 700, weightType: 'worn' },
+      { name: 'Fuel', weight: 400, weightType: 'consumable' }],
+    checklist: { Tent: true, Jacket: true, Fuel: true }
+  });
+  r = sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  pw = dedOf(r.deductions, 'Pack weight');
+  tester.assert(pw && /6\.0 kg/.test(pw.why || ''),
+    'packed WORN and CONSUMABLE items are excluded from pack weight (got: ' + JSON.stringify(pw && pw.why) + ')');
+
+  // gearManager OFF → no pack row at all (2026-08 user request, unchanged).
+  const winOff = makeDefaultSandboxWindow();
+  winOff.__lsStore['plugin_gearManager'] = 'false';
+  winOff.__lsStore['td_gear_checklist'] = JSON.stringify({ Tent: true });
+  const sbOff = runOrchestratorInSandbox(winOff);
+  sbOff.window.lastApiResult = { totalList: [CARRY] };
+  const rOff = sbOff.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  tester.assert(!dedOf(rOff.deductions, 'Pack weight'),
+    'gearManager OFF → no Pack weight row at all, even with gear packed');
+});
 
   // Route pacing: distance ÷ duration vs the activity's daily capacity.
   // Over capacity → Route pacing deduction (user request 2026-08 — no more

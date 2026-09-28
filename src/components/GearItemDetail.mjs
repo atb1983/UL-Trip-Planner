@@ -166,6 +166,11 @@
       // chip temp-bar gradient.)
       '.gp-badge { font-size:8px; font-weight:800; letter-spacing:0.3px; padding:3px 7px; border-radius:5px; flex-shrink:0; } ' +
       '.gp-badge[title] { cursor:help; } ' +
+      // ✨-only recommended chip (user: the word is a tooltip, the glyph is the badge). Its own
+      // rule, because the base badge is padded for a WORD and the MUST / NOT IN CLOSET
+      // chips beside it still carry one. Square-ish and centred so the glyph sits on the
+      // same optical axis as the neighbouring badges.
+      '.gp-badge-ico { padding:1px 5px; display:inline-flex; align-items:center; justify-content:center; line-height:1.3; font-size:11px; letter-spacing:0; } ' +
       // Badge palette comes from the canonical tokens (_tokens.css
       // --badge-*-color/bg/border) — the SAME palette the optimizer's
       // matrix chips use; the literals below are only pre-boot fallbacks.

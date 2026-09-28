@@ -114,6 +114,17 @@ export const EXPECTED = Object.freeze({
     // characters. Same reasoning as every prior raise: the bound exists to
     // catch a runaway insertion or an accidental dict reset, not to cap
     // localization. Headroom kept at ~3.6K.
+      // raised 729K → 732K (2026-09, thirty-first pass):
+    // the Pitch Guide night rows now name their DAY in every case
+    // (widget.pitch.night.tonight / tomorrow / morningWord — EN+ES), because
+    // the overnight-low row fell back to a bare "Overnight low 08:00" with no
+    // way to tell which night the hour belonged to. The date-less
+    // widget.pitch.night.lowTag key is retired in the same pass, so the net
+    // growth is three short keys, not six.
+    // Measured 729,086 at the raise, so the 729K cap was tripped by ~86
+    // characters. Same reasoning as every prior raise: the bound exists to
+    // catch a runaway insertion or an accidental dict reset, not to cap
+    // localization. Headroom kept at ~2.9K.
       // raised 732K → 735K (2026-09, thirty-second pass):
     // the Lunar Forecast panel stops shipping hardcoded English: the condensed
     // "Open Full {n}-Day Forecast" CTA, the hero day-nav / Plan-Trip / trip-
