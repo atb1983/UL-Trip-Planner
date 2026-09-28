@@ -1806,9 +1806,14 @@
           html += '<tr class="gc-group-row" data-group="' + _esc(grp.key) + '" data-gc-depth="' + depth + '"'
             + (grp.tint ? ' style="--gc-group-tint:' + _esc(grp.tint) + '"' : '') + '>'
             + '<td colspan="8" class="gc-group-hdr-cell" data-gc-depth="' + depth + '">'
+            // The cell's contents are ONE inline-flex row, so the label, the
+            // count pill and the 20px "+" share a centre line instead of
+            // straddling the text baseline (user request). The td itself stays
+            // display:table-cell (a flex td loses its colspan box).
+            + '<span class="gc-group-hdr-in">'
             + grp.iconHtml + ' ' + _esc(grp.label)
             + '<span class="gc-group-count">' + grp.items.length + '</span>'
-            + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</td></tr>';
+            + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</span></td></tr>';
         },
         function (grp, item) { html += _gcTableRowHtml(item, items.indexOf(item)); });
       html += '</tbody></table></div>';
