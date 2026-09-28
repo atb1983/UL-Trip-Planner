@@ -1,0 +1,10 @@
+import fs from 'fs';
+import { GearKit } from '../src/services/GearKit.mjs';
+const prof = await import('../scripts/gear-axis-profile.mjs');
+const doc = fs.readFileSync('docs/gear-optimizer-engine.md', 'utf8');
+const sec = doc.slice(doc.indexOf('### 15.2'), doc.indexOf('### 15.3'));
+const rendered = prof.renderShapeTable(prof.shapeProfiles(GearKit)).split('\n');
+console.log('--- derived ---');
+rendered.forEach((l) => console.log((sec.indexOf(l) === -1 ? 'MISS ' : 'ok   ') + l));
+console.log('--- doc rows ---');
+sec.split('\n').filter((l) => /^\| (Clothing|Companion|Sleep|Shelter|Cook|Essentials|Other) /.test(l)).forEach((l) => console.log('     ' + l));

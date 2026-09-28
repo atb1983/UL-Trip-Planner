@@ -1,0 +1,110 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>.gconfirm-overlay {
+  position: fixed; inset: 0; z-index: 100090;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex; align-items: center; justify-content: center;
+  animation: gconfirmFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  padding: 16px;
+}
+.gconfirm-overlay.opening { opacity: 0; }
+.gconfirm-overlay.open { opacity: 1; }
+@keyframes gconfirmFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gconfirmSlideUp {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.gconfirm-card {
+  background: linear-gradient(135deg, rgba(22, 26, 48, 0.97) 0%, rgba(13, 15, 29, 0.97) 100%);
+  border: 1px solid rgba(231, 76, 60, 0.45);
+  border-top: 5px solid var(--gconfirm-type, #e74c3c);
+  border-radius: 14px;
+  padding: 28px 26px 22px;
+  max-width: 560px;
+  width: 100%;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7), inset 0 0 50px var(--gconfirm-glow, rgba(231, 76, 60, 0.15));
+  animation: gconfirmSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  color: #fff;
+  box-sizing: border-box;
+}
+.gconfirm-card--rich {
+  max-width: 820px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.gconfirm-card--rich .gconfirm-items {
+  max-height: min(46dvh, 420px);
+  min-height: 0;
+  flex: 0 1 auto;
+}
+.gconfirm-card--rich .gconfirm-actions { margin-top: 0; flex-shrink: 0; }
+.gconfirm-card--rich .gconfirm-title, .gconfirm-card--rich .gconfirm-message, .gconfirm-card--rich .gconfirm-icon { flex-shrink: 0; }
+.gconfirm-icon {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--gconfirm-icon-bg, rgba(231, 76, 60, 0.15));
+  border: 1px solid var(--gconfirm-icon-border, rgba(231, 76, 60, 0.4));
+  color: var(--gconfirm-icon-color, #ff7675);
+  font-size: 32px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 18px;
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);
+}
+.gconfirm-title { margin: 0 0 10px 0; text-align: center; font-size: 18px; font-weight: 800; letter-spacing: 0.2px; color: #fff; }
+.gconfirm-message { margin: 0 0 18px 0; text-align: center; font-size: 13px; line-height: 1.55; color: #cdd6f4; }
+.gconfirm-message strong { color: var(--gconfirm-type, #fbbf24); font-weight: 800; }
+.gconfirm-items { margin: 0 0 18px 0; max-height: 130px; overflow-y: auto; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 8px 10px; }
+.gconfirm-item { font-size: 12px; color: #fff; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.gconfirm-day { margin: 6px -10px 2px; padding: 5px 10px; background: rgba(255, 255, 255, 0.05); border-top: 1px solid rgba(255, 255, 255, 0.1); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.gconfirm-day:first-child { margin-top: 0; border-top: none; }
+.gconfirm-day-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--accent, #06b6d4); }
+.gconfirm-item:last-child { border-bottom: none; }
+.gconfirm-item-title { font-weight: 800; letter-spacing: 0.2px; color: #fff; font-size: 12.5px; }
+.gconfirm-item-sev { font-size: 9px; font-weight: 800; letter-spacing: 0.5px; padding: 1px 5px; border-radius: 5px; flex-shrink: 0; }
+.gconfirm-item-sev.high { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+.gconfirm-item-sev.med { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+.gconfirm-item-time { font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8); padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); flex-shrink: 0; white-space: nowrap; }
+.gconfirm-item-sub { color: var(--text-tertiary, #94a3b8); font-size: 11px; margin-left: 4px; }
+.gconfirm-item-more { font-size: 11px; color: #aaa; padding: 6px 0 0; font-style: italic; text-align: center; }
+.gconfirm-compare { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px 0; text-align: left; }
+.gconfirm-compare-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: 9px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.16); }
+.gconfirm-compare-row.rec { background: rgba(6, 182, 212, 0.10); border: 1px solid rgba(6, 182, 212, 0.30); }
+.gconfirm-compare-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-tertiary, #94a3b8); flex-shrink: 0; }
+.gconfirm-compare-row.rec .gconfirm-compare-lbl { color: var(--accent, #06b6d4); }
+.gconfirm-compare-val { font-size: 13px; font-weight: 700; color: var(--text-primary, #e2e8f0); text-align: right; white-space: nowrap; }
+.gconfirm-compare-row.rec .gconfirm-compare-val { font-weight: 800; color: var(--accent, #06b6d4); }
+.gconfirm-compare-tip { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 9px; background: rgba(234, 179, 8, 0.08); border: 1px solid rgba(234, 179, 8, 0.22); font-size: 12px; line-height: 1.55; color: var(--text-secondary, #94a3b8); text-align: left; }
+.gconfirm-actions { display: flex; gap: 10px; margin-top: 8px; }
+.gconfirm-cancel, .gconfirm-confirm {
+  flex: 1 1 0; min-width: 0; padding: 12px 14px; border-radius: 10px;
+  font-size: 13px; font-weight: 800; cursor: pointer;
+  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  border: none; outline: none; font-family: inherit;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  line-height: 1.25;
+}
+.gconfirm-cancel { background: rgba(255, 255, 255, 0.06); color: #ccc; border: 1px solid rgba(255, 255, 255, 0.1); }
+.gconfirm-cancel:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.gconfirm-cancel:active { transform: scale(0.97); }
+.gconfirm-extra {
+  flex: 1 1 0; min-width: 0; padding: 12px 14px; border-radius: 10px;
+  font-size: 13px; font-weight: 800; cursor: pointer;
+  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid rgba(239, 68, 68, 0.45); outline: none; font-family: inherit;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  background: rgba(239, 68, 68, 0.12); color: #fca5a5;
+}
+.gconfirm-extra:hover { background: rgba(239, 68, 68, 0.24); color: #fff; }
+.gconfirm-extra:active { transform: scale(0.97); }
+.gconfirm-confirm {
+  background: var(--gconfirm-grad, linear-gradient(135deg, #e74c3c 0%, #c0392b 100%));
+  color: #fff;
+  box-shadow: 0 4px 14px var(--gconfirm-shadow, rgba(231, 76, 60, 0.4));
+}
+.gconfirm-confirm:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 6px 18px var(--gconfirm-shadow, rgba(231, 76, 60, 0.55)); }
+.gconfirm-confirm:active { transform: scale(0.97); }
+.gconfirm-confirm:focus-visible, .gconfirm-cancel:focus-visible, .gconfirm-extra:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+body{margin:0;background:#0b0f19;}</style></head><body><div class="gconfirm-overlay open"><div class="gconfirm-card gconfirm-card--rich" style="--gconfirm-type:#ef4444;--gconfirm-glow:rgba(239,68,68,.15);--gconfirm-grad:linear-gradient(135deg,#ef4444 0%,#b91c1c 100%);--gconfirm-icon-bg:rgba(239,68,68,.15);--gconfirm-icon-border:rgba(239,68,68,.4);--gconfirm-icon-color:#ff7675;--gconfirm-shadow:rgba(239,68,68,.4);border-color:rgba(239,68,68,.45);"><div class="gconfirm-icon" aria-hidden="true">⚠️</div><h3 class="gconfirm-title" id="gconfirm-title">Review serious hazards</h3><p class="gconfirm-message" id="gconfirm-msg">These conditions may affect your route. Review and acknowledge them before continuing.<br><br><b>🎯 Trip Score 60/100 — Some caution needed</b><br><br>Mostly ready — but the serious hazards above need your attention before you start.</p><div class="gconfirm-items"><div class="gconfirm-item">🎒  <span class="gconfirm-item-title">Gear pack not confirmed</span><span class="gconfirm-item-sub">No gear packed yet</span></div><div class="gconfirm-item">🌧️ <span class="gconfirm-item-sev high">HIGH</span> <span class="gconfirm-item-title">High rain probability 100%</span><span class="gconfirm-item-sub">Waterproof layers essential. Expect wet conditions and reduced visibility.</span></div><div class="gconfirm-item">🕷️ <span class="gconfirm-item-sev med">MED</span> <span class="gconfirm-item-title">Tick season is active</span><span class="gconfirm-item-sub">Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.</span></div><div class="gconfirm-item">🌊 <span class="gconfirm-item-sev med">MED</span> <span class="gconfirm-item-title">Flash flood risk</span><span class="gconfirm-item-sub">Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.</span></div></div><div class="gconfirm-actions"><button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">Cancel</button><button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">Acknowledge &amp; Review Gear</button></div></div></div></body></html>
