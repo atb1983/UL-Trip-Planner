@@ -1375,6 +1375,44 @@ export const ACTIVITY_EMOJI = {
 export const ACTIVITY_LABELS = {
   hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking'
 };
+// Dict keys for the four canonical activities. ACTIVITY_LABELS above stays the
+// English vocabulary (it is what an export, a route name and a PDF read), and
+// activityLabel() is what a VISIBLE label reads — "Hiking" on a Spanish screen
+// was English because every surface indexed ACTIVITY_LABELS directly, and the
+// map has no locale of its own.
+export const ACTIVITY_LABEL_KEYS = {
+  hiking: 'route.activity.hiking', cycling: 'route.activity.cycling',
+  running: 'route.activity.running', walking: 'route.activity.walking'
+};
+
+/**
+ * The display label for a route activity, in the current UI locale.
+ *
+ * A CUSTOM activity carries a name the user typed, so it is returned verbatim
+ * (with a capitalized fallback when they typed none) — translating it would
+ * rename the user's own activity. An unknown id is likewise passed through: the
+ * caller's vocabulary is better than a wrong guess. `opts.t` is injectable for
+ * tests; it defaults to the app's translator.
+ *
+ * @param {string} id route activity id ('hiking' | 'cycling' | 'custom' | …)
+ * @param {{customName?: string, t?: Function}} [opts]
+ * @returns {string}
+ */
+export function activityLabel(id, opts) {
+  var options = opts || {};
+  var translate = typeof options.t === 'function' ? options.t : t;
+  var act = String(id == null ? '' : id).toLowerCase();
+  if (act === 'custom') {
+    var typed = options.customName != null ? String(options.customName).trim() : '';
+    return typed || translate('route.activity.custom', 'Custom');
+  }
+  var key = ACTIVITY_LABEL_KEYS[act];
+  if (key) {
+    var localized = translate(key, '');
+    if (localized && localized !== key) return localized;
+  }
+  return ACTIVITY_LABELS[act] || String(id == null ? '' : id);
+}
 export const TRANSPORT_EMOJI = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
 export const TRANSPORT_LABELS = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
 
@@ -1777,6 +1815,8 @@ if (typeof window !== 'undefined') {
     activeRouteKey: activeRouteKey,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,
     ACTIVITY_LABELS: ACTIVITY_LABELS,
+    ACTIVITY_LABEL_KEYS: ACTIVITY_LABEL_KEYS,
+    activityLabel: activityLabel,
     TRANSPORT_EMOJI: TRANSPORT_EMOJI,
     TRANSPORT_LABELS: TRANSPORT_LABELS,
     ACTIVITY_TRANSPORT: ACTIVITY_TRANSPORT,
