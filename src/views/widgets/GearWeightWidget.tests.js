@@ -402,7 +402,8 @@ async function runTests() {
     t.assert(html.indexOf('Confirm gear packed (0/1)') !== -1, 'empty pack → Confirm CTA says Confirm gear packed (0/1)');
     t.assert(html.indexOf('gw-confirm-btn warning') !== -1,
       'empty pack → Confirm CTA flips to the amber warning state');
-    t.assert(html.indexOf('gw-tip-warn') !== -1, 'empty pack → the tip carries the warn treatment');
+    t.assert(html.indexOf('gw-tip-warn') === -1,
+      'empty pack → no tip here any more; the warn treatment belongs to the pack advisory card');
     t.assert(html.indexOf('gw-warn') === -1,
       'empty pack → NO legacy gw-warn pill class on a value (user request)');
     t.assert(html.indexOf('DIALED UL') === -1 && html.indexOf('SUB-4.5KG') === -1,
@@ -579,8 +580,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
     const slot2 = buildMockSlot();
     sbEmpty.sandbox.window.mountGearWeightWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
-      'nothing packed (even with a closet) keeps the amber tip');
+    t.assert(slot2._innerHTML.indexOf('gw-tip-warn') === -1,
+      'nothing packed (even with a closet) states its empty-load advice in the advisory card, not here');
     t.assert(slot2._innerHTML.indexOf('0 of 0 Packed (0%)') === -1,
       'an unpacked closet item is never a vacant 0 of 0 row');
     t.assert(slot2._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1,
@@ -726,10 +727,13 @@ async function runTests() {
       'imports the canonical _packedKeySet from GearPackCore');
   });
 
-  await tester.group('ⓘ advice icon toggles the tip popover in the hero (user request)', (t) => {
-    // The optimization advice lives behind a small icon at the RIGHT of the
-    // hero — clicking toggles the tip popover below instead of a full-width
-    // text row.
+  await tester.group('the Base Pack Weight advice has ONE home — the pack advisory card', (t) => {
+    // This card used to own the advice behind a ⓘ popover, which said the
+    // same thing as the pack advisory card rendered directly beneath it in the
+    // Edit Pack modal ("select items in the checklist to calculate your Base
+    // Pack Weight…"). The advice moved into that card; what stays here is what
+    // only this card can state — the BPW figure, the UL badge and the one
+    // target-delta note (user: "integrate… so we only have the latter").
     const sb = buildSandbox({
       lastApiResult: { totalList: [{ name: 'Tent', weight: 6000, weightType: 'carry' }] },
       storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
@@ -737,41 +741,33 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot({ wire: true });
     sb.sandbox.window.mountGearWeightWidget(slot);
-
-    // Info button + popover present when there is advice to show (over target).
-    const infoBtn = slot._handlers['[data-gw-bpw-info]'];
-    const infoPop = slot._handlers['[data-gw-bpw-info-pop]'];
-    t.assert(infoBtn && typeof infoBtn._handlers.click === 'function',
-      'hero renders a wired ⓘ advice button');
-    t.assert(infoPop, 'tip popover exists behind the icon');
-    t.assert(infoBtn.getAttribute('aria-expanded') === null || infoBtn.getAttribute('aria-expanded') === 'false',
-      'popover starts collapsed (aria-expanded absent/false)');
-    t.assert(!infoPop.classList.contains('open'),
-      'popover starts hidden');
-
-    // Click → opens; click again → closes.
-    infoBtn._handlers.click();
-    t.assert(infoPop.classList.contains('open'), 'clicking the icon opens the tip popover');
-    t.assert(infoBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded flips to true when open');
-    infoBtn._handlers.click();
-    t.assert(!infoPop.classList.contains('open'), 'clicking again closes the popover');
-    t.assert(infoBtn.getAttribute('aria-expanded') === 'false', 'aria-expanded flips back to false');
-  });
-
-  await tester.group('dialed pack hides the ⓘ advice icon (no tip to show)', (t) => {
-    // Under the UL target → the hero note states the delta; no advice row,
-    // so no ⓘ affordance.
-    const sb = buildSandbox({
-      lastApiResult: { totalList: [{ name: 'Tent', weight: 3000, weightType: 'carry' }] },
-      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountGearWeightWidget(slot);
-    t.assert(slot._innerHTML.indexOf('data-gw-bpw-info') === -1,
-      'dialed pack → no ⓘ advice icon (nothing to advise)');
-    t.assert(slot._innerHTML.indexOf('data-gw-bpw-info-pop') === -1,
-      'dialed pack → no tip popover markup');
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gw-bpw-info') === -1 && html.indexOf('data-gw-bpw-info-pop') === -1
+      && html.indexOf('gw-bpw-info') === -1 && html.indexOf('gw-tip') === -1,
+      'no ⓘ affordance, no tip popover and no tip styling hooks in the weight card');
+    t.assert(html.indexOf('Select items in the checklist') === -1
+      && html.indexOf('Only worn / consumable gear packed') === -1
+      && html.indexOf('Heaviest carry') === -1
+      && html.indexOf('Over the UL target') === -1,
+      'none of the four advice states is restated here — they are the advisory card\'s chips');
+    t.assert(html.indexOf('gw-bpw-num') !== -1 && html.indexOf('6.00') !== -1,
+      'the card still states the BPW itself (the one thing only it can say)');
+    t.assert(slot._handlers['[data-gw-bpw-info]'] === undefined
+      && slot._handlers['[data-gw-bpw-info-pop]'] === undefined,
+      'and wires no popover handlers');
+    // The owner is the pack advisory card: it computes the advice through the
+    // canonical GearLogicCore seam rather than a private weight loop.
+    const renderSrc = fs.readFileSync(path.join(__dirname, 'GearPackRender.mjs'), 'utf8');
+    t.assert(renderSrc.indexOf('window.GearLogicCore') !== -1
+      && renderSrc.indexOf('computePackWeightSummary') !== -1,
+      'the advisory card computes the Base Pack Weight through the shared GearLogicCore seam');
+    t.assert(renderSrc.indexOf("widget.gearPack.advisory.selectToCalculate") !== -1,
+      'and renders the empty-checklist warning that used to live in the popover');
+    t.assert(mjsSrc.indexOf('GearLogicCore.computePackWeightSummary') === -1,
+      'this card does not grow a second copy of that advice');
+    t.assert(mjsSrc.indexOf('infoPopHtml') === -1 && mjsSrc.indexOf('gw-bpw-info-pop') === -1
+      && !/key: 'td_gw_advice_pop'/.test(mjsSrc),
+      'and the retired popover machinery is gone from the source, not merely unreferenced');
   });
 
   await tester.group('ghost-only pack computes weight and is not flagged empty (no lastApiResult)', (t) => {

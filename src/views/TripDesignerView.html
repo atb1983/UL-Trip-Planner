@@ -963,8 +963,8 @@
   }
   .td-env-day-strip {
     display: flex;
-    gap: 4px;
-    padding: 4px 0;
+    gap: 3px;
+    padding: 2px 0;
     overflow-x: auto;
     scrollbar-width: none;
     margin-top: 8px;
@@ -979,14 +979,17 @@
      styles/_widgets.css) — this block only keeps the ONE-LINE name +
      month-prefixed day layout (user request: "place it in 1 line, add a
      prefix the day") + the legacy `_forms.css` button-margin reset. The
-     pill background/border/hover/active come from .wt-mn-tab. */
+     pill background/border/hover/active come from .wt-mn-tab, INCLUDING its
+     own compact box (2px 8px, 4px gap): this block deliberately states NO
+     padding/gap, because it used to override them LOOSER (4px 10px / 3px) and
+     that override is exactly what made the row taller and wider than the
+     selector earns (user request: "make this even more compact"). A chip is
+     therefore the canonical pill's size, and only its TYPE differs. */
   .td-env-day-chip {
     flex: 0 0 auto;
     display: inline-flex;
     flex-direction: row;
     align-items: baseline;
-    gap: 3px;
-    padding: 4px 10px;
     /* margin: 0 — neutralize the legacy unscoped `_forms.css`
        `button { margin-top: 25px }` leak so chips sit flush in the strip. */
     margin: 0;
@@ -997,13 +1000,14 @@
      of the day chips' index + weekday, and both wear the same canonical
      .wt-mn-tab pill chrome with an uppercase label to sit beside the day
      chips' uppercase weekday names. They lead the strip, widest scope first
-     (user request: "we need a NOW option as well"). */
+     (user request: "we need a NOW option as well"). A hair tighter than the
+     canonical pill's 2px 8px, since their label is one word with no index. */
   .td-env-day-chip--now,
   .td-env-day-chip--all {
-    padding: 4px 9px;
+    padding: 2px 7px;
   }
   .td-env-day-all {
-    font-size: 9px;
+    font-size: 8px;
     font-weight: 800;
     letter-spacing: 0.5px;
     text-transform: uppercase;
@@ -1011,13 +1015,15 @@
   /* Day index + weekday on ONE line (user request): "D1 WED". The chip used to
      carry the weekday, the month AND the date, which made the row taller/wider
      than the selector earns — the exact date is in the chip's accessible name
-     and in the conditions under it. */
+     and in the conditions under it. Both type sizes were shaved 1px with the
+     strip's box, so the DAY INDEX stays the chip's loud element and the
+     weekday stays a quiet second read. */
   .td-env-day-idx {
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 800;
   }
   .td-env-day-name {
-    font-size: 8px;
+    font-size: 7px;
     font-weight: 800;
     letter-spacing: 0.5px;
     text-transform: uppercase;
@@ -1338,34 +1344,18 @@
     justify-content: flex-end;
     gap: 2px 8px;
   }
-  /* Hover-revealed secondary readings: the min/max pair and the two inline
-     metrics (wind + rain). Hidden by OPACITY — never display/visibility — so
-     the row keeps its box and revealing them shifts nothing (the same rule the
-     hero chip slot and the band hover lines follow), and so the nodes stay in
-     the accessibility tree instead of existing only for pointer users. The
-     renderer owns the pair's `hidden` attribute: no value, no element.
+  /* Hover-revealed secondary readings: the two inline metrics (wind + rain).
+     Hidden by OPACITY — never display/visibility — so the row keeps its box and
+     revealing them shifts nothing (the same rule the hero chip slot and the
+     band hover lines follow), and so the nodes stay in the accessibility tree
+     instead of existing only for pointer users.
 
      The reveal target is the WHOLE GRID (user report: "it is not showing me the
      min and max temperatures when I hover over #td-env-weather-grid" — the
      trigger was the inner banner, so the grid's own padding/gap answered a
-     hover with nothing). */
-  .td-env-wx-hilo {
-    flex: 0 0 auto;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.3px;
-    white-space: nowrap;
-    color: var(--td-text-secondary, #cbd5e1);
-    opacity: 0;
-    transition: opacity 0.18s ease;
-    pointer-events: none;
-  }
-  /* The v2 inline metrics row (wind + rain) had NO rule of its own — its two
-     tiles are flex children of an inline span, so the pair sat on its own line
-     in the banner. This is that row's ONE rule, and it carries the hover state
-     with it: at rest the tiles are invisible (user request: "hide the wind and
-     rain sections unless we hover over"), and the box they occupy is kept so
-     the banner never resizes under the pointer. */
+     hover with nothing). The min/max pair that used to ride this same reveal
+     is RETIRED (user request): the banner temp already states the window
+     range, so the pair only repeated it. */
   .td-env-wx-metrics {
     flex: 0 0 auto;
     display: inline-flex;
@@ -1375,8 +1365,6 @@
     transition: opacity 0.18s ease;
     pointer-events: none;
   }
-  .td-env-weather-grid:hover .td-env-wx-hilo,
-  .td-env-weather-grid:focus-within .td-env-wx-hilo,
   .td-env-weather-grid:hover .td-env-wx-metrics,
   .td-env-weather-grid:focus-within .td-env-wx-metrics {
     opacity: 1;
@@ -1385,11 +1373,9 @@
   /* No pointer to hover with: state it rather than hiding it — a touch device
      must not lose a reading the desktop gets for free. */
   @media (hover: none) {
-    .td-env-wx-hilo,
     .td-env-wx-metrics { opacity: 1; pointer-events: auto; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .td-env-wx-hilo,
     .td-env-wx-metrics { transition: none; }
   }
   .td-env-wx-cond-txt {
@@ -9782,7 +9768,6 @@
     // Hover-revealed lo/hi pair on the conditions banner (user request: the
     // banner states the min and the max to the left of the condition text on
     // hover). Labelled so the pair is never read as a left-to-right range.
-    'designer.env.hilo': { en: 'Lo {lo}°C · Hi {hi}°C', es: 'Mín {lo}°C · Máx {hi}°C' },
     'designer.env.now': { en: 'Now', es: 'Ahora' },
     'designer.env.wind': { en: 'Wind', es: 'Viento' },
     'designer.env.uvi': { en: 'UV index', es: 'Índice UV' },

@@ -35,7 +35,7 @@
  *   - Skip dirs: node_modules, .git, .kilo, .git, dist, scripts
  *     (avoid runaway counts of the audit itself), fixtures,
  *     public/fragments, .vscode, .worktrees
- *   - Built bundles (`public/{index,landing,modals,environment,\n *     logic-tuner,import-dialog}.html`) ARE skipped because they're
+ *   - Built bundles (`public/{index,landing,modals,environment,\n *     import-dialog}.html`) ARE skipped because they're
  *     vite-emitted from the source HTML — the audit is about authored
  *     source files, and testing bundles is meaningless.
  *   - Build/tool configuration (`src/utils/config-accessor.mjs`, `eslint.config.mjs`,
@@ -93,7 +93,6 @@ const SKIP_FILES = new Set([
   'public/landing.html',
   'public/modals.html',
   'public/environment.html',
-  'public/logic-tuner.html',
   'public/import-dialog.html',
 ]);
 

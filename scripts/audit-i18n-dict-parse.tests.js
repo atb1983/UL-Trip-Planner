@@ -110,6 +110,15 @@ test('current charcount is within EXPECTED range', async () => {
   // ✨ Triggers rows (designer.triggers.*, EN+ES) — and the test NAME no longer
   // states the bound, precisely because it went stale twice while the
   // assertion below always read EXPECTED.
+  // Raised 720K → 721K (2026-09, twenty-eighth pass): the pack-summary
+  // section head's food tally (panel.gearOptimizer.foodItems, EN+ES). This file
+  // records the history but never the number — the bound is read from
+  // EXPECTED below, which is the only place it lives.
+  // Raised 721K → 725K (2026-09, twenty-ninth pass): the radar telemetry
+  // strip's full copy set (dashboard.widget.tripDialer.radar*, 28 keys EN+ES) —
+  // the strip became 4 cells filled from a prioritised pool, its four
+  // pre-existing keys were English-only fallbacks until now, and every counted
+  // cell gained a singular form ("1 Spots" was rendering literally).
   //
   // Measured on LF-normalized text (same as the audit script): the cap tracks
   // catalog size, so a CRLF checkout must not inflate the count past it.

@@ -45,7 +45,6 @@ const SKIP_EXACT_FILES = new Set([
   'public/landing.html',
   'public/modals.html',
   'public/environment.html',
-  'public/logic-tuner.html',
   'public/import-dialog.html',
 ]);
 

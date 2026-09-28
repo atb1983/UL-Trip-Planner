@@ -22,7 +22,7 @@
  *
  * CONTRACT:
  *   • NO `import` statements (GAS include-pipeline gotcha — this file is
- *     inlined into index-shell.html next to gearLogicActions.mjs).
+ *     inlined into index-shell.html next to the gear action layer).
  *   • Attaches `window.globalGearDetection` with a single public method:
  *       detect(name) → null | {
  *         name, brand, category, subCategory, weightType, bestForTemp,

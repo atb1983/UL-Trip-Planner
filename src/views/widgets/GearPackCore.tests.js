@@ -75,6 +75,12 @@ function buildCore(opts) {
   // the re-hydration through it — mirrors the real shell where
   // ActiveTripView exposes window.atHydrateDeployBtn.
   if (typeof opts.deployBtn === 'function') win.atHydrateDeployBtn = opts.deployBtn;
+  // The trip-shape bridge. TripSummaryChips.resolveDurationSource is the ONE
+  // owner of the trip's shape spellings, and the pack reads it when present
+  // (the real shell includes that component as a classic script, so it is
+  // loaded before this ESM module runs). Injected so a test can prove the
+  // pack really asks it rather than carrying its own copy of the rule.
+  if (opts.tripSummaryChips) win.TripSummaryChips = opts.tripSummaryChips;
   const fakeCanvas = opts.canvas || null;
   const sb = {
     console: console,
@@ -505,6 +511,133 @@ async function runTests() {
       'down parka still classifies as INSULATION (got "' + (parka && parka.cls) + '")');
   });
 
+  await tester.group('_layer: the stored Category>Sub resolves the SUB, in step with GearKit.layerFor', (t) => {
+    // The stored subcategory is 'Category>Sub' ('Cook & Hydration 🍳>Food').
+    // Matching keywords against the WHOLE string let the category half decide
+    // the role: every kitchen item matched 'Cook' → cookware and the sleep tee
+    // matched 'Sleep' → bag. One wrong class then collapsed the three kitchen
+    // rows into one pick during the recommended-list pass, so the two the
+    // selector dropped came back as "not packed" recommendation rows for items
+    // the user already owned (user report: "are we adding some dummy items?
+    // … water filter, freeze-dried meal").
+    //
+    // The pack's classifier and the engine's (`GearKit.layerFor`, which strips
+    // the same prefix) must answer the same role for the same stored item; the
+    // two allowed exceptions are named below. A new subcategory that diverges
+    // fails HERE instead of silently mis-grouping rows.
+    const { api: win } = buildCore();
+    const EMOJI = { Clothing: '\uD83E\uDDE5', Companion: '\uD83D\uDC15', Sleep: '\uD83D\uDECC', Shelter: '\u26FA', 'Cook & Hydration': '\uD83C\uDF73', Essentials: '\uD83E\uDEDD' };
+    // The engine's layer key → the pack's class (the pack keeps its own
+    // vocabulary: static = insulation, acc = accessory, pack = carry).
+    const MIRROR = { static: 'insulation', acc: 'accessory', pack: 'carry' };
+    // ONE documented, deliberate divergence: an Essentials 'Pack' row is the
+    // backpack-as-gear carry role, which the engine's classification leaves to
+    // the surface. There used to be a second — the pack resolved a Shelter
+    // footprint to its own `foot` role while the engine folded it into
+    // `ground`. That role is gone: `foot` was in no requirement ladder, the
+    // catalogue retagged `Tent Footprint` to `ground`, and the two surfaces now
+    // answer `ground` for a groundsheet AND a footprint, which is the whole
+    // point of retiring the duplicate.
+    const ALLOWED = ['carry\u0000'];
+    const CASES = [
+      ['Clothing', 'Accessories', 'Sun Hat / Cap'],
+      ['Clothing', 'Gloves', 'Light Gloves / Liners'],
+      ['Clothing', 'Active Layer', 'Long Sleeve T-Shirt'],
+      ['Clothing', 'Camp Layer', 'Patagonia R1'],
+      ['Clothing', 'Shell', 'Rain Shell'],
+      // A warm garment FILED AS a shell. This row is the whole parka bug: the
+      // pack and the engine both used to answer `shell` here, so a Down Parka
+      // satisfied a rain requirement. It is in the corpus so the two cannot
+      // drift apart on it again.
+      ['Clothing', 'Shell', 'Down Parka'],
+      ['Clothing', 'Insulation', 'Down Parka'],
+      ['Clothing', 'Shell', 'Patagonia Nano Puff'],
+      ['Clothing', 'Accessories', 'Camp Booties'],
+      ['Clothing', 'Bottoms', 'Trail Pants'],
+      ['Clothing', 'Socks', 'Ankle Liner Socks'],
+      ['Clothing', 'Shoes', 'Trail Running Shoes'],
+      ['Sleep', 'Pad', 'Light Sleeping Pad'],
+      ['Sleep', 'Bag', 'Summer Quilt'],
+      ['Sleep', 'Top', 'Light Sleep Tee'],
+      ['Sleep', 'Bottoms', 'Sleep Shorts'],
+      ['Sleep', 'Accessories', 'Sleep Mask / Earplugs'],
+      ['Shelter', 'Tent', 'UL Trekking Pole Tent'],
+      ['Shelter', 'Tarp', 'Flat Tarp'],
+      ['Shelter', 'Bivy', 'Bivy Sack'],
+      ['Shelter', 'Groundsheet', 'Groundsheet'],
+      ['Shelter', 'Footprint', 'Tent Footprint'],
+      ['Shelter', 'Stakes', 'Titanium Stakes'],
+      ['Cook & Hydration', 'Stove', 'UL Canister Stove'],
+      ['Cook & Hydration', 'Winter Fuel', 'Winter Gas Mix'],
+      ['Cook & Hydration', 'Cookware', 'Titanium Cook Pot'],
+      ['Cook & Hydration', 'Filter', 'Water Filter'],
+      ['Cook & Hydration', 'Bottle', 'Collapsible Bottle'],
+      ['Cook & Hydration', 'Food', 'Freeze-Dried Meal'],
+      ['Essentials', 'Pack', 'Backpack 30L'],
+      ['Essentials', 'Navigation', 'Map & Compass'],
+      ['Essentials', 'First Aid', 'First Aid Kit'],
+      ['Essentials', 'Headlamp', 'Headlamp'],
+      ['Essentials', 'Repair', 'Repair Kit / Tape'],
+      ['Essentials', 'Sun Protection', 'Sunscreen'],
+    ];
+    let checked = 0;
+    for (const [cat, sub, name] of CASES) {
+      const item = {
+        name: name, category: cat + ' ' + (EMOJI[cat] || ''),
+        subcategory: cat + '>' + sub, bestForTemp: 'any', bestForActivity: 'any', weight: 100,
+      };
+      const packCls = win._layer(item).cls;
+      const engineKey = win.GearKit.layerFor(item, cat);
+      const mirrored = MIRROR[engineKey] || engineKey;
+      const allowed = ALLOWED.indexOf(packCls + '\u0000' + (engineKey || '')) !== -1;
+      t.assert(packCls === mirrored || allowed,
+        cat + '>' + sub + ' drift: the pack says "' + packCls + '", the engine says "' + engineKey
+        + '" (allowed exceptions: ' + ALLOWED.join(', ') + ')');
+      checked++;
+    }
+    t.assert(checked === CASES.length && checked >= 25,
+      'the drift sweep covered every canonical subcategory (checked ' + checked + ')');
+  });
+
+  await tester.group('category mutation: its recommendation rows are part of the same subject', (t) => {
+    // The group header counts the category's recommendation rows ("N left"),
+    // so Pack all must cover them too — each through the transition its own
+    // checkbox performs: the closet MATCH's name when the user owns the item,
+    // else a ghost placeholder under the recommendation's name (user report:
+    // "even if I try to Pack all, those items aren't automatically packed").
+    const { api } = buildCore();
+    const ownedRec = {
+      _name: 'Light Fleece / Grid Layer', category: 'Clothing',
+      _layer: api.LAYERS.insulation, _badge: 'auto',
+      _closetMatch: { name: 'Down Parka', weight: 450 },
+    };
+    const unownedRec = {
+      _name: 'Water Filter', category: 'Cook & Hydration',
+      _layer: api.LAYERS.filter, _badge: 'must', _must: true,
+    };
+    const items = [{ _name: 'Rain Shell', packed: false }];
+    const packed = api.gearPackChecklistMutation('category', { items: items, recs: [ownedRec, unownedRec], category: 'Clothing' });
+    t.assert(packed.anyUnpacked === true && packed.recs === 2,
+      'Pack all reports the recommendation rows it covered');
+    const state = api._getPackedState();
+    t.assert(state['Rain Shell'] === true, 'the checklist rows are packed as before');
+    t.assert(state['Down Parka'] === true && !state['Light Fleece / Grid Layer'],
+      'an OWNED recommendation packs the closet match name (never the catalog name — the row is promoted under the real item)');
+    const ghosts = api._getGhostPacked();
+    t.assert(state['Water Filter'] === true && ghosts['Water Filter'] && ghosts['Water Filter'].wt === 90,
+      'an unowned recommendation packs as a ghost placeholder with its layer weight');
+    t.assert(ghosts['Water Filter'].cat === 'Cook & Hydration',
+      'the ghost keeps the recommendation\'s own category');
+    // Everything (rows + recommendations) is packed → the same call unpacks.
+    const cleared = api.gearPackChecklistMutation('category', { items: items, recs: [ownedRec, unownedRec], category: 'Clothing' });
+    t.assert(cleared.anyUnpacked === false, 'a fully packed category unpacks on the next click');
+    const after = api._getPackedState();
+    t.assert(!after['Rain Shell'] && !after['Down Parka'] && !after['Water Filter'],
+      'Unpack all clears the checklist rows and both recommendation keys');
+    t.assert(!api._getGhostPacked()['Water Filter'],
+      'Unpack all removes the ghost placeholder it wrote');
+  });
+
   await tester.group('_detectMissingMandatory: band-scaled, kit categories included', (t) => {
     const { api: win } = buildCore();
     const items = [
@@ -570,6 +703,39 @@ async function runTests() {
     t.assert(coldStat && coldStat._must === true, 'a sub-freezing trip keeps the essential insulation requirement');
     t.assert(coldStat && /Static Warmth Critical/.test(String(coldStat._reason || '')),
       'and keeps its existing low-temp reason copy');
+  });
+
+  await tester.group('_recTier: the two tier words come from the ENGINE, and both branches are load-bearing', (t) => {
+    // `_recTier` is the seam both the row badge and the stat read, and it has
+    // TWO branches: a catalogue pick (which carries the flag) and a bare
+    // requirement (which falls back to the spec's own tier). Pinning only the
+    // first leaves the second free to collapse — and the fallback is exactly
+    // the branch a layer with no catalogue entry takes, so nothing else would
+    // notice.
+    const { api: win } = buildCore();
+    const gk = win._gk() || {};
+    const REC = gk.TIER && gk.TIER.RECOMMENDED;
+    const OPT = gk.TIER && gk.TIER.OPTIONAL;
+    t.assert(REC === 'recommended' && OPT === 'optional',
+      'the engine declares exactly these two words (got ' + REC + ' / ' + OPT + ')');
+
+    // Branch 1: a catalogue pick, flagged or not.
+    const spec = { req: ['static'], tiers: { static: OPT } };
+    t.assert(win._recTier(spec, 'static', { recommended: true }) === REC,
+      'a flagged pick is the engine\u2019s RECOMMENDED answer for its band');
+    t.assert(win._recTier(spec, 'static', { recommended: false }) === OPT,
+      'an unflagged pick is OPTIONAL, even on a layer the spec calls optional');
+    t.assert(win._recTier(spec, 'static', { recommended: true, must: true }) === REC,
+      'a retired must flag no longer changes the answer');
+
+    // Branch 2: no pick \u2014 the spec's own tier decides, and BOTH words are reachable.
+    t.assert(win._recTier(spec, 'static', null) === OPT,
+      'a shape-triggered layer with no catalogue pick is OPTIONAL');
+    const warmSpec = { req: ['active'], tiers: { active: REC } };
+    t.assert(win._recTier(warmSpec, 'active', null) === REC,
+      'a base-kit layer with no catalogue pick is RECOMMENDED');
+    t.assert(win._recTier({ req: [], tiers: {} }, 'whatever', null) === REC,
+      'a layer that is not required at all reads RECOMMENDED, never a third word');
   });
 
   await tester.group('_detectMissingMandatory: WIND asks for a windbreaker (not a rain shell)', (t) => {
@@ -690,10 +856,19 @@ async function runTests() {
       'Sleep recommends the shared Sleep Mask / Earplugs accessories row');
     t.assert(shelter.some((m) => (m.name || m._name) === 'UL Trekking Pole Tent'),
       'Shelter recommends the shared UL Trekking Pole Tent for a cool/mild overnight');
-    t.assert(shelter.some((m) => (m.name || m._name) === 'Groundsheet'),
-      'Shelter recommends the shared Groundsheet');
-    t.assert(shelter.some((m) => (m.name || m._name) === 'Tent Footprint'),
-      'Shelter recommends the shared Tent Footprint');
+    // ONE ground row, not two. `foot` was a duplicate role the engine had
+    // already folded into `ground`; a groundsheet and a tent footprint are the
+    // same job, so the pack names ONE of them for that role. Which one is the
+    // catalogue's pick order, not a contract — the contract is that the role
+    // appears exactly once and no `foot` row exists.
+    const groundRows = shelter.filter((m) => ['Groundsheet', 'Tent Footprint']
+      .indexOf(m.name || m._name) !== -1);
+    t.assert(groundRows.length === 1,
+      'Shelter offers exactly ONE ground row for the groundsheet/footprint role (got '
+        + groundRows.map((m) => m.name || m._name).join(', ') + ' across ' + groundRows.length + ' rows)');
+    t.assert(groundRows.length === 1 && (groundRows[0]._layer.cls === 'ground'),
+      'that row is the ground role, not a retired foot role (got '
+        + (groundRows[0] && groundRows[0]._layer.cls) + ')');
     t.assert(shelter.some((m) => (m.name || m._name) === 'Titanium Stakes'),
       'Shelter recommends the shared Titanium Stakes');
 
@@ -768,6 +943,74 @@ async function runTests() {
     // SUG_LAYER_MAP resolves the SUGGEST 'carry' layer to LAYERS.carry.
     t.assert(win.SUG_LAYER_MAP && win.SUG_LAYER_MAP.carry === win.LAYERS.carry,
       'SUG_LAYER_MAP maps carry → LAYERS.carry');
+  });
+
+  // ── THE ITEM'S OWN VISUAL, not the category's ───────────────────────
+  // The quick-add results and their popover were calling `_thumb`, which only
+  // keyword-matches the NAME and falls back to the category — so two different
+  // backpacks in one closet both read 🎒 and the row showed the category where
+  // the item's own picture belongs (user report). `_itemVisual` is the ONE
+  // resolver for the pack's surfaces, and these pin its order and its URL guard.
+  await tester.group("the item visual is the ITEM's, not the category glyph", (t) => {
+    const api = buildCore().api;
+    const V = api._itemVisual;
+    const cat = 'Backpack';
+    t.assert(typeof V === 'function', 'the pack exposes the shared item-visual resolver');
+    // A real photo wins, and carries the glyph as a data fallback for a 404.
+    const withPhoto = V({ name: 'my backpack 30l yellow', category: 'Backpack \u{1F392}', photo: 'https://cdn.test/a.jpg' }, cat);
+    t.assert(/^<img /.test(withPhoto) && /src="https:\/\/cdn\.test\/a\.jpg"/.test(withPhoto)
+      && withPhoto.indexOf('data-visual-fallback="\u{1F392}"') !== -1 && /alt=""/.test(withPhoto),
+      'a saved photo becomes the visual, with the item glyph kept as a data fallback');
+    t.assert(/gp-qa-img/.test(V({ name: 'x', photo: 'https://cdn.test/a.jpg' }, cat, { cls: 'gp-qa-img' })),
+      'the caller owns the class, so one resolver serves the row and the popover');
+    // Every field an importer may have written is read — one list, not one copy
+    // per importer.
+    for (const field of ['photo', 'imgUrl', 'imageUrl', 'image']) {
+      t.assert(/^<img /.test(V({ name: 'x', [field]: 'https://cdn.test/b.jpg' }, cat)),
+        `an item photo stored as "${field}" is still found`);
+    }
+    // Precondition for the ordering pin: the name's keyword glyph is NOT the
+    // icon, so only the ORDER can produce the answer asserted below.
+    const core_thumb_is_not_the_icon = api._thumb({ name: 'Sun Hat', category: 'Clothing \u{1F9E5}' }) !== '\u{1F3A9}';
+    t.assert(core_thumb_is_not_the_icon, 'precondition: the name thumb differs from the explicit icon');
+    // The item's own emoji, then an explicit icon, THEN the name thumb. The
+    // icon slot has to sit ABOVE `_thumb`, which never returns nothing — put it
+    // below and a per-item icon could never be reached.
+    t.assert(V({ name: 'Down Jacket', category: 'Clothing \u{1F9E5}', emoji: '\u{1F9E5}' }, 'Clothing') === '\u{1F9E5}',
+      "the item's own emoji wins over the name-matched thumb");
+    // The name's OWN keyword glyph and the explicit icon must DISAGREE, or the
+    // test cannot tell the two orders apart: 'Sun Hat' keyword-matches to \u{1F9E2}
+    // anyway, so both orders returned \u{1F9E2} and the assertion passed for the wrong reason.
+    t.assert(V({ name: 'Sun Hat', category: 'Clothing \u{1F9E5}', icon: '\u{1F3A9}' }, 'Clothing') === '\u{1F3A9}'
+      && core_thumb_is_not_the_icon,
+      'and an explicit per-item icon beats the name-matched thumb');
+    t.assert(V({ name: 'my backpack 30l yellow', category: 'Backpack \u{1F392}' }, cat) === '\u{1F392}',
+      'an item with no picture of its own still reads by name (the old behaviour, unchanged)');
+    // Output boundary: a stored URL cannot choose the protocol. `photo` is user
+    // data, so a `javascript:` or `data:` value must never reach an <img src>.
+    for (const hostile of ['javascript:alert(1)', 'data:text/html,<script>', 'vbscript:x', '//evil.test/x.jpg', '   ']) {
+      const out = V({ name: 'Evil', category: 'Backpack \u{1F392}', photo: hostile }, cat);
+      // `indexOf('')` is 0 for ANY string, so the blank case is asserted by
+      // "no <img>" alone — a check that looks general and is not.
+      const echo = hostile.trim() && out.indexOf(hostile.trim()) !== -1;
+      t.assert(out.indexOf('<img') === -1 && !echo,
+        `a ${hostile.trim() || 'blank'} photo is refused, not rendered as an image source`);
+    }
+    // The row and the popover read the SAME resolver — one owner, so a row can
+    // never show a different picture from the popover it opens.
+    const renderSrc = fs.readFileSync(path.join(__dirname, 'GearPackRender.mjs'), 'utf8');
+    const widgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    t.assert(renderSrc.indexOf('photoHtml: _itemVisual(') !== -1
+      && widgetSrc.indexOf('_itemVisual(m, _catOfItem(m)') !== -1,
+      'both the popover and the quick-add row resolve the visual through the shared owner');
+    t.assert(renderSrc.indexOf('photoHtml: _thumb(it)') === -1
+      && widgetSrc.indexOf('_thumb(m)') === -1,
+      'neither falls back to the bare name-matched thumb again (the reported bug)');
+    t.assert(typeof api._thumb === 'function', '_thumb itself is untouched — it is still the last resort');
+    // A dead photo must degrade to the glyph rather than a broken-image box.
+    t.assert(widgetSrc.indexOf("addEventListener('error'") !== -1
+      && widgetSrc.indexOf('data-visual-fallback') !== -1,
+      'the widget restores the glyph when a saved photo fails to load (capture-phase, no inline onerror)');
   });
 
   await tester.group('closet-drift check: weight edit + lighter fit + ghost now in closet', (t) => {
@@ -848,6 +1091,73 @@ async function runTests() {
     const html4 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, { durationHours: 3 }, true);
     t.assert(html4.indexOf('>Quick Trip<') !== -1 && html4.indexOf('&le; 6 h') !== -1,
       'quick draft triggers the Quick Trip pill');
+
+    // ── ONE trip shape, so the strip and the pack cannot disagree ──────────
+    // The two answers were independent booleans over the same draft, so a
+    // draft carrying an overnight marker NEXT TO a short length answered
+    // overnight=true AND quick=true at once. The strip then printed the Quick
+    // Trip pill while the checklist packed Shelter and Cook (user report: "this
+    // is a quick trip, no overnight - why is it showing me the shelter, and
+    // cook items?"). The pill and the plan read the same trip, so they must
+    // never describe different ones.
+    const contradicting = [
+      ['nights beside a short length', { nights: 1, durationHours: 6 }],
+      ['the tripType alias beside a short length', { tripType: 'overnight', durationHours: 4 }],
+      ['the designer durationSource beside a short length', { durationSource: 'overnight', durationHours: 4 }],
+    ];
+    contradicting.forEach(function (c) {
+      const facts = a.api._tripShapeFacts(c[1]);
+      t.assert(!(facts.overnight && facts.quick),
+        'never both: ' + c[0] + ' (overnight=' + facts.overnight + ', quick=' + facts.quick + ')');
+      // PRECEDENCE (user request: "Quick wins"): a leftover overnight marker
+      // beside a short length (at most 6h) is a stale field, and the LENGTH
+      // decides.
+      t.assert(facts.quick === true && facts.shape === 'day',
+        'the length wins over the leftover marker: ' + c[0] + ' (shape=' + facts.shape + ')');
+      // And the surface the user actually saw: the strip states the quick
+      // trip, and the pack is planned as the day trip the strip names.
+      const strip = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, c[1], true);
+      t.assert(strip.indexOf('>Quick Trip<') !== -1 && strip.indexOf('>Overnight<') === -1,
+        'the strip says Quick Trip and not Overnight for ' + c[0]);
+    });
+
+    // The same contradiction reached through the shape OWNER rather than an
+    // inline spelling: a fractional plan that ends in the morning IS an
+    // overnight, and its stored length is under a day. resolveDurationSource
+    // is what knows that, so the pack must ask it. Stubbed here because the
+    // inference needs a real startDate, and the point of the assertion is
+    // that the bridge is consulted at all.
+    const bridged = buildCore({ tripSummaryChips: { resolveDurationSource: function () { return 'overnight'; } } });
+    t.assert(bridged.api._tripShapeFacts({ durationDays: 0.4 }).overnight === true,
+      'the pack asks TripSummaryChips.resolveDurationSource for the trip shape (a fractional overnight stays overnight)');
+    t.assert(bridged.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, { durationDays: 0.6, durationHours: 15 }, true)
+      .indexOf('>Quick Trip<') === -1,
+    'and a shape answered by the owner drops the Quick Trip pill too (a 15h plan is not a quick trip)');
+
+    // The precedence is length-first, so the owner still answers whenever the
+    // length does not: a 4h plan is quick even when the owner says overnight,
+    // which is the stale-marker case the user reported.
+    t.assert(bridged.api._tripShapeFacts({ durationHours: 4 }).quick === true,
+      'a <= 6h length still wins over an overnight answer from the owner');
+
+    // A fractional length on its own is NOT an overnight - that inference is
+    // the owner's call (it needs the start time), so a bare fraction stays a
+    // short day rather than being guessed at here.
+    t.assert(a.api._tripShapeFacts({ durationDays: 0.4, durationHours: 4 }).shape === 'day',
+      'a bare fractional day is not guessed to be an overnight - the owner decides that');
+
+    // The other direction must not regress: a trip with NO overnight marker and
+    // a multi-day length still keeps Shelter and Sleep, and a genuinely short
+    // trip is still quick.
+    t.assert(a.api._tripShapeFacts({ durationDays: 2 }).shape === 'overnight',
+      'a 2-day trip with no overnight marker is still overnight (Shelter/Sleep stay)');
+    t.assert(a.api._tripShapeFacts({ durationDays: 3, durationHours: 72 }).overnight === true,
+      'a 3-day trip is overnight on length alone');
+    const quickFacts = a.api._tripShapeFacts({ durationHours: 3 });
+    t.assert(quickFacts.shape === 'day' && quickFacts.quick === true,
+      'a plain 3-hour trip is still a quick day (the fix removes no quick trips)');
+    t.assert(a.api._tripShapeFacts({}).shape === 'day' && a.api._tripShapeFacts({}).quick === false,
+      'an empty trip is an ordinary day, not a quick one');
 
     // Trip activity: the selected activity follows Min Temp (the checklist
     // driver leads) with GearKit.actMeta icon/label/color — never a hand-rolled label.
@@ -1270,6 +1580,69 @@ async function runTests() {
       'a checklist key that differs in case from the item name still reads packed');
   });
 
+  // The list's OWN extra rows — the NOT-IN-CLOSET gap-fill recommendations and
+  // the derived Water/Food/Electrolyte rows — are PUBLISHED by the widget mount
+  // (`_setRenderedExtraRows`) rather than re-scanned here. The widget owns the
+  // decision chain that produces them (the mandatory scan over the NARROWED auto
+  // list, the one-pick-per-layer strategy projection, the hydration pack-mode
+  // and category filters), so a second scan here would report rows the list
+  // deliberately does not draw.
+  //
+  // This is the user-reported bug (user: "the unpack / pack still not counting
+  // all the elements I see in the gear checklist"; measured: a 3-item closet
+  // rendered 28 rows under a "3 of 3 Packed" badge).
+  await tester.group('the rows the LIST drew are counted (published, never re-scanned)', (t) => {
+    const CLOSET = [
+      { name: 'Tent', weight: 1800 },
+      { name: 'Stove + Pot', weight: 320 },
+    ];
+    const built = buildCore({ storage: { 'td_gear_closet': JSON.stringify(CLOSET) } });
+    const api = built.api;
+    t.assert(api.gearPackChecklistProgress().total === 2,
+      'with nothing published the count is the closet rows the list starts from (2)');
+
+    // The rows the mount actually placed: two gap-fill recommendations and the
+    // three derived hydration rows.
+    api._setRenderedExtraRows([
+      { name: 'UL Trekking Pole Tent' },
+      { name: 'Groundsheet' },
+      { name: 'Water Carry 1.0L' },
+      { name: 'Food Rations 0.28kg' },
+      { name: 'Electrolyte Tabs x2' },
+    ]);
+    const withRows = api.gearPackChecklistProgress();
+    t.assert(withRows.total === 7 && withRows.packed === 0,
+      'the 5 rendered extra rows join the denominator, unpacked (got ' + JSON.stringify(withRows) + ')');
+
+    const set = api.gearPackChecklistUniverseSet();
+    t.assert(Object.keys(set).length === 7,
+      'the universe set the category cards filter to grows with the list (got ' + Object.keys(set).length + ')');
+    t.assert(set['ultrekkingpoletent'] === true && set['watercarry10l'] === true,
+      'and it holds the published rows by their normalized names');
+
+    // Packing one of them is an ordinary checklist write, and it moves the pair.
+    api.gearPackChecklistMutation('toggle', { name: 'Water Carry 1.0L', item: null, inCloset: false });
+    t.assert(api.gearPackChecklistProgress().packed === 1,
+      'ticking a published row packs it like any other row');
+    const res = api.gearPackChecklistMutation('packAll');
+    t.assert(res.count === api.gearPackChecklistProgress().total,
+      'Pack All writes the published rows too (' + res.count + ' vs ' + api.gearPackChecklistProgress().total + ')');
+
+    // Re-publishing REPLACES the list (a remount with different rows), it never
+    // accumulates: a stale row left in the denominator would be a row no list
+    // draws any more — the same class of lie this whole contract exists to
+    // prevent. (A FRESH core: the one above has already written these rows into
+    // the checklist, and a checklist row the user ticked stays counted on its
+    // own account — that is the other half of this contract.)
+    const remount = buildCore({ storage: { 'td_gear_closet': JSON.stringify(CLOSET) } }).api;
+    remount._setRenderedExtraRows([{ name: 'Water Carry 1.0L' }]);
+    t.assert(remount.gearPackChecklistProgress().total === 3,
+      'a re-publish replaces the previous rows rather than adding to them (got ' + remount.gearPackChecklistProgress().total + ')');
+    remount._setRenderedExtraRows([]);
+    t.assert(remount.gearPackChecklistProgress().total === 2,
+      'an empty publish returns the count to the list\u2019s own closet rows (got ' + remount.gearPackChecklistProgress().total + ')');
+  });
+
   await tester.group('cross-surface parity: every recommendation row is an ENGINE plan entry (band × weather × shape × mode)', (t) => {
     // The Gear Optimizer renders `strategyPlan(...).categories[cat].suggestions`
     // (its matrix cells, kit cards and compact rows all read that one call)
@@ -1309,6 +1682,9 @@ async function runTests() {
     });
     let checkedRows = 0;
     let failures = [];
+    // The two tier words are the ENGINE's, read from the engine. A test that
+    // hardcodes them passes on a vocabulary the engine no longer emits.
+    const gk = buildCore().api._gk() || {};
     cases.forEach((c) => {
       // The Companion category is gated on the Adventure Team plugin + an
       // active pet (a pack surface rule, not a recommendation rule) — enable
@@ -1336,13 +1712,26 @@ async function runTests() {
       const label = [c.mode, c.shape, c.weather.name, c.band.name].join('/');
       const seenLayers = {};
       rows.forEach((row) => {
+        // The carry/backpack row is the ONE row whose own category is not a
+        // planned one: the engine deliberately does not plan which bag you
+        // carry (docs/gear-optimizer-engine.md §12a), and the catalog files its
+        // 'Backpack' entry under Essentials. It is filed under its own Backpack
+        // category (GearTaxonomy.BACKPACK — user request: no
+        // 'Essentials > Backpack') and verified against that Essentials entry,
+        // so the relocation documents itself instead of becoming a hole.
+        const carryRow = !!(row._layer && row._layer.cls === 'carry');
         const cat = row.category;
-        const catPlan = plan.categories[cat];
+        const planCat = carryRow ? 'Essentials' : cat;
+        if (carryRow && cat !== 'Backpack') {
+          failures.push(label + ': the carry row is filed under ' + cat + ', not its own Backpack category');
+          return;
+        }
+        const catPlan = plan.categories[planCat];
         if (!catPlan || catPlan.inShape === false) {
           failures.push(label + ': row ' + row._name + ' in a category the shape does not plan (' + cat + ')');
           return;
         }
-        if (row._badge !== 'must' && row._badge !== 'auto') {
+        if (row._badge !== gk.TIER.RECOMMENDED && row._badge !== gk.TIER.OPTIONAL) {
           failures.push(label + ': row ' + row._name + ' carries no engine tier (' + row._badge + ')');
           return;
         }
@@ -1350,14 +1739,17 @@ async function runTests() {
         const entry = (catPlan.suggestions || []).filter((e) => e.layer === engineKey)
           .filter((e) => e.name === row._name)[0] || null;
         if (!entry) {
-          failures.push(label + ': row ' + row._name + ' [' + engineKey + '] is not a plan entry for ' + cat);
+          failures.push(label + ': row ' + row._name + ' [' + engineKey + '] is not a plan entry for ' + planCat);
           return;
         }
-        const wantTier = entry.must === true ? 'must' : 'auto';
+        // The catalogue's own flag, read with the engine's two words. A pick is
+        // RECOMMENDED when the flag says it is the definitive answer for this
+        // band; otherwise it is the engine's suggestion for that layer.
+        const wantTier = entry.recommended === true ? gk.TIER.RECOMMENDED : gk.TIER.OPTIONAL;
         if (row._badge !== wantTier) {
           failures.push(label + ': row ' + row._name + ' tier ' + row._badge + ' \u2260 engine ' + wantTier);
         }
-        const layerKey = cat + '::' + engineKey;
+        const layerKey = planCat + '::' + engineKey;
         if (seenLayers[layerKey]) failures.push(label + ': two rows for ' + layerKey);
         seenLayers[layerKey] = true;
         checkedRows++;

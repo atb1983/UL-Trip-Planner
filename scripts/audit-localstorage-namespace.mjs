@@ -15,7 +15,7 @@
  *   - Skip dirs: node_modules, .git, .kilo, dist, scripts (audit
  *     script counts itself later), fixtures, public/fragments, .vscode
  *   - Built bundles (public/{index,landing,modals,environment,
- *     logic-tuner,import-dialog}.html) ARE scanned because they're
+ *     import-dialog}.html) ARE scanned because they're
  *     true runtime sources after vite (`public/index.html` has 293
  *     localStorage refs — the largest slice of the project's storage
  *     state; the user-mode subjects spend ~80% of their session in

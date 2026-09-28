@@ -631,13 +631,12 @@ function resolveIncludes(content, baseDir) {
  *   4. Done — FragmentLoader handles the rest.
  */
 const FRAGMENTS = [
-  { source: 'src/components/logicTuner/logicTuner.html',     output: 'fragments/logic-tuner.html' },
   { source: 'src/components/AllGearManager.html', output: 'fragments/all-gear-manager.html' },
   { source: 'src/components/MapView.html',        output: 'fragments/map-view.html' }
 ];
 
 /**
- * Fragment replacements for the 3 heavy components. Mirrored in the
+ * Fragment replacements for the 2 heavy components. Mirrored in the
  * vite.config.mjs plugin so the Vite pipeline produces the same output
  * as `node server/build-legacy-pipeline.js`.
  *
@@ -649,7 +648,6 @@ const FRAGMENTS = [
  * 'map-view-mount') looks for at runtime.
  */
 const FRAGMENT_REPLACEMENTS = {
-  'Component_LogicTuner':     '',
   'Component_AllGearManager': '',
   'Component_MapView':        '<div id="map-view-mount"></div>'
 };
@@ -682,18 +680,18 @@ function resolveBundleFromString(content, opts) {
 
   // Replace each heavy-include directive BEFORE resolveIncludes runs so
   // the include never gets inlined. The bundle sources use FULL include
-  // paths (e.g. `include('src/components/logicTuner/logicTuner')`), so we
+  // paths (e.g. `include('src/components/MapView')`), so we
   // match both the full source path (minus .html) and the bare stem form
   // for backward compat. Plain string substitution (not a RegExp) — the
   // fragment stems are hardcoded identifiers with no regex special chars,
   // so this is safe AND avoids the regex-escape foot-gun.
   for (const frag of FRAGMENTS) {
     const stem = path.basename(frag.source, '.html');
-    const srcStem = frag.source.replace(/\.html$/, ''); // e.g. src/components/logicTuner/logicTuner
+    const srcStem = frag.source.replace(/\.html$/, ''); // e.g. src/components/MapView
     // Match every include-form the bundles have historically used:
-    //   full source path  -> include('src/components/logicTuner/logicTuner')
-    //   bare stem         -> include('logicTuner')
-    //   Component_ prefix -> include('Component_LogicTuner') (FRAGMENT_REPLACEMENTS key convention)
+    //   full source path  -> include('src/components/MapView')
+    //   bare stem         -> include('MapView')
+    //   Component_ prefix -> include('Component_AllGearManager') (FRAGMENT_REPLACEMENTS key convention)
     const directives = [
       "<?!= include('" + srcStem + "'); ?>",
       "<?!= include('" + stem + "'); ?>",
@@ -739,7 +737,7 @@ function resolveBundleFromString(content, opts) {
 /**
  * Build a single HTML bundle (the main app shell or one of the secondary
  * pages) WITHOUT inlining the heavy components that are emitted as
- * fragments. This replaces any `<?!= include('Component_LogicTuner') ?>`
+ * fragments. This replaces any `<?!= include('Component_MapView') ?>`
  * (and the other 2) directives in the source with the fragment's mount
  * point div (or nothing, for JS-only fragments), so the bundle can be
  * served as-is.
@@ -1017,7 +1015,7 @@ function build() {
   bootLog('BUILD', '\n🔍 Post-build validation: checking for ESM leaks...');
   const allBuiltHtml = [
     'index.html', 'landing.html', 'modals.html', 'environment.html', 'import-dialog.html',
-    'fragments/logic-tuner.html', 'fragments/all-gear-manager.html', 'fragments/map-view.html'
+    'fragments/all-gear-manager.html', 'fragments/map-view.html'
   ];
   let totalLeaks = 0;
   const leakyFiles = [];

@@ -236,6 +236,9 @@ async function runTests() {
   });
 
   await tester.group('mount renders the mockup v2 anatomy (seg bar + dot/name/count/wt/pct rows)', (t) => {
+    // Anatomy AND arithmetic, on a pack of two. The closet behind it holds
+    // four rows; only the two ticked ones are distributed, and every figure
+    // on the card is a packed figure.
     const sb = buildSandbox({
       lastApiResult: {
         totalList: [
@@ -254,29 +257,38 @@ async function runTests() {
     t.assert(html.indexOf('Category Distribution') !== -1, 'renders the card title');
     t.assert(html.indexOf('gc-card') !== -1, 'renders the gc-card wrapper');
     t.assert(html.indexOf('gc-segbar') !== -1, 'renders the multi-segment bar');
-    t.assert(html.indexOf('Sleep') !== -1 && html.indexOf('Cook') !== -1, 'renders category rows');
-    // Total weight = 1200 + 580 + 450 + 300 = 2530. The card now resolves
-    // categories through the SAME seam the pack canvas groups by, so a Tent
-    // files under Shelter (its sleep→shelter reclassification) while the Quilt
-    // stays Sleep. The two used to merge into one "Sleep 1780g / 2 items" row
-    // that matched neither the pack's groups nor its order.
-    t.assert(html.indexOf('>4 items</span>') !== -1, 'head total reads "4 items"');
+    t.assert(html.indexOf('Shelter') !== -1 && html.indexOf('Clothing') !== -1,
+      'renders the packed categories\' rows');
+    // Total weight = 1200 (Tent) + 450 (Puffy) = 1650 — the Quilt and the Stove
+    // are unpacked, so they are not in the bar. The card resolves categories
+    // through the SAME seam the pack canvas groups by, so the Tent files under
+    // Shelter (its sleep→shelter reclassification) exactly where the pack puts
+    // it. The two used to merge into one "Sleep 1780g / 2 items" row that
+    // matched neither the pack's groups nor its order.
+    t.assert(html.indexOf('>2 items</span>') !== -1, 'head total reads "2 items" (the packed pair)');
     t.assert(html.indexOf('data-gc-cat="Shelter"') !== -1 && html.indexOf('1,200g') !== -1,
       'the Tent files under Shelter (1,200g), exactly where the pack groups it');
-    t.assert(html.indexOf('data-gc-cat="Sleep"') !== -1 && html.indexOf('580g') !== -1,
-      'the Quilt stays under Sleep (580g), not folded into Shelter');
-    t.assert(html.indexOf('width:47%') !== -1, 'Shelter slice = 47% of total weight (1200/2530)');
-    t.assert(html.indexOf('width:23%') !== -1, 'Sleep slice = 23% of total weight (580/2530)');
-    t.assert(html.indexOf('<span class="gcd-count">1</span>') !== -1,
-      'each resolved row counts its own single item');
-    t.assert(html.indexOf('450g') !== -1, 'Clothing row shows 450g');
-    t.assert(html.indexOf('300g') !== -1, 'Cook row shows 300g');
+    t.assert(html.indexOf('data-gc-cat="Clothing"') !== -1 && html.indexOf('450g') !== -1,
+      'Clothing row shows 450g');
+    t.assert(html.indexOf('580g') === -1 && html.indexOf('300g') === -1,
+      'the unpacked Quilt and Stove weigh nothing toward the bar');
+    t.assert((html.match(/class="gc-dist-item"/g) || []).length === 2, 'two rows, not four');
+    t.assert((html.match(/<span class="gcd-count">1<\/span>/g) || []).length === 2,
+      'each packed row counts 1');
+    t.assert(html.indexOf('width:73%') !== -1, 'Shelter slice = 73% of the PACKED weight (1200/1650)');
+    t.assert(html.indexOf('width:27%') !== -1, 'Clothing slice = 27% (450/1650)');
   });
 
-  await tester.group('nothing packed → card warns in amber (sync with the confirm CTA warn-empty)', (t) => {
-    // Gear present but NOTHING packed → the SAME warning state as the Gear
-    // Pack's confirm bar (gp-confirm-wrap.warn-empty): the card carries the
-    // gc-warn state and rows get the amber warn treatment.
+
+
+  await tester.group('nothing packed is the EMPTY state, not an amber wash over a closet', (t) => {
+    // This group used to pin the opposite: gear present, nothing packed → the
+    // card carried gc-warn and every row got the amber treatment, "the SAME
+    // condition as the Gear Pack's confirm CTA". That pairing only made sense
+    // while the card listed the whole closet — the amber was flagging "you
+    // have packed nothing, yet here is your entire catalogue". With the closet
+    // gone there is nothing left to warn about, only nothing to show, and the
+    // user saw the catalogue report itself as a 67-item warning.
     const sb = buildSandbox({
       lastApiResult: {
         totalList: [
@@ -290,11 +302,13 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearCategoryWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('gc-warn') !== -1, 'card carries the gc-warn state');
-    t.assert(html.indexOf('gc-dist-item warn') !== -1,
-      'rows carry the warn treatment when nothing is packed');
+    t.assert(html.indexOf('>0 items</span>') !== -1, 'the closet is not the subject: 0 packed items');
+    t.assert(html.indexOf('No items in your checklist yet') !== -1,
+      'the empty list is stated in those words');
+    t.assert(html.indexOf('gc-warn') === -1, 'nothing packed is the EMPTY state, not a warning');
+    t.assert((html.match(/class="gc-dist-item"/g) || []).length === 0, 'no distribution rows');
 
-    // Contrast: a packed item drops the warning.
+    // The packed counterpart drops the empty state.
     const sb2 = buildSandbox({
       lastApiResult: { totalList: [{ name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' }] },
       storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
@@ -302,15 +316,21 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearCategoryWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('gc-warn') === -1 && slot2._innerHTML.indexOf(' warn') === -1,
-      'packed item → no amber warning treatment');
+    t.assert(slot2._innerHTML.indexOf('No items in your checklist yet') === -1
+      && (slot2._innerHTML.match(/class="gc-dist-item"/g) || []).length === 1,
+      'a packed item → one row, no empty state');
   });
 
-  await tester.group('ghost-packed items are injected into the distribution (ghost-only pack)', (t) => {
-    // Audit catch: the card ignored td_gear_packed_missing, so a pack made
-    // entirely of NOT-IN-CLOSET ghosts rendered "No gear data" (no warning)
+
+
+  await tester.group('ghost-packed items ARE packed rows, so a ghost-only pack is a real pack', (t) => {
+    // Audit catch, then the narrowing: the card ignored td_gear_packed_missing,
+    // so a pack made entirely of NOT-IN-CLOSET ghosts rendered "No gear data"
     // while the Weight Breakdown card right below it warned correctly. Ghosts
-    // now inject as _ghost rows carrying their pack category.
+    // inject as _ghost rows carrying their pack category — and since the card
+    // now counts only PACKED rows, they are the load-bearing case: a ghost is
+    // packed by definition, so dropping them empties the very card that was
+    // built to describe the pack.
     const sb = buildSandbox({
       // No totalList / GearRepository / closet — a ghost-only pack.
       storage: {
@@ -324,13 +344,13 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearCategoryWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('No gear data') === -1, 'ghost-only pack no longer renders the empty state');
+    t.assert(html.indexOf('No gear data') === -1, 'ghost-only pack is not the empty state');
+    t.assert(html.indexOf('>2 items</span>') !== -1, 'both ghosts are packed rows');
     t.assert(html.indexOf('Cook &amp; Hydration') !== -1, 'ghost lands in its pack category (Cook & Hydration)');
     t.assert(html.indexOf('Clothing') !== -1, 'ghost lands in its pack category (Clothing)');
-    t.assert(html.indexOf('gc-warn') !== -1, 'ghost-only pack with nothing checked warns in amber');
 
     // Ghost backed by a REAL row is deduped (not double-counted): 450g shows
-    // exactly once (450g row), and the Clothing row keeps count 1.
+    // exactly once, and the Clothing row keeps count 1.
     const sb2 = buildSandbox({
       lastApiResult: {
         totalList: [{ name: 'Down Parka', category: 'Clothing 🧥', weight: 450, weightType: 'carry' }],
@@ -344,10 +364,13 @@ async function runTests() {
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearCategoryWidget(slot2);
     const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('>1 item<') !== -1, 'the real row and its ghost are one packed row');
     t.assert(html2.indexOf('450g') !== -1, 'real ghost row shows its weight');
     t.assert(html2.indexOf('900g') === -1 && html2.indexOf('1,350g') === -1,
       'ghost matching a real row is not double-counted (no summed weight)');
   });
+
+
 
   await tester.group('mount is a no-crash empty state without gear data', (t) => {
     const sb = buildSandbox();
@@ -364,91 +387,193 @@ async function runTests() {
     t.assert(!threw, 'mount completes without throwing on empty data');
   });
 
-  await tester.group('distribution is the pack LIST, read from the one shared seam', (t) => {
-    // This card used to keep a PRIVATE copy of "the checklist universe",
-    // which is how it drifted from the badge beside it. It now reads
-    // `gearPackChecklistUniverseSet` — the same set the progress count and
-    // Pack All use — so the head total, the distribution and the badge
-    // cannot describe different collections. The closet IS part of that set
-    // (user report: the badge counted only the recommended items while the
-    // list showed the closet rows the user had ticked).
-    const sb = buildSandbox({
-      storage: {
-        'td_gear_closet': JSON.stringify([
-          { name: 'Tent', category: 'Shelter', weight: 1800 },
-          { name: 'Stove + Pot', category: 'Cook & Hydration', weight: 320 },
-          { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
-          { name: 'Map + Compass', category: 'Essentials', weight: 120 },
-        ]),
-        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountGearCategoryWidget(slot);
-    const html = slot._innerHTML;
-    t.assert(html.indexOf('>4 items</span>') !== -1,
-      'head total = 4: the whole trip list, matching the progress badge beside it');
-    t.assert(html.indexOf('Cook &amp; Hydration') !== -1,
-      'a closet row is part of the trip list, so its category is distributed');
-    t.assert(html.indexOf('Shelter') !== -1,
-      'Tent (closet-only) is now part of the distribution');
-    t.assert(html.indexOf('Clothing') !== -1,
-      'the packed row\'s category is present');
-    t.assert(html.indexOf('gc-warn') === -1,
-      'one item IS packed, so the card is not in the nothing-packed amber state');
+  await tester.group('a MANUAL pack is the CHECKLIST, not the closet', (t) => {
+    // Manual is where the closet leak was first reported ("it is showing me
+    // the gear closet counters and categories. we can only take into account
+    // the items added manually to the gear checklist"). The card has since
+    // been narrowed further, to the PACKED rows of that list, in BOTH modes —
+    // this group keeps the manual half honest.
+    const closet = [
+      { name: 'Tent', category: 'Shelter', weight: 1800 },
+      { name: 'Stove + Pot', category: 'Cook & Hydration', weight: 320 },
+      { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+      { name: 'Map + Compass', category: 'Essentials', weight: 120 },
+      { name: 'Hiking Boots', category: 'Footwear', weight: 800 },
+      { name: 'Daypack 30', category: 'Backpack', weight: 700 },
+    ];
+    function cardFor(storage) {
+      const sb = buildSandbox({ storage: storage });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearCategoryWidget(slot);
+      return slot._innerHTML;
+    }
+    const total = (html) => (html.match(/<span class="gc-total">([^<]*)</) || [])[1];
+    const base = { 'td_gear_closet': JSON.stringify(closet) };
 
-    // A closet with nothing packed is REAL gear, not "no data": it must not
-    // claim the gear is missing, and it must not claim a vacuous 0 either.
-    const sbEmptyCl = buildSandbox({
-      storage: {
-        'td_gear_closet': JSON.stringify([
-          { name: 'Tent', category: 'Shelter', weight: 1800 },
-          { name: 'Stove + Pot', category: 'Cook & Hydration', weight: 320 },
-        ]),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbEmptyCl.sandbox);
-    const slotCl = buildMockSlot();
-    sbEmptyCl.sandbox.window.mountGearCategoryWidget(slotCl);
-    const htmlCl = slotCl._innerHTML;
-    t.assert(htmlCl.indexOf('No items in your checklist yet') === -1,
-      'closet rows are trip items, so the "no checklist" copy stays off');
-    t.assert(htmlCl.indexOf('No gear data') === -1,
-      'does not claim "No gear data" when a closet exists');
-    t.assert(htmlCl.indexOf('>2 items</span>') !== -1,
-      'head total is 2 (the two closet rows), not 0');
+    const one = cardFor(Object.assign({}, base, {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true }),
+    }));
+    t.assert(total(one) === '1 item', 'head total = the one PACKED item (got: ' + total(one) + ')');
+    t.assert(one.indexOf('Clothing') !== -1, "the packed item's own category is distributed");
+    t.assert(one.indexOf('Shelter') === -1 && one.indexOf('Footwear') === -1
+      && one.indexOf('Backpack') === -1 && one.indexOf('Cook &amp; Hydration') === -1,
+      'and NO closet-only category appears beside it');
+    t.assert((one.match(/class="gc-dist-item"/g) || []).length === 1, 'exactly one distribution row');
 
-    // Added-but-unpacked rows still count (presence, not packed) — same rule
-    // as gearPackChecklistProgress / the manual pack list.
-    const sbAdded = buildSandbox({
-      storage: {
-        'td_gear_closet': JSON.stringify([
-          { name: 'Tent', category: 'Shelter', weight: 1800 },
-          { name: 'Stove + Pot', category: 'Cook & Hydration', weight: 320 },
-        ]),
-        'td_gear_checklist': JSON.stringify({ 'Stove + Pot': false }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbAdded.sandbox);
-    const slotAdded = buildMockSlot();
-    sbAdded.sandbox.window.mountGearCategoryWidget(slotAdded);
-    const htmlAdded = slotAdded._innerHTML;
-    t.assert(htmlAdded.indexOf('>2 items</span>') !== -1,
-      'an unpacked-but-added checklist row is in the distribution alongside the closet');
-    t.assert(htmlAdded.indexOf('Cook &amp; Hydration') !== -1,
-      'the added row\'s category is listed');
-    t.assert(htmlAdded.indexOf('gc-warn') !== -1,
-      'nothing packed yet → amber warn state');
+    // An added-but-UNTICKED row is on the list, not in the pack, so it is
+    // not distributed — the narrowing from "added" to "packed".
+    const added = cardFor(Object.assign({}, base, {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true, 'Map + Compass': false }),
+    }));
+    t.assert(total(added) === '1 item',
+      'an added-but-unticked row is not distributed (got: ' + total(added) + ')');
+    t.assert(added.indexOf('Essentials') === -1, 'and neither is its category');
 
-    // Static: the filter goes through the canonical membership helpers.
-    t.assert(/import \{[^}]*_checklistPresentSet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
-      'imports the canonical _checklistPresentSet from GearPackCore');
-    t.assert(/import \{[^}]*_normGearName[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
-      'imports the canonical _normGearName from GearPackCore');
-    t.assert(/_checklistUniverseSet/.test(mjsSrc),
-      'mount scopes the distribution through the checklist-universe helper');
+    const none = cardFor(Object.assign({}, base, {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({}),
+    }));
+    t.assert(total(none) === '0 items', 'an empty manual checklist reads 0 items, not 6');
+    t.assert(none.indexOf('No items in your checklist yet') !== -1,
+      'and states the empty list in those words — not "No gear data", because the gear exists, it just is not on this trip');
+    t.assert((none.match(/class="gc-dist-item"/g) || []).length === 0, 'no distribution rows at all');
+
+    // A GHOST is a checklist row with no closet twin — the user added it (or
+    // ticked a NOT-IN-CLOSET recommendation) and it is a row they can SEE in
+    // the pack. Requiring a closet row to vouch for it would delete a manual
+    // item from the distribution, and a ghost-only pack would fall back to
+    // "No gear data" exactly as it did before ghosts were ever injected.
+    const ghost = cardFor(Object.assign({}, base, {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true }),
+      'td_gear_packed_missing': JSON.stringify({ 'Winter Gas Mix': { cat: 'Cook & Hydration', wt: 230 } }),
+    }));
+    t.assert(total(ghost) === '2 items', 'a ghost row counts as packed (got: ' + total(ghost) + ')');
+    t.assert(ghost.indexOf('Cook &amp; Hydration') !== -1, 'and is distributed in its own category');
+    t.assert(ghost.indexOf('>230g</span>') !== -1, 'with its own weight');
   });
+
+
+
+  await tester.group('the card describes the PACKED CHECKLIST, read from the one shared seam', (t) => {
+    // This card used to describe the checklist UNIVERSE (presence ∪ plan ∪
+    // ghosts), which in an auto pack IS the whole closet, because a plan row
+    // is backed by a closet twin. So the Active Trip card answered a question
+    // nobody asked: a 67-item head total spread across all eight categories,
+    // every row amber-washed, on a trip whose checklist was empty (user:
+    // "this should be based on the gear checklist, not in the gear closet
+    // total catalog. and only on the 'packed' elements").
+    //
+    // A distribution is a statement about what is going ON THIS TRIP, so
+    // presence in a catalogue is not a qualifying event; a ticked row is.
+    // The membership test is the pack's own seam, so this card and the pack
+    // cannot disagree about which rows are packed.
+    const packedOnly = (closet, checklist, extra) => {
+      const sb = buildSandbox({ storage: Object.assign({
+        'td_gear_closet': JSON.stringify(closet),
+        'td_gear_checklist': JSON.stringify(checklist),
+      }, extra || {}) });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearCategoryWidget(slot);
+      return String(slot._innerHTML);
+    };
+    const closet = [
+      { name: 'Tent', category: 'Shelter', weight: 1800 },
+      { name: 'Stove + Pot', category: 'Cook & Hydration', weight: 320 },
+      { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+      { name: 'Map + Compass', category: 'Essentials', weight: 120 },
+    ];
+    const total = (html) => (html.match(/<span class="gc-total">([^<]*)</) || [])[1];
+
+    // The reported case: a full closet, ONE ticked row.
+    const one = packedOnly(closet, { 'Sun Hoody': true });
+    t.assert(total(one) === '1 item',
+      'head total is the PACKED count — 1, not the 4-row closet (got: ' + total(one) + ')');
+    t.assert(one.indexOf('Clothing') !== -1, 'the packed row is distributed, in its own category');
+    t.assert(one.indexOf('Shelter') === -1 && one.indexOf('Cook &amp; Hydration') === -1
+      && one.indexOf('Essentials') === -1,
+      'no closet-only category appears beside it');
+    t.assert((one.match(/class="gc-dist-item"/g) || []).length === 1, 'exactly one distribution row');
+
+    // An ADDED-BUT-UNTICKED row is on the list but not packed: it is not
+    // distributed either, which is the whole point of "only the packed".
+    const unticked = packedOnly(closet, { 'Sun Hoody': true, 'Map + Compass': false });
+    t.assert(total(unticked) === '1 item',
+      'an added-but-unticked row is NOT distributed (got: ' + total(unticked) + ')');
+    t.assert(unticked.indexOf('Essentials') === -1, 'and neither is its category');
+
+    // Nothing ticked, a full closet behind it: the empty list says so, in
+    // the words that name the list — NOT "No gear data" (the gear exists, it
+    // is just not going on this trip) and NOT a 4-item closet dump.
+    const none = packedOnly(closet, {});
+    t.assert(total(none) === '0 items', 'an empty checklist reads 0 items, not 4');
+    t.assert(none.indexOf('No items in your checklist yet') !== -1,
+      'and states the empty list in those words — not "No gear data"');
+    t.assert((none.match(/class="gc-dist-item"/g) || []).length === 0, 'no distribution rows at all');
+    t.assert(none.indexOf('gc-warn') === -1,
+      'nothing packed is the EMPTY state, not a warning over a closet dump');
+
+    // Every ROW'S count and weight share is now a packed figure — this is the
+    // arithmetic the card got wrong: gcd-count used to be the closet\'s count
+    // and the bar the closet\'s weights, so 31 Clothing items beside a 31-item
+    // closet while a single rain shell went on the trip.
+    const mixed = packedOnly([
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Tent', category: 'Shelter', weight: 1200 },
+      { name: 'Quilt', category: 'Sleep', weight: 580 },
+      { name: 'Stove', category: 'Cook', weight: 300 },
+    ], { 'Rain Shell': true, 'Puffy Jacket': true, 'Tent': true });
+    t.assert(total(mixed) === '3 items', 'three packed rows out of five (got: ' + total(mixed) + ')');
+    t.assert(mixed.indexOf('Sleep') === -1 && mixed.indexOf('Cook &amp; Hydration') === -1,
+      'the three unpacked rows\' categories are absent');
+    t.assert(/<span class="gcd-count">2<\/span>/.test(mixed),
+      'Clothing counts its 2 PACKED rows (320g + 450g), not 2 closet rows of 5');
+    t.assert(mixed.indexOf('770g') !== -1, 'Clothing weighs its packed rows only (770g)');
+    t.assert(mixed.indexOf('1,200g') !== -1, 'Shelter is the one packed shelter row (1,200g)');
+    t.assert(mixed.indexOf('580g') === -1 && mixed.indexOf('300g') === -1,
+      'the unpacked Quilt and Stove weigh nothing toward the bar');
+    // 1200 / 1970 = 61%, 770 / 1970 = 39% — the bar IS the packed share.
+    t.assert(mixed.indexOf('width:61%') !== -1, 'Shelter slice = 61% of the PACKED weight (1200/1970)');
+    t.assert(mixed.indexOf('width:39%') !== -1, 'Clothing slice = 39% (770/1970)');
+
+    // A GHOST is a packed checklist row with no closet twin, so it counts on
+    // the same terms — and a ghost-only pack is a real pack, not an empty one.
+    const ghostOnly = packedOnly([], {}, {
+      'td_gear_packed_missing': JSON.stringify({
+        'Winter Gas Mix': { cat: 'Cook & Hydration', wt: 230 },
+        'Down Parka': { cat: 'Clothing 🧥', wt: 450 },
+      }),
+    });
+    t.assert(ghostOnly.indexOf('No gear data') === -1, 'a ghost-only pack is not the empty state');
+    t.assert(total(ghostOnly) === '2 items', 'both ghosts count as packed rows (got: ' + total(ghostOnly) + ')');
+    t.assert(ghostOnly.indexOf('Cook &amp; Hydration') !== -1 && ghostOnly.indexOf('Clothing') !== -1,
+      'each ghost lands in its own pack category');
+
+    // The mode must not change the answer: the same closet reads the same in
+    // manual and recommended, because neither mode touches what "packed" means.
+    const rec = packedOnly(closet, { 'Sun Hoody': true }, { 'td_gear_pack_strategy': 'recommended' });
+    t.assert(total(rec) === '1 item',
+      'recommended is NOT the closet any more (got: ' + total(rec) + ')');
+    const man = packedOnly(closet, { 'Sun Hoody': true }, { 'td_gear_pack_strategy': 'manual' });
+    t.assert(total(man) === '1 item', 'manual agrees (got: ' + total(man) + ')');
+
+    // Static: the filter goes through the canonical packed-membership helpers.
+    t.assert(/import \{[^}]*_packedKeySet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the canonical _packedKeySet from GearPackCore');
+    t.assert(/import \{[^}]*_packedKeyHas[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the canonical _packedKeyHas from GearPackCore');
+    t.assert(/_packedNameSet/.test(mjsSrc),
+      'mount scopes the distribution through the packed-name helper');
+    t.assert(!/gearPackChecklistUniverseSet/.test(mjsSrc),
+      'the closet-universe seam is gone — it is what made this card a catalogue');
+  });
+
+
 
   return tester.report();
 }

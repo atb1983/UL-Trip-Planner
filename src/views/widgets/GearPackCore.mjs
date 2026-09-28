@@ -146,8 +146,15 @@
   // the Pack All / Unpack All counters, the category card's distribution and
   // the rendered rows cannot describe different collections. It is the same
   // union `_getGearItems` builds for the list itself (plan → closet →
-  // ghosts), so "18 of 18" always describes rows the user can actually see
-  // and tick.
+  // ghosts), PLUS every OTHER row the list drew — the NOT-IN-CLOSET gap-fill
+  // recommendations and the derived hydration rows (Water Carry / Food
+  // Rations / Electrolyte Tabs) — because the widget RENDERS those too, and a
+  // count that skipped them described a different collection than the list
+  // beside it (measured: a 3-item closet rendered 28 rows — 6 owned + 22
+  // gap-fill, three of them derived — under a "3 of 3 Packed" badge; user: "the
+  // unpack / pack still not counting all the elements I see in the gear
+  // checklist"). Those rows are PUBLISHED by the mount
+  // (`_setRenderedExtraRows`), not re-scanned here.
   //
   // History, kept because the reason is not obvious: this used to count the
   // CHECKLIST alone, and a 12-item trip read "1/67" because `lastApiResult`
@@ -172,20 +179,142 @@
       out.push({ key: key, name: name, source: source });
     };
     var i, it;
-    // Plan first: a recommended item is the trip's own answer for that layer
-    // and wins the canonical name over a same-item closet row.
-    for (i = 0; i < plan.length; i++) {
-      it = plan[i] || {};
-      push(it.name || it.item || it._name, 'plan');
+    // ── A MANUAL pack is the user's OWN list, and nothing else ──────────
+    // The plan and the whole owned closet are an AUTO pack's subject: a
+    // recommended item is the trip's own answer for that layer, backed by a
+    // closet twin. They are NOT a manual pack's, whose rows are exactly what
+    // the user added to the checklist. Unioning them in leaked three ways,
+    // all reported from the Gear Checklist modal ("it is showing me the gear
+    // closet counters and categories. we can only take into account the items
+    // added manually to the gear checklist"):
+    //   1. "Pack All" with no names marked EVERY closet item packed;
+    //   2. the progress count read "2/12" over a three-row list;
+    //   3. the Category Distribution card described the closet, not the pack —
+    //      an EMPTY checklist still rendered "12 items" across all 7 categories.
+    // The same rule is already stated for hydration in `gearPackPlanSyncState`
+    // ("MANUAL hands the list to the user, so PRESENCE in the checklist is the
+    // answer"); this extends it to the pack's own universe. Ghosts stay in
+    // every mode: a ghost is a checklist row with no closet twin, so it IS
+    // part of the user's list. `_getPackedState` is read through the canonical
+    // seam, never the raw key.
+    //
+    // The recommendations are AUTO-only for the same reason the whole
+    // auto branch is: the Gear Optimizer's manual mode shows no suggestion
+    // chips, and the pack must not invent them there either (pinned in the
+    // widget suite).
+    var manual = _gearMode() === 'manual';
+    var checklist = opts.checklist || _getPackedState() || {};
+    if (manual) {
+      for (var mk in checklist) {
+        if (Object.prototype.hasOwnProperty.call(checklist, mk)) push(mk, 'checklist');
+      }
+    } else {
+      // Plan first: a recommended item is the trip's own answer for that layer
+      // and wins the canonical name over a same-item closet row.
+      for (i = 0; i < plan.length; i++) {
+        it = plan[i] || {};
+        push(it.name || it.item || it._name, 'plan');
+      }
+      for (i = 0; i < (closet || []).length; i++) {
+        it = closet[i] || {};
+        push(it.name || it.item || it._name, 'closet');
+      }
+      // …and the gaps the trip still names, as the LIST actually drew them:
+      // the NOT-IN-CLOSET recommendation rows the user can see, tick and
+      // pack. Published by the mount below, never re-derived here — see
+      // `_setRenderedExtraRows` for why a second scan is the wrong answer.
+      //
+      // A recommendation whose CLOSET MATCH is already packed is not drawn as
+      // a row of its own: the widget promotes the match into the item list
+      // ("your gear – packed") and drops the recommendation, so naming the
+      // recommendation here would add a row nobody can see. The published
+      // list is therefore already post-promotion, and the match dedupes
+      // against the closet row by the same normalized key.
     }
-    for (i = 0; i < (closet || []).length; i++) {
-      it = closet[i] || {};
-      push(it.name || it.item || it._name, 'closet');
-    }
+    // …and the DERIVED rows (Water Carry / Food Rations / Electrolyte Tabs),
+    // which are the same kind of thing: rows the list renders and the user
+    // ticks, computed by the mount from HydrationScenario.
+    var extra = _renderedExtraRows();
+    for (i = 0; i < extra.length; i++) push(extra[i], 'rendered');
     for (var g in ghosts) {
       if (Object.prototype.hasOwnProperty.call(ghosts, g) && ghosts[g]) push(g, 'ghost');
     }
     return out;
+  }
+
+  // The rows the LIST drew that the pack's own data does not know about,
+  // PUBLISHED by the widget mount: the NOT-IN-CLOSET gap-fill recommendations
+  // and the HydrationScenario-derived rows (Water Carry / Food Rations /
+  // Electrolyte Tabs).
+  //
+  // Published, never re-derived here — and that is the whole point. Both sets
+  // are the result of a decision chain that lives in the render (the mandatory
+  // scan over the NARROWED auto list, the one-pick-per-layer strategy
+  // projection, the drop-every-row-already-visible pass, the hydration
+  // pack-mode and category filters), so any recomputation in Core is a second
+  // answer that has to be kept in step by hand — which is exactly the drift
+  // this fixes. Measured on a 3-item closet: the list drew 28 rows (6 owned +
+  // 22 gap-fill, three of them the derived hydration rows) while the count read
+  // 15, and a naive "re-run the scan here" read 29 because the scan's own
+  // `Flat Tarp` twin of `Groundsheet` is a row the render's strategy
+  // projection deliberately drops. The widget is the list's owner; it hands
+  // over the names it placed, and every reader of the count (the pack itself,
+  // the shell chrome, the category cards, the Active Trip view) states the
+  // same denominator as the rows on screen.
+  var _renderedExtraCache = [];
+  function _setRenderedExtraRows(names) {
+    var out = [];
+    for (var i = 0; i < (names || []).length; i++) {
+      var n = names[i] && (names[i].name || names[i]._name || names[i]);
+      if (n && out.indexOf(n) === -1) out.push(n);
+    }
+    _renderedExtraCache = out;
+  }
+  function _renderedExtraRows() { return _renderedExtraCache; }
+
+  // Merge ghost-packed rows back into a list, IN PLACE (the caller's array is
+  // mutated, which is the contract the widget's render has always relied on).
+  //
+  // A recommendation the user packed without first creating it in the closet
+  // has no closet twin, so it survives only as a ghost name. Merging it back
+  // is what makes it render as a real packed row after a reload, AND what
+  // satisfies the missing-detection so its "still need" row disappears.
+  //
+  // This lived inline in the widget, which is fine for the list and wrong for
+  // everything else: the pack's own universe counts the same trip, and a scan
+  // that does not know about ghosts reports a row the widget has already
+  // resolved — so the two answer about different collections. One seam, both
+  // readers. The badge word comes from the engine's own tier table.
+  function _mergeGhostRows(allItems) {
+    var list = allItems || [];
+    var ghosts = _getGhostPacked();
+    for (var gk in ghosts) {
+      if (!Object.prototype.hasOwnProperty.call(ghosts, gk) || !ghosts[gk]) continue;
+      var dup = false;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && (list[i].name || list[i].item || '') === gk) { dup = true; break; }
+      }
+      if (dup) continue;
+      var gd = ghosts[gk];
+      _insertAtCategoryStart(list, {
+        name: gk, item: gk, category: (gd && gd.cat) || 'Essentials',
+        // Re-attach the chip-prefill subcategory so the ghost keeps bucketing
+        // under the same sub across reloads.
+        subcategory: (gd && gd.sub) ? String(gd.cat || 'Essentials') + '>' + gd.sub : undefined,
+        weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true,
+        // Re-attach the missing row's essential flag (persisted on
+        // ghost-pack) so the ghost keeps the MUST badge next to NOT IN
+        // CLOSET across reloads, and its layer so the row strips + buckets
+        // exactly like its recommendation row did.
+        _must: (gd && gd.must) ? true : undefined,
+        // Same for the tier: a RECOMMENDED (not essential) ghost keeps its
+        // badge across reloads. Ghosts stored before `rec` existed simply
+        // carry no tier, which is their previous rendering.
+        _badge: (gd && gd.rec) ? _recTierValue('OPTIONAL') : undefined,
+        _layer: (gd && gd.layer && LAYERS[gd.layer]) || null
+      }, (gd && gd.cat) || 'Essentials');
+    }
+    return list;
   }
 
   // Checklist progress: packed / TOTAL of the gear universe.
@@ -416,73 +545,139 @@
     return false;
   }
 
-  function _isOvernightTrip(draft) {
+  // ── THE trip-shape decision ────────────────────────────────────────────
+  // There is ONE answer to "what shape is this trip", and every surface that
+  // needs it asks here. It used to be two independent booleans — _isOvernightTrip
+  // and _isQuickTrip — each re-deriving its own answer from the same draft with
+  // its own spelling list, which is how the pack contradicted ITSELF: a draft
+  // carrying an overnight marker next to a short length (`nights: 1` with
+  // `durationHours: 6`, or the designer's fractional overnight `durationDays`
+  // read as a 4-hour quick) answered overnight=true AND quick=true at once.
+  // The strip then printed "⚡ Quick Trip ≤ 6 h" from the second while the
+  // checklist packed Shelter and Cook from the first (user report: "this is a
+  // quick trip, no overnight - why is it showing me the shelter, and cook
+  // items?").
+  //
+  // A trip cannot be both, so they are no longer two booleans: quick is derived
+  // only when the trip is NOT overnight, and overnight wins because the shape
+  // travels WITH the trip while a stored length (fractional days, or hours) is
+  // the wrong vocabulary for it. That is the same reasoning
+  // TripSummaryChips.formatDurationType already documents for the duration
+  // chip - the identical "Quick Trip" mistake, already fixed there.
+
+  // The trip's shape SPELLINGS, read from the one owner every surface shares
+  // (TripSummaryChips.resolveDurationSource: "the one rule every surface and
+  // the weather timeline share"). It recognises `durationSource`, the
+  // app-wide `tripType` / `duration` / `isOvernight` / `stayOvernight` /
+  // `overnight` aliases, and infers an overnight from a sub-day plan that ends
+  // in the morning. The inline fallback below carries the same spellings for
+  // a sandbox that has not loaded the component; it is the SAME rule, so the
+  // two cannot disagree about a spelling.
+  function _shapeSpelling(values) {
     try {
-      if (draft) {
-        if (draft.isOvernight === true || draft.stayOvernight === true || draft.overnight === true) return true;
-        // `durationSource` is the designer's OWN shape field ('tripType' is the
-        // app-wide alias) — a plan whose stored length is the fractional
-        // distance to the next sunrise can be < 1 day and still be a night out.
-        if (draft.tripType === 'overnight' || draft.duration === 'overnight'
-            || draft.durationSource === 'overnight') return true;
-        if (Number(draft.nights) > 0 || Number(draft.durationDays) > 1 || Number(draft.durationHours) >= 18) return true;
-        if (typeof draft.duration === 'number' && draft.duration > 1) return true;
+      var tsc = (typeof window !== 'undefined') ? window.TripSummaryChips : null;
+      if (tsc && typeof tsc.resolveDurationSource === 'function') {
+        return tsc.resolveDurationSource(values) || '';
       }
-      if (typeof window !== 'undefined') {
-        if (window.lastApiResult) {
-          var res = window.lastApiResult;
-          if (res.isOvernight === true || res.duration === 'overnight' || Number(res.nights) > 0 || Number(res.durationDays) > 1 || Number(res.durationHours) >= 18) {
-            return true;
-          }
-        }
-        if (window.localStorage) {
-          var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
-          if (rawDraft) {
-            var p = JSON.parse(rawDraft);
-            if (p && (p.tripType === 'overnight' || p.duration === 'overnight' || p.durationSource === 'overnight' || p.isOvernight || p.stayOvernight || Number(p.nights) > 0 || Number(p.durationDays) > 1 || Number(p.durationHours) >= 18 || (typeof p.duration === 'number' && p.duration > 1))) {
-              return true;
-            }
-          }
-        }
+    } catch (_) {}
+    try {
+      if (!values || typeof values !== 'object') return '';
+      if (values.durationSource === 'overnight' || values.tripType === 'overnight'
+          || values.duration === 'overnight' || values.isOvernight === true
+          || values.stayOvernight === true || values.overnight === true) {
+        return 'overnight';
       }
+      if (values.durationSource) return values.durationSource;
+    } catch (_) {}
+    return '';
+  }
+
+  // A LENGTH that unambiguously crosses a night. Separate from the spellings
+  // on purpose: a multi-day trip carries no overnight marker at all, and
+  // dropping this signal would silently strip Shelter and Sleep from every
+  // 2-day plan.
+  function _lengthIsOvernight(o) {
+    try {
+      if (!o) return false;
+      if (Number(o.nights) > 0) return true;
+      if (Number(o.durationDays) > 1) return true;
+      if (Number(o.durationHours) >= 18) return true;
+      if (typeof o.duration === 'number' && o.duration > 1) return true;
     } catch (_) {}
     return false;
   }
 
-  // A "quick trip" is a few hours (the wizard's Quick session, 2-4h) —
-  // short enough that overnight categories (Sleep, Shelter) are out of scope.
-  // Day trips (full-day / overnight) show everything (user report: "day
-  // trips do need shelter, essentials, cook and others; if it's a quick trip
-  // we don't show shelter, but we do show essentials and others").
+  // A "quick trip" is a few hours — short enough that overnight categories
+  // (Sleep, Shelter) are out of scope. Read from the ONE decision, so it can
+  // never be true for a trip the engine plans as a night out.
   function _isQuickTrip(draft) {
+    return _tripShapeFacts(draft).quick;
+  }
+
+  function _lengthIsQuick(o) {
     try {
-      var hourVals = function (o) {
-        return [
-          Number(o && o.durationHours), Number(o && o.durationDays) * 24,
-          Number(o && o.durationMinutes) / 60,
-        ];
-      };
-      var anyHours = function (vals) { return vals.some(function (h) { return !isNaN(h) && h > 0; }); };
-      var quickHours = function (o) {
-        if (!o) return false;
-        if (o.duration === 'quick' || o.tripType === 'quick' || o.session === 'quick') return true;
-        var hs = hourVals(o);
-        if (!anyHours(hs)) return false;
-        return Math.min.apply(null, hs.filter(function (h) { return !isNaN(h) && h > 0; })) <= 6;
-      };
-      if (quickHours(draft)) return true;
-      if (typeof window !== 'undefined') {
-        if (window.lastApiResult && quickHours(window.lastApiResult)) return true;
-        if (window.localStorage) {
-          var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
-          if (rawDraft) {
-            var p = JSON.parse(rawDraft);
-            if (quickHours(p)) return true;
-          }
+      if (!o) return false;
+      if (o.duration === 'quick' || o.tripType === 'quick' || o.session === 'quick') return true;
+      var hs = [Number(o.durationHours), Number(o.durationDays) * 24, Number(o.durationMinutes) / 60]
+        .filter(function (h) { return !isNaN(h) && h > 0; });
+      if (!hs.length) return false;
+      return Math.min.apply(null, hs) <= 6;
+    } catch (_) {}
+    return false;
+  }
+
+  // The three sources the shape is read from, in the order every reader
+  // already used: the passed draft, the live API result, the stored designer
+  // draft. The FIRST source that answers wins — a source that answers "not a
+  // night out" no longer overrides a later source that says otherwise, which
+  // is what made the two booleans able to disagree with each other.
+  function _shapeSources(draft) {
+    var out = [];
+    try { if (draft) out.push(draft); } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.lastApiResult) out.push(window.lastApiResult);
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+        if (rawDraft) {
+          var p = JSON.parse(rawDraft);
+          if (p && typeof p === 'object') out.push(p);
         }
       }
     } catch (_) {}
-    return false;
+    return out;
+  }
+
+  // THE decision. Returns { shape, overnight, quick } - the shape the engine
+  // plans against, plus the two booleans the copy reads, all from one pass so
+  // they cannot describe different trips.
+  //
+  // PRECEDENCE: a trip's own LENGTH wins over a leftover marker (user request:
+  // "Quick wins"). A draft that still carries an overnight marker next to a
+  // short length (at most 6h) is a quick trip with a stale field, not a night
+  // out, and the strip is the visible statement of the trip - the pack may not
+  // contradict it. The two length rules themselves are disjoint (at least 18h
+  // is never at most 6h), so this only ever decides the marker-vs-length case;
+  // a real multi-day or multi-night plan is untouched.
+  function _tripShapeFacts(draft) {
+    var sources = _shapeSources(draft);
+    var quick = false;
+    for (var j = 0; j < sources.length; j++) {
+      if (_lengthIsQuick(sources[j])) { quick = true; break; }
+    }
+    var overnight = false;
+    if (!quick) {
+      for (var i = 0; i < sources.length; i++) {
+        var s = sources[i];
+        if (_shapeSpelling(s) === 'overnight' || _lengthIsOvernight(s)) { overnight = true; break; }
+      }
+    }
+    return { shape: quick ? 'day' : (overnight ? 'overnight' : 'day'), overnight: overnight, quick: quick };
+  }
+
+  function _isOvernightTrip(draft) {
+    return _tripShapeFacts(draft).overnight;
   }
 
   function _isCookHydrationPluginEnabled() {
@@ -496,17 +691,34 @@
     // added to the crew (_hasCompanionPet: draft pet flags, lastApiResult,
     // or an active crew_partners_list pet). Inactive partners
     // (isActive === false) never qualify; no pet and no crew → hidden.
-    // All OTHER main categories stay unconditioned (the temporary
-    // always-show rule): Sleep/Shelter are no longer duration-gated, etc.
     if (cat === 'Companion') {
       if (!_isPluginEnabled('adventureTeam')) return false;
       if (!_hasCompanionPet(draft)) return false;
     }
-    // Sleep gating (user request): the Sleep main category only shows when
-    // an overnight trip is detected (_isOvernightTrip: draft/lastApiResult
-    // overnight flags, nights / durationDays / durationHours). A day trip
-    // genuinely doesn't need sleep gear.
-    if (cat === 'Sleep' && !_isOvernightTrip(draft)) return false;
+    // TRIP-SHAPE gating, read from the ENGINE's own verdict rather than a
+    // hand-written list here. `GearKit.categoryInShape` is the single answer
+    // to "does this category belong to this trip at all" — the same verdict
+    // `strategyPlan` reports as `inShape` — and its day policy excludes Sleep
+    // AND Shelter while its overnight policy excludes neither.
+    //
+    // This used to hard-code `Sleep` only, so SHELTER stayed unconditioned: a
+    // quick trip correctly hid the Sleep section and then rendered a full ⛺
+    // Shelter section anyway, straight under a strip that said "⚡ Quick Trip
+    // ≤ 6 h" (user report: "this is a quick trip, no overnight - why is it
+    // showing me the shelter?"). The strip is the visible statement of the
+    // trip, and the sections under it may not contradict it. Going through the
+    // owner also means a future shape-policy row takes effect here with no
+    // second edit.
+    var gk = _gk();
+    if (gk && typeof gk.categoryInShape === 'function') {
+      if (!gk.categoryInShape(cat, _tripShape(draft))) return false;
+    } else if (cat === 'Sleep' && !_isOvernightTrip(draft)) {
+      // Degraded no-engine path: the day policy's two whole-category
+      // exclusions, restated. Best-effort only — the engine is the owner.
+      return false;
+    } else if (cat === 'Shelter' && !_isOvernightTrip(draft)) {
+      return false;
+    }
     return true;
   }
 
@@ -540,6 +752,19 @@
   function _packedKeyHas(packedKeys, name) {
     var key = _normGearName(name);
     return !!key && !!packedKeys && packedKeys[key] === true;
+  }
+
+  // The checklist KEY a RECOMMENDATION row packs under — ONE rule for the row's
+  // own checkbox, the group header's Pack all button and its counter. A row the
+  // user already OWNS packs the REAL closet item (the mount promotes it into the
+  // owned list, so a ghost under the catalog name would pack a phantom); a row
+  // the user does not own packs under its recommendation name as a placeholder.
+  // Reading the recommendation's name for an owned match is how the counter and
+  // the button disagreed with the row beside them.
+  function _recChecklistName(row) {
+    if (!row) return '';
+    var m = row._closetMatch;
+    return String((m && (m.name || m.item)) || row._name || row.name || row.item || '');
   }
 
   // Return the checklist's existing key for a name, or the display name when
@@ -1145,6 +1370,13 @@
   // items it did (user report: the checklist auto-added rows that carried no
   // RECOMMENDED flag at all).
   var _tripPlanCache = null;
+  // `_strategyModeDelta` needs the plan for a DIFFERENT mode than the one the
+  // rows are built from, so the memo is keyed by mode too (the cache key below
+  // already carries it). It is a bounded map rather than a single slot because
+  // a one-slot memo would let the advisory's "what would recommended weigh?"
+  // lookup evict the active plan, and every row badge after it would recompute.
+  var _tripPlanCacheByKey = Object.create(null);
+  var _TRIP_PLAN_CACHE_MAX = 8;
 
   // The pack's stored strategy mode ('balanced' is the legacy spelling of
   // 'recommended'), read through its own key.
@@ -1162,7 +1394,7 @@
   // (draft, live result or stored designer draft) is the source, and both the
   // plan below and the degraded no-engine fallbacks read THIS function.
   function _tripShape(draft) {
-    return _isOvernightTrip(draft || _readDraft()) ? 'overnight' : 'day';
+    return _tripShapeFacts(draft || _readDraft()).shape;
   }
 
   // The trip's engine plan, built once per distinct condition set and reused
@@ -1171,7 +1403,7 @@
   // same trip reuses it and a changed forecast recomputes. The missing-row
   // scan and the row badges both read THIS — a badge cannot come from a
   // different plan than the row it sits on.
-  function _tripPlan(wxCtx, draft) {
+  function _tripPlan(wxCtx, draft, modeOverride) {
     var gk = _gk();
     if (!gk || typeof gk.strategyPlan !== 'function') return null;
     var tempLow = (wxCtx && wxCtx.tempLow != null) ? wxCtx.tempLow : null;
@@ -1184,9 +1416,10 @@
     var act = _tripActivityKey();
     if (!act || act === 'any') act = 'hiking';
     var shape = _tripShape(draft);
-    var mode = _gearMode();
+    var mode = modeOverride || _gearMode();
     var key = [tempLow, tempHigh, rain, wind, act, shape, mode].join('|');
     if (_tripPlanCache && _tripPlanCache.key === key) return _tripPlanCache.plan;
+    if (_tripPlanCacheByKey[key]) return _tripPlanCacheByKey[key];
     var plan = gk.strategyPlan(mode, {
       tempLow: tempLow,
       tempHigh: tempHigh,
@@ -1195,7 +1428,110 @@
       shape: shape
     });
     _tripPlanCache = { key: key, plan: plan };
+    var keys = Object.keys(_tripPlanCacheByKey);
+    if (keys.length >= _TRIP_PLAN_CACHE_MAX) delete _tripPlanCacheByKey[keys[0]];
+    _tripPlanCacheByKey[key] = plan;
     return plan;
+  }
+
+  // ── "What does the OTHER mode actually change?" ────────────────────────
+  //
+  // The ultralight strategy is chosen on faith: the segment says "Ultralight"
+  // and the pack simply becomes lighter, with nothing stating HOW much or
+  // WHICH items moved. So a user who picked it cannot tell a 500 g kitchen
+  // swap from a 40 g one, and cannot tell at all whether the trip needed any
+  // of it.
+  //
+  // This is that statement, and it is the ENGINE's own answer rather than a
+  // second opinion: both plans are built by the same `strategyPlan` call with
+  // the same trip inputs, and only the mode differs, so the two can only
+  // differ where the engine says the mode matters. That is the whole
+  // guarantee — a hand-rolled "ultralight saves the stove" heuristic would be
+  // free to disagree with the rows underneath it on the first catalog change.
+  //
+  // Measured on the catalog: a 2–9 °C night with no rain drops the stove, the
+  // winter fuel and the cook pot, and swaps in a soak container — 540 g out,
+  // 40 g in. A mild DAY trip drops nothing at all, because the day policy
+  // carries no kitchen to trim; that is reported as "no change" rather than as
+  // a 0 g saving, which would read as a broken control.
+  function _strategyModeDelta(mode, wxCtx, draft) {
+    var m = String(mode || '').toLowerCase().trim();
+    // Only the one direction is meaningful: it is the ULTRALIGHT plan that is
+    // the trimmed one, so "the delta" has no referent from any other mode.
+    if (m !== 'ultralight') return null;
+    // Self-sufficient on purpose: the advisory that renders this has no
+    // weather context of its own (it is handed the row list and the packed
+    // map), so a null here would silently degrade both plans to a default
+    // 18 °C band and report a delta for a trip nobody is on.
+    if (!wxCtx) { try { wxCtx = _getWeather(); } catch (_) {} }
+    if (!draft) { try { draft = _readDraft(); } catch (_) {} }
+    var from = 'recommended';
+    var planUltra = _tripPlan(wxCtx, draft, m);
+    var planRec = _tripPlan(wxCtx, draft, from);
+    if (!planUltra || !planRec || !planUltra.categories || !planRec.categories) return null;
+
+    // The catalog pick per item, across the categories this trip's SHAPE plans
+    // at all. `inShape` is the engine's own verdict (a day trip has no Sleep
+    // and no Shelter plan), so both sides are cut on the same rule.
+    var picksOf = function (plan) {
+      var out = {};
+      var cats = plan.categories;
+      for (var k in cats) {
+        if (!Object.prototype.hasOwnProperty.call(cats, k)) continue;
+        var c = cats[k];
+        if (!c || c.inShape === false) continue;
+        var sugg = c.suggestions || [];
+        for (var i = 0; i < sugg.length; i++) {
+          var s = sugg[i];
+          if (!s) continue;
+          var nm = String(s.name || '');
+          if (!nm || out[nm]) continue;
+          out[nm] = { name: nm, cat: k, wt: _parseGrams(s.wt) };
+        }
+      }
+      return out;
+    };
+    var a = picksOf(planRec);
+    var b = picksOf(planUltra);
+    var dropped = [];
+    var added = [];
+    var dwG = 0;
+    var name;
+    for (name in a) {
+      if (!Object.prototype.hasOwnProperty.call(a, name) || b[name]) continue;
+      dropped.push(a[name]);
+      dwG -= a[name].wt;
+    }
+    for (name in b) {
+      if (!Object.prototype.hasOwnProperty.call(b, name) || a[name]) continue;
+      added.push(b[name]);
+      dwG += b[name].wt;
+    }
+    return {
+      from: from,
+      to: m,
+      dropped: dropped,
+      added: added,
+      dwG: dwG,
+      nFrom: Object.keys(a).length,
+      nTo: Object.keys(b).length,
+      // "No change" is a real answer — a day trip in mild weather has no
+      // kitchen to trim, so the honest report is that the two modes agree
+      // here, not a zero-weight saving dressed as a result.
+      identical: dropped.length === 0 && added.length === 0
+    };
+  }
+
+  // The catalog's `wt` is a display string ("150 g", "1.2 kg"), so a plan-to-
+  // plan weight delta has to read the number back out of it. Returns 0 for
+  // anything unparseable rather than NaN, which would poison the whole sum.
+  function _parseGrams(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    var m = /^\s*(\d+(?:\.\d+)?)\s*(kg|g)?/i.exec(String(v == null ? '' : v));
+    if (!m) return 0;
+    var n = Number(m[1]);
+    if (!isFinite(n)) return 0;
+    return String(m[2] || '').toLowerCase() === 'kg' ? n * 1000 : n;
   }
 
   // The pack's layer class → the engine's layer KEY. Two classes carry a
@@ -1230,19 +1566,30 @@
   //     the base/temperature ladder is essential, while the weather and
   //     night-out triggers are the plan's suggestions ('shape' is the layer a
   //     night out adds "just in case").
+  // The engine's two tier words, read from the engine itself so no surface
+  // holds its own copy of the vocabulary.
+  function _recTierValue(which) {
+    var gk = _gk();
+    if (gk && gk.TIER && gk.TIER[which]) return gk.TIER[which];
+    return which === 'OPTIONAL' ? 'optional' : 'recommended';
+  }
+
   function _recTier(spec, layerKey, pick) {
-    // `must` is written only on the essentials entries, so a present pick
-    // without the flag IS the engine's suggestion for that layer (the same
-    // flag the optimizer's chip for that entry paints).
-    if (pick) return pick.must === true ? 'must' : 'auto';
+    // ONE vocabulary, owned by GearKit: 'recommended' | 'optional'. A present
+    // pick carries `recommended: true` only when it is the definitive answer
+    // for this band, so a pick without the flag IS the engine's suggestion for
+    // that layer (the same flag the optimizer's chip for that entry paints).
+    var REC = _recTierValue('RECOMMENDED');
+    var OPT = _recTierValue('OPTIONAL');
+    if (pick) return pick.recommended === true ? REC : OPT;
     // No catalog entry: the layer's own TIER from the requirement table —
-    // 'must' for the base kit and the temperature ladder, 'auto' for the
-    // weather- and shape-triggered layers. The table is the engine's, so this
-    // fallback cannot invent a severity either.
+    // recommended for the base kit, the temperature ladder and the weather,
+    // optional for the shape-triggered layers. The table is the engine's, so
+    // this fallback cannot invent a severity either.
     if (spec && spec.req && spec.req.indexOf(layerKey) !== -1) {
-      return (spec.tiers && spec.tiers[layerKey] === 'auto') ? 'auto' : 'must';
+      return (spec.tiers && spec.tiers[layerKey] === OPT) ? OPT : REC;
     }
-    return 'must';
+    return REC;
   }
 
   // MUST / RECOMMENDED tier for an item the user already owns.
@@ -1260,9 +1607,14 @@
     if (item && item._ghost) return null;
 
     // Respect pre-existing tags from gear data (the user's own marking wins
-    // over any recommendation).
-    if (tags.indexOf('must-pack') >= 0 || tags.indexOf('must') >= 0) return 'must';
-    if (tags.indexOf('auto-recommend') >= 0 || tags.indexOf('auto') >= 0) return 'auto';
+    // over any recommendation). The user's STORED tag strings are data and are
+    // still matched verbatim — a closet row marked `must-pack` keeps meaning
+    // the same thing. What changed is the WORD this function returns: the two
+    // engine tiers, not the retired 'must'/'auto' pair. Returning the old words
+    // here made every comparison in the render miss, which is the same class of
+    // bug as a second vocabulary.
+    if (tags.indexOf('must-pack') >= 0 || tags.indexOf('must') >= 0) return _recTierValue('RECOMMENDED');
+    if (tags.indexOf('auto-recommend') >= 0 || tags.indexOf('auto') >= 0) return _recTierValue('OPTIONAL');
 
     // The engine's own answer needs real trip context — live weather or a
     // designed draft — never the bare defaults: a badge is a statement about
@@ -1282,7 +1634,7 @@
     // legacy 'Footwear' / 'Carry' group) still recommends its gear through
     // the matcher alone — it has no requirement ladder to answer to, so the
     // fit that got us here is the whole statement.
-    if (!catPlan) return 'auto';
+    if (!catPlan) return _recTierValue('OPTIONAL');
     var cls = _engineLayerKey(_layer(item).cls);
     var spec = catPlan.required || { req: [], reasons: {} };
     var pick = _catPick(catPlan.suggestions, cls);
@@ -1291,7 +1643,7 @@
     // recommendation it is). Out of the plan → the matcher alone decided, so
     // it is a recommendation, never a requirement.
     if (spec.req.indexOf(cls) !== -1 || pick) return _recTier(spec, cls, pick);
-    return 'auto';
+    return _recTierValue('OPTIONAL');
   }
 
   // Human reason for a MUST badge — the item-details popover copy for WHY an
@@ -1362,27 +1714,64 @@
     return '📦';
   }
 
+  // ── THE item's real visual (photo / emoji / icon), not the category's ──
+  //
+  // `_thumb` answers "what glyph represents this KIND of thing" — it matches
+  // the NAME against a keyword table and falls back to the category. That is
+  // the right answer for a row with no identity of its own, and the WRONG one
+  // for an item the user actually owns: two backpacks in one closet both read
+  // 🎒, so the quick-add results and their popovers were showing the category
+  // where the item's own picture belongs (user report).
+  //
+  // The resolution order is the one the Gear Optimizer's `_itemVisual` already
+  // established and that `panel-content.tests.js` pins for it: a real photo
+  // first, then the item's own emoji, then an explicit `icon`, and only then the
+  // name/category thumb. The `icon` slot sits ABOVE `_thumb` on purpose: a
+  // per-item field the user (or an import) set is more specific than a keyword
+  // match on the name, and `_thumb` never returns nothing — put it first and an
+  // explicit icon could never be reached. Declared ONCE here because this is the
+  // pack's owner and both the row and the popover have to agree — they used to
+  // be two separate call sites of the weaker helper.
+  //
+  // The photo URL goes through `_safeUrl` (http/https only), so a stored
+  // `javascript:` or `data:` value cannot become an `<img src>` on this path.
+  // `alt` stays empty: the visual is decorative here and the name is rendered
+  // as text right beside it, so announcing it twice would double the row.
+  function _itemVisual(item, catKey, opts) {
+    opts = opts || {};
+    var it = item || {};
+    var cls = opts.cls || 'gp-item-visual';
+    var photo = _safeUrl(it.photo || it.imgUrl || it.imageUrl || it.image);
+    var fallback = _esc(it.emoji || it.icon || _thumb(it) || _catIcon(catKey) || '📦');
+    if (photo) {
+      return '<img class="' + _esc(cls) + '" src="' + _esc(photo) + '"'
+        + ' data-visual-fallback="' + fallback + '" alt="" loading="lazy" />';
+    }
+    return fallback;
+  }
+
   // ── Layer strip color ───────────────────────────────────────────────
 
   // The Clothing static role's CAPTION comes from the engine itself
   // (GearKit.layerLabel('static') → LAYER_LABELS.static), so the checklist
   // row caption and the Gear Optimizer's matrix header cannot drift into two
   // names for one layer (user report: the pack said "Camp Layer", the
-  // optimizer "Static/Carry"). The taxonomy subcategory a row STORES stays
-  // 'Camp Layer' (GP_LAYER_SUB) — that is data, not a caption.
+  // optimizer "Static/Carry"). The taxonomy subcategory a row STORES is the
+  // same word now ('Static', GP_LAYER_SUB) — the old 'Camp Layer' value is
+  // understood by GearTaxonomy.SUBCATEGORY_ALIASES and migrated on load.
   function _staticLayerLabel() {
     var gk = _gk();
     if (gk && typeof gk.layerLabel === 'function') {
       var lbl = gk.layerLabel('static');
       if (lbl) return lbl;
     }
-    return 'Static / Carry';
+    return 'Static';
   }
 
   var LAYERS = {
     active:       { cls: 'active',      label: 'Active layer · Baselayer',        color: '#fdba74' },
     // Caption from the engine (see _staticLayerLabel); _layer() maps the
-    // legacy 'Camp Layer' / insulation subcategory onto this entry.
+    // 'Static' subcategory (and the pre-rename 'Camp Layer') onto this entry.
     insulation:   { cls: 'insulation',  label: _staticLayerLabel(),              color: '#fca5a5' },
     shell:        { cls: 'shell',       label: 'Shell layer · Weather protection', color: '#93c5fd' },
     bottom:       { cls: 'bottom',      label: 'Bottom layer · Legs',             color: '#6ee7b7' },
@@ -1405,7 +1794,6 @@
     tarp:         { cls: 'tarp',        label: 'Shelter · Tarp',                  color: '#d8b4fe' },
     bivy:         { cls: 'bivy',        label: 'Shelter · Bivy',                  color: '#d8b4fe' },
     ground:       { cls: 'ground',      label: 'Shelter · Groundsheet',           color: '#d8b4fe' },
-    foot:         { cls: 'foot',        label: 'Shelter · Footprint',             color: '#d8b4fe' },
     stakes:       { cls: 'stakes',      label: 'Shelter · Stakes',                color: '#d8b4fe' },
     stove:        { cls: 'stove',       label: 'Cook · Stove',                    color: '#f472b6' },
     'winter-fuel': { cls: 'winter-fuel', label: 'Cook · Winter fuel',              color: '#f472b6' },
@@ -1429,15 +1817,58 @@
     // without a closet migration or a second cooker recommendation.
     if (/winter gas|isobutane|white gas|four[ -]season fuel|fuel mix/.test(rawName)) return LAYERS['winter-fuel'];
     var sub = String(item.subcategory || item.subCategory || item.sub_category || item.layer || '').toLowerCase().trim();
+    // The STORED subcategory is 'Category>Sub' ('Cook & Hydration 🍳>Food',
+    // 'Sleep 🛌>Top'). Resolve the SUB half before matching keywords: the
+    // category half is not a role, and matching it made every kitchen item
+    // `cookware` ('Cook…') and the sleep tee / sleep mask a `bag` ('Sleep…') —
+    // one wrong class then collapsed three kitchen rows into one pick during
+    // the recommended-list pass, so the two the selector dropped came back as
+    // "not packed" recommendation rows of items the user already owned (user
+    // report). The engine's canonical classifier, `GearKit.layerFor`, strips
+    // the same prefix; keep the two in step (pinned by the drift test in
+    // GearPackCore.tests.js).
+    var _gt = sub.lastIndexOf('>');
+    if (_gt >= 0) sub = sub.slice(_gt + 1).trim();
     if (sub.indexOf('winter fuel') >= 0) return LAYERS['winter-fuel'];
+    // NAME-FIRST insulation, the engine's rule and its answer. `shell` is a
+    // broad outerwear bucket, so a Down Parka filed under `Clothing > Shell`
+    // used to classify as a shell here and then SATISFY a rain requirement —
+    // the checklist offered a down bag where the optimizer named a Fleece /
+    // Grid Layer. The probe is the engine's own (`isInsulatingGarment`), not a
+    // second copy of its word list, and it is guarded by the same water/wind
+    // test, so "Rain Shell" and "Softshell Pants" keep the answers they had.
+    var gkIns = _gk();
+    if (gkIns && typeof gkIns.isInsulatingGarment === 'function'
+      && gkIns.isInsulatingGarment(rawName)
+      && !/shell|rain|waterproof/.test(rawName)) {
+      return LAYERS.insulation;
+    }
     if (sub.indexOf('active') >= 0 || sub.indexOf('baselayer') >= 0 || sub.indexOf('base layer') >= 0 || sub.indexOf('hiking clothing') >= 0) return LAYERS.active;
-    if (sub.indexOf('insulation') >= 0 || sub.indexOf('warmth') >= 0 || sub.indexOf('midlayer') >= 0 || sub.indexOf('mid layer') >= 0 || sub.indexOf('fleece') >= 0 || sub.indexOf('puffy') >= 0) return LAYERS.insulation;
+    // 'Static' is the Clothing static role, so the subcategory alone answers
+    // it (the engine reads the same token) — an insulation garment whose NAME
+    // says nothing ('Patagonia R1') is still the static layer. The pre-rename
+    // value 'Camp Layer' keeps matching for an item the store migration has
+    // not reached yet.
+    if (sub.indexOf('static') >= 0 || sub.indexOf('insulation') >= 0 || sub.indexOf('warmth') >= 0 || sub.indexOf('midlayer') >= 0 || sub.indexOf('mid layer') >= 0 || sub.indexOf('fleece') >= 0 || sub.indexOf('puffy') >= 0 || sub.indexOf('camp') >= 0) return LAYERS.insulation;
     if (sub.indexOf('shell') >= 0 || sub.indexOf('rain') >= 0 || sub.indexOf('weather protection') >= 0 || sub.indexOf('outerwear') >= 0 || sub.indexOf('wind') >= 0) return LAYERS.shell;
     if (sub.indexOf('bottom') >= 0 || sub.indexOf('pant') >= 0 || sub.indexOf('short') >= 0 || sub.indexOf('tights') >= 0) return LAYERS.bottom;
     if (sub.indexOf('sock') >= 0) return LAYERS.socks;
     if (sub.indexOf('shoe') >= 0 || sub.indexOf('footwear') >= 0 || sub.indexOf('boot') >= 0 || sub.indexOf('trail') >= 0) return LAYERS.shoes;
     if (sub.indexOf('glove') >= 0 || sub.indexOf('mitten') >= 0) return LAYERS.gloves;
-    if (sub.indexOf('tent') >= 0 || sub.indexOf('shelter') >= 0 || sub.indexOf('tarp') >= 0 || sub.indexOf('bivy') >= 0) return LAYERS.tent;
+    // Sleep clothing + sleep accessories: the pack's own roles ('top' is one of
+    // the engine's Sleep layers; the Sleep 'Accessories' sub is not a bag).
+    if (sub.indexOf('accessor') >= 0) return LAYERS.accessory;
+    if (sub.indexOf('top') >= 0) return LAYERS.top;
+    // Shelter accessories are their OWN roles (the SUGGEST catalog and the
+    // engine's anyOf group speak them too); they must be resolved BEFORE the
+    // generic tent/shelter rule, or every member of the Shelter category wears
+    // the tent class (a groundsheet whose Shelter prefix won as a TENT before
+    // the prefix strip).
+    if (sub.indexOf('groundsheet') >= 0 || sub.indexOf('ground sheet') >= 0 || sub.indexOf('polycro') >= 0) return LAYERS.ground;
+    if (sub.indexOf('stake') >= 0) return LAYERS.stakes;
+    if (sub.indexOf('tarp') >= 0) return LAYERS.tarp;
+    if (sub.indexOf('bivy') >= 0 || sub.indexOf('bivouac') >= 0) return LAYERS.bivy;
+    if (sub.indexOf('tent') >= 0 || sub.indexOf('shelter') >= 0) return LAYERS.tent;
     if (sub.indexOf('pad') >= 0 || sub.indexOf('mat') >= 0) return LAYERS.pad;
     if (sub.indexOf('bag') >= 0 || sub.indexOf('quilt') >= 0 || sub.indexOf('sleep') >= 0) return LAYERS.bag;
     if (sub.indexOf('stove') >= 0) return LAYERS.stove;
@@ -1456,6 +1887,13 @@
     var name = ((item && (item.name || item.item)) || '').toLowerCase();
     if (name.indexOf('pad') >= 0 || name.indexOf('xlite') >= 0 || name.indexOf('neoair') >= 0) return LAYERS.pad;
     if (name.indexOf('quilt') >= 0 || name.indexOf('sleeping bag') >= 0 || name.indexOf('aegismax') >= 0) return LAYERS.bag;
+    // A ground cloth answers BEFORE the shelter does, on the NAME as well as
+    // the subcategory. "Tent Footprint" contains "tent", so the shelter rule
+    // below used to claim it and the pack then disagreed with the engine,
+    // which has always folded a footprint into `ground`. Same precedence the
+    // engine's classifier uses.
+    if (name.indexOf('groundsheet') >= 0 || name.indexOf('ground sheet') >= 0 || name.indexOf('polycro') >= 0 ||
+        name.indexOf('footprint') >= 0 || name.indexOf('foot print') >= 0) return LAYERS.ground;
     if (name.indexOf('tent') >= 0 || name.indexOf('shelter') >= 0 || name.indexOf('tarp') >= 0 || name.indexOf('bivy') >= 0) return LAYERS.tent;
     if (name.indexOf('sun hoody') >= 0 || name.indexOf('base') >= 0 || name.indexOf('merino') >= 0 ||
         name.indexOf('shirt') >= 0 || name.indexOf('t-shirt') >= 0 || name.indexOf('tee') >= 0 ||
@@ -1467,14 +1905,12 @@
     if (name.indexOf('shoe') >= 0 || name.indexOf('boot') >= 0 || name.indexOf('microspik') >= 0) return LAYERS.shoes;
     if (name.indexOf('glove') >= 0 || name.indexOf('mitten') >= 0) return LAYERS.gloves;
     if (name.indexOf('stake') >= 0) return LAYERS.stakes;
-    if (name.indexOf('groundsheet') >= 0 || name.indexOf('ground sheet') >= 0 || name.indexOf('polycro') >= 0) return LAYERS.ground;
     // Kit-category classification (Companion / Shelter / Cook & Hydration /
     // Essentials / Other): same name→layer mapping the optimizer's kit
     // checklists use, so owned kit items bucket into the canonical
     // subcategory sections like the recommendations do.
     if (name.indexOf('tarp') >= 0) return LAYERS.tarp;
     if (name.indexOf('bivy') >= 0 || name.indexOf('bivouac') >= 0) return LAYERS.bivy;
-    if (name.indexOf('footprint') >= 0 || name.indexOf('foot print') >= 0) return LAYERS.foot;
     if (name.indexOf('stove') >= 0 || name.indexOf('burner') >= 0) return LAYERS.stove;
     if (name.indexOf('pot') >= 0 || name.indexOf('pan') >= 0 || name.indexOf('cookware') >= 0 || name.indexOf('utensil') >= 0 || name.indexOf('spork') >= 0) return LAYERS.cookware;
     if (name.indexOf('filter') >= 0 || name.indexOf('purif') >= 0) return LAYERS.filter;
@@ -1514,7 +1950,7 @@
     insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60,
     // Kit-category layers (typical grams for NOT-IN-CLOSET recommendations).
     'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
-    ground: 120, foot: 150, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
+    ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
     filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
     light: 60, repair: 45, sun: 50, other: 100
   };
@@ -1586,8 +2022,7 @@
     if (cls === 'top') return lyr.cls === 'top' || nm.indexOf('sleep top') >= 0 || nm.indexOf('sleep tee') >= 0 || nm.indexOf('sleep shirt') >= 0;
     if (cls === 'tarp') return lyr.cls === 'tarp' || nm.indexOf('tarp') >= 0;
     if (cls === 'bivy') return lyr.cls === 'bivy' || nm.indexOf('bivy') >= 0 || nm.indexOf('bivouac') >= 0;
-    if (cls === 'ground') return lyr.cls === 'ground' || nm.indexOf('groundsheet') >= 0 || nm.indexOf('ground sheet') >= 0 || nm.indexOf('polycro') >= 0;
-    if (cls === 'foot') return lyr.cls === 'foot' || nm.indexOf('footprint') >= 0 || nm.indexOf('foot print') >= 0;
+    if (cls === 'ground') return lyr.cls === 'ground' || nm.indexOf('groundsheet') >= 0 || nm.indexOf('ground sheet') >= 0 || nm.indexOf('polycro') >= 0 || nm.indexOf('footprint') >= 0 || nm.indexOf('foot print') >= 0 || nm.indexOf('tyvek') >= 0;
     if (cls === 'stakes') return lyr.cls === 'stakes' || nm.indexOf('stake') >= 0;
     if (cls === 'stove') return lyr.cls === 'stove' || nm.indexOf('stove') >= 0 || nm.indexOf('burner') >= 0;
     if (cls === 'winter-fuel') return lyr.cls === 'winter-fuel' || /winter gas|isobutane|white gas|four[ -]season fuel|fuel mix/.test(nm);
@@ -1708,25 +2143,25 @@
   // Closet" opens the dialog on the right subcategory row (e.g. a bottom
   // suggestion lands on 'Bottoms').
   var GP_LAYER_SUB = {
-    active: 'Active Layer', static: 'Camp Layer', shell: 'Shell', bottom: 'Bottoms',
+    active: 'Active Layer', static: 'Static', shell: 'Shell', bottom: 'Bottoms',
     socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves', acc: 'Accessories',
     pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy'
   };
 
   // Layer class → canonical subcategory label (same vocabulary as
   // GP_LAYER_SUB, extended with the LAYERS classes that appear on owned item
-  // rows: insulation→Camp Layer, accessory→Accessories). Used to bucket rows
+  // rows: insulation→Static, accessory→Accessories). Used to bucket rows
   // into the canonical subcategory sections (user request: the pack shows the
   // same subcategories as the closet/optimizer even when empty).
   var LAYER_CLS_SUB = {
-    active: 'Active Layer', insulation: 'Camp Layer', static: 'Camp Layer', shell: 'Shell',
+    active: 'Active Layer', insulation: 'Static', static: 'Static', shell: 'Shell',
     bottom: 'Bottoms', socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves',
     acc: 'Accessories', accessory: 'Accessories',
     pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy',
     // Kit-category layers → canonical subcategory sections (Companion /
     // Sleep extras / Shelter / Cook & Hydration / Essentials).
     'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
-    ground: 'Groundsheet', foot: 'Footprint', stakes: 'Stakes',
+    ground: 'Groundsheet', stakes: 'Stakes',
     stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
     nav: 'Navigation', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
     other: 'Other'
@@ -1736,7 +2171,7 @@
   // the category's taxonomy subs (legacy/uncategorized rows stay flat). The
   // stored subcategory caption wins ('Active Layer · Sun Protection' → the
   // first token that matches), then the layer-class mapping ('insulation' →
-  // 'Camp Layer') so a row with no stored sub still lands under its layer
+  // 'Static') so a row with no stored sub still lands under its layer
   // header instead of being orphaned.
   function _rowSub(row, isMissing, canonSubs) {
     if (!row || !canonSubs || !canonSubs.length) return null;
@@ -1993,17 +2428,24 @@
     if (tx) return tx.label(cat);
     return String(cat || '');
   }
+  // Backpack IS a taxonomy category now (GearTaxonomy.BACKPACK — it was
+  // `Essentials 🧭>Pack`, user request), so its 🎒/teal pair comes from that one
+  // descriptor rather than a local copy; the literals stay as the no-taxonomy
+  // fallback (early boot).
+  function _backpackMeta(key, fallback) {
+    var tx = _tax();
+    var bp = tx && tx.BACKPACK;
+    if (bp && bp[key]) return bp[key];
+    return fallback;
+  }
   function _catIcon(cat) {
-    // The taxonomy has no Backpack entry (the category is a local extension),
-    // so its icon/colour come from the same local extension — the 🎒/teal pair
-    // the optimizer's rail and the closet's chips use.
-    if (_catKey(cat) === 'Backpack') return '🎒';
+    if (_catKey(cat) === 'Backpack') return _backpackMeta('icon', '🎒');
     var tx = _tax();
     if (tx) return tx.icon(cat);
     return '📦';
   }
   function _catColor(cat) {
-    if (_catKey(cat) === 'Backpack') return '#2dd4bf';
+    if (_catKey(cat) === 'Backpack') return _backpackMeta('color', '#2dd4bf');
     var tx = _tax();
     if (tx) return tx.color(cat);
     return '#94a3b8';
@@ -2037,6 +2479,15 @@
       // rule GearClosetPanel._subCatIcon uses for icon lookups.
       if (parts.length < 2) continue;
       var sub = parts[parts.length - 1].trim();
+      // The stored value is normalized through the taxonomy's OWN alias map
+      // (GearTaxonomy.SUBCATEGORY_ALIASES: 'Camp Layer' → 'Static'), so an item
+      // the one-pass store migration has not rewritten yet still READS as
+      // 'Static' — the caption, the sub-section bucket and the detail popover
+      // all read this one seam.
+      var tax = _tax();
+      if (tax && typeof tax.normalizeSubcategory === 'function') {
+        try { sub = tax.normalizeSubcategory(sub) || sub; } catch (_) { /* keep the raw token */ }
+      }
       if (sub && subs.indexOf(sub) === -1) subs.push(sub);
     }
     if (!subs.length) return '';
@@ -2334,15 +2785,17 @@
     gloves: LAYERS.gloves, acc: LAYERS.accessory,
     pad: LAYERS.pad, bag: LAYERS.bag, top: LAYERS.top,
     tent: LAYERS.tent, tarp: LAYERS.tarp, bivy: LAYERS.bivy,
-    ground: LAYERS.ground, foot: LAYERS.foot, stakes: LAYERS.stakes,
+    ground: LAYERS.ground, stakes: LAYERS.stakes,
     stove: LAYERS.stove, 'winter-fuel': LAYERS['winter-fuel'], cookware: LAYERS.cookware, filter: LAYERS.filter,
     bottle: LAYERS.bottle, food: LAYERS.food,
     nav: LAYERS.nav, first: LAYERS.first, light: LAYERS.light,
     repair: LAYERS.repair, sun: LAYERS.sun,
     dog: LAYERS.dog, 'dog-sleep': LAYERS['dog-sleep'],
-    // 'carry' maps the SUGGEST 'Backpack' entry (Essentials) to the pack's
-    // carry layer so the optimizer row + pack checklist agree (backpack-as-
-    // gear feature).
+    // 'carry' maps the SUGGEST 'Backpack' entry (which the catalog files under
+    // Essentials) to the pack's carry layer so the optimizer row + pack
+    // checklist agree (backpack-as-gear feature). The ROW it produces is filed
+    // under the Backpack category, not Essentials — see the carry branch in the
+    // kit loop.
     carry: LAYERS.carry,
     Other: LAYERS.other
   };
@@ -2353,7 +2806,7 @@
   // the wording and the badge state the SAME severity ('Kit Essential' beside
   // a RECOMMENDED badge was the copy disagreeing with the engine).
   function _kitRecReason(catKey, layerKey, pick, wxCtx, draft, tier) {
-    var severity = tier === 'must' ? 'Essential' : 'Recommended';
+    var severity = tier === _recTierValue('RECOMMENDED') ? 'Essential' : 'Recommended';
     var map = {
       'Companion': ['Companion', 'Recommended gear for your dog'],
       'Sleep': ['Overnight', 'Thermal sleep envelope for ' + ((wxCtx && wxCtx.nightTemp) || '--')],
@@ -2523,7 +2976,10 @@
     function applyTier(row, layerKey) {
       var tier = _recTier(plan && plan.required, layerKey, sugPick(layerKey));
       row._badge = tier;
-      row._must = tier === 'must';
+      // `_must` is the boolean the render reads ("is this the RECOMMENDED
+      // one"), and it is derived from the engine's own vocabulary rather than a
+      // literal, so the rename cannot leave it permanently false.
+      row._must = tier === _recTierValue('RECOMMENDED');
       return row;
     }
     var activeRow = { category: 'Clothing', _isMissing: true, _layer: LAYERS.active };
@@ -2543,7 +2999,7 @@
     applyTier(activeRow, 'active');
     activeRow._reason = cycling
       ? (rank >= 4 ? 'Cycling Essential · Breathable jersey for pedaling effort' : 'Cycling Essential · Thermal base layer under the jersey')
-      : (activeRow._badge === 'must'
+      : (activeRow._badge === _recTierValue('RECOMMENDED')
         ? 'Required · You need to wear this'
         : _t('widget.gearpack.recActive', 'Recommended · Breathable layer for the moving day'));
     pushIfMissing('active', activeRow);
@@ -2562,7 +3018,7 @@
     applyTier(bottomRow, 'bottom');
     bottomRow._reason = cycling
       ? (rank >= 4 ? 'Cycling Essential · Chamois pad for saddle comfort' : 'Cycling Essential · Thermal tights for cold rides')
-      : (bottomRow._badge === 'must'
+      : (bottomRow._badge === _recTierValue('RECOMMENDED')
         ? 'Required · Bottom layer required on body'
         : _t('widget.gearpack.recBottom', 'Recommended · Leg protection for the day'));
     pushIfMissing('bottom', bottomRow);
@@ -2590,7 +3046,7 @@
     shoesRow._reason = tripActKey === 'cycling'
       ? 'Cycling Essential · Stiff-soled pedaling efficiency & foot protection'
       : (rank >= 6 ? 'Trail Essential · Breathable foot protection for warm weather'
-        : (shoesRow._badge === 'must'
+        : (shoesRow._badge === _recTierValue('RECOMMENDED')
           ? 'Required · Trail traction & foot protection'
           : _t('widget.gearpack.recShoes', 'Recommended · Footwear for the trail')));
     pushIfMissing('shoes', shoesRow);
@@ -2645,7 +3101,7 @@
         : 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection';
     }
     applyTier(shellRow, 'shell');
-    if (!windyShell && shellRow._badge === 'must') {
+    if (!windyShell && shellRow._badge === _recTierValue('RECOMMENDED')) {
       // The temperature ladder asked for the shell (deep cold), not a rain
       // chance: quoting "Rain chance 0%" beside a REQUIRED shell said the
       // wrong reason for the right requirement.
@@ -2666,7 +3122,7 @@
       staticRow._thumb = '🧥';
     }
     applyTier(staticRow, 'static');
-    staticRow._reason = staticRow._badge === 'must'
+    staticRow._reason = staticRow._badge === _recTierValue('RECOMMENDED')
       ? 'Static Warmth Critical · Required for low temps (' + (wxCtx.nightTemp || '--') + ')'
       : _t('widget.gearpack.overnightStatic', 'Overnight Precaution · One warm layer for the cool evening');
     pushIfMissing('static', staticRow);
@@ -2770,21 +3226,34 @@
           // the optimizer's suggestion chip for this item paints (1 source of
           // truth, so a recommended row can never arrive unflagged).
           var kitTier = _recTier(kcPlan && kcPlan.required, kl, pick);
+          // The carry layer's row belongs to the BACKPACK category, not to the
+          // catalog category it is suggested from (the 'Backpack' entry sits
+          // under Essentials in SUGGEST). Notebooking it as Essentials is what
+          // made a backpack recommendation read 'Essentials > Backpack' while
+          // every surface displays it under its own Backpack group (user
+          // report: "we don't have this anymore … Backpack has its own
+          // category").
+          var rowCat = (layerObj && layerObj.cls === 'carry')
+            ? _backpackMeta('key', 'Backpack')
+            : kcCat;
           missing.push({
             _name: pick.name,
             name: pick.name,
-            category: kcCat,
+            category: rowCat,
             _reason: _kitRecReason(kcCat, kl, pick, wxCtx, draft, kitTier),
             _isMissing: true,
-            _must: kitTier === 'must',
+            _must: kitTier === _recTierValue('RECOMMENDED'),
             _badge: kitTier,
             _thumb: pick.icon || '📦',
-            _layer: layerObj,
-            // Bivy is canonically Shelter, but the checklist's sleep-system
-            // view presents it with the other overnight sleep recommendations
-            // (user request). Keep `category` canonical for persistence and
-            // closet creation; `_displayCategory` only controls this pack UI.
-            _displayCategory: kcCat === 'Shelter' && kl === 'bivy' ? 'Sleep' : undefined
+            _layer: layerObj
+            // A shelter recommendation is displayed in its CANONICAL category.
+            // The bivy used to be re-homed into the Sleep card with the other
+            // overnight sleep recommendations, which meant the Shelter card
+            // showed nothing but accessories on a hot night and the pack, the
+            // closet and the optimizer disagreed about where a bivy lives
+            // (user: "match the gear optimizer's categories and subcategories
+            // and the gear closet — one source of truth"). `category` above is
+            // already the canonical one, so there is nothing to remap.
           });
         }
       }
@@ -2873,7 +3342,12 @@
       '</span>';
   }
 
-  function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather, isManual, isPluginDisabled, isApiKeyMissing) {
+  // `draft` (optional, last) is the trip draft: the advisory's PRIMARY subject
+  // is the trip's coverage target, and which target that is depends on the
+  // SHAPE — an overnight trip is built from the low, a day trip from the day's
+  // band. It used to be guessed from a single reading, which is how an
+  // 11 °C / 27 °C one-nighter was described as a heat trip (see below).
+  function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather, isManual, isPluginDisabled, isApiKeyMissing, draft) {
     if (!ctx) return '';
     // When no live or draft weather is available / plugin disabled / key missing:
     // CONDENSED single-line advisory (user request: "we already have the demo
@@ -2902,26 +3376,93 @@
     var tempLow = ctx.tempLow;
     var tempHigh = ctx.tempHigh;
     var wxIcon = '🌤️';
-    var ruleDetail = '';
-    var desc = '';
-    // The context's readings already carry their unit (nightTemp/dayTemp are
-    // '18°C'/'26°C', precip is '0%', wind is '7 km/h'), so the sentence prints
-    // the value as-is — appending the unit again printed '26°C°C'.
-    if (tempLow != null && tempLow < 0) {
-      wxIcon = '🌡️';
-      ruleDetail = 'overnight warmth & rain protection';
-      desc = 'Min temp <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong> triggers sub-zero rules: ';
-    } else if (tempHigh != null && tempHigh > 25) {
-      wxIcon = '☀️';
-      ruleDetail = 'sun protection';
-      desc = 'Max temp <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong> triggers heat rules: ';
-    } else if (ctx.rain != null && ctx.rain > 30) {
-      wxIcon = '🌧️';
-      ruleDetail = 'rain protection';
-      desc = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong> triggers shell rules: ';
+    // ── What the pack is COVERING, and what each extra trigger ADDS ──────
+    //
+    // This sentence used to pick ONE rule with an `else if` chain and then
+    // append its name to the WHOLE count: an 11 °C / 27 °C one-nighter read
+    // "Max temp 27°C triggers heat rules: 1 in closet — pack · 27 recommended
+    // for sun protection". Both halves of that were false. The 27 is the
+    // trip's whole tiered set — a tent, a bag, a stove and every layer the
+    // overnight low asks for, not a sun-protection subset — and the chain
+    // named the day's high as the driver of a trip whose checklist is built
+    // from the overnight low (the reason Min Temp leads the strip above it).
+    // Worse, the chain was MUTUALLY EXCLUSIVE: a cold, rainy, windy trip could
+    // only ever say one of the three things that were true, so a windbreaker
+    // or a rain shell the plan had genuinely added was never accounted for at
+    // all (user: "if for instance we are adding extra clothing due to rain or
+    // wind etc. we do need a pill for that, we are missing those").
+    //
+    // So: the subject is the trip's coverage target (the overnight low for a
+    // trip with a night in it, the day's band for a day trip), the counts are
+    // stated UNATTRIBUTED, and every trigger that fires on top of that gets
+    // its own clause saying what it adds. Which triggers fire is asked of the
+    // ONE owner — `gearTriggerBadges`, the same call the pill strip and the
+    // manual advisory already use — so the advisory cannot claim a rule the
+    // pills above it do not show, or miss one they do.
+    var trigList = gearTriggerBadges({
+      tempLow: tempLow, tempHigh: tempHigh,
+      wind: ctx.wind,
+      rain: ctx.rain != null ? ctx.rain : ctx.precip
+    }, {
+      overnight: _isOvernightTrip(draft),
+      quickTrip: _isQuickTrip(draft),
+      nightsText: _nightsTxt(draft),
+      hasWeather: true
+    });
+    var trigOn = {};
+    for (var tgi = 0; tgi < trigList.length; tgi++) trigOn[trigList[tgi].key] = true;
+    var overnightTrip = _isOvernightTrip(draft);
+    var freezing = tempLow != null && Number(tempLow) <= 0;
+    var hotFires = !!trigOn['gear.trigger.hot'] || !!trigOn['gear.trigger.uv'];
+    var rainFires = !!trigOn['gear.trigger.rainy'];
+    var windFires = !!trigOn['gear.trigger.windy'];
+    var coldFires = !!trigOn['gear.trigger.cold'];
+
+    // The PRIMARY is the trip's own coverage target. The readings already
+    // carry their unit (nightTemp/dayTemp are '11°C'/'27°C'), so they print
+    // as-is — appending a unit again is where '26°C°C' came from.
+    var primary;
+    if (overnightTrip) {
+      primary = 'covering the overnight low (' + (ctx.nightTemp || '--')
+        + ' · ' + _nightsTxt(draft) + ')';
     } else {
-      wxIcon = '🌤️';
-      desc = 'Conditions nominal · ';
+      // A day trip has no overnight, so its coverage target is the whole
+      // walking band — stated as the range, because a day trip's answer is
+      // different at 6 °C and at 24 °C and naming only the peak hid that.
+      var loTxt = ctx.nightTemp || '--';
+      var hiTxt = ctx.dayTemp || '--';
+      primary = 'covering the day band (' + loTxt
+        + (loTxt !== hiTxt ? '–' + hiTxt : '') + ')';
+    }
+    // …and the icon follows the strongest thing that is actually happening,
+    // in the same order a reader would rank them.
+    if (freezing || coldFires) wxIcon = '🌡️';
+    else if (hotFires) wxIcon = '☀️';
+    else if (rainFires) wxIcon = '🌧️';
+    else if (windFires) wxIcon = '💨';
+
+    // The EXTRA clauses: each trigger that fires BEYOND the primary says what
+    // it adds, with its own reading. A trigger the primary already IS does not
+    // repeat itself — an overnight trip whose low is 11 °C has no cold clause,
+    // because "covering the overnight low (11°C)" already said it.
+    var extras = [];
+    var nominal = false;
+    if (coldFires || freezing) {
+      if (!(overnightTrip && !hotFires)) {
+        extras.push('<span class="gp-txt-cold">cold ' + (ctx.nightTemp || '--') + ' → insulation & glove liner</span>');
+      }
+    }
+    if (hotFires) {
+      extras.push('<span class="gp-txt-warm">heat ' + (ctx.dayTemp || '--') + ' → sun cover & extra water</span>');
+    }
+    if (rainFires) {
+      extras.push('<span class="gp-txt-rain">rain ' + (ctx.precip != null ? ctx.precip : '--') + ' → waterproof shell</span>');
+    }
+    if (windFires) {
+      extras.push('<span class="gp-txt-wind">wind ' + (ctx.wind || '--') + ' → wind-blocking layer</span>');
+    }
+    if (!extras.length && !coldFires && !freezing && !hotFires && !rainFires && !windFires) {
+      nominal = true;
     }
 
     // Manual mode recommends nothing (optimizer parity), so the advisory is
@@ -2938,6 +3479,44 @@
       // reported '34°C°C' / '7 km/h km/h' / '0%%' came from. A reading the
       // payload does not state is '--' and stays bare.
       //
+      // Every threshold below used to be evaluated against the DISPLAY string
+      // ('35°C', '7 km/h', '0%'), so `Number('35°C')` was NaN and `NaN >= 25`
+      // is false — all four chips were dead and always printed their benign
+      // branch. A 35 °C day therefore sat there reading "MILD · Comfortable
+      // hiking temperature" directly under the strip's own "Hot 35°C" pill
+      // (user report: "the former is the wrong one, in fact over 30 is not
+      // longer confortable"). The NUMBERS behind those strings are already in
+      // hand — `tempLow`/`tempHigh` are parsed above, and the display values
+      // were only ever meant to be printed.
+      //
+      // The heat / wind / rain / sun verdicts are asked of the SAME owner the
+      // strip uses (`gearTriggerBadges`: heat at 30 °C, wind at 15 km/h, rain
+      // at 20 %, sun at 20 °C) rather than a second threshold table, so a chip
+      // can no more disagree with the pill above it than the strip can disagree
+      // with the requirement ladder. Above the heat rule "comfortable" is
+      // simply false, so the sentence stops claiming it.
+      // Same argument shape the strip passes (line ~2280) — the only thing
+      // left out is its label-wording opts, which this surface does not have
+      // context for: `_weatherContext` receives no trip draft. Which RULES
+      // fire does not depend on those opts, only the phrasing does, and these
+      // chips are the ones that carry the phrasing.
+      var trigList = gearTriggerBadges({
+        tempLow: tempLow, tempHigh: tempHigh,
+        wind: ctx.wind,
+        rain: ctx.rain != null ? ctx.rain : ctx.precip
+      });
+      var trigKeys = {};
+      for (var tk = 0; tk < trigList.length; tk++) trigKeys[trigList[tk].key] = true;
+      var hotFires = !!trigKeys['gear.trigger.hot'];
+      var windFires = !!trigKeys['gear.trigger.windy'];
+      var rainFires = !!trigKeys['gear.trigger.rainy'];
+      // The sun band grades the day, it does not switch a requirement — but it
+      // is still the engine's number (20 °C), not a local 22.
+      var dayWarm = !!trigKeys['gear.trigger.uv'];
+      // FREEZE is the one threshold kept here: 0 °C is where water freezes, not
+      // an engine rule (the engine's `coldC` grades at a strict `< 0`).
+      var freezeFires = tempLow != null && Number(tempLow) <= 0;
+      //
       // No inline styles: the grid, the chip box and the badge sizing are
       // class rules in the widget's injected stylesheet
       // (.gp-wx-manual-triggers …), so this markup is pure structure.
@@ -2950,20 +3529,22 @@
         '</div>' +
         '<div class="gp-wx-manual-triggers">' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>\u2744\uFE0F Dawn Low (' + nightVal + ')</span><span class="card-badge ' + (Number(nightVal) <= 0 ? 'amber' : 'green') + '">' + (Number(nightVal) <= 0 ? 'FREEZE' : 'NOMINAL') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (Number(nightVal) <= 0 ? '\u26A0\uFE0F Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>' +
+            '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>\u2744\uFE0F Dawn Low (' + nightVal + ')</span><span class="card-badge ' + (freezeFires ? 'amber' : 'green') + '">' + (freezeFires ? 'FREEZE' : 'NOMINAL') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (freezeFires ? '\u26A0\uFE0F Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>\u2600\uFE0F Day Peak (' + dayVal + ')</span><span class="card-badge ' + (Number(dayVal) >= 25 ? 'amber' : 'cyan') + '">' + (Number(dayVal) >= 25 ? 'HEAT' : 'MILD') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (Number(dayVal) >= 22 ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature') + '</span></div>' +
+            '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>\u2600\uFE0F Day Peak (' + dayVal + ')</span><span class="card-badge ' + (hotFires ? 'amber' : 'cyan') + '">' + (hotFires ? 'HEAT' : 'MILD') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (hotFires
+              ? '\u26A0\uFE0F Too hot for comfort \u00b7 water, shade and rest stops essential'
+              : (dayWarm ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature')) + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>\uD83D\uDCA8 Gusts (' + windVal + ')</span><span class="card-badge ' + (Number(windVal) >= 35 ? 'amber' : 'green') + '">' + (Number(windVal) >= 35 ? 'GUSTY' : 'CALM') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (Number(windVal) >= 35 ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>' +
+            '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>\uD83D\uDCA8 Gusts (' + windVal + ')</span><span class="card-badge ' + (windFires ? 'amber' : 'green') + '">' + (windFires ? 'GUSTY' : 'CALM') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (windFires ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>' +
           '</div>' +
           '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span' + _gradeStyle('rain', rainVal) + '>\uD83C\uDF27\uFE0F Precip (' + rainVal + ')</span><span class="card-badge ' + (Number(rainVal) >= 30 ? 'critical' : 'green') + '">' + (Number(rainVal) >= 30 ? 'RAIN' : 'DRY') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (Number(rainVal) >= 30 ? 'Waterproof rain jacket mandatory' : '72h clear radar \u00b7 Rain shell optional') + '</span></div>' +
+            '<div class="wx-rule-top"><span' + _gradeStyle('rain', rainVal) + '>\uD83C\uDF27\uFE0F Precip (' + rainVal + ')</span><span class="card-badge ' + (rainFires ? 'critical' : 'green') + '">' + (rainFires ? 'RAIN' : 'DRY') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (rainFires ? 'Waterproof rain jacket mandatory' : '72h clear radar \u00b7 Rain shell optional') + '</span></div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -2976,19 +3557,28 @@
     }
     var missingCount = notOwned + inCloset;
     var parts = [];
-    if (notOwned > 0) parts.push('<span class="gp-txt-missing">' + notOwned + ' required ' + (notOwned === 1 ? 'item' : 'items') + ' not in closet</span>');
+    // ONE tier in the summary too (user request): the row said "N items flagged
+    // required" next to "M recommended", which is the distinction the whole
+    // surface just dropped. The two counters are summed rather than deleted, so
+    // the total number of tiered rows is unchanged — only the split between
+    // them is gone.
+    var recCount = (mustCount || 0) + (autoCount || 0);
+    if (notOwned > 0) parts.push('<span class="gp-txt-missing">' + notOwned + ' recommended ' + (notOwned === 1 ? 'item' : 'items') + ' not in closet</span>');
     if (inCloset > 0) parts.push('<span class="gp-txt-incloset">' + inCloset + ' in closet — pack</span>');
-    if (mustCount > 0) parts.push('<span class="gp-txt-must">' + mustCount + ' items flagged required</span>');
-    if (autoCount > 0) parts.push('<span class="gp-txt-auto">' + autoCount + ' recommended</span>');
+    if (recCount > 0) parts.push('<span class="gp-txt-auto">' + recCount + ' recommended</span>');
 
     var summaryTxt = parts.join(' · ') || 'all gear ready';
-    if (ruleDetail) {
-      summaryTxt += ' for ' + ruleDetail;
-    }
+    // The counts are stated for the trip, NEVER attributed to a single rule —
+    // and each extra trigger then adds its own clause, so a windbreaker or a
+    // rain shell the plan genuinely added is named instead of being swallowed
+    // by whichever rule the old `else if` chain happened to pick.
+    var extraTxt = extras.length
+      ? ' &nbsp;·&nbsp; <span class="gp-txt-trigger">Also: ' + extras.join(' &nbsp;·&nbsp; ') + '</span>'
+      : (nominal ? ' &nbsp;·&nbsp; <span class="gp-txt-nominal">no extra weather triggers</span>' : '');
 
     return '<div class="gp-wx-ctx">' +
       '<span class="gp-wx-ico">' + wxIcon + '</span>' +
-      '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + desc + summaryTxt + '</div>' +
+      '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + primary + ': ' + summaryTxt + extraTxt + '</div>' +
       '</div>';
   }
 
@@ -3169,13 +3759,29 @@
       }
       _setPlanPacked(plan, name, state[key] === true);
     } else if (action === 'category') {
+      // ONE subject: every row the category RENDERS — the checklist rows and
+      // its recommendation rows. The group counter already counts both, so the
+      // button must pack both; while it packed only `items`, a category whose
+      // remaining row was a recommendation showed "N left" beside a button that
+      // could not clear it (user report). `opts.recs` are the missing-scan rows
+      // for this category, and each packs through the SAME transition as its
+      // own checkbox (`_recChecklistName` + a ghost when the user does not own
+      // it), so the button and the row can never pack different things.
       var items = Array.isArray(opts.items) ? opts.items : [];
+      var recs = Array.isArray(opts.recs) ? opts.recs : [];
+      var packedKeysNow = _packedKeySet(state);
       var anyUnpacked = false;
       for (var ci = 0; ci < items.length; ci++) {
         if (items[ci] && (items[ci]._name || items[ci].name || items[ci].item)
-          && !_packedKeyHas(_packedKeySet(state), items[ci]._name || items[ci].name || items[ci].item)) {
+          && !_packedKeyHas(packedKeysNow, items[ci]._name || items[ci].name || items[ci].item)) {
           anyUnpacked = true;
           break;
+        }
+      }
+      if (!anyUnpacked) {
+        for (var cri = 0; cri < recs.length; cri++) {
+          var rName = _recChecklistName(recs[cri]);
+          if (rName && !_packedKeyHas(packedKeysNow, rName)) { anyUnpacked = true; break; }
         }
       }
       for (var cj = 0; cj < items.length; cj++) {
@@ -3188,7 +3794,39 @@
         if (cItem.packed !== undefined) cItem.packed = anyUnpacked;
         result.changed = true;
       }
+      for (var crj = 0; crj < recs.length; crj++) {
+        var recItem = recs[crj] || {};
+        var recName = _recChecklistName(recItem);
+        if (!recName) continue;
+        var recKey = _checklistKeyFor(state, recName);
+        var recGhostKey = _checklistKeyFor(ghosts, recName);
+        var recOwned = !!recItem._closetMatch;
+        if (anyUnpacked) {
+          state[recKey] = true;
+          // An UNOWNED recommendation packed in bulk is the same placeholder
+          // the single-row checkbox writes (or the ghost vanishes on reload and
+          // the row reads "not packed" again while counting as packed).
+          if (!recOwned && !ghosts[recGhostKey]) {
+            ghosts[recName] = {
+              cat: recItem.category || opts.category || 'Clothing',
+              wt: _typicalWeight(recItem),
+              layer: recItem._layer && recItem._layer.cls,
+              must: recItem._must === true ? true : undefined,
+              rec: (recItem._badge === 'optional' && recItem._must !== true) ? true : undefined
+            };
+          }
+        } else {
+          delete state[recKey];
+          delete ghosts[recGhostKey];
+          if (recGhostKey !== recName && Object.prototype.hasOwnProperty.call(ghosts, recName)) delete ghosts[recName];
+        }
+        result.changed = true;
+      }
       result.anyUnpacked = anyUnpacked;
+      result.recs = recs.length;
+      result.recsGhosted = anyUnpacked
+        ? recs.filter(function (r) { return r && !r._closetMatch && _recChecklistName(r); }).length
+        : 0;
     } else if (action === 'packAll') {
       var names = Array.isArray(opts.names) ? opts.names : [];
       if (!names.length) {
@@ -3294,7 +3932,9 @@
     if (action === 'toggle') _writeGearMap('td_gear_used_state', used);
     if (action === 'remove' || action === 'swap') _writeGearMap('td_gear_worn_state', worn);
     if (action === 'swap') _setWeightOverrides(overrides);
-    if (action === 'add' || action === 'toggle' || action === 'remove' || action === 'swap' || action === 'autoPack') _setGhostPacked(ghosts);
+    // `category` persists the ghost map too: a category Pack all can placeholder
+    // the unowned recommendations it covers (see the branch above).
+    if (action === 'add' || action === 'toggle' || action === 'remove' || action === 'swap' || action === 'autoPack' || action === 'category') _setGhostPacked(ghosts);
     return result;
   }
 
@@ -3319,4 +3959,25 @@ try {
     _gearInvalidationBound = true;
   }
 } catch (_) { /* sandbox without window events — writers invalidate directly */ }
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShape, _gearMode, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle };
+
+// ── One owner for "is this trip an OVERNIGHT trip?" ─────────────────
+// FIVE private copies of this predicate had accumulated (RailMounts,
+// PitchGuidePanel, PitchWidget, PitchFullWidget, and the one here), each
+// written by hand, and they did not agree: this one is the only version that
+// consults the engine's trip-SHAPE first, so a trip flagged `quick` is a day
+// trip even when `durationDays` says 2. The consequence was visible — the rail
+// hid the Pitch Guide on a quick day fastpack, yet the Trip Dialer still
+// offered "Verify your campsite pitch before departure" for the same trip
+// (user report), pointing at a panel the user could not even open.
+//
+// The import-free surfaces (TripDialerWidget and its companion card, per
+// docs/trip-guide-widget-spec.md §"Co-located Rule Engine") cannot import
+// this module, so the answer is published as a seam rather than copied a
+// sixth time. Consumers fail CLOSED — no bridge means no positive overnight
+// evidence, so pitch advice is withheld rather than invented for a day trip.
+try {
+  if (typeof window !== 'undefined') {
+    window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
+  }
+} catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
+export { _esc, _safeUrl, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };

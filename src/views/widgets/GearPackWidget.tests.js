@@ -57,6 +57,9 @@ const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), '
 // The canonical collapsible-card switch (one owner — see js/card-toggle.mjs).
 const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'card-toggle.mjs'), 'utf8');
 const editModalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mjs'), 'utf8');
+// The ONE place the gear pack's mark is declared. Read (never hardcoded) so a
+// surface that shows the pack cannot drift into a second icon for it.
+const catalogueSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'widgets', 'widget-catalogue.mjs'), 'utf8');
 // Canonical taxonomy source — injected into each sandbox so the widget's
 // `window.GearTaxonomy` bridge resolves to the REAL enum (the production
 // shell loads it in the module block before the widget mounts).
@@ -66,6 +69,12 @@ const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'),
 // injected alongside the taxonomy so `window.GearKit` resolves to the REAL
 // module (the production shell imports it in the module block).
 const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8');
+// Canonical GearLogicCore (the shared pack-weight seam — the module installs
+// its own `window.GearLogicCore` bridge on load, which is how the classic
+// include surfaces read it). The pack advisory card computes its Base Pack
+// Weight advice through it, so the sandbox has to load the real one or every
+// advisory would silently take the no-engine fallback.
+const logicCoreSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearLogicCore.mjs'), 'utf8');
 // Canonical WeatherGrades (temp/rain/wind display palette) — the pack's
 // readings color-grade through window.WeatherGrades; install the module so
 // the graded colors under test are the production ones (AGENTS §8 trap).
@@ -112,7 +121,7 @@ const UL_ICONS = (function () {
   const icons = vm.runInNewContext('(' + uiKitSrc.slice(open, end) + ')');
   // Fail loudly rather than degrade: an empty registry makes every icon
   // assertion vacuously true (the modal renders no icons at all).
-  if (!icons || !icons.svgTrash || !icons.svgBackpack) {
+  if (!icons || !icons.svgTrash || !icons.svgPencil) {
     throw new Error('UiKit.html: UL_ICONS extraction produced no usable icons');
   }
   return icons;
@@ -180,6 +189,24 @@ function buildMockSlot(closestSel) {
     // DOM.
     closest(sel) {
       return this._closestSel === sel ? { } : null;
+    },
+    // Listeners bound DIRECTLY on the slot are recorded so a test can fire one
+    // and assert what it does. The widget binds a capture-phase `error`
+    // handler on the slot (a broken closet photo falls back to the item's own
+    // glyph), and without this the mount threw on a mock that was simply
+    // missing the method — so the handler went untested and the mock, not the
+    // source, was the thing under test.
+    _listeners: [],
+    addEventListener(type, fn, opts) {
+      this._listeners.push({ type, fn, capture: !!(opts && opts.capture) });
+    },
+    removeEventListener(type, fn) {
+      this._listeners = this._listeners.filter((l) => !(l.type === type && l.fn === fn));
+    },
+    dispatchTo(target) {
+      const hits = this._listeners.filter((l) => l.type === 'error');
+      for (const l of hits) l.fn({ type: 'error', target });
+      return hits.length;
     },
     _els: {},
   };
@@ -489,6 +516,7 @@ function buildSandbox(opts) {
   // production module-block imports).
   try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* taxonomy is best-effort in tests */ }
   try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (e) { /* gear-kit is best-effort in tests */ }
+  try { vm.runInContext(stripEsm(logicCoreSrc), sb); } catch (e) { /* logic-core is best-effort in tests */ }
   try { vm.runInContext(stripEsm(weatherGradesSrc), sb); } catch (e) { /* weather-grades is best-effort in tests */ }
   // Inject the SHARED gear-item detail popover (GearItemDetail.mjs) — the
   // row-hover dialog the widget renders (same dialog the Gear Optimizer
@@ -755,6 +783,172 @@ async function runTests() {
       'a re-painted advisory stays collapsed while its numbers update');
   });
 
+  await tester.group('ULTRALIGHT: the advisory states what the mode actually changed', (t) => {
+    // Choosing Ultralight used to change the list silently — the segment said
+    // "Ultralight" and the rows got lighter, with nothing stating HOW MUCH or
+    // WHICH items moved. So a user who picked it could not tell a 500 g
+    // kitchen swap from a 40 g one, and could not tell at all whether the
+    // trip needed any of it.
+    //
+    // The delta is the ENGINE's own: both sides come from the same
+    // `strategyPlan` call with the same trip inputs and only the mode
+    // differing, so the two can only differ where the engine says the mode
+    // matters. That is asserted below, not assumed.
+    const buildFor = (draft, strategy) => {
+      const sb = buildSandbox({ storage: {
+        'td_gear_pack_strategy': strategy,
+        'td_shell_designer_draft': JSON.stringify(draft),
+      } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb.sandbox._buildBackpackAdvisory(
+        [{ name: 'Big Pack', weight: 900, capacityL: 30, comfortWeightG: 9000, category: 'Shelter' }],
+        { 'Big Pack': true }
+      );
+    };
+
+    // A cold night out: the two plans genuinely differ, and the chip names it.
+    const cold = buildFor({ origin: 'Sierra', tempLow: 2, tempHigh: 9, durationDays: 2, nights: 1 }, 'ultralight');
+    t.assert(cold.indexOf('Ultralight vs Recommended') !== -1,
+      'the delta chip renders under the ultralight strategy');
+    t.assert(cold.indexOf('UL Canister Stove') !== -1,
+      'and names what the engine actually drops (the stove), not a hand-rolled guess');
+    t.assert(cold.indexOf('Soak Container') !== -1,
+      '…and what ultralight puts in its place');
+    t.assert(/Net: <b>−\d/.test(cold) || /Net: <b>\+/.test(cold),
+      'a signed net weight is stated, so the saving is checkable');
+    t.assert(/class="gp-bp-chip/.test(cold) && cold.indexOf('data-gp-bp-advisory="1"') !== -1,
+      'it is a chip in the existing advisory card, not a second card');
+
+    // The same trip under recommended: there IS no delta to state, so the chip
+    // is absent rather than showing a symmetrical "Ultralight saves nothing"
+    // the user never asked about.
+    const rec = buildFor({ origin: 'Sierra', tempLow: 2, tempHigh: 9, durationDays: 2, nights: 1 }, 'recommended');
+    t.assert(rec.indexOf('Ultralight vs Recommended') === -1,
+      'recommended does not render a delta (it is the baseline, not a comparison)');
+    t.assert(rec.indexOf('data-gp-bp-advisory="1"') !== -1,
+      'and the advisory itself is unaffected — the delta is additive');
+
+    // The case that makes a hardcoded claim impossible: a mild DAY trip has no
+    // kitchen to trim, so the two plans name the same gear. That is reported
+    // as "changes nothing here" — a "−0 g saved" line would read as a broken
+    // control rather than as the truthful answer.
+    const day = buildFor({ origin: 'Sierra', tempLow: 8, tempHigh: 18 }, 'ultralight');
+    t.assert(day.indexOf('Ultralight changes nothing here') !== -1,
+      'a day trip in mild weather says the modes agree');
+    t.assert(day.indexOf('Ultralight vs Recommended') === -1,
+      '…and does not dress that up as a saving');
+
+    // The engine guarantee, at the source level: one builder, two mode
+    // arguments. A second plan implementation is exactly what this must not
+    // become.
+    t.assert(/_strategyModeDelta/.test(renderSrc) && /import \{[^}]*_strategyModeDelta[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(renderSrc),
+      'the render module asks GearPackCore for the delta rather than planning anything itself');
+    t.assert(/_tripPlan\(wxCtx, draft, m\)/.test(coreSrc) && /_tripPlan\(wxCtx, draft, from\)/.test(coreSrc),
+      'both plans come from the one _tripPlan builder, differing only in the mode argument');
+    t.assert(/_tripPlanCacheByKey/.test(coreSrc),
+      'the plan memo is keyed by mode, so the delta lookup cannot evict the active plan');
+    t.assert(/if \(m !== 'ultralight'\) return null;/.test(coreSrc),
+      'the delta is one-directional: only ultralight has a delta to state');
+  });
+
+  await tester.group('the advisory card is the ONE home for the Base Pack Weight advice', (t) => {
+    // The Weight Breakdown card used to hide this advice behind a ⓘ popover
+    // rendered directly above the pack advisory card in the Edit Pack modal —
+    // two components saying one thing (user: "integrate… so we only have the
+    // latter component"). The advice now lives in THIS card, and because it is
+    // not about the backpack, the card renders without one too: an empty
+    // checklist used to leave the slot empty and the warning with it.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    t.assert(!!sb.sandbox.window.GearLogicCore,
+      'precondition: the sandbox loads the real GearLogicCore, so the advice is the real projection');
+
+    // 1. Nothing packed, no backpack: the card exists and says the actionable
+    //    thing, with a caption that names what is being measured.
+    const empty = sb.sandbox._buildBackpackAdvisory(
+      [{ name: 'Tent', weight: 1200, capacityL: 30, category: 'Shelter' }], {});
+    t.assert(empty.indexOf('data-gp-bp-advisory="1"') !== -1,
+      'an empty checklist still renders the advisory (the warning used to have nowhere to live)');
+    t.assert(empty.indexOf('Select items in the checklist to calculate your Base Pack Weight') !== -1,
+      'the popover\'s empty-state warning is now a chip on this card');
+    t.assert(empty.indexOf('gp-bp-chip--warn') !== -1,
+      'and it carries the warn treatment (its own CSS variant, not a borrowed one)');
+    t.assert(empty.indexOf('Base Pack Weight') !== -1 && empty.indexOf('4.5 kg UL target') !== -1,
+      'the caption states the load the advice is about when no pack is packed');
+    t.assert(empty.indexOf('30 L') === -1,
+      'and states no capacity it cannot measure');
+
+    // 1b. A pack with NO capacity spec cannot be measured for volume, so the
+    //     caption must fall back to the load — never to a capacity it lacks.
+    const noSpec = sb.sandbox._buildBackpackAdvisory(
+      [{ name: 'Pack', weight: 5000, category: 'Backpack' }], { Pack: true });
+    t.assert(noSpec.indexOf('data-gp-bp-advisory="1"') !== -1,
+      'a capacity-less packed pack still gets the card (it has a load to advise on)');
+    t.assert(noSpec.indexOf('Base Pack Weight') !== -1 && noSpec.indexOf('used ·') === -1,
+      'and its caption states the Base Pack Weight, not an invented capacity or utilization');
+
+    // 1c. One heavy pack and nothing else: the Base Pack Weight advice already
+    //     names the load, so the neutral "pack your gear" chip must not repeat
+    //     it — one message, not two saying the same thing.
+    const bpOnly = sb.sandbox._buildBackpackAdvisory(
+      [{ name: 'Big Pack', weight: 5000, capacityL: 30, category: 'Shelter' }],
+      { 'Big Pack': true });
+    t.assert(bpOnly.indexOf('Heaviest carry:') !== -1
+      && bpOnly.indexOf('pack your gear and this will flag') === -1,
+      'one empty-state message, not two lines saying the same thing');
+
+    // 2. A packed backpack over its comfort load, carrying more than the UL
+    //    base target: ONE card, BOTH subjects — the capacity call and the
+    //    Base Pack Weight advice.
+    const heavy = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Big Pack', weight: 900, capacityL: 30, comfortWeightG: 3000, category: 'Shelter' },
+      { name: 'Quilt', weight: 4200, category: 'Sleep' },
+      { name: 'Tent', weight: 900, capacityL: 30, category: 'Shelter' },
+    ], { 'Big Pack': true, Quilt: true, Tent: true });
+    t.assert(heavy.indexOf('Over comfort load') !== -1,
+      'the capacity verdict still renders (this card did not lose its own subject)');
+    t.assert(heavy.indexOf('Heaviest carry:') !== -1 && heavy.indexOf('Quilt') !== -1,
+      'and it now also carries the heaviest-carry swap advice the popover had');
+    t.assert(heavy.indexOf('30 L') !== -1 && heavy.indexOf('used ·') !== -1,
+      'the caption still states the pack and its utilization');
+    t.assert((heavy.match(/class="gc-card gp-bp-advisory"/g) || []).length === 1,
+      'one card, not two components side by side');
+
+    // 3. A dialed pack (carry weight inside the 4.5 kg target): there is
+    //    nothing to advise, so no advice chip — the capacity verdict is the
+    //    whole message.
+    const comfy = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Big Pack', weight: 900, capacityL: 30, comfortWeightG: 9000, category: 'Shelter' },
+      { name: 'Quilt', weight: 800, category: 'Sleep' },
+    ], { 'Big Pack': true, Quilt: true });
+    t.assert(comfy.indexOf('Heaviest carry:') === -1 && comfy.indexOf('Over the 4.5 kg UL target') === -1
+      && comfy.indexOf('Select items in the checklist') === -1,
+      'a pack inside the target states no advice at all');
+    t.assert(comfy.indexOf('data-gp-bp-advisory="1"') !== -1 && comfy.indexOf('30 L') !== -1,
+      'and still states its own capacity verdict (the card did not lose that subject)');
+
+    // 4. Only worn gear packed: the second advice state survives the move.
+    const wornOnly = sb.sandbox._buildBackpackAdvisory(
+      [{ name: 'Sun Hoody', weight: 180, weightType: 'worn', category: 'Clothing' }],
+      { 'Sun Hoody': true });
+    t.assert(wornOnly.indexOf('Only worn / consumable gear packed') !== -1,
+      'the worn-only advice state is on this card too');
+    t.assert(wornOnly.indexOf('0 g') !== -1,
+      'and the caption reads a real 0 g base weight rather than a vacant figure');
+
+    // 5. The retired component is gone from the weight card, and the two
+    //    surfaces cannot drift: the weight card keeps no copy of the advice.
+    const weightWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
+    t.assert(weightWidgetSrc.indexOf('data-gw-bpw-info') === -1
+      && weightWidgetSrc.indexOf('gw-bpw-info-pop') === -1
+      && weightWidgetSrc.indexOf('Select items in the checklist') === -1,
+      'the weight card renders no ⓘ affordance, no popover and none of the advice copy');
+    t.assert(/window\.GearLogicCore/.test(renderSrc) && /computePackWeightSummary/.test(renderSrc),
+      'the advice is computed through the shared GearLogicCore seam, not a private weight loop');
+    t.assert(mjsSrc.indexOf('.gp-bp-chip--warn') !== -1,
+      'the warn chip has its own CSS variant (a borrowed tone would be a second language)');
+  });
+
   await tester.group('mount renders the weather-driven card markup', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -838,8 +1032,20 @@ async function runTests() {
     const miniRule = /'\.gearpack-mini \{([^']*)'/.exec(mjsSrc);
     t.assert(!!miniRule && /padding:0 !important/.test(miniRule[1]),
       'the mini preview keeps its own padding at zero (the row owns the box)');
-    t.assert(/\[data-widget-state="mini"\] \.gp-mini-bar \{ display:none; \}/.test(mjsSrc),
-      'the progress bar stands down in mini so the reading fits the row');
+    t.assert(!!miniRule && /align-items:stretch/.test(miniRule[1]),
+      'the collapsed reading takes the card\'s full content width (nothing is offset inward)');
+    t.assert(/'\.gp-mini-row \{[^']*justify-content:flex-start/.test(mjsSrc),
+      'the row left-aligns its content — the reading starts at the card\'s own edge');
+    // Comment-stripped: the retirement notes in both files NAME the removed
+    // classes on purpose, so a raw substring test would read its own comment.
+    const codeOnly = function (src) {
+      return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    };
+    t.assert(!/gp-mini-bar/.test(codeOnly(mjsSrc)) && !/gp-mini-bar/.test(codeOnly(renderSrc))
+      && !/gp-mini-pct/.test(codeOnly(mjsSrc)) && !/gp-mini-pct/.test(codeOnly(renderSrc))
+      && !/gp-mini-wt/.test(codeOnly(mjsSrc)) && !/gp-mini-wt/.test(codeOnly(renderSrc)),
+      'the collapsed card carries NO percentage column, NO progress bar and NO weight rule — not '
+        + 'hidden, gone (the pct\'s reserved 34px is what pushed the reading ~65px right of the card edge)');
   });
 
   await tester.group('trigger strip shows the CONDITIONS that drove the gear recs (user request)', (t) => {
@@ -1595,7 +1801,7 @@ async function runTests() {
       storage: {
         'td_gear_closet': JSON.stringify(closet),
         'td_gear_checklist': '{}',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
       },
     });
@@ -1904,9 +2110,12 @@ async function runTests() {
     // was a row that arrived unflagged).
     t.assert(slot1._innerHTML.indexOf('class="gp-badge gp-badge-missing" title="Recommended · Breathable layer for the moving day"') !== -1,
       'NOT IN CLOSET badge carries the reason as tooltip');
+    // One tier now: the severity badge is the amber ✦, and the drawn closet
+    // icon belongs to NOT IN CLOSET alone (which is a different KIND of
+    // statement — a fact about the closet — so it survives the collapse).
     t.assert(slot1._innerHTML.indexOf('gop-b-miss-ico') !== -1
-      && slot1._innerHTML.indexOf('&#9888; REQUIRED') !== -1,
-      'NOT IN CLOSET badge carries the drawn closet icon; REQUIRED carries ⚠ (icon vocabulary)');
+      && slot1._innerHTML.indexOf('&#10022; RECOMMENDED') !== -1,
+      'NOT IN CLOSET carries the drawn closet icon; the single tier carries ✦ (icon vocabulary)');
     t.assert(slot1._innerHTML.indexOf('gp-cb-missing') === -1,
       'recommendation rows use the uniform white pack checkbox, not the old status cb');
     t.assert(slot1._innerHTML.indexOf('gp-name-txt') !== -1,
@@ -2018,15 +2227,124 @@ async function runTests() {
       && html.indexOf('data-gp-missing="Summer Quilt"') !== -1
       && html.indexOf('data-gp-missing="Sleep Mask / Earplugs"') !== -1,
       'overnight Recommended Sleep renders pad, bag/quilt, and accessories recommendations');
+    // ONE ground role beside the shelter body \u2014 the Groundsheet fills it, and
+    // the retired `foot` role no longer produces a second missing row for the
+    // same job.
     t.assert(html.indexOf('data-gp-cat="Shelter"') !== -1
       && html.indexOf('data-gp-missing="UL Trekking Pole Tent"') !== -1
       && html.indexOf('data-gp-missing="Groundsheet"') !== -1
-      && html.indexOf('data-gp-missing="Tent Footprint"') !== -1
       && html.indexOf('data-gp-missing="Titanium Stakes"') !== -1,
       'overnight Recommended Shelter renders the primary system and all support roles');
+    t.assert(html.indexOf('data-gp-missing="Tent Footprint"') === -1,
+      '...and exactly ONE ground row, not a groundsheet AND a footprint');
   });
 
-  await tester.group('Recommended mode applies the shared shelter projection (no hot-weather Bivy alternative)', (t) => {
+  // The counter and the list are the same collection — the bug this pins
+  // (user: "the unpack / pack still not counting all the elements I see in the
+  // gear checklist", on a card that read "27 of 27 Packed" beside a longer
+  // list). The badge, the Pack All / Unpack All counters and the confirm CTA
+  // all read `gearPackChecklistProgress`, so pinning THAT against the rendered
+  // rows pins every one of them.
+  //
+  // The rows are counted the way the list draws them: an owned row
+  // (`data-gp-item`) and a gap-fill row (`data-gp-missing`) are both a row of
+  // the list, and the derived hydration rows are owned rows that also carry
+  // `data-gp-derived-hydration`, so they are already inside the owned count.
+  const rowsVsCount = (sb, slot) => {
+    const html = slot._innerHTML;
+    return {
+      rows: (html.match(/data-gp-item="/g) || []).length
+        + (html.match(/data-gp-missing="/g) || []).length,
+      progress: sb.sandbox.window.gearPackChecklistProgress(),
+    };
+  };
+  const TRIP_WEATHER = {
+    'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 18, tempHigh: 34 }),
+    'td_weather_current': JSON.stringify({ temp: 30, feels_like: 30, weather: [{ main: 'Clear' }], wind: { speed: 2 }, rain: { '1h': 0 } }),
+    'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 18, max: 34 } }], hourly: [] }),
+  };
+  await tester.group('the pack counter counts every row the list renders (owned + gap-fill + derived)', (t) => {
+    // Recommended: a 3-item closet. The list draws the owned rows, the
+    // NOT-IN-CLOSET recommendations AND the derived Water/Food/Electrolyte
+    // rows; the count must state all of them.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Tent', category: 'Shelter', subcategory: 'Tents', weight: 900, bestForTemp: 'any', bestForActivity: 'hiking' },
+        { name: 'Stove + Pot', category: 'Cook & Hydration', subcategory: 'Stove', weight: 300, bestForTemp: 'any', bestForActivity: 'hiking' },
+        { name: 'Map + Compass', category: 'Essentials', subcategory: 'Navigation', weight: 120, bestForTemp: 'any', bestForActivity: 'hiking' },
+      ],
+      storage: Object.assign({ 'td_gear_pack_strategy': 'recommended' }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const rec = rowsVsCount(sb, slot);
+    t.assert(rec.rows === 28,
+      'Recommended draws 28 rows — 3 owned + the gap-fill recommendations + the 3 derived hydration rows (got ' + rec.rows + ')');
+    t.assert(rec.progress.total === rec.rows,
+      'the counter states those same 28 rows (got ' + rec.progress.total + ' for ' + rec.rows + ' rows)');
+    // The derived hydration rows are part of the list, so they are part of the
+    // count — and they are ordinary user-toggleable rows, so nothing is
+    // auto-packed: the pair starts at 0.
+    t.assert(rec.progress.packed === 0,
+      'nothing is auto-packed, so the pair is 0 of the full list (got ' + rec.progress.packed + ')');
+    t.assert(/Water Carry [\d.]+L/.test(slot._innerHTML) && /Food Rations [\d.]+kg/.test(slot._innerHTML),
+      'the derived hydration rows really are on screen (they are what makes the count exceed the closet)');
+
+    // Manual: the list is the user's OWN rows, plus the derived rows they have
+    // in the checklist. The counter follows the list here too — the old rule
+    // counted the checklist while the list drew the closet, so a three-row
+    // checklist under a six-row list reported 3/3.
+    const sbMan = buildSandbox({
+      gear: [
+        { name: 'Tent', category: 'Shelter', subcategory: 'Tents', weight: 900, bestForTemp: 'any', bestForActivity: 'hiking' },
+        { name: 'Stove + Pot', category: 'Cook & Hydration', subcategory: 'Stove', weight: 300, bestForTemp: 'any', bestForActivity: 'hiking' },
+        { name: 'Map + Compass', category: 'Essentials', subcategory: 'Navigation', weight: 120, bestForTemp: 'any', bestForActivity: 'hiking' },
+      ],
+      packedItems: { Tent: true, 'Stove + Pot': true, 'Map + Compass': true },
+      storage: Object.assign({ 'td_gear_pack_strategy': 'manual' }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbMan.sandbox);
+    const manSlot = buildMockSlot();
+    sbMan.sandbox.window.mountGearPackWidget(manSlot);
+    const man = rowsVsCount(sbMan, manSlot);
+    t.assert(man.rows === 6 && man.progress.total === 6,
+      'Manual counts the rows it draws — 3 checklist rows + the 3 derived hydration rows (got ' + man.rows + ' rows, total ' + man.progress.total + ')');
+    t.assert(man.progress.packed === 3,
+      'and only the three ticked rows are packed (got ' + man.progress.packed + ')');
+
+    // An item added BY HAND (the user\u2019s own report) joins the same universe.
+    // The quick-add \u201cPack as new (not in closet)\u201d path is what writes it: a GHOST
+    // row plus its checklist entry, and a ghost renders as a real row \u2014 so it is
+    // counted exactly once, alongside the closet row it sits under.
+    const sbAdd = buildSandbox({
+      gear: [
+        { name: 'Tent', category: 'Shelter', subcategory: 'Tents', weight: 900, bestForTemp: 'any', bestForActivity: 'hiking' },
+      ],
+      packedItems: { Tent: true, 'Stove + Pot': true },
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'manual',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_packed_missing': JSON.stringify({ 'Stove + Pot': { wt: 300 } }),
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbAdd.sandbox);
+    const addSlot = buildMockSlot();
+    sbAdd.sandbox.window.mountGearPackWidget(addSlot);
+    const add = rowsVsCount(sbAdd, addSlot);
+    t.assert(add.rows === 2 && add.progress.total === 2,
+      'a manually added (ghost) item is a row AND a counted row (got ' + JSON.stringify(add.progress) + ' for ' + add.rows + ' rows)');
+    t.assert(add.progress.packed === 2,
+      'and a ghost is packed, so the pair reaches 2/2 (got ' + add.progress.packed + ')');
+  });
+
+  // Recommended applies the SAME shelter projection as Ultralight, with the
+  // band and the mode between them picking the system. This group used to pin
+  // the opposite — "no hot-weather Bivy in Recommended" — which is the exact
+  // condition that left a warm trip with a groundsheet, a footprint and stakes
+  // and no body to sleep in. The pin is now the band × mode answer, with the
+  // other two systems still excluded so ONE system is offered.
+  await tester.group('Recommended mode applies the shared shelter projection (the band and the mode pick the system)', (t) => {
     const sb = buildSandbox({
       gear: [
         { name: 'Light Sleeping Pad', category: 'Sleep', weight: 300 },
@@ -2044,11 +2362,12 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('data-gp-missing="Bivy Sack"') === -1,
-      'Recommended does not add the hot-weather Bivy alternative to the blank-slate list');
-    t.assert(groupHtml(html, 'Sleep').indexOf('data-gp-missing="Bivy Sack"') === -1
-      && groupHtml(html, 'Shelter').indexOf('Bivy Sack') === -1,
-      'the non-selected shelter alternative is absent from both display groups');
+    t.assert(groupHtml(html, 'Shelter').indexOf('data-gp-missing="Bivy Sack"') !== -1,
+      'a hot band in Recommended offers the Bivy — the only system that covers >18 °C — in its canonical Shelter card');
+    t.assert(groupHtml(html, 'Sleep').indexOf('Bivy Sack') === -1
+      && html.indexOf('UL Trekking Pole Tent') === -1
+      && html.indexOf('Flat Tarp') === -1,
+      'the bivy is not re-homed into Sleep, and the two NON-selected systems stay out of both cards');
     t.assert(html.indexOf('data-gp-item="Light Sleeping Pad"') !== -1,
       'the condition-appropriate Sleep recommendation remains visible as the owned row');
   });
@@ -2324,6 +2643,541 @@ async function runTests() {
       'shortcut re-mounts in recommended mode → NOT IN CLOSET rows appear');
     t.assert(slot2._innerHTML.indexOf('data-gp-advisory-strategy=') === -1,
       'after switching, the manual-only shortcut is gone');
+  });
+
+  // The AUTO advisory used to pick ONE rule with an `else if` chain and then
+  // append its name to the WHOLE count, so an 11 °C / 27 °C one-nighter read
+  // "Max temp 27°C triggers heat rules: 1 in closet — pack · 27 recommended for
+  // sun protection". Both halves were false: the 27 is the trip's whole tiered
+  // set (a tent, a bag, a stove, every layer the overnight low asks for), and
+  // the day's high was named as the driver of a trip whose checklist is built
+  // from the overnight low — the very reason Min Temp leads the strip above.
+  // The chain was also MUTUALLY EXCLUSIVE, so a cold, rainy, windy trip could
+  // only ever say one of the three true things, and a windbreaker or rain
+  // shell the plan had genuinely added was never accounted for (user: "if for
+  // instance we are adding extra clothing due to rain or wind etc. we do need
+  // a pill for that, we are missing those").
+  await tester.group('the auto advisory covers the TRIP, and names every firing trigger', (t) => {
+    const mount = (draft) => {
+      const sb = buildSandbox({ storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify(draft),
+      } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return slot._innerHTML;
+    };
+    // The reported trip, verbatim: 11 °C low, 27 °C high, clear, 1 night.
+    const hot = mount({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 11, tempHigh: 27, precipChance: 0, windMax: 2 });
+    t.assert(hot.indexOf('covering the overnight low (11°C · 1 night)') !== -1,
+      'the subject is the trip\u2019s coverage target — the overnight low, which is what the checklist is generated from');
+    t.assert(hot.indexOf('triggers heat rules') === -1
+      && hot.indexOf('for sun protection') === -1,
+      'the counts are never attributed to one rule (the old "27 recommended for sun protection")');
+    t.assert(/(\d+ recommended items not in closet|<span class="gp-txt-auto">\d+ recommended<\/span>)/.test(hot),
+      'the counts are still stated, unattributed');
+    // The clause text is wrapped in its own colour span, so the assertion is on
+    // the clause itself plus the 'Also:' lead — never on the joined markup.
+    t.assert(hot.indexOf('Also:') !== -1
+      && hot.indexOf('heat 27°C → sun cover & extra water') !== -1,
+      'the sun trigger the old chain picked is still named — as an ADDITION, with what it adds');
+
+    // Every firing trigger gets its own clause, each with its reading. The
+    // strip and the advisory both read `gearTriggerBadges`, so a trigger
+    // cannot be claimed here and absent there.
+    const stormy = mount({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: -2, tempHigh: 9, precipChance: 65, windMax: 34 });
+    t.assert(stormy.indexOf('rain 65% → waterproof shell') !== -1,
+      'a rainy trip names what the rain adds');
+    t.assert(stormy.indexOf('wind 34 km/h → wind-blocking layer') !== -1,
+      '...and the wind, in the same breath — the old `else if` chain could only name one');
+    t.assert(stormy.indexOf('Rainy') !== -1 && stormy.indexOf('Windy') !== -1,
+      'and the pill strip above carries the matching Rainy + Windy pills');
+    // A real ordering check: 'rain' must actually be PRESENT and must come
+    // first. Asserting a bare '<' over two indexOf results would pass on -1 < n,
+    // which is a vacuous assertion the moment the copy changes.
+    const rainAt = stormy.indexOf('rain 65% → waterproof shell');
+    const windAt = stormy.indexOf('wind 34 km/h → wind-blocking layer');
+    t.assert(rainAt !== -1 && windAt !== -1 && rainAt < windAt,
+      'the clauses keep a stable order (rain before wind), both present (got ' + rainAt + '/' + windAt + ')');
+    // A sub-zero night IS the primary, so it is not repeated as an extra.
+    t.assert(stormy.indexOf('→ insulation & glove liner') === -1,
+      'a trigger the primary already states is not repeated as an extra');
+
+    // A quiet trip says so, rather than leaving the reader to guess the
+    // clause list was truncated.
+    const calm = mount({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 5, tempHigh: 14, precipChance: 0, windMax: 4 });
+    t.assert(calm.indexOf('no extra weather triggers') !== -1,
+      'a trip with nothing extra firing states that explicitly');
+    t.assert(calm.indexOf('Also:') === -1,
+      'and prints no empty trigger list');
+
+    // A day trip has no overnight, so its target is the walking band.
+    const day = mount({ origin: 'Sierra', activity: 'hiking', tempLow: 12, tempHigh: 24, precipChance: 0, windMax: 3 });
+    t.assert(day.indexOf('covering the day band (12°C–24°C)') !== -1,
+      'a day trip is covered against its day band, not an overnight it does not have');
+  });
+
+  await tester.group('the four manual-advisory chips read the NUMBERS, and ask the engine for the verdict', (t) => {
+    // USER REPORT: a 35 °C day rendered
+    //   ☀️ Day Peak (35°C)  MILD  ·  "Comfortable hiking temperature"
+    // directly under the forecast strip's own "Hot 35°C" pill — one card, two
+    // opposite answers about the same afternoon.
+    //
+    // ROOT CAUSE: `ctx.dayTemp` / `ctx.nightTemp` are DISPLAY strings
+    // (`Math.round(hi) + '°C'`, GearPackCore.mjs:1086) while the numbers live in
+    // `ctx.tempHigh` / `ctx.tempLow`. Every chip threshold was evaluated with
+    // `Number('35°C')` — NaN — and `NaN >= 25` is false, so ALL FOUR chips were
+    // dead and always printed their benign branch. Not a heat-threshold
+    // disagreement: a comparison that never ran.
+    //
+    // FIX: compare the numbers, and take the heat / wind / rain / sun verdicts
+    // from the same owner the strip already uses (`gearTriggerBadges`), so the
+    // chips can no longer state a different day than the pills above them.
+    // FREEZE stays local at 0 °C — a physical constant, not an engine rule.
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ];
+    function chipsFor(tempLow, tempHigh) {
+      const draft = JSON.stringify({ origin: 'Sierra', tempLow: tempLow, tempHigh: tempHigh });
+      const sb = buildSandbox({
+        gear: gear,
+        storage: { 'td_gear_pack_strategy': 'manual', 'td_shell_designer_draft': draft },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const at = slot._innerHTML.indexOf('gp-wx-manual-triggers');
+      if (at === -1) return '';
+      return slot._innerHTML.slice(at, at + 3000);
+    }
+    // The Day Peak chip's own line, so a stray badge elsewhere cannot satisfy
+    // the assertion (and so the wind/rain chips, which this fixture leaves at
+    // their '--' reading, cannot leak into a temperature check).
+    function dayPeak(grid) {
+      const at = grid.indexOf('Day Peak');
+      return at === -1 ? '' : grid.slice(at, at + 260);
+    }
+    function dawnLow(grid) {
+      const at = grid.indexOf('Dawn Low');
+      return at === -1 ? '' : grid.slice(at, at + 260);
+    }
+
+    const hot = chipsFor(21, 35);
+    t.assert(hot.length > 500, 'the 35 °C advisory rendered its chip grid (' + hot.length + ' chars)');
+    const hotDay = dayPeak(hot);
+    t.assert(/35°C/.test(hotDay), 'the chip still PRINTS its reading with its unit');
+    t.assert(hotDay.indexOf('>HEAT<') !== -1, '35 °C reads HEAT, not MILD — got: ' + hotDay.slice(0, 150));
+    t.assert(hotDay.indexOf('MILD') === -1, 'a heat day never wears the MILD badge');
+    t.assert(hotDay.indexOf('Comfortable hiking temperature') === -1,
+      'a heat day never claims to be comfortable — got: ' + hotDay.slice(0, 150));
+    t.assert(hotDay.indexOf('Too hot for comfort') !== -1, 'it states what such a day actually needs');
+
+    // The boundary is the ENGINE's, not a local one: GearKit's heat rule fires
+    // at 30 °C, so 30 reads HEAT and 29 does not. Reading the number back out of
+    // the engine means a retune retunes both surfaces at once.
+    t.assert(dayPeak(chipsFor(20, 30)).indexOf('>HEAT<') !== -1, '30 °C is already HEAT (the engine boundary)');
+    const mild = dayPeak(chipsFor(18, 29));
+    t.assert(mild.indexOf('>MILD<') !== -1, '29 °C is still MILD');
+    t.assert(mild.indexOf('Sun hoody or UPF coverage advised') !== -1,
+      '29 °C keeps the sun advice instead of the heat one — got: ' + mild.slice(0, 150));
+
+    // The other two thresholds were dead in exactly the same way and are now
+    // live again; 18 °C / dry is the control that proves they are not simply
+    // stuck on.
+    t.assert(dawnLow(chipsFor(-3, 18)).indexOf('>FREEZE<') !== -1,
+      'a −3 °C dawn reads FREEZE — the string was never compared before');
+    t.assert(dawnLow(chipsFor(12, 18)).indexOf('>NOMINAL<') !== -1, 'a 12 °C dawn stays NOMINAL');
+    t.assert(chipsFor(12, 18).indexOf('>GUSTY<') === -1 && chipsFor(12, 18).indexOf('>RAIN<') === -1,
+      'an unstated wind/rain reading trips neither chip');
+    t.assert(chipsFor(12, 19).indexOf('Comfortable hiking temperature') !== -1,
+      'a genuinely mild day still says so (the fix is not "always alarming")');
+
+    // ── Source contract ──────────────────────────────────────────────────
+    // The bug was a comparison against a display string, so pin the shape that
+    // cannot recur: no chip threshold may read a `…Val` display variable, and
+    // the verdicts must come from the one owner.
+    const code = coreSrc
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    const at = code.indexOf('var windVal = ctx.wind');
+    // Bounded by the next statement in the same function, so a comparison
+    // belonging to a different block can never satisfy (or break) these pins.
+    const end = code.indexOf('var notOwned', at);
+    const slice = code.slice(at, end === -1 ? at + 4000 : end);
+    t.assert(at !== -1 && end !== -1 && slice.length > 1000, 'the manual chip block located (' + slice.length + ' chars)');
+    t.assert(/Number\((dayVal|nightVal|windVal|rainVal)\)/.test(slice) === false,
+      'no chip threshold is compared against a display string (the NaN bug)');
+    t.assert(/gearTriggerBadges\(\{/.test(slice), 'the verdicts are asked of gearTriggerBadges');
+    for (const k of ['gear.trigger.hot', 'gear.trigger.windy', 'gear.trigger.rainy', 'gear.trigger.uv']) {
+      t.assert(slice.indexOf(k) !== -1, 'the ' + k + ' verdict is read from that owner');
+    }
+    t.assert(/Number\(tempLow\) <= 0/.test(slice), 'the one local threshold is the physical 0 °C freeze point');
+    // Every remaining numeric comparison in the block is that one, so a second
+    // threshold table cannot reappear inside it.
+    const comps = (slice.match(/[<>]=?\s*-?\d+(\.\d+)?/g) || []).filter((c) => !/<= 0$/.test(c));
+    t.assert(comps.length === 0, 'no second numeric threshold remains in the chip block (found: ' + JSON.stringify(comps) + ')');
+    // Every badge is driven by the boolean the owner produced, never by a bare
+    // inline comparison — this is the "parallel table" the strip already lost.
+    t.assert(/card-badge ' \+ \((hotFires|windFires|rainFires|freezeFires) \?/.test(slice),
+      'each badge is driven by the owner-derived boolean');
+  });
+
+  await tester.group('a MANUAL pack is the user\'s own list — never the whole closet', (t) => {
+    // USER REPORT (Gear Checklist, manual mode): "it is showing me the gear
+    // closet counters and categories. we can only take into account the items
+    // added manually to the gear checklist, not the whole closet."
+    //
+    // One cause, three symptoms, all measured over a 6-item closet with a
+    // 3-item checklist: the progress badge read "2/6", "Pack All" ticked all
+    // SIX closet items, and the Category Distribution card described the closet
+    // (an EMPTY checklist still rendered "6 items" across every category).
+    //
+    // `_gearUniverse` unions plan ∪ closet ∪ ghosts. That is right for an AUTO
+    // pack — a recommended item is the trip's own answer for that layer, backed
+    // by a closet twin — and wrong for a MANUAL one, whose rows are exactly what
+    // the user added. The same rule this change applies was already stated for
+    // hydration in `gearPackPlanSyncState`; the pack's own universe was left out.
+    const closet = [
+      { name: 'Tent', category: 'Shelter', weight: 1200 },
+      { name: 'Sleeping Bag', category: 'Sleep', weight: 900 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Hiking Boots', category: 'Footwear', weight: 800 },
+      { name: 'Headlamp', category: 'Essentials', weight: 90 },
+      { name: 'Daypack 30', category: 'Backpack', weight: 700 },
+    ];
+    const MINE = { 'Puffy Jacket': true, 'Headlamp': false, 'Tent': true };
+    function sandboxFor(strategy, checklist) {
+      const sb = buildSandbox({
+        gear: closet,
+        storage: {
+          'td_gear_pack_strategy': strategy,
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 8, tempHigh: 20 }),
+          'td_gear_checklist': JSON.stringify(checklist),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb;
+    }
+
+    // ── MANUAL: the universe is the checklist ───────────────────────────
+    const man = sandboxFor('manual', MINE);
+    const u = man.sandbox.gearPackChecklistUniverseSet();
+    const uKeys = Object.keys(u).sort();
+    t.assert(uKeys.length === 3, 'the manual universe is the 3 checklist items, not the 6 closet items (got ' + uKeys.length + ': ' + uKeys.join(',') + ')');
+    t.assert(u.puffyjacket && u.headlamp && u.tent, 'it holds every checklist row, packed or not');
+    t.assert(!u.sleepingbag, 'a closet-only item (Sleeping Bag) is NOT in the manual universe');
+    t.assert(!u.hikingboots && !u.daypack30, 'nor are the other closet-only items (Hiking Boots, Daypack 30)');
+
+    const prog = man.sandbox.gearPackChecklistProgress();
+    t.assert(prog.total === 3 && prog.packed === 2,
+      'the progress count is 2/3 over the user\'s list (got ' + prog.packed + '/' + prog.total + ')');
+
+    // Pack All must pack the USER'S LIST. This is the symptom that wrote to
+    // storage, so it is checked against the persisted checklist, not a return
+    // value.
+    const all = man.sandbox.gearPackChecklistMutation('packAll');
+    const after = Object.keys(all.checklist);
+    t.assert(after.length === 3, 'Pack All ticks 3 rows, not the whole closet (got ' + after.length + ': ' + after.join(',') + ')');
+    t.assert(after.indexOf('Sleeping Bag') === -1 && after.indexOf('Hiking Boots') === -1 && after.indexOf('Daypack 30') === -1,
+      'and specifically does NOT add the closet items the user never added');
+
+    // An empty checklist is the boundary case: the closet is still there, and
+    // the pack must still read as empty rather than falling back to it.
+    const empty = sandboxFor('manual', {});
+    const eu = Object.keys(empty.sandbox.gearPackChecklistUniverseSet());
+    t.assert(eu.length === 0, 'an empty manual checklist yields an EMPTY universe, not the closet (got ' + eu.length + ')');
+    t.assert(empty.sandbox.gearPackChecklistProgress().total === 0, 'and the progress count is 0, not the closet size');
+
+    // ── AUTO modes are deliberately UNCHANGED ───────────────────────────
+    // The plan's rows are backed by closet twins, so the closet is a legitimate
+    // part of an auto pack's subject. This is the control that proves the fix
+    // is manual-scoped rather than a blanket narrowing.
+    const rec = sandboxFor('recommended', MINE);
+    const ru = Object.keys(rec.sandbox.gearPackChecklistUniverseSet());
+    t.assert(ru.length === 6, 'recommended still spans the closet (6) — the fix is manual-only, per the user\'s scope');
+    t.assert(rec.sandbox.gearPackChecklistProgress().total === 6, 'and its progress denominator is unchanged at 6');
+    const ultra = sandboxFor('ultralight', MINE);
+    t.assert(Object.keys(ultra.sandbox.gearPackChecklistUniverseSet()).length === 6, 'ultralight is unchanged too');
+
+    // ── Source contract ────────────────────────────────────────────────
+    // The mode check has to read the SHARED mode seam, not a private storage
+    // read, or this card and the pack can disagree about which mode they are in.
+    const fnAt = coreSrc.indexOf('function _gearUniverse(');
+    const fnEnd = coreSrc.indexOf('function gearPackChecklistProgress', fnAt);
+    const fnSrc = coreSrc.slice(fnAt, fnEnd);
+    t.assert(fnAt !== -1 && fnSrc.length > 800, '_gearUniverse located (' + fnSrc.length + ' chars)');
+    t.assert(/_gearMode\(\) === 'manual'/.test(fnSrc), 'it branches on the canonical _gearMode() seam');
+    t.assert(/_getPackedState\(\)/.test(fnSrc), 'and reads the checklist through the canonical _getPackedState() seam, never the raw key');
+    t.assert(/td_gear_checklist/.test(fnSrc) === false, 'no raw td_gear_checklist read crept in');
+    // Ghosts stay in every mode: a ghost is a checklist row with no closet
+    // twin, so it IS part of the user's list — dropping it with the closet
+    // would delete a manual item the user can see in the pack. The pin is that
+    // NOTHING between the loop and the end of the function mentions the mode:
+    // an `if (!manual)` in the loop header passes a naive "is the loop still
+    // there" check while quietly emptying every manual pack that has a ghost.
+    const ghostAt = fnSrc.indexOf('for (var g in ghosts)');
+    const ghostTail = fnSrc.slice(ghostAt);
+    t.assert(ghostAt > fnSrc.indexOf('if (manual)') && ghostTail.length > 20,
+      'the ghost loop sits AFTER the mode branch, not inside it');
+    t.assert(/manual/.test(ghostTail) === false,
+      'and is not re-guarded by the mode flag anywhere in its own body (got: ' + ghostTail.replace(/\s+/g, ' ').slice(0, 120) + ')');
+  });
+
+  await tester.group('an EMPTY group with no subcategories still offers a way in', (t) => {
+    // USER REPORT: the Backpack group header ("... 0 item") "is missing
+    // something similar to <div class="gp-sub-empty-row" data-gp-qa-jump>".
+    //
+    // Its body was LITERALLY EMPTY — `<div class="gp-group-body"></div>` — and
+    // that was structural, not a missing style: the chip row is gated on
+    // `canonSubs.length`, and the header's "Pack all" is gated on
+    // `items.length`. Each suppressed the case the other one covered, so an
+    // empty group with no canonical subcategories was a dead end. `Backpack`
+    // and `Other` are the two that land there: neither is a GearTaxonomy
+    // member, so `subs()` answers [] for both, while Clothing's eight subs
+    // produce the chip row the user was looking at.
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Tent', category: 'Shelter', weight: 1200 },
+    ];
+    const sb = buildSandbox({
+      gear: gear,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 8, tempHigh: 20 }),
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const parts = slot._innerHTML.split('<div class="gp-group"');
+    const group = (cat) => parts.find((p) => p.indexOf('data-gp-cat="' + cat + '"') !== -1) || '';
+    const bk = group('Backpack');
+    t.assert(bk.length > 200, 'the Backpack group is present (' + bk.length + ' chars)');
+
+    // The affordance is the SAME component, not a second one: same row class,
+    // same jump target, so the row-background tap reuses the handler that
+    // already exists for the subcategory chips.
+    t.assert(bk.indexOf('class="gp-sub-empty-row" data-gp-qa-jump') !== -1,
+      'the empty Backpack body carries the same .gp-sub-empty-row jump row');
+    t.assert(/<div class="gp-group-body"><div class="gp-sub-empty-row"/.test(bk),
+      'and it is the FIRST thing in the body');
+    t.assert(bk.indexOf('data-gp-add-cat="Backpack"') !== -1, 'with a category-level add chip');
+    t.assert(bk.indexOf('data-gp-add-sub=') === -1,
+      'and NOT data-gp-add-sub — a subcategory named "Backpack" does not exist and would filter the search to nothing');
+    t.assert(bk.indexOf('aria-label="Add gear to Backpack"') !== -1, 'the chip names its destination for a screen reader');
+    t.assert(bk.indexOf('Add gear</button>') !== -1, 'and reads as an action, not a bare subcategory name');
+
+    // The count beside it also read "0 item" — the singular branch fired for
+    // zero, which is the one number where nobody says "0 item".
+    t.assert(bk.indexOf('>0 items</span>') !== -1, 'the header counts "0 items", not "0 item"');
+
+    // Other is the OTHER category with no canonical subs: it must get the same
+    // row, or the fix only lands on the one the user happened to look at.
+    const other = group('Other');
+    t.assert(other.indexOf('data-gp-add-cat="Other"') !== -1, 'Other gets the same affordance');
+    t.assert(other.indexOf('>0 items</span>') !== -1, 'and the same plural count');
+
+    // NOT over-applied: a group that HAS subcategories keeps its own chip row
+    // (sub chips, no category chip), and a POPULATED no-subs group keeps its
+    // rows with no "nothing here" bar.
+    const cl = group('Clothing');
+    t.assert(cl.indexOf('data-gp-add-sub="') !== -1,
+      'Clothing still uses its per-subcategory chips');
+    t.assert(cl.indexOf('data-gp-add-cat=') === -1, 'and does not gain a category-level chip as well');
+    t.assert(cl.indexOf('data-gp-item=') !== -1, 'and its own row still renders');
+
+    // RECOMMENDED, not manual: a manual pack's Backpack group is empty until
+    // the user adds a bag (that is the point of the fix), so a "populated
+    // Backpack" only exists in a mode whose PLAN picks one.
+    const sb2 = buildSandbox({
+      gear: [{ name: 'Daypack 30', category: 'Backpack', weight: 700 }],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 8, tempHigh: 20 }),
+        'td_gear_checklist': JSON.stringify({}),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    const bk2 = (slot2._innerHTML.split('<div class="gp-group"').find((p) => p.indexOf('data-gp-cat="Backpack"') !== -1)) || '';
+    t.assert(bk2.indexOf('data-gp-item=') !== -1, 'a POPULATED Backpack group still renders its row');
+    t.assert(bk2.indexOf('data-gp-add-cat=') === -1,
+      'and does not gain a second, redundant "Add gear" bar under a row that is already there');
+    t.assert(bk2.indexOf('data-gp-pack-cat="Backpack"') !== -1, 'its header keeps Pack all');
+
+    // ── Source contract ────────────────────────────────────────────────
+    // The category chip has to be handled by the SAME handler as the sub chip
+    // (one journey to quick-add), and it must leave the search input EMPTY —
+    // prefilling it with the category name searches the closet for the literal
+    // word "Backpack".
+    const hAt = mjsSrc.indexOf("e.target.closest('[data-gp-add-sub]");
+    t.assert(hAt !== -1, 'the add-chip handler is located');
+    const handler = mjsSrc.slice(hAt, hAt + 1400);
+    t.assert(/closest\('\[data-gp-add-sub\],\[data-gp-add-cat\]'\)/.test(handler),
+      'ONE handler matches both attributes — the category chip is not a second code path');
+    t.assert(/isCatAdd \? '' :/.test(handler), 'a category chip sets an EMPTY sub, not the category name');
+    t.assert(/qaInp2\.value = addSubLabel;/.test(handler), 'and the search input is prefilled from the same variable, so it stays empty');
+  });
+  await tester.group('ONE tier, measured where it is actually read (manual rows + the summary)', (t) => {
+    // These two live here rather than in the group above because each needs a
+    // fixture the other cannot provide, and both were written after a mutation
+    // slipped past: a document that only ever renders RECOMMENDED-mode rows
+    // says nothing about Manual mode, and a source pin on `recCount` is
+    // satisfied just as happily by `recCount = 0`.
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+      { name: 'Wool Socks', category: 'Clothing', weight: 60 },
+    ];
+    // 6–16 °C with rain: the ladder still requires a sock layer, so the closet
+    // splits BOTH ways (1 must / 3 auto, measured below through the engine's own
+    // seam). The cold draft does NOT — it is must=4, auto=0, so there the merged
+    // figure is indistinguishable from one counter and the merge is untestable.
+    const mild = JSON.stringify({ origin: 'Sierra', tempLow: 6, tempHigh: 16, precipChance: 40 });
+    function mount(storage) {
+      const sb = buildSandbox({ gear: gear, storage: storage });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return slot._innerHTML;
+    }
+
+    // ── Manual mode: a tiered OWNED row states the tier too ──────────────
+    // This is the asymmetry the user reported. The badge branch read
+    // `g._badge === 'auto' && !isManual`, so a MANUAL pack could show red
+    // REQUIRED (from `must`) and never the yellow RECOMMENDED beside it — there
+    // was nothing to distinguish FROM. Both tiers now badge in every mode.
+    const man = mount({
+      'td_gear_pack_strategy': 'manual',
+      'td_shell_designer_draft': mild,
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true, 'Merino Base Layer': true, 'Wool Socks': true }),
+    });
+    t.assert(man.indexOf('gp-badge-rec') !== -1,
+      'a MANUAL pack still badges its tiered rows RECOMMENDED (the !isManual gate is gone)');
+    t.assert(man.indexOf('gp-item-rec') !== -1, 'and tints them amber, like every other mode');
+    t.assert(man.indexOf('gp-badge-must') === -1 && man.indexOf('REQUIRED') === -1,
+      'with no red severity badge anywhere in manual mode either');
+
+    // ── The SUMMARY states ONE number, and it is the SUM ────────────────
+    const auto = mount({ 'td_shell_designer_draft': mild });
+    const adv = (auto.match(/<div class="gp-wx-txt">[\s\S]*?<\/div>/) || [''])[0];
+    t.assert(adv.length > 40, 'the pack summary rendered (' + adv.length + ' chars)');
+    t.assert(adv.indexOf('items flagged required') === -1, 'the summary no longer splits required from recommended');
+    t.assert(!/\d+ required item/.test(adv), 'nor calls the not-in-closet rows "required"');
+    t.assert(/<span class="gp-txt-auto">\d+ recommended<\/span>/.test(adv),
+      'it states one RECOMMENDED figure (got: ' + adv.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() + ')');
+
+    // The figure must be the SUM. The two counts come from the engine's own
+    // seam on this exact fixture, so this is measured rather than hardcoded —
+    // and the guard below proves the fixture really does split, so the
+    // assertion can distinguish "summed" from "one counter survived".
+    const sbTag = buildSandbox({ gear: gear, storage: { 'td_shell_designer_draft': mild } });
+    vm.runInContext(stripEsm(mjsSrc), sbTag.sandbox);
+    const ctx = { tripTempKnown: true, tempLow: 6, tempHigh: 16 };
+    const tiers = gear.map((it) => sbTag.sandbox._tagItem(it, ctx));
+    const gkTier = (sbTag.sandbox._gk() || {}).TIER || { RECOMMENDED: 'recommended', OPTIONAL: 'optional' };
+    const mustN = tiers.filter((x) => x === gkTier.RECOMMENDED).length;
+    const autoN = tiers.filter((x) => x === gkTier.OPTIONAL).length;
+    t.assert(mustN > 0 && autoN > 0,
+      'the fixture tiers rows BOTH ways, so "summed" is distinguishable from "one counter" ('
+        + gkTier.RECOMMENDED + '=' + mustN + ' ' + gkTier.OPTIONAL + '=' + autoN + ')');
+    const recN = Number((adv.match(/gp-txt-auto">(\d+) recommended/) || [])[1]);
+    t.assert(recN === mustN + autoN,
+      'the summary figure is the SUM of the two tiers (' + recN + ' = ' + mustN + ' + ' + autoN + '), not one of them');
+  });
+
+  // The shelter system is a CONDITION choice (tent / tarp / bivy), and the
+  // condition used to be a mode-only ternary with Recommended pinned to
+  // 'tent' — so every band whose catalog answer is not a tent filtered the
+  // whole shelter group down to its accessories, and the card recommended a
+  // groundsheet, a footprint and stakes with no body to sleep in (user report:
+  // "it is not recommending me a bivy, tarp or tent"). The band now selects
+  // the system in BOTH modes, read off the same catalog the gap-fill uses, so
+  // a system the band does not cover can never be the one selected.
+  // The shelter system is a CONDITION choice (tent / tarp / bivy), and the
+  // condition used to be a mode-only ternary with Recommended pinned to
+  // 'tent' — so every band whose catalog answer is not a tent filtered the
+  // whole shelter group down to its accessories, and the card could recommend
+  // a groundsheet, a footprint and stakes with no body to sleep in anywhere
+  // (user report: "it is not recommending me a bivy, tarp or tent"). The band
+  // now selects the system in BOTH modes, read off the same catalog the
+  // gap-fill uses, so a system the band does not cover can never be the one
+  // selected. The bivy is displayed with the other overnight sleep
+  // recommendations (`_displayCategory`), so the body is looked for in BOTH
+  // display groups — the contract is "exactly one body, the right one", not
+  // "which card it sits in".
+  // The shelter system is a CONDITION choice, and BOTH the band and the mode
+  // have a say in it. It used to be a mode-only ternary with Recommended
+  // pinned to 'tent' while the catalog's Tent entry stopped at 12 °C — so
+  // every warmer band filtered EVERY shelter body out of the owned rows AND
+  // the gap-fill rows, and the card could recommend a groundsheet, a footprint
+  // and stakes with nothing to sleep in anywhere (user report: "it is not
+  // recommending me a bivy, tarp or tent"). The answer now comes from one
+  // band × mode table the catalog has to cover, and the selected body is
+  // displayed in its CANONICAL category like the closet and the optimizer show
+  // it — the bivy used to be re-homed into the Sleep card, which is what left
+  // the Shelter card accessory-only on a hot night.
+  await tester.group('the pack names a shelter BODY in the Shelter card at every band', (t) => {
+    const SHELTER_BODIES = ['UL Trekking Pole Tent', 'Flat Tarp', 'Bivy Sack'];
+    // An accessories-only closet: whatever the band, the body is something
+    // the user does not own yet, and the accessories are theirs.
+    const closet = [
+      { name: 'Groundsheet', category: 'Shelter', subcategory: 'Shelter>Groundsheet', weight: 120, bestForTemp: 'any', bestForActivity: 'any' },
+      { name: 'Tent Footprint', category: 'Shelter', subcategory: 'Shelter>Footprint', weight: 150, bestForTemp: 'any', bestForActivity: 'any' },
+      { name: 'Titanium Stakes', category: 'Shelter', subcategory: 'Shelter>Stakes', weight: 60, bestForTemp: 'any', bestForActivity: 'any' },
+    ];
+    // tempLow drives the band (a trip's night is colder than its day), so each
+    // row names the answer for the band that low resolves to, per strategy.
+    // The two differ exactly where the table says they do: 15–18 °C.
+    const bands = [
+      ['lt0   -5', -5, 2, 'UL Trekking Pole Tent', 'UL Trekking Pole Tent'],
+      ['8-12  10', 10, 16, 'UL Trekking Pole Tent', 'UL Trekking Pole Tent'],
+      ['12-15 14', 14, 20, 'UL Trekking Pole Tent', 'UL Trekking Pole Tent'],
+      ['15-18 17', 17, 22, 'UL Trekking Pole Tent', 'Flat Tarp'],
+      ['gt18  20', 20, 28, 'Bivy Sack', 'Bivy Sack'],
+      ['gt18  33', 33, 36, 'Bivy Sack', 'Bivy Sack'],
+    ];
+    for (const mode of ['recommended', 'ultralight']) {
+      for (const b of bands) {
+        const expected = mode === 'ultralight' ? b[4] : b[3];
+        const sb = buildSandbox({
+          gear: closet,
+          storage: {
+            'td_gear_pack_strategy': mode,
+            'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, tempLow: b[1], tempHigh: b[2], activity: 'hiking' }),
+            'td_gear_checklist': JSON.stringify({}),
+          },
+        });
+        vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+        const slot = buildMockSlot();
+        sb.sandbox.window.mountGearPackWidget(slot);
+        const g = groupHtml(slot._innerHTML, 'Shelter');
+        const names = [].concat(
+          [...g.matchAll(/data-gp-missing="([^"]+)"/g)].map((m) => m[1]),
+          [...g.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]));
+        const bodies = names.filter((n) => SHELTER_BODIES.indexOf(n) !== -1);
+        t.assert(bodies.length === 1 && bodies[0] === expected,
+          mode + ' band ' + b[0] + ' offers exactly ONE shelter body IN THE SHELTER CARD — the '
+          + expected + ' (got ' + (bodies.join(' + ') || 'NONE') + ' out of ' + names.join(', ') + ')');
+        // ONE ground accessory beside the body, not two. A groundsheet and a
+        // tent footprint are the same role — the engine folds a footprint into
+        // `ground` and the retired `foot` key had no requirement ladder at all —
+        // so the card fills that role once. Which product fills it is catalogue
+        // order, not a contract; that the role appears exactly once is.
+        for (const acc of ['Groundsheet', 'Titanium Stakes']) {
+          t.assert(names.indexOf(acc) !== -1,
+            mode + ' band ' + b[0] + ' still lists the ' + acc + ' accessory beside the body');
+        }
+        const groundAccs = ['Groundsheet', 'Tent Footprint'].filter((n) => names.indexOf(n) !== -1);
+        t.assert(groundAccs.length === 1,
+          mode + ' band ' + b[0] + ' fills the ground role exactly once (got: ' + groundAccs.join(' + ') + ')');
+      }
+    }
   });
 
   await tester.group('progressHost: progress wrap removed from card and host', (t) => {
@@ -3248,6 +4102,30 @@ async function runTests() {
       'Unpack all clears every item in the category (was a repack no-op)');
     t.assert(toasts[1] && toasts[1].title === '\uD83D\uDD04 Category unpacked',
       'Unpack all toasts "Category unpacked"');
+
+    // 3. A category's RECOMMENDATION rows are part of the SAME subject (user
+    //    report: "even if I try to Pack all, those items aren't automatically
+    //    packed"). The counter counts them, so Pack all must cover them; while
+    //    it packed only the checklist rows, all of those packed made the label
+    //    flip to "Unpack all" while its own counter still read "1 left".
+    const recClothing = groupHtml(slot._innerHTML, 'Clothing');
+    const pendingRecs = [...recClothing.matchAll(/data-gp-missing="([^"]+)"/g)].map((m) => m[1]);
+    t.assert(pendingRecs.length > 0,
+      'the Clothing group renders recommendation rows beside its checklist rows');
+    t.assert(recClothing.indexOf('Pack all') !== -1,
+      'a category with recommendation rows still reads "Pack all"');
+    card.fire('click', { target: clickTarget });
+    const recChecklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const recGhosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    for (const recName of pendingRecs) {
+      t.assert(recChecklist[recName] === true || !!recGhosts[recName],
+        'Pack all packed the recommendation row "' + recName + '" (checklist or ghost)');
+    }
+    const recAfter = groupHtml(slot._innerHTML, 'Clothing');
+    t.assert(recAfter.indexOf('data-gp-missing=') === -1 && recAfter.indexOf('0 left') !== -1,
+      'no recommendation row is left unpacked after Pack all (counter reads 0 left)');
+    t.assert(recAfter.indexOf('Unpack all') !== -1,
+      'the button now offers Unpack all, so its label and its counter agree');
   });
 
   await tester.group('Kit-category NOT-IN-CLOSET row checkbox ghosts into its OWN category (not Clothing)', (t) => {
@@ -3350,13 +4228,23 @@ async function runTests() {
     // The next ROW of either kind (owned or recommendation) bounds the region.
     const ghostNext = wxHtml.indexOf('<div class="gp-item', ghostAt + 1);
     const ghostRow = wxHtml.slice(ghostAt, ghostNext === -1 ? undefined : ghostNext);
-    t.assert(ghostRow.indexOf('gp-badge-rec') === -1 && ghostRow.indexOf('RECOMMENDED') === -1,
-      'packed NOT-IN-CLOSET ghost is never FLIPPED to RECOMMENDED by the matcher (weather context)');
+    // This row used to assert the ghost was never FLIPPED to RECOMMENDED by
+    // the weather matcher (it kept its own tier). With ONE tier that is no
+    // longer observable on screen — the invariant that still matters is that
+    // the ghost never loses its recommendation badge, and never borrows the
+    // PACKED/owned look. The engine flag is pinned separately in the tier group.
+    t.assert(ghostRow.indexOf('&#10022; RECOMMENDED</span>') !== -1,
+      'a packed NOT-IN-CLOSET ghost KEEPS a recommendation badge (it is a placeholder, never silently unbadged)');
     t.assert(ghostRow.indexOf('gp-badge-missing') !== -1 && ghostRow.indexOf('NOT IN CLOSET') !== -1,
       'packed NOT-IN-CLOSET ghost keeps the purple NOT IN CLOSET badge');
-    t.assert(ghostRow.indexOf('&#9888; REQUIRED</span>') !== -1 && ghostRow.indexOf('NOT IN CLOSET') !== -1
-      && ghostRow.indexOf('&#9888; REQUIRED</span>') < ghostRow.indexOf('NOT IN CLOSET'),
-      'packed essential ghost ALSO keeps the red ⚠ REQUIRED badge (REQUIRED + NOT IN CLOSET)');
+    t.assert(ghostRow.indexOf('&#10022; RECOMMENDED</span>') !== -1 && ghostRow.indexOf('NOT IN CLOSET') !== -1
+      && ghostRow.indexOf('&#10022; RECOMMENDED</span>') < ghostRow.indexOf('NOT IN CLOSET'),
+      'a ghost pairs the single tier + NOT IN CLOSET (tier first) whatever its engine tier was');
+    // The tint class lives on the row's OPENING TAG, which sits BEFORE
+    // `data-gp-item` — so `ghostRow` (sliced from that attribute) cannot see it.
+    // `rowHtml` is the helper that reads the opening tag itself.
+    t.assert(rowHtml(wxHtml, 'Merino Base Layer').indexOf('gp-item-missing') !== -1,
+      'and keeps the purple placeholder tint — it is not in the closet, and the tier collapse must not hide that');
 
     // 2. + Add to Closet (inside a missing row) must STILL open the create
     //    dialog, not be hijacked by the row-level data-gp-pack-missing attr.
@@ -3398,18 +4286,30 @@ async function runTests() {
       '+ Add to Closet still opens the prefilled create dialog (not hijacked)');
   });
 
-  await tester.group('Three-tier badges: red REQUIRED, yellow RECOMMENDED, purple NOT IN CLOSET + row tints', (t) => {
-    // User spec: badges are tiered (MUST red / RECOMMENDED yellow / NOT IN
-    // CLOSET purple), the row carries the matching tint + border, and every
-    // row shares the uniform white pack checkbox (green + ✓ when packed).
+  await tester.group('ONE tier: amber RECOMMENDED, purple NOT IN CLOSET + row tints', (t) => {
+    // RETIRED: this group used to be "Three-tier badges: red REQUIRED, yellow
+    // RECOMMENDED, purple NOT IN CLOSET". The user asked for the checklist to
+    // stop distinguishing required from recommended ("there is not really a
+    // distinction … we always use recommended in the gear optimiser, so let's
+    // do it here too"), so the red severity tier is gone from the list, the row
+    // tints and the summary.
+    //
+    // What is KEPT, deliberately:
+    //   · NOT IN CLOSET — a fact about the closet, not a severity. It is the
+    //     one badge that is still a different KIND of statement.
+    //   · the engine's `_must` / `_badge` flags on the row objects, so nothing
+    //     downstream (the ladder, the ghost map, Pack All) loses the signal.
+    //   · an UNTIRED row still gets no badge: this removes a severity, it does
+    //     not badge every row the user owns.
     const sb = buildSandbox({
       gear: [
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
       ],
       storage: {
-        // Cold + rainy: Puffy tags MUST, Rain Shell tags RECOMMENDED,
-        // baselayer/pants/shoes/socks/gloves stay missing (NOT IN CLOSET).
+        // Cold + rainy: the ladder requires static at −2 °C and a shell at
+        // 0–2 °C, so baselayer/pants/shoes/socks/gloves stay missing
+        // (NOT IN CLOSET) and both owned rows are tiered.
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 8, precipChance: 40 }),
       },
     });
@@ -3417,25 +4317,30 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    // Red REQUIRED tier (weather-tagged real item).
-    t.assert(html.indexOf('<span class="gp-badge gp-badge-must">&#9888; REQUIRED</span>') !== -1,
-      'real required item shows the red ⚠ REQUIRED badge');
-    t.assert(html.indexOf('data-gp-item="Puffy Jacket"') !== -1 && html.indexOf('gp-item-must') !== -1,
-      'must item row carries the red tint + border');
-    // Yellow RECOMMENDED tier.
-    t.assert(html.indexOf('gp-badge-rec') !== -1 && html.indexOf('RECOMMENDED') !== -1,
-      'auto item shows the yellow ✦ RECOMMENDED badge');
-    // The owned shell's tier is the ENGINE's answer for its layer: the ladder
-    // requires a shell at 0–2 °C and the catalog's essential pick there is the
-    // Softshell, so the user's Rain Shell is REQUIRED. (The old name-token
-    // rule flagged any 'rain' item RECOMMENDED whenever the forecast said
-    // rain, whatever the temperature ladder wanted.)
-    t.assert(html.indexOf('data-gp-item="Rain Shell"') !== -1 && html.indexOf('gp-item-must') !== -1,
-      'the owned shell takes the temperature ladder’s REQUIRED tier at 0–2°C');
-    // A MILDER wet trip keeps a weather-only shell RECOMMENDED: at 5–8 °C the
-    // ladder does not require a shell, the forecast does, and the engine's
-    // pick for it is the Rain Shell itself (a suggestion) — so the row carries
-    // the amber tint + badge instead.
+
+    // 1. No severity tier survives anywhere on the list.
+    t.assert(html.indexOf('gp-badge-must') === -1, 'no row renders the red MUST/REQUIRED badge');
+    t.assert(html.indexOf('REQUIRED') === -1, 'the word REQUIRED does not appear in the list at all (got: '
+      + (html.match(/.{0,40}REQUIRED.{0,40}/) || ['(none)'])[0] + ')');
+    t.assert(html.indexOf('gp-item-must') === -1, 'no row carries the red required tint');
+    t.assert(html.indexOf('&#9888;') === -1 || html.indexOf('&#9888; REQUIRED') === -1,
+      'the ⚠ severity glyph is not used as a tier badge');
+    // The CSS is gone too, not left as a no-op that a future row could revive.
+    t.assert(mjsSrc.indexOf('.gp-item-must') === -1, 'the .gp-item-must rule is deleted, not orphaned');
+    t.assert(mjsSrc.indexOf('.gp-txt-must') === -1, 'the .gp-txt-must rule is deleted, not orphaned');
+
+    // 2. Every tiered row reads RECOMMENDED, whatever the engine said.
+    t.assert(html.indexOf('<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>') !== -1,
+      'a tiered owned row shows the amber ✦ RECOMMENDED badge');
+    t.assert(html.indexOf('data-gp-item="Puffy Jacket"') !== -1 && html.indexOf('gp-item-rec') !== -1,
+      'and carries the amber tint + border');
+
+    // 3. The engine STILL differentiates underneath — this change is vocabulary,
+    //    not a flattening of the model. The cold-band shell and the mild-band
+    //    shell are both RECOMMENDED on screen, but the row objects behind them
+    //    keep their distinct `_must` verdicts.
+    t.assert(html.indexOf('data-gp-item="Rain Shell"') !== -1 && html.indexOf('gp-item-rec') !== -1,
+      'the owned shell at 0–2 °C is RECOMMENDED like every other tiered row');
     const sbMild = buildSandbox({
       gear: [
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
@@ -3450,23 +4355,36 @@ async function runTests() {
     sbMild.sandbox.window.mountGearPackWidget(mildSlot);
     const mildHtml = mildSlot._innerHTML;
     t.assert(mildHtml.indexOf('data-gp-item="Rain Shell"') !== -1 && mildHtml.indexOf('gp-item-rec') !== -1,
-      'a weather-only shell recommendation carries the yellow tint + border');
-    // Purple NOT IN CLOSET tier (missing mandatory recommendations).
+      'and a weather-only shell on a mild day looks IDENTICAL on screen — which is the point');
+    // Proof the two rows are still tiered differently underneath: the engine's
+    // own tagger must still be able to say 'must' for the cold shell.
+    const tagMust = sb.sandbox._tagItem
+      ? sb.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: -2, tempHigh: 8 })
+      : '(no seam)';
+    const tagAuto = sbMild.sandbox._tagItem
+      ? sbMild.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: 6, tempHigh: 16 })
+      : '(no seam)';
+    t.assert(tagMust !== tagAuto,
+      'the engine still returns DIFFERENT tiers for the two trips (' + tagMust + ' vs ' + tagAuto + ') — only the label collapsed');
+
+    // 4. NOT IN CLOSET survives, and still pairs with the tier badge.
     t.assert(html.indexOf('gp-badge-missing') !== -1 && html.indexOf('NOT IN CLOSET') !== -1,
-      'missing recommendations show the purple NOT IN CLOSET badge');
+      'missing recommendations still show the purple NOT IN CLOSET badge');
     t.assert(html.indexOf('gp-item-missing') !== -1,
       'missing recommendation row carries the purple tint + border');
-    // Multiple badges (user request): an unowned ESSENTIAL row carries the
-    // red ⚠ REQUIRED badge NEXT TO the purple NOT IN CLOSET badge — the
-    // first REQUIRED badge in the html belongs to a missing requirement row
-    // (missing rows render before owned items) and is immediately followed
-    // by the NOT IN CLOSET badge of the same pair.
-    t.assert(html.indexOf('&#9888; REQUIRED</span>') !== -1 && html.indexOf('NOT IN CLOSET') !== -1
-      && html.indexOf('&#9888; REQUIRED</span>') < html.indexOf('NOT IN CLOSET'),
-      'unowned essential row pairs REQUIRED + NOT IN CLOSET (REQUIRED first)');
-    t.assert(html.indexOf('<span class="gp-badge gp-badge-must" title="Required · You need to wear this">&#9888; REQUIRED</span>') !== -1,
-      'the missing baselayer requirement shows the red ⚠ REQUIRED badge with its reason');
-    // Uniform pack checkbox — the old status cb is gone everywhere.
+    t.assert(html.indexOf('&#10022; RECOMMENDED</span>') !== -1
+      && html.indexOf('&#10022; RECOMMENDED</span>') < html.indexOf('NOT IN CLOSET'),
+      'an unowned recommendation pairs RECOMMENDED + NOT IN CLOSET (tier first)');
+    t.assert(html.indexOf('<span class="gp-badge gp-badge-rec" title="Required · You need to wear this">&#10022; RECOMMENDED</span>') !== -1,
+      'the missing baselayer keeps its REASON as the badge tooltip (the why survives even though the severity word does not)');
+
+    // 5. The SUMMARY states one number, not a required/recommended split.
+    t.assert(html.indexOf('items flagged required') === -1, 'the summary no longer says "N items flagged required"');
+    t.assert(html.indexOf('required item') === -1 && html.indexOf('required items') === -1,
+      'nor "N required items not in closet"');
+    t.assert(/recommended/.test(coreSrc.split('var recCount')[1] || ''), 'the summary sums the two counters into one RECOMMENDED figure');
+
+    // 6. Uniform pack checkbox — the old status cb is gone everywhere.
     t.assert(html.indexOf('gp-cb-missing') === -1 && html.indexOf('gp-cb-alert') === -1,
       'every row uses the uniform white pack checkbox (no status cb)');
     t.assert(html.indexOf('data-gp-cb-pack') !== -1,
@@ -3487,7 +4405,11 @@ async function runTests() {
 
     // Manual mode (no required rows) + sparse closet: nothing added yet →
     // the category renders its shell (so the + Add chips are reachable) with
-    // the zero-row badge "0 item" — there is no packed/left pair to state.
+    // the zero-row badge "0 items" — there is no packed/left pair to state.
+    // (This badge said "0 item": the plural branch was `totalDisplayCount > 1`,
+    // so zero took the singular. Corrected with the empty-group add
+    // affordance — a category that says "0 item" and offers no way to add one
+    // reads as a dead end.)
     // The old contract listed the whole closet and read RED "0 packed · N
     // left" for gear the user never added.
     const gear = [
@@ -3503,17 +4425,17 @@ async function runTests() {
     const slotEmpty = buildMockSlot();
     sbEmpty.sandbox.window.mountGearPackWidget(slotEmpty);
     let g = catGcount(slotEmpty._innerHTML, 'Clothing');
-    t.assert(g && g.cls === '' && g.text === '0 item',
-      'nothing added → Clothing badge states "0 item", no packed/left pair (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls === '' && g.text === '0 items',
+      'nothing added → Clothing badge states "0 items", no packed/left pair (got ' + JSON.stringify(g) + ')');
     g = catGcount(slotEmpty._innerHTML, 'Essentials');
-    t.assert(g && g.cls === '' && g.text === '0 item',
-      'nothing added → Essentials badge states "0 item" too (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls === '' && g.text === '0 items',
+      'nothing added → Essentials badge states "0 items" too (got ' + JSON.stringify(g) + ')');
     t.assert(slotEmpty._innerHTML.indexOf('gp-empty') !== -1,
       'nothing added → the empty-pack message states where the rows would be');
 
     // Add only the Puffy: the list holds one row and it is packed → GREEN
     // "1 packed · 0 left". Essentials has no rows in the pack, so its badge
-    // stays the zero-row "0 item" (it never counted the gear the user did
+    // stays the zero-row "0 items" (it never counted the gear the user did
     // not add).
     const sbPartial = buildSandbox({
       gear: gear,
@@ -3529,7 +4451,7 @@ async function runTests() {
     t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === '1 packed \u00b7 0 left',
       'the whole listed category packed → GREEN "1 packed · 0 left" (got ' + JSON.stringify(g) + ')');
     g = catGcount(slotPartial._innerHTML, 'Essentials');
-    t.assert(g && g.cls === '' && g.text === '0 item',
+    t.assert(g && g.cls === '' && g.text === '0 items',
       'a category with nothing in the pack keeps the zero-row badge (got ' + JSON.stringify(g) + ')');
 
     // Pack everything → GREEN.
@@ -3581,7 +4503,13 @@ async function runTests() {
       { name: 'Puffy Jacket', category: 'Clothing', weight: 450, weightType: 'worn' },
       { name: 'Water Tablets', category: 'Essentials', weight: 20, weightType: 'consumable' },
     ];
-    const sb = buildSandbox({ gear });
+    // An OVERNIGHT fixture on purpose: a 1200 g Carry Tent is a night-out item
+    // by nature, and the day shape legitimately excludes the Sleep category, so
+    // with no trip the row this group is about would not render at all. The
+    // subject here is the Counts-as pill, not the category gate.
+    const sb = buildSandbox({ gear, storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, tripType: 'overnight' }),
+    } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
@@ -3843,7 +4771,15 @@ async function runTests() {
       'Companion gear renders with an active crew (Adventure Team + companion)');
   });
 
-  await tester.group('Quick trips show ALL main categories too (no hiding rules)', (t) => {
+  await tester.group('Quick trips hide the categories the engine excludes (Sleep + Shelter)', (t) => {
+    // CONTRACT REVERSED (user request): this group used to be named "Quick
+    // trips show ALL main categories too (no hiding rules)", a TEMPORARY rule
+    // from "no rules to hide any of them for now". It is withdrawn: the pack may
+    // not contradict the strip above it. A quick session's strip reads "⚡ Quick
+    // Trip ≤ 6 h", so a ⛺ Shelter section under it was incoherent (user report:
+    // "this is a quick trip, no overnight - why is it showing me the shelter?").
+    // The gate is now the engine's own `categoryInShape` verdict, whose day
+    // policy excludes exactly Sleep and Shelter.
     // TEMPORARY contract (user request): "no rules to hide any of them for
     // now" — a quick session shows the same full category set as any trip.
     const sb = buildSandbox({
@@ -3853,7 +4789,7 @@ async function runTests() {
         'td_gear_closet': JSON.stringify([
           { name: 'Sun Hoody', category: 'Clothing 🧥', weight: 180 },
           { name: 'Therm-a-Rest XTherm', category: 'Sleep 🛌', weight: 430 },
-          { name: 'Lanshan Tent', category: 'Sleep 🛌', weight: 1100 },
+          { name: 'Lanshan Tent', category: 'Shelter ⛺', weight: 1100 },
           { name: 'Titanium Pot', category: 'Nutrition 🍳', weight: 95 },
           { name: 'Headlamp', category: 'Essentials 🧭', weight: 45 },
         ]),
@@ -3867,9 +4803,31 @@ async function runTests() {
     // Sleep category entirely — the owned pad does NOT render.
     t.assert(html.indexOf('data-gp-cat="Sleep"') === -1 && html.indexOf('Therm-a-Rest XTherm') === -1,
       'quick trip hides the Sleep category + owned pad (overnight-gated)');
-    t.assert(html.indexOf('data-gp-cat="Shelter"') !== -1 && html.indexOf('data-gp-cat="Cook &amp; Hydration"') !== -1
+    t.assert(html.indexOf('data-gp-cat="Shelter"') === -1 && html.indexOf('Lanshan Tent') === -1,
+      'quick trip hides the Shelter category + owned tent (the same day verdict as Sleep)');
+    // The categories a quick trip genuinely does carry stay: the water kit is
+    // the point of carrying one, so Cook & Hydration is NOT a shape exclusion.
+    t.assert(html.indexOf('data-gp-cat="Cook &amp; Hydration"') !== -1
       && html.indexOf('data-gp-cat="Essentials"') !== -1 && html.indexOf('data-gp-cat="Clothing"') !== -1,
-      'quick trip shows Shelter, Cook & Hydration, Essentials and Clothing');
+      'quick trip still shows Cook & Hydration, Essentials and Clothing');
+    // The control: an overnight trip is the one that brings Shelter back, so
+    // this is a shape rule and not "Shelter is never shown".
+    const sbNight = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ duration: 'overnight', tripType: 'overnight', nights: 1 }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Lanshan Tent', category: 'Shelter ⛺', weight: 1100 },
+          { name: 'Headlamp', category: 'Essentials 🧭', weight: 45 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNight.sandbox);
+    const nightSlot = buildMockSlot();
+    sbNight.sandbox.window.mountGearPackWidget(nightSlot);
+    t.assert(nightSlot._innerHTML.indexOf('data-gp-cat="Shelter"') !== -1
+      && nightSlot._innerHTML.indexOf('Lanshan Tent') !== -1,
+    'an overnight trip shows Shelter again (the gate is the trip shape, not a permanent ban)');
   });
 
   await tester.group('Planned items with categoryType land in their real category group', (t) => {
@@ -4322,6 +5280,45 @@ async function runTests() {
       'no weather keeps shortcuts on the RIGHT of row 1');
     t.assert(slot2._innerHTML.indexOf('gp-fc-strip') === -1, 'no weather → forecast pills hidden');
     t.assert(slot2._innerHTML.indexOf('gp-pin-row') === -1, 'no weather → no pin row rendered');
+
+    // Recommended mode states the MODE and nothing else. The chip used to read
+    // "N rules" beside "Weather-driven pack logic · MUST / AUTO badges below
+    // follow these rules", which named the retired Pack List Optimizer's rules
+    // table — a surface that no longer exists, so the pack could never be
+    // following "these rules". Both are gone, and the empty sentence is left
+    // unrendered rather than shipped as a blank span.
+    t.assert(slot._innerHTML.indexOf('gp-pc-chip--rec') !== -1
+      && slot._innerHTML.indexOf('>Recommended</span>') !== -1,
+      'recommended mode chips the MODE ("Recommended")');
+    t.assert(slot._innerHTML.indexOf('Weather-driven pack logic') === -1
+      && slot._innerHTML.indexOf('MUST / AUTO badges') === -1
+      && !/\d+ rules/.test(slot._innerHTML),
+      'the rules-count chip and the MUST/AUTO sentence are gone');
+    const recStatus = /<span class="gp-pc-status-txt">([\s\S]*?)<\/span>\s*<span class="gp-pc-pills">/.exec(slot._innerHTML);
+    t.assert(!!recStatus, 'the status row renders');
+    t.assert(recStatus && recStatus[1].trim() === '<span class="gp-pc-chip gp-pc-chip--rec">Recommended</span>',
+      '...with no trailing empty sentence span (got: ' + (recStatus ? recStatus[1] : 'NO MATCH') + ')');
+    // Ultralight is a DIFFERENT plan, not a synonym for recommended, so the
+    // chip names it rather than borrowing the recommended word.
+    const sbU = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'ultralight',
+      'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
+    const slotU = buildMockSlot();
+    sbU.sandbox.window.mountGearPackWidget(slotU);
+    t.assert(slotU._innerHTML.indexOf('gp-pc-chip--rec">Ultralight</span>') !== -1,
+      'ultralight mode chips "Ultralight", not "Recommended"');
+    const sbM = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'manual',
+      'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
+    const slotM = buildMockSlot();
+    sbM.sandbox.window.mountGearPackWidget(slotM);
+    t.assert(slotM._innerHTML.indexOf('gp-pc-chip--manual">Manual</span>') !== -1
+      && slotM._innerHTML.indexOf('weather is <b>advisory</b> only') !== -1,
+      'manual mode keeps its own chip AND its advisory sentence (unchanged)');
   });
 
   await tester.group('V3 parity: delete removes item, checklist, and re-renders', (t) => {
@@ -5552,15 +6549,21 @@ async function runTests() {
     const popRegion = html.slice(popStart, popEnd);
     t.assert(popRegion.indexOf('class="gid-badge gid-badge-cat" style="color:') !== -1 && popRegion.indexOf('Clothing') !== -1,
       'popover meta carries the colored category badge (gid-badge-cat)');
-    t.assert(popRegion.indexOf('class="gid-badge gid-badge-sub" style="color:') !== -1 && popRegion.indexOf('Camp Layer') !== -1,
+    // The item stores the PRE-RENAME value ('Clothing 🧥>Camp Layer') and the
+    // popover must still read 'Static' — the display seam normalizes through
+    // GearTaxonomy.SUBCATEGORY_ALIASES, so an item the one-pass store migration
+    // has not rewritten yet never shows the retired word.
+    t.assert(popRegion.indexOf('class="gid-badge gid-badge-sub" style="color:') !== -1 && popRegion.indexOf('Static') !== -1,
       'popover meta carries the layer-colored subcategory badge (gid-badge-sub)');
+    t.assert(popRegion.indexOf('Camp Layer') === -1,
+      'and never the retired Camp Layer token, even for an unmigrated item');
     t.assert(popRegion.indexOf('gid-closet') !== -1 && popRegion.indexOf('In your closet') !== -1,
       'owned-row popover closes with the green in-your-closet badge');
     t.assert(popRegion.indexOf('class="dh-tags"') === -1,
       'no-tags item renders NO dh-tags row (sub no longer the fallback chip)');
     // The sub appears exactly once INSIDE the popover (the dh-sub line) —
     // the old tags-chip duplication would add a second occurrence.
-    t.assert((popRegion.match(/Camp Layer/g) || []).length === 1,
+    t.assert((popRegion.match(/Static/g) || []).length === 1,
       'subcategory appears exactly once in the popover (no repetition)');
 
     // Owned row WITH real tags: the tags row still renders the item tags.
@@ -5615,8 +6618,14 @@ async function runTests() {
     const actsIdx = html.indexOf('gp-dp-actions', popStart);
     const popEnd = html.indexOf('</div>', actsIdx);
     const popRegion = html.slice(popStart, popEnd);
-    t.assert(popRegion.indexOf('gp-badge-must') !== -1,
-      'REQUIRED badge present in the popover head');
+    // The popover is fed the SAME `badgeHtml` the row renders, so it cannot
+    // disagree with it — which is the point of the single tier. A REQUIRED
+    // badge here while the row said RECOMMENDED is the contradiction this
+    // change exists to prevent.
+    t.assert(popRegion.indexOf('gp-badge-rec') !== -1 && popRegion.indexOf('RECOMMENDED') !== -1,
+      'the popover head carries the SAME single tier badge as the row');
+    t.assert(popRegion.indexOf('gp-badge-must') === -1 && popRegion.indexOf('REQUIRED') === -1,
+      'and never a second, contradicting REQUIRED badge');
     t.assert(popRegion.indexOf('class="dh-reason"') !== -1 && popRegion.indexOf('Required for') !== -1,
       'popover explains WHY the item is a REQUIRED (dh-reason line)');
     // Badges live in their own row BELOW the photo (user request) — NOT next
@@ -6011,9 +7020,9 @@ async function runTests() {
     t.assert(rowOf('Sun Hoody').indexOf('Active Layer · Sun Protection') !== -1 && rowOf('Sun Hoody').indexOf('Clothing · Active Layer') === -1,
       'multiple subcategory tokens join with · (no category prefix)');
     // The layer's caption is the ENGINE's label (GearKit.layerLabel('static'))
-    // — the same words the optimizer's matrix header renders — while the
-    // taxonomy subcategory an item STORES stays 'Camp Layer'.
-    t.assert(rowOf('Puffy Jacket').indexOf('Static / Carry') !== -1 && rowOf('Puffy Jacket').indexOf('Insulation layer · Static') === -1,
+    // — the same words the optimizer's matrix header renders, and the same
+    // word the taxonomy subcategory value now carries too.
+    t.assert(rowOf('Puffy Jacket').indexOf('Static') !== -1 && rowOf('Puffy Jacket').indexOf('Insulation layer · Static') === -1,
       'no-subcategory item keeps the layer-label fallback caption (engine vocabulary)');
     // A parent-only subcategory token ('Clothing 🧥', no '>' separator) must
     // NOT echo the category into a duplicated 'Clothing · Clothing 🧥' caption.
@@ -6071,22 +7080,35 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
 
+    // Every index in sections 1-2 is derived from THIS slice, not the whole
+    // document. `indexOf('gp-sub-empty-row')` used to land on the Clothing row
+    // only because no EARLIER group had one — but Backpack leads the list, and
+    // an EMPTY group with no canonical subcategories now renders a
+    // category-level add row too (the `data-gp-add-cat` affordance). A
+    // document-wide indexOf silently retargets the test at the wrong group,
+    // which is how "the chip row is below the sections" and every sub-prefill
+    // assertion started failing against a perfectly correct render.
+    const clothing = groupHtml(html, 'Clothing');
+    t.assert(clothing.length > 500, 'the Clothing group is located (' + clothing.length + ' chars)');
+
     // 1. The owned sub (Active Layer) renders as a SECTION and buckets the
     //    item under its header.
-    const activeSec = html.indexOf('data-gp-sub="Active Layer"');
-    const sunIdx = html.indexOf('data-gp-item="Sun Hoody"');
+    // `clothing` is a SLICE, so every index derived from it is slice-relative
+    // — mixing one with a document index compares two different strings.
+    const activeSec = clothing.indexOf('data-gp-sub="Active Layer"');
+    const sunIdx = clothing.indexOf('data-gp-item="Sun Hoody"');
     t.assert(activeSec !== -1 && sunIdx > activeSec,
       'owned item renders INSIDE its subcategory section (Active Layer)');
 
     // 2. All OTHER Clothing subs are empty → they render as ONE compact chip
     //    row (each chip is the + Add affordance), NOT as stacked sections.
     //    The populated Active Layer sub is not repeated in that row.
-    const emptyRow = html.indexOf('gp-sub-empty-row');
+    const emptyRow = clothing.indexOf('gp-sub-empty-row');
     t.assert(emptyRow !== -1, 'empty subs collapse into one horizontal chip row');
-    t.assert(html.indexOf('gp-sub-empty-txt') === -1 && html.indexOf('gp-sub-empty-add') === -1,
+    t.assert(clothing.indexOf('gp-sub-empty-txt') === -1 && clothing.indexOf('gp-sub-empty-add') === -1,
       'no per-sub empty-section rows (no duplicates / vertical stacking)');
-    const chipRow = html.slice(emptyRow);
-    for (const sub of ['Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Gloves', 'Accessories']) {
+    const chipRow = clothing.slice(emptyRow);
+    for (const sub of ['Static', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Gloves', 'Accessories']) {
       t.assert(chipRow.indexOf('data-gp-add-sub="' + sub + '"') !== -1,
         'empty subcategory renders as a chip: ' + sub);
     }
@@ -6094,12 +7116,12 @@ async function runTests() {
       'chip row has NO leading label (just the chips, user request)');
     // Subcategory ORDER follows the canonical GearTaxonomy (1 source of
     // truth): Clothing chips render head → torso → legs → bottom/feet, so
-    // the Accessories chip comes before the Camp Layer chip (user request).
+    // the Accessories chip comes before the Static chip (user request).
     // (Active Layer is owned here and renders as a section, not a chip.)
     const accChip = chipRow.indexOf('data-gp-add-sub="Accessories"');
-    const campChip = chipRow.indexOf('data-gp-add-sub="Camp Layer"');
+    const campChip = chipRow.indexOf('data-gp-add-sub="Static"');
     t.assert(accChip !== -1 && campChip !== -1 && accChip < campChip,
-      'empty-sub chip row orders Clothing subs head → torso (Accessories before Camp Layer)');
+      'empty-sub chip row orders Clothing subs head → torso (Accessories before Static)');
     // The chip row is still rendered at the bottom when empty subs exist,
     // but populated subcategories are omitted because their rows are already
     // visible above (no duplicate category index).
@@ -6110,7 +7132,7 @@ async function runTests() {
     // Literal "bottom of the group": from the chip row to the group's
     // closing tags there is NOTHING else (no sections, no item rows) — the
     // + Add bar is the LAST element of the group.
-    const afterRow = html.slice(emptyRow, html.indexOf('</div></div>', emptyRow));
+    const afterRow = clothing.slice(emptyRow, clothing.indexOf('</div></div>', emptyRow));
     t.assert(afterRow.indexOf('gp-sub-sec') === -1 && afterRow.indexOf('gp-item') === -1,
       'chip row is the LAST element inside the group (nothing renders after it)');
 
@@ -6159,12 +7181,20 @@ async function runTests() {
     slot._els['.gp-qa-input'] = qaChip;
     slot._els['.gp-qa-pill'] = qaPill;
     const groupNode = { getAttribute: function () { return 'Shelter'; } };
+    // A SUB chip, so it carries `data-gp-add-sub` and NOT `data-gp-add-cat`.
+    // The mock used to answer 'Stakes' for EVERY attribute, which made the
+    // node claim to carry `data-gp-add-cat` as well — so the handler read it as
+    // a category chip and blanked the sub it was supposed to prefill. A real
+    // element answers null for an attribute it does not have.
     const addBtnNode = {
-      getAttribute: function () { return 'Stakes'; },
+      _attrs: { 'data-gp-add-sub': 'Stakes' },
+      getAttribute: function (a) {
+        return Object.prototype.hasOwnProperty.call(this._attrs, a) ? this._attrs[a] : null;
+      },
       closest: function (sel) { return sel === '.gp-group' ? groupNode : null; },
     };
     const addBtnTarget = {
-      closest: function (sel) { return sel === '[data-gp-add-sub]' ? addBtnNode : null; },
+      closest: function (sel) { return String(sel).indexOf('[data-gp-add-sub]') !== -1 ? addBtnNode : null; },
     };
     card.fire('click', { target: addBtnTarget });
     t.assert(captured === null,
@@ -6648,7 +7678,11 @@ async function runTests() {
 
   await tester.group('chip → quick-add ghost inherits the subcategory (lands under the right sub + survives reload)', (t) => {
     const sb = buildSandbox({
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+      // Overnight so the Shelter category is legitimately in play: this group
+      // is about a quick-add ghost landing inside its own Shelter>Stakes
+      // section, and the day shape excludes Shelter entirely - the ghost would
+      // have no correct section to render into.
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","nights":1,"tripType":"overnight"}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -6666,12 +7700,20 @@ async function runTests() {
 
     // 1. Chip click → quick-add prefilled with the sub ('Stakes', Shelter).
     const groupNode = { getAttribute: function () { return 'Shelter'; } };
+    // A SUB chip, so it carries `data-gp-add-sub` and NOT `data-gp-add-cat`.
+    // The mock used to answer 'Stakes' for EVERY attribute, which made the
+    // node claim to carry `data-gp-add-cat` as well — so the handler read it as
+    // a category chip and blanked the sub it was supposed to prefill. A real
+    // element answers null for an attribute it does not have.
     const addBtnNode = {
-      getAttribute: function () { return 'Stakes'; },
+      _attrs: { 'data-gp-add-sub': 'Stakes' },
+      getAttribute: function (a) {
+        return Object.prototype.hasOwnProperty.call(this._attrs, a) ? this._attrs[a] : null;
+      },
       closest: function (sel) { return sel === '.gp-group' ? groupNode : null; },
     };
     card.fire('click', {
-      target: { closest: function (sel) { return sel === '[data-gp-add-sub]' ? addBtnNode : null; } },
+      target: { closest: function (sel) { return String(sel).indexOf('[data-gp-add-sub]') !== -1 ? addBtnNode : null; } },
     });
     t.assert(qaChip._value === 'Stakes', 'chip prefilled the search with the subcategory');
 
@@ -7093,22 +8135,31 @@ async function runTests() {
       'renders Edit Pack button');
     // Badge reflects the CHECKLIST progress (user request: the card badge and
     // the Gear Weight card's confirm button must state one pair): the fixture
-    // ticks Down Jacket + Tent and the plan's list adds 3 more rows, so the
-    // pair is 2/5 — NOT the pack list's 0/3. It flips to ✓ Packed once
-    // everything in the checklist is packed.
-    t.assert(slot._innerHTML.indexOf('2/5 packed') !== -1,
+    // ticks Down Jacket + Tent, so the packed half is 2 — NOT the pack list's
+    // 0/3. The denominator is every row the list DRAWS (3 closet + the
+    // gap-fill recommendations + the 3 derived hydration rows = 22), which is
+    // the contract "the badge counts the list beside it". It flips to ✓ Packed
+    // once everything in the list is packed.
+    t.assert(slot._innerHTML.indexOf('2/22 packed') !== -1,
       'renders a dynamic x/y packed status badge from the checklist progress');
     t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
       'the badge does NOT state the pack list\u2019s own pair');
     t.assert(slot._innerHTML.indexOf('✓ Packed') === -1,
       'no static ✓ Packed badge while items remain unpacked');
 
-    // An EMPTY checklist (user request: "instead of 0/0") states its own copy —
-    // in the badge AND in the mini preview beside it. `lastApiResult` is
-    // cleared so the seam has no plan list either.
+    // An EMPTY LIST states its own copy — in the badge AND in the mini preview
+    // beside it — rather than a vacant 0/0. "Empty" here means the LIST is
+    // empty, not merely the checklist: weather off forces the manual strategy
+    // (no gap-fill recommendations) and the planner's MANUAL hydration sync
+    // drops the derived Water/Food/Electrolyte rows, and `lastApiResult` is
+    // cleared so the seam has no plan list either. With a row on screen the
+    // card states 0/N, because a badge under-counting the list is the bug this
+    // pair exists to prevent.
     const sbEmpty = buildSandbox({
       noLastApiResult: true,
       storage: {
+        'plugin_weather': 'false',
+        'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
         'td_gear_checklist': '{}',
@@ -7163,10 +8214,10 @@ async function runTests() {
 
     t.assert(/widget-mini-preview gearpack-mini/.test(slot._innerHTML),
       'summary card carries the .widget-mini-preview block (registry preserves it in mini state)');
-    t.assert(/gp-mini-label">2\/3 packed/.test(slot._innerHTML),
-      'mini row shows the packed/total count (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
-    t.assert(/gp-mini-wt">[\d.]+ ?(kg|g|lb)?</.test(slot._innerHTML),
-      'mini row shows the total pack weight');
+    t.assert(/gp-mini-label">2\/20 packed/.test(slot._innerHTML),
+      'mini row shows the packed/total count — the list\u2019s own rows, not the closet (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
+    t.assert(!/gp-mini-wt|gp-mini-pct|gp-mini-bar/.test(slot._innerHTML),
+      'the collapsed reading states the count and nothing else — no weight, no percentage, no bar');
     t.assert(slot._innerHTML.indexOf('w-h') !== -1 &&
       slot._innerHTML.indexOf('gp-summary-metrics') !== -1,
       'expanded content still renders alongside the mini preview');
@@ -7177,6 +8228,115 @@ async function runTests() {
     const miniSurvivors = (slot._innerHTML.match(/class="(w-h|widget-mini-preview)[^"]*"/g) || []);
     t.assert(miniSurvivors.length === 2,
       'mini collapse keeps the header + mini-preview block visible');
+  });
+
+  // User request: the collapsed card should JUST say whether the user has
+  // packed and how many — or that nothing is packed yet and gear still needs
+  // confirming — and/or how many of the strategy's recommended items are still
+  // unpacked (a strategy-driven pack only). It used to also state a percentage,
+  // a carried weight and a progress bar, and the percentage's reserved 34px
+  // column is what pushed the reading ~65px right of the card's content edge
+  // (user report: "the content is not offset the outer container").
+  //
+  // ONE seam builds it (GearPackRender.gpMiniReading / .gpMiniPreviewHtml),
+  // so the interactive checklist and the read-only summary cannot state a
+  // collapsed card differently — that duplication is what the "one frame"
+  // comment above _gpSummaryFrame used to assert by convention alone.
+  await tester.group('collapsed card: ONE reading — the count, what is unconfirmed, what is still recommended', (t) => {
+    t.assert(renderSrc.indexOf('function gpMiniReading(') !== -1
+      && renderSrc.indexOf('function gpMiniPreviewHtml(') !== -1,
+      'the collapsed reading has its own seam in GearPackRender');
+    t.assert(/import \{[^}]*gpMiniPreviewHtml[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'the interactive card imports that seam');
+    // ONE owner of the markup: the literal lives in the builder only, so no
+    // surface can hand-roll a second collapsed row.
+    const literals = (mjsSrc.match(/widget-mini-preview gearpack-mini/g) || []).length
+      + (renderSrc.match(/widget-mini-preview gearpack-mini/g) || []).length;
+    t.assert(literals === 1 && renderSrc.indexOf('widget-mini-preview gearpack-mini') !== -1,
+      'the collapsed row markup is written ONCE, in the builder (found ' + literals + ' copies)');
+
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
+    vm.runInContext(stripEsm(renderSrc), sb.sandbox);
+    const read = function (o) { return sb.sandbox.gpMiniReading(o || {}); };
+
+    // (a) An EMPTY checklist is not a pack with nothing in it — it says the
+    //     list is empty, and claims nothing about confirmation.
+    const empty = read({ total: 0, packed: 0 });
+    t.assert(empty.label === 'No items yet' && empty.note === '',
+      'an empty checklist says so, with no outstanding note (got ' + JSON.stringify(empty) + ')');
+
+    // (b) THE count: how many of how many are packed.
+    t.assert(read({ total: 67, packed: 1 }).label === '1/67 packed',
+      'the reading is the packed/total count (got ' + read({ total: 67, packed: 1 }).label + ')');
+    t.assert(read({ total: 3, packed: 3 }).label === '3/3 packed',
+      'a full pack still states its count (no "done" special case to learn)');
+
+    // (c) Items but NONE packed is its own sentence — it must not borrow the
+    //     empty-list copy, which describes a different problem.
+    const nonePacked = read({ total: 12, packed: 0 });
+    t.assert(nonePacked.label === 'Nothing packed yet' && nonePacked.label !== empty.label,
+      'items with none packed says "Nothing packed yet", not "No items yet" (got '
+        + nonePacked.label + ')');
+
+    // (d) An UNCONFIRMED pre-deploy checklist is stated on its own…
+    const unconfirmed = read({ total: 12, packed: 4, confirmNeeded: true });
+    t.assert(unconfirmed.note === 'Gear not confirmed yet'
+      && unconfirmed.noteCls === ' gp-mini-note--warn',
+      'the note names the unconfirmed checklist, and it is the attention state (got '
+        + JSON.stringify(unconfirmed) + ')');
+    // …and the note is the ATTENTION state, because it is the one that blocks
+    // Start Trip, so the class travels with the text.
+    const warnCls = sb.sandbox.gpMiniPreviewHtml({ total: 12, packed: 4, confirmNeeded: true });
+    t.assert(/class="gp-mini-note gp-mini-note--warn"/.test(warnCls),
+      'the unconfirmed note carries the attention class in the markup');
+    t.assert(!/gp-mini-note--warn/.test(sb.sandbox.gpMiniPreviewHtml({ total: 12, packed: 4, recommendedMissing: 2 })),
+      'a merely-incomplete pack does NOT borrow the attention class');
+
+    // (e) A strategy-driven pack also states what is still RECOMMENDED — the
+    //     one fact the count cannot carry. The count is the caller's, and the
+    //     caller's scan is empty in Manual mode, so "recommended" can never be
+    //     claimed for a manual list.
+    t.assert(read({ total: 67, packed: 60, recommendedMissing: 4 }).note === '4 recommended items not packed',
+      'the recommended-but-unpacked count is stated (got '
+        + read({ total: 67, packed: 60, recommendedMissing: 4 }).note + ')');
+    t.assert(read({ total: 67, packed: 60, recommendedMissing: 0 }).note === '',
+      'nothing outstanding means no note at all — the count is the whole reading');
+    t.assert(read({ total: 0, packed: 0, recommendedMissing: 3 }).note === '3 recommended items not packed',
+      'an EMPTY list still states the engine\'s recommendations — every one of them is '
+        + 'unpacked, which is the actionable fact (got '
+        + read({ total: 0, packed: 0, recommendedMissing: 3 }).note + ')');
+
+    // (f) Both outstanding states, one line, confirm first (it is the one that
+    //     blocks the trip).
+    const both = read({ total: 67, packed: 60, confirmNeeded: true, recommendedMissing: 4 });
+    t.assert(both.note === 'Gear not confirmed yet · 4 recommended items not packed',
+      'both states share one note line, confirm first (got ' + both.note + ')');
+
+    // (g) The rendered row carries the reading and nothing else, and its text
+    //     is escaped at the boundary.
+    const html = sb.sandbox.gpMiniPreviewHtml({
+      total: 0, packed: 0, t: function () { return '<img onerror=x>'; },
+    });
+    t.assert(html.indexOf('gp-mini-label">&lt;img onerror=x&gt;') !== -1,
+      'a resolver string is escaped at the output boundary (got ' + html + ')');
+    t.assert(!/gp-mini-pct|gp-mini-bar|gp-mini-wt/.test(html),
+      'the row states no percentage, no bar and no weight');
+
+    // (h) The CALLER's mode gate, mounted for real: a MANUAL pack owns no
+    //     recommendations, so the collapsed card must not borrow the engine's
+    //     vocabulary for it. The strategy key is the one the widget reads.
+    const manualSb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_pack_strategy': 'manual',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), manualSb.sandbox);
+    const manualSlot = buildMockSlot();
+    manualSb.sandbox.window.mountGearPackWidget(manualSlot, {});
+    t.assert(!/recommended items not packed/.test(manualSlot._innerHTML),
+      'a MANUAL pack never claims recommended items (got '
+        + (manualSlot._innerHTML.match(/gp-mini-note[^<]*<?[^<]*/) || ['no note'])[0] + ')');
   });
 
   await tester.group('summary mode: compact 1-column reskin — no footer, slot drops span-2, checklist restores it', (t) => {
@@ -7266,12 +8426,12 @@ async function runTests() {
     sbColdNight.sandbox.window.mountGearPackWidget(slotCold);
     const htmlCold = slotCold._innerHTML;
     // The cold-rated puffy is the trip's answer even though the day peaks at
-    // 24 °C — the MIN drives the band. Its tier is the engine's for that
-    // band: the ladder REQUIRES static at 0–2 °C and the catalog's essential
-    // pick there is the down parka, so the owned puffy carries REQUIRED (the
-    // old name-token rule only reached 'must' at or below 0 °C).
-    t.assert(/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-must">/.test(htmlCold),
-      'cold night (1°C low → range0_2) requires the cold-rated puffy even when the day peaks at 24°C');
+    // 24 °C — the MIN drives the band. The engine still tiers it 'must' for
+    // that band (the ladder requires static at 0–2 °C and the catalog's
+    // essential pick there is the down parka); the badge just no longer prints
+    // that severity, so this asserts the SELECTION, not the wording.
+    t.assert(/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
+      'cold night (1°C low → range0_2) selects the cold-rated puffy even when the day peaks at 24°C');
     t.assert(!/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
       'the warm-rated t-shirt is NOT recommended when the trip low is near freezing');
 
@@ -7379,7 +8539,12 @@ async function runTests() {
       ],
       storage: {
         'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 2, tempLow: 1 }),
+        // `nights: 1` makes this a NIGHT OUT, which is the trip that cooks.
+        // The band/role question this case asks (one stove pick, and legacy
+        // Stove-subcategory fuel surfaced as its own winter-fuel role) only
+        // exists on a trip with a kitchen; on a day fastpack the whole
+        // category is trimmed and both assertions would be vacuous.
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 2, tempLow: 1, nights: 1 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbFuel.sandbox);
@@ -7396,7 +8561,7 @@ async function runTests() {
       gear: [],
       storage: {
         'td_gear_pack_strategy': 'ultralight',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 8, tempLow: 1 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 8, tempLow: 1, nights: 1 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbNoCook.sandbox);
@@ -7407,6 +8572,39 @@ async function runTests() {
       && noCookHtml.indexOf('UL Canister Stove') === -1
       && noCookHtml.indexOf('Winter Gas Mix') === -1,
       'freezing Active Trip Ultralight uses the same no-cook suggestion as the Optimizer');
+
+    // The SAME conditions as a DAY fastpack (no `nights`). The shape the trim
+    // is about. The pack reads the same `STRATEGY_SHAPE_POLICY` the optimizer
+    // does, so this is the pack half of the same answer, not a second rule.
+    //
+    // Scoped to the RECOMMENDATION rows (`data-gp-missing`), deliberately: a
+    // day fastpack RECOMMENDS no kitchen, but the owned stove/fuel/pot still
+    // appear as ordinary rows because the pack is the closet — it is where you
+    // see and manage the gear you own. Only the plan is shaped. The cold-soak
+    // container is Ultralight's substitute for COOKING, and a trip that does
+    // not cook has nothing to substitute.
+    const sbDayKitchen = buildSandbox({
+      gear: [
+        { name: 'UL Canister Stove', category: 'Cook & Hydration', subcategory: 'Stove', weight: 180 },
+        { name: 'Winter Gas Mix', category: 'Cook & Hydration', subcategory: 'Stove', weight: 230 },
+        { name: 'Titanium Cook Pot', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 80 },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 2, tempLow: 1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbDayKitchen.sandbox);
+    const daySlot = buildMockSlot();
+    sbDayKitchen.sandbox.window.mountGearPackWidget(daySlot);
+    const dayMissing = (daySlot._innerHTML.match(/data-gp-missing="([^"]*)"/g) || []).join(' ');
+    t.assert(dayMissing.indexOf('Stove') === -1
+      && dayMissing.indexOf('Winter Gas Mix') === -1
+      && dayMissing.indexOf('Cook Pot') === -1
+      && dayMissing.indexOf('Cold Soak') === -1,
+      'a freezing DAY fastpack RECOMMENDS no kitchen — no stove, fuel, pot or cold-soak (missing: ' + dayMissing + ')');
+    t.assert(dayMissing.indexOf('Water Filter') !== -1 || dayMissing.indexOf('Collapsible Bottle') !== -1,
+      '...while the water kit is still recommended — no cook is not no water');
   });
 
   await tester.group('Missing-mandatory is band-scaled (shared requiredLayers; shoes+socks always)', async (t) => {
@@ -7450,9 +8648,13 @@ async function runTests() {
 
     // 2. Sub-freezing trip (tempLow -2 → lt0): the full 8-layer set — the
     //    same row-state the optimizer's <0°C column counts (1/8 layers).
+    //    `nights: 1` makes it a NIGHT OUT, because the last assertion here is a
+    //    Cook question and a day fastpack carries no kitchen to scale — on a
+    //    day trip the ≤ 1 °C winter-fuel tier is trimmed by the SHAPE, which is
+    //    the honest answer for that trip and says nothing about the band.
     const cold = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 4 }) },
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 4, nights: 1 }) },
     });
     vm.runInContext(stripEsm(mjsSrc), cold.sandbox);
     const coldSlot = buildMockSlot();
@@ -7776,7 +8978,16 @@ async function runTests() {
     const sbPair = buildSandbox({
       gear: [],
       noLastApiResult: true,
-      storage: { 'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Quilt': false }) },
+      // The pair this group pins is the two-entry checklist, so the list is
+      // held to exactly those two rows: weather off forces the manual strategy
+      // (no gap-fill recommendations) and the planner's MANUAL hydration sync
+      // drops the derived rows. Both are real list rows when they ARE on
+      // screen — they are simply not this fixture's subject.
+      storage: {
+        'plugin_weather': 'false',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Quilt': false }),
+      },
     });
     vm.runInContext(stripEsm(mjsSrc), sbPair.sandbox);
     const pairSlot = buildMockSlot();
@@ -7807,7 +9018,11 @@ async function runTests() {
 
     // No seam value to state (an empty checklist) → no pair line at all: the
     // review never invents a vacant 0/0.
-    const sbNoPair = buildSandbox({ gear: [], noLastApiResult: true });
+    const sbNoPair = buildSandbox({
+      gear: [],
+      noLastApiResult: true,
+      storage: { 'plugin_weather': 'false', 'htfp_pack_mode': 'MANUAL' },
+    });
     vm.runInContext(stripEsm(mjsSrc), sbNoPair.sandbox);
     const noPairSlot = buildMockSlot();
     const noPairBody = { _innerHTML: '' };
@@ -8554,7 +9769,7 @@ async function runTests() {
     const modalIconSrc = mjsSrc + '\n' + editModalSrc;
     const keys = [...new Set((modalIconSrc.match(/'svg[A-Za-z0-9_]+'/g) || []).map((k) => k.slice(1, -1)))];
     const missing = keys.filter((k) => !UL_ICONS[k]);
-    t.assert(keys.length >= 6 && missing.length === 0,
+    t.assert(keys.length >= 5 && missing.length === 0,
       'every icon key the modal requests exists in the real UL_ICONS registry (referenced '
         + keys.length + ', missing: ' + (missing.join(',') || 'none') + ')');
 
@@ -8586,14 +9801,36 @@ async function runTests() {
       return { sb, md, ov, foot, mainEl, head, footHtml: String(foot._innerHTML !== undefined ? foot._innerHTML : foot.innerHTML) };
     }
 
-    // 2. Head chrome: the title + all three segments are SVG, not glyphs.
+    // 2. Head chrome: the three SEGMENTS are SVG, not glyphs.
+    //
+    //    THE TITLE IS NOW A GLYPH, by explicit user request: it drew a one-off
+    //    `svgBackpack` inline SVG whose rounded body + two inner rules read as a
+    //    CLIPBOARD, so the Gear Checklist header was showing the wrong mark for
+    //    the thing it names ("use the gear pack icon"). The gear pack's mark in
+    //    this app is 🎒 — the widget catalogue, the inspector panel header and
+    //    the Briefing gear cell all use it — so the title now uses that one
+    //    glyph and `svgBackpack` is gone from the registry. The SVG contract
+    //    still holds for every control the user did NOT ask to change, which is
+    //    what the three per-segment assertions below check.
     const live = setup();
-    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 4,
-      'the modal title and all three segments draw a shared .ul-ico-svg each (got '
+    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 3,
+      'all three segments draw a shared .ul-ico-svg each (got '
         + (live.head.match(/ul-ico-svg/g) || []).length + ')');
-    t.assert(!EMOJI.test(live.head),
-      'no emoji glyph survives in the modal head/segment chrome (got: '
-        + (live.head.match(new RegExp(EMOJI.source, 'gu')) || []).join(' ') + ')');
+    // The title's glyph is the CATALOGUE's pack icon, read from the catalogue
+    // rather than hardcoded here — so if the app's gear-pack mark ever changes,
+    // this header follows it instead of drifting into a second mark.
+    const packIcon = (catalogueSrc.match(/id: 'slot-gearpack-at', label: 'Gear Pack', icon: '([^']+)'/) || [])[1];
+    t.assert(packIcon === '\uD83C\uDF92', 'the widget catalogue still names \uD83C\uDF92 as the gear-pack mark (got: ' + packIcon + ')');
+    t.assert(live.head.indexOf('<div class="gp-em-title"><span class="gp-em-ico" aria-hidden="true">' + packIcon + '</span>') !== -1,
+      'the title leads with the catalogue gear-pack glyph, not a one-off SVG');
+    t.assert(live.head.indexOf('svgBackpack') === -1, 'the clipboard-shaped svgBackpack is gone from the title');
+    t.assert(UL_ICONS.svgBackpack === undefined,
+      'and gone from the registry entirely — it had no other consumer, so keeping it would be a second, wrong gear-pack mark');
+    // Every segment button still draws SVG and still keeps its text label: the
+    // exception above is the TITLE only, not a licence for glyph chrome.
+    const headEmoji = (live.head.match(new RegExp(EMOJI.source, 'gu')) || []);
+    t.assert(headEmoji.length === 1 && headEmoji[0] === packIcon,
+      'the title glyph is the ONLY glyph in the head chrome (got: ' + headEmoji.join(' ') + ')');
     ['edit', 'deadweight', 'summary'].forEach(function (mode) {
       const at = live.head.indexOf('data-gp-em-mode="' + mode + '"');
       const btn = at === -1 ? '' : live.head.slice(live.head.lastIndexOf('<button', at), live.head.indexOf('</button>', at));
@@ -8857,11 +10094,14 @@ async function runTests() {
 
     // ── State A: fully packed → ok pill, ✓ Packed badge, Edit Pack ──
     // plugin_weather off ⇒ manual strategy ⇒ no injected recommendation rows,
-    // so "everything packed" really is the packed state.
+    // and the planner's MANUAL hydration sync ⇒ no derived Water/Food/Electrolyte
+    // rows, so "everything packed" really is the packed state. Both are rows of
+    // the list when they ARE on screen; here the fixture is about the closet.
     const sbPacked = buildSandbox({
       gear: FULL_CLOSET,
       storage: {
         'plugin_weather': 'false',
+        'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': liveState,
         'td_gear_checklist': JSON.stringify(packedAll),
@@ -8917,6 +10157,7 @@ async function runTests() {
       noLastApiResult: true,
       storage: {
         'plugin_weather': 'false',
+        'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': liveState,
         'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true, 'Rain Shell': false }),
@@ -8940,6 +10181,7 @@ async function runTests() {
       noLastApiResult: true,
       storage: {
         'plugin_weather': 'false',
+        'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': liveState,
         'td_gear_checklist': '{}',
@@ -9349,8 +10591,10 @@ async function runTests() {
       'the optimizer summary resolves the same role key, so both summaries share one vocabulary');
   });
 
+
   return tester.report();
 }
+
 
 runTests()
   .then(function (ok) { process.exit(ok ? 0 : 1); })

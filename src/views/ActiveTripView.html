@@ -5034,19 +5034,27 @@
      dark hours, so the template reserves a leading auto column for it —
      without it, the 3-column layout would push the timer onto a second row
      whenever the moon showed (user report: hero telemetry jumped at night). */
-   .ha-telemetry-capsule {
-     display: grid;
-     grid-template-columns: auto auto 1px auto;
-     align-items: center;
-     gap: 0;
-     grid-column: 3;
-     grid-row: 1 / 3;
-     background: rgba(255, 255, 255, 0.05);
-     border: 1px solid rgba(255, 255, 255, 0.12);
-     border-radius: 12px;
-     padding: 8px 14px;
-     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-     transition: all 0.2s ease;
+  .ha-telemetry-capsule {
+    display: grid;
+    grid-template-columns: auto auto 1px auto;
+    align-items: center;
+    gap: 0;
+    grid-column: 3;
+    grid-row: 1 / 3;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 8px 14px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s ease;
+    /* The weather cell's condition glyph, in ONE place. It is the fastest thing
+       to read in the capsule and it was rendering at exactly the temperature's
+       own 16px — the loudest number and its own icon competing at one size
+       (user request: "the weather icon could be bigger"). Both the icon AND the
+       hi/lo row's indent read this value, because the indent is "past the
+       icon": when they were two hand-tuned numbers (16px glyph + a literal
+       22px of padding) a bigger icon slid the two numbers UNDERNEATH it. */
+    --ha-wx-ico: 22px;
      position: relative;
      overflow: visible;
    }
@@ -5139,7 +5147,7 @@
     min-width: 0;
   }
   .ha-telemetry-capsule .ha-wx .wx-ico {
-    font-size: 16px;
+    font-size: var(--ha-wx-ico, 22px);
   }
   .ha-telemetry-capsule .ha-wx .wx-main {
     display: inline-flex;
@@ -5186,6 +5194,13 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
   }
+  /* The pulse is an infinite loop in the hero, and it had NO reduced-motion
+     opt-out (the capsule's block below only drops .ha-row2's transition), so a
+     user who asks for less motion still got a blinking dot forever. The dot
+     stays — it marks "this number is current" — it just holds still. */
+  @media (prefers-reduced-motion: reduce) {
+    .fc-hero-now-dot { animation: none; }
+  }
   /* The capsule's weather cell used to carry a hover-revealed one-line
      summary (.wx-desc). The persistent hi/lo line below replaced it, so the
      reveal rules — and the fadeIn keyframes only they used — are gone: no
@@ -5197,7 +5212,9 @@
     gap: 6px;
     font-size: 11px;
     line-height: 1;
-    padding-left: 22px; /* align under the temp, past the icon */
+    /* Aligns under the temp, past the icon — DERIVED from the icon's own size
+       (icon + the cell's 6px gap), never a second hand-tuned number. */
+    padding-left: calc(var(--ha-wx-ico, 22px) + 6px);
   }
   .wx-hilo .wx-hi {
     font-weight: 700;
@@ -5207,6 +5224,20 @@
     font-weight: 400;
     color: var(--text-secondary, #94a3b8);
   }
+  /* Each number says WHICH it is, so the pair is not read by COLOUR alone
+     (orange = high, white = low) and "35° 27°" stops being ambiguous. These
+     are SYMBOLS, not words, so they need no i18n key and read the same in
+     every locale — the cell's accessible name already spells out
+     "high 35° · low 27°", so this is the visual half of that same fact. */
+  .wx-hilo .wx-hi::before,
+  .wx-hilo .wx-lo::before {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+    margin-right: 2px;
+  }
+  .wx-hilo .wx-hi::before { content: '\2191'; }  /* ↑ high */
+  .wx-hilo .wx-lo::before { content: '\2193'; }  /* ↓ low */
   /* Moon phase indicator — shown only during dark hours (sunset–sunrise) */
   .ha-tel-moon {
     display: flex;
@@ -5295,7 +5326,7 @@
   }
   .ha-wx:hover { border-color: rgba(6, 182, 212, 0.35); }
   .ha-wx:focus-visible { outline: 2px solid var(--shell-chroma, #06b6d4); outline-offset: 2px; }
-  .ha-wx .wx-ico { font-size: 40px; line-height: 1; }
+  .ha-wx .wx-ico { font-size: var(--ha-wx-ico, 22px); line-height: 1; }
   .ha-wx .wx-main { min-width: 0; }
   .ha-wx .wx-temp {
     font-family: 'Sora', sans-serif;

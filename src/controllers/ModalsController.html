@@ -2105,73 +2105,17 @@
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
-  // Lazy-load the Gear Logic Manager fragment before letting the user in.
-  // Flow:
-  //   1. Show the modal immediately with a spinner — user sees instant feedback.
-  //   2. FragmentLoader.execScripts('logic-tuner') fetches the JS-only
-  //      fragment and re-executes its inline <script> tags in the global
-  //      context, which defines `loadGearLogicManager` and friends.
-  //   3. After the fragment is loaded, call `loadGearLogicManager()` to
-  //      fetch the actual rules table from the server.
-  //   4. If the fragment fails to load, close the modal + show a toast.
-  // GUARD RAIL: the modal is shown but the user can't interact with the
-  // content until the fragment is ready. The 50ms render delay is dropped
-  // because the fragment load is now async-explicit.
-  async function globalOpenGearConfigurationDirect() {
-    // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
-    // reopen idempotent. fullscreen:true adds the ⛶ toggle button to the
-    // header, AND the `.fullscreen` class added IMMEDIATELY after mount
-    // (4 lines below) opens the dialog viewport-fill on first paint —
-    // same UX intent as the legacy `mc.style.maxWidth='100%' /
-    // borderRadius='0' / mb.style.maxHeight='calc(100vh - 55px)'`
-    // overrides this opener used to set. The toggle button's
-    // aria-pressed + glyph are synced to the active state so the user
-    // can collapse back to the default 760px max-width if they prefer
-    // the contained chrome look (preserves the prior toggle affordance).
-    const id = 'smc-pack-optimizer';
-    const overlay = globalShowSharedModal({
-      id: id,
-      icon: '⚙️',
-      title: 'PACK LIST OPTIMIZER',
-      // initialFullscreen:true mounts the dialog viewport-fill up front
-      // (matches the legacy mc.style.maxWidth='100%' override intent);
-      // pairs with fullscreen:true which emits the ⛶ toggle button.
-      // Replaces the prior 5-line post-mount block that manually added the
-      // .fullscreen class + synced the button attributes.
-      fullscreen: true,
-      initialFullscreen: true,
-      bodyHtml: '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
-        '<div class="modal-loader-container">' +
-          '<div class="spinner-ring" style="border-top-color: var(--accent);"></div>' +
-          '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
-            '🤖 Loading Pack Optimizer...' +
-          '</p>' +
-        '</div>' +
-      '</div>'
-    });
-
-    // GUARD RAIL: load the fragment BEFORE letting the user interact. If
-    // the fragment is already in the script-executed cache (pre-warmed on
-    // boot, or this is a re-open), this is a near-instant no-op.
-    try {
-      if (window.FragmentLoader) {
-        await window.FragmentLoader.execScripts('logic-tuner');
-      }
-    } catch (err) {
-      console.error('[Pack Optimizer] Fragment load failed:', err);
-      if (typeof globalShowToast === 'function') globalShowToast('Failed to load Pack Optimizer. Please try again.', 'error');
-      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
-      return;
-    }
-    if (typeof loadGearLogicManager !== 'function') {
-      console.error('[Pack Optimizer] loadGearLogicManager still not defined after fragment load.');
-      if (typeof globalShowToast === 'function') globalShowToast('Pack Optimizer failed to initialize. Please reload.', 'error');
-      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
-      return;
-    }
-    loadGearLogicManager();
-  }
-  window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
+  // REMOVED: the Pack Logic Manager / "PACK LIST OPTIMIZER" shared modal
+  // (globalOpenGearConfigurationDirect -> smc-pack-optimizer). It lazy-loaded
+  // the logic-tuner fragment to render the gear-logic rules table, but the
+  // RPC behind it (getGearLogicHtml) returned a hardcoded "Rules Engine Under
+  // Reconstruction" placeholder - it fetched the clothing/sleep rules and then
+  // discarded them - so the surface could only ever say it was being rebuilt.
+  // The Gear Optimizer is the gear-logic surface now, and the three Trip
+  // Dialer entry points that used to open it open the Gear Optimizer instead
+  // (see _openLogicRules in TripDialerFullWidget). The logic-tuner fragment
+  // itself is left in place but is no longer preloaded or pre-warmed, so
+  // nothing fetches it.
 
   // Lazy-load the All Gear Manager fragment before letting the user in.
   // Same pattern as the Pack Optimizer above. See that comment for the
@@ -2186,7 +2130,8 @@
       window.invalidateAllGearCache();
     }
     // Phase 50 PR-N: route through globalShowSharedModal. Same mount +
-    // auto-fullscreen pattern as globalOpenGearConfigurationDirect. Stable
+    // auto-fullscreen pattern the (now removed) Pack Logic Manager used.
+    // Stable
     // id keeps reopen idempotent. The .fullscreen class added below opens
     // the dialog viewport-fill on first paint (replaces the legacy
     // mc.style.maxWidth='100%' override block that previously needed 6
@@ -2382,7 +2327,7 @@
           continue;
         }
         // Phase 33 PR-N3 — eval-preflight collision guard (broadened). The original PR-N2 patch handled only the `var X` Annex-B-3.4 collision (V8 runs `redeclaration of non-configurable global property X`); PR-N3 broadens the regex to also catch the parser-level `redeclaration of const|let|class|function X` variants V8 throws when a top-level binding already lives in the global lexical environment — the variant that surfaced for this user as `redeclaration of const spinner` after Dialog.html strip-then-FragmentLoader.refetch ran the same logic-tuner script body twice. The 3
-        // JS-only fragments (logic-tuner / all-gear-manager /
+        // JS-only fragments (all-gear-manager /
         // map-view's inline scripts) are loaded TWICE in the page's
         // lifecycle: once via Dialog.html's `<?!= include() ?>`
         // scriptlet at page load, and once via
@@ -2398,7 +2343,7 @@
         // copy's `var X = null` hits the resulting non-configurable
         // globalThis binding, V8/SpiderMonkey throw `SyntaxError:
         // redeclaration of non-configurable global property
-        // cachedLogicHtml` (last observed variant on the 3 logic-tuner
+        // cachedLogicHtml` (last observed variant on the 3
         // top-level vars: `cachedLogicHtml` / `cachedMasterGearList` /
         // `cachedRichGearLibrary` — see Component_LogicTuner.html:46).
         //
@@ -2460,9 +2405,8 @@
               globalThis._Logger?.debug('[FragmentLoader] PR-N3: skipped script block whose top-level binding (const|let|class|function|var|non-configurable global) redeclares an existing global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
             }
           } else {
-            // Semantic errors propagate so the caller
-            // (globalOpenGearConfigurationDirect's catch) can surface
-            // them via toast — same contract as before the patch.
+            // Semantic errors propagate so the calling opener's catch can
+            // surface them via toast — same contract as before the patch.
             throw evalErr;
           }
         }
@@ -2568,7 +2512,7 @@
   // critical path. setTimeout is the universal fallback.
   (function prewarmLazyFragments() {
     if (typeof window === 'undefined' || !window.FragmentLoader) return;
-    var FRAGMENTS_TO_WARM = ['logic-tuner', 'all-gear-manager', 'map-view'];
+    var FRAGMENTS_TO_WARM = ['all-gear-manager', 'map-view'];
     var run = function () {
       FRAGMENTS_TO_WARM.forEach(function (id) { window.FragmentLoader.preload(id); });
     };
@@ -2714,6 +2658,40 @@
     '  color: #fff;',
     '  box-sizing: border-box;',
     '}',
+    // ── Content-rich dialogs take the space they can get ────────────────
+    // This ONE dialog serves every confirm in the app, from "Delete this
+    // item?" to the hazard review, which lists a gear row plus every HIGH/MED
+    // advisory with a sentence of mitigation under each. The 560px cap and the
+    // 130px list window were sized for the first kind: at four items the
+    // review showed the gear row and one hazard and pushed the rest behind a
+    // scrollbar nobody was looking for (user request: make it bigger if space
+    // is available).
+    //
+    // The rule is CONTENT, not viewport, because a wider box around two words
+    // reads as broken: only a dialog that actually has a list may grow. Both
+    // bounds are viewport-relative so a short window shrinks the dialog
+    // instead of letting the actions row fall off the bottom — the overlay is
+    // fixed with 16px padding, which is what the -32px matches.
+    '.gconfirm-card--rich {',
+    '  max-width: 820px;',
+    '  max-height: calc(100vh - 32px);',
+    '  max-height: calc(100dvh - 32px);',
+    '  display: flex;',
+    '  flex-direction: column;',
+    '  overflow: hidden;',
+    '}',
+    // The list is the only part that may give space back, so the title, the
+    // message and the actions stay put no matter how many items arrive.
+    '.gconfirm-card--rich .gconfirm-items {',
+    '  max-height: min(46dvh, 420px);',
+    '  min-height: 0;',
+    '  flex: 0 1 auto;',
+    '}',
+    // Flex columns do not collapse adjacent margins, so the old
+    // 18px-then-8px pair would open to 26px here. Restate the collapsed
+    // result rather than leaving a gap the compact card never had.
+    '.gconfirm-card--rich .gconfirm-actions { margin-top: 0; flex-shrink: 0; }',
+    '.gconfirm-card--rich .gconfirm-title, .gconfirm-card--rich .gconfirm-message, .gconfirm-card--rich .gconfirm-icon { flex-shrink: 0; }',
     '.gconfirm-icon {',
     '  width: 64px; height: 64px; border-radius: 50%;',
     '  background: var(--gconfirm-icon-bg, rgba(231, 76, 60, 0.15));',
@@ -2972,7 +2950,12 @@
       overlay.className = 'gconfirm-overlay opening';
       overlay.setAttribute('role', 'presentation');
       const card = doc.createElement('div');
-      card.className = 'gconfirm-card';
+      // `--rich` only when the dialog actually carries a list, so the compact
+      // one-line prompts keep their 560px box and a hazard review with a dozen
+      // rows may use the width and the viewport height it needs. The modifier
+      // is set from the SAME `itemsHtml` that decides whether the list renders,
+      // so the two can never disagree about what counts as content.
+      card.className = 'gconfirm-card' + (itemsHtml ? ' gconfirm-card--rich' : '');
       card.setAttribute('role', 'alertdialog');
       card.setAttribute('aria-modal', 'true');
       card.setAttribute('aria-labelledby', 'gconfirm-title');

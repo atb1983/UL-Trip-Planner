@@ -15,9 +15,9 @@
 // Canonical ghost-packed map reader (td_gear_packed_missing) lives in
 // GearPackCore.mjs — single source of truth shared with the Gear Pack widget
 // and the Weight Breakdown card (decomposition + side-widget audit).
-// _checklistPresentSet / _normGearName are the same membership keys
-// gearPackChecklistProgress uses so this card's universe is the CHECKLIST
-// (presence ∪ plan ∪ ghosts), never the whole closet.
+// _packedKeySet / _packedKeyHas are the same membership keys
+// gearPackChecklistProgress uses, so this card's subject is the CHECKLIST —
+// and only its PACKED rows.
 //
 // The category SEAMS are the same ones the pack canvas draws its groups from
 // (_catOfItem / _catOrder / _catKey / _catColor / _catLabel). They used to be
@@ -30,28 +30,49 @@
 // the same neutral grey as Other. One rule, shared: this card and the pack
 // now agree on the KEY, the ORDER and the colour by construction.
 import {
-  _getGhostPacked, _checklistPresentSet, _normGearName, gearPackChecklistUniverseSet,
-  _packedKeySet, _packedKeyHas,
+  _getGhostPacked, _packedKeySet, _packedKeyHas, _normGearName,
   _catOfItem, _catOrder, _catKey, _catColor, _catLabel
 } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
-  // The gear universe (normalized names) — the SAME set the progress badge
-  // and Pack All count, read from the one seam rather than restated here.
-  // This card used to keep a private copy of the rule ("checklist ∪ plan ∪
-  // ghosts"), which is how it drifted from the badge: the two surfaces each
-  // described a different collection of the user's gear. The distribution
-  // filters to whatever the badge calls the trip's items.
-  function _checklistUniverseSet(packed) {
-    var universe = _checklistPresentSet(packed || {});
+  // The rows this card describes: the PACKED checklist, read through the one
+  // seam gearPackChecklistProgress and Pack All use.
+  //
+  // It used to be the checklist UNIVERSE (presence ∪ plan ∪ ghosts), which in
+  // an auto pack is the whole closet — a plan row is backed by a closet twin,
+  // so "part of the trip" silently became "everything you own". The card then
+  // described the closet catalogue: a 67-item head total spread over all eight
+  // categories, amber-washed end to end, on an Active Trip whose checklist was
+  // empty (user report: "this should be based on the gear checklist, not in
+  // the gear closet total catalog. and only on the 'packed' elements"). A
+  // distribution is a statement about what is going on this trip, so presence
+  // in a catalogue is not a qualifying event; a ticked row is.
+  //
+  // Ghosts count in every mode, keyed the same way: a ghost IS a packed
+  // checklist row with no closet twin, so requiring a closet row to vouch for
+  // it would delete an item the user can see in the pack.
+  function _packedNameSet(packed) {
+    var names = {};
     try {
-      var shared = gearPackChecklistUniverseSet();
-      for (var k in shared) {
-        if (Object.prototype.hasOwnProperty.call(shared, k)) universe[k] = true;
+      var keys = _packedKeySet(packed || {});
+      for (var k in keys) {
+        if (Object.prototype.hasOwnProperty.call(keys, k) && keys[k]) names[k] = true;
       }
     } catch (_) {}
-    return universe;
+    try {
+      var ghostMap = _getGhostPacked();
+      if (ghostMap) {
+        for (var gk in ghostMap) {
+          if (!Object.prototype.hasOwnProperty.call(ghostMap, gk) || !ghostMap[gk]) continue;
+          // Normalized, because `_packedKeySet` keys the checklist side that
+          // way and a raw ghost name ("Down Parka 🧥") would miss its own row.
+          var gkNorm = _normGearName(gk);
+          if (gkNorm) names[gkNorm] = true;
+        }
+      }
+    } catch (_) {}
+    return names;
   }
 
   function _getItems() {
@@ -160,21 +181,16 @@ import {
 
     var items = _getItems();
     var packed = _getPacked();
-    // Normalized packed lookup, NOT `packed[name]`: the checklist is keyed by
-    // the name an item was packed under ("Puffy Jacket 🧥") while the list
-    // carries the closet twin ("Puffy Jacket"), so a raw read reported a ticked
-    // item as unpacked here and dropped the card into the amber state.
-    var packedKeys = _packedKeySet(packed);
 
-    // Scope to the gear UNIVERSE — the one set the progress badge and Pack All
-    // count (see `gearPackChecklistUniverseSet`), so the head total below
-    // always describes the same rows the number beside it does.
+    // Scope to the PACKED checklist. `packedKeys` is the normalized membership
+    // set (checklist ∪ ghosts), read through the same seam as the pack's own
+    // rows, so the head total below always describes the same rows the number
+    // beside it does — and only rows the user actually ticked.
     var candidateCount = items.length;
-    var universe = _checklistUniverseSet(packed);
+    var packedKeys = _packedNameSet(packed);
     items = items.filter(function (it) {
       if (!it) return false;
-      var key = _normGearName(it.name || it.item || '');
-      return !!(key && universe[key]);
+      return _packedKeyHas(packedKeys, it.name || it.item || '');
     });
 
     // Categorize and compute weights. The distribution is by TOTAL weight
@@ -182,9 +198,13 @@ import {
     // bar IS the percentage shown next to it (reskin: the old card showed
     // packed-progress bars next to weight-share labels — two mismatched
     // semantics that read as broken). Packed progress moved to a chip.
+    //
+    // Every row here is already packed, so `count` and `weight` are both the
+    // packed figures: the card used to carry a `total` (the whole universe)
+    // beside a `packed` that was computed and then never rendered, which is
+    // how `gcd-count` could read 31 for Clothing on a 67-item closet.
     var cats = {};
     var totalWeight = 0;
-    var packedItems = 0;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       if (!item) continue;
@@ -192,18 +212,18 @@ import {
       if (!name) continue;
       var cat = _catOfItem(item);
       var wt = item.weight != null ? Number(item.weight) : 0;
-      if (!cats[cat]) cats[cat] = { total: 0, packed: 0, weight: 0 };
-      cats[cat].total++;
+      if (!cats[cat]) cats[cat] = { count: 0, weight: 0 };
+      cats[cat].count++;
       cats[cat].weight += wt;
       totalWeight += wt;
-      if (_packedKeyHas(packedKeys, name)) { cats[cat].packed++; packedItems++; }
     }
 
-    // Nothing-packed warning — the SAME condition as the Gear Pack's confirm
-    // CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the card warns
-    // in the same amber when the checklist is empty instead of reading as a
-    // neutral distribution.
-    var warnPack = Object.keys(cats).length > 0 && packedItems === 0;
+    // "Nothing packed" is no longer a WARNING state here — it is the empty
+    // state. The amber wash existed to flag a full-closet dump beside an empty
+    // checklist; with the closet no longer in the subject there is nothing to
+    // warn about, only nothing to show. The Gear Pack's own confirm bar keeps
+    // its own warn-empty, which is where "you have not packed anything yet"
+    // still belongs.
 
     // ONE ordering rule, shared with the pack's filter bar, item groups and
     // summary list: _catOrder()'s ranks, looked up through _catKey so a
@@ -220,10 +240,10 @@ import {
     // Mockup anatomy: head with item-count total, multi-segment color bar
     // (each slice = that category's share of total weight), then the list
     // rows (dot / name / count / weight / pct).
-    var html = '<div class="gc-card' + (warnPack ? ' gc-warn' : '') + '">' +
+    var html = '<div class="gc-card">' +
       '<div class="gc-head">' +
         '<span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span>' +
-        '<span class="gc-total">' + items.length + ' items</span>' +
+        '<span class="gc-total">' + items.length + (items.length === 1 ? ' item' : ' items') + '</span>' +
       '</div>' +
       '<div class="gc-segbar">';
 
@@ -247,10 +267,10 @@ import {
       var sharePct = totalWeight > 0 ? Math.round((c.weight / totalWeight) * 100) : 0;
       var color = _catColor(cn);
 
-      html += '<div class="gc-dist-item' + (warnPack ? ' warn' : '') + '" data-gc-cat="' + _esc(cn) + '" style="--gc-c:' + color + ';">' +
+      html += '<div class="gc-dist-item" data-gc-cat="' + _esc(cn) + '" style="--gc-c:' + color + ';">' +
         '<span class="gcd-dot" style="background:' + color + ';"></span>' +
         '<span class="gcd-name">' + _esc(_catLabel(cn)) + '</span>' +
-        '<span class="gcd-count">' + c.total + '</span>' +
+        '<span class="gcd-count">' + c.count + '</span>' +
         '<span class="gcd-wt">' + Math.round(c.weight).toLocaleString() + 'g</span>' +
         '<span class="gcd-pct">' + sharePct + '%</span>' +
       '</div>';
@@ -323,9 +343,6 @@ import {
       '.gcd-count { flex-shrink:0; font-size:9.5px; font-family:ui-monospace,monospace; background:rgba(255,255,255,0.08); padding:1px 6px; border-radius:4px; color:var(--text-muted,#64748b); } ' +
       '.gcd-wt { flex-shrink:0; font-family:ui-monospace,monospace; font-size:11.5px; font-weight:700; color:var(--text-primary,#f8fafc); } ' +
       '.gcd-pct { flex-shrink:0; font-family:ui-monospace,monospace; font-size:10px; color:var(--text-muted,#64748b); width:34px; text-align:right; } ' +
-      '.gc-dist-item.warn { border-color:rgba(245,158,11,0.35); } ' +
-      '.gc-dist-item.warn .gcd-count { color:#f59e0b; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.4); } ' +
-      '.gc-card.gc-warn { border-color:rgba(245,158,11,0.4); } ' +
       '.gc-empty { text-align:center; font-size:10.5px; color:var(--text-tertiary,#64748b); padding:14px; border:1px dashed rgba(255,255,255,0.08); border-radius:12px; margin-top:12px; } ' +
       '.gc-dist-item.gc-row-highlight { background:rgba(6,182,212,0.24) !important; border:1px solid rgba(6,182,212,0.65) !important; box-shadow:0 0 20px rgba(6,182,212,0.5) !important; transform:translateX(4px); animation:catPulse 1.6s ease-in-out infinite; } ' +
       '.gp-group.gp-group-highlight { outline:2px solid var(--accent,#06b6d4); box-shadow:0 0 24px rgba(6,182,212,0.3); border-radius:var(--radius-sm,8px); background:rgba(6,182,212,0.06); animation:groupGlow 1.2s ease-in-out infinite; } ' +

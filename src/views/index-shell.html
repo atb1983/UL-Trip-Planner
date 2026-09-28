@@ -35,8 +35,7 @@
   <!-- Phase 46 9.3.D: preload critical fonts. Inter is primary UI font; Sora is for accent typography. Pre-parallel with src/styles/Styles.html so first-paint blocks aren't gated on font fetch. The `crossorigin` attr is required even for same-origin because the `as="font"` MIME type only matches when CORS is enabled. -->
   <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
-  <!-- Phase 46 9.3.A: warm-cache the 3 heavy fragments so FragmentLoader.execScripts/mount hit browser-cache on first use rather than a 140KB+ round-trip. Uses `as="fetch"` (the corner-case-correct attribution for HTML fragments, not `as="document"` which double-fetches or `as="script"` which fetches but doesn't broadcast) + `crossorigin="anonymous"` to share the cache with the FragmentLoader's later authenticated fetch from a same-origin URL. -->
-  <link rel="preload" href="/fragments/logic-tuner.html" as="fetch" crossorigin="anonymous">
+  <!-- Phase 46 9.3.A: warm-cache the heavy fragments so FragmentLoader.execScripts/mount hit browser-cache on first use rather than a 140KB+ round-trip. Uses `as="fetch"` (the corner-case-correct attribution for HTML fragments, not `as="document"` which double-fetches or `as="script"` which fetches but doesn't broadcast) + `crossorigin="anonymous"` to share the cache with the FragmentLoader's later authenticated fetch from a same-origin URL. -->
   <link rel="preload" href="/fragments/all-gear-manager.html" as="fetch" crossorigin="anonymous">
   <link rel="preload" href="/fragments/map-view.html" as="fetch" crossorigin="anonymous">
   <!-- Phase 46 9.3.B: critical CSS subset inlined BEFORE src/styles/Styles.html so the very
@@ -382,9 +381,6 @@
   <script type="module" src="/js/gear-exporter.mjs"></script>
   <script type="module" src="/js/sight-lines.mjs"></script>
   <script>
-  <?!= include('src/components/gearLogicActions.mjs'); ?>
-  </script>
-  <script>
   <?!= include('src/presenters/PluginsPresenter.js'); ?>
   </script>
 </head>
@@ -546,7 +542,6 @@
   <?!= include('src/utils/ClientUtils'); ?>
   <?!= include('src/components/BulkActionsBar'); ?>
   <?!= include('src/components/GearPreviewOverlay'); ?>
-  <?!= include('src/components/logicTuner/logicTuner'); ?>
   <!-- P7.1 + P7.2 + P7.3: god-file decomposition extractions.
        Classic <script> blocks (not type=module) so they execute
        synchronously BEFORE the AllGearManager/DialogSavedLocation

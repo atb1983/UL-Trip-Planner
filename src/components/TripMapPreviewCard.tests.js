@@ -346,6 +346,77 @@ tester.group('refresh — empty-state guidance until an origin is set', (t) => {
     'pin hidden without origin');
 });
 
+// The card drew the map from the SHARED orderedTripPoints (which reads
+// originObj / originLat+Lon / a coordinate-shaped label) but asked the narrower
+// question `!!state.origin` — "does the start point have a TEXT label?" — so a
+// start point picked by coordinates was reported as no origin at all, and the
+// card printed "No trip map yet" / "Set your origin to see your trip on the
+// map." over its own drawn pin (user report: "why is it saying that we don't
+// have an origin point? the start point of an active trip is mandatory we
+// always have 1").
+tester.group('refresh — a start point is a start point, LABEL or not', (t) => {
+  const { win } = runModule({
+    RouteUiHelpers: {
+      orderedTripPoints: (st) => (st && st.originObj
+        ? [{ lat: st.originObj.lat, lon: st.originObj.lon, name: st.originObj.name }]
+        : []),
+    },
+  });
+  const { canvas, bySel } = buildCardTree();
+
+  // (a) The geolocation/placed start: coordinates, NO `origin` text.
+  win.TripMapPreviewCard.refresh(canvas, { originObj: { lat: 38.984, lon: -3.93 } }, null);
+  t.assert(bySel['#td-canvas-map-empty'].hidden === true,
+    'a coordinate-only start HIDES the empty state (it used to claim "No trip map yet" over the pin)');
+  t.assert(bySel['[data-bind="canvas-map-hint"]'].textContent !== 'Set your origin to see your trip on the map.',
+    'the overlay never asks for an origin the trip already has (got "'
+      + bySel['[data-bind="canvas-map-hint"]'].textContent + '")');
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '38.98, -3.93',
+    'a start with no label states its POSITION (got "'
+      + bySel['[data-bind="canvas-map-coords"]'].textContent + '")');
+
+  // (b) Same answer for a placed lat/lon pair without an originObj.
+  const plain = buildCardTree();
+  win.TripMapPreviewCard.refresh(plain.canvas, { originLat: 40.4168, originLon: -3.7038 }, null);
+  t.assert(plain.bySel['#td-canvas-map-empty'].hidden === true,
+    'originLat/originLon is a start point too');
+
+  // (c) A NAMED start still states the place and hides the guidance.
+  const named = buildCardTree();
+  win.TripMapPreviewCard.refresh(named.canvas, { origin: 'Home' }, null);
+  t.assert(named.bySel['#td-canvas-map-empty'].hidden === true
+    && named.bySel['[data-bind="canvas-map-hint"]'].textContent === 'Home',
+    'the named case is unchanged: the place is named, the guidance stays down');
+
+  // (d) A genuinely empty trip still gets the guidance — the fix must not
+  //     silence the empty state for a trip that really has no start.
+  const none = buildCardTree();
+  win.TripMapPreviewCard.refresh(none.canvas, { origin: '' }, null);
+  t.assert(none.bySel['#td-canvas-map-empty'].hidden === false
+    && none.bySel['[data-bind="canvas-map-coords"]'].textContent === '—',
+    'no start at all → the guidance is still shown (the honest empty state)');
+
+  // (e) The pin shows for a coordinate-only start, exactly as for a named one.
+  t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display !== 'none',
+    'the 📍 pin marks the start (hidden only when a live map draws it)');
+
+  // (f) The active-trip shape: the start lives in the TRIP's own data, which the
+  //     shared resolver reads, and in none of the fields this card used to
+  //     inspect. The map draws it, so the card must not claim there is none.
+  const { win: tripWin } = runModule({
+    RouteUiHelpers: { orderedTripPoints: () => [{ lat: 38.984, lon: -3.93, name: 'Start point' }] },
+  });
+  const trip = buildCardTree();
+  tripWin.TripMapPreviewCard.refresh(trip.canvas, { tripState: 'active' }, null);
+  t.assert(trip.bySel['#td-canvas-map-empty'].hidden === true,
+    'a start resolved by the shared resolver counts, even with no origin field at all');
+  t.assert(trip.bySel['[data-bind="canvas-map-hint"]'].textContent === 'Start point'
+    && trip.bySel['[data-bind="canvas-map-coords"]'].textContent === '38.98, -3.93',
+    'the located start is named and positioned (got "'
+      + trip.bySel['[data-bind="canvas-map-hint"]'].textContent + '" / "'
+      + trip.bySel['[data-bind="canvas-map-coords"]'].textContent + '")');
+});
+
 tester.group('refresh — origin pin mode', (t) => {
   const { win } = runModule();
   const { canvas, bySel } = buildCardTree();

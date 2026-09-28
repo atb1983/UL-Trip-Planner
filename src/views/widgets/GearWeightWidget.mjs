@@ -548,53 +548,14 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       ctaIco = '&#10003;'; ctaLbl = 'Confirm gear packed (' + packedCount + '/' + totalCount + ')'; ctaCls = ' dialed';
     }
 
-    // Dynamic optimization tip (user request): the advice lives behind a
-    // small ⓘ icon at the RIGHT of the hero — clicking reveals the tip in a
-    // popover below instead of a full-width text row. Computed BEFORE the
-    // template (a prior placement after it left infoBtnHtml undefined in the
-    // hero markup, rendering a literal "undefined" — user report).
-    var tipHtml = '';
-    if (emptyPack) {
-      tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span>Select items in the checklist to calculate your Base Pack Weight against the ' + targetKg + ' kg target.</span></div>';
-    } else if (carryWt === 0) {
-      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Only worn / consumable gear packed.</strong> Add carry items to evaluate base weight against the ' + targetKg + ' kg UL target.</span></div>';
-    } else if (over) {
-      // Find the heaviest carried item to suggest optimization
-      var heaviest = null;
-      for (var hi = 0; hi < items.length; hi++) {
-        var hItem = items[hi];
-        if (!hItem) continue;
-        var hName = hItem.name || hItem.item || '';
-        if (!_packedKeyHas(packedKeys, hName)) continue;
-        var hType = (hItem.weightType || hItem.markedAsWeightType || '').toString().toLowerCase();
-        if (hType === '1' || hType === 'worn' || (wornState[hName] === true) || hItem.isWorn === true) continue;
-        if (hType === '2' || hType === 'consumable' || hItem.isConsumable === true) continue;
-        var hWt = hItem.weight != null ? Number(hItem.weight) : 0;
-        if (!heaviest || hWt > heaviest.wt) {
-          heaviest = { name: hName, wt: hWt };
-        }
-      }
-      if (heaviest && heaviest.wt >= 400) {
-        // The over/under state + delta live in the hero note — the tip is
-        // pure advice, no restating the target (dedup audit).
-        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Heaviest carry:</strong> <em>' + _esc(heaviest.name) + '</em> (' + _fmtWt(heaviest.wt) + '). Swapping it can dial your BPW.</span></div>';
-      } else {
-        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over the UL target:</strong> Consider moving non-essential items or swapping to lighter alternatives.</span></div>';
-      }
-    } else {
-      // Dialed: the hero note already states the delta — no tip needed
-      // (removed the repeating "UL Dialed … under the 4.5 kg threshold").
-      tipHtml = '';
-    }
-
-    // The ⓘ affordance only exists when there is advice to show. The tip
-    // markup is wrapped in the popover (hidden by default; toggled on click).
-    var infoBtnHtml = tipHtml
-      ? '<button type="button" class="gw-bpw-info" data-gw-bpw-info aria-expanded="false" aria-label="Weight advice" title="Weight advice"><span aria-hidden="true">&#8505;&#65039;</span></button>'
-      : '';
-    var infoPopHtml = tipHtml
-      ? '<div class="gw-bpw-info-pop" data-gw-bpw-info-pop>' + tipHtml + '</div>'
-      : '';
+    // The Base Pack Weight ADVICE used to live here, behind a ⓘ icon that
+    // opened a popover — a SECOND component saying the same thing as the pack
+    // advisory card directly beneath it in the Edit Pack modal ("select items
+    // in the checklist to calculate your Base Pack Weight…"). It is now ONE
+    // component: the pack advisory card owns that advice, computed through the
+    // canonical GearLogicCore seam, so the number, the target and the wording
+    // cannot drift between the two cards. This card keeps what only it can
+    // state: the BPW figure, the UL badge and the one target-delta note.
 
     // Packed backpack on the hero (user request): avatar + capacity + the
     // pack's own UL-calculated weight, only while that pack is on the
@@ -631,7 +592,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           (noteHtml ? '<div class="gw-bpw-note">' + noteHtml + '</div>' : '') +
           bpMetaHtml +
         '</div>' +
-        infoBtnHtml +
       '</div>' +
       '<div class="gw-wbars">' +
         '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot base"></span> Packable Base</span><span class="gw-wbar-val">' + carryWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill base" style="width:' + basePct + '%;"></div></div></div>' +
@@ -663,7 +623,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '</div>';
 
     html += '</div>';
-    html += infoPopHtml;
 
     slotEl.innerHTML = html;
 
@@ -749,17 +708,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       if (ghostViewBtn && ghostViewBtn.addEventListener) {
         ghostViewBtn.addEventListener('click', function () { _openGhostSummary(); });
       }
-      // ⓘ advice toggle (user request): clicking the hero icon opens/closes
-      // the tip popover; aria-expanded tracks state for AT. One popover per
-      // card, and clicking the icon again (or re-render) closes it.
-      var infoBtn = slotEl.querySelector('[data-gw-bpw-info]');
-      var infoPop = slotEl.querySelector('[data-gw-bpw-info-pop]');
-      if (infoBtn && infoPop && infoBtn.addEventListener && infoPop.classList) {
-        infoBtn.addEventListener('click', function () {
-          var open = infoPop.classList.toggle('open');
-          infoBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-      }
+      // The ⓘ advice popover that used to be wired here is GONE: the pack
+      // advisory card beside this one now owns that advice (one component, one
+      // place to read it). Nothing else in this card needed the handler.
     } catch (_) {}
 
     if (celebrate && window.globalShowToast) {
@@ -829,13 +780,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gw-bpw-note { margin-top:4px; font-size:10.5px; display:flex; align-items:center; gap:5px; } ' +
       '.gw-note-under { color:#34d399; font-weight:700; } ' +
       '.gw-note-over { color:#fbbf24; font-weight:700; } ' +
-      // ⓘ advice icon (user request): the optimization tip lives behind a
-      // small info icon at the RIGHT of the hero — clicking it reveals the
-      // tip in a popover below instead of a full-width text row.
-      '.gw-bpw-info { margin:0 0 0 auto; flex-shrink:0; align-self:center; width:22px; height:22px; border-radius:50%; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-secondary,#94a3b8); font-size:11px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; font-family:inherit; transition:all 0.15s ease; } ' +
-      '.gw-bpw-info:hover, .gw-bpw-info[aria-expanded="true"] { color:#fff; border-color:rgba(6,182,212,0.45); background:rgba(6,182,212,0.12); } ' +
-      '.gw-bpw-info-pop { display:none; margin-top:8px; } ' +
-      '.gw-bpw-info-pop.open { display:block; } ' +
       // Status pill rides the label row (gw-bpw-top), right-aligned — not
       // floating between avatar and the number group.
       '.gw-bpw-badge { flex-shrink:0; display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:99px; font-size:9px; font-weight:850; text-transform:uppercase; letter-spacing:0.7px; cursor:help; line-height:1.3; } ' +

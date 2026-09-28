@@ -1,15 +1,15 @@
 /**
  * gearDialogs.mjs — Shared dialog functions for gear optimizer & gear closet.
  *
- * Extracted from logicTuner/logicTuner.html and GearLogicManagerComponent.mjs
+ * Extracted from GearLogicManagerComponent.mjs (and, for a time, the retired
+ * logicTuner.html)
  * to decouple dialog triggers (Add new rule, Add new item, Swap item, etc.)
  * from the gear components.  All closure dependencies that were previously
- * script-scoped in logicTuner.html (var/function at top level of a classic
+ * script-scoped in its original classic host (var/function at top level of a classic
  * <script>) are accessed via `window.*` so this module works in both the
  * main page context AND the iframe context.
  *
  * Included in:
- *   - src/components/logicTuner/logicTuner.html  (iframe script block)
  *   - src/views/index-shell.html                 (main page <script type="module">)
  *
  * stripEsmKeywords strips `export` at build time; the bridge at the bottom
@@ -200,19 +200,9 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
   }
   // Phase 137: override layer retired — localStorage gear_logic_overrides save removed.
 
-  let rootContainer = document.getElementById('logic-manager-root');
-  if (!rootContainer) {
-    const iframeEl = document.querySelector('#modal-body iframe');
-    if (iframeEl) rootContainer = iframeEl.contentDocument.getElementById('logic-manager-root');
-  }
-  if (rootContainer) {
-    // Phase 133 PR-N — use window.cachedLogicHtml since we may be in a module context
-    if (typeof window.cachedLogicHtml !== 'undefined') {
-      window.cachedLogicHtml = rootContainer.innerHTML;
-    } else if (typeof cachedLogicHtml !== 'undefined') {
-      cachedLogicHtml = rootContainer.innerHTML;
-    }
-  }
+  // The `#logic-manager-root` container this used to mirror into
+  // `cachedLogicHtml` belonged to the retired Pack List Optimizer modal and is
+  // gone with it, so there is no render surface left to re-cache here.
 
   const spinner = doc.getElementById('glm-loading-spinner');
   if (spinner) spinner.classList.remove('hidden');
@@ -272,9 +262,9 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
     ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
     : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
 
-  // Resolve safeGetPreviewFn — it's defined as a function in logicTuner.html's
+  // Resolve safeGetPreviewFn — it's defined as a function in the tuner's
   // classic <script>, so it lives on window. Fall back to the local scope
-  // (for when this module is inlined into logicTuner.html's own scope).
+  // (for when this module is inlined into that host's own scope).
   var _safeGetPreviewFn = (typeof window.safeGetPreviewFn === 'function' && window.safeGetPreviewFn)
                        || (typeof safeGetPreviewFn === 'function' && safeGetPreviewFn)
                        || null;

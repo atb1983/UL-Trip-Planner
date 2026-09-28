@@ -56,7 +56,7 @@ class SimpleTester {
   const tester = new SimpleTester();
   const audit = await import(pathToFileURL(path.join(__dirname, 'audit-gear-parity.mjs')).href);
   const {
-    TEMPS, ULTRALIGHT_TEMPS, SHAPES, WEATHERS, MIN_PLANNED_CATEGORIES,
+    TEMPS, ULTRALIGHT_TEMPS, SHAPES, WEATHERS, MIN_PLANNED_CATEGORIES, MIN_OWNED_ROWS, draftForShape,
     HARNESS_START, HARNESS_END,
     buildScenarios, compareScenario, decodeAttr, stripEsm, diffNames, layerAdmitted,
     kitProjectionFor,
@@ -76,6 +76,52 @@ class SimpleTester {
 
     t.assert(WEATHERS.some((w) => !w.structured) && WEATHERS.some((w) => w.structured),
       'the axis carries BOTH kinds of simulator pick (bare classic tokens and structured severity picks)');
+
+    // The gate must sweep every shape the ENGINE can answer for, and that set
+    // is DERIVED from the engine rather than typed here — the pin is the
+    // relationship, not a literal. `SHAPES` was `['day','overnight']` while the
+    // engine also answered for 'multi', and the picker's Multi-Day Trip style
+    // is inert as a result: it shares every layer, so it drifted nowhere and
+    // the gate — which asks about LAYERS — had nothing to catch. Its weight was
+    // wrong and no layer test could see that.
+    const engineShapes = new Set();
+    for (const raw of ['day', 'overnight', 'multi', 'multiday', 'multi-day', 'night', 'camping', 'bivy']) {
+      engineShapes.add(GK.normTripShape(raw));
+    }
+    engineShapes.add('day'); // the documented absent-value default
+    for (const shape of engineShapes) {
+      t.assert(SHAPES.indexOf(shape) !== -1,
+        `the sweep covers the '${shape}' shape, which the engine can answer for (sweeps: ${SHAPES.join(', ')})`);
+    }
+    // A shape that declares its own gear must be swept separately from the one
+    // it inherits: if 'multi' ever diverges, the sweep has to be watching.
+    t.assert(new Set(SHAPES).size === SHAPES.length, 'the shape list has no duplicate entry (a double-counted axis)') ;
+    t.assert(SHAPES.indexOf('day') !== -1 && SHAPES.indexOf('overnight') !== -1,
+      'the two original shapes are still swept (precondition)');
+    t.assert(SHAPES.indexOf('multi') !== -1,
+      "and so is 'multi' — the shape the simulator offers and the engine now answers for");
+
+    // Sweeping a shape is not enough: the surfaces under test are handed a trip
+    // DRAFT, and if that draft describes a different trip the scenario checks
+    // the right surfaces against the wrong trip and passes for the wrong
+    // reason. A `multi` scenario reported as `isOvernight: false` would have
+    // been compared against day-trip expectations. The mapping is pinned here
+    // because the sweep is what made it worth pinning.
+    t.assert(GK.normTripShape('multi') === 'multi',
+      "precondition: 'multi' is a shape the engine distinguishes at all");
+    for (const shape of SHAPES) {
+      const d = draftForShape(shape);
+      t.assert(typeof d.isOvernight === 'boolean' && Number(d.durationDays) >= 1,
+        `${shape}: the draft handed to the surfaces is a real trip (${d.durationDays} day(s), overnight=${d.isOvernight})`);
+      t.assert(d.isOvernight === (shape !== 'day'),
+        `${shape}: only a day trip is reported as not overnight`);
+    }
+    t.assert(draftForShape('day').durationDays === 1, 'a day trip is one day (precondition)');
+    t.assert(draftForShape('overnight').durationDays === 2, 'a night out is two days (precondition)');
+    t.assert(draftForShape('multi').durationDays === 3,
+      "and a multi-day trek is three — the sweep's own copy of the length the engine uses");
+    t.assert(GK.consumableLoad({ shape: 'multi' }).days === draftForShape('multi').durationDays,
+      'the sweep and the engine agree on how long a multi-day trip is, so the two cannot describe different trips');
 
     // Every triple exists — a missing shape/weather pair is a blind spot.
     for (const cat of cats) {
@@ -155,6 +201,57 @@ class SimpleTester {
 
     const quiet = compareScenario({ planNames: [], packPlanNames: [], panelNames: [], packNames: [], inShape: false });
     t.assert(!quiet.drift, 'and out of shape with nothing named is honest, not a leak');
+  });
+
+  // ── the SIBLING half: the two surfaces, compared to each other ──────────
+  await tester.group('the pack and the optimizer must answer an OWNED item the same way', (t) => {
+    // Both surfaces are inside their own plan here — this is the half no
+    // plan-shaped comparison can see.
+    const base = {
+      planNames: ['Fleece / Grid Jacket'], packPlanNames: ['Fleece / Grid Jacket'],
+      panelNames: [], packNames: ['Fleece / Grid Jacket'], inShape: true,
+      packOwned: ['Down Parka'],
+      panelAnswerNames: ['T-Shirt', 'Down Parka'],
+      summaryNames: ['Down Parka', 'Sun Hoody'],
+    };
+    const agreed = compareScenario(base);
+    t.assert(!agreed.drift,
+      'the layer the user\'s own item answers, answered with it by both surfaces, is not a drift');
+
+    const notAnswered = compareScenario(Object.assign({}, base, { panelAnswerNames: ['T-Shirt'] }));
+    t.assert(notAnswered.drift && notAnswered.packNotAnswered.join() === 'Down Parka',
+      'the pack packing an owned item the optimizer never answers with IS drift');
+
+    const notListed = compareScenario(Object.assign({}, base, { summaryNames: ['Sun Hoody'] }));
+    t.assert(notListed.drift && notListed.packNotInSummary.join() === 'Down Parka',
+      '…and so is answering it with the item but leaving it out of the Pack Summary');
+
+    // The intake exemption: the simulator's Pack Summary is a GEAR list, so a
+    // category whose rows are food/water is out of its scope — by contract, not
+    // by accident.
+    const intake = compareScenario(Object.assign({}, base, { summaryNames: ['Sun Hoody'], summaryInScope: false }));
+    t.assert(!intake.drift && !intake.packNotInSummary.length,
+      'a category the summary drops as intake is out of the summary comparison');
+
+    // A CATALOG-vs-CATALOG difference is a pick policy, not a drift: the pack's
+    // detector picks one item per layer by its own rule while the simulator
+    // projects through `selectStrategyItems`. Reported so it cannot rot
+    // silently, never failed (see §13).
+    const picks = compareScenario(Object.assign({}, base, {
+      packPacked: ['Down Parka', 'Buff / Neck Gaiter'], panelAnswerNames: ['T-Shirt', 'Down Parka'],
+    }));
+    t.assert(!picks.drift && picks.packPickDiffs.join() === 'Buff / Neck Gaiter',
+      'two different CATALOG picks for one layer are reported, not failed');
+
+    // The two documented exemptions: inputs the surfaces were never given in
+    // common (an Ultralight scenario against a pack with no mode; a bare weather
+    // token against the forecast numbers).
+    const exempt = compareScenario(Object.assign({}, base, {
+      panelAnswerNames: ['T-Shirt'], summaryNames: [], siblingExempt: true,
+    }));
+    t.assert(!exempt.drift && !exempt.packNotAnswered.length && !exempt.packNotInSummary.length
+      && !exempt.packPickDiffs.length,
+      'a scenario where the two surfaces were asked different questions is exempt');
   });
 
   // ── the scope half: a chip may only sit on a layer the trip requires ────
@@ -261,7 +358,7 @@ class SimpleTester {
 
   // ── the anti-no-op floor is driven with a SILENT surface ───────────────
   await tester.group('a surface that renders nothing cannot pass the floor', (t) => {
-    const ok = { categories: ['A', 'B'], scenarios: 12, panelNamed: 9, packNamed: 4, answered: { A: 3, B: 1 }, kitChecked: 4 };
+    const ok = { categories: ['A', 'B'], scenarios: 12, panelNamed: 9, packNamed: 4, answered: { A: 3, B: 1 }, kitChecked: 4, packedCompared: MIN_OWNED_ROWS };
     t.assert(auditFloorProblems(ok).length === 0, 'a sweep that read every category has no floor problem');
 
     const silentPanel = auditFloorProblems(Object.assign({}, ok, { panelNamed: 0 }));
@@ -283,6 +380,22 @@ class SimpleTester {
     const silentKit = auditFloorProblems(Object.assign({}, ok, { kitChecked: 0 }));
     t.assert(silentKit.length === 1 && /kit projection/.test(silentKit[0]),
       'a sweep whose kit half never ran is refused, not rewarded');
+
+    // …and the sibling half the same way: a `_recChecklistName` that came back
+    // empty (a renamed seam, a row shape change) or a fixture whose closet
+    // answers nothing the pack asks about would compare ZERO rows and still
+    // report "the pack agrees with the optimizer".
+    const silentSibling = auditFloorProblems(Object.assign({}, ok, { packedCompared: 0 }));
+    t.assert(silentSibling.length === 1 && /OWNED pack row/.test(silentSibling[0]),
+      'a sweep that compared no owned pack row is refused by the sibling floor');
+
+    // The floor is a MINIMUM, not a `> 0`: a sweep that compared a handful of
+    // rows (a closet the promotion stopped reading, a fixture that stopped
+    // asking for an owned item) would pass a zero-check while having quietly
+    // stopped being a comparison.
+    const partialSibling = auditFloorProblems(Object.assign({}, ok, { packedCompared: MIN_OWNED_ROWS - 1 }));
+    t.assert(partialSibling.length === 1 && new RegExp(String(MIN_OWNED_ROWS)).test(partialSibling[0]),
+      'a sweep that compared fewer owned rows than the floor is refused, not accepted');
   });
 
   // ── a harness that moved must refuse, not report green ──────────────────
@@ -392,6 +505,18 @@ class SimpleTester {
       'the kit categories are excluded on purpose — their roles are the engine\'s strategy projection');
     t.assert(Array.isArray(result.severitySplits),
       `severity splits stay reported, not failed (${result.severitySplits.length} scenario(s))`);
+    // The sibling half must actually have compared something — a fixture whose
+    // closet answers nothing the pack asks about (or a `_recChecklistName` that
+    // no longer resolves) would compare zero rows and report green forever. The
+    // bar is the floor's own minimum, not `> 0`, so the real sweep has to clear
+    // the same bar the floor's self-test enforces on a synthetic result.
+    t.assert(result.packedCompared >= MIN_OWNED_ROWS,
+      `the OWNED pack rows were compared against the optimizer (${result.packedCompared} / floor ${MIN_OWNED_ROWS})`);
+    t.assert(result.siblingDrift === 0 && result.summaryDrift === 0,
+      'ZERO owned items the pack packs are missing from the optimizer\'s answer or its Pack Summary'
+        + (result.siblingDrift || result.summaryDrift ? ' — ' + result.notes.join(' | ') : ''));
+    t.assert(Array.isArray(result.pickDiffExamples) && typeof result.pickDiffs === 'number',
+      `catalog picks the two surfaces chose differently stay reported (${result.pickDiffs})`);
   });
 
   const ok = tester.report();

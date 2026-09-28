@@ -522,15 +522,23 @@ function _jfSafeUrl(url) {
 // Format a raw "lat, lon" coordinate string to a 2-decimal display label
 // ('' when not coordinates) — coords-only trips must never show raw
 // 4-decimal coordinates in Trip Details.
+// A raw coordinate label, at the 2 decimals this briefing prints. Returns ''
+// for anything that is not one, so the caller falls through to the raw value.
+// The DECISION is the owner's (`RouteUiHelpers.coordinatePair`); only the
+// rounding is local, because the briefing's own type size has always shown two
+// decimals and the owner's answer is four. The old copy also capped latitude at
+// two and longitude at three digits, so it disagreed with every other surface
+// about which strings were coordinates — the same split the shared parse exists
+// to end. The range guard stays because the owner deliberately does not range
+// check a LABEL: "123.456, 789.1" is a string, and a briefing should not
+// reformat nonsense as if it were a place.
 function _jfCoordLabel(value) {
-  if (value == null || typeof value !== 'string') return '';
-  var s = String(value).trim();
-  var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
-  if (!m) return '';
-  var lat = parseFloat(m[1]);
-  var lon = parseFloat(m[2]);
-  if (isNaN(lat) || isNaN(lon)) return '';
-  return lat.toFixed(2) + ', ' + lon.toFixed(2);
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (!RU || typeof RU.coordinatePair !== 'function') return '';
+  var pair = RU.coordinatePair(value);
+  if (!pair) return '';
+  if (!(pair.lat >= -90 && pair.lat <= 90 && pair.lon >= -180 && pair.lon <= 180)) return '';
+  return pair.lat.toFixed(2) + ', ' + pair.lon.toFixed(2);
 }
 
 // Resolve a trip's crew field (comma-separated member IDs, e.g.

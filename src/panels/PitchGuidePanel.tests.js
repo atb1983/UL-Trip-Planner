@@ -524,7 +524,10 @@ const fv = [];
 let fm;
 const fmRe = /pg-factor-val">(\d+)%</g;
 while ((fm = fmRe.exec(esHtml)) !== null) fv.push(Number(fm[1]));
-assert.ok(fv.length === 6, 'six factor bars rendered (' + fv.join(',') + ')');
+// SEVEN bars since the chosen SHELTER became a factor of its own (the six
+// site/weather ones plus Shelter Adequacy). The pill is the average of all
+// of them, so the contract still holds — it is simply over seven now.
+assert.ok(fv.length === 7, 'seven factor bars rendered (' + fv.join(',') + ')');
 const fAvg = Math.round(fv.reduce((a, b) => a + b, 0) / fv.length);
 assert.ok(fAvg === 74, 'factor bars average equals the pill (74, got ' + fAvg + ')');
 
@@ -635,6 +638,8 @@ function runLowSandbox(dict) {
 }
 const lowEs = {
   'widget.pitch.night.lowTag': 'Mínimo nocturno',
+  'widget.pitch.night.lowTagOn': 'Mínimo nocturno · {d}',
+  'widget.pitch.night.morningOn': 'Día siguiente · {d} · Amanecer {t}',
   'widget.pitch.day': 'Día {n}',
   'widget.pitch.night.campAt': 'Acampada {t}',
   'widget.pitch.night.morning': 'Amanecer {t}',
@@ -973,6 +978,350 @@ assert.equal((ribbonHtml.match(/Dawn /g) || []).length, 2, 'both cards carry the
 assert.ok(ribbonHtml.includes('3°C') && ribbonHtml.includes('-1°C'),
   'each low is the coldest pre-dawn hour of ITS OWN night');
 
+// ── The night rows name the DAY, and read top down as a night ──
+// User report: the overnight-low chip read "11°C · 08:00" with nothing saying
+// WHICH day 08:00 belongs to. The overnight window is this day's sunset
+// through the NEXT day's sunrise, so the coldest hour can sit on either side
+// of midnight — a 04:00 low is tomorrow morning, a 23:00 low is still tonight
+// — and on a multi-day ribbon the same clock appears on several cards. The
+// dawn row has the same ambiguity by construction: it is always the next
+// morning, and said only "Dawn 08:10".
+//
+// The day is STAMPED by the scan that picked the row (`lowOnNextDay`), not
+// inferred from the clock, and the dawn label comes from the same trip-start
+// derivation as the card's own date — never from the provider.
+// Helpers FIRST: `const` is not hoisted, and every assertion in this block
+// reads the rows through them.
+//
+// The tag renders on EVERY card, even one whose chip is the "no hourly
+// forecast" placeholder — so an unscoped `Aug 23` search is satisfied by the
+// LAST card while the first (the one that actually holds the reading) is
+// wrong. Every assertion below therefore scopes the date to the SAME row as
+// the chip it belongs to, so a card cannot be credited with another card's day.
+const nightRowOf = (html, idx) => (html.match(/<div class="pg-night-row">[\s\S]*?<\/div>/g) || [])
+  .filter((r) => r.indexOf('❄️') !== -1)[idx] || '';
+const dawnRowOf = (html, idx) => (html.match(/<div class="pg-night-row">[\s\S]*?<\/div>/g) || [])
+  .filter((r) => r.indexOf('🌅') !== -1)[idx] || '';
+
+assert.ok(nightRowOf(ribbonHtml, 0).indexOf('Overnight low · Aug 23') !== -1,
+  'the overnight low names the day it falls on (trip starts Aug 22 ⇒ night 1 is Aug 23)');
+assert.ok(ribbonHtml.includes('Next day · Aug 23 · Dawn 06:00')
+  && ribbonHtml.includes('Next day · Aug 24 · Dawn 06:00'),
+  'the dawn row names the next day AND its real sunrise clock (06:00)');
+// The low and the dawn of one card are the SAME night, so they must name the
+// same day — two labels for one night is the confusion this change removes.
+// This is also the anti-no-op anchor: an unscoped date search would be
+// satisfied by the second card's tag, which renders even when its chip is a
+// "no data" placeholder.
+const dayIn = (row) => (/(\w+ \d+)/.exec(row) || [])[1];
+assert.equal(dayIn(nightRowOf(ribbonHtml, 0)), dayIn(dawnRowOf(ribbonHtml, 0)),
+  'one card\'s low and dawn name the SAME night');
+assert.equal(dayIn(nightRowOf(ribbonHtml, 1)), dayIn(dawnRowOf(ribbonHtml, 1)),
+  'and the second card names its own, different night');
+assert.notEqual(dayIn(nightRowOf(ribbonHtml, 0)), dayIn(nightRowOf(ribbonHtml, 1)),
+  'the two nights are attributed to two different dates');
+
+// The low's day follows WHERE the coldest hour fell, not a fixed assumption.
+// A low that lands on THIS day's evening hours belongs to today.
+function lowDaySandbox(eveningTemp, nextPreDawnTemp) {
+  var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
+  var svc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 10, windDeg: 200, temp: 12, rain: 0 },
+        days: [
+          {
+            current: { wind: 10, windDeg: 200, temp: 12, rain: 0 },
+            sunrise: '06:00', sunset: '20:00',
+            // A warm front arrives AFTER the 20:00 reading, so the coldest hour
+            // of the whole window is the 20:00 one — a low that belongs to
+            // THIS day. (Raising 23:00 rather than lowering it is what makes
+            // the evening the minimum instead of 23:00.)
+            hourly: [
+              { dt: h(0, 20), temp: eveningTemp, wind: 9, windDeg: 200, rain: 0 },
+              { dt: h(0, 23), temp: eveningTemp + 3, wind: 8, windDeg: 200, rain: 0 }
+            ]
+          },
+          {
+            current: { wind: 6, windDeg: 200, temp: 4, rain: 0 },
+            sunrise: '06:00', sunset: '20:30',
+            hourly: [
+              { dt: h(1, 3), temp: nextPreDawnTemp, wind: 6, windDeg: 200, rain: 0 },
+              { dt: h(1, 6), temp: nextPreDawnTemp + 2, wind: 6, windDeg: 200, rain: 0 }
+            ]
+          }
+        ]
+      };
+    }
+  };
+  var sb = {
+    window: {
+      atReadTripDraft: function () { return { origin: 'T', startDate: '2026-08-22T12:00', durationDays: 2 }; },
+      atWxService: function () { return svc; },
+      localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+      globalRightInspector: { registerPanel: function () {} }
+    },
+    console: console, document: {}, Date: Date
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+}
+// The tag renders on EVERY card, even one whose chip is the "no hourly
+// forecast" placeholder — so an unscoped `Aug 23` search is satisfied by the
+// LAST card while the first (the one that actually has the reading) is wrong.
+// These assertions therefore pair the day with the chip it belongs to, in
+// source order, so a card cannot be credited with another card's day.
+const coldPreDawn = lowDaySandbox(14, 2);
+const coldTonight = lowDaySandbox(2, 14);
+const preDawnRow = nightRowOf(coldPreDawn, 0);
+assert.ok(/Overnight low · Aug 23/.test(preDawnRow) && /2°C · 03:00/.test(preDawnRow),
+  'a low in the NEXT day\'s pre-dawn hours is attributed to the next day, on the same card that holds the '
+  + 'reading (got ' + JSON.stringify(preDawnRow) + ')');
+const tonightRow = nightRowOf(coldTonight, 0);
+assert.ok(/Overnight low · Aug 22/.test(tonightRow) && /2°C · 20:00/.test(tonightRow),
+  'a low in THIS day\'s evening hours is attributed to today — the stamp comes from the scan, not from a '
+  + 'fixed "the low is always tomorrow" rule (got ' + JSON.stringify(tonightRow) + ')');
+
+// A trip with NO start date still says which night it is: no date, but the
+// dawn row keeps saying "next morning" rather than a bare clock.
+const noDates = (function () {
+  var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
+  var svc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 10, windDeg: 200, temp: 12, rain: 0 },
+        days: [{
+          current: { wind: 10, windDeg: 200, temp: 12, rain: 0 },
+          sunrise: '06:00', sunset: '20:00',
+          hourly: [{ dt: h(0, 20), temp: 12, wind: 9, windDeg: 200, rain: 0 }]
+        }]
+      };
+    }
+  };
+  var sb = {
+    window: {
+      atReadTripDraft: function () { return { origin: 'T' }; },
+      atWxService: function () { return svc; },
+      localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+      globalRightInspector: { registerPanel: function () {} }
+    },
+    console: console, document: {}, Date: Date
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+})();
+assert.ok(/<span class="pg-night-tag">❄️ Overnight low<\/span>/.test(noDates),
+  'no trip dates → the low tag is the plain label, never "· undefined" or "· —"');
+assert.ok(/<span class="pg-night-tag">🌅 Next morning<\/span>/.test(noDates),
+  'no trip dates → the dawn row still says "Next morning", the fact it reports');
+
+// The moon row moved ABOVE the overnight low (user request): the card reads
+// top down as a night — moon (this day), overnight low, dawn (next morning).
+const rowOrder = function (html) {
+  return (html.match(/pg-night-chip--moon|pg-night-tag">❄️|pg-night-tag">🌅/g) || []);
+};
+assert.deepEqual(rowOrder(ribbonHtml),
+  ['pg-night-chip--moon', 'pg-night-tag">❄️', 'pg-night-tag">🌅',
+    'pg-night-chip--moon', 'pg-night-tag">❄️', 'pg-night-tag">🌅'],
+  'each day card orders its rows moon → overnight low → dawn');
+
+// ── The pitch score depends on the SHELTER, not only the site + weather ──
+// User report: "depending on the shelter we could update the pitch score … a
+// bivy shelter in heavy snow and low temp it is very risky". The six factors
+// were the SITE and the WEATHER; the shelter picker only chose what to DRAW
+// on the blueprint, so a Bivy Sack and a Big Dome scored IDENTICALLY on the
+// same night.
+//
+// The shelter is now a seventh factor with its own bar, so the score and the
+// breakdown stay one number and the user can SEE which bar moved.
+function shelterSandbox(shelter, opts) {
+  opts = opts || {};
+  var base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  var h = function (day, hour) { return base + day * 86400 + hour * 3600; };
+  var cond = opts.condition || 'Clear';
+  var temp = opts.temp != null ? opts.temp : 12;
+  var rain = opts.rain != null ? opts.rain : 0;
+  var wind = opts.wind != null ? opts.wind : 8;
+  var gust = opts.gust != null ? opts.gust : null;
+  var low = opts.low != null ? opts.low : temp;
+  // TWO forecast days, because the overnight low (and the dawn outlook) are
+  // only computed when a successor day exists. With one day the panel has no
+  // "night" to read and the cold hazard silently falls back to the camp-hour
+  // temperature — which would make the "reads the overnight low" assertion
+  // pass or fail for the wrong reason.
+  var svc = {
+    getWeatherData: function () {
+      var slot = function (day, hour, t) {
+        return { dt: h(day, hour), temp: t, wind: wind, gust: gust, windDeg: 200, rain: rain, condition: cond };
+      };
+      return {
+        current: { wind: wind, windDeg: 200, temp: temp, rain: rain, condition: cond },
+        days: [
+          {
+            current: { wind: wind, windDeg: 200, temp: temp, rain: rain, condition: cond },
+            sunrise: '06:00', sunset: '20:00',
+            hourly: [slot(0, 20, temp), slot(0, 23, temp - 1)]
+          },
+          {
+            current: { wind: wind, windDeg: 200, temp: low, rain: rain, condition: cond },
+            sunrise: '06:00', sunset: '20:30',
+            hourly: [slot(1, 4, low), slot(1, 6, low + 1)]
+          }
+        ]
+      };
+    }
+  };
+  var prefs = JSON.stringify({ shelter: shelter, shelterTouched: true });
+  var closet = JSON.stringify([
+    { name: 'Zpacks Duplex', category: 'Shelter', weight: 560, weightType: 'carry' },
+    { name: 'Bivy Sack', category: 'Shelter', weight: 420, weightType: 'carry' }
+  ]);
+  var sb = {
+    window: {
+      atReadTripDraft: function () { return { origin: 'T', startDate: '2026-08-22T12:00', durationDays: 2 }; },
+      atWxService: function () { return svc; },
+      // The prefs key and the 'own:<name>' key format are the panel's own
+      // (td_pitch_guide_prefs, 'own:' + the closet item NAME) — a wrong guess
+      // here silently leaves the default tent selected, which would make every
+      // shelter assertion below vacuously true.
+      localStorage: {
+        getItem: function (k) {
+          if (k === 'td_pitch_guide_prefs') return prefs;
+          if (k === 'td_gear_closet' || k === 'td_all_gear') return closet;
+          return null;
+        },
+        setItem: function () {}, removeItem: function () {}
+      },
+      globalRightInspector: { registerPanel: function () {} }
+    },
+    console: console, document: {}, Date: Date
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+}
+const scoreOf = (html) => Number(/pg-day-score[^>]*>(\d+)\/100/.exec(html)[1]);
+const factorVal = (html, name) => {
+  const i = html.indexOf('>' + name + '<');
+  if (i === -1) return null;
+  const m = /pg-factor-val">(\d+)%/.exec(html.slice(i, i + 400));
+  return m ? Number(m[1]) : null;
+};
+// The REPORTED night: heavy snow, a hard frost, a calm-ish wind — a bivy is
+// a genuinely dangerous answer and a dome is not.
+const SNOW = { condition: 'Heavy snow', temp: -2, low: -6, rain: 70, wind: 12 };
+const bivySnow = shelterSandbox('bivy', SNOW);
+const domeSnow = shelterSandbox('big', SNOW);
+const tentSnow = shelterSandbox('normal', SNOW);
+
+assert.ok(bivySnow.includes('Shelter Adequacy'),
+  'the breakdown gained a Shelter Adequacy bar — the mismatch has to be visible, not implicit');
+const bivyBar = factorVal(bivySnow, 'Shelter Adequacy');
+const domeBar = factorVal(domeSnow, 'Shelter Adequacy');
+const tentBar = factorVal(tentSnow, 'Shelter Adequacy');
+assert.ok(bivyBar !== null && domeBar !== null && tentBar !== null,
+  'all three shelters render the bar (' + [bivyBar, tentBar, domeBar].join(',') + ')');
+assert.ok(bivyBar < tentBar && tentBar <= domeBar,
+  'a bivy scores worst, a dome best, on the SAME night (' + bivyBar + ' / ' + tentBar + ' / ' + domeBar + ')');
+assert.ok(bivyBar < 20, 'a bivy in heavy snow and a hard frost is near zero adequacy (got ' + bivyBar + ')');
+
+const bivyScore = scoreOf(bivySnow);
+const domeScore = scoreOf(domeSnow);
+assert.ok(bivyScore < domeScore,
+  'the itinerary score follows the shelter on the same night (' + bivyScore + ' vs ' + domeScore + ')');
+assert.ok(bivyScore < 60,
+  'the bivy night is RED, not "slightly amber" — the user called this plan very risky (got ' + bivyScore + ')');
+assert.ok(domeScore >= 60, 'a dome on the same night is not condemned (' + domeScore + ')');
+
+// The pill is STILL the average of the bars, now over seven. This is the
+// contract the panel already documents, so a hidden cap would have broken it.
+// NOTE the capture: a /g match returns the WHOLE "pg-factor-val\">80%" string,
+// and Number() on that is NaN — the bar values have to be re-read out.
+const bars = (html) => (html.match(/pg-factor-val">(\d+)%/g) || [])
+  .map((m) => Number(/(\d+)/.exec(m)[1]));
+const avg7 = (h) => { const v = bars(h); return Math.round(v.reduce((a, b) => a + b, 0) / v.length); };
+assert.equal(scoreOf(bivySnow), avg7(bivySnow), 'pill = average of the seven bars (bivy)');
+assert.equal(scoreOf(domeSnow), avg7(domeSnow), 'pill = average of the seven bars (dome)');
+
+// The reason is stated, in the user's words: a bivy in snow is a shelter
+// failure, not a "slightly amber" night.
+assert.ok(/cannot take tonight/.test(bivySnow) && /bivy/.test(bivySnow),
+  'the bivy snow night names the shelter mismatch and what it is (user-facing reason)');
+assert.ok(/snow load and meltwater/.test(bivySnow),
+  'and says snow LOAD (a structural hazard), not just "wet"');
+assert.ok(!/cannot take tonight/.test(domeSnow),
+  'a dome on the same night raises no shelter-failure advice');
+// The other two binding hazards name themselves too.
+// A GUST, not the steady wind, is what a shelter has to stand. This case
+// straddles a band edge on purpose: 24 km/h steady sits in the 0.6 severity
+// band, while the 50 km/h gust is in the top one — so reading only the steady
+// wind would understate the exposure and lose the warning entirely.
+assert.ok(/will not stand up/.test(shelterSandbox('bivy', { condition: 'Clear', temp: 12, rain: 0, wind: 18, gust: 50 })),
+  'an 18 km/h wind gusting to 50 is a wind failure for a bivy — the GUST decides, not the steady wind');
+assert.ok(!/will not stand up/.test(shelterSandbox('bivy', { condition: 'Clear', temp: 12, rain: 0, wind: 18 })),
+  'the same 18 km/h with NO gust stays below the failure band');
+assert.ok(factorVal(shelterSandbox('bivy', { condition: 'Clear', temp: 12, rain: 0, wind: 18, gust: 50 }), 'Shelter Adequacy')
+  < factorVal(shelterSandbox('bivy', { condition: 'Clear', temp: 12, rain: 0, wind: 18 }), 'Shelter Adequacy'),
+  'and the bar itself is lower with the gust than without it');
+assert.ok(/Too cold for this shelter/.test(shelterSandbox('bivy', { condition: 'Clear', temp: -14, low: -18, rain: 0, wind: 5 })),
+  'a bivy at -18°C is a cold failure, not a precipitation one');
+// The amber band needs a genuinely marginal night: 30 km/h wind at 0°C with
+// showers is a tarp at its limit. (A tarp in 18 km/h wind and 25% rain is a
+// perfectly ordinary tarp night and must NOT be flagged — inventing risk on a
+// fine night is the failure mode of this whole change.)
+assert.ok(/marginal/.test(shelterSandbox('tarp', { condition: 'Rain', temp: 0, low: -1, rain: 30, wind: 30 })),
+  'a tarp at 30 km/h and 0°C with showers is "marginal" — the amber band');
+assert.ok(!/marginal|cannot take tonight/.test(shelterSandbox('tarp', { condition: 'Rain', temp: 6, low: 2, rain: 25, wind: 18 })),
+  'an ordinary tarp night raises no shelter warning at all');
+
+// A CALM, DRY, MILD night is untouched: the shelter choice must not invent
+// risk where the forecast has none (the anti-anchoring half).
+const CALM = { condition: 'Clear', temp: 16, low: 12, rain: 0, wind: 4 };
+['bivy', 'tarp', 'normal', 'big'].forEach(function (sh) {
+  const h = shelterSandbox(sh, CALM);
+  assert.equal(factorVal(h, 'Shelter Adequacy'), 100,
+    sh + ' on a calm dry mild night is 100% adequate — no invented risk');
+  assert.ok(!/cannot take tonight|marginal/.test(h), sh + ' raises no shelter advice on a calm night');
+});
+
+// Snow is read from the provider's own condition string, never inferred from
+// temperature: the SAME temperature and rain probability with a different
+// condition is a different shelter hazard (snow LOADS, rain only wets).
+const snowLabel = shelterSandbox('tarp', { condition: 'Snow', temp: -1, low: -3, rain: 60, wind: 6 });
+const rainLabel = shelterSandbox('tarp', { condition: 'Rain', temp: -1, low: -3, rain: 60, wind: 6 });
+assert.ok(factorVal(snowLabel, 'Shelter Adequacy') < factorVal(rainLabel, 'Shelter Adequacy'),
+  'snowing is worse than raining at the same temp/rain% — a tarp sags under load ('
+  + factorVal(snowLabel, 'Shelter Adequacy') + ' vs ' + factorVal(rainLabel, 'Shelter Adequacy') + ')');
+
+// The cold hazard reads the OVERNIGHT low (the temperature the tent spends
+// the night at), not the camp-hour reading.
+assert.ok(factorVal(shelterSandbox('bivy', { condition: 'Clear', temp: 16, low: -20, rain: 0, wind: 4 }), 'Shelter Adequacy')
+  < factorVal(shelterSandbox('bivy', { condition: 'Clear', temp: -4, low: -4, rain: 0, wind: 4 }), 'Shelter Adequacy'),
+  'a mild camp hour with a -20° night is worse than a cold camp hour on a warm night');
+// An OWNED shelter is scored from its NAME, through the same name→model map
+// the blueprint already uses — so "my Bivy Sack" must be scored as a bivy
+// (a `own:` key is not a model id, and scoring it as the 1P fallback would
+// quietly clear the most dangerous shelter in the list).
+assert.ok(factorVal(shelterSandbox('own:Bivy Sack', SNOW), 'Shelter Adequacy') === bivyBar,
+  'an owned "Bivy Sack" scores as a bivy, not as a tent ('
+  + factorVal(shelterSandbox('own:Bivy Sack', SNOW), 'Shelter Adequacy') + ' vs bivy ' + bivyBar + ')');
+// A pole-free owned tent is a real tent: it must not be scored as a bivy.
+const freeHtml = shelterSandbox('own:Zpacks Duplex', SNOW);
+assert.ok(factorVal(freeHtml, 'Shelter Adequacy') === tentBar,
+  'an owned pole-free tent scores like a tent, not like a bivy ('
+  + factorVal(freeHtml, 'Shelter Adequacy') + ' vs ' + tentBar + ')');
+// A persisted STAKING-kit pref (`freestanding` is a kit name, not a shelter
+// model) falls back to the 1P tent — the safe direction, since punishing a
+// real tent as a bivy would push a light-but-valid choice into the red.
+assert.ok(factorVal(shelterSandbox('freestanding', SNOW), 'Shelter Adequacy') === tentBar,
+  'an unrecognised shelter key falls back to the 1P tent, not to a bivy ('
+  + factorVal(shelterSandbox('freestanding', SNOW), 'Shelter Adequacy') + ')');
+
+
 // ── Unified weather grading on the day cards (user request: "use color
 // grading (our unified one) for temperatures or strong wind or rain").
 // ONE grading (window.WeatherGrades) for the app, so a 30 °C camp hour or a
@@ -1141,5 +1490,93 @@ const d7 = mountWithPrefs({
 });
 assert.equal(d7.selected, 'own:Zpacks Duplex',
   'a chosen shelter that is no longer owned falls back to the closet default (got ' + d7.selected + ')');
+
+// ── Place-name reading is delegated to the ONE owner (migration group) ────────
+// The guide used to answer every place-name question with its own
+// `_pgLooksLikeCoords`, whose rule (no space separator) differed from the owner's
+// — so a home base the rest of the app named came out of the guide as raw
+// numbers. It now hands the DECISION to `RouteUiHelpers.tripPlaceLabel`.
+//
+// This pins the DELEGATION, not the answer: the owner is stubbed with a
+// sentinel, so no local re-implementation of the parse could produce it. The
+// stub is also the only way to pin the case that motivated the migration — a
+// SPACE-separated pair, which the guide's own rule rejected.
+(function () {
+  const pitchPath = path.join(__dirname, 'PitchGuidePanel.mjs');
+  const pitchPlaceSrc = fs.readFileSync(pitchPath, 'utf8').replace(/\r\n/g, '\n');
+  const fnAt = (src, name) => {
+    const i = src.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error(name + ' not found');
+    let depth = 0;
+    for (let k = src.indexOf('{', i); k < src.length; k++) {
+      if (src[k] === '{') depth++;
+      else if (src[k] === '}') { depth--; if (!depth) return src.slice(i, k + 1); }
+    }
+    throw new Error('unbalanced braces in ' + name);
+  };
+  // Loads ONE extracted function against a stubbed owner, recording every
+  // argument the function passes to it.
+  const load = (name, owner) => {
+    const seen = [];
+    const ctx = {
+      console: console, String: String, Object: Object,
+      window: {
+        RouteUiHelpers: {
+          tripPlaceLabel: function (v, role) { seen.push([v, role]); return owner(v, role); },
+        },
+      },
+    };
+    vm.createContext(ctx);
+    vm.runInContext(fnAt(pitchPlaceSrc, name) + '\n__out = ' + name + ';', ctx);
+    return { fn: ctx.__out, seen: seen };
+  };
+
+  // The sentinel echoes the WHOLE draft (sorted keys), not just `origin`: a
+  // surface that handed the owner a REDUCED draft would look identical if the
+  // stub only read the one field it happens to use.
+  const draftEcho = (d) => JSON.stringify(d, Object.keys(d || {}).sort());
+  const named = load('_pgOriginLabel', function (draft, role) {
+    return 'OWNER(' + role + '):' + draftEcho(draft);
+  });
+  const out = named.fn({ origin: '38.9840,-3.9298', originName: 'Buitrago del Lozoya' });
+  assert.equal(out, 'OWNER(origin):{"origin":"38.9840,-3.9298","originName":"Buitrago del Lozoya"}',
+    'the guide names the origin through the owner, not its own rule (got ' + out + ')');
+  assert.equal(named.seen.length, 1, 'the owner was consulted exactly once');
+  assert.equal(named.seen[0][1], 'origin', 'the origin ROLE is the one asked for');
+
+  // Strip comments first: the migration note NAMES the retired rule (that is the
+  // point of the note), so a raw substring check would read the documentation
+  // as a live second opinion.
+  const pitchCode = pitchPlaceSrc
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/^[ \t]*\/\/.*$/gm, ' ');
+  assert.ok(pitchCode.indexOf('_pgLooksLikeCoords') === -1,
+    "the guide's private coordinate rule is gone (the name survives only in prose)");
+  assert.ok(pitchCode.indexOf('_pgOriginLabel') !== -1,
+    'and the origin label is still read, now through the owner');
+
+  // TWO different degraded paths, and they must not be conflated:
+  //  · the owner IS loaded and answers nothing → its answer stands, including
+  //    "no name". Substituting a local opinion here would be the second
+  //    opinion this migration exists to remove.
+  const silent = load('_pgOriginLabel', function () { return null; });
+  const silentOut = silent.fn({ originName: 'Buitrago del Lozoya' });
+  assert.equal(silent.seen.length, 1, 'the owner was still asked');
+  assert.equal(silentOut, null,
+    "the owner's \"no name\" is passed through, not second-guessed");
+  assert.equal(silent.fn(null), null, 'and an empty draft answers the same way');
+
+  //  · the bridge has NOT loaded → the bare stored field, verbatim. It must not
+  //    judge the string: a boot before the bridge shows what was stored rather
+  //    than a local rule's reading of it.
+  const bareCtx = { console: console, String: String, Object: Object, window: {} };
+  vm.createContext(bareCtx);
+  vm.runInContext(fnAt(pitchPlaceSrc, '_pgOriginLabel') + '\n__bare = _pgOriginLabel;', bareCtx);
+  assert.equal(bareCtx.__bare({ originName: 'Buitrago del Lozoya' }), 'Buitrago del Lozoya',
+    'with no bridge the stored name passes through verbatim');
+  assert.equal(bareCtx.__bare({ origin: '40.4168 -3.7038' }), '40.4168 -3.7038',
+    'and a bare coordinate is NOT reformatted locally — the owner decides that');
+  assert.equal(bareCtx.__bare(null), '', 'no draft at all is empty');
+})();
 
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

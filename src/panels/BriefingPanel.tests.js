@@ -43,6 +43,16 @@ class SimpleTester {
 }
 
 const mjsSrc = fs.readFileSync(path.join(__dirname, 'BriefingPanel.mjs'), 'utf8');
+const cssSrc = fs.readFileSync(path.join(__dirname, 'BriefingPanel.css'), 'utf8');
+const companionSrc = fs.readFileSync(path.join(__dirname, '../components/TripDialerCompanionCard.mjs'), 'utf8');
+// The shared place-name owner (js/route-ui-helpers.mjs) loads BEFORE this panel
+// in index-shell.html. The tests run the REAL module (not a hand-written stub)
+// wherever the panel's own contract depends on it, so a group cannot pass
+// against a fake that happens to answer the way the old private regex did.
+const routeHelpersSrc = fs.readFileSync(path.join(__dirname, '../../js/route-ui-helpers.mjs'), 'utf8');
+function stripEsm(src) {
+  return src.split('\n').filter((line) => !/^\s*import\b/.test(line)).join('\n').replace(/^\s*export\s+/gm, '');
+}
 
 // The canonical card renderer's output is stubbed with a marker so the tests
 // can prove WHICH renderer produced the markup (both real renderers share the
@@ -129,6 +139,12 @@ function buildSandbox(opts) {
     removeEventListener() {},
     globalOpenWidgetFullPanel(id) { opened.push(['full', id]); },
     globalShowPanel(id) { opened.push(['panel', id]); },
+    // The canonical trip-shape seam (GearPackCore `_tripShapeFacts`). The
+    // pitch pillar is overnight-only and the card FAILS CLOSED without this,
+    // so the default is an overnight trip and the day-trip cases override it.
+    // A sandbox that leaves it out would silently score every fixture as a
+    // day trip and quietly drop the pitch pillar from all of them.
+    __tdTripShapeFacts: function () { return { shape: 'overnight', overnight: true, quick: false }; },
   };
   if (opts.companionRenderer) win.TripDialerCompanionCard = opts.companionRenderer;
   if (opts.i18nDict) win.i18nDict = opts.i18nDict;
@@ -141,6 +157,8 @@ function buildSandbox(opts) {
     _fireWindow(type, ev) { (winListeners[type] || []).slice().forEach(fn => fn(ev || {})); },
   };
   vm.createContext(sb);
+  // The shared owner first, exactly as index-shell.html orders it.
+  vm.runInContext(stripEsm(routeHelpersSrc), sb);
   vm.runInContext(mjsSrc, sb);
   return sb;
 }
@@ -259,7 +277,7 @@ async function runTests() {
       'dashboard.widget.tripDialerCompanion.title': { en: 'Trip Dialer', es: 'Sintonizador de Viaje' },
       'dashboard.widget.tripDialerCompanion.cellDeparts': { en: 'Departs', es: 'Sale' },
       'dashboard.widget.tripDialerCompanion.radarRoute': { en: 'Route', es: 'Ruta' },
-      'dashboard.widget.tripDialerCompanion.radarAria': { en: '5-pillar readiness summary', es: 'Resumen de 5 pilares' },
+      'dashboard.widget.tripDialerCompanion.radarAria': { en: '{n}-pillar readiness summary', es: 'Resumen de {n} pilares' },
       'dashboard.widget.tripDialerCompanion.pillarRoute': { en: 'Start date passed — update it', es: 'La fecha de salida ya pasó' },
     };
     const esSb = buildSandbox({ i18nDict: dict, storage: { td_locale: 'es' } });
@@ -336,6 +354,292 @@ async function runTests() {
     t.assert(html.indexOf('data-conditions-preview') !== -1,
       'the Conditions Preview marker still renders');
   });
+
+  // ─── The briefing's place readers go through the ONE owner ─────────────
+  // The briefing used to answer "what do we CALL the start point" and "is
+  // this a coordinate" with private copies: its own regex, and the raw
+  // `origin` LABEL handed to the weather service. For a start point picked by
+  // coordinates the label IS "38.9840,-3.9298", so the forecast was asked for
+  // a coordinate string and the pillars fell back to placeholders. Both now
+  // read through RouteUiHelpers (tripPlaceLabel / coordinatePair), so the
+  // briefing, the designer and the Trip Dialer cannot disagree.
+  await tester.group('Place names + coordinates: read through the shared owner', (t) => {
+    // 1. The weather query asks for the NAME, not the label.
+    const asked = [];
+    const sb = buildSandbox({
+      winExtras: {
+        __tdWeatherService: {
+          getWeatherData: function (origin) { asked.push(origin); return { days: [{ wind: 7 }] }; },
+        },
+      },
+    });
+    const named = vm.runInContext(
+      '_brTripWeatherData(' + JSON.stringify({
+        origin: '38.9840,-3.9298', originName: 'Toledo', originLat: 38.984, originLon: -3.9298,
+      }) + ')', sb);
+    t.assert(asked[0] === 'Toledo',
+      'a coordinate-labelled origin is forecast as its NAME (asked: ' + JSON.stringify(asked[0]) + ')');
+    t.assert(named && named.days && named.days[0].wind === 7, 'the forecast still comes back');
+
+    // 2. A typed origin is asked for verbatim (no regression).
+    asked.length = 0;
+    vm.runInContext('_brTripWeatherData(' + JSON.stringify({ origin: 'Boulder' }) + ')', sb);
+    t.assert(asked[0] === 'Boulder', 'a typed origin is asked for verbatim (got ' + JSON.stringify(asked[0]) + ')');
+
+    // 3. Coordinates with NO name: the pair is the honest answer, so the
+    //    forecast is asked for exactly that and nothing is invented.
+    asked.length = 0;
+    vm.runInContext('_brTripWeatherData(' + JSON.stringify({
+      origin: '38.9840,-3.9298', originLat: 38.984, originLon: -3.9298,
+    }) + ')', sb);
+    t.assert(asked[0] === '38.9840,-3.9298',
+      'a nameless coordinate origin is asked for as coordinates, not blanked (got ' + JSON.stringify(asked[0]) + ')');
+
+    // 4. The coordinate read prefers the numeric fields, then the picker's
+    //    object entry, then a coordinate LABEL — and never loses the home
+    //    fallback. `originObj` was skipped before, so a draft carrying only
+    //    the object entry resolved to the HOME base: the wrong place.
+    const home = { lat: 40, lon: -3 };
+    function coordsFor(draft) {
+      const storage = { user_location_coords: JSON.stringify(home) };
+      if (draft) storage.td_shell_designer_draft = JSON.stringify(draft);
+      const s = buildSandbox({ storage: storage });
+      return JSON.stringify(vm.runInContext('_brReadCoords()', s));
+    }
+    t.assert(coordsFor({ origin: 'Madrid', originLat: 41, originLon: -4 }) === JSON.stringify({ lat: 41, lon: -4 }),
+      'explicit originLat/originLon win');
+    t.assert(coordsFor({ origin: 'Madrid', originObj: { lat: 42, lon: -5 } }) === JSON.stringify({ lat: 42, lon: -5 }),
+      'the picker object entry resolves (it was skipped before)');
+    t.assert(coordsFor({ origin: '38.9840,-3.9298' }) === JSON.stringify({ lat: 38.984, lon: -3.9298 }),
+      'a coordinate LABEL still parses (shared parser)');
+    t.assert(coordsFor({ origin: 'Madrid' }) === JSON.stringify(home),
+      'a named origin with no coordinates falls back to the home base');
+    t.assert(coordsFor(null) === JSON.stringify(home),
+      'no draft at all falls back to the home base');
+
+    // 5. One owner, no private copy: the panel must not carry its own
+    //    coordinate regex any more (it is how the two drifted apart).
+    const panelReads = mjsSrc.match(/match\(\/\^\(-\?\\d/g) || [];
+    t.assert(panelReads.length === 0,
+      'BriefingPanel.mjs carries no private coordinate-pair regex (found ' + panelReads.length + ')');
+    t.assert(/_brPlaceSeams\(\)/.test(mjsSrc) && /tripPlaceLabel/.test(mjsSrc),
+      'the briefing resolves its place seams through the shared owner');
+  });
+
+  // ── Trip Prep cells are TWO lines: label + one value (user request) ────
+  // Measured in Chromium against the reported markup: with the old 2-line
+  // clamp the Window value wrapped and the 2-column row went RAGGED — the
+  // Window cell 62px against its neighbour's 47px, so the values sat on
+  // different baselines. One value line makes every cell 60px.
+  //
+  // The full text is not discarded by the ellipsis: each value carries a
+  // `title` with the same escaped string, so a truncated window is still
+  // readable on hover.
+  await tester.group('Trip Prep grid: every cell is label + ONE value line', (t) => {
+    // Declaration block of one rule, comments included: the comment inside
+    // .br-tp-cell is part of the contract (it records WHY min-height is
+    // stated), so it is deliberately not stripped.
+    const rule = (sel, src) => {
+      const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp(esc + '\\s*\\{([^}]*)\\}').exec(src);
+      return m ? m[1] : '';
+    };
+    const val = rule('.br-tp-val', cssSrc);
+    const cell = rule('.br-tp-cell', cssSrc);
+
+    t.assert(val !== '' && cell !== '',
+      'precondition: both .br-tp-val and .br-tp-cell rules were found in the panel CSS');
+    t.assert(/white-space:\s*nowrap/.test(val),
+      'the value is one line (nowrap) — a wrapped value made the cell 3 lines tall');
+    t.assert(/text-overflow:\s*ellipsis/.test(val) && /overflow:\s*hidden/.test(val),
+      'the overflow ellipsizes rather than spilling');
+    t.assert(!/-webkit-line-clamp/.test(val) && !/display:\s*-webkit-box/.test(val),
+      'the 2-line -webkit-box clamp is gone (it is what let the value wrap)');
+    t.assert(/min-height:\s*\d/.test(cell),
+      'the cell states a min-height, so cells in a row match even when a value is empty');
+    t.assert(/justify-content:\s*center/.test(cell),
+      'the cell centres its two lines, so an empty value does not shift the label');
+
+    // Both renderers: the legacy GAS include and the canonical ESM card, which
+    // are documented as the two known copies of this markup.
+    for (const [name, src] of [['BriefingPanel.mjs', mjsSrc], ['TripDialerCompanionCard.mjs', companionSrc]]) {
+      const cells = src.match(/<strong class="br-tp-val"/g) || [];
+      const titles = src.match(/<strong class="br-tp-val" title="/g) || [];
+      t.assert(cells.length === 4, name + ': all four Trip Prep cells render a value (' + cells.length + ')');
+      t.assert(titles.length === cells.length,
+        name + ': every value carries a title, so the ellipsis loses no text ('
+        + titles.length + '/' + cells.length + ')');
+    }
+    // The title must be the SAME escaped value as the text, not a second
+    // formatting path that could drift from what the cell shows.
+    t.assert(/<strong class="br-tp-val" title="' \+ _brEsc\(tripWindow\) \+ '">' \+ _brEsc\(tripWindow\)/.test(mjsSrc),
+      'the Window title is the same escaped value as its text (one source, no drift)');
+  });
+
+  // ── The briefing's LOCAL fallback renderer: same questions as the card ──
+  // `_brTripDialerReadiness` is a hand-written second copy of the card's
+  // verdict, used whenever the canonical bridge is absent. It used to compute
+  // weatherNeedsReview / gearNeedsConfirm, hand them to the card, and then NOT
+  // apply them to its own predicates — so the fallback scored a trip HIGHER
+  // than the card beside it (a MED advisory awaiting the briefing read "done",
+  // a ticked-but-unconfirmed pack read "done").
+  //
+  // The word "Ready" is the same defect here as in the card (user report: 60%
+  // Ready with a serious hazard still to acknowledge): the arithmetic is
+  // right — 3 of 5 pillars clear IS 60% — but the word claims something the
+  // score does not mean. Both copies now say the outstanding count instead, so
+  // the fallback and the bridge cannot tell two different stories.
+  await tester.group('Local fallback verdict: applies the two confirmations, and never says "Ready" while pending', (t) => {
+    const draft = { origin: 'Trailhead', startDate: '2099-05-01T07:00' };
+    // A loaded forecast with a LIGHT wind, a packed AND confirmed pack, an
+    // emergency contact and a route ⇒ every pillar but weather is clear.
+    function readySb(winExtras) {
+      return buildSandbox(Object.assign({
+        storage: {
+          td_gear_checklist: JSON.stringify({ Tent: true, Bag: true }),
+          td_user_profile: JSON.stringify({ emergencyName: 'Alex' }),
+        },
+        winExtras: Object.assign({
+          __tdWeatherService: { getWeatherData: function () { return { days: [{ wind: 7 }] }; } },
+        }, winExtras || {}),
+      }));
+    }
+    const DRAFT = JSON.stringify(draft);
+    const verdict = (sb) => vm.runInContext(
+      'JSON.stringify(_brTripDialerReadiness(' + DRAFT + ', { packed: 2, total: 2 }))', sb);
+    const pillHtml = (sb) => vm.runInContext(
+      '_brTripDialerCompanionHtml(' + DRAFT + ')', sb);
+
+    // 1. Precondition: with nothing outstanding the fallback reads 100%.
+    const clear = readySb({ atWeatherStepSatisfied: () => true, atGearPackPending: () => false });
+    const clearV = JSON.parse(verdict(clear));
+    t.assert(clearV.pct === 100 && clearV.pending === 0 && clearV.total === 5,
+      'precondition: a fully clear trip is 100% with nothing pending (got ' + JSON.stringify(clearV) + ')');
+    t.assert(pillHtml(clear).indexOf('100% Ready') !== -1,
+      'a fully clear trip still reads 100% Ready');
+
+    // 2. The reported state: a loaded forecast whose advisories are NOT yet
+    //    reviewed. The fallback used to score the weather pillar green here.
+    const unreviewed = readySb({ atWeatherStepSatisfied: () => false, atGearPackPending: () => false });
+    const uV = JSON.parse(verdict(unreviewed));
+    t.assert(uV.pct === 80, 'an unreviewed forecast is not a done pillar (pct: ' + uV.pct + ')');
+    t.assert(uV.blocker && uV.blocker.key === 'weather',
+      'the blocker is the weather pillar (got: ' + (uV.blocker && uV.blocker.key) + ')');
+    const uHtml = pillHtml(unreviewed);
+    t.assert(uHtml.indexOf('80% · 1 to review') !== -1,
+      'the fallback pill states the outstanding count');
+    t.assert(uHtml.indexOf('% Ready') === -1,
+      'a partial score is never labelled Ready in the fallback either');
+    t.assert(uHtml.indexOf('br-tp-pill warn') !== -1,
+      'the fallback pill is amber while work is outstanding');
+    // The radar dot must agree with the verdict: a green Weather dot beside a
+    // pill that says one thing is to review is the "two stories" defect.
+    const dotFor = (html, name) => {
+      const i = html.indexOf('>' + name + '<');
+      if (i === -1) return null;
+      const open = html.lastIndexOf('<div class="br-radar-pillar">', i);
+      const m = /<span class="br-dot([^"]*)"><\/span>/.exec(html.slice(open, i));
+      return m ? m[1] : null;
+    };
+    t.assert(/\bwarn\b/.test(dotFor(uHtml, 'Weather') || ''),
+      'the weather dot stays amber while the briefing is unreviewed');
+    t.assert(!/\bwarn\b/.test(dotFor(uHtml, 'Route') || ''),
+      'the settled pillars stay green');
+    // The blocker line names the outstanding REVIEW, not a vague "review the
+    // forecast" — the label rule is the same three-part one the card applies.
+    t.assert(/Review the weather warnings/.test(uHtml),
+      'the fallback blocker names the outstanding review');
+
+    // 3. A ticked-but-UNCONFIRMED pack: packing is not confirming.
+    const unconfirmed = readySb({ atWeatherStepSatisfied: () => true, atGearPackPending: () => true });
+    const cV = JSON.parse(verdict(unconfirmed));
+    t.assert(cV.blocker && cV.blocker.key === 'gear',
+      'a ticked but unconfirmed pack is not a done pillar (got: ' + (cV.blocker && cV.blocker.key) + ')');
+    t.assert(/confirm the pack/.test(pillHtml(unconfirmed)),
+      'the fallback blocker names the confirmation that is outstanding');
+
+    // 4. BOTH outstanding ⇒ the exact reported 60% state, and it must not read
+    //    "Ready".
+    const both = readySb({ atWeatherStepSatisfied: () => false, atGearPackPending: () => true });
+    const bV = JSON.parse(verdict(both));
+    t.assert(bV.pct === 60 && bV.pending === 2 && bV.total === 5,
+      'both outstanding ⇒ 3 of 5 done, 2 to review (got ' + JSON.stringify(bV) + ')');
+    const bHtml = pillHtml(both);
+    t.assert(bHtml.indexOf('60% · 2 to review') !== -1, 'the reported state reads 60% · 2 to review');
+    t.assert(bHtml.indexOf('60% Ready') === -1, 'the reported state is NOT labelled 60% Ready');
+    t.assert(bHtml.indexOf('No blockers') === -1, 'the all-clear line is withheld');
+
+    // 5. No AT view mounted ⇒ the two readers are absent, and the fallback
+    //    degrades to "no invented blocker" rather than to "Ready".
+    const detached = readySb({});
+    const dV = JSON.parse(verdict(detached));
+    t.assert(dV.pct === 100 && dV.pending === 0,
+      'no AT view ⇒ the fallback invents no outstanding work');
+    t.assert(pillHtml(detached).indexOf('100% Ready') !== -1,
+      'and reads 100% Ready, matching the card with no readers either');
+
+    // 6. A disabled plugin removes its pillar from BOTH halves — the pill's
+    //    denominator and the radar dot set — so the count is the work that
+    //    can actually be acted on.
+    const offSb = buildSandbox({
+      storage: {
+        td_gear_checklist: JSON.stringify({ Tent: true }),
+        td_user_profile: JSON.stringify({ emergencyName: 'Alex' }),
+      },
+      winExtras: {
+        atWeatherStepSatisfied: () => false,
+        atGearPackPending: () => false,
+        __tdWeatherService: { getWeatherData: function () { return { days: [{ wind: 7 }] }; } },
+      },
+    });
+    vm.runInContext('_isPluginEnabled = function (id) { return id !== "pitch"; }', offSb);
+    const oV = JSON.parse(vm.runInContext(
+      'JSON.stringify(_brTripDialerReadiness(' + DRAFT + ', { packed: 1, total: 1 }))', offSb));
+    t.assert(oV.total === 4, 'the disabled pitch pillar leaves the denominator (got ' + oV.total + ')');
+    t.assert(oV.pct === 75 && oV.pending === 1, '3 of 4 applicable pillars done, 1 to review');
+    const oHtml = vm.runInContext('_brTripDialerCompanionHtml(' + DRAFT + ')', offSb);
+    t.assert(oHtml.indexOf('75% · 1 to review') !== -1, 'the pill count follows the applicable pillars');
+    t.assert(oHtml.indexOf('>Pitch<') === -1, 'and the disabled pillar is not drawn as a radar dot');
+    // 7. A DAY trip drops the pitch pillar from BOTH halves, for the same
+    //    reason the disabled plugin does in case 6 — and unlike a disabled
+    //    plugin, this is not a user setting the user can see. The rail already
+    //    HIDES the Pitch Guide tab for a trip that does not camp, so the
+    //    briefing fallback must not carry a campsite pillar for a quick day
+    //    fastpack the user can never satisfy.
+    //
+    //    It reads the same canonical owner as every other surface
+    //    (`__tdTripShapeFacts`), which buildSandbox defaults to an overnight
+    //    trip; overriding it here is what makes this a DAY fixture.
+    const daySb = readySb({ __tdTripShapeFacts: function () { return { shape: 'day', overnight: false, quick: true }; } });
+    const dayV = JSON.parse(verdict(daySb));
+    t.assert(dayV.total === 4,
+      'a day trip leaves the pitch pillar out of the denominator (got ' + dayV.total + ')');
+    t.assert(dayV.pct === 100 && dayV.pending === 0,
+      'and the clear day trip is 4 of 4 — the overnight fixture it mirrors was 4 of 5 (got ' + JSON.stringify(dayV) + ')');
+    t.assert(pillHtml(daySb).indexOf('>Pitch<') === -1,
+      'no pitch radar dot is drawn for a day trip');
+    // The radar's aria-label counts the pillars it DRAWS rather than asserting
+    // a fixed five -- a screen reader must not be told about a pillar that is
+    // not on screen (it already lied whenever the pitch plugin was off).
+    t.assert(/aria-label="4-pillar readiness summary"/.test(pillHtml(daySb)),
+      'and the day trip labels its four pillars (got: ' + (/aria-label="[^"]*"/.exec(pillHtml(daySb)) || [''])[0] + ')');
+    t.assert(/aria-label="5-pillar readiness summary"/.test(pillHtml(clear)),
+      'while the overnight fixture still labels five');
+    t.assert(pillHtml(daySb).indexOf('>Route<') !== -1,
+      'the other radar dots are untouched — this is a gate on PITCH, not on the trip');
+    // ANCHOR for the three assertions above: the overnight fixture really does
+    // carry the pillar and its dot, so their absence means something.
+    t.assert(clearV.total === 5 && pillHtml(clear).indexOf('>Pitch<') !== -1,
+      'precondition: the identical overnight fixture does draw the pitch dot');
+
+    // 8. Fails CLOSED: a missing shape owner is not evidence that the trip
+    //    camps. (buildSandbox always installs the seam, so it is removed here.)
+    const noOwnerSb = readySb();
+    noOwnerSb.window.__tdTripShapeFacts = undefined;
+    const nV = JSON.parse(verdict(noOwnerSb));
+    t.assert(nV.total === 4,
+      'with no owner the shape is unknown, so the pitch pillar is withheld, not invented (got ' + nV.total + ')');
+});
 
   return tester.report();
 }

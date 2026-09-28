@@ -182,7 +182,6 @@ export const COMPOSED = [
   { out: 'public/modals.html', entry: 'src/controllers/ModalsController.html', withFixtures: true },
   { out: 'public/environment.html', entry: 'src/views/EnvironmentView.html', withFixtures: true },
   { out: 'public/import-dialog.html', entry: 'src/components/ImportDialog.html', withFixtures: true },
-  { out: 'public/fragments/logic-tuner.html', entry: 'src/components/logicTuner/logicTuner.html' },
   { out: 'public/fragments/all-gear-manager.html', entry: 'src/components/AllGearManager.html' },
   { out: 'public/fragments/map-view.html', entry: 'src/components/MapView.html' },
   // theme.css is emitted by scripts/build-theme-css.mjs into

@@ -63,7 +63,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -73,6 +73,89 @@ function loadHelpers(overrides) {
 
 async function runTests() {
   const tester = new SimpleTester();
+
+  await tester.group('tripPlaceLabel: what a place is CALLED, not where it is (one owner)', (t) => {
+    const { exports: h } = loadHelpers();
+    // The reported bug, in the owner's own terms: `draft.origin` is the
+    // picker's LABEL, so a start point chosen by coordinates reads as
+    // "38.9840,-3.9298" while the name sits beside it in `originName`.
+    t.assert(h.tripPlaceLabel({ origin: '38.9840,-3.9298', originName: 'Toledo', originLat: 38.984, originLon: -3.9298 }, 'origin') === 'Toledo',
+      'a coordinate label with a name beside it resolves to the NAME');
+    t.assert(h.tripPlaceLabel({ origin: 'Yosemite' }, 'origin') === 'Yosemite',
+      'a plain name label is a name');
+    t.assert(h.tripPlaceLabel({ origin: '38.98, -3.93', originObj: { name: 'Cuenca', lat: 38.98, lon: -3.93 } }, 'origin') === 'Cuenca',
+      'the object form supplies the name');
+    // No name anywhere → the coordinates, normalised from lat/lon. Written
+    // loosely on purpose: the answer must be the rebuilt pair, not an echo of
+    // the label, or "a coordinate is not a name" is untestable.
+    t.assert(h.tripPlaceLabel({ origin: '38.98 , -3.93', originLat: 38.984, originLon: -3.9298 }, 'origin') === '38.9840,-3.9298',
+      'a nameless coordinate label is rebuilt from lat/lon');
+    // A coordinate label with no numeric pair is KEPT, not blanked: it is the
+    // only text the draft has.
+    t.assert(h.tripPlaceLabel({ origin: '38.9840,-3.9298' }, 'origin') === '38.9840,-3.9298',
+      'a coordinate label with no lat/lon to rebuild from is kept verbatim');
+    t.assert(h.tripPlaceLabel({ origin: '' }, 'origin') === '' && h.tripPlaceLabel(null, 'origin') === '',
+      'no trip / no origin → empty, never "undefined"');
+    t.assert(h.tripPlaceLabel({ origin: '1,2', originLat: 'x', originLon: 'y' }, 'origin') === '1,2',
+      'a coordinate label whose lat/lon will not parse falls back to the label, not "NaN,NaN"');
+    // The destination end is the same question, not a second rule.
+    t.assert(h.tripPlaceLabel({ originName: 'Toledo', origin: '38.98,-3.93', destination: '-2.0,1.0', destinationName: 'Sabadell' }, 'destination') === 'Sabadell',
+      'the destination end resolves through the same function');
+    t.assert(h.tripPlaceLabel({ originName: 'Toledo', origin: '38.98,-3.93' }, 'destination') === '',
+      'a missing destination is empty, not the origin');
+    // "A → B" keeps its single-sided and empty readings.
+    t.assert(h.tripEndsLabel({ origin: 'A', destination: 'B' }) === 'A → B', 'both ends → "A → B"');
+    t.assert(h.tripEndsLabel({ origin: 'A' }) === 'A', 'one end → that end alone');
+    t.assert(h.tripEndsLabel({}) === '', 'neither end → empty (callers keep their own placeholder)');
+    // The shared coordinate test orderedTripPoints also uses, so the two
+    // cannot drift.
+    t.assert(h.isCoordinateLabel('38.9840,-3.9298') && h.isCoordinateLabel(' 38.98 , -3.93 ') && h.isCoordinateLabel('-1,2'),
+      'isCoordinateLabel accepts a pair in , ; or space separated form');
+    t.assert(!h.isCoordinateLabel('Toledo') && !h.isCoordinateLabel('') && !h.isCoordinateLabel(null),
+      'isCoordinateLabel rejects names, empties and non-strings');
+    // The two halves of this rule must not fork: orderedTripPoints has its own
+    // copy of "a coordinate is not a name" test, and a re-inlined regex there
+    // is behaviourally identical — so no assertion above can see it. This is the
+    // only thing that can: the second question must be ASKED of the owner.
+    const helpers = fs.readFileSync(path.join(__dirname, 'route-ui-helpers.mjs'), 'utf8');
+    const body = helpers.slice(helpers.indexOf('export function orderedTripPoints'));
+    // coordinatePair is the ONE parse of a "lat, lon" label, and
+    // isCoordinateLabel is derived from it — four private copies of this
+    // regex existed across the app before, each with its own separator and
+    // range rule, which is how one surface called a label a coordinate and
+    // another printed it as a name.
+    const pair = h.coordinatePair('38.9840,-3.9298');
+    t.assert(pair && pair.lat === 38.984 && pair.lon === -3.9298,
+      'coordinatePair parses a pair to numbers');
+    t.assert(h.coordinatePair(' 40.42 , -3.70 ') && h.coordinatePair('40.42 -3.70')
+      && h.coordinatePair('40.42;-3.70'),
+      'coordinatePair accepts , ; and space separated forms (one rule for all)');
+    t.assert(h.coordinatePair('Toledo') === null && h.coordinatePair('') === null
+      && h.coordinatePair(null) === null && h.coordinatePair('38.9840,') === null,
+      'coordinatePair rejects names, empties, non-strings and half a pair');
+    t.assert(/export function isCoordinateLabel\(label\) \{\s*return coordinatePair\(label\) !== null;\s*\}/.test(
+      fs.readFileSync(path.join(__dirname, 'route-ui-helpers.mjs'), 'utf8')),
+      'isCoordinateLabel delegates to coordinatePair (no second regex)');
+    t.assert(typeof loadHelpers().win.RouteUiHelpers.coordinatePair === 'function',
+      'coordinatePair rides the window bridge for the classic consumers');
+    t.assert(/return isCoordinateLabel\(s\) \? '' : s;/.test(body),
+      "orderedTripPoints' placeName delegates to isCoordinateLabel (no second copy of the test)");
+    t.assert(!/\^\\\(-\?\\d\+\\\.\\?\\d\*\)\\s\*\[,;\\s\]/.test(body),
+      'orderedTripPoints carries no inlined coordinate regex of its own');
+  });
+
+  await tester.group('the classic bridge exposes the place resolver to its consumers', (t) => {
+    const { win } = loadHelpers();
+    // TripDialerWidget / TripDialerFullWidget call these through
+    // `window.RouteUiHelpers` (classic includes, no imports), so the bridge —
+    // not just the ESM export — is part of the contract.
+    t.assert(typeof win.RouteUiHelpers.tripPlaceLabel === 'function'
+      && typeof win.RouteUiHelpers.tripEndsLabel === 'function'
+      && typeof win.RouteUiHelpers.isCoordinateLabel === 'function',
+      'window.RouteUiHelpers exposes the place resolver (classic-include consumers)');
+    t.assert(win.RouteUiHelpers.tripPlaceLabel({ origin: '1,2', originName: 'Al ones' }, 'origin') === 'Al ones',
+      'the bridge answers the same as the export');
+  });
 
   await tester.group('formatting/escaping helpers behave like the legacy copies', (t) => {
     const { exports: h } = loadHelpers();

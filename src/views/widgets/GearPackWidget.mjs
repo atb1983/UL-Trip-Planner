@@ -27,8 +27,17 @@
  * core/render sources so the same names resolve (MapWidget pattern).
  */
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+// The engine's two tier words, read through the core's own engine handle. The
+// widget held its own 'must' / 'auto' comparisons, which is how a vocabulary
+// rename can leave half a surface still speaking the retired words.
+function _tierWord(which) {
+  const gk = _gk();
+  if (gk && gk.TIER && gk.TIER[which]) return gk.TIER[which];
+  return which === 'OPTIONAL' ? 'optional' : 'recommended';
+}
+
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -1391,7 +1400,14 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '</div>';
     }
     var html = '<div class="' + cardCls + '">' +
-      _gpSummaryFrame(metaTxt, metaCls, progress.total, progress.packed, totalG, _tGp) +
+      _gpSummaryFrame(metaTxt, metaCls, progress.total, progress.packed, _tGp, {
+        // The SAME collapsed reading as the interactive card: the checklist is
+        // unconfirmed while a pre-deploy trip has not had it confirmed, and the
+        // engine's recommended-but-unpacked count (empty in Manual mode, which
+        // is where `missingItems` is already emptied at the detection site).
+        confirmNeeded: !confirmState.packedComplete,
+        recommendedMissing: (missingItems || []).length
+      }) +
       bodyHtml +
     '</div>';
 
@@ -1961,6 +1977,22 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+    // A closet photo can 404 after it was saved. Reveal the item's own glyph
+    // rather than leaving a broken-image box on a row the user is choosing from
+    // — the same contract the Gear Optimizer applies to its own item photos.
+    // `error` does not bubble, so this is capture-phase and introduces no
+    // inline `onerror` (AGENTS.md §3.6). Bound to the SLOT and not to the rows,
+    // because quick-add results are re-rendered on every keystroke.
+    slotEl.addEventListener('error', function (ev) {
+      var img = ev && ev.target;
+      if (!img || !img.getAttribute || img.getAttribute('data-visual-fallback') == null) return;
+      var fallback = img.getAttribute('data-visual-fallback') || '\u{1F4E6}';
+      var host = img.parentNode;
+      if (!host) return;
+      if (typeof img.remove === 'function') img.remove();
+      else if (typeof host.removeChild === 'function') host.removeChild(img);
+      host.textContent = fallback;
+    }, true);
     // This slot's live mount record: its props (so the weight picker's confirm
     // re-renders THIS surface, never another)', and the category tab the user
     // chose last (kept across the re-mount every pack mutation triggers).
@@ -2057,34 +2089,11 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // Merge ghost-packed items back into the list so a recommendation packed
     // without creating it in the closet renders as a real packed row after
     // reloads (and satisfies the missing-detection so its rec row disappears).
-    var ghosts = _getGhostPacked();
-    for (var gk in ghosts) {
-      if (!Object.prototype.hasOwnProperty.call(ghosts, gk) || !ghosts[gk]) continue;
-      var dup = false;
-      for (var gi2 = 0; gi2 < allItems.length; gi2++) {
-        if (allItems[gi2] && (allItems[gi2].name || allItems[gi2].item || '') === gk) { dup = true; break; }
-      }
-      if (dup) continue;
-      var gd = ghosts[gk];
-      var gLayer = (gd && gd.layer && LAYERS[gd.layer]) || null;
-      _insertAtCategoryStart(allItems, {
-        name: gk, item: gk, category: (gd && gd.cat) || 'Essentials',
-        // Re-attach the chip-prefill subcategory so the ghost keeps bucketing
-        // under the same sub across reloads.
-        subcategory: (gd && gd.sub) ? String(gd.cat || 'Essentials') + '>' + gd.sub : undefined,
-        weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true,
-        // Re-attach the missing row's essential flag (persisted on
-        // ghost-pack) so the ghost keeps the MUST badge next to NOT IN
-        // CLOSET across reloads, and its layer so the row strips + buckets
-        // exactly like its recommendation row did.
-        _must: (gd && gd.must) ? true : undefined,
-        // Same for the tier: a RECOMMENDED (not essential) ghost keeps its
-        // badge across reloads. Ghosts stored before `rec` existed simply
-        // carry no tier, which is their previous rendering.
-        _badge: (gd && gd.rec) ? 'auto' : undefined,
-        _layer: gLayer
-      }, (gd && gd.cat) || 'Essentials');
-    }
+    // The merge is Core's seam, not a local loop: the pack's own UNIVERSE
+    // counts this same trip, and a scan that did not know about ghosts would
+    // report a row the widget has already resolved — the count and the list
+    // then describe different collections, which is the whole bug this fixes.
+    _mergeGhostRows(allItems);
 
     // Manual mode is the user's OWN list (user request): the pack starts
     // EMPTY and gear is added by hand — the quick-add search, a category's
@@ -2222,7 +2231,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           var _autoCandidates = [];
           for (var aci = 0; aci < filtered.length; aci++) {
             var _autoIt = filtered[aci];
-            if (!_autoIt || _autoIt._badge !== 'auto') continue;
+            if (!_autoIt || _autoIt._badge !== _tierWord('OPTIONAL')) continue;
             // GearKit's shared selector accepts mapped or raw records, but the
             // pack's canonical layer classifier also understands legacy
             // subcategory names. Project that layer explicitly so both
@@ -2253,7 +2262,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         var _selectedBackpack = false;
         for (var sbi = 0; sbi < filtered.length; sbi++) {
           var sbIt = filtered[sbi];
-          if (sbIt && sbIt._badge === 'auto' && _sharedSelected &&
+          if (sbIt && sbIt._badge === _tierWord('OPTIONAL') && _sharedSelected &&
               _sharedSelected[sbIt._name || sbIt.name || sbIt.item || ''] &&
               _catOfItem(sbIt) === 'Backpack') {
             _selectedBackpack = true;
@@ -2287,8 +2296,8 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           // automatic one-per-layer recommendation. Without this guard, an
           // unticked compatible alternative could not remain beside the pick
           // even when the user had already added it to the trip checklist.
-          if (lIt._badge === 'auto' && _sharedSelected && !_sharedSelected[lName] && !lPresent) continue;
-          if (lIt._badge === 'auto' && _layer(lIt).cls === 'carry' && !lPresent) {
+          if (lIt._badge === _tierWord('OPTIONAL') && _sharedSelected && !_sharedSelected[lName] && !lPresent) continue;
+          if (lIt._badge === _tierWord('OPTIONAL') && _layer(lIt).cls === 'carry' && !lPresent) {
             if (_presentCarry || _carryRecommended) continue;
             _carryRecommended = true;
           }
@@ -2374,11 +2383,24 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       categorized[cat].push(f);
     }
 
+    // The gap-fill rows the list is about to draw, handed to Core so the pack's
+    // progress count, its Pack All / Unpack All counters and the confirm CTA
+    // name the same rows the list does. `missingItems` is FINAL here — the
+    // strategy projection above has already dropped each role's non-picked
+    // twins and every row a visible item already answers for, which is
+    // exactly why this cannot be re-derived in Core (a second scan reports
+    // those dropped twins back: `Flat Tarp` beside `Groundsheet`).
+    var _renderedExtra = [];
     for (var mi = 0; mi < missingItems.length; mi++) {
-      var mcat = _catOfItem(missingItems[mi]);
+      var mItem = missingItems[mi];
+      if (!mItem) continue;
+      var mRowName = mItem._name || mItem.name || mItem.item;
+      var mcat = _catOfItem(mItem);
       if (!_isCategoryAllowed(mcat, draft)) continue;
       if (!categorized[mcat]) categorized[mcat] = [];
+      if (mRowName) _renderedExtra.push(mRowName);
     }
+    _setRenderedExtraRows(_renderedExtra);
 
     // ALWAYS render the canonical main categories (GearTaxonomy ORDER) even
     // when empty (user request: "always show all the main categories, no
@@ -2415,6 +2437,9 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     //            writes added rows as unpacked, so `!== undefined` is the one
     //            test that separates "added" from "not added yet".
     _derivedHydrationNames = {};
+    // Derived AUTO hydration rows are rows of the same list, so they join the
+    // gap-fill rows already published above. A list of 30 under a "27 of 27
+    // Packed" badge is the same disagreement the gap-fill rows used to cause.
     try {
       // Rows are user-facing copy, so the SAME flat-key resolver every other
       // pack string uses is passed in (they used to render English-only) — and
@@ -2442,13 +2467,18 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         }
         if (!hdup) categorized[hcat].push(hr);
         _derivedHydrationNames[hr.name] = true;
+        // Only a row that was really placed counts: a pack-mode-suppressed or
+        // category-filtered row is not on screen, so it must not enter the
+        // denominator either.
+        if (!hdup) _renderedExtra.push(hr.name);
       }
     } catch (_) { /* scenario math is best-effort — the pack renders without it */ }
+    _setRenderedExtraRows(_renderedExtra);
 
     var mustCount = 0, autoCount = 0;
     for (var bi = 0; bi < filtered.length; bi++) {
-      if (filtered[bi]._badge === 'must') mustCount++;
-      else if (filtered[bi]._badge === 'auto') autoCount++;
+      if (filtered[bi]._badge === _tierWord('RECOMMENDED')) mustCount++;
+      else if (filtered[bi]._badge === _tierWord('OPTIONAL')) autoCount++;
     }
 
     // The filter tabs must count the ROWS THE BODY RENDERS, which is a
@@ -2560,18 +2590,27 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // no-forecast / weather-off variant.)
     var pcNoWx = !hasWeather || !weatherPluginEnabled || isApiKeyMissing;
     var pcCollapsed = pcNoWx ? true : _gpWxBannerCollapsed;
-    var pcRules = (mustCount + autoCount) || 3;
+    // The chip states the MODE, not a rule count. It used to read "N rules"
+    // and the sentence beside it promised that the "MUST / AUTO badges below
+    // follow these rules" — that named the retired Pack List Optimizer's
+    // rules table, which no longer exists. The pack is built by the GearKit
+    // strategy plan, so the honest label is the mode itself. Ultralight keeps
+    // its own word: it is a different plan, not a synonym for Recommended.
     var pcIcon = pcNoWx ? '\u26A0\uFE0F' : (currentStrategy === 'manual' ? '\uD83C\uDF24\uFE0F' : '\u26A1');
     var pcChip = pcNoWx
       ? '<span class="gp-pc-chip gp-pc-chip--warn">No forecast</span>'
       : (currentStrategy === 'manual'
         ? '<span class="gp-pc-chip gp-pc-chip--manual">Manual</span>'
-        : '<span class="gp-pc-chip gp-pc-chip--rules">' + pcRules + ' rules</span>');
+        : '<span class="gp-pc-chip gp-pc-chip--rec">'
+          + (currentStrategy === 'ultralight' ? 'Ultralight' : 'Recommended') + '</span>');
+    // The non-manual mode has nothing to add after the chip: it IS the label
+    // now, and the trigger pills to the right already say what the weather did.
+    // An empty sentence is left unrendered rather than shipped as a blank span.
     var pcStatusTxt = pcNoWx
       ? '<b>' + (!weatherPluginEnabled ? 'Weather off' : (isApiKeyMissing ? 'No weather key' : 'No forecast')) + '</b> \u00b7 add a key for live gear logic. Manual mode.'
       : (currentStrategy === 'manual'
         ? 'Your list \u00b7 weather is <b>advisory</b> only'
-        : '<b>Weather-driven pack logic</b> \u00b7 MUST / AUTO badges below follow these rules');
+        : '');
     var pcDiscloseLbl = currentStrategy === 'manual' ? 'Advisory' : 'Weather rules';
     // Expandable detail only when live weather context can say more than the
     // status row (no forecast / plugin off / key missing = static status).
@@ -2604,13 +2643,14 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         ? ' data-gp-wx-toggle="1" role="button" tabindex="0" aria-controls="gp-wx-body" aria-expanded="' + (pcCollapsed ? 'false' : 'true') + '"'
         : '') + '>' +
       '<span class="gp-pc-status-ic" aria-hidden="true">' + pcIcon + '</span>' +
-      '<span class="gp-pc-status-txt">' + pcChip + '<span>' + pcStatusTxt + '</span></span>' +
+      '<span class="gp-pc-status-txt">' + pcChip
+        + (pcStatusTxt ? '<span>' + pcStatusTxt + '</span>' : '') + '</span>' +
       '<span class="gp-pc-pills">' + _triggerStrip(wxCtx, draft, hasWeather, true) + '</span>' +
       '</div>';
     // Row 3 — expandable detail only (no second collapsible head).
     if (pcCanExpand) {
       body += '<div class="gp-pc-row3 gp-wx-body" id="gp-wx-body">';
-      body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing);
+      body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing, draft);
       body += _triggerStrip(wxCtx, draft, hasWeather);
       body += '</div>';
     }
@@ -2687,23 +2727,22 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           _weatherDemoBadge() +
         '</div>' +
       '</div>' +
-      // Mini version (data-widget-state="mini") — compact stat row shown
-      // when the widget is collapsed via the ⋯ menu. Hidden by default.
-      '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
-        '<div class="gp-mini-row">' +
-          '<span class="mp-ico" aria-hidden="true">' + (wxCtx && wxCtx.icon ? wxCtx.icon : '&#127754;') + '</span>' +
-          '<span class="gp-mini-pct">' + (progress.total > 0 ? progress.pct + '%' : '\u2014') + '</span>' +
-          '<div class="gp-mini-info">' +
-            '<span class="gp-mini-label">' + (progress.total > 0
-              ? progress.packed + '/' + progress.total + ' packed'
-              : _tGp('widget.gearpack.badgeEmpty', 'No items yet')) + '</span>' +
-            '<span class="gp-mini-wt">' + _fmtWt(carryWt) + '</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="gp-mini-bar" aria-hidden="true">' +
-          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, progress.pct) + '%"></div>' +
-        '</div>' +
-      '</div>' +
+      // Mini version (data-widget-state="mini") — the collapsed reading, shown
+      // when the widget is collapsed via the ⋯ menu. Hidden by default. Built
+      // by the SAME seam the read-only summary card uses (gpMiniPreviewHtml),
+      // so the two Gear Pack surfaces can never state a collapsed card
+      // differently. The recommended count is passed only when a strategy
+      // drives the pack: the missing scan is already empty in Manual mode, and
+      // the caller says so explicitly rather than letting a manual list borrow
+      // the word "recommended".
+      gpMiniPreviewHtml({
+        icon: (wxCtx && wxCtx.icon ? wxCtx.icon : '&#127754;'),
+        t: _tGp,
+        total: progress.total,
+        packed: progress.packed,
+        confirmNeeded: !!(showConfirm && preDeploy && !confirmState.packedComplete),
+        recommendedMissing: currentStrategy === 'manual' ? 0 : (missingItems || []).length
+      }) +
       body +
       // V3 parity: Gear Picker swap dialog — SHARED drawer
       // (GearSwapDialog.mjs, window bridge). The SAME dialog the Gear
@@ -3317,7 +3356,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           must: matchItem && matchItem._must === true,
           // The recommendation's own tier travels with the ghost so a packed
           // suggestion keeps its RECOMMENDED badge (not just its identity).
-          rec: !!(matchItem && matchItem._badge === 'auto' && matchItem._must !== true)
+          rec: !!(matchItem && matchItem._badge === _tierWord('OPTIONAL') && matchItem._must !== true)
         });
         if (recCb && toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true && !matchIsCloset) {
           if (window.globalShowToast) {
@@ -3346,7 +3385,24 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       var packCatBtn = e.target.closest('.gp-pack-btn[data-gp-pack-cat]');
       if (packCatBtn) {
         var packCat = packCatBtn.getAttribute('data-gp-pack-cat');          if (packCat) {
-          var categoryResult = gearPackChecklistMutation('category', { items: categorized[packCat] || [] });
+          // The category's RECOMMENDATION rows are part of the same subject: the
+          // group header counts them ("N left"), so Pack all must cover them or
+          // the counter it sits beside can never reach zero (user report: the
+          // recommended rows "aren't automatically packed"). Each one then packs
+          // through the same transition as its own checkbox — the closet match
+          // for an owned row, a ghost placeholder otherwise.
+          var packCatRecs = [];
+          for (var pcr = 0; pcr < (missingItems || []).length; pcr++) {
+            var pcrRow = missingItems[pcr];
+            if (!pcrRow) continue;
+            if ((pcrRow._displayCategory || _catOfItem(pcrRow)) !== packCat) continue;
+            packCatRecs.push(pcrRow);
+          }
+          var categoryResult = gearPackChecklistMutation('category', {
+            items: categorized[packCat] || [],
+            recs: packCatRecs,
+            category: packCat
+          });
           var pAnyUnpacked = categoryResult.anyUnpacked;
           _capturePackSnapshot();
           mountGearPackWidget(slotEl, props);
@@ -3845,12 +3901,23 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // placeholder) for the empty slot (user request: the chip should go to
       // the quick add and prefill the subcategory instead of opening the
       // create-new-item dialog).
-      var addSubBtn = e.target.closest('[data-gp-add-sub]');
+      //
+      // CATEGORY add (data-gp-add-cat) is the same journey for a group with no
+      // canonical subcategories at all — Backpack and Other, whose `subs()` is
+      // empty. It is one handler, not a copy: the only difference is an EMPTY
+      // sub, because a sub of "Backpack" is a subcategory that does not exist
+      // and would filter the search to nothing. The search input is left EMPTY
+      // for the same reason (prefilling it with the category name would search
+      // the closet for the literal word "Backpack").
+      var addSubBtn = e.target.closest('[data-gp-add-sub],[data-gp-add-cat]');
       if (addSubBtn) {
-        var addSubLabel = addSubBtn.getAttribute('data-gp-add-sub') || '';
+        var isCatAdd = !!addSubBtn.getAttribute('data-gp-add-cat');
+        var addSubLabel = isCatAdd ? '' : (addSubBtn.getAttribute('data-gp-add-sub') || '');
         var addSubGrp = addSubBtn.closest ? addSubBtn.closest('.gp-group') : null;
-        var addSubCat = addSubGrp ? (addSubGrp.getAttribute('data-gp-cat') || '') : '';
-        if (addSubLabel) {
+        var addSubCat = isCatAdd
+          ? (addSubBtn.getAttribute('data-gp-add-cat') || '')
+          : (addSubGrp ? (addSubGrp.getAttribute('data-gp-cat') || '') : '');
+        if (addSubCat || addSubLabel) {
           // The pill carries the chip's category + sub: it filters results to
           // that category, sets where a "Pack as new (not in closet)" ghost
           // lands (kept through reloads + the Add-to-Closet prefill), and is
@@ -4100,7 +4167,8 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         var cat = (String(it.category || '') + ' ' + _catLabel(_catOfItem(it))).toLowerCase();
         // Subcategory match (user request: the empty-sub chip prefills the
         // search with the sub label, so results must match items by their
-        // subcategory — the derived caption ('Camp Layer') or the raw
+        // subcategory — the normalized caption ('Static', via _subCaption,
+        // which folds the pre-rename 'Camp Layer' onto it) or the raw
         // display token).
         var sub = (_subCaption(it) || (it.subcategory ? String(it.subcategory) : '')).toLowerCase();
         return nm.indexOf(term) >= 0 || cat.indexOf(term) >= 0 || sub.indexOf(term) >= 0;
@@ -4183,7 +4251,11 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         // .gp-qa-info); clicking the result row opens the same item-details
         // popover the pack rows use (_buildQaDetailHtml → _detailPopover).
         rHtml += '<div class="gp-item gp-qa-result">' +
-          '<span class="gp-qa-ico">' + _thumb(m) + '</span>' +
+          // The item's OWN visual, not the category glyph (user report: two
+          // backpacks both read 🎒). Resolved by the same owner the pack rows
+          // and the detail popover use, so a row and its popover cannot show
+          // two different pictures of one item.
+          '<span class="gp-qa-ico">' + _itemVisual(m, _catOfItem(m), { cls: 'gp-qa-img' }) + '</span>' +
           '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span>' +
           '<span class="gp-qa-badges">' +
             '<span class="gp-qa-badge gp-qa-badge-temp" style="background:' + tempI.bg + ';border-color:' + tempI.bd + ';color:' + tempI.tx + ';">' + _esc(tempI.icon + ' ' + tempI.label) + '</span>' +
@@ -4453,6 +4525,10 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '.gp-bp-chip--amber { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.35); color:#fcd34d; } ' +
       '.gp-bp-chip--red { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.35); color:#fca5a5; } ' +
       '.gp-bp-chip--info { background:rgba(59,130,246,0.07); border-color:rgba(59,130,246,0.3); color:#93c5fd; } ' +
+      // The Base Pack Weight advice the card absorbed from the weight card's
+      // retired ⓘ popover: a warning tone that reads as "do this", not "this is
+      // bad news" (the red variant is reserved for an over-comfort load).
+      '.gp-bp-chip--warn { background:rgba(245,158,11,0.09); border-color:rgba(245,158,11,0.35); color:#fcd34d; } ' +
       // width:auto + margin:0 + flex:0 0 auto neutralize the legacy unscoped
       // `button { width:100%; margin-top:25px }` / `input, select, button {
       // width:100%; margin-top:10px; padding:20px; font-size:20px }` from
@@ -4633,6 +4709,11 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '.gp-qa-result > * { margin-top:0; margin-bottom:0; } ' +
       '.gp-qa-result:hover { background:rgba(6,182,212,0.08); } ' +
       '.gp-qa-ico { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; } ' +
+      // The item's own photo, inside the same 30px box the glyph used. Sized
+      // down from the box (not stretched to it) so the chip keeps its rounded
+      // border and the row does not change height when a picture replaces a
+      // glyph. `object-fit:cover` so a square product photo does not letterbox.
+      '.gp-qa-ico .gp-qa-img { width:22px; height:22px; border-radius:6px; object-fit:cover; display:block; background:rgba(255,255,255,0.04); } ' +
       '.gp-qa-info { flex:1; min-width:0; display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:2px 6px; } ' +
       '.gp-qa-name { display:block; font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; } ' +
       '.gp-qa-cat { font-size:10px; font-weight:600; color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap; } ' +
@@ -4674,7 +4755,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '.gp-pc-status-txt { font-size:11px; color:var(--text-secondary,#94a3b8); min-width:0; flex:1; display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; } ' +
       '.gp-pc-status-txt b { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
       '.gp-pc-chip { font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; padding:1px 6px; border-radius:999px; white-space:nowrap; } ' +
-      '.gp-pc-chip--rules { background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#6ee7b7; } ' +
+      '.gp-pc-chip--rec { background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#6ee7b7; } ' +
       '.gp-pc-chip--manual { background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.3); color:#38bdf8; } ' +
       '.gp-pc-chip--warn { background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); color:#fbbf24; } ' +
       '.gp-pc-pills { display:flex; flex-wrap:wrap; gap:5px; min-width:0; } ' +
@@ -4822,11 +4903,23 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
       '.gp-wx-txt { flex:1; font-size:11.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-txt strong { color:var(--text-primary,#f8fafc); } ' +
-      '.gp-txt-must { color:#ff7675; font-weight:700; } ' +
       '.gp-txt-auto { color:#67e8f9; font-weight:700; } ' +
       '.gp-hl-cold { color:#67e8f9; font-weight:700; } ' +
       '.gp-hl-warm { color:#fdba74; font-weight:700; } ' +
       '.gp-hl-rain { color:#93c5fd; font-weight:700; } ' +
+      // The advisory's per-trigger clauses. Each colour is one this
+      // stylesheet ALREADY ships on a highlight or a forecast pill (cold /
+      // heat / rain / the overnight lavender), so a trigger clause cannot
+      // introduce a hue the same card does not use elsewhere.
+      '.gp-txt-trigger { font-weight:700; } ' +
+      '.gp-txt-cold { color:#67e8f9; } ' +
+      '.gp-txt-warm { color:#fdba74; } ' +
+      '.gp-txt-rain { color:#93c5fd; } ' +
+      '.gp-txt-wind { color:#c4b5fd; } ' +
+      // The advisory's own “nothing else is going on” statement — the one
+      // branch that replaces the trigger clauses, so the reader can tell a
+      // quiet trip from a truncated one.
+      '.gp-txt-nominal { color:var(--text-tertiary,#64748b); font-weight:600; } ' +
       // Forecast pills render directly (the collapsible 'Forecast Window'
       // header was removed — user request).
       // The pills are CONTENT-SIZED (`flex:0 1 auto` + a wrapping row): each
@@ -4965,8 +5058,6 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '.gp-weight { width:48px; font-family:var(--font-display,Sora,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
       '.gp-weight:hover { color:var(--text-primary,#f8fafc); } ' +
       '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { min-width:50px; width:auto; } .gp-weight { width:42px; } } ' +
-      '.gp-item-must { background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.3); border-radius:10px; } ' +
-      '.gp-item-must:hover { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.55); } ' +
       '.gp-item-rec { background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.3); border-radius:10px; } ' +
       '.gp-item-rec:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.55); } ' +
       // Derived AUTO hydration rows — sky-blue tint + dashed border so they
@@ -5096,22 +5187,34 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
       '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
-      // Gear Pack mini preview (collapsed state) — packed percentage, count and
-      // carried weight. The box is the mini contract's: `padding: 0 !important`
-      // keeps the widget off the row's box (it owns its CONTENTS only), and the
-      // row's 28px budget is spent on the reading — the progress BAR is the
-      // expanded card's, exactly like HydrationTracker hides its sub + bar in
-      // mini, so the pair the card is judged on (how much is packed, how heavy)
-      // fits instead of being clipped.
-      '.gearpack-mini { display:flex; flex-direction:column; justify-content:center; gap:2px; padding:0 !important; } ' +
-      '.gp-mini-row { display:flex; align-items:center; gap:8px; } ' +
-      '.gp-mini-pct { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:15px; letter-spacing:-0.5px; color:var(--success,#10b981); line-height:1; min-width:34px; } ' +
-      '.gp-mini-info { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; } ' +
-      '.gp-mini-label { font-size:9px; font-weight:700; color:var(--text-secondary,#94a3b8); line-height:1.2; } ' +
-      '.gp-mini-wt { font-family:var(--font-display,Sora,sans-serif); font-weight:800; font-size:11px; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; line-height:1.2; } ' +
-      '.gp-mini-bar { height:4px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; } ' +
-      '[data-widget-state="mini"] .gp-mini-bar { display:none; } ' +
-      '.gp-mini-bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#a3e635); transition:width 0.4s cubic-bezier(0.22,1,0.36,1); } ' +
+      // Gear Pack mini preview (collapsed state) — the pack's state and
+      // nothing else (user request: "the mini version should just say if the
+      // user has packed and how many or it not and still need to confirm gear,
+      // and or if x recommended items are still not packed"). It used to carry
+      // a percentage, a carried weight and a progress bar; the percentage's
+      // reserved 34px column (.gp-mini-pct) is what pushed the actual reading
+      // ~65px right of the card's content edge (user report: "the content is
+      // not offset the outer container"), and the bar was `display:none` in
+      // mini state anyway — dead markup in every collapsed card. Both are gone
+      // from the MARKUP (GearPackRender.gpMiniPreviewHtml), not merely hidden.
+      //
+      // The box is the mini contract's: `padding: 0 !important` keeps the widget
+      // off the row's box (it owns its CONTENTS only). `align-items: stretch`
+      // is the HORIZONTAL axis of this column flex — the row takes the card's
+      // full content width, and `justify-content: center` is the VERTICAL one
+      // (the reading sits centred in the row's 28px). Flipping the two is the
+      // tempting wrong fix; the reading is left-aligned by the row's
+      // `justify-content: flex-start`, not by this container.
+      '.gearpack-mini { display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:2px; padding:0 !important; } ' +
+      '.gp-mini-row { display:flex; align-items:center; justify-content:flex-start; gap:8px; width:100%; min-width:0; } ' +
+      '.gp-mini-info { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; text-align:left; } ' +
+      '.gp-mini-label { font-size:10px; font-weight:700; color:var(--text-primary,#f8fafc); line-height:1.2; } ' +
+      // The note says what the count cannot: an unconfirmed checklist, and (in a
+      // strategy-driven pack) how many recommended items are still unpacked. It
+      // is quieter than the reading, and the unconfirmed state — the one that
+      // blocks Start Trip — is the only one that earns the attention colour.
+      '.gp-mini-note { font-size:8px; font-weight:700; color:var(--text-tertiary,#64748b); line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gp-mini-note--warn { color:var(--warning,#f59e0b); } ' +
       // Collapse rules — when the widget is collapsed (data-widget-state="mini"),
       // hide the interactive checklist / summary body and show only the mini-preview.
       '.gp-summary-card[data-widget-state-hidden] > :not(.widget-mini-preview):not(.w-h) { display:none !important; } ' +
@@ -5134,7 +5237,15 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       var title = _tGp('widget.gearpack.modal.title', 'Gear Checklist');
       return {
         title: title,
-        titleHtml: _gpModalIcon('svgBackpack', 'gp-em-ico') + _esc(title),
+        // The gear-pack mark is ONE thing in this app: 🎒, the same glyph the
+        // widget catalogue, the inspector panel header and the Briefing gear
+        // cell all show. This title used to draw a one-off `svgBackpack`
+        // inline SVG instead, whose rounded body + two inner rules read as a
+        // CLIPBOARD (user report: "use the gear pack icon") — and it was the
+        // only consumer of that icon, so it is retired rather than kept as a
+        // second gear-pack mark. `.gp-em-ico` was already styled for a glyph
+        // (20px + the cyan glow), which the stroked SVG only diluted.
+        titleHtml: '<span class="gp-em-ico" aria-hidden="true">\uD83C\uDF92</span>' + _esc(title),
         noteHtml: _esc(_tGp('widget.gearpack.modal.note', 'Toggles save to your pack instantly.')),
         closeLabel: _esc(_tGp('widget.gearpack.modal.close', 'Close edit pack')),
         breakdownLabel: _esc(_tGp('widget.gearpack.modal.breakdown', 'Pack breakdown')),

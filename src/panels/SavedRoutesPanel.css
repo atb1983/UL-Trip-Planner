@@ -362,7 +362,16 @@
    them, which would push the clipboard into the middle of the row instead of
    against the badge it belongs with. Used on the course rows only; the
    condensed view's badge stays a direct child (its own auto margin is right). */
+/* The meta tail holds two icons side by side — the route-calculated status
+   chip and the offline cache badge — and they are the same KIND of thing: a
+   small square icon chip. They were sized as two unrelated objects, so the row
+   read as a 21x11 pill next to a 29x28 button (measured in Chromium: 8px
+   narrower, 17px shorter), which is the mismatch reported.
+
+   ONE box, declared here, on the element that owns both. `--sr-icon-box` is
+   the single source for the size; the two rules below only state it. */
 .sr-meta-tail {
+  --sr-icon-box: 28px;
   margin-left: auto;
   display: inline-flex;
   align-items: center;
@@ -379,15 +388,24 @@
 .sr-cache-badge {
   margin-left: auto;
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 28px; height: 28px; padding: 0 7px;
+  /* Explicit square from the shared box. `width` AND `min-width` are stated
+     because the badge is a <button>: without min-width a legacy unscoped
+     `button { width: 100% }`-style rule can stretch it, and the pair would
+     drift apart again (the AGENTS.md 5.1 bare-element leak). */
+  width: var(--sr-icon-box, 28px);
+  min-width: var(--sr-icon-box, 28px);
+  height: var(--sr-icon-box, 28px);
+  padding: 0;
   border-radius: 6px;
   border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.04);
-  font-size: 10px; line-height: 1;
+  font-size: 11px; line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
+  box-sizing: border-box;
   transition: all 0.15s;
 }
+
 .sr-cache-badge.cached {
   color: var(--success, #10b981);
   border-color: rgba(16,185,129,0.25);
@@ -423,6 +441,23 @@
   border-radius: 4px;
   line-height: 1;
   white-space: nowrap;
+}
+/* An ICON-ONLY status chip (the route-calculated pip, which carries no
+   `.sr-route-status-label`) is the same kind of object as the cache badge, so
+   it takes the same square box and radius. The label-bearing variants
+   (Cached / Partial) stay pills — a word does not belong in a square.
+
+   `:has()` is the discriminator, and it is already used in 15 places across
+   these stylesheets, so it is not a new browser requirement for this app. */
+.sr-route-status-item:not(:has(.sr-route-status-label)) {
+  width: var(--sr-icon-box, 28px);
+  min-width: var(--sr-icon-box, 28px);
+  height: var(--sr-icon-box, 28px);
+  padding: 0;
+  border-radius: 6px;
+  font-size: 11px;
+  justify-content: center;
+  box-sizing: border-box;
 }
 .sr-route-status-item.is-calc {
   color: var(--success, #10b981);

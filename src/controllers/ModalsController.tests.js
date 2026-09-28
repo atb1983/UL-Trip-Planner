@@ -196,6 +196,69 @@ function clickEvent(target) {
   assert(overlay.classList.contains('open'), 'overlay reaches open state after rAF');
 }
 
+// ── 1a. A dialog that carries a LIST may take the space it can get; a
+//      one-line prompt stays compact ─────────────────────────────────
+// User request: the hazard review (a gear row plus every HIGH/MED advisory
+// with its mitigation) was sized like "Delete this item?" — 560px wide with a
+// 130px list window, so four hazards meant one hazard and a scrollbar nobody
+// was looking for.
+//
+// The rule is CONTENT, not viewport, because a wide box around two words
+// reads as broken. `--rich` is set from the SAME `itemsHtml` that decides
+// whether the list renders, so the two can never disagree.
+{
+  const rich = makeHarness();
+  rich.win.globalShowConfirmDialogV2({
+    title: 'Review serious hazards',
+    message: 'These conditions may affect your route.',
+    confirmLabel: 'Acknowledge & Review Gear',
+    cancelLabel: 'Cancel',
+    items: [
+      { emoji: '🎒', title: 'Gear pack not confirmed', sub: 'No gear packed yet' },
+      { emoji: '🌧️', severity: 'high', title: 'High rain probability 100%', sub: 'Waterproof layers essential.' },
+      { emoji: '🌊', severity: 'med', title: 'Flash flood risk', sub: 'Avoid dry riverbeds.' },
+    ],
+  });
+  const richCard = rich.doc.getElementById('gconfirm-overlay').children[0];
+  assert(richCard.className.indexOf('gconfirm-card--rich') !== -1,
+    'a dialog with an items list gets the --rich modifier (got className "' + richCard.className + '")');
+  assert(richCard.innerHTML.indexOf('gconfirm-items') !== -1,
+    '…and it really rendered the list, so the modifier and the content agree');
+
+  const compact = makeHarness();
+  compact.win.globalShowConfirmDialogV2({
+    title: 'Delete?', message: 'Really?', confirmLabel: 'Delete', cancelLabel: 'Cancel',
+  });
+  const compactCard = compact.doc.getElementById('gconfirm-overlay').children[0];
+  assert(compactCard.className === 'gconfirm-card',
+    'a prompt with no items stays exactly as it was (got "' + compactCard.className + '")');
+  assert(compactCard.innerHTML.indexOf('gconfirm-items') === -1,
+    '…and renders no list at all');
+
+  // The CSS that makes the difference, pinned at the source. Both bounds are
+  // viewport-relative so a short window shrinks the dialog instead of letting
+  // the actions row fall off the bottom, and only the LIST may give space
+  // back — the title, message and actions stay put however many rows arrive.
+  const cssBlock = controllerSource.slice(
+    controllerSource.indexOf('const GCONFIRM_CSS = ['),
+    controllerSource.indexOf('].join("\\n");', controllerSource.indexOf('const GCONFIRM_CSS = ['))
+  );
+  assert(/\.gconfirm-card \{[\s\S]*?max-width: 560px;/.test(cssBlock),
+    'the base card keeps its 560px cap (every other confirm in the app is unchanged)');
+  assert(/\.gconfirm-card--rich \{[\s\S]*?max-width: 820px;/.test(cssBlock),
+    'a list-bearing dialog may use 820px');
+  assert(/max-height: calc\(100dvh - 32px\)/.test(cssBlock),
+    'and is clamped to the viewport so the actions can never fall off the bottom');
+  assert(/max-height: calc\(100vh - 32px\)/.test(cssBlock),
+    '…with a vh fallback for engines without dvh');
+  assert(/\.gconfirm-card--rich \.gconfirm-items \{[\s\S]*?max-height: min\(46dvh, 420px\);/.test(cssBlock),
+    'the LIST is the part that grows with the room available, capped at 420px');
+  assert(/\.gconfirm-card--rich \.gconfirm-items \{[\s\S]*?min-height: 0;/.test(cssBlock),
+    'min-height:0 so the list can actually shrink inside the clamped flex card');
+  assert(/\.gconfirm-card--rich \.gconfirm-actions \{ margin-top: 0;/.test(cssBlock),
+    'flex columns do not collapse margins — the collapsed gap is restated, not doubled');
+}
+
 // ── 1b. messageHtml — opt-in rich message renders unescaped; plain
 //      message stays escaped (output-boundary contract) ────────────
 {

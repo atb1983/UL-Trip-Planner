@@ -264,10 +264,25 @@
    pill's `.day-dot` child retired with the Weather Timeline mini row (user
    request: "remove the day-dot") — the label IS the day, so a dot stated
    nothing it did not, and re-adding one has to be deliberate.
-   PitchWidget / PitchFullWidget already ship dot-free tabs of their own. */
+   PitchWidget / PitchFullWidget already ship dot-free tabs of their own.
+
+   COMPACT BY DEFAULT (user request: "you can make this more compact (less
+   height)"): the pill is a single short label with nothing beside it, and it
+   sat in a row of up to N trip days, so its HEIGHT is spent out of the card's
+   vertical budget for a switcher. The height came from two places — the 2px of
+   vertical padding and, mostly, the INHERITED line-height (a 9px label in a
+   ~1.5 line box). Hence `padding: 1px 7px` + an explicit `line-height: 1.1`,
+   which takes a tab from ~20px to ~15px without touching the type size (the
+   9px is what keeps a 2–10 day row legible at a glance). A surface that needs
+   a roomier target must say so in its OWN stylesheet and own the trade-off
+   there — do NOT re-loosen this rule, which is what made the Conditions day
+   strip (id=td-env-day-row) render taller than its selector earns.
+   Touch note: at ~15px these tabs are a pointer/keyboard affordance, not a
+   44px target; on a touch screen the day scope is reachable from the widget's
+   own full view. */
 .wt-mn-tabs {
     display: flex;
-    gap: 5px;
+    gap: 4px;
     flex-wrap: wrap;
     justify-content: center;
     padding: 0 2px;
@@ -275,8 +290,9 @@
 .wt-mn-tab {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
+    gap: 3px;
+    padding: 1px 7px;
+    line-height: 1.1;
     border-radius: 999px;
     font-size: 9px;
     font-weight: 700;

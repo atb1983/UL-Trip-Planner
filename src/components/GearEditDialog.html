@@ -2600,7 +2600,7 @@
         // canonical GearTaxonomy order; the runtime sync below re-asserts it
         // from the bridge so this fallback can never drift.
         { id: "Accessories", label: "🧣 Accessories" }, { id: "Gloves", label: "🧤 Gloves" },
-        { id: "Active Layer", label: "🏃 Active Layer" }, { id: "Camp Layer", label: "⛺ Camp Layer" },
+        { id: "Active Layer", label: "🏃 Active Layer" }, { id: "Static", label: "⛺ Static" },
         { id: "Shell", label: "🛡️ Shell" }, { id: "Bottoms", label: "👖 Bottoms" },
         { id: "Socks", label: "🧦 Socks" }, { id: "Shoes", label: "👟 Shoes" }
       ]},
@@ -2664,6 +2664,22 @@
     };
     if (Array.isArray(subRaw)) subRaw.forEach(_pushSubTokens);
     else if (typeof subRaw === 'string' && subRaw.trim()) _pushSubTokens(subRaw);
+    // ── Subcategory value migration: 'Camp Layer' → 'Static' ──────────
+    // Same pattern as the category migration below, for the renamed Clothing
+    // sub: an item saved before the rename still carries
+    // 'Clothing 🧥>Camp Layer', and the dialog must open on the 'Static' pill
+    // (and save 'Static') instead of falling back to the category's first sub.
+    // The alias table lives in GearTaxonomy so the read path, the edit dialog
+    // and the one-pass store migration cannot disagree about it.
+    const _subAlias = { 'camp layer': 'Static', 'camp': 'Static' };
+    currentSubTokens = currentSubTokens.map(function (t) {
+      const s = String(t);
+      const gt = s.lastIndexOf('>');
+      const parent = gt >= 0 ? s.slice(0, gt + 1) : '';
+      const last = (gt >= 0 ? s.slice(gt + 1) : s).trim();
+      const canon = _subAlias[last.toLowerCase()];
+      return canon ? parent + canon : s;
+    });
 
     let currentCats = window.globalSplitGearMultiValue(currentCategory);
     // ── Taxonomy migration (8-category set) ────────────────────────────

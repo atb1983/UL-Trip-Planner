@@ -2,6 +2,49 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+/**
+ * Restore ONE place (origin / destination) from a saved draft, in ONE order.
+ *
+ * `tdSetField` treats a known name as authoritative and STORES it — that is the
+ * fix for "the start point field kept a coordinate label" — so the name must be
+ * in place BEFORE the field write, and must be CLEARED when the draft carries
+ * none. In the other order, or with the name left alone, the field adopts
+ * whatever the mount prefill happened to leave behind: edit a second trip and
+ * its start point gets labelled with the first trip's home base.
+ *
+ * Every restore path (resume, hydrate-edit, Active Trip → edit round-trip) goes
+ * through this one function, so that ordering cannot be re-broken site by site.
+ */
+globalThis.tdRestorePlaceLabel = function tdRestorePlaceLabel(canvasEl, st, draft, role) {
+  if (!st) return;
+  var key = (role === 'destination') ? 'destination' : 'origin';
+  var label = String((draft && draft[key]) || '');
+  if (!label) {
+    // Nothing in the draft: do not let a stale name survive either.
+    st[key] = '';
+    st[key + 'Name'] = '';
+    return;
+  }
+  // The draft's own name, or — for a draft written before names were stored —
+  // never a coordinate pair posing as one.
+  var name = String(draft[key + 'Name'] || '').trim();
+  var pairRe = /^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/;
+  var labelIsAPair = pairRe.test(label);
+  // One owner for the final name: the draft's own when it has a usable one,
+  // otherwise the label (a plain typed value IS its own name), otherwise
+  // nothing (a coordinate pair has no name, and the geocode resolves one).
+  var displayName = (name && !pairRe.test(name)) ? name : (labelIsAPair ? '' : label);
+  st[key] = label;
+  // BEFORE the write: the coordinate branch of tdSetField STORES the name it
+  // finds, which is what keeps a coordinate draft's field from holding a pair.
+  st[key + 'Name'] = displayName;
+  tdSetField(canvasEl, key, label);
+  // AFTER the write: for a plain value tdSetField sets `<key>Name` to that
+  // value, which would discard a more specific stored display name ("Madrid"
+  // typed, "Madrid, Spain" saved). Re-assert the name this restore resolved.
+  st[key + 'Name'] = displayName;
+};
+
 globalThis.tdSaveDraft = function tdSaveDraft(state, keyChanged, valChanged) {
   // Draft auto-save DISABLED (user request): the designer no longer
   // persists form state, so it always starts fresh. The state store
@@ -252,9 +295,10 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
     st.forecastSource = 'live';
 
     // Update individual form elements without a full re-mount.
-    // Reuse existing helpers to avoid duplication.
-    if (st.origin) tdSetField(canvasEl, 'origin', st.origin);
-    if (st.destination) tdSetField(canvasEl, 'destination', st.destination);
+    // Reuse existing helpers to avoid duplication. ONE order for name + field
+    // (tdRestorePlaceLabel) — see the note there.
+    if (st.origin) tdRestorePlaceLabel(canvasEl, st, draft, 'origin');
+    if (st.destination) tdRestorePlaceLabel(canvasEl, st, draft, 'destination');
     tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
     tdHydrateCustomPack(canvasEl, st);
     tdRenderCrewMembers(canvasEl);
@@ -300,17 +344,9 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
   if (!draft || typeof draft !== 'object') return;
   var st = tdGetState();
 
-  // Where — origin/destination pills (same helpers as the draft resume).
-  if (draft.origin) {
-    st.origin = draft.origin;
-    st.originName = draft.originName || draft.origin;
-    tdSetField(canvasEl, 'origin', st.origin);
-  }
-  if (draft.destination) {
-    st.destination = draft.destination;
-    st.destinationName = draft.destinationName || draft.destination;
-    tdSetField(canvasEl, 'destination', st.destination);
-  }
+  // Where — origin/destination pills (same helper and same order as the resume).
+  if (draft.origin) tdRestorePlaceLabel(canvasEl, st, draft, 'origin');
+  if (draft.destination) tdRestorePlaceLabel(canvasEl, st, draft, 'destination');
   // Positions ride with the labels (tdRestorePointCoords) — see the helper.
   tdRestorePointCoords(st, draft, 'origin');
   tdRestorePointCoords(st, draft, 'destination');
@@ -365,19 +401,13 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   if (!draft || typeof draft !== 'object') return;
   var st = tdGetState();
 
-  // Where — origin/destination pills (same helpers as the draft resume).
-  if (draft.origin) {
-    st.origin = draft.origin;
-    tdSetField(canvasEl, 'origin', st.origin);
-    // tdSetField clobbers originName to the raw value for a plain name —
-    // restore the draft's display name so the round-trip preserves it.
-    st.originName = draft.originName || st.origin;
-  }
-  if (draft.destination) {
-    st.destination = draft.destination;
-    tdSetField(canvasEl, 'destination', st.destination);
-    st.destinationName = draft.destinationName || st.destination;
-  }
+  // Where — origin/destination pills (same helper and same order as the resume).
+  // This path used to write the field FIRST and patch originName afterwards,
+  // with a comment explaining that tdSetField clobbers the name; now that a
+  // known name is what the field STORES, that order would adopt the previous
+  // trip's prefill name instead of this draft's.
+  if (draft.origin) tdRestorePlaceLabel(canvasEl, st, draft, 'origin');
+  if (draft.destination) tdRestorePlaceLabel(canvasEl, st, draft, 'destination');
   // POINTS, not just labels (tdRestorePointCoords): the Active Trip round trip
   // restored the two WHERE names and then drew a single origin pin, because a
   // point with no coordinates is a point the chain resolver drops — and the

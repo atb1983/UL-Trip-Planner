@@ -655,8 +655,18 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-tg-ico { font-size: 15px; flex-shrink: 0; }
 .gop-tg-name { font-family: var(--font-display, 'Sora', sans-serif); font-weight: 850; font-size: 12.5px; flex-shrink: 0; white-space: nowrap; }
 
+/* EVERY cell in a rule row centres, not just the two leading meta columns.
+   This rule said `vertical-align: top` and two selectors below re-declared
+   `middle` for `td:first-child` / `td:nth-child(2)` — the fix for "those
+   columns hug the top in a tall row" was written as a special case of a
+   general defect, so the layer cells kept hugging it. The row's height is
+   driven by its TALLEST cell (a two-chip cell is 68px against a 32px
+   single-chip one), so a top-aligned chip landed on the row's first line
+   while its neighbours sat 18px lower (user: "make sure all the items in a
+   row are vertically centered"). One rule, one alignment: the chip box, the
+   empty cell's ＋ and the row meta all centre on the row's own centre line. */
 .gop-root tr.gop-rule-row td {
-  padding: 7px 8px; border-bottom: 1px solid var(--gop-row-border); vertical-align: top;
+  padding: 7px 8px; border-bottom: 1px solid var(--gop-row-border); vertical-align: middle;
   background: color-mix(in srgb, var(--tg-c, transparent) 4.5%, transparent);
 }
 .gop-root tr.gop-rule-row td:first-child {
@@ -682,11 +692,6 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-matrix thead th:first-child,
 .gop-root tr.gop-rule-row td:first-child,
 .gop-root tr.gop-temp-group td:first-child { min-width: 92px; }
-/* Combo cells (row state/temp + activity badges) sit in the leading matrix
-   columns — the row height is driven by the taller chip cells, so center
-   them vertically instead of hugging the top of the row. */
-.gop-root tr.gop-rule-row td:first-child,
-.gop-root tr.gop-rule-row td:nth-child(2) { vertical-align: middle; }
 .gop-combo-temp { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display, 'Sora', sans-serif); font-weight: 800; font-size: 12px; color: var(--tg-c, var(--text-primary, #f8fafc)); white-space: nowrap; }
 .gop-combo-act { display: inline-flex; }
 .gop-act-badge { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 8.5px; font-weight: 800; padding: 2px 8px; border-radius: 5px; border: 1px solid; width: 84px; box-sizing: border-box; }
@@ -714,6 +719,16 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-cell.gop-cell-risk .gop-chip { border-color: rgba(245, 158, 11, 0.38); }
 
 .gop-cell { min-height: 26px; max-width: 360px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; position: relative; }
+/* An empty cell's ＋ sits on the SAME line as the chips beside it, and it gets
+   there the same way they do — by the row centring every cell (see the
+   `.gop-rule-row td` rule). The 6px relative `top` this used to carry was the
+   LAST compensation standing in that chain: first a mirrored 6px clearance
+   (when the required-layer badge still reserved layout space), then a paint
+   offset once the badge became an overlay, and every one of them existed only
+   because the `<td>`s were top-aligned. With the cause fixed the offset is a
+   no-op at best and 6px of drift at worst, so it is retired: the ＋ box is the
+   chip box (same fixed height, same centre), and the alignment is owned by ONE
+   rule instead of three. */
 .gop-cell.gop-cell-empty { color: var(--text-tertiary, #64748b); font-size: 10.5px; opacity: 0.5; justify-content: center; padding-left: 6px; }
 /* Chips flow on ONE line per row — horizontal scroll only when a cell
    genuinely overflows, so rows stay compact and aligned. */
@@ -721,20 +736,29 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; flex-wrap: nowrap; gap: 4px; align-items: center;
   overflow-x: auto; overflow-y: hidden; min-width: 0; scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,0.12) transparent;
-  /* Clearance for the cell's top-right required-layer indicator. That
-     indicator is a SIBLING of this row (see `.cell-req-indicator`), so the
-     space is reserved here and nowhere else. */
-  padding-top: 6px;
+  /* NO top clearance: the required-layer indicator is an OVERLAY, and an
+     overlay that still makes the layout hold vertical space for it is not one.
+     This 6px was paid by every cell in the matrix, including the ones with no
+     badge at all, so each measured 38px instead of the chip's 32px. */
   /* Fill the cell so a lone chip can expand to the available width. */
   width: 100%;
 }
+/* The badge is 14px wide at the cell's top-right; the chips stop just short of
+   it, and ONLY on the cells that actually render one — the same conditional
+   clearance the top-left `?` uses via `data-why`. Without it the badge, now
+   6px lower relative to the chip, clipped the item name ("Down Parka"). */
+.gop-cell:has(> .cell-req-indicator) > .gop-cell-chips { padding-right: 16px; }
 .gop-cell-chips::-webkit-scrollbar { height: 4px; }
 .gop-cell-chips::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
 .gop-cell-chips::-webkit-scrollbar-track { background: transparent; }
 /* 2+ items in a cell (heat 2) — allow wrapping to multiple lines. */
 .gop-cell[data-heat="2"] .gop-cell-chips { flex-wrap: wrap; overflow-x: visible; overflow-y: visible; }
 .gop-cell-add {
-  width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  /* 32px, NOT 30px: the matrix chip box is a fixed 32px (the same "one fixed
+     box so every cell shares the same vertical baseline" rule the chips
+     follow), so a 30px ＋ centred beside one sat 1px off. The control and the
+     chip it stands in for for an empty cell are one visual unit. */
+  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
   border: 1.5px dashed var(--gop-border-strong); border-radius: 8px; color: var(--text-tertiary, #64748b);
   cursor: pointer; align-self: center; transition: all 0.14s ease;
   background: rgba(255,255,255,0.02);
@@ -1015,6 +1039,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-sw.gop-sw-ok { border: 1.5px solid var(--success, #10b981); background: var(--gop-green-soft); }
 .gop-sw.gop-sw-par { border: 1.5px solid var(--warning, #f59e0b); background: var(--gop-amber-soft); }
 .gop-sw.gop-sw-gap { border: 1.5px dashed var(--gop-red); background: var(--gop-red-soft); }
+/* The ⓘ key. The swatch renders the SAME inline SVG the cell control uses
+   (`_whyIconSvg`), at the control's own 14px box and colour, so the legend key
+   is the mark rather than a lookalike. It is not a button: the legend is a
+   static key, and the cells carry the reachable explanation. */
+.gop-why-swatch { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: #a5b4fc; flex: 0 0 auto; }
+.gop-why-swatch svg { width: 12px; height: 12px; display: block; }
 
 .gop-foot-note { margin: 22px 20px 0; font-size: 11px; color: var(--text-tertiary, #64748b); line-height: 1.7; border-top: 1px solid var(--gop-border); padding: 14px 0 20px; }
 .gop-foot-note code { color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); border-radius: 4px; padding: 1px 5px; font-size: 10px; }
@@ -1077,7 +1107,22 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .cell-why-icon svg { width: 12px; height: 12px; display: block; }
 .cell-why-icon:hover { color: #ddd6fe; background: rgba(167, 139, 250, 0.14); }
 .cell-why-icon:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
-.gop-cell[data-why] > .gop-cell-chips { padding-left: 18px; }
+/* The control is a TRUE OVERLAY (user: "the ! icon should be an overlay").
+   It used to reserve an 18px gutter in the chips ROW, which made this one
+   cell's chip start 18px right of every other chip in the same column — a
+   ragged left edge that read as a second, misaligned column. The gutter is
+   gone; the chip's OWN leading padding takes the clearance instead, so the
+   control paints on the chip's corner, the chip stays flush with its
+   neighbours, and the leading badge it would otherwise cover is still clear.
+
+   Measured in Chromium: chip left edge 670 (neighbour) vs 688 (this cell)
+   before, 673.9 vs 673.9 after; leading content covered by the icon: 0.
+
+   The EMPTY cell keeps its 18px: it has no chip to overlay, and the ＋ is a
+   fixed 32px box that must not grow a 16px pad or stop being the same unit as
+   the chip it stands in for. */
+.gop-cell[data-why] > .gop-cell-chips > .gop-chip:first-child,
+.gop-cell[data-why] > .gop-cell-chips > .gop-cell-more:first-child { padding-left: 16px; }
 .gop-cell[data-why].gop-cell-empty { padding-left: 18px; }
 .gop-cell[data-why].gop-cell-empty > .gop-cell-add { align-self: flex-start; }
 
@@ -1221,6 +1266,28 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 9px;
 }
 .sim-readiness-summary-text { font-size: 12px; font-weight: 800; color: #f8fafc; }
+/* The verdict becomes the trigger ONLY when the scenario adds something (the
+   markup omits the button otherwise). Reset the global form-control margin here
+   rather than leaning on the inherited one: this is a bare <button> in a flex
+   column, and the row gap already spaces it from the hint below. */
+.sim-readiness-summary-btn {
+  display: inline-flex; align-items: center; gap: 6px; align-self: stretch;
+  /* 44px, the a11y baseline's touch target. It reads as plain text because the
+     border, background and padding are all transparent — the target is the
+     block, the affordance is the caret. Without `min-height` this measured 19px
+     tall, because a button shrink-wraps its text. */
+  min-height: 44px;
+  margin: 0; padding: 0 2px; background: none; border: 0; border-radius: 4px;
+  color: inherit; font: inherit; font-size: 12px; font-weight: 800;
+  text-align: left; cursor: pointer;
+}
+.sim-readiness-summary-btn::after {
+  content: ''; width: 0; height: 0; flex: 0 0 auto;
+  border-left: 4px solid currentColor; border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent; opacity: 0.7;
+}
+.sim-readiness-summary-btn:hover { color: var(--accent, #22d3ee); }
+.sim-readiness-summary-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .sim-readiness-summary-hint { font-size: 10px; line-height: 1.4; color: var(--text-secondary, #94a3b8); }
 /* WHY the scenario asks for more than the temperature does. Sits UNDER the
    coverage verdict, because it qualifies it: a kit can be 100% covered and
@@ -1243,6 +1310,23 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-readiness-why-btn svg { width: 13px; height: 13px; display: block; }
 .sim-readiness-why-btn:hover { color: #ddd6fe; background: rgba(167, 139, 250, 0.12); }
 .sim-readiness-why-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
+/* WHAT the trip style leaves out (user request: "we could also mention what we
+   are hiding and why (i.e. if daypack we don't show shelter or sleep)"). The
+   other half of the line above, and deliberately its quieter sibling: a hidden
+   category is a FACT about the selected style, not an action to take, so the
+   pills are muted + dashed instead of tinted, and the style's own description
+   sits on its own line as the reason (`flex-basis: 100%`). Renders only when
+   something is hidden, so Overnight draws nothing here. */
+.sim-readiness-hide { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.sim-readiness-hide-lead { font-size: 10px; font-weight: 700; color: var(--text-tertiary, #64748b); }
+.sim-hide-pill {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 700;
+  line-height: 1; padding: 3px 7px; border-radius: 99px; white-space: nowrap;
+  color: var(--text-secondary, #94a3b8); background: rgba(148, 163, 184, 0.08);
+  border: 1px dashed rgba(148, 163, 184, 0.32);
+}
+.sim-hide-pill .sim-hide-ico { font-size: 10px; line-height: 1; }
+.sim-readiness-hide-why { flex-basis: 100%; font-size: 9.5px; line-height: 1.4; color: var(--text-tertiary, #64748b); }
 .sim-env-meta-item {
   display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #cbd5e1;
   background: rgba(255, 255, 255, 0.04); padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);
@@ -1276,6 +1360,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .stll-lbl { color: var(--text-secondary, #94a3b8); font-weight: 700; }
 .stll-val { font-family: var(--font-display, 'Sora', sans-serif); font-size: 13px; font-weight: 900; color: #fff; }
+/* The scope note under the total. It exists because the number STOPPED being
+   a skin-out weight: someone comparing this against a pack they weighed at
+   home would otherwise be several kilos short with nothing explaining it. */
+.sim-weight-note {
+  margin-top: 4px; font-size: 9.5px; line-height: 1.35;
+  color: var(--text-tertiary, #64748b);
+}
 .sim-actions-body {
   display: flex; flex-direction: column; gap: 6px;
 }
@@ -1406,7 +1497,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   .gop-ultralight-savings { align-items: flex-start; }
 }
 
-/* ── Strategy comparison (Ultralight vs Recommended) ──────────────────
+/* ── Strategy comparison (Recommended vs Ultralight) ──────────────────
    The dialog SHELL is the panel's one modal (see `.gop-score-modal*`); these
    rules add only what is specific to a comparison — the swap table and the
    risk column. A second copy of the shell here would be a second owner for
@@ -1487,6 +1578,17 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.45);
   color: #fca5a5;
 }
+/* The remedy line the warning above never carried: a bigger pack the user owns,
+   with how far short it STILL is. Sits directly under the warning as its own
+   row (never inline in it) so the two sentences stay separable, and reuses the
+   panel's own warning accent at a lower weight — it is the same fact, one step
+   towards a fix, not a second, different alarm. */
+.sim-cap-up {
+  margin-top: 4px; padding: 6px 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 650; line-height: 1.4;
+  background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.38);
+  color: #fbbf24;
+}
 .sim-cap-ok {
   background: rgba(16, 185, 129, 0.10); border: 1px solid rgba(16, 185, 129, 0.38);
   color: var(--success, #10b981);
@@ -1517,12 +1619,31 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 /* Row-level Anatomy preview — compact icon-only trigger (the full "🧥
    Anatomy" pill ate too much width in the matrix rows). Hover/focus
-   tooltip carries the full label; aria-label keeps it accessible. */
+   tooltip carries the full label; aria-label keeps it accessible.
+
+   32px, not 44px (user: "so a rule row is as short as its chips"). At 44px
+   the trigger was the tallest thing in its row — 59px against a 32px chip and a
+   32px cell — so the row carried 27px of height that belonged to no content.
+   32px takes the row to 47px, which is the chip height plus the row's own
+   vertical padding; the padding is the row's, not the trigger's, so shrinking
+   further would mean editing the row instead.
+
+   The 44×44 POINTER target is preserved, not given up: `position: relative`
+   plus the `::after` below. A 44px target on a 32px button is exactly what the
+   44×44 touch-target rule asks for, and it costs the layout nothing because a
+   pseudo-element does not take part in it. Measured in Chromium: the extended
+   target ends 96px inside its own cell and 279px clear of the next chip, so it
+   cannot swallow a neighbour's clicks — which is the failure mode to check
+   before shipping one in a table this dense. */
 .btn-row-preview {
+  position: relative;
   background: rgba(255, 255, 255, 0.04); border: 1px solid var(--gop-border); color: var(--text-secondary, #94a3b8);
   border-radius: 8px; padding: 0; font-size: 12px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: all 0.15s ease; width: 44px; height: 44px; flex-shrink: 0;
+  cursor: pointer; transition: all 0.15s ease; width: 32px; height: 32px; flex-shrink: 0;
   margin: 0; /* reset legacy unscoped button margin leaks */
+}
+.btn-row-preview::after {
+  content: ''; position: absolute; left: -6px; top: -6px; width: 44px; height: 44px;
 }
 .btn-row-preview:hover { border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
 .btn-row-preview:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
@@ -1597,6 +1718,25 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .gop-score-modal p { margin: 0; color: var(--text-secondary, #94a3b8); font-size: 11px; line-height: 1.55; }
 .gop-score-detail-list { display: flex; flex-direction: column; gap: 8px; }
+
+/* "What this scenario adds" — grouped by TRIGGER, because the question the
+   overlay answers is "which part of my plan came from the rain / the trip
+   style?", and a flat alphabetical list of layers cannot answer it. One group
+   per trigger, each naming the trigger and then the layers it added. */
+.gop-extra-group { display: flex; flex-direction: column; gap: 6px; }
+.gop-extra-group-head {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  font-size: 12px; font-weight: 800; color: #f8fafc;
+}
+.gop-extra-ico { font-size: 13px; line-height: 1; }
+.gop-extra-layer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gop-extra-layer {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 6px 9px; border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.gop-extra-layer-name { font-size: 12px; font-weight: 700; color: #e2e8f0; }
+.gop-extra-layer-cat { font-size: 10px; color: var(--text-secondary, #94a3b8); flex: 0 0 auto; }
 .gop-score-detail-row {
   padding: 9px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(0, 0, 0, 0.14);
@@ -1804,6 +1944,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sum-role-badge.role-packed { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
 .sum-role-badge.role-worn { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); }
 .sum-role-badge.role-consumable { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+/* The food tally on a pack-summary section head. It sits INSIDE the head's
+   existing count span (font-size 10px, mono, text-secondary), so it only
+   warms the food rows' amber role colour and leaves that typography alone —
+   the head remains the single owner of the count's look. */
+.sum-food-count {
+  color: #fbbf24; font-weight: 700; white-space: nowrap;
+}
 /* NOT-IN-CLOSET marker on summary rows (user: the summary assumes everything
    on the table is packed — but suggestions keep their purple identity). */
 .sum-not-closet {

@@ -227,6 +227,11 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         // 38.98396834577458,-3.929847980203057.
         state.originName = userLoc.name || userLoc.locationName;
         state.originObj = userLoc;
+        // The pair is the POSITION; tdSetField stores the NAME (the name is set
+        // above, and it is what every surface prints) and the numbers in
+        // originLat/originLon. Passing a bare pair is still supported — it is
+        // what a coordinate-only pick does — but it must not be the shape this
+        // path stores when a home base has a name.
         tdSetField(canvasEl, 'origin', userLoc.lat.toFixed(4) + ',' + userLoc.lon.toFixed(4));
       } else if (userLoc.name) {
         state.originName = userLoc.name;

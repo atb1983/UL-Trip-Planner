@@ -306,13 +306,35 @@ globalThis.tdSetField = function tdSetField(canvasEl, field, value) {
           state[field + 'Lat'] = lat;
           state[field + 'Lon'] = lon;
         }
-        // Show compact coords initially; async reverse-geocode for a display name.
-        if (state[field + 'Name'] && !tdLooksLikeCoords(state[field + 'Name'])) {
-          displayVal = state[field + 'Name'];
+        // A NAME, not a coordinate pair, is what this field should HOLD when we
+        // already know one — and this is the single write path for every site
+        // that sets a location (the mount's home-location prefill, the GPS
+        // fallback, the draft resume, the edit round-trip, a loaded route's
+        // first waypoint, the AI preset). Storing the pair here is what made the
+        // Trip Dialer card print "38.9840,-3.9298" as a place name while the
+        // name sat in `<field>Name` beside it; the reverse-geocode below used to
+        // paper over it, so a failed or offline lookup left the coordinates as
+        // the label for good.
+        // Nothing is lost for origin / primary destination: the numbers are
+        // stored numerically just above (`originLat`/`originLon`, plus
+        // `originObj`), and that is what every POSITION reader uses —
+        // `RouteUiHelpers.orderedTripPoints` tries originLat/originLon and
+        // originObj before it ever parses a label.
+        // An EXTRA STOP is deliberately excluded: its coordinates live ONLY in
+        // the label string (no `<field>Lat`), so writing a name there would
+        // drop the position off the chain. It still DISPLAYS the name.
+        var isPrimary = (field === 'origin' || field === 'destination');
+        var knownName = String(state[field + 'Name'] || (state[field + 'Obj'] && state[field + 'Obj'].name) || '').trim();
+        var nameIsUsable = !!(knownName && !tdLooksLikeCoords(knownName));
+        if (nameIsUsable) {
+          if (isPrimary) state[field] = knownName;
+          displayVal = knownName;
         } else {
+          // Show compact coords initially; async reverse-geocode for a name.
           displayVal = lat.toFixed(2) + ', ' + lon.toFixed(2);
         }
-        if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
+        // The name is already resolved in that case, so there is nothing to look up.
+        if (!nameIsUsable && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
             && window.API && typeof window.API.rpc === 'function') {
           (function (inputEl, fieldName, latVal, lonVal, canvasRef, expectedCoords) {
             window.cachedRpc('reverseGeocode', { lat: latVal, lon: lonVal }, { ttl: 21600 }).then(function (name) {

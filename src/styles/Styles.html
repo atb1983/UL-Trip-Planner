@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-09-25T20:39:49.627Z
+  Generated: 2026-09-28T07:57:24.373Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4605,10 +4605,25 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
    pill's `.day-dot` child retired with the Weather Timeline mini row (user
    request: "remove the day-dot") — the label IS the day, so a dot stated
    nothing it did not, and re-adding one has to be deliberate.
-   PitchWidget / PitchFullWidget already ship dot-free tabs of their own. */
+   PitchWidget / PitchFullWidget already ship dot-free tabs of their own.
+
+   COMPACT BY DEFAULT (user request: "you can make this more compact (less
+   height)"): the pill is a single short label with nothing beside it, and it
+   sat in a row of up to N trip days, so its HEIGHT is spent out of the card's
+   vertical budget for a switcher. The height came from two places — the 2px of
+   vertical padding and, mostly, the INHERITED line-height (a 9px label in a
+   ~1.5 line box). Hence `padding: 1px 7px` + an explicit `line-height: 1.1`,
+   which takes a tab from ~20px to ~15px without touching the type size (the
+   9px is what keeps a 2–10 day row legible at a glance). A surface that needs
+   a roomier target must say so in its OWN stylesheet and own the trade-off
+   there — do NOT re-loosen this rule, which is what made the Conditions day
+   strip (id=td-env-day-row) render taller than its selector earns.
+   Touch note: at ~15px these tabs are a pointer/keyboard affordance, not a
+   44px target; on a touch screen the day scope is reachable from the widget's
+   own full view. */
 .wt-mn-tabs {
     display: flex;
-    gap: 5px;
+    gap: 4px;
     flex-wrap: wrap;
     justify-content: center;
     padding: 0 2px;
@@ -4616,8 +4631,9 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 .wt-mn-tab {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
+    gap: 3px;
+    padding: 1px 7px;
+    line-height: 1.1;
     border-radius: 999px;
     font-size: 9px;
     font-weight: 700;
@@ -6153,7 +6169,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 
 /* -- Shared glass surface ------------------------------------------------- */
 #all-gear-manager-root,
-#logic-manager-root,
 #gear-optimizer-rules-container {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important; /* pre-color-mix fallback */
   background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 55%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 75%, transparent) 100%) !important;
@@ -6718,7 +6733,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 /* ==========================================================================
    LOADING SPINNERS
    ========================================================================== */
-#logic-manager-root .spinner-ring,
 #all-gear-manager-root .spinner-ring,
 #glm-loading-spinner,
 #agm-loading-spinner {
@@ -6734,8 +6748,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 /* ==========================================================================
    GENERAL BUTTON RESETS (within gear views)
    ========================================================================== */
-#all-gear-manager-root button,
-#logic-manager-root button {
+#all-gear-manager-root button {
   font-family: 'Inter', sans-serif;
   font-weight: 700;
   font-size: 11px;
@@ -6744,29 +6757,25 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   transition: all 0.12s ease;
 }
 
-#all-gear-manager-root button.primary,
-#logic-manager-root button.primary {
+#all-gear-manager-root button.primary {
   background: linear-gradient(135deg, #06b6d4, #0891b2);
   color: #fff;
   border: none;
   box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
 }
 
-#all-gear-manager-root button.primary:hover,
-#logic-manager-root button.primary:hover {
+#all-gear-manager-root button.primary:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 20px rgba(6, 182, 212, 0.35);
 }
 
-#all-gear-manager-root button.danger,
-#logic-manager-root button.danger {
+#all-gear-manager-root button.danger {
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.25);
   color: var(--critical);
 }
 
-#all-gear-manager-root button.danger:hover,
-#logic-manager-root button.danger:hover {
+#all-gear-manager-root button.danger:hover {
   background: rgba(239, 68, 68, 0.18);
   border-color: rgba(239, 68, 68, 0.4);
 }
@@ -6801,8 +6810,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   .tuneable-gear-item,
   .glm-tab-btn,
   .agm-unit-btn,
-  #all-gear-manager-root button,
-  #logic-manager-root button {
+  #all-gear-manager-root button {
     transition: none !important;
   }
 }

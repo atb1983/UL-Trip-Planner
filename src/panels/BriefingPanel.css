@@ -300,6 +300,11 @@
 .br-tp-cell {
   display: flex;
   flex-direction: column;
+  /* Label + exactly one value line, whatever the value says. min-height is
+     stated because it beats the content height, which is how cells in the
+     same row drifted apart when one value wrapped. */
+  min-height: 44px;
+  justify-content: center;
   gap: 1px;
   background: rgba(0, 0, 0, 0.25);
   border: 1px solid rgba(255, 255, 255, 0.05);
@@ -321,16 +326,19 @@
   color: var(--text-tertiary, #64748b);
   margin-top: 2px;
 }
+/* ONE value line, so a cell is exactly TWO lines: its label and its value.
+   The 2-line clamp this replaces let a long window ("Sep 25 23:33 – Sep 26
+   08:25") wrap, which made that cell three lines tall and broke the 2-column
+   grid's alignment — its neighbours' values sat on a different baseline.
+   The full text is not lost: every value carries a `title` with the same
+   escaped string, so the ellipsis is a visual compaction, not data loss. */
 .br-tp-val {
   font-size: 11.5px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
-  /* Limit each cell's value to 2 lines so long milestone / gear labels
-     can't blow out the Trip Prep card grid (user request). */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.35;
 }
 

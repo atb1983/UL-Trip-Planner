@@ -212,18 +212,19 @@ function _readHomeCoords() {
 // Format raw coordinates ("38.983,-3.930") to 2-decimal display.
 // Passes through named locations unchanged. Mirrors the TripDesignerView
 // tdFormatLocation pattern for consistency across the app.
+//
+// The PARSE is the owner's (`RouteUiHelpers.coordinatePair`); the two-decimal
+// rounding is the hero's own, because the trip name is set in large type and has
+// always shown two. The old copy accepted COMMA only and capped longitude at
+// three digits, so a semicolon or space separated pair — which every other
+// surface reads as coordinates — reached the hero as raw text.
 function _formatCoords(value) {
   if (!value || typeof value !== 'string') return value;
   var s = String(value).trim();
   if (!s) return s;
-  var coordMatch = s.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
-  if (coordMatch) {
-    var lat = parseFloat(coordMatch[1]);
-    var lon = parseFloat(coordMatch[2]);
-    if (!isNaN(lat) && !isNaN(lon)) {
-      return lat.toFixed(2) + ', ' + lon.toFixed(2);
-    }
-  }
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  var pair = RU && typeof RU.coordinatePair === 'function' ? RU.coordinatePair(s) : null;
+  if (pair) return pair.lat.toFixed(2) + ', ' + pair.lon.toFixed(2);
   return s;
 }
 

@@ -653,7 +653,20 @@ for (const atWidget of ['CelestialWidget', 'TimerWidget', 'DebriefWidget', 'Gear
   } else {
     present(src, 'w-h', atWidget + ' declares a .w-h header (registry-preserved in mini state)');
   }
-  present(src, 'class="widget', atWidget + ' opts into the shared .widget wrapper contract');
+  // The card ROOT must carry the STANDALONE `widget` class — the shared
+  // wrapper the registry and the mini contract key off. This used to be a
+  // `class="widget` PREFIX match, which is not that: it is satisfied by
+  // `class="widget-actions"` (Timer, Debrief) and by the
+  // `class="widget-mini-preview"` block (Gear Pack), so the Gear Pack passed
+  // this pin on its own preview row while its root was never checked. Tokens
+  // are compared as a set instead. A BaseWidget-based widget is exempt for a
+  // real reason, not for convenience: BaseWidget's own mount adds the wrapper,
+  // and the `BaseWidget.header(` assertion above is its opt-in.
+  const classTokens = (s) => (s.match(/class="[^"]*"/g) || [])
+    .map((a) => a.slice('class="'.length, -1).split(/\s+/));
+  if (!isBaseWidget && !classTokens(src).some((tokens) => tokens.indexOf('widget') !== -1)) {
+    throw new Error(atWidget + ' opts into the shared .widget wrapper contract');
+  }
 }
 // The registry must keep preserving .w-h + .widget-mini-preview when collapsing.
 present(read('src/views/widgets/WidgetRegistry.mjs'), "!child.classList.contains('w-h')", 'WidgetRegistry preserves .w-h headers in mini state');

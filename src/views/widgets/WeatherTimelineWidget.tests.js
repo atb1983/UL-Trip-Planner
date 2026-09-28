@@ -373,6 +373,25 @@ const tester = new SimpleTester();
       'the mini day tabs render no day dot (user request)');
     t.assert(canonicalCss.indexOf('.wt-mn-tab .day-dot') === -1,
       'and the shared .wt-mn-tab .day-dot rule is retired with its last user');
+    // The canonical pill is COMPACT (user request: "you can make this more
+    // compact (less height)"), and the compaction is pinned where the
+    // canonical rule is already the subject — a surface that re-loosens it
+    // (which is how the Conditions day strip once rendered taller than its
+    // selector earns) breaks these. Pinned as RELATIONS: the height has to come
+    // from an explicit line-height, not from an inherited one, and the vertical
+    // padding stays at a single pixel.
+    const tabRule = (function () {
+      const m = /^\.wt-mn-tab\s*\{([^}]*)\}/m.exec(canonicalCss);
+      return m ? m[1] : '';
+    })();
+    const px = (prop) => {
+      const m = new RegExp('(?:^|;|\\s)' + prop + ':\\s*(\\d+(?:\\.\\d+)?)px').exec(tabRule);
+      return m ? Number(m[1]) : null;
+    };
+    t.assert(/line-height:\s*1\.\d+/.test(tabRule) && px('padding') !== null && px('padding') <= 1,
+      'the canonical day tab is compact: an explicit line-height plus 1px of padding '
+        + '(got padding ' + px('padding') + 'px, line-height '
+        + (/line-height:\s*([\d.]+)/.exec(tabRule) || [, 'inherited'])[1] + ')');
     // Tabs sit BELOW the stats row (multi-day only): the .wt-stats element
     // must precede the first tab in the DOM.
     const statsIdx = slot.innerHTML.indexOf('class="wt-stats"');

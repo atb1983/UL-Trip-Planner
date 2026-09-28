@@ -412,10 +412,30 @@ function _hazardsNeedAck() {
   return false;
 }
 
+// The trip's stops, named through the ONE owner of place naming
+// (RouteUiHelpers.tripPlaceLabel — js/route-ui-helpers.mjs). This used to read
+// `draft.origin` / `draft.destination` directly, which is the picker's LABEL:
+// a start or end chosen by coordinates came out as "38.9840,-3.9298" while the
+// name sat in the same draft under `originName`. The compact Trip Dialer card
+// was already fixed this way, so the same trip could be named two ways across
+// the widget and its inspector — the same class of disagreement the mini-state
+// and gear-parity gates exist to prevent.
+// With no bridge (the module is loaded ahead of this file in index-shell.html)
+// the raw label is shown: degraded, never a second opinion.
+function _tripPlaceLabel(draft, role) {
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (RU && typeof RU.tripPlaceLabel === 'function') {
+    try { return RU.tripPlaceLabel(draft, role); } catch (_) {}
+  }
+  return String((draft && draft[role]) || '');
+}
+
 function _readTripStops(draft) {
   var out = [];
   if (!draft) return [{ label: 'Trailhead', done: true }, { label: 'Camp', done: false }];
-  if (draft.origin) out.push({ label: String(draft.origin), done: true });
+  var origin = _tripPlaceLabel(draft, 'origin');
+  var destination = _tripPlaceLabel(draft, 'destination');
+  if (origin) out.push({ label: origin, done: true });
   if (Array.isArray(draft.destinations)) {
     for (var i = 0; i < draft.destinations.length; i++) {
       var s = draft.destinations[i];
@@ -424,9 +444,9 @@ function _readTripStops(draft) {
       if (lbl) out.push({ label: String(lbl), done: false });
     }
   }
-  if (draft.destination) out.push({ label: String(draft.destination), done: false });
+  if (destination) out.push({ label: destination, done: false });
   if (out.length < 2) {
-    out = [{ label: 'Trailhead', done: true }, { label: draft && draft.destination ? String(draft.destination) : 'Camp', done: false }];
+    out = [{ label: 'Trailhead', done: true }, { label: destination || 'Camp', done: false }];
   }
   return out;
 }
@@ -587,11 +607,7 @@ function _runFullAction(act) {
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Favourites');
       else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('favourites');
     } else if (act === 'rules') {
-      if (typeof window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('logicrules');
-      } else if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('logicrules');
-      }
+      _openLogicRules();
     } else if (act === 'home') {
       // Home Base telemetry card: open the canonical set-location panel in
       // the right inspector (same entry point the no_home_location readiness
@@ -1378,10 +1394,72 @@ function _dashboardAchievementsHtml(locale) {
 }
 
 // Logic Rules (trip_dialer_full_widget_mockup §Logic Rules): a live list of
-// rule cards sourced from the Logic Tuner's real caches (window.cachedLogic-
-// Rules / window.cachedSleepRules). No duplicated rules — when the tuner
-// hasn't loaded yet we show an honest empty state, always with the
-// configurator drill-down seam.
+// the user's SAVED rules.
+//
+// WHERE THE COUNT COMES FROM. The owner already exists and is already
+// allowlisted: the `getUserLogicRules` RPC (server/rpc/gear-logic.js —
+// user-scoped, `z.tuple([])`, DTO-projected, `getUserLogicRules` in
+// js/rpc-cache-policy.mjs). The tuner caches this panel used to read are NOT a
+// source: the server's `getGearLogicHtml` render no longer emits
+// `#glm-rules-data` (it returns a "Rules Engine Under Reconstruction"
+// placeholder since the interactive table was removed), so those globals are
+// either absent or `[]` — which is exactly how this box came to say
+// "0 Active" to users who have rules. The cache is kept ONLY as the offline /
+// no-API-seam fallback, and a cache that is present and non-empty is still
+// shown (it is the same data, one render earlier).
+function _fetchRuleList() {
+  return new Promise(function (resolve) {
+    var api = (typeof window !== 'undefined' && window.API) || null;
+    if (!api || typeof api.rpc !== 'function') return resolve(null);
+    var pending;
+    try {
+      pending = api.rpc('getUserLogicRules');
+    } catch (_) { return resolve(null); }
+    if (!pending || typeof pending.then !== 'function') return resolve(null);
+    // `null` = "could not read it" (offline, no transport, malformed payload) —
+    // never "there are none". The caller must not turn this into a zero.
+    pending.then(function (data) { resolve(_ruleRowsFromDto(data)); }, function () { resolve(null); });
+  });
+}
+
+// Map the RPC DTO onto the row shape the renderer draws, so the panel and the
+// tuner's cache produce IDENTICAL markup (one row shape, two sources).
+// A rule with `active === false` is a real, saved rule that is switched off:
+// it is listed, carries the INACTIVE chip, and is NOT counted as active.
+function _ruleRowsFromDto(data) {
+  var out = [];
+  if (!data || typeof data !== 'object') return out;
+  var add = function (rows, kind) {
+    if (!Array.isArray(rows)) return;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      var temp = r.temp || '';
+      var activity = r.activity || '';
+      var loadout = r.loadout || '';
+      out.push({
+        icon: kind === 'sleep' ? '🛏️' : '🧥',
+        name: kind === 'sleep'
+          ? 'Sleep · ' + (temp || 'any temp')
+          : (activity || 'Activity') + (temp ? ' · ' + temp : ''),
+        trigger: kind === 'sleep'
+          ? 'IF ' + (temp || 'any temp') + ' → ' + (loadout || 'comfort') + ' sleep system'
+          : 'IF ' + (temp || 'any temp') + ' AND ' + (activity || 'activity') + ' → ' + (loadout || 'standard') + ' loadout',
+        active: r.active !== false,
+        triggered: false,
+      });
+    }
+  };
+  add(data.clothing, 'clothing');
+  add(data.sleep, 'sleep');
+  return out;
+}
+
+function _activeRuleCount(list) {
+  var n = 0;
+  for (var i = 0; i < list.length; i++) if (list[i].active !== false) n++;
+  return n;
+}
+
 function _cachedRuleList() {
   if (typeof window === 'undefined') return [];
   var out = [];
@@ -1394,6 +1472,7 @@ function _cachedRuleList() {
           icon: '🧥',
           name: (r.activity || 'Activity') + (r.temp ? ' · ' + r.temp : ''),
           trigger: 'IF ' + (r.temp || 'any temp') + ' AND ' + (r.activity || 'activity') + ' → ' + (r.loadout || 'standard') + ' loadout',
+          active: true,
           triggered: !!r.override
         });
       }
@@ -1408,6 +1487,7 @@ function _cachedRuleList() {
           icon: '🛏️',
           name: 'Sleep · ' + (s.temp || 'any temp'),
           trigger: 'IF ' + (s.temp || 'any temp') + ' → ' + (s.loadout || 'comfort') + ' sleep system',
+          active: true,
           triggered: !!s.override
         });
       }
@@ -1416,23 +1496,46 @@ function _cachedRuleList() {
   return out;
 }
 
-function _dashboardRulesHtml(locale, rules) {
+// `state`: 'loading' (the count is still being read — a fact we do not have
+// yet), 'unavailable' (the read failed / there is no transport — again NOT a
+// zero), or undefined (loaded; `rules` is the real list). The badge is the whole
+// point of this box, so it must never state a number the widget has not read:
+// the old code collapsed all three cases into "0 Active" and told users with
+// rules they had none.
+function _dashboardRulesHtml(locale, rules, state) {
   var list = rules || _cachedRuleList();
-  var meta = list.length ? list.length + ' Active' : '0 Active';
+  var meta;
   var body = '';
-  if (!list.length) {
-    body = '<div class="tp-full-body-text">' + _t(locale, 'dashboard.widget.tripDialerFull.rulesNone', 'Open the Logic Rules configurator to load and review your automation rules.') + '</div>';
+  if (state === 'loading') {
+    meta = _t(locale, 'dashboard.widget.tripDialerFull.rulesLoading', '…');
+    body = '<div class="tp-full-body-text">' + _t(locale, 'dashboard.widget.tripDialerFull.rulesLoadingBody', 'Reading your saved rules…') + '</div>';
+  } else if (state === 'unavailable') {
+    meta = _t(locale, 'dashboard.widget.tripDialerFull.rulesUnavailable', '—');
+    body = '<div class="tp-full-body-text">' + _t(locale, 'dashboard.widget.tripDialerFull.rulesUnavailableBody', "Couldn't read your saved rules — open the configurator to review them.") + '</div>';
   } else {
-    body = '<div class="tp-full-rule-list">';
-    var shown = Math.min(list.length, 6);
-    for (var i = 0; i < shown; i++) {
-      var r = list[i];
-      body += '<div class="tp-full-rule-card"><div class="tp-full-rule-info"><span class="tp-full-rule-icon" aria-hidden="true">' + r.icon + '</span>'
-        + '<div class="tp-full-rule-text"><span class="tp-full-rule-name">' + _esc(r.name) + '</span>'
-        + '<span class="tp-full-rule-trigger">' + _esc(r.trigger) + '</span></div></div>'
-        + '<span class="tp-full-rule-status' + (r.triggered ? ' triggered' : '') + '">' + (r.triggered ? 'TRIGGERED' : 'ACTIVE') + '</span></div>';
+    // The count is the ACTIVE rules: a saved rule with `active === false` is
+    // switched off, so counting it would answer a different question than the
+    // box's own head ("Active Automations & Triggers").
+    var active = _activeRuleCount(list);
+    meta = active
+      ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: active })
+      : _t(locale, 'dashboard.widget.tripDialerFull.rulesNoneActive', '0 Active');
+    if (!list.length) {
+      body = '<div class="tp-full-body-text">' + _t(locale, 'dashboard.widget.tripDialerFull.rulesNone', 'Open the Logic Rules configurator to load and review your automation rules.') + '</div>';
+    } else {
+      body = '<div class="tp-full-rule-list">';
+      var shown = Math.min(list.length, 6);
+      for (var i = 0; i < shown; i++) {
+        var r = list[i];
+        var off = r.active === false;
+        var label = r.triggered ? 'TRIGGERED' : (off ? 'INACTIVE' : 'ACTIVE');
+        body += '<div class="tp-full-rule-card"><div class="tp-full-rule-info"><span class="tp-full-rule-icon" aria-hidden="true">' + r.icon + '</span>'
+          + '<div class="tp-full-rule-text"><span class="tp-full-rule-name">' + _esc(r.name) + '</span>'
+          + '<span class="tp-full-rule-trigger">' + _esc(r.trigger) + '</span></div></div>'
+          + '<span class="tp-full-rule-status' + (r.triggered ? ' triggered' : (off ? ' inactive' : '')) + '">' + label + '</span></div>';
+      }
+      body += '</div>';
     }
-    body += '</div>';
   }
   return '<div class="tp-full-box" data-dashboard-view="rules">'
     + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.rulesHead', '⚡ Active Automations & Triggers') + '</span><span class="tp-mono">' + meta + '</span></div>'
@@ -1450,6 +1553,54 @@ function _wireDashboardRules(slotEl) {
       _runDashboardAction('rules');
     });
   }
+}
+
+// THE Logic Rules surface — one seam, three call sites (the advisor rules
+// card, the Direct Actions grid, the readiness checklist).
+//
+// All three used to call `globalRightInspector.mountPanel('logicrules')`, and
+// that id is registered NOWHERE: `index-shell.html` registers 30+ panels and
+// 'logicrules' is not one of them, so the mount was a silent no-op and the
+// button did nothing at all. It is the same bug the Home Base case next to it
+// already carries a comment about ('location' was unregistered and did
+// nothing) — an id invented at the call site instead of read off the registry.
+//
+// They were then repointed at `globalOpenGearConfigurationDirect`, the
+// fullscreen shared modal `smc-pack-optimizer`. THAT modal is now GONE: the
+// RPC behind it fetched the clothing/sleep rules and then discarded them,
+// returning a hardcoded "Rules Engine Under Reconstruction" placeholder, so the
+// best it could ever show was a notice that it was being rebuilt. The
+// `logic-tuner` fragment behind it, the server RPC and its client cache-policy
+// entry are all removed with it, and its own action layer had already recorded
+// that `loadGearLogicManager` "no longer works (logic-manager-root doesn't
+// exist in the new panel architecture)". The Gear Optimizer already IS the
+// gear-logic surface (user request: "remove this ... we have already the gear
+// optimizer"), so all three call sites now open THAT.
+
+// The seam itself stays, because a dead tap target with no diagnostic is the
+// failure this function was written to end: the three callers (the quick-launch
+// "Rules Engine" tile, the dashboard readiness row and the dashboard action
+// grid) now land on the Gear Optimizer, and a genuinely missing opener still
+// reports itself instead of reading as "nothing happened".
+function _openLogicRules() {
+  if (typeof window === 'undefined') return false;
+  // `gear-optimizer` is the registered panel id (index-shell registry; the same
+  // id the Rail panel list carries), not one invented at this call site.
+  if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+    try { if (window.globalRightInspector.mountPanel('gear-optimizer')) return true; } catch (err) {
+      console.error('[TripDialer] Gear Optimizer panel mount threw:', err);
+    }
+  }
+  if (typeof window.globalShowPanel === 'function') {
+    try { window.globalShowPanel('gear-optimizer'); return true; } catch (err) {
+      console.error('[TripDialer] Gear Optimizer panel open threw:', err);
+    }
+  }
+  console.warn('[TripDialer] Gear Optimizer could not be opened — no inspector or panel seam available.');
+  if (typeof window.globalShowToast === 'function') {
+    window.globalShowToast('Gear Optimizer could not be opened. Please reload the page.', 'error');
+  }
+  return false;
 }
 
 // Direct Dashboard Actions (mockup §Quick Launch & Plugin Bridges): a 2×2
@@ -1476,6 +1627,12 @@ function _dashboardActionsHtml(locale) {
 // seams as the advisor rules + telemetry cards — no duplicated navigation.
 function _runDashboardAction(act) {
   if (typeof window === 'undefined') return;
+  // A grid tile that reaches nothing is a dead tap target: no error, no
+  // navigation, and the user is left guessing. This was the Logic Rules bug
+  // (an invented panel id) and the Import bug below (a global that is only
+  // ever READ, never defined). So a branch that cannot open anything says so
+  // instead of falling off the end of the function in silence.
+  var opened = false;
   try {
     if (act === 'new-trip') {
       if (typeof document !== 'undefined') {
@@ -1483,24 +1640,57 @@ function _runDashboardAction(act) {
         if (btn && typeof btn.click === 'function') { btn.click(); return; }
       }
       window.__tdEditActivePending = true;
+      // `globalShellMode.set('designing')` is the real seam ('designing' is a
+      // declared VALID_MODE). The old `globalReturnToDesigner` fallback is
+      // GONE: it is read in three places and defined in none — it could never
+      // have run, and a branch that cannot fire is what let the dead Logic
+      // Rules id hide in plain sight beside it.
       if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
         window.globalShellMode.set('designing');
-      } else if (typeof window.globalReturnToDesigner === 'function') {
-        window.globalReturnToDesigner();
+        opened = true;
       }
     } else if (act === 'import') {
-      if (typeof window.globalOpenImportDialog === 'function') window.globalOpenImportDialog();
-    } else if (act === 'closet') {
-      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearCloset');
-      else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gearcloset');
-    } else if (act === 'rules') {
-      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('logicrules');
+      // The GPX route importer is `_importRoute` INSIDE the Map panel (its
+      // More → Import route action); there is no standalone "open the GPX
+      // picker" global, and MapPanel's public contract has no imperative
+      // trigger for it. So the tile opens the surface that owns it.
+      //
+      // What it used to call was `window.globalOpenImportDialog`, which is
+      // never defined anywhere — the only `globalOpenImportDialog` in the
+      // codebase is a METHOD on `window.globalBucketActions` (the favourites
+      // list's own CSV/JSON import), so the `typeof` guard was false and the
+      // tile did nothing. It also wanted the wrong thing: the tile says GPX,
+      // that method imports favourites CSV/JSON.
+      //
+      // `'Map'` → panel id `map` via `globalOpenWidgetFullPanel`'s own map,
+      // which is registered, and the tile is already gated on the `map`
+      // plugin — so the gate and the target finally agree.
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        opened = window.globalOpenWidgetFullPanel('Map') !== false;
       } else if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('logicrules');
+        window.globalShowPanel('map');
+        opened = true;
       }
+    } else if (act === 'closet') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        opened = window.globalOpenWidgetFullPanel('GearCloset') !== false;
+      } else if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('gearcloset');
+        opened = true;
+      }
+    } else if (act === 'rules') {
+      opened = _openLogicRules();
     }
-  } catch (_) { /* best-effort drill-down */ }
+  } catch (err) {
+    console.error('[TripDialer] dashboard action failed (' + act + '):', err);
+    opened = false;
+  }
+  if (!opened) {
+    console.warn('[TripDialer] dashboard action "' + act + '" could not open its surface.');
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('That action is not available right now. Please try again.', 'error');
+    }
+  }
 }
 
 function _wireDashboardActions(slotEl) {
@@ -1566,11 +1756,7 @@ function _runReadinessAction(key) {
       }
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Profile');
     } else if (key === 'rules') {
-      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('logicrules');
-      } else if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('logicrules');
-      }
+      _openLogicRules();
     }
   } catch (_) { /* best-effort drill-down */ }
 }
@@ -1705,9 +1891,31 @@ function mountTripDialerDashboard(slotEl, props) {
   // Logic Rules is a gearManager (Gear Optimizer) surface — its tab + box
   // only exist when the plugin is enabled (user request).
   var rulesOn = _isPluginEnabled('gearManager');
-  var rulesList = rulesOn ? _cachedRuleList() : [];
-  var rulesHtml = rulesOn ? _dashboardRulesHtml(locale, rulesList) : '';
-  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', (rulesList.length ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: rulesList.length }) : '0 Active'), false) : '') + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabActive', '🏕️ Active Mission'), 'active', '', false);
+  // `props.rules` is the owner's answer, handed back by the async repaint below;
+  // `props.rulesFailed` is a read that could not happen at all — which is NOT
+  // the same as an answer of zero, and must not be phrased as one.
+  var rulesFromOwner = (props && Array.isArray(props.rules)) ? props.rules : null;
+  var rulesFailed = !!(props && props.rulesFailed);
+  var rulesList = rulesOn ? (rulesFromOwner || _cachedRuleList()) : [];
+  // First paint uses the cache when it has something (the tuner may have run
+  // in this session); otherwise the count is genuinely unknown, so the box
+  // says "…" until the owner's answer lands. Never "0" by default.
+  var rulesLoaded = rulesOn && (rulesFromOwner !== null || rulesList.length > 0);
+  var rulesState = rulesFailed ? 'unavailable'
+    : (rulesLoaded ? undefined : 'loading');
+  var rulesHtml = rulesOn ? _dashboardRulesHtml(locale, rulesList, rulesState) : '';
+  // The tab badge and the box head must state the SAME thing about the same
+  // count, so both read one `rulesState`. (Checking `loaded` before `failed`
+  // made the failed branch unreachable: a failed read leaves the list empty,
+  // so the tab would say "…" while the head said "—" — two statements of one
+  // unknown in one card.)
+  var rulesBadge = function (list, state) {
+    if (state === 'unavailable') return _t(locale, 'dashboard.widget.tripDialerFull.rulesUnavailable', '—');
+    if (state === 'loading') return _t(locale, 'dashboard.widget.tripDialerFull.rulesLoading', '…');
+    var n = _activeRuleCount(list);
+    return n ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: n }) : _t(locale, 'dashboard.widget.tripDialerFull.rulesNoneActive', '0 Active');
+  };
+  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', rulesBadge(rulesList, rulesState), false) : '') + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabActive', '🏕️ Active Mission'), 'active', '', false);
   body.innerHTML = dashboardHtml + readinessHtml + achHtml + rulesHtml;
   // The badge reports the real readiness ratio shown in the Readiness & Gaps
   // tab, never a fabricated constant.
@@ -1718,6 +1926,9 @@ function mountTripDialerDashboard(slotEl, props) {
   var badge = slotEl.querySelector('.tp-full-badge');
   if (badge && badge.classList && badgeState.warn) badge.classList.add('tp-badge-warn');
   var showDashboard = function (tab) {
+    // Remembered so the async rules repaint can put the user back on the tab
+    // they were reading instead of bouncing them to the default one.
+    slotEl.__tpActiveDashboardTab = tab;
     var views = slotEl.querySelectorAll('[data-dashboard-view]');
     for (var i = 0; i < views.length; i++) views[i].style.display = (tab === 'logic' && ['logic','advisor','actions'].indexOf(views[i].getAttribute('data-dashboard-view')) !== -1) || views[i].getAttribute('data-dashboard-view') === tab ? 'flex' : 'none';
     if (tab === 'active') mountTripDialerFull(slotEl, Object.assign({}, props, { surface: 'active' }));
@@ -1751,6 +1962,40 @@ function mountTripDialerDashboard(slotEl, props) {
   _wireDashboardActions(slotEl);
   _wireDashboardReadiness(slotEl);
   _wireDashboardRules(slotEl);
+
+  // The rule count is read from its owner (getUserLogicRules) and lands AFTER
+  // first paint, so the box repaints once the answer arrives. It repaints by
+  // re-running this mount with the answer in `props.rules` — not by patching
+  // one node: every listener in this panel is attached by this mount, so a
+  // second pass rebuilds AND re-wires the whole dashboard coherently, where a
+  // targeted node swap would leave the replaced box's button unwired. The
+  // `props.rules` hand-off is what stops the fetch from looping.
+  // The token guards a late answer landing after the panel was remounted or
+  // closed (`isConnected` is false once the inspector drops the slot).
+  // Gate on "the owner has not answered yet": `rulesLoaded` alone is not enough,
+  // because a FAILED read leaves the list empty and would send this back to the
+  // network forever (fetch → repaint → fetch → …).
+  if (rulesOn && !rulesLoaded && !rulesFailed) {
+    var rulesToken = slotEl._tpRulesToken = (slotEl._tpRulesToken || 0) + 1;
+    var keepTab = slotEl.__tpActiveDashboardTab;
+    _fetchRuleList().then(function (rows) {
+      if (!slotEl || slotEl._tpRulesToken !== rulesToken) return;
+      if (slotEl.isConnected === false) return;
+      if (rows === null && _cachedRuleList().length) {
+        // Offline with a warm cache: that cache is real data, so the first paint
+        // already told the truth — repainting would only replace it with "—".
+        return;
+      }
+      var next = rows === null
+        ? Object.assign({}, props, { rulesFailed: true })
+        : Object.assign({}, props, { rules: rows });
+      mountTripDialerDashboard(slotEl, next);
+      if (keepTab && keepTab !== 'logic' && slotEl.querySelector) {
+        var tabBtn = slotEl.querySelector('[data-dashboard-tab="' + keepTab + '"]');
+        if (tabBtn && tabBtn.click) tabBtn.click();
+      }
+    });
+  }
 }
 
 function unmountTripDialerFull(slotEl) {

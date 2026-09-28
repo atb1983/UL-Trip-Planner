@@ -84,11 +84,27 @@ function _brReadDraft() {
   return null;
 }
 
+// The shared place-name/coordinate seams, from their ONE owner
+// (RouteUiHelpers — js/route-ui-helpers.mjs, loaded before this panel by
+// index-shell.html). This panel used to answer "is this origin a name or a
+// coordinate?" with its own regex, and to hand the weather service the raw
+// `origin` LABEL as the place to look up — so a trip whose start point was
+// picked by coordinates asked the forecast for "38.9840,-3.9298" and every
+// pillar fell back to placeholders. A missing bridge keeps the old local
+// reading rather than inventing a name.
+function _brPlaceSeams() {
+  try {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    return (RH && typeof RH.tripPlaceLabel === 'function') ? RH : null;
+  } catch (_) { return null; }
+}
+
 /**
  * Extract coordinates for the briefing, prioritising:
  *   1. Trip draft originLat / originLon (explicit fields)
- *   2. Trip draft origin parsed as "lat, lon" string
- *   3. Home location from localStorage (fallback)
+ *   2. Trip draft originObj lat/lon (the picker's object entry)
+ *   3. Trip draft origin parsed as "lat, lon" string (shared parser)
+ *   4. Home location from localStorage (fallback)
  */
 function _brReadCoords() {
   // Try trip draft's explicit lat/lon fields first.
@@ -97,15 +113,19 @@ function _brReadCoords() {
     if (typeof draft.originLat === 'number' && typeof draft.originLon === 'number') {
       return { lat: draft.originLat, lon: draft.originLon };
     }
-    // Try parsing origin as "lat, lon" string.
-    if (typeof draft.origin === 'string') {
-      var m = draft.origin.match(/^(-?\d{1,2}\.?\d*)\s*[,;\s]\s*(-?\d{1,3}\.?\d*)$/);
-      if (m) {
-        var lat = parseFloat(m[1]);
-        var lon = parseFloat(m[2]);
-        if (!isNaN(lat) && !isNaN(lon)) return { lat: lat, lon: lon };
-      }
+    // The picker's object entry, which `orderedTripPoints` reads ahead of the
+    // label too — a draft that carries only this was resolving to nothing.
+    if (draft.originObj && typeof draft.originObj.lat === 'number'
+        && typeof draft.originObj.lon === 'number') {
+      return { lat: draft.originObj.lat, lon: draft.originObj.lon };
     }
+    // Try parsing origin as "lat, lon" string — the shared parser, so this
+    // panel cannot disagree with the rest of the app about what a coordinate
+    // label is (its own copy matched a narrower range and separator set).
+    var RH = _brPlaceSeams();
+    var pair = (RH && typeof RH.coordinatePair === 'function')
+      ? RH.coordinatePair(draft.origin) : null;
+    if (pair) return { lat: pair.lat, lon: pair.lon };
   }
   // Fall back to home coordinates.
   try {
@@ -228,7 +248,13 @@ function _brTripWeatherData(draft) {
     var ws = (typeof window !== 'undefined' &&
       (window.__tdWeatherService || window.WeatherInteractor));
     if (ws && typeof ws.getWeatherData === 'function') {
-      var origin = (draft && draft.origin) || 'Mock City';
+      // The PLACE to forecast for, named by the shared owner: a real name
+      // (`originName` / `originObj.name` / a typed origin) instead of the
+      // picker's LABEL, which is a raw "lat, lon" string for a start point
+      // chosen by coordinates — a query the forecast could not answer.
+      var RH = _brPlaceSeams();
+      var origin = (draft && (RH ? RH.tripPlaceLabel(draft, 'origin') : draft.origin))
+        || 'Mock City';
       var src = (draft && draft.forecastSource) || 'live';
       return ws.getWeatherData(origin, false, src) || null;
     }
@@ -357,6 +383,15 @@ function _brTripDialerReadiness(draft, gear) {
   // CTA and the widget's weather pillar, so the card never claims 100%
   // while the review gate is open.
   var hazNeedAck = _brHazardsNeedAck();
+  // The two confirmations a loaded forecast / a fully packed list is NOT.
+  // These were computed below and handed to the card, but NOT applied to the
+  // predicates in this local copy — so whenever the card bridge is missing and
+  // the panel falls back to its own renderer, the fallback scored a trip
+  // HIGHER than the card beside it (a MED advisory waiting for the briefing to
+  // be confirmed, or a pack ticked but not confirmed, both read "done"). The
+  // two verdicts are the same question, so they now ask it identically.
+  var weatherNeedsReview = _brWeatherNeedsReview();
+  var gearNeedsConfirm = _brGearNeedsConfirm();
   // Pillar order IS the blocker priority — route → weather → gear → pitch →
   // sos, the same order the compact widget's readiness uses and the same order
   // the radar renders. The fallback used to name a different blocker than the
@@ -366,19 +401,28 @@ function _brTripDialerReadiness(draft, gear) {
     // icon matches the compact widget, the Full panel's rows and the canonical
     // component for this pillar (the card's 🚀 is the brand chip).
     { key: 'route', icon: '🗺️', label: _brT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: false },
-    // Weather Window (n/a when weather off) — requires forecast loaded AND
-    // serious hazards acknowledged
+    // Weather Window (n/a when weather off) — the forecast must be LOADED, no
+    // serious hazard unacknowledged, AND the conditions step itself satisfied.
+    // "Loaded" is not "reviewed" (the same three-part rule the card applies).
     { key: 'weather', icon: '🌤️', label: hazNeedAck
         ? _brT('dashboard.widget.tripDialerCompanion.pillarHazards', 'Review serious hazards')
-        : _brT('dashboard.widget.tripDialerCompanion.pillarWeather', 'Review the forecast'), done: !!wData && !hazNeedAck, na: !_isPluginEnabled('weather') },
-    // Gear Checklist (n/a when gearManager off)
+        : (weatherNeedsReview
+            ? _brT('dashboard.widget.tripDialerCompanion.pillarWeatherReview', 'Review the weather warnings')
+            : _brT('dashboard.widget.tripDialerCompanion.pillarWeather', 'Review the forecast')),
+      done: !!wData && !hazNeedAck && !weatherNeedsReview, na: !_isPluginEnabled('weather') },
+    // Gear Checklist (n/a when gearManager off) — "packed" is not "confirmed":
+    // the pack's Confirm bar sets packedComplete, and until it does the
+    // pre-deploy hero already raises a gear caution.
     { key: 'gear', icon: '🎒', label: (gear.total > 0
-        ? _brT('dashboard.widget.tripDialerCompanion.pillarGearPacked', '{packed} of {total} gear packed', { packed: gear.packed, total: gear.total })
-        : _brT('dashboard.widget.tripDialerCompanion.pillarGearPack', 'Pack your checklist')), done: gear.total > 0 && gear.packed === gear.total, na: !_isPluginEnabled('gearManager') },
+        ? (gearNeedsConfirm
+            ? _brT('dashboard.widget.tripDialerCompanion.pillarGearConfirm', '{packed} of {total} packed — confirm the pack', { packed: gear.packed, total: gear.total })
+            : _brT('dashboard.widget.tripDialerCompanion.pillarGearPacked', '{packed} of {total} gear packed', { packed: gear.packed, total: gear.total }))
+        : _brT('dashboard.widget.tripDialerCompanion.pillarGearPack', 'Pack your checklist')),
+      done: gear.total > 0 && gear.packed === gear.total && !gearNeedsConfirm, na: !_isPluginEnabled('gearManager') },
     // Campsite Pitch (n/a when pitch off)
     { key: 'pitch', icon: '🏕️', label: wind != null
         ? _brT('dashboard.widget.tripDialerCompanion.pillarPitchWind', 'Wind {wind} km/h at camp', { wind: wind })
-        : _brT('dashboard.widget.tripDialerCompanion.pillarPitch', 'Verify camp pitch'), done: wind != null && wind <= 20, na: !_isPluginEnabled('pitch') },
+        : _brT('dashboard.widget.tripDialerCompanion.pillarPitch', 'Verify camp pitch'), done: wind != null && wind <= 20, na: !_brPitchApplies(draft) },
     // Crew & Satellite SOS (always applicable — emergency contact)
     { key: 'sos', icon: '📡', label: _brT('dashboard.widget.tripDialerCompanion.pillarSos', 'Set an emergency contact'), done: !!(contact.name || contact.phone), na: false }
   ];
@@ -391,7 +435,30 @@ function _brTripDialerReadiness(draft, gear) {
   for (var b = 0; b < pillars.length && !blocker; b++) {
     if (!pillars[b].na && !pillars[b].done) blocker = pillars[b];
   }
-  return { pct: pct, blocker: blocker };
+  return { pct: pct, blocker: blocker, pending: pending, total: done + pending };
+}
+
+// The pitch pillar applies only when the plugin is on AND the trip actually
+// camps. One predicate, shared by the verdict, the radar dot and the
+// `pitchOk` line so those three can never disagree about whether the trip has
+// a campsite.
+function _brPitchApplies(draft) {
+  return _isPluginEnabled('pitch') && _brTripIsOvernight(draft);
+}
+
+// The canonical trip-shape answer (GearPackCore `_tripShapeFacts`) through the
+// `window.__tdTripShapeFacts` seam. The whole PITCH surface is overnight-only
+// — the rail hides the Pitch Guide tab for a day trip for exactly this reason —
+// so the briefing's fallback card must not carry a campsite pillar the user has
+// no campsite for. Fails CLOSED: no bridge ⇒ not an overnight trip.
+function _brTripIsOvernight(draft) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.__tdTripShapeFacts === 'function') {
+      var facts = window.__tdTripShapeFacts(draft || null);
+      return !!(facts && facts.overnight);
+    }
+  } catch (_) {}
+  return false;
 }
 
 function _brHazardsNeedAck() {
@@ -411,6 +478,31 @@ function _brHazardsNeedAck() {
     if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
       var cta = document.getElementById('at-confirm-weather-cta');
       if (cta && cta.className && String(cta.className).indexOf('warn-red') !== -1) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+// Weather advisories the user has not confirmed — the canonical
+// atWeatherStepSatisfied rule. The card's weather pillar used to ask only
+// "did the forecast load?", which is why it read 100% Ready while warnings
+// were still unreviewed (user report 2026-09).
+function _brWeatherNeedsReview() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atWeatherStepSatisfied === 'function') {
+      return !window.atWeatherStepSatisfied();
+    }
+  } catch (_) {}
+  return false;
+}
+
+// A ticked-but-unconfirmed gear pack — the canonical atGearPackPending rule
+// (packedComplete is set by the pack's Confirm bar, not by ticking). Advisory
+// only: it colours the pillar, it does not block departure.
+function _brGearNeedsConfirm() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atGearPackPending === 'function') {
+      return !!window.atGearPackPending();
     }
   } catch (_) {}
   return false;
@@ -444,11 +536,17 @@ function _brTripDialerCompanionHtml(draft) {
   else crewTxt = petTxt;
 
   // Phase pill — same labels as TripDialerWidget (Idle / X% Ready / On Trail
-  // / Completed).
+  // / Completed), and the same rule the card applies: while any applicable
+  // pillar is outstanding the pill states the outstanding count INSTEAD of
+  // the word "Ready", which 60% never meant (see the card for why).
   var pill = '', pillClass = '';
   if (phase === 'wrap') { pill = _brT('dashboard.widget.tripDialerCompanion.pillCompleted', 'Completed'); pillClass = 'success'; }
   else if (phase === 'active') { pill = _brT('dashboard.widget.tripDialerCompanion.pillOnTrail', '\uD83D\uDFE2 On Trail'); pillClass = 'live'; }
-  else { pill = _brT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = verdict.pct === 100 ? 'success' : 'warn'; }
+  else if (verdict.pending > 0) {
+    pill = _brT('dashboard.widget.tripDialerCompanion.pillToReview', '{pct}% · {n} to review', { pct: verdict.pct, n: verdict.pending });
+    pillClass = 'warn';
+  }
+  else { pill = _brT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = 'success'; }
 
   // 5-micro-pillars readiness status indicators
   var wData = _brTripWeatherData(draft);
@@ -465,17 +563,23 @@ function _brTripDialerCompanionHtml(draft) {
   } catch (_) {}
 
   var routeOk = hasRoute && !startPassed;
-  var weatherOk = !_isPluginEnabled('weather') || (!!wData && !hazNeedAck);
-  var gearOk = !_isPluginEnabled('gearManager') || (gear.total > 0 && gear.packed === gear.total);
-  var pitchOk = !_isPluginEnabled('pitch') || (wind != null && wind <= 20);
+  // Same three-part rule the verdict and the card use. A dot that reads green
+  // while the pill says the same pillar is outstanding would be the card
+  // telling two stories about one fact — which is exactly what this row did
+  // when the briefing was unreviewed but the forecast had loaded.
+  var weatherOk = !_isPluginEnabled('weather') || (!!wData && !hazNeedAck && !_brWeatherNeedsReview());
+  var gearOk = !_isPluginEnabled('gearManager') || (gear.total > 0 && gear.packed === gear.total && !_brGearNeedsConfirm());
+  var pitchOk = !_brPitchApplies(draft) || (wind != null && wind <= 20);
   var sosOk = !!(contact.name || contact.phone);
 
   var radarLabel = function (key, fallback) { return '<span>' + _brEsc(_brT(key, fallback)) + '</span>'; };
-  var microRadarHtml = '<div class="br-micro-radar" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarAria', '5-pillar readiness summary')) + '">'
+  // The label states the pillars this radar ACTUALLY draws (see the card's copy of the
+  // same key) — a literal "5" lied for a disabled plugin and for a day trip.
+  var microRadarHtml = '<div class="br-micro-radar" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarAria', '{n}-pillar readiness summary', { n: _brTripDialerReadiness(draft, gear).total })) + '">'
     + '<div class="br-radar-pillar"><span class="br-dot' + (routeOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarRoute', 'Route') + '</div>'
     + (_isPluginEnabled('weather') ? '<div class="br-radar-pillar"><span class="br-dot' + (weatherOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarWeather', 'Weather') + '</div>' : '')
     + (_isPluginEnabled('gearManager') ? '<div class="br-radar-pillar"><span class="br-dot' + (gearOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarGear', 'Gear') + '</div>' : '')
-    + (_isPluginEnabled('pitch') ? '<div class="br-radar-pillar"><span class="br-dot' + (pitchOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarPitch', 'Pitch') + '</div>' : '')
+    + (_brPitchApplies(draft) ? '<div class="br-radar-pillar"><span class="br-dot' + (pitchOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarPitch', 'Pitch') + '</div>' : '')
     + '<div class="br-radar-pillar"><span class="br-dot' + (sosOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarSos', 'SOS') + '</div>'
     + '</div>';
 
@@ -508,10 +612,15 @@ function _brTripDialerCompanionHtml(draft) {
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'
-    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
-    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val">' + _brEsc(tripWindow) + '</strong></div>' : '')
-    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellCrew', 'Crew')) + '</span><strong class="br-tp-val">' + _brEsc(crewTxt) + '</strong></div>' : '')
-    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellGear', 'Gear')) + '</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>' : '')
+  // Each value carries a `title` holding the same escaped string: the value is
+  // clamped to ONE line (see .br-tp-val in BriefingPanel.css), so a long window
+  // like "Sep 25 23:33 – Sep 26 08:25" ellipsizes and the tooltip keeps the
+  // full text reachable. A `title` is a TEXT attribute, so it carries the plain
+  // escaped string — never markup (AGENTS.md §3.6).
+    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _brEsc(departs) + '">' + _brEsc(departs) + '</strong></div>'
+    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _brEsc(tripWindow) + '">' + _brEsc(tripWindow) + '</strong></div>' : '')
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _brEsc(crewTxt) + '">' + _brEsc(crewTxt) + '</strong></div>' : '')
+    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _brEsc(gearTxt) + '">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }
@@ -553,7 +662,13 @@ function _brTripDialerCardHtml(draft) {
         weatherData: wData,
         peakWind: _brPeakWind(wData),
         emergencyContact: _brEmergencyContact(),
-        hazardsNeedAck: _brHazardsNeedAck()
+        hazardsNeedAck: _brHazardsNeedAck(),
+        // The two confirmations the card could not see before. Both read the
+        // canonical AT rules, so the briefing card and the Trip Dialer widget
+        // can no longer disagree about whether the forecast was reviewed or
+        // the pack confirmed.
+        weatherNeedsReview: _brWeatherNeedsReview(),
+        gearNeedsConfirm: _brGearNeedsConfirm()
       }
     });
   }

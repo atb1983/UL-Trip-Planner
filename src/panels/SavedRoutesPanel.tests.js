@@ -564,14 +564,15 @@ async function runTests() {
       && /map-action-btn map-action-measure/.test(mapViewHtml),
       'the shared map tags locate / reset / measure with role classes');
     // A read-only FULL map (this preview, the Map panel viewer, an expanded
-    // preview) keeps 📍 locate-me — the user's position is what a viewer map
-    // may show about them — and hides 🧭 reset view + 📏 measure, which edit
-    // the view/tool layers. The 180px thumbnail still hides the whole stack.
-    t.assert(mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') !== -1
-      && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+    // preview) keeps the two camera-only tools — 📍 locate-me and 🧭 reset view
+    // — and hides the one editing tool, 📏 measure, which draws tool layers on
+    // the shared map. The 180px thumbnail still hides the whole stack.
+    t.assert(mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+      && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') === -1
       && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') === -1,
-      'viewer maps hide reset + measure and keep the locate control');
-    t.assert(mapViewHtml.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') !== -1
+      'viewer maps hide measure and keep the locate + reset controls');
+    t.assert(mapViewHtml.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+      && mapViewHtml.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') === -1
       && mapViewHtml.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') === -1,
       'MapView states the same viewer rule as MapPanel.css');
     t.assert(/function _ensurePreviewFitControl\(mi\)/.test(mjsSrc)
@@ -1020,6 +1021,183 @@ async function runTests() {
       'course badges only claim an offline copy for a route that was really downloaded');
     t.assert(/onStateChange: function \(route, state\) \{[\s\S]{0,200}?_clearRouteCacheInfo\(route\.id\)/.test(mjsSrc),
       'a recorded download that is gone from the tile store drops its marker (no stale claim)');
+  });
+
+  // ── The two meta-tail icons are the SAME box ───────────────────────────
+  // User report: the route-calculated pip and the offline cache badge sat side
+  // by side looking like two different objects. Measured in Chromium before
+  // the fix: 21x11 vs 29x28 — 8px narrower, 17px shorter.
+  //
+  // They are the same KIND of thing (a small square icon chip), so they now
+  // share ONE declared box: `--sr-icon-box` on `.sr-meta-tail`, the element
+  // that owns both. Two hand-sized rules are how they drifted apart in the
+  // first place.
+  await tester.group('SavedRoutesPanel.css: meta-tail icons share one box', (t) => {
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    // Declaration block for one selector, matched by EXACT selector text.
+    //
+    // Three earlier attempts used an escaped RegExp built from string
+    // fragments and all three were wrong in a different way: a descendant
+    // rule (`.sr-meta-tail .sr-cache-badge`) was mistaken for the base one,
+    // and hand-escaped `\s` / `\n` in a JS string literal silently became
+    // literal backslashes, so the pattern matched nothing. Splitting the
+    // stylesheet into `selector { body }` chunks and comparing selector TEXT
+    // has no escaping to get wrong.
+    const blocks = (() => {
+      const noComments = cssSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+      const out = [];
+      const re = /([^{}]+)\{([^{}]*)\}/g;
+      let m;
+      while ((m = re.exec(noComments)) !== null) {
+        out.push({ selector: m[1].split(',').map((x) => x.trim()).filter(Boolean), body: m[2] });
+      }
+      return out;
+    })();
+    const rule = (sel) => {
+      const hit = blocks.find((b) => b.selector.indexOf(sel) !== -1);
+      return hit ? hit.body : '';
+    };
+
+    // The shared box is declared ONCE, on the tail that owns both icons.
+    const tail = rule('.sr-meta-tail', cssSrc);
+    t.assert(/--sr-icon-box:\s*\d+px/.test(tail),
+      'the tail declares the shared icon box (--sr-icon-box)');
+    const declared = /--sr-icon-box:\s*(\d+)px/.exec(tail);
+    t.assert(declared !== null, 'precondition: --sr-icon-box carries a px value');
+    const box = declared ? declared[1] : null;
+
+    // BOTH rules size themselves from it — neither states its own number.
+    for (const [sel, what] of [['.sr-cache-badge', 'the cache badge'],
+      ['.sr-route-status-item:not(:has(.sr-route-status-label))', 'the icon-only status chip']]) {
+      const body = rule(sel, cssSrc);
+      t.assert(body !== '', sel + ' is present in the panel CSS');
+      t.assert(new RegExp('width:\\s*var\\(--sr-icon-box').test(body),
+        what + ' takes its width from --sr-icon-box (no private size)');
+      t.assert(new RegExp('height:\\s*var\\(--sr-icon-box').test(body),
+        what + ' takes its height from --sr-icon-box (no private size)');
+      t.assert(new RegExp('box-sizing:\\s*border-box').test(body),
+        what + ' is border-box, so a border cannot grow it out of the shared box');
+    }
+
+    // The badge is a <button>: min-width is what stops a legacy unscoped
+    // `button { width: 100% }` from stretching it (AGENTS.md 5.1).
+    t.assert(/min-width:\s*var\(--sr-icon-box/.test(rule('.sr-cache-badge', cssSrc)),
+      'the cache badge also states min-width, so a bare-element button rule cannot stretch it');
+
+    // A WORD must not be squashed into the square — the label-bearing chips
+    // (Cached / Partial) are excluded by the :has() discriminator.
+    t.assert(/:not\(:has\(\.sr-route-status-label\)\)/.test(cssSrc),
+      'the square box applies only to chips with no .sr-route-status-label');
+    t.assert(/:has\(/.test(cssSrc),
+      'precondition: :has() is the discriminator (already used across these stylesheets)');
+
+    // Every use falls back to a px value, so the badge keeps its size on the
+    // condensed detail card where it is NOT inside .sr-meta-tail.
+    const uses = cssSrc.match(/var\(--sr-icon-box[^)]*\)/g) || [];
+    t.assert(uses.length >= 6 && uses.every((u) => /,\s*\d+px\s*\)/.test(u)),
+      'every var(--sr-icon-box) use carries a px fallback (' + uses.length + ' uses)');
+
+    // One owner: the size is declared in exactly one place.
+    const defs = cssSrc.match(/--sr-icon-box:\s*\d+px/g) || [];
+    t.assert(defs.length === 1,
+      '--sr-icon-box is declared exactly once (found ' + defs.length + ' declarations)');
+  });
+
+  // ── The status dots were unreachable code ─────────────────────────────
+  // `_refreshCacheBadges` ended with a bare
+  // `return window.OfflineMapAction.hydrateBadges({...})`, so the 14 lines
+  // after it — which mirror the resolved badge state onto each row's inline
+  // `[data-route-status]` dot — NEVER RAN. A route with a real offline copy
+  // therefore still read as uncached in the list. ESLint reported it as
+  // unreachable; the user-visible effect was a stale dot.
+  //
+  // The fix cannot simply move the block above the call: hydrateBadges paints
+  // the badges ASYNCHRONOUSLY and the block READS that painted state
+  // (`badgeEl.hidden` / `.cached` / `.partial`), so a synchronous run would
+  // read the PREVIOUS render. The behaviour is pinned for real below, with a
+  // seam that settles one microtask late, so the ordering is exercised rather
+  // than assumed. This is the same defect as the trip designer's
+  // tdRefreshRouteCacheBadges (js/views/trip-designer/map.mjs), which is
+  // pinned by js/views/trip-designer/map.tests.js.
+  await tester.group('SavedRoutesPanel: the status-dot sync runs, and follows the async badge paint', (t) => {
+    t.assert(!/return window\.OfflineMapAction\.hydrateBadges/.test(mjsSrc),
+      'no bare `return hydrateBadges(...)` strands the dot block (the ESLint finding)');
+    t.assert(/painted\.then\(syncStatusDots, syncStatusDots\)/.test(mjsSrc),
+      'the dot sync is attached to the paint promise and runs on BOTH outcomes');
+
+    // Behavioural: slice the function out and drive it against a fake DOM.
+    const FN_START = 'function _refreshCacheBadges(slotEl) {';
+    const start = mjsSrc.indexOf(FN_START);
+    t.assert(start !== -1, 'precondition: _refreshCacheBadges is present in the source');
+    // Brace-match to slice exactly this function.
+    let depth = 0, i = mjsSrc.indexOf('{', start), end = i;
+    for (; i < mjsSrc.length; i++) {
+      if (mjsSrc[i] === '{') depth++;
+      else if (mjsSrc[i] === '}') { depth--; if (depth === 0) { end = i; break; } }
+    }
+    const fnSrc = mjsSrc.slice(start, end + 1);
+
+    const run = async (paint) => {
+      const badge = {
+        hidden: true,
+        classList: { _s: new Set(), contains(c) { return this._s.has(c); } },
+      };
+      const cacheItem = { hidden: true };
+      const partialItem = { hidden: true };
+      const statusEl = {
+        attrs: {},
+        setAttribute(k, v) { this.attrs[k] = v; },
+        getAttribute(k) { return k === 'data-route-status' ? 'r1' : this.attrs[k]; },
+        querySelector(sel) {
+          if (sel === '.sr-route-status-item.is-cache') return cacheItem;
+          if (sel === '.sr-route-status-item.is-partial') return partialItem;
+          return null;
+        },
+      };
+      const slotEl = {
+        querySelectorAll: (sel) => (sel === '[data-route-status]' ? [statusEl] : []),
+        querySelector: () => badge,
+      };
+      let settle;
+      const painted = new Promise((res) => { settle = res; });
+      const ctx = {
+        window: { OfflineMapAction: { hydrateBadges: () => painted } },
+        _loadRoutes: () => [{ id: 'r1', mapCachedAt: 1700000000, mapCacheZoomMin: 12, mapCacheZoomMax: 16 }],
+        _t: (k, f) => f,
+        Promise, Object, String, Array, Math, Boolean, console,
+      };
+      vm.createContext(ctx);
+      vm.runInContext(fnSrc, ctx);
+      const ret = ctx._refreshCacheBadges(slotEl);
+      const before = { cached: statusEl.attrs['data-cached'], cacheHidden: cacheItem.hidden };
+      Promise.resolve().then(() => { paint(badge); settle(1); });
+      await painted;
+      await new Promise((r) => setTimeout(r, 0));
+      return { ret, before, badge, statusEl, cacheItem, partialItem };
+    };
+
+    return Promise.all([
+      run((b) => { b.hidden = false; b.classList._s.add('cached'); }).then((r) => {
+        t.assert(r.before.cached === undefined && r.before.cacheHidden === true,
+          'nothing is synced before the badges resolve (a sync here would read stale state)');
+        t.assert(r.statusEl.attrs['data-cached'] === 'true',
+          'data-cached follows the resolved route marker');
+        t.assert(r.cacheItem.hidden === false,
+          'the cached dot is SHOWN once the badge is painted (the bug: it never was)');
+        t.assert(r.partialItem.hidden === true,
+          'the partial dot stays hidden for a full cache');
+      }),
+      run((b) => { b.hidden = true; }).then((r) => {
+        t.assert(r.cacheItem.hidden === true,
+          'a failed cache read leaves the dot hidden (no false "cached" claim)');
+      }),
+      run((b) => { b.hidden = false; b.classList._s.add('partial'); }).then((r) => {
+        t.assert(r.partialItem.hidden === false, 'a partial cache lights the partial dot');
+        t.assert(r.cacheItem.hidden === true, 'a partial cache does NOT light the cached dot');
+      }),
+    ]).then(() => {
+      t.assert(true, 'async ordering exercised (deferred seam, one microtask late)');
+    });
   });
 
   await tester.group('SavedRoutesPanel: preview map starts clean on the shared singleton (bug: stale waypoints)', (t) => {

@@ -253,7 +253,10 @@ var appDataStore = (function () {
         if (Array.isArray(window.cachedGearItems)) {
           // Heal the in-memory cache too (a dirty array may have been set
           // by another seam before the persisted cache was healed).
-          if (healGearTags(window.cachedGearItems)) {
+          var healedMem = healGearTags(window.cachedGearItems);
+          // …and the renamed subcategory value, in the same pass.
+          if (healGearSubcategories(window.cachedGearItems)) healedMem = true;
+          if (healedMem) {
             _persistGearCache(window.cachedGearItems);
           }
           return window.cachedGearItems;
@@ -262,10 +265,13 @@ var appDataStore = (function () {
         if (raw) {
           var p = JSON.parse(raw);
           if (Array.isArray(p)) {
-            // One-time heal on load: normalize legacy tags and persist back
+            // One-time heal on load: normalize legacy tags — and the renamed
+            // subcategory value ('Camp Layer' → 'Static') — then persist back
             // ONLY when something changed (dirty-detection — clean loads
             // never rewrite storage).
-            if (healGearTags(p)) {
+            var healedStored = healGearTags(p);
+            if (healGearSubcategories(p)) healedStored = true;
+            if (healedStored) {
               _persistGearCache(p);
             }
             window.cachedGearItems = p;
@@ -275,6 +281,69 @@ var appDataStore = (function () {
       }
     } catch (_) {}
     return [];
+  }
+
+  /**
+   * Heal renamed subcategory VALUES in the stored gear list — the one-pass
+   * migration for the 'Camp Layer' → 'Static' rename
+   * (GearTaxonomy.SUBCATEGORY_ALIASES owns the alias table).
+   *
+   * The value is user data: every item saved before the rename carries
+   * `subcategory: 'Clothing 🧥>Camp Layer'`, in the local closet and in the
+   * server's gear rows. This rewrites the local copy in one pass and persists
+   * it back (the server's rows are migrated by
+   * scripts/migrate-gear-subcategory-static.mjs, and its read path normalizes
+   * until then).
+   *
+   * Shape-preserving: an array stays an array, a ';'-joined string stays a
+   * string, and a value the taxonomy does not own is left untouched.
+   * Dirty-detecting like `healGearTags`, so clean loads never rewrite storage.
+   *
+   * @param {Array<object>} items  gear items (mutated in place)
+   * @returns {boolean} true when at least one item's subcategory changed
+   */
+  function healGearSubcategories(items) {
+    if (!Array.isArray(items)) return false;
+    var tax = null;
+    try { tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+    if (!tax || typeof tax.normalizeSubcategoryValue !== 'function') return false;
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item) continue;
+      if (item.subcategory != null) {
+        var before = item.subcategory;
+        var after = tax.normalizeSubcategoryValue(before);
+        if (JSON.stringify(before) !== JSON.stringify(after)) {
+          item.subcategory = after;
+          changed = true;
+        }
+      }
+      // Backpack-as-gear: the second half of the same vocabulary pass. A
+      // backpack was stored as `Essentials 🧭>Pack` and displayed as its own
+      // Backpack category, so the stored value and the shown category said two
+      // things; it is a category now (GearTaxonomy.BACKPACK). Relocating needs
+      // the taxonomy's own rule — `isBackpackSubcategory` is anchored so a
+      // 'Dog Pack' and a 'Pack Liner' are not stolen — and the relocated item
+      // drops the sub token, because 'Pack' under a Backpack category is the
+      // inconsistency this removes.
+      // The rule is the taxonomy's own resolution — the explicit isBackpack
+      // flag, a standalone Backpack category, or the 'Pack' sub token — so the
+      // heal and every read seam agree about which items are backpacks.
+      if (tax.BACKPACK && typeof tax.resolveCategory === 'function'
+        && tax.resolveCategory(item) === tax.BACKPACK.key
+        && item.category !== tax.BACKPACK.storageId) {
+        item.category = tax.BACKPACK.storageId;
+        // 'Pack' under a Backpack category is the redundancy being removed;
+        // any OTHER token on the item (a mis-stored legacy pair) is kept, so the
+        // pass never discards a subcategory it did not come to relocate.
+        if (typeof tax.isBackpackSubcategory === 'function' && tax.isBackpackSubcategory(item.subcategory)) {
+          item.subcategory = '';
+        }
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   /**
@@ -406,6 +475,7 @@ var appDataStore = (function () {
     getFavourites: getFavourites,
     getGearList: getGearList,
     healGearTags: healGearTags,
+    healGearSubcategories: healGearSubcategories,
     getCrewMembers: getCrewMembers,
     setCrewMembers: setCrewMembers,
     getCrewCount: getCrewCount,

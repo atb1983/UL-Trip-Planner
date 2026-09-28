@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "updated": "2026-09-27T05:34:46.500Z",
+  "files": {
+    "js/print-export.mjs": {
+      "unshipped-family": 4,
+      "button-no-family": 1
+    },
+    "src/components/AdviceTipsCard.html": {
+      "unshipped-family": 1
+    },
+    "src/components/FetchBadge.html": {
+      "unshipped-family": 3
+    },
+    "src/components/GearEditDialog.html": {
+      "unshipped-family": 1,
+      "button-no-family": 3
+    },
+    "src/components/GearSwapDialog.mjs": {
+      "unshipped-family": 2,
+      "button-no-family": 2
+    },
+    "src/components/InsightCard.html": {
+      "unshipped-family": 1
+    },
+    "src/components/PillPicker.css": {
+      "unshipped-family": 1,
+      "button-no-family": 1
+    },
+    "src/components/PreferencesPanel.html": {
+      "unshipped-family": 2,
+      "button-no-family": 10
+    },
+    "src/components/TripPicker.css": {
+      "unshipped-family": 12,
+      "button-no-family": 20
+    },
+    "src/legacy/AllGearManagerComponent.mjs": {
+      "unshipped-family": 2
+    },
+    "src/panels/ApiKeysPanel.css": {
+      "unshipped-family": 2,
+      "button-no-family": 1
+    },
+    "src/panels/BriefingPanel.css": {
+      "unshipped-family": 1
+    },
+    "src/panels/ColorTintPanel.css": {
+      "unshipped-family": 12,
+      "button-no-family": 1
+    },
+    "src/panels/FavouritesPanel.css": {
+      "unshipped-family": 3,
+      "button-no-family": 3
+    },
+    "src/panels/MapPanel.css": {
+      "unshipped-family": 2,
+      "button-no-family": 4
+    },
+    "src/panels/SpaceInvadersPanel.css": {
+      "unshipped-family": 2,
+      "button-no-family": 1
+    },
+    "src/services/PdfService.mjs": {
+      "unshipped-family": 2
+    },
+    "src/styles/Styles.html": {
+      "unshipped-family": 4,
+      "button-no-family": 12
+    },
+    "src/styles/styles/_active-trip-sos.css": {
+      "unshipped-family": 1
+    },
+    "src/styles/styles/_base.css": {
+      "unshipped-family": 1
+    },
+    "src/styles/styles/_overrides.css": {
+      "unshipped-family": 1
+    },
+    "src/styles/styles/_settings.css": {
+      "unshipped-family": 1
+    },
+    "src/views/ActiveTripView.html": {
+      "unshipped-family": 4,
+      "button-no-family": 9
+    },
+    "src/views/DialogSavedLocation.html": {
+      "unshipped-family": 2,
+      "button-no-family": 2
+    },
+    "src/views/JournalView.html": {
+      "unshipped-family": 1
+    },
+    "src/views/LunarPhaseDialog.html": {
+      "unshipped-family": 1
+    },
+    "src/views/SocialShareCard.html": {
+      "unshipped-family": 2
+    },
+    "src/views/Terms.html": {
+      "unshipped-family": 4
+    },
+    "src/views/TripDesignerView.html": {
+      "unshipped-family": 3,
+      "button-no-family": 16
+    },
+    "src/views/index-shell.html": {
+      "unshipped-family": 1
+    },
+    "src/views/widgets/GearCategoryWidget.mjs": {
+      "unshipped-family": 2
+    },
+    "src/views/widgets/GearPackEditModal.mjs": {
+      "unshipped-family": 2,
+      "button-no-family": 1
+    },
+    "src/views/widgets/GearPackWidget.mjs": {
+      "unshipped-family": 2,
+      "button-no-family": 1
+    },
+    "src/views/widgets/GearWeightWidget.mjs": {
+      "unshipped-family": 2,
+      "button-no-family": 1
+    },
+    "src/views/widgets/JournalFullWidget.mjs": {
+      "unshipped-family": 2,
+      "button-no-family": 1
+    },
+    "src/views/widgets/TripDialerFullWidget.mjs": {
+      "unshipped-family": 10
+    },
+    "(token --font-xs)": {
+      "unshipped-family": 1
+    },
+    "(token --font-sm)": {
+      "unshipped-family": 1
+    },
+    "(token --font-md)": {
+      "unshipped-family": 1
+    },
+    "(token --font-lg)": {
+      "unshipped-family": 1
+    },
+    "(token --font-xl)": {
+      "unshipped-family": 1
+    },
+    "(token --font-2xl)": {
+      "unshipped-family": 1
+    },
+    "(token --widget-font-xs)": {
+      "unshipped-family": 1
+    },
+    "(token --widget-font-sm)": {
+      "unshipped-family": 1
+    },
+    "(token --widget-font-md)": {
+      "unshipped-family": 1
+    },
+    "(token --widget-font-lg)": {
+      "unshipped-family": 1
+    },
+    "(token --widget-font-xl)": {
+      "unshipped-family": 1
+    },
+    "js/safety-beacon.mjs": {
+      "button-no-family": 1
+    },
+    "src/auth/ForgotPassword.html": {
+      "button-no-family": 2
+    },
+    "src/auth/Login.html": {
+      "button-no-family": 1
+    },
+    "src/components/AllGearManager.html": {
+      "button-no-family": 4
+    },
+    "src/components/CelestialOutlookPanel.html": {
+      "button-no-family": 5
+    },
+    "src/components/CrewQuickEditor.html": {
+      "button-no-family": 1
+    },
+    "src/components/ImportDialog.html": {
+      "button-no-family": 1
+    },
+    "src/components/Inspiration.html": {
+      "button-no-family": 3
+    },
+    "src/components/LunarForecastPanel.html": {
+      "button-no-family": 1
+    },
+    "src/components/PastTripLogs.html": {
+      "button-no-family": 3
+    },
+    "src/components/WidgetsPanel.html": {
+      "button-no-family": 1
+    },
+    "src/panels/ActivitiesConfigPanel.css": {
+      "button-no-family": 1
+    },
+    "src/panels/CelestialOutlookPanel.css": {
+      "button-no-family": 2
+    },
+    "src/panels/CrewPanel.css": {
+      "button-no-family": 3
+    },
+    "src/panels/CustomActivityPackPanel.css": {
+      "button-no-family": 1
+    },
+    "src/panels/DiscoveryPanel.css": {
+      "button-no-family": 4
+    },
+    "src/panels/GearClosetPanel.css": {
+      "button-no-family": 11
+    },
+    "src/panels/GearOptimizerPanel.css": {
+      "button-no-family": 10
+    },
+    "src/panels/LunarForecastPanel.css": {
+      "button-no-family": 2
+    },
+    "src/panels/NotificationFeedPanel.css": {
+      "button-no-family": 3
+    },
+    "src/panels/NotificationsConfigPanel.css": {
+      "button-no-family": 3
+    },
+    "src/panels/PitchGuidePanel.css": {
+      "button-no-family": 1
+    },
+    "src/panels/SavedRoutesPanel.css": {
+      "button-no-family": 6
+    },
+    "src/panels/StatsPanel.css": {
+      "button-no-family": 2
+    },
+    "src/shell/chrome/Footer.html": {
+      "button-no-family": 1
+    },
+    "src/shell/chrome/Rail.html": {
+      "button-no-family": 1
+    },
+    "src/shell/chrome/Shell.html": {
+      "button-no-family": 1
+    },
+    "src/styles/JournalWidget.css": {
+      "button-no-family": 12
+    },
+    "src/views/Landing.html": {
+      "button-no-family": 1
+    },
+    "src/views/widgets/ActiveTripFullWidget.mjs": {
+      "button-no-family": 8
+    },
+    "src/views/widgets/ForecastFullWidget.mjs": {
+      "button-no-family": 2
+    },
+    "src/views/widgets/InspirationWidget.mjs": {
+      "button-no-family": 1
+    },
+    "src/views/widgets/NearbyTrailsWidget.mjs": {
+      "button-no-family": 1
+    },
+    "src/views/widgets/NotesFullWidget.mjs": {
+      "button-no-family": 4
+    },
+    "src/views/widgets/NotesWidget.mjs": {
+      "button-no-family": 1
+    },
+    "src/views/widgets/SponsorFullWidget.mjs": {
+      "button-no-family": 2
+    },
+    "src/views/widgets/TripHistoryFullWidget.mjs": {
+      "button-no-family": 3
+    },
+    "src/views/widgets/WeatherFullWidget.mjs": {
+      "button-no-family": 3
+    },
+    "src/views/widgets/WeatherHazardCard.mjs": {
+      "button-no-family": 1
+    },
+    "src/views/widgets/WeatherTimelineFullWidget.mjs": {
+      "button-no-family": 1
+    },
+    "src/views/widgets/WeatherTimelineWidget.mjs": {
+      "button-no-family": 2
+    }
+  }
+}

@@ -194,7 +194,6 @@ const weatherHandler = createWeatherHandler({
 const renderHandler = createRenderHandler({
   renderTemplate,
   getRepo: () => context.GearRepositoryInstance,
-  getGearLogicService: () => context.GearLogicService,
   getAstroPresenter: () => context.AstroEventsPresenter,
   getLunarPresenter: () => context.LunarPhasePresenter,
   getAllGearManager: () => context.Component_AllGearManager,
@@ -697,12 +696,11 @@ async function startServer() {
     //      the project tree). No other file sets it. gas-shim.js doesn't
     //      touch it. The MIGRATED_FILES loop above only mirrors .mjs shape
     //      exports, not bare classic-script identifiers.
-    //   4. Result: when `/api/rpc getGearLogicHtml` fires, the inner
-    //      ServiceRegistry read throws `TypeError: Cannot read properties
-    //      of undefined (reading 'getGearRepository')`. The outer
-    //      try/catch in getGearLogicHtml swallows it and the UI sees the
-    //      "Could not load the pack list optimizer" placeholder HTML on
-    //      every Logic Tuner dialog open post-Phase-17.
+    //   4. Result: every GearLogicService call, the inner ServiceRegistry
+    //      read throws `TypeError: Cannot read properties of undefined
+    //      (reading 'getGearRepository')` and the caller degrades (the
+    //      retired getGearLogicHtml placeholder used to swallow it; the
+    //      surviving `gear-logic` RPC domain handler still needs it).
     //
     // Fix: define a minimal `ServiceRegistry` on `context` + `globalThis`
     // BEFORE the first /api/rpc request can fire. getGearRepository()
@@ -1840,82 +1838,6 @@ try {
       };
       context.globalOpenBucketListModal = globalOpenBucketListModal;
       globalThis.globalOpenBucketListModal = globalOpenBucketListModal;
-    }
-
-    // 5) getGearLogicHtml — allowlisted in server/rpc-schemas.js since
-    //    Phase 11 (widened from z.tuple([]) to permissive after the
-    //    Logic Tuner fired `Validation failed for 'getGearLogicHtml':
-    //    Too big: expected array to have at most 0 items` when the client
-    //    called `API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)`).
-    //    Called by Component_LogicTuner.html / public/fragments/logic-tuner.html
-    //    `loadGearLogicManager()` after the fragment + FragmentLoader have
-    //    mounted, and the response HTML is injected into #logic-manager-root.
-    //    No VM-context function matches the dispatcher lookup, so the
-    //    RPC 500s with `RPC Method 'getGearLogicHtml' not available on
-    //    the server runtime` — surfaced in the UI as
-    //    `[LOGIC TUNER] loadGearLogicManager: server fetch failed`.
-    //    Stub mirrors onto context + globalThis and returns a small
-    //    wrapped placeholder so the dialog mounts gracefully.
-    if (typeof context.getGearLogicHtml !== 'function') {
-      // Styled inline placeholder for the catch path. The consumer
-      // injects the returned string via `container.innerHTML = html`,
-      // which means an `<!-- ... -->` HTML-comment response would be
-      // stripped by the browser and the user would see a blank dialog
-      // with no UX signal. Returning a styled div (matching the Phase
-      // 15/16 renderErrorHtml pattern) preserves the affordance that
-      // something failed so the user can dismiss the modal and retry.
-      const renderErrorHtml = (msg) => [
-        '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
-          '<div style="font-size:44px; margin-bottom:16px;">⚙️</div>',
-          '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Pack List Optimizer</h3>',
-          '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
-            msg,
-          '</p>',
-          '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 17 &middot; real server-side impl</p>',
-        '</div>'
-      ].join('');
-      const getGearLogicHtml = async (clientOverrides = null, currentActivity = 'hiking', dogComing = false) => {
-        try {
-          // Defensive arg coercion — matches the GearLogicService.js
-          // contract (it expects `overrides` to be an object,
-          // `currentActivity` to be a string). Permissive schema lets
-          // any shape through; we normalize here so an `undefined`
-          // from a 0-arg call (`validArgs=[]`) doesn't trip
-          // GearLogicService.getClothingLogicData's `header.findIndex`
-          // chain on a missing array.
-          const overrides = (clientOverrides && typeof clientOverrides === 'object' && !Array.isArray(clientOverrides)) ? clientOverrides : {};
-          const cleanActivity = (currentActivity || 'hiking').toString().toLowerCase().trim();
-          const dog = !!dogComing;
-          // Parallelize — clothing and sleep sheets are independent
-          // queries against different gear_repository collections. If
-          // one rejects, the whole Promise.all rejects and the outer
-          // try/catch returns renderErrorHtml. A future Phase-17.1
-          // could swap this for Promise.allSettled with a per-table
-          // fallback so a clothing-only render still ships if sleep
-          // load fails — TBD on whether partial rendering is
-          // semantically meaningful for the Logic Tuner.
-          const [clothingRules, sleepRules] = await Promise.all([
-            context.GearLogicService.getClothingLogicData(overrides),
-            context.GearLogicService.getSleepLogicData(overrides, cleanActivity)
-          ]);
-          // GearLogicManagerComponent.emit JSON-stringified rules into
-          // `#glm-rules-data[data-logic-rules]` and
-          // `#dsm-rules-data[data-sleep-rules]` divs INSIDE the rendered
-          // HTML so the consumer's loadGearLogicManager() can later
-          // `JSON.parse(dataEl.getAttribute('data-logic-rules'))`.
-          // GearLogicManagerComponent.render() was removed during god-file
-          // decomposition (July 2026). The old interactive rules table is
-          // being redesigned — return a static placeholder for now.
-          return '<div style="padding:40px;text-align:center;color:#94a3b8;font-family:sans-serif;"><div style="font-size:48px;margin-bottom:12px;">🔧</div><div style="font-size:15px;font-weight:700;color:#f8fafc;margin-bottom:6px;">Rules Engine Under Reconstruction</div><div style="font-size:12px;">The interactive rules table is being rebuilt. Check back soon.</div></div>';
-        } catch (e) {
-          console.warn('[Phase 17] getGearLogicHtml render failed:', e.message);
-          // Generic message — internal errors can leak file paths /
-          // Mongo hostnames. Detail is in the console.warn above.
-          return renderErrorHtml('Could not load the pack list optimizer. Please try again.');
-        }
-      };
-      context.getGearLogicHtml = getGearLogicHtml;
-      globalThis.getGearLogicHtml = getGearLogicHtml;
     }
 
     // 6b) getAstroEventsData — Phase 132 PR-N: server-side impl for the

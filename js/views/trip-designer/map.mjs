@@ -867,7 +867,37 @@ globalThis.tdRefreshRouteCacheBadges = function tdRefreshRouteCacheBadges(canvas
   for (var i = 0; i < routes.length; i++) {
     if (routes[i] && routes[i].id != null) byId[String(routes[i].id)] = routes[i];
   }
-  return window.OfflineMapAction.hydrateBadges({
+  // Mirror the resolved badge state onto the inline status dots that sit next
+  // to each row's edit button (`[data-route-status]`).
+  //
+  // This block used to sit AFTER a bare `return hydrateBadges(...)`, which made
+  // every line of it unreachable: the dots were never updated, so a route with a
+  // real offline copy still read as uncached in the designer's row. It cannot
+  // simply move above the call either — `hydrateBadges` paints the badges
+  // ASYNCHRONOUSLY (one shared `isRouteCached` read per route, resolved through
+  // Promise.all), and this block READS that painted state (`badgeEl.hidden` /
+  // `.cached` / `.partial`). Running it synchronously would read the PREVIOUS
+  // render's badges. So it runs when the promise settles, on both outcomes: a
+  // failed read resets the badges, and the dots must follow that too.
+  var syncStatusDots = function () {
+    var statusEls = canvasEl.querySelectorAll('[data-route-status]');
+    for (var j = 0; j < statusEls.length; j++) {
+      var el = statusEls[j];
+      var rid = el.getAttribute('data-route-status');
+      var rt = byId[String(rid)] || null;
+      var cached = !!(rt && rt.mapCachedAt);
+      el.setAttribute('data-cached', cached ? 'true' : 'false');
+      var cacheItem = el.querySelector('.td-route-status-item.is-cache');
+      var partialItem = el.querySelector('.td-route-status-item.is-partial');
+      // Read the existing cache badge text to determine actual state
+      var badgeEl = canvasEl.querySelector('.td-route-row-cache-badge[data-td-cache-route="' + rid + '"]');
+      var isCached = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('cached');
+      var isPartial = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('partial');
+      if (cacheItem) cacheItem.hidden = !isCached;
+      if (partialItem) partialItem.hidden = !isPartial;
+    }
+  };
+  var painted = window.OfflineMapAction.hydrateBadges({
     root: canvasEl,
     selector: '[data-td-cache-route]',
     attr: 'data-td-cache-route',
@@ -889,23 +919,14 @@ globalThis.tdRefreshRouteCacheBadges = function tdRefreshRouteCacheBadges(canvas
       partial: 'designer.routePicker.cachePartial'
     }
   });
-  // Update the inline status dots next to the edit button
-  var statusEls = canvasEl.querySelectorAll('[data-route-status]');
-  for (var j = 0; j < statusEls.length; j++) {
-    var el = statusEls[j];
-    var rid = el.getAttribute('data-route-status');
-    var rt = byId[String(rid)] || null;
-    var cached = !!(rt && rt.mapCachedAt);
-    el.setAttribute('data-cached', cached ? 'true' : 'false');
-    var cacheItem = el.querySelector('.td-route-status-item.is-cache');
-    var partialItem = el.querySelector('.td-route-status-item.is-partial');
-    // Read the existing cache badge text to determine actual state
-    var badgeEl = canvasEl.querySelector('.td-route-row-cache-badge[data-td-cache-route="' + rid + '"]');
-    var isCached = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('cached');
-    var isPartial = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('partial');
-    if (cacheItem) cacheItem.hidden = !isCached;
-    if (partialItem) partialItem.hidden = !isPartial;
+  if (painted && typeof painted.then === 'function') {
+    painted.then(syncStatusDots, syncStatusDots);
+  } else {
+    // A seam that painted synchronously (or returned nothing) still owes the
+    // dots a sync, or they would keep the previous render's state.
+    syncStatusDots();
   }
+  return painted;
 };
 
 globalThis.tdMarkRouteSelected = function tdMarkRouteSelected(canvasEl) {

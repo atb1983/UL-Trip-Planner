@@ -144,8 +144,13 @@
       + '<path d="M3 12a9 9 0 0 1 18 0z"></path><path d="M12 12v7"></path><path d="M9 19h6"></path></svg>',
     // Gear Pack modal controls. These are chrome icons, so they use the same
     // stroke-based inline-SVG contract as the weather/terrain family above.
-    svgBackpack: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-      + '<path d="M7 7V5a5 5 0 0 1 10 0v2"></path><path d="M5 9h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg>',
+    // There is deliberately NO `svgBackpack` here: the gear pack's mark is the
+    // 🎒 glyph the widget catalogue, the inspector panel header and the Briefing
+    // gear cell all share, and the one-off SVG that used to sit in this
+    // registry drew a rounded body with two inner rules — which read as a
+    // CLIPBOARD, not a pack (user request: "use the gear pack icon"). Its only
+    // consumer was the modal title, so it is gone rather than left as a second,
+    // wrong gear-pack mark.
     svgPencil: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="m4 16-.8 4.8L8 20l11-11a2.1 2.1 0 0 0-3-3L5 17"></path><path d="m14.5 7.5 2 2"></path></svg>',
     svgScale: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'

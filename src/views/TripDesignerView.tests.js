@@ -895,8 +895,6 @@ async function runTests() {
       // Conditions Preview remaining-daylight suffix + per-day context.
       'designer.env.afterSunset',
       'designer.env.perDay',
-      // Hover-revealed lo/hi pair on the conditions banner.
-      'designer.env.hilo',
     ];
     for (const key of requiredKeys) {
       const keyRe = new RegExp("'" + key.replace(/\./g, '\\.') + "'");
@@ -9715,6 +9713,40 @@ async function runTests() {
     t.assert(!/\.td-env-day-month\s*\{|td-env-day-month/.test(htmlSrc)
       && !/td-env-day-num/.test(htmlSrc),
       'the month/date spans and their rules are gone from the card too');
+    // The strip is COMPACT (user request: "make this even more compact"). The
+    // chip block states NO padding/gap of its own, so a chip IS the canonical
+    // .wt-mn-tab pill's box: the block used to override it LOOSER (4px 10px vs
+    // the pill's 2px 8px), and that override is exactly what made the row
+    // taller and wider than this selector earns. Pinned as RELATIONS (nothing
+    // here re-states the old numbers, so the sizes stay free to move DOWN).
+    const ruleOf = function (src) {
+      const m = new RegExp('(?:^|\\n)\\s*' + src + '[^}]*\\}').exec(htmlSrc);
+      return m ? m[0] : null;
+    };
+    const pxIn = function (block, prop) {
+      if (!block) return null;
+      const m = new RegExp('(?:^|;|\\s)' + prop + ':\\s*(\\d+(?:\\.\\d+)?)px').exec(block);
+      return m ? Number(m[1]) : null;
+    };
+    const chipRule = ruleOf('\\.td-env-day-chip\\s*\\{');
+    t.assert(chipRule && !/padding:/.test(chipRule) && !/gap:/.test(chipRule),
+      'the day chip states no padding/gap of its own — it inherits the canonical pill (got '
+        + (chipRule || 'no rule').replace(/\s+/g, ' ') + ')');
+    const stripPad = pxIn(ruleOf('\\.td-env-day-strip\\s*\\{'), 'padding');
+    const stripGap = pxIn(ruleOf('\\.td-env-day-strip\\s*\\{'), 'gap');
+    t.assert(stripPad !== null && stripPad <= 2 && stripGap !== null && stripGap <= 3,
+      'the strip itself adds no vertical padding and at most a hairline gap (got padding '
+        + stripPad + 'px, gap ' + stripGap + 'px)');
+    const scopePad = pxIn(ruleOf('\\.td-env-day-chip--now,'), 'padding');
+    t.assert(scopePad !== null && scopePad <= 2,
+      'the two scope chips are no taller than the canonical pill (got ' + scopePad + 'px)');
+    // The type hierarchy survives the shave: the day index stays the loud
+    // element, the weekday stays a quiet second read, and neither grows.
+    const idxPx = pxIn(ruleOf('\\.td-env-day-idx\\s*\\{'), 'font-size');
+    const namePx = pxIn(ruleOf('\\.td-env-day-name\\s*\\{'), 'font-size');
+    t.assert(idxPx !== null && namePx !== null && idxPx > namePx && idxPx <= 10 && namePx <= 8,
+      'the day index outranks the weekday, both at or under their compacted size (got index '
+        + idxPx + 'px, weekday ' + namePx + 'px)');
     t.assert(strip && strip._children[1] && strip._children[1]._children[0]
       && strip._children[1]._children[0].getAttribute('data-i18n') === 'designer.env.day.all'
       && strip._children[1]._children[0].textContent === 'All',
@@ -9848,8 +9880,8 @@ async function runTests() {
       const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
       return el ? String(el.textContent) : null;
     };
-    const hiloEl = sb.canvas.querySelector('[data-bind="env-temp-range"]');
-    t.assert(hiloEl, 'the banner template ships the lo/hi node the hover reveal needs');
+    t.assert(!sb.canvas.querySelector('[data-bind="env-temp-range"]'),
+      'the banner template no longer ships a lo/hi node (retired: it repeated the banner range)');
 
     // ── Scope A: the whole window (no explicit day = the ALL chip) ──────────
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
@@ -9863,10 +9895,9 @@ async function runTests() {
       'ALL: the banner states the WINDOW range (got ' + bindText('env-temp-now') + ')');
     t.assert(bindText('env-cond') === 'Variable conditions across the window',
       'ALL: the caption says the window is variable (got ' + bindText('env-cond') + ')');
-    t.assert(bindText('env-temp-range') === 'Lo 11\u00B0C \u00B7 Hi 36\u00B0C'
-      && hiloEl.getAttribute('hidden') === null,
-      'ALL: the hover pair spells out the window min/max (got ' + bindText('env-temp-range')
-        + (hiloEl.getAttribute('hidden') === null ? '' : ' [hidden]') + ')');
+    t.assert(bindText('env-temp-range') === null,
+      'ALL: the retired lo/hi pair states nothing beside the banner range (got '
+        + bindText('env-temp-range') + ')');
     const allRisks = sb.sandbox.tdEnvWeatherRisks(st, wx) || [];
     t.assert(allRisks.length === 2,
       'ALL: every window hazard is listed (got '
@@ -9905,8 +9936,8 @@ async function runTests() {
     t.assert(bindText('env-temp-now') === '12–22°C' && bindText('env-cond') === 'Clear',
       'day 1 tap: day 1\u2019s own range + condition (got '
         + bindText('env-temp-now') + ' / ' + bindText('env-cond') + ')');
-    t.assert(bindText('env-temp-range') === 'Lo 12\u00B0C \u00B7 Hi 22\u00B0C' && hiloEl.getAttribute('hidden') === null,
-      'day 1 tap: the hover pair follows the scope (got ' + bindText('env-temp-range') + ')');
+    t.assert(bindText('env-temp-range') === null,
+      'day 1 tap: the retired lo/hi pair has nothing to follow (got ' + bindText('env-temp-range') + ')');
     t.assert((sb.sandbox.tdEnvWeatherRisks(st, wx) || []).length === 0,
       'day 1 tap: the mild day has no hazards (the window\u2019s two are not borrowed)');
 
@@ -10011,7 +10042,8 @@ async function runTests() {
       const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
       return el ? String(el.textContent) : null;
     };
-    const hiloEl = sb.canvas.querySelector('[data-bind="env-temp-range"]');
+    t.assert(!sb.canvas.querySelector('[data-bind="env-temp-range"]'),
+      'the banner ships no lo/hi node at all (retired: the banner range states it)');
 
     // All is the resting scope, and it summarises the window.
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
@@ -10027,8 +10059,8 @@ async function runTests() {
       'Now is not a day (the index is -1, as it is for All)');
     t.assert(bindText('env-temp-now') === '20°C',
       'NOW: the banner states the CURRENT reading, not the window range (got ' + bindText('env-temp-now') + ')');
-    t.assert(hiloEl.getAttribute('hidden') !== null && bindText('env-temp-range') !== 'Lo 11°C · Hi 36°C',
-      'NOW: no lo/hi pair is fabricated for a single reading (got ' + bindText('env-temp-range') + ')');
+    t.assert(bindText('env-temp-range') === null,
+      'NOW: the retired lo/hi pair has no node to fabricate a pair into (got ' + bindText('env-temp-range') + ')');
     t.assert(bindText('env-cond') !== 'Variable conditions across the window',
       'NOW: the caption does not claim the window (got ' + bindText('env-cond') + ')');
     t.assert(sb.sandbox.tdEnvBandScopeText(sb.canvas.querySelector('#td-briefing-env') || sb.canvas, st) === 'Now',
@@ -10053,19 +10085,26 @@ async function runTests() {
       'a day tap narrows the card to that day (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
   });
 
-  // User request: hovering the Conditions banner states the min and the max to
-  // the LEFT of the condition text. ONE resolver feeds the pair from the SCOPE
-  // on screen — the window pair for a multi-day trip, that day's for a day tap,
-  // the day's own when the banner temp is a single reading (a 1-day trip, where
-  // the banner carries one number and the pair is the reading it is missing).
-  // With no pair the node stays hidden, so the reveal can never surface a
-  // fabricated range — or a stale one left over from the previous render.
-  await tester.group('Conditions banner: the hover-revealed lo/hi pair', (t) => {
+  // User request: the hover-revealed "Lo … · Hi …" pair is RETIRED from the
+  // Conditions banner — the banner temp already states the window range, so the
+  // pair only repeated it. What survives is the wind/rain metrics row and the
+  // contracts around it: the reveal target is the whole weather GRID, the hide
+  // is by OPACITY, and a pointerless device states the metrics instead.
+  // Absence is pinned at every layer it could survive in: the template, the
+  // renderer's binding, the stylesheet, and the i18n dictionary.
+  await tester.group('Conditions banner: the lo/hi pair is gone, the hover reveal is not', (t) => {
     // ── Structural contract (the mock DOM has no CSS engine) ────────────────
     const sideIdx = mjsSrc.indexOf('class="td-env-wx-side"');
-    const hiloIdx = mjsSrc.indexOf('class="td-env-wx-hilo"');
-    t.assert(sideIdx !== -1 && hiloIdx > sideIdx,
-      'the pair sits INSIDE the banner right side (the row the metrics share)');
+    const metricsIdx = mjsSrc.indexOf('class="td-env-wx-metrics"');
+    t.assert(sideIdx !== -1 && metricsIdx > sideIdx,
+      'the banner right side still holds the metrics row');
+    t.assert(mjsSrc.indexOf('td-env-wx-hilo') === -1 && mjsSrc.indexOf('env-temp-range') === -1,
+      'the template ships NEITHER the pair class nor its binding');
+    t.assert(!/td-env-wx-hilo/.test(htmlSrc) && !/env-temp-range/.test(htmlSrc),
+      'the stylesheet keeps no rule (and no selector) for the retired pair');
+    t.assert(!/designer\.env\.hilo/.test(inspectorSrc)
+      && !/designer\.env\.hilo/.test(htmlSrc),
+      'the renderer no longer resolves the pair, and its i18n key is retired too');
     // The caption is the BAND CAP's scope attribution now (All days / Day 2 ·
     // Sat 19), not a banner child — so the pair is not "left of the caption"
     // inside the banner any more; the banner holds the reading and the band
@@ -10074,25 +10113,20 @@ async function runTests() {
       && mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') < sideIdx,
       'the caption moved OUT of the banner into the band cap (the scope attribution)');
     t.assert(/\.td-env-wx-side\s*\{[^}]*flex-direction:\s*row/.test(htmlSrc),
-      'the banner right side is a ROW, so the pair and the caption share one line');
-    t.assert(/\.td-env-wx-hilo\s*\{[^}]*opacity:\s*0/.test(htmlSrc),
-      'the pair is hidden by OPACITY — its width stays reserved, so revealing it shifts nothing');
+      'the banner right side is a ROW, so the metrics share one line with the reading');
     // The reveal target is the GRID, not the inner banner (user report: "it is
     // not showing me the min and max temperatures when I hover over
     // #td-env-weather-grid" — the grid's own padding/gap answered a hover with
-    // nothing), and the wind/rain metrics ride the same reveal (user request:
-    // "hide the wind and rain sections unless we hover over").
-    t.assert(/\.td-env-weather-grid:hover\s+\.td-env-wx-hilo[\s\S]{0,260}?opacity:\s*1/.test(htmlSrc),
-      'hovering the WEATHER GRID reveals the pair');
+    // nothing), and the wind/rain metrics ride it (user request: "hide the wind
+    // and rain sections unless we hover over"). Hidden by OPACITY, so the box
+    // they occupy is reserved and revealing them shifts nothing.
     t.assert(/\.td-env-weather-grid:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?opacity:\s*1/.test(htmlSrc)
       && /\.td-env-wx-metrics\s*\{[^}]*opacity:\s*0/.test(htmlSrc),
-      'and the wind/rain metrics are hidden at rest, shown on the same hover');
-    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,120}?\.td-env-wx-hilo,\s*\n\s*\.td-env-wx-metrics\s*\{\s*opacity:\s*1/.test(htmlSrc),
-      'a device with no pointer states the pair instead of hiding it behind a hover it cannot do');
-    t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,120}?\.td-env-wx-hilo,\s*\n\s*\.td-env-wx-metrics\s*\{\s*transition:\s*none/.test(htmlSrc),
+      'hovering the WEATHER GRID reveals the wind/rain metrics, hidden at rest by OPACITY');
+    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{\s*opacity:\s*1/.test(htmlSrc),
+      'a device with no pointer states the metrics instead of hiding them behind a hover it cannot do');
+    t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{\s*transition:\s*none/.test(htmlSrc),
       'reduced motion drops the reveal transition');
-    t.assert(/designer\.env\.hilo/.test(inspectorSrc),
-      'the resolver lives in the card\u2019s own renderer (inspector.mjs)');
 
     // ── Behaviour ───────────────────────────────────────────────────────────
     const i18n = minimalI18nDict();
@@ -10120,14 +10154,16 @@ async function runTests() {
       const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
       return el ? String(el.textContent) : null;
     };
-    const pair = function () { return p('env-temp-range'); };
-    const pairHidden = function () {
-      const el = sb.canvas.querySelector('[data-bind="env-temp-range"]');
-      return !el || el.getAttribute('hidden') === '';
+    // The pair is gone; the BANNER is not. These are the same four fixtures
+    // the pair used to be asserted against, so the card's own readings are
+    // proved to survive the removal — and the retired node is proved absent in
+    // each of them (a renderer still writing into a deleted node would throw; a
+    // template still shipping it would answer here).
+    const noPair = function () {
+      return sb.canvas.querySelector('[data-bind="env-temp-range"]') === null;
     };
 
-    // (a) ONE day: the banner states the current temp, so the pair is the day's
-    //     own min/max — exactly the reading the banner does not carry.
+    // (a) ONE day: the banner states the current temp.
     st.startDate = isoOf(t0);
     st.durationDays = 1;
     sb.sandbox.window.__tdLastWeatherData = {
@@ -10138,31 +10174,30 @@ async function runTests() {
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(p('env-temp-now') === '20\u00B0C',
       '1-day: the banner still states the single reading (got ' + p('env-temp-now') + ')');
-    t.assert(pair() === 'Lo 9\u00B0C \u00B7 Hi 27\u00B0C' && !pairHidden(),
-      '1-day: the hover pair carries the day\u2019s min/max (got ' + pair()
-        + (pairHidden() ? ' [hidden]' : '') + ')');
+    t.assert(noPair(),
+      '1-day: the retired pair renders no node at all');
 
-    // (b) A pair of ONE value is not a min and a max — suppressed rather than
-    //     printing the same degree twice.
+    // (b) A flat day (low = high) used to suppress the pair; now nothing extra
+    //     is printed in any of these shapes.
     sb.sandbox.window.__tdLastWeatherData = {
       temp: 20,
       days: [{ dt: Math.floor(t0 / 1000), actualLow: 20, actualHigh: 20,
         hourly: [hour(t0, 20, '14')] }],
     };
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(pairHidden() && pair() === '',
-      'a flat day (low = high) leaves the pair hidden (got ' + pair() + ')');
+    t.assert(noPair() && p('env-temp-now') === '20\u00B0C',
+      'a flat day prints the reading alone, with no pair beside it (got ' + p('env-temp-now') + ')');
 
-    // (c) A payload with no days[] has no pair to state — the previous render's
-    //     pair must not survive it (the card may never show a closed reading).
+    // (c) A payload with no days[] — the card re-reads and still states nothing extra.
     sb.sandbox.window.__tdLastWeatherData = { temp: 18 };
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(p('env-temp-now') === '18\u00B0C',
       'swapped payload: the banner re-reads (got ' + p('env-temp-now') + ')');
-    t.assert(pairHidden() && pair() === '',
-      'swapped payload: the pair is cleared, never left over from the last render (got ' + pair() + ')');
+    t.assert(noPair(),
+      'swapped payload: no pair can survive the last render (there is no node)');
 
-    // (d) TWO days: the card is window-scoped, so the pair is the WINDOW pair.
+    // (d) TWO days: the banner states the WINDOW range — the statement the
+    //     retired pair was duplicating.
     st.durationDays = 2;
     sb.sandbox.window.__tdLastWeatherData = {
       temp: 20,
@@ -10174,8 +10209,12 @@ async function runTests() {
       ],
     };
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(pair() === 'Lo 4\u00B0C \u00B7 Hi 23\u00B0C' && !pairHidden(),
-      '2-day: the pair spans the window\u2019s coldest low to its warmest high (got ' + pair() + ')');
+    t.assert(p('env-temp-now') === '4–23\u00B0C',
+      '2-day: the banner itself spans the window’s coldest low to its warmest high (got '
+        + p('env-temp-now') + ')');
+    t.assert(noPair(),
+      '2-day: the window range is stated ONCE, on the banner, with no pair node');
+
   });
 
   // User report: the Trip Summary's Distance row said "Optional" while the
@@ -11637,6 +11676,168 @@ async function runTests() {
       'map empty-state layer + i18n key live in the shared TripMapPreviewCard module (aliased as MAP_PREVIEW_CANVAS_PLACEHOLDER)');
     t.assert(/designer.env.empty.title/.test(mjsSrc) && /td-env-empty/.test(mjsSrc),
       'env empty-state strip + i18n key declared in ENVIRONMENT_PREVIEW_TEMPLATE');
+  });
+
+  await tester.group('a location field STORES the name when it knows one (user request)', async (t) => {
+    // The rule lives in tdSetField (js/views/trip-designer/flash.mjs), read here
+    // as source for the one case the harness cannot reach at runtime (see (d)).
+    const flashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
+    // The origin/destination fields used to store the raw coordinate pair the
+    // picker passed and rely on an async reverse-geocode to overwrite it with
+    // a name. Offline, on a failed lookup, or when the name was already known,
+    // the coordinates were what every other surface read — the Trip Dialer
+    // card printed "38.9840,-3.9298" as a place name (fixed downstream by
+    // RouteUiHelpers.tripPlaceLabel, which is why it printed there at all).
+    // The field now stores the NAME and the numbers separately, which is the
+    // shape every position reader already uses.
+    const sb = buildSandbox();
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const originInput = sb.canvas.querySelector('#td-origin');
+
+    // (a) A named home base passed as coordinates: the name is what is kept.
+    st.originName = 'Toledo';
+    st.originObj = { name: 'Toledo', lat: 38.984, lon: -3.9298 };
+    sb.sandbox.tdSetField(sb.canvas, 'origin', '38.9840,-3.9298');
+    t.assert(st.origin === 'Toledo',
+      'the field STORES the resolved name, not the coordinate label (got: ' + st.origin + ')');
+    t.assert(st.originName === 'Toledo', 'the name field still holds the name');
+    t.assert(st.originLat === 38.984 && st.originLon === -3.9298,
+      'the POSITION is still stored numerically (originLat/originLon)');
+    t.assert(originInput.value === 'Toledo', 'the input shows the name, not coordinates');
+
+    // (b) The name can also arrive on the object form only.
+    const sbB = buildSandbox();
+    runDesigner(sbB);
+    sbB.sandbox.window.globalMountTripDesignerView(sbB.canvas);
+    const stB = sbB.sandbox.window.__tripDesignerState;
+    stB.originObj = { name: 'Cuenca', lat: 40.07, lon: -2.13 };
+    sbB.sandbox.tdSetField(sbB.canvas, 'origin', '40.0700,-2.1300');
+    t.assert(stB.origin === 'Cuenca', 'the object form alone is enough to store the name');
+
+    // (c) NO name anywhere (a coordinate-only pick): the label is kept as
+    //     given and reverse geocoding still runs. Nothing is invented.
+    const sbC = buildSandbox();
+    runDesigner(sbC);
+    sbC.sandbox.window.globalMountTripDesignerView(sbC.canvas);
+    const stC = sbC.sandbox.window.__tripDesignerState;
+    delete stC.originName;
+    delete stC.originObj;
+    sbC.sandbox.tdSetField(sbC.canvas, 'origin', '40.0700,-2.1300');
+    t.assert(stC.origin === '40.0700,-2.1300',
+      'with no name to resolve, the coordinate label is kept (no blank, no invention)');
+    t.assert(stC.originLat === 40.07 && stC.originLon === -2.13,
+      'and its position is still stored numerically');
+
+    // (d) An EXTRA STOP must keep the coordinates in its label: it has no
+    //     `<field>Lat`, so writing a name there would drop its position off the
+    //     chain (orderedTripPoints parses an extra stop's coords out of that
+    //     label — see `fromLabel(entry)`).
+    //     This is pinned in the SOURCE, not at runtime, and the reason is
+    //     specific: the branch lives inside `if (input)`, and the extra-stop
+    //     input is a `<input type="hidden" id="td-dest-extra-N">` that
+    //     `tdAddExtraDestination` creates with document.createElement into the
+    //     pill — the harness's mock canvas only resolves ids present in its own
+    //     innerHTML, so `tdSetField('destination-1', …)` finds no input there and
+    //     returns before the branch. A runtime assertion would have passed
+    //     vacuously (it did, until the precondition was checked), so the rule is
+    //     pinned where it can actually be observed.
+    t.assert(/if \(isPrimary\) state\[field\] = knownName;/.test(flashSrc),
+      'only origin / primary destination store the name in the field');
+    t.assert(/var isPrimary = \(field === 'origin' \|\| field === 'destination'\);/.test(flashSrc),
+      'the primary-only guard names exactly those two fields (an extra stop keeps its coordinates)');
+
+    // (e) A "name" that is itself a coordinate pair is not a name: the guard
+    //     must send it down the coordinate branch, or the field would store
+    //     "38.98, -3.93" as a place name — the exact defect being fixed.
+    const sbF = buildSandbox();
+    runDesigner(sbF);
+    sbF.sandbox.window.globalMountTripDesignerView(sbF.canvas);
+    const stF = sbF.sandbox.window.__tripDesignerState;
+    stF.originName = '38.98, -3.93';
+    sbF.sandbox.tdSetField(sbF.canvas, 'origin', '38.9840,-3.9298');
+    t.assert(stF.origin === '38.9840,-3.9298',
+      'a coordinate-shaped name is not adopted as the label — the field keeps the pair it was given (got: '
+      + stF.origin + ')');
+
+    // (f) A name that is already known means there is nothing to look up: the
+    //     reverse-geocode RPC is skipped. It is not merely redundant — the
+    //     resolver OVERWRITES both the label and the name with whatever it
+    //     returns, so an unnecessary call can replace a good name.
+    const sbG = buildSandbox();
+    runDesigner(sbG);
+    sbG.sandbox.window.globalMountTripDesignerView(sbG.canvas);
+    const stG = sbG.sandbox.window.__tripDesignerState;
+    const rpcCalls = [];
+    sbG.sandbox.window.API = { rpc() { rpcCalls.push('rpc'); return Promise.resolve(''); } };
+    sbG.sandbox.window.cachedRpc = function (m) { rpcCalls.push(m); return Promise.resolve(''); };
+    stG.originName = 'Toledo';
+    sbG.sandbox.tdSetField(sbG.canvas, 'origin', '38.9840,-3.9298');
+    t.assert(rpcCalls.length === 0,
+      'a known name skips the reverse-geocode lookup (called: ' + rpcCalls.join(',') + ')');
+    t.assert(stG.origin === 'Toledo', 'and the known name survives');
+
+    // (g) With no name, the lookup still runs — the offline/nameless case is
+    //     not silently degraded into a permanent coordinate label.
+    const sbH = buildSandbox();
+    runDesigner(sbH);
+    sbH.sandbox.window.globalMountTripDesignerView(sbH.canvas);
+    const stH = sbH.sandbox.window.__tripDesignerState;
+    const rpcCallsH = [];
+    sbH.sandbox.window.API = { rpc() { rpcCallsH.push('rpc'); return Promise.resolve(''); } };
+    sbH.sandbox.window.cachedRpc = function (m) { rpcCallsH.push(m); return Promise.resolve('Toledo'); };
+    delete stH.originName;
+    delete stH.originObj;
+    sbH.sandbox.tdSetField(sbH.canvas, 'origin', '38.9840,-3.9298');
+    t.assert(rpcCallsH.indexOf('reverseGeocode') !== -1,
+      'a nameless coordinate pick still asks for a name (called: ' + rpcCallsH.join(',') + ')');
+
+    // (h) RESTORE is the other half of this rule, and the ordering matters
+    //     there: `tdSetField` STORES the name it finds, so a restore that
+    //     writes the field before the name would adopt whatever the mount
+    //     prefill left behind — i.e. the PREVIOUS trip's home base becomes the
+    //     next trip's start point. All three restore paths go through
+    //     tdRestorePlaceLabel, so the name is placed before AND re-asserted
+    //     after the write.
+    const restoreInto = (draft) => {
+      const sbR = buildSandbox();
+      runDesigner(sbR);
+      sbR.sandbox.window.globalMountTripDesignerView(sbR.canvas);
+      const stR = sbR.sandbox.window.__tripDesignerState;
+      // A prefill from a PREVIOUS trip, exactly the contamination risk.
+      stR.origin = '38.9838,-3.9305';
+      stR.originName = 'Previous Home Base';
+      sbR.sandbox.tdRestorePlaceLabel(sbR.canvas, stR, draft, 'origin');
+      return stR;
+    };
+    const r1 = restoreInto({ origin: '38.9840,-3.9298', originName: 'Toledo' });
+    t.assert(r1.origin === 'Toledo',
+      'a restored coordinate draft keeps the NAME as the label (got: ' + r1.origin + ')');
+    t.assert(r1.originName === 'Toledo', 'and the name field holds the name');
+    t.assert(r1.originLat === 38.984 && r1.originLon === -3.9298,
+      'the restored position is still stored numerically');
+
+    const r2 = restoreInto({ origin: 'Madrid', originName: 'Madrid, Spain' });
+    t.assert(r2.origin === 'Madrid' && r2.originName === 'Madrid, Spain',
+      'a plain label keeps its MORE specific stored display name (got: ' + r2.originName + ')');
+
+    const r3 = restoreInto({ origin: '38.9840,-3.9298' });
+    t.assert(r3.origin === '38.9840,-3.9298' && r3.originName === '',
+      'a draft with no name at all adopts NO stale prefill name (got: ' + r3.originName + ')');
+
+    const r4 = restoreInto({ originName: 'Toledo' });
+    t.assert(r4.origin === '' && r4.originName === '',
+      'a draft with no origin clears the field rather than keeping the prefill');
+
+    // (i) A plain typed name is untouched by all of the above.
+    const sbE = buildSandbox();
+    runDesigner(sbE);
+    sbE.sandbox.window.globalMountTripDesignerView(sbE.canvas);
+    const stE = sbE.sandbox.window.__tripDesignerState;
+    sbE.sandbox.tdSetField(sbE.canvas, 'origin', 'Madrid');
+    t.assert(stE.origin === 'Madrid' && stE.originName === 'Madrid',
+      'a typed name is stored as the name, exactly as before');
   });
 
   await tester.group('Where section exposes the Add stop trigger (route-builder CTA)', async (t) => {

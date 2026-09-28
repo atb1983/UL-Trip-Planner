@@ -1,0 +1,182 @@
+/**
+ * GearOptimizerPanel.recommended-reuse.tests.js — the ONE item a REQUIRED
+ * layer is answered with, told the same way by every surface inside the
+ * simulator.
+ *
+ * WHY (user report: "when I use the live simulator, those items aren't added
+ * with the same weather conditions, especially the down parka … we need 1
+ * source of truth"): the matrix cell (`_cellHtml`) keeps a recommended-mode
+ * reuse — the owned, same-activity, off-band item — as a dashed chip and lets
+ * a SAFE one BLOCK the catalog suggestion (docs/gear-optimizer-engine.md §9).
+ * `_tablePackItems` — the ONE projection the rail badge/weight, the Pack
+ * Summary and the Ultralight ⇄ Recommended compare column all read — dropped
+ * that reuse instead. So for an overnight trip at 14 °C the Camp layer the
+ * user's own Down Parka covers was reported by the simulator as the
+ * NOT-IN-CLOSET pick "Light Fleece / Grid Layer" (4.35 kg with AND without the
+ * parka), while the Gear Pack listed the owned Down Parka — one weather, two
+ * answers.
+ *
+ * The pin is cross-surface WITHIN the panel (the cell's chip against the
+ * summary's list) and TWO-SIDED on purpose: a revert of the projection fails
+ * the first half, and a projection that stopped offering the gap fill at all
+ * fails the second, so neither half can pass by rendering nothing.
+ *
+ * A `.tests.js` file on purpose: `src/panels/*.mjs` is mirrored to
+ * `public/js/panels` (vite's static-files plugin + the freshness map), and a
+ * test is not app code — it must not be a served pair.
+ *
+ * Run with: node --test src/panels/GearOptimizerPanel.recommended-reuse.tests.js
+ *           npm test (auto-discovered by scripts/run-all-tests.mjs)
+ * Mutation:  node .freebuff/gop-recommended-reuse.mjs --mutant <out> then
+ *            TD_GOP_PANEL=../../<out> node --test <this file>  (must FAIL)
+ */
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+// The shared mock-DOM harness the parity gate mounts the real panel with —
+// required as ESM (engines >= 22.12 resolves it synchronously).
+const { loadPanelHarness } = require('../../scripts/audit-gear-parity.mjs');
+
+/** 14 °C — the 12–15 °C band; an overnight hiking trip, clear weather. */
+const TEMP = 14;
+const ACT = 'hiking';
+
+const HOODY = {
+  name: 'Sun Hoody', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer',
+  bestForTemp: 'range8_12;range12_15;range15_18;gt18', bestForActivity: 'any', weight: 180,
+};
+/** The owned item the report was about: a Camp layer gear item rated <0–2 °C.
+ *  The OVERNIGHT shape requires one warm layer at every band, so this layer is
+ *  REQUIRED here — by the trip shape, not by the temperature — and the item is
+ *  off-band, which is exactly the reuse case. */
+const PARKA = {
+  name: 'Down Parka', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer',
+  bestForTemp: 'lt0;range0_2', bestForActivity: 'any', weight: 450,
+};
+/** The catalog's own answer for that slot — the purchase chip a SAFE reuse
+ *  blocks (measured: it is what the summary names when nothing is owned). */
+const CATALOG_PICK = 'Light Fleece / Grid Layer';
+
+const H = loadPanelHarness();
+
+/** The panel under test. The override exists for ONE reason: the mutation
+ *  proof (`TD_GOP_PANEL=… node --test` against a pre-fix copy of the panel),
+ *  because a pin that cannot fail is not a pin. */
+const PANEL = process.env.TD_GOP_PANEL || 'GearOptimizerPanel.mjs';
+
+/** Mount the REAL panel for these conditions and return its rendered markup. */
+function render(closet, mode = 'recommended') {
+  const win = H.loadPanel(PANEL, {
+    localStorage: {
+      getItem: (k) => ({
+        td_gop_cat: 'Clothing',
+        td_gop_view: 'table',
+        td_gop_mode: mode,
+        td_gop_sim: '1',
+        td_gop_temp: String(TEMP),
+        td_gop_weather: 'clear',
+        td_gop_style: 'overnight',
+        td_gop_act: ACT,
+      }[k] || null),
+      setItem() {}, removeItem() {},
+    },
+    cachedGearItems: closet,
+    globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  return win.GearOptimizerPanel.getContent({});
+}
+
+/** The Pack Summary's item names, as its dialog renders them. Null (not an
+ *  empty list) when the list is missing — a missing list is a finding. */
+function summaryNames(html) {
+  const at = html.indexOf('summary-modal-items-list');
+  if (at === -1) return null;
+  const end = html.indexOf('summary-modal-footer', at);
+  const seg = html.slice(at, end === -1 ? undefined : end);
+  return [...seg.matchAll(/summary-item-name">([^<]*)</g)].map((m) => m[1]);
+}
+
+/** The Pack Summary's packed weight in GRAMS, from its own metric readout. */
+function summaryWeightG(html) {
+  const readout = html.match(/id="sim-pack-weight"[^>]*>([^<]*)</);
+  const value = readout && readout[1].match(/([\d.]+)\s*(kg|g)/);
+  if (!value) return null;
+  return value[2] === 'kg' ? parseFloat(value[1]) * 1000 : parseFloat(value[1]);
+}
+
+/** The owned `reuse` chip a layer is drawn with, read from the chip's own
+ *  attributes (`data-chip-id` + `data-chip-layer`, then its name). Reading the
+ *  chip and not a cell slice on purpose: `data-gop-cell` is a GAP-cell anchor
+ *  (a covered cell does not carry one), so anchoring on it would make this
+ *  test measure the markup rather than the answer. */
+function reuseChipFor(html, layer) {
+  const re = new RegExp('<span class="gop-chip gop-chip-reuse" data-chip-id="(\\d+)" data-chip-layer="'
+    + layer + '"[^>]*>[\\s\\S]*?<span class="gop-c-name">([^<]*)</span>');
+  const m = html.match(re);
+  return m ? { id: m[1], name: m[2] } : null;
+}
+
+/** The catalog's chip for ONE layer, as the chip markup writes the pair. */
+function catalogChipFor(html, layer) {
+  const at = html.indexOf('data-chip-sug="' + CATALOG_PICK + '" data-chip-layer="' + layer + '"');
+  return at === -1 ? null : html.slice(at, at + 120);
+}
+
+test('recommended: a required layer with no in-band hit answers with the OWNED off-band item — in the cell and in the pack summary', () => {
+  const html = render([HOODY, PARKA]);
+
+  const reuse = reuseChipFor(html, 'static');
+  assert.ok(reuse !== null,
+    'the required Camp layer is drawn with the owned off-band item as a reuse chip');
+  assert.equal(reuse.name, 'Down Parka',
+    'that reuse chip names the owned item, not a catalog pick');
+  // Every band either hits the owned item (bands 0–2 / <0) or reuses it, and a
+  // SAFE reuse blocks the purchase chip in `_cellHtml` — so the catalog chip
+  // for this layer must appear nowhere in the table.
+  assert.equal(catalogChipFor(html, 'static'), null,
+    'a SAFE reuse blocks the catalog chip for its layer everywhere in the table');
+
+  const names = summaryNames(html);
+  assert.ok(Array.isArray(names) && names.length > 0,
+    'the Pack Summary rendered no item list — nothing was compared');
+  assert.ok(names.indexOf('Down Parka') !== -1,
+    'the Pack Summary carries the same owned item the cell shows (got ' + JSON.stringify(names) + ')');
+  assert.ok(names.indexOf(CATALOG_PICK) === -1,
+    'and not the NOT-IN-CLOSET catalog pick that reuse replaces (got ' + JSON.stringify(names) + ')');
+});
+
+test('recommended: without the owned item the SAME slot is the catalog pick and the pack weighs less — so the half above cannot pass by projection being empty', () => {
+  const withParka = render([HOODY, PARKA]);
+  const without = render([HOODY]);
+
+  // The cell half of the same two-sided claim: with nothing owned the slot is
+  // a genuine gap, so the catalog chip is drawn there.
+  assert.ok(catalogChipFor(without, 'static') !== null,
+    'with nothing owned for the layer the cell draws the catalog chip');
+  assert.equal(catalogChipFor(withParka, 'static'), null,
+    'owning the item is what removes that chip');
+
+  const withoutNames = summaryNames(without);
+  assert.ok(Array.isArray(withoutNames) && withoutNames.indexOf(CATALOG_PICK) !== -1,
+    'with nothing owned for the layer the summary names the catalog pick (got '
+      + JSON.stringify(withoutNames) + ')');
+
+  const wWith = summaryWeightG(withParka);
+  const wWithout = summaryWeightG(without);
+  assert.ok(wWith !== null && wWithout !== null,
+    'the summary weight readout did not render (got ' + wWith + ' / ' + wWithout + ')');
+  assert.ok(wWith > wWithout,
+    'the owned item is what the simulator packs, so the same weather weighs more with it (got '
+      + wWith + ' g vs ' + wWithout + ' g)');
+});
+
+test('ultralight is untouched: it keeps its own reuse + lightest-pick policy for the same conditions', () => {
+  const ultra = render([HOODY, PARKA], 'ultralight');
+  const names = summaryNames(ultra);
+  assert.ok(Array.isArray(names) && names.length > 0,
+    'the ultralight Pack Summary rendered no item list — nothing was compared');
+  assert.ok(names.indexOf('Down Parka') === -1,
+    'ultralight does not pack an off-band Camp layer for a 14 °C trip (got ' + JSON.stringify(names) + ')');
+});

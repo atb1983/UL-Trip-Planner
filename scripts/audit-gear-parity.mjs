@@ -123,7 +123,23 @@ export const TEMPS = [-2, 1, 4, 7, 10, 13, 16, 22];
  *  different pick policy, and the full axis for both modes doubles the panel
  *  mounts for very little extra coverage. */
 export const ULTRALIGHT_TEMPS = [-2, 10, 22];
-export const SHAPES = ['day', 'overnight'];
+export const SHAPES = ['day', 'overnight', 'multi'];
+
+/**
+ * The trip draft a shape is handed to the surfaces under test AS.
+ *
+ * It has to agree with what the shape means, or a scenario checks the right
+ * surfaces against the wrong trip: a `multi` scenario that reported
+ * `isOvernight: false` would have been compared against day-trip expectations
+ * and passed for the wrong reason. Exported so the self-test can pin the
+ * mapping rather than trust this file to have got it right.
+ */
+export function draftForShape(shape) {
+  return {
+    isOvernight: shape !== 'day',
+    durationDays: shape === 'multi' ? 3 : (shape === 'overnight' ? 2 : 1),
+  };
+}
 /** `key` is the optimizer SIMULATOR's own vocabulary; `rainPercent` / `windKmh`
  *  are what a real forecast hands the pack.
  *
@@ -146,15 +162,49 @@ export const ACTIVITY = 'hiking';
  *  and a category the plan does not know is reported as OUT OF CONTRACT rather
  *  than compared (an unplanned category has no right answer to compare to). */
 export const MIN_PLANNED_CATEGORIES = 7;
+/** How many OWNED pack rows the sibling half must actually COMPARE before it may
+ *  report agreement. A floor larger than zero because "the pack agrees with the
+ *  optimizer" is trivially true of no rows: a `_recChecklistName` that came back
+ *  empty, a closet the promotion no longer reads, or a fixture that stopped
+ *  asking for an owned item would all make the half a rubber stamp. The fixture
+ *  yields 108 owned rows today and the sweep COMPARES 72 of them (the rest are
+ *  the documented exemptions: the token-vs-forecast split, the pack detector's
+ *  lack of a mode), so the floor of 60 has room to fall while still failing a
+ *  sweep that stopped comparing. */
+export const MIN_OWNED_ROWS = 60;
 
-/** The closet both surfaces are given: one owned Clothing layer (so the
+/** The closet both surfaces are given: owned Clothing layers (so the
  *  owned-vs-suggested interaction is exercised) and nothing else — the other
  *  six categories are then answered by the catalog, which is the path this
- *  gate is about. */
+ *  gate is about.
+ *
+ *  The Down Parka is the SIBLING half's own subject: an owned item rated for
+ *  the coldest bands, so an overnight trip's Camp layer is answered by the
+ *  user's own gear. The pack promotes it into its row while the simulator has
+ *  to answer the same layer with it and list it in its Pack Summary — the
+ *  reported drift ("the Gear Pack showed the Down Parka, the simulator said
+ *  Light Fleece / Grid Layer"), and the reason this fixture is not just the
+ *  T-Shirt.
+ *
+ *  The Parka deliberately stores the PRE-RENAME subcategory value
+ *  ('Clothing 🧥>Camp Layer' — renamed to 'Static' in GearTaxonomy
+ *  `SUBCATEGORY_ALIASES`). Do not "fix" it to 'Static': this is the gate's
+ *  only unmigrated-closet scenario, and it is what proves the pack's promotion,
+ *  its row bucketing and the optimizer's answers still line up for an item the
+ *  one-pass store migration has not reached yet. */
 export const CLOSET = [
   { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any', weight: 140 },
   { name: 'Trail Pants / Shorts', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15;range15_18;gt18', bestForActivity: 'any', weight: 220 },
+  { name: 'Down Parka', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'lt0;range0_2', bestForActivity: 'any', weight: 450 },
 ];
+
+/** What the PACK's trip list holds — the closet MINUS the item the user owns but
+ *  has not packed. `_detectMissingMandatory(allItems, …)` reads that as "the
+ *  gear in this trip" while scanning `_getOwnedClosetItems()` separately for the
+ *  promotion, so passing the whole closet made every owned item "already in the
+ *  trip" and the promoted half — the one the reported drift lived in — never
+ *  happened. The Parka is exactly that item (owned, deliberately not packed). */
+export const TRIP_ITEMS = CLOSET.filter((i) => i.name !== 'Down Parka');
 
 export function stripEsm(src) {
   return src
@@ -252,11 +302,20 @@ export function kitProjectionFor(GK, plan, cat) {
 /**
  * The ONE verdict per scenario: did either surface name something its own
  * input's plan does not contain, or put a catalog chip on a layer the trip
- * does not require?
+ * does not require — or did the two surfaces answer the SAME weather with
+ * different items?
  *
  * `inShape === false` makes the whole category a leak if either surface names
  * anything at all: a day trip has no Sleep plan, so one sleeping pad on either
  * surface is already wrong.
+ *
+ * The SIBLING half (`packNotAnswered` / `packNotInSummary`) is the one half
+ * that does not read the engine at all: it compares the two surfaces to EACH
+ * OTHER. Both can be individually "inside the plan" and still disagree — the
+ * Gear Pack listed the user's own Down Parka for a required Camp layer while
+ * the simulator answered the same weather with the NOT-IN-CLOSET catalog pick,
+ * and no plan-shaped comparison could see it (user report: "we need 1 source
+ * of truth").
  */
 export function compareScenario(input) {
   const planNames = input.planNames || [];
@@ -265,6 +324,39 @@ export function compareScenario(input) {
   const packNames = input.packNames || [];
   const panelExtra = panelNames.filter((n) => planNames.indexOf(n) === -1);
   const packExtra = packNames.filter((n) => packPlanNames.indexOf(n) === -1);
+  // ═══ THE SIBLING HALF ═══
+  // The two surfaces, compared to EACH OTHER. Only the OWNED half FAILS:
+  // `packOwned` is what the pack's rows would pack because the user's own
+  // closet answered the layer (a promoted `_closetMatch`), and THAT item is not
+  // a matter of catalog policy — the optimizer must answer the same layer with
+  // it (its chips) and list it in its Pack Summary. A catalog-vs-catalog
+  // difference is REPORTED instead (`packPickDiffs`): the pack's detector picks
+  // one item per layer by its own rule while the simulator projects through
+  // `selectStrategyItems`, so the two can name different members of the same
+  // layer's catalog answer without either lying about the engine — a pick-policy
+  // question for §13, not a drift.
+  //
+  // Three exemptions, all documented. `summaryInScope === false` marks a
+  // category whose intake rows the simulator's Pack Summary drops BY CONTRACT
+  // (§12b/§12c: food and water are a load, not gear). `siblingExempt` marks a
+  // scenario where the two surfaces were never given the same question: the
+  // pack's detector has NO mode input (its own contract is the recommended
+  // plan, see the header), so an Ultralight scenario compares the ultralight
+  // panel against the recommended pack; and a bare weather TOKEN on the
+  // simulator side vs the forecast NUMBERS the pack gets is the documented
+  // magnitude split. A surface cannot be asked to match an answer for an input
+  // it never received.
+  const packOwned = input.packOwned || [];
+  const packPacked = input.packPacked || [];
+  const panelAnswerNames = input.panelAnswerNames || [];
+  const summaryNames = input.summaryNames || null;
+  const exempt = !!input.siblingExempt;
+  const packNotAnswered = exempt ? [] : packOwned.filter((n) => panelAnswerNames.indexOf(n) === -1);
+  const packNotInSummary = (!exempt && summaryNames && input.summaryInScope !== false)
+    ? packOwned.filter((n) => summaryNames.indexOf(n) === -1)
+    : [];
+  const packPickDiffs = exempt ? [] : packPacked.filter((n) =>
+    packOwned.indexOf(n) === -1 && panelAnswerNames.indexOf(n) === -1);
   const shapeLeak = input.inShape === false && (panelNames.length > 0 || packNames.length > 0);
   // The layer half. Only chips that carry both halves of their identity are
   // looked at, and only when the sweep supplied the spec — an unknown layer is
@@ -285,12 +377,16 @@ export function compareScenario(input) {
     : [];
   return {
     drift: panelExtra.length > 0 || packExtra.length > 0 || layerExtra.length > 0
-      || kitExtra.length > 0 || shapeLeak,
+      || kitExtra.length > 0 || shapeLeak
+      || packNotAnswered.length > 0 || packNotInSummary.length > 0,
     panelExtra,
     packExtra,
     layerExtra,
     kitExtra,
     shapeLeak,
+    packNotAnswered,
+    packNotInSummary,
+    packPickDiffs,
     // Same named condition, different MAGNITUDE (bare token is advisory by
     // contract, the forecast's number can be critical). Reported, never failed.
     severitySplit: planNames.join('|') !== packPlanNames.join('|'),
@@ -328,12 +424,22 @@ export function loadPanelHarness(file = HARNESS_FILE) {
 /** One vm sandbox with the three gear modules loaded, exactly as the shell
  *  module block loads them (GearTaxonomy → GearKit → GearPackCore). */
 export function loadPackSurface() {
+  // A REAL in-memory store, not a null stub: `_getOwnedClosetItems` reads
+  // `td_gear_closet`, and the detector's "you already own this" promotion is the
+  // half the sibling comparison is about. With a null stub the sandbox claimed
+  // the user owned nothing, every row came back un-promoted, and the comparison
+  // silently measured zero rows (the anti-no-op floor refuses that).
+  const store = {};
   const win = {
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+    },
     console: { log() {}, warn() {}, error() {} },
     addEventListener() {},
   };
-  const sb = { console, window: win, localStorage: win.localStorage };
+  const sb = { console, window: win, localStorage: win.localStorage, __store: store };
   sb.globalThis = sb;
   vm.createContext(sb);
   vm.runInContext(stripEsm(read('src/services/GearTaxonomy.mjs')), sb, { filename: 'GearTaxonomy.mjs' });
@@ -343,19 +449,19 @@ export function loadPackSurface() {
   if (hasDetector !== 'function') {
     throw new Error('[audit:gear-parity] GearPackCore._detectMissingMandatory is not callable in the sandbox — refusing to sweep.');
   }
+  // The pack's OWN rule for the item a recommendation row packs under (owned
+  // item when the row was promoted from the closet, its recommendation name
+  // otherwise). The sibling comparison reads it, so a renamed or removed seam
+  // must fail loudly instead of comparing rows against nothing.
+  if (vm.runInContext('typeof _recChecklistName', sb) !== 'function') {
+    throw new Error('[audit:gear-parity] GearPackCore._recChecklistName is not callable in the sandbox — refusing to sweep.');
+  }
   return sb;
 }
 
-/** Mount the optimizer for one scenario and read its catalog chips as
- *  `{ name, layer }` pairs. Only `data-chip-sug` is read: an OWNED chip
- *  (`data-chip-id`) names something in the closet, which is not an engine
- *  recommendation at all.
- *
- *  The pair is read as ONE unit, and a partial read throws: the markup writes
- *  `data-chip-sug="…" data-chip-layer="…"`, so a reordered or renamed pair
- *  would silently shrink this reader to zero chips — the exact failure mode
- *  that makes a gate report green forever. */
-export function panelChipsFor(H, scenario, panelFile = PANEL_BASENAME) {
+/** Mount the REAL optimizer for one scenario and return its rendered markup.
+ *  Every reader below shares ONE mount, so a scenario is rendered once. */
+export function mountPanelFor(H, scenario, panelFile = PANEL_BASENAME) {
   const win = H.loadPanel(panelFile, {
     localStorage: {
       getItem: (k) => ({
@@ -374,7 +480,18 @@ export function panelChipsFor(H, scenario, panelFile = PANEL_BASENAME) {
     globalShowToast() {}, globalShowConfirmDialogV2() {},
     globalShowAddGearModalWithPrefilledItem() {}, API: null,
   });
-  const html = win.GearOptimizerPanel.getContent({});
+  return win.GearOptimizerPanel.getContent({});
+}
+
+/** The optimizer's CATALOG chips, as `{ name, layer }` pairs. Only
+ *  `data-chip-sug` is read: an OWNED chip (`data-chip-id`) names something in
+ *  the closet, which is not an engine recommendation at all.
+ *
+ *  The pair is read as ONE unit, and a partial read throws: the markup writes
+ *  `data-chip-sug="…" data-chip-layer="…"`, so a reordered or renamed pair
+ *  would silently shrink this reader to zero chips — the exact failure mode
+ *  that makes a gate report green forever. */
+export function readCatalogChips(html, label) {
   const chips = [];
   const seen = new Set();
   for (const m of html.matchAll(/data-chip-sug="([^"]*)"\s+data-chip-layer="([^"]*)"/g)) {
@@ -393,10 +510,75 @@ export function panelChipsFor(H, scenario, panelFile = PANEL_BASENAME) {
   const occurrences = (html.match(/data-chip-sug=/g) || []).length;
   if (chips.length !== occurrences) {
     throw new Error('[audit:gear-parity] read ' + chips.length + ' of ' + occurrences
-      + ' suggestion chips for ' + scenario.cat + ' — the chip markup changed shape'
+      + ' suggestion chips for ' + label + ' — the chip markup changed shape'
       + ' (expected data-chip-sug="…" data-chip-layer="…") and a partial read is not a comparison.');
   }
   return chips;
+}
+
+export function panelChipsFor(H, scenario, panelFile = PANEL_BASENAME) {
+  return readCatalogChips(mountPanelFor(H, scenario, panelFile), scenario.cat);
+}
+
+/** The OWNED chips' names — the items the optimizer answers WITH, read from the
+ *  chip's own `gop-c-name` (its `data-chip-id` is a closet index, and resolving
+ *  that index here would make this reader depend on the fixture's id scheme).
+ *
+ *  A partial read throws, for the same reason the catalog reader does: these
+ *  are an ANSWER, so a reader that quietly returned fewer of them would make
+ *  the sibling comparison below pass by omission. */
+export function readOwnedChipNames(html) {
+  const names = [];
+  const seen = new Set();
+  for (const m of html.matchAll(/<span class="gop-chip[^"]*"[^>]*data-chip-id="[^"]*"[^>]*>[\s\S]*?<span class="gop-c-name">([^<]*)<\/span>/g)) {
+    const name = decodeAttr(m[1]).trim();
+    // A chip with no name is a DEFECT, never an answer to skip quietly: the
+    // mark here is how a blank cross-category reuse chip (an empty array
+    // wrapped into `xReuse`) was found, and skipping it would have hidden both
+    // the phantom and its coverage credit.
+    if (!name) {
+      throw new Error('[audit:gear-parity] an owned chip rendered with NO name — a blank chip is a defect,'
+        + ' not an answer (markup: ' + m[0].slice(0, 160) + ')');
+    }
+    if (seen.has(name)) continue;
+    seen.add(name);
+    names.push(name);
+  }
+  const occurrences = (html.match(/<span class="gop-chip[^"]*"[^>]*data-chip-id="/g) || []).length;
+  if (names.length !== occurrences) {
+    throw new Error('[audit:gear-parity] read ' + names.length + ' of ' + occurrences
+      + ' owned chip name(s) — the chip markup changed shape (expected a chip carrying'
+      + ' data-chip-id="…" and a nested gop-c-name) and a partial read is not a comparison.');
+  }
+  return names;
+}
+
+/** The Pack Summary's item names, as its dialog renders them. The slice ends at
+ *  the footer so a name in another dialog cannot be read as a summary row. */
+export function readSummaryNames(html) {
+  const at = html.indexOf('summary-modal-items-list');
+  if (at === -1) return null;
+  const end = html.indexOf('summary-modal-footer', at);
+  const seg = html.slice(at, end === -1 ? undefined : end);
+  const names = [];
+  for (const m of seg.matchAll(/summary-item-name">([^<]*)</g)) {
+    const name = decodeAttr(m[1]);
+    if (name && names.indexOf(name) === -1) names.push(name);
+  }
+  return names;
+}
+
+/** ONE mount, BOTH of the optimizer's own answers for a scenario: the chips it
+ *  drew (catalog + owned) and the pack summary it would pack. */
+export function panelAnswersFor(H, scenario, panelFile = PANEL_BASENAME) {
+  const html = mountPanelFor(H, scenario, panelFile);
+  const chips = readCatalogChips(html, scenario.cat);
+  const ownedNames = readOwnedChipNames(html);
+  const catalogNames = [];
+  for (const c of chips) if (catalogNames.indexOf(c.name) === -1) catalogNames.push(c.name);
+  const answerNames = catalogNames.slice();
+  for (const n of ownedNames) if (answerNames.indexOf(n) === -1) answerNames.push(n);
+  return { chips: chips, catalogNames: catalogNames, ownedNames: ownedNames, answerNames: answerNames, summaryNames: readSummaryNames(html) };
 }
 
 /** The catalog NAMES the optimizer's chips carry (one per chip). */
@@ -408,32 +590,54 @@ export function panelNamesFor(H, scenario, panelFile = PANEL_BASENAME) {
   return names;
 }
 
-/** The pack's advisory rows for one scenario, through its own resolver. */
+/** The pack's advisory rows for one scenario, through its own resolver. `packs`
+ *  is the item the row would actually CHECK (GearPackCore's own
+ *  `_recChecklistName`: the promoted closet match when the user owns one, its
+ *  recommendation name otherwise) — the identity the sibling comparison needs,
+ *  because the optimizer answers the same slot with the same item. */
 export function packRowsFor(sb, scenario) {
-  sb.__items = JSON.parse(JSON.stringify(CLOSET));
+  sb.__items = JSON.parse(JSON.stringify(TRIP_ITEMS));
+  // The OWNED closet the detector's promotion scans (`_getOwnedClosetItems`:
+  // GearRepository + `td_gear_closet`). Seeded from the same fixture the
+  // optimizer is mounted with, so both surfaces own one closet — see TRIP_ITEMS
+  // for why the trip list is the narrower half.
+  sb.__store.td_gear_closet = JSON.stringify(CLOSET);
   sb.__wx = {
     tempLow: scenario.temp, tempHigh: scenario.temp + 8,
     rain: scenario.weather.rainPercent, windKmh: scenario.weather.windKmh,
     tripTempKnown: true, hasLive: true,
   };
-  sb.__draft = {
-    activity: ACTIVITY,
-    isOvernight: scenario.shape === 'overnight',
-    durationDays: scenario.shape === 'overnight' ? 2 : 1,
-  };
+  sb.__draft = Object.assign({ activity: ACTIVITY }, draftForShape(scenario.shape));
   vm.runInContext(
     'window.draftTripData = __draft;'
     + '__out = JSON.stringify(_detectMissingMandatory(__items, __wx, __draft)'
     + '.map(function (r) { return { name: r._name, cat: String(r.category || \'\'),'
-    + ' layer: r._layer ? String(r._layer.cls || r._layer) : \'\' }; }));',
+    + ' layer: r._layer ? String(r._layer.cls || r._layer) : \'\', packs: _recChecklistName(r),'
+    + ' owned: !!r._closetMatch }; }));',
     sb);
-  return JSON.parse(sb.__out).filter((r) => r.cat === scenario.cat).map((r) => ({ name: r.name, layer: r.layer }));
+  return JSON.parse(sb.__out)
+    .filter((r) => r.cat === scenario.cat)
+    .map((r) => ({ name: r.name, layer: r.layer, packs: r.packs, owned: !!r.owned }));
 }
 
 /** The pack's row names (the layer half is deliberately not compared here —
  *  see the note in the sweep). */
 export function packNamesFor(sb, scenario) {
   return packRowsFor(sb, scenario).map((r) => r.name);
+}
+
+/** The items the pack's own recommendation rows would PACK for one scenario —
+ *  the pack's answer, read through its own seam, deduped. `ownedOnly` keeps
+ *  just the rows the user's OWN closet answered (a promoted `_closetMatch`),
+ *  which is the half the sibling comparison fails on — see the header. */
+export function packPackedNamesFor(sb, scenario, ownedOnly) {
+  const names = [];
+  for (const r of packRowsFor(sb, scenario)) {
+    if (!r.packs) continue;
+    if (ownedOnly && !r.owned) continue;
+    if (names.indexOf(r.packs) === -1) names.push(r.packs);
+  }
+  return names;
 }
 
 /** Names in `a` that `b` does not have — the informative half of a severity
@@ -483,6 +687,11 @@ export async function runGearParityAudit() {
   let layerDrift = 0;
   let kitDrift = 0;
   let kitChecked = 0;
+  let siblingDrift = 0;
+  let summaryDrift = 0;
+  let packedCompared = 0;
+  let pickDiffs = 0;
+  const pickDiffExamples = [];
 
   for (const scenario of scenarios) {
     const band = GK.bandForTemp(scenario.temp);
@@ -507,9 +716,23 @@ export async function runGearParityAudit() {
     const entry = (planPanel.categories || {})[scenario.cat] || {};
     const planNames = planNamesOf(planPanel, scenario.cat);
     const packPlanNames = planNamesOf(planPack, scenario.cat);
-    const panelChips = panelChipsFor(H, scenario);
-    const panelNames = panelChips.map((c) => c.name).filter((n, i, a) => a.indexOf(n) === i);
+    // ONE mount per scenario, read for BOTH of the optimizer's own answers —
+    // the chips (catalog + owned) and the Pack Summary it would pack — plus
+    // what the pack's own rows would pack, for the sibling half below.
+    const answers = panelAnswersFor(H, scenario);
+    const panelChips = answers.chips;
+    const panelNames = answers.catalogNames;
     const packNames = packNamesFor(pack, scenario);
+    const packPacked = packPackedNamesFor(pack, scenario);
+    const packOwned = packPackedNamesFor(pack, scenario, true);
+    // Why the sibling half may be skipped for this scenario — both are inputs
+    // the two surfaces were never given in common: the pack's detector has no
+    // mode (it answers the RECOMMENDED plan while an Ultralight scenario asks
+    // the panel the ultralight question), and a bare weather TOKEN on the
+    // simulator side vs the forecast NUMBERS the pack gets is the documented
+    // magnitude split.
+    const siblingExempt = scenario.mode !== 'recommended'
+      || (planNames.join('|') !== packPlanNames.join('|') && !scenario.weather.structured);
     // The requirement scope for the PANEL's own input (its ladder reads the
     // token — never the raw numbers — so a severity pick promotes the ANSWER
     // without moving a requirement; the pack passes the forecast numbers). The
@@ -531,18 +754,42 @@ export async function runGearParityAudit() {
     const verdict = compareScenario({
       planNames, packPlanNames, panelNames, packNames,
       panelChips, panelSpec, kitPairs,
+      // The sibling half: what the pack would pack, against what the optimizer
+      // ANSWERS (chips) and what its Pack Summary LISTS. The summary is a gear
+      // list, so it drops intake BY CONTRACT (§12b/§12c) — that exemption is
+      // the KIT categories' alone, which is why the summary half is scoped to
+      // the matrix ones while the chip half covers every planned category.
+      packPacked,
+      packOwned,
+      siblingExempt,
+      panelAnswerNames: answers.answerNames,
+      summaryNames: answers.summaryNames,
+      summaryInScope: !isKitCat,
       inShape: entry.inShape !== false,
     });
     const label = scenario.cat + ' · ' + scenario.shape + ' · ' + scenario.temp + '°C · '
       + scenario.weather.key + ' · ' + scenario.mode;
     layerDrift += verdict.layerExtra.length;
     kitDrift += verdict.kitExtra.length;
+    siblingDrift += verdict.packNotAnswered.length;
+    summaryDrift += verdict.packNotInSummary.length;
+    // Count only what was actually COMPARED: an exempt scenario's owned rows
+    // went unjudged, and reporting them as "compared" inflated the number the
+    // floor and the reader trust.
+    packedCompared += siblingExempt ? 0 : packOwned.length;
+    pickDiffs += verdict.packPickDiffs.length;
+    for (const n of verdict.packPickDiffs) {
+      const line = scenario.cat + ': ' + n;
+      if (pickDiffExamples.indexOf(line) === -1 && pickDiffExamples.length < 8) pickDiffExamples.push(line);
+    }
     if (verdict.drift) {
       notes.push(label
         + (verdict.panelExtra.length ? '\n    panel names an item outside its own input\'s plan: ' + JSON.stringify(verdict.panelExtra) : '')
         + (verdict.layerExtra.length ? '\n    panel puts a catalog chip on a layer this trip does not require: ' + JSON.stringify(verdict.layerExtra) : '')
         + (verdict.kitExtra.length ? '\n    panel names a kit role the strategy projection does not select: ' + JSON.stringify(verdict.kitExtra) : '')
         + (verdict.packExtra.length ? '\n    pack names an item outside its own input\'s plan: ' + JSON.stringify(verdict.packExtra) : '')
+        + (verdict.packNotAnswered.length ? '\n    the pack would PACK an item the optimizer never answers this weather with: ' + JSON.stringify(verdict.packNotAnswered) : '')
+        + (verdict.packNotInSummary.length ? '\n    ...and the simulated Pack Summary does not list it: ' + JSON.stringify(verdict.packNotInSummary) : '')
         + (verdict.shapeLeak ? '\n    OUT-OF-SHAPE LEAK: panel=' + panelNames.length + ' named, pack=' + packNames.length + ' rows' : ''));
     } else if (verdict.severitySplit && !scenario.weather.structured) {
       // Scoped to the CLASSIC picks on purpose: they are the ones whose input
@@ -571,6 +818,11 @@ export async function runGearParityAudit() {
     panelNamed,
     packNamed,
     layerDrift,
+    siblingDrift,
+    summaryDrift,
+    packedCompared,
+    pickDiffs,
+    pickDiffExamples,
   };
 }
 
@@ -593,6 +845,16 @@ export function auditFloorProblems(result) {
   // compare nothing there and report green forever — the same failure mode as
   // a silent reader, one half over.
   if (!(result.kitChecked > 0)) problems.push('the kit projection half never ran');
+  // The sibling half must have compared something: a `_recChecklistName` that
+  // came back empty (a renamed seam, a row shape change), or a fixture whose
+  // closet answers nothing the pack asks about, would make "the pack agrees with
+  // the optimizer" true of ZERO rows — the same green-forever failure mode as a
+  // silent reader, one half over.
+  if (!(result.packedCompared >= MIN_OWNED_ROWS)) {
+    problems.push('the sibling half compared ' + result.packedCompared + ' OWNED pack row item(s) against'
+      + ' the optimizer (expected at least ' + MIN_OWNED_ROWS + ') — a sweep that stopped asking for an'
+      + ' owned item is not agreement');
+  }
   return problems;
 }
 
@@ -618,6 +880,19 @@ async function main() {
     + ' (kit half covers ' + result.kitChecked + ' scenario(s) across '
     + (result.kitCategories || []).length + ' categor'
     + ((result.kitCategories || []).length === 1 ? 'y' : 'ies') + ': ' + (result.kitCategories || []).join(', ') + ')');
+  console.log('[audit:gear-parity] sibling answers compared: ' + result.packedCompared
+    + ' OWNED pack row item(s) against the optimizer for the SAME weather — the pack named '
+    + result.siblingDrift + ' it never answers with, and ' + result.summaryDrift
+    + ' its simulated Pack Summary does not list (that summary is a GEAR list: intake drops by contract)');
+  // Reported, never failed — and stated for what it measures: this is the RAW
+  // detector's per-layer pick against the simulator's projection. The Gear Pack
+  // widget projects its own rows through `selectStrategyItems` before it paints
+  // them, so a difference here is not necessarily one the user can see; it is
+  // the pack-side policy half worth knowing (§13).
+  console.log('[audit:gear-parity] catalog picks the pack\'s DETECTOR would pack and the optimizer answers differently: '
+    + result.pickDiffs + ' (reported, never failed — the detector picks one item per layer by its own rule'
+    + ' and the widget then projects its rows through selectStrategyItems; §13)');
+  for (const ex of result.pickDiffExamples) console.log('  · ' + ex);
   console.log('[audit:gear-parity] severity splits reported, not failed (classic bare token vs forecast magnitude): '
     + result.severitySplits.length);
 

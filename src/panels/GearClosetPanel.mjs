@@ -165,10 +165,11 @@
   function _tax() {
     try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
   }
-  // Backpack-as-category detection: a standalone 'Backpack 🎒' (legacy
-  // storage label for backpack-as-gear; the canonical taxonomy keeps packs
-  // under Essentials>Pack) or any pack-named category. Shared by the icon
-  // resolution and the category-chip sort so the pack row is consistent.
+  // Backpack-as-category detection: the canonical 'Backpack 🎒' storage label
+  // (GearTaxonomy.BACKPACK — a backpack was temporarily stored as
+  // `Essentials 🧭>Pack`, which the taxonomy now relocates) or any pack-named
+  // category. Shared by the icon resolution and the category-chip sort so the
+  // pack row is consistent.
   function _isBackpackCat(cat) {
     var n = String(cat || '').toLowerCase();
     return n.indexOf('🎒') !== -1 || n.indexOf('backpack') !== -1
@@ -180,10 +181,11 @@
       var k = (typeof tx.normalizeCategory === 'function') ? tx.normalizeCategory(cat) : String(cat || '').trim();
       var m = (k && tx.CATEGORIES) ? tx.CATEGORIES[k] : null;
       if (m) return m.icon;
-      // Canonical packs live under Essentials>Pack — a legacy standalone
-      // 'Backpack 🎒' category still gets the canonical pack emoji (user
-      // request) instead of the neutral 📦.
-      if (_isBackpackCat(cat)) return '🎒';
+      // A pack's category is 'Backpack 🎒' (GearTaxonomy.BACKPACK); any other
+      // pack-named category a legacy row still carries gets the same emoji
+      // (user request) instead of the neutral 📦.
+      var bp = tx.BACKPACK;
+      if (_isBackpackCat(cat)) return (bp && bp.icon) || '🎒';
       return '📦';
     }
     var k2 = String(cat || '').trim();
@@ -267,7 +269,15 @@
     var subParts = [];
     for (var st = 0; st < subTokens.length; st++) {
       var sp = subTokens[st].split('>');
-      subParts.push((sp.length > 1 ? sp.slice(1).join('>') : subTokens[st]).trim());
+      var subTxt = (sp.length > 1 ? sp.slice(1).join('>') : subTokens[st]).trim();
+      // Renamed subcategory values render canonically ('Camp Layer' → 'Static')
+      // even for an item the one-pass store migration has not rewritten yet —
+      // one alias table (GearTaxonomy), no second list here.
+      try {
+        var tax = window.GearTaxonomy;
+        if (tax && typeof tax.normalizeSubcategory === 'function') subTxt = tax.normalizeSubcategory(subTxt) || subTxt;
+      } catch (_) { /* keep the raw token */ }
+      subParts.push(subTxt);
     }
     return subParts.filter(Boolean).join(', ');
   }

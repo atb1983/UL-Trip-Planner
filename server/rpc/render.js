@@ -11,7 +11,6 @@
  * preserved:
  *
  *   - getAllGearHtml: gear inventory dialog (Component_AllGearManager.render)
- *   - getGearLogicHtml: Logic Tuner fragment placeholder
  *   - globalOpenBucketListModal: DialogSavedLocation dialog shell render
   *   - globalOpenBucketListModal: DialogSavedLocation dialog shell render
   *   - showLunarPhaseDialog: lunar dialog render bridge
@@ -35,7 +34,6 @@ const escapeHtml = (s) => String(s || '').replace(/[<>&]/g, (c) => ({ '<': '&lt;
 
 const RENDER_METHODS = new Set([
   'getAllGearHtml',
-  'getGearLogicHtml',
   'globalOpenBucketListModal',
   'showLunarPhaseDialog',
 ]);
@@ -43,7 +41,6 @@ const RENDER_METHODS = new Set([
 function createRenderHandler({
   renderTemplate,
   getRepo,
-  getGearLogicService,
   getAstroPresenter,
   getLunarPresenter,
   getAllGearManager,
@@ -51,7 +48,6 @@ function createRenderHandler({
 }) {
   if (typeof renderTemplate !== 'function') throw new Error('createRenderHandler requires renderTemplate().');
   if (typeof getRepo !== 'function') throw new Error('createRenderHandler requires getRepo().');
-  if (typeof getGearLogicService !== 'function') throw new Error('createRenderHandler requires getGearLogicService().');
   if (typeof getAstroPresenter !== 'function') throw new Error('createRenderHandler requires getAstroPresenter().');
   if (typeof getLunarPresenter !== 'function') throw new Error('createRenderHandler requires getLunarPresenter().');
   if (typeof getAllGearManager !== 'function') throw new Error('createRenderHandler requires getAllGearManager().');
@@ -59,7 +55,6 @@ function createRenderHandler({
   // Accessors are the boot-time instances so boot order can construct this handler before the
   // boot-time instances exist (mirrors getGearRepository pattern).
   const gearRepo = () => getRepo();
-  const gearLogicService = () => getGearLogicService();
   const astroPresenter = () => getAstroPresenter();
   const lunarPresenter = () => getLunarPresenter();
   const gearManager = () => getAllGearManager();
@@ -100,26 +95,6 @@ function createRenderHandler({
         }
       }
 
-      if (method === 'getGearLogicHtml') {
-        const [clientOverrides = null, currentActivity = 'hiking', dogComing = false] = args;
-        try {
-          const overrides = (clientOverrides && typeof clientOverrides === 'object' && !Array.isArray(clientOverrides)) ? clientOverrides : {};
-          const cleanActivity = (currentActivity || 'hiking').toString().toLowerCase().trim();
-          const dog = !!dogComing;
-          const svc = gearLogicService();
-          if (!svc || typeof svc.getClothingLogicData !== 'function') {
-            throw new Error('GearLogicService not available');
-          }
-          const [clothingRules, sleepRules] = await Promise.all([
-            svc.getClothingLogicData(overrides),
-            svc.getSleepLogicData(overrides, cleanActivity)
-          ]);
-          return '<div style="padding:40px;text-align:center;color:#94a3b8;font-family:sans-serif;"><div style="font-size:48px;margin-bottom:12px;">🔧</div><div style="font-size:15px;font-weight:700;color:#f8fafc;margin-bottom:6px;">Rules Engine Under Reconstruction</div><div style="font-size:12px;">The interactive rules table is being rebuilt. Check back soon.</div></div>';
-        } catch (e) {
-          logger.warn('[render] getGearLogicHtml render failed:', e.message);
-          return renderErrorHtml('⚙️', 'Pack List Optimizer', 'Could not load the pack list optimizer. Please try again.', 'Phase 17');
-        }
-      }
 
       if (method === 'globalOpenBucketListModal') {
         try {
