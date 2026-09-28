@@ -750,9 +750,10 @@
     return '<div class="panel-empty" id="fav-empty-state">' +
       '<div class="panel-empty-ico">⭐</div>' +
       '<h3 class="panel-empty-title">' + S.t('panel.favourites.empty', 'No favourites saved yet') + '</h3>' +
-      '<p class="panel-empty-desc">Click the ＋ Add button above to save your first favourite location.</p>' +
+      '<p class="panel-empty-desc">' + S.t('panel.favourites.emptyDesc', 'Tap the ＋ Add button above to save your first favourite location.') + '</p>' +
       '<div class="fav-v2-empty-actions">' +
-        '<button class="panel-btn panel-btn-primary" id="fav-empty-add-btn" type="button"><span aria-hidden="true">＋</span> Add your first location</button>' +
+        '<button class="panel-btn panel-btn-primary" id="fav-empty-add-btn" type="button"><span aria-hidden="true">＋</span> ' +
+          S.t('panel.favourites.emptyAddFirst', 'Add your first location') + '</button>' +
       '</div>' +
     '</div>';
   }
@@ -1172,8 +1173,8 @@
         '</div>' +
         '<div class="panel-empty" id="fav-empty-state">' +
           '<div class="panel-empty-ico">🏠</div>' +
-          '<h3 class="panel-empty-title">Set your home base</h3>' +
-          '<p class="panel-empty-desc">Tap the Home Base pill above to set your location, then add favourite places.</p>' +
+          '<h3 class="panel-empty-title">' + S.t('panel.favourites.homeBaseEmptyTitle', 'Set your home base') + '</h3>' +
+          '<p class="panel-empty-desc">' + S.t('panel.favourites.homeBaseEmptyDesc', 'Tap the Home Base pill above to set your location, then add favourite places.') + '</p>' +
         '</div>' +
       '</div>';
     }

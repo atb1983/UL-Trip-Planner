@@ -48,6 +48,33 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   };
+  // The activity LABEL is localized copy, not data: RouteUiHelpers.activityLabel
+  // is the one resolver (it passes a custom activity's user-typed name through
+  // untouched and falls back to the English ACTIVITY_LABELS vocabulary), so a
+  // Spanish panel stops saying "Hiking" / "Cycling".
+  // A route saved with no name stores the English auto-name literal, so a
+  // display-time `name || fallback` never fires. Recognizing that one stored
+  // value (and only that) is what lets the label localize without a migration
+  // or a locale-dependent write — the same byte-equality reasoning
+  // js/trip-route-reconcile.mjs applies to a route's name.
+  var AUTO_ROUTE_NAME = 'Untitled Route';
+  function _routeName(r) {
+    var n = r && r.name ? String(r.name) : '';
+    if (!n || n === AUTO_ROUTE_NAME) return _t('panel.savedRoutes.untitled', 'Untitled Route');
+    return n;
+  }
+
+  // "{n} routes" / "{n} route": globalT is a lookup only, so the placeholder is
+  // filled here, and a pair of keys keeps the singular honest.
+  function _count(t, n, manyKey, oneKey) {
+    var raw = (n === 1) ? t(oneKey, '{n} item') : t(manyKey, '{n} items');
+    return String(raw).replace('{n}', String(n));
+  }
+
+  var _actLabel = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.activityLabel)
+    ? function (id, opts) { return window.RouteUiHelpers.activityLabel(id, opts); }
+    : function (id) { return (ACTIVITY_LABELS[id] || id || ''); };
+
   var _t = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.t) || function (key, fallback) {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
       return window.globalT(key) || fallback || key;
@@ -300,9 +327,9 @@
     for (var ai = 0; ai < ACTIVITY_ORDER.length; ai++) {
       var k = ACTIVITY_ORDER[ai];
       var on = current === k;
-      items += '<button type="button" class="sr-import-act-opt' + (on ? ' active' : '') + '" data-route-activity-opt="' + k + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" title="' + _esc(ACTIVITY_LABELS[k] || k) + '">' +
+      items += '<button type="button" class="sr-import-act-opt' + (on ? ' active' : '') + '" data-route-activity-opt="' + k + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" title="' + _esc(_actLabel(k)) + '">' +
         '<span class="sr-import-act-ico" aria-hidden="true">' + (ACTIVITY_EMOJI[k] || '📍') + '</span>' +
-        '<span class="sr-import-act-name">' + _esc(ACTIVITY_LABELS[k] || k) + '</span>' +
+        '<span class="sr-import-act-name">' + _esc(_actLabel(k)) + '</span>' +
         '</button>';
     }
     var customName = '';
@@ -734,7 +761,7 @@
         icon: '📋',
         // The route's own name is the title, so the modal says WHICH route is
         // being read (the panel behind it may be listing several).
-        title: route.name ? String(route.name) : _t('panel.savedRoutes.routeDetails', 'Route details'),
+        title: route.name && String(route.name) !== AUTO_ROUTE_NAME ? String(route.name) : _t('panel.savedRoutes.routeDetails', 'Route details'),
         fullscreen: true,
         localMount: true,
         bodyHtml: _routeDetailsModalBody(route),
@@ -771,7 +798,8 @@
     var total = routes ? routes.length : 0;
     return '<div class="sr-header">' +
       '<h2><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</span> ' + _t('panel.savedRoutes.title', 'Routes') +
-      '<span class="subtitle">' + (total === 1 ? '1 route' : total + ' routes') + '</span>' +
+      '<span class="subtitle">' + _esc(_count(_t, total,
+        'panel.savedRoutes.routeCount', 'panel.savedRoutes.routeCountOne')) + '</span>' +
       '</h2>' +
       '</div>';
   }
@@ -975,7 +1003,7 @@
         ? String(route.customActivityName).trim() : 'Custom';
       return { act: 'custom', icon: '✏️', label: cn };
     }
-    return { act: act, icon: ACTIVITY_EMOJI[act] || '📍', label: ACTIVITY_LABELS[act] || act };
+    return { act: act, icon: ACTIVITY_EMOJI[act] || '📍', label: _actLabel(act) };
   }
 
   // ── Course item ──
@@ -996,12 +1024,12 @@
     return '<div class="' + cls + '" data-route-id="' + _esc(route.id) + '">' +
       '<div class="sr-course-header">' +
       '<span class="sr-course-icon" aria-hidden="true">' + ico + '</span>' +
-      '<div class="sr-course-name">' + _esc(route.name) + '</div>' +
+      '<div class="sr-course-name">' + _esc(_routeName(route)) + '</div>' +
       '<span class="sr-route-status" data-route-status="' + _esc(route.id) + '"' +
         ' data-calculated="' + (hasCalc ? 'true' : 'false') + '"' +
         ' data-cached="false">' +
-        '<span class="sr-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="sr-route-status-label">Cached</span></span>' +
-        '<span class="sr-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="sr-route-status-label">Partial</span></span>' +
+        '<span class="sr-route-status-item is-cache" title="' + _esc(_t('panel.savedRoutes.cacheLabelTitle', 'Cached offline')) + '" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="sr-route-status-label">' + _esc(_t('panel.savedRoutes.cacheLabel', 'Cached')) + '</span></span>' +
+        '<span class="sr-route-status-item is-partial" title="' + _esc(_t('panel.savedRoutes.partialLabelTitle', 'Partial offline coverage')) + '" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="sr-route-status-label">' + _esc(_t('panel.savedRoutes.partialLabel', 'Partial')) + '</span></span>' +
       '</span>' +
       _buildIntensity(diff, route.activity) +
       '<button type="button" class="sr-overflow-trigger" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
@@ -1089,9 +1117,10 @@
       // because that whole control stack was hidden in read-only maps, which
       // left two locate buttons once the viewer rules were fixed.
       '<div class="sr-map-overlay-info">' +
-      '<span class="dot origin"></span> Start' +
-      '<span class="dot dest"></span> End' +
-      '<span style="color:var(--text-tertiary,#64748b);">' + wps.length + ' waypoints</span>' +
+      '<span class="dot origin"></span> ' + _esc(_t('panel.savedRoutes.overlayStart', 'Start')) +
+      '<span class="dot dest"></span> ' + _esc(_t('panel.savedRoutes.overlayEnd', 'End')) +
+      '<span style="color:var(--text-tertiary,#64748b);">' + _esc(_count(_t, wps.length,
+        'panel.savedRoutes.waypointCount', 'panel.savedRoutes.waypointCountOne')) + '</span>' +
       '</div></div>';
   }
 
@@ -1138,7 +1167,7 @@
       '<div class="sr-detail-header">' +
       '<div class="sr-detail-title" id="sr-detail-title" data-route-id="' + _esc(route.id) + '">' +
       '<span aria-hidden="true">' + ico + '</span> ' +
-      '<span class="sr-title-text" id="sr-title-text">' + _esc(route.name) + '</span>' +
+      '<span class="sr-title-text" id="sr-title-text">' + _esc(_routeName(route)) + '</span>' +
       '<button type="button" class="sr-title-rename" id="sr-title-rename" aria-label="' + _t('panel.savedRoutes.rename', 'Rename route') + '" title="' + _t('panel.savedRoutes.rename', 'Rename route') + '">✏️</button>' +
       '<span class="route-id">#' + _esc((route.id || '000').substring(0, 7)) + '</span>' +
       '</div>' +
@@ -1261,15 +1290,31 @@
         '<div class="panel-featured-title">' + _t('panel.savedRoutes.recentRoutes', 'Recent Routes') + '</div>';
       for (var k = 0; k < Math.min(recent.length, 4); k++) {
         var r = recent[k];
-        var ico = ACTIVITY_EMOJI[r.activity] || '📍';
+        // The canonical per-route activity accessor (same one the course items
+        // and the detail header read): it owns the icon AND the label, so a
+        // custom activity keeps the name the user typed instead of resolving
+        // to the generic "Custom" — and the four built-ins are localized.
+        var rAct = _activityDisplay(r);
         html += '<div class="panel-featured-item sr-cond-item" data-route-id="' + _esc(r.id) + '" role="button" tabindex="0">' +
-          '<div class="panel-featured-ico">' + ico + '</div>' +
+          '<div class="panel-featured-ico">' + rAct.icon + '</div>' +
           '<div class="panel-featured-body">' +
-            '<div class="panel-featured-name">' + _esc(r.name || 'Untitled Route') + '</div>' +
-            '<div class="panel-featured-cat">' + (ACTIVITY_LABELS[r.activity] || r.activity || 'Route') + '</div>' +
+            '<div class="panel-featured-name">' + _esc(_routeName(r)) + '</div>' +
+            '<div class="panel-featured-cat">' + _esc(rAct.label) + '</div>' +
           '</div>' +
           '<div class="panel-featured-dist">' + (r.distance != null ? _fmtRouteDist(r.distance) : '') + '</div>' +
-           '<span class="sr-cache-badge" data-cache-route="' + _esc(r.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '" aria-label="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></span>' +
+          // The same one-tail cluster the full course rows use, and for the
+          // same reason: the route-calculated pip and the offline badge answer
+          // the same kind of question about the route's data (is there a real
+          // line? are the tiles stored?), so they travel together. The
+          // `.sr-meta-tail` box + the icon-only pip's square rule already
+          // declare `--sr-icon-box` for exactly this cluster.
+          '<span class="sr-meta-tail">' +
+          (_routeHasMapData(r) ? '<span class="sr-route-status-item is-calc" title="' + _esc(_t('panel.savedRoutes.routeCalculated', 'Route calculated')) + '"><span aria-hidden="true">\uD83D\uDCCB</span></span>' : '') +
+          // A <span>, not the full rows' <button>: the badge is hydrated from a
+          // READ (the real tile cache) and has no action anywhere, so a focusable
+          // control here would be a dead stop for keyboard users.
+          '<span class="sr-cache-badge" data-cache-route="' + _esc(r.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '" aria-label="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></span>' +
+          '</span>' +
         '</div>';
       }
       html += '</div>'; // close .panel-featured
@@ -1304,7 +1349,7 @@
       return {
         key: k,
         emoji: ACTIVITY_EMOJI[k] || '📍',
-        label: ACTIVITY_LABELS[k] || (k.charAt(0).toUpperCase() + k.slice(1))
+        label: _actLabel(k)
       };
     });
   }
@@ -2447,7 +2492,8 @@
     if (_drawWaypoints.length > 0 && typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
       window.globalShowConfirmDialogV2({
         title: _t('panel.savedRoutes.discardTitle', 'Discard route?'),
-        message: _t('panel.savedRoutes.discardMsg', 'You have ' + _drawWaypoints.length + ' waypoints placed. Discard them?'),
+        message: _count(_t, _drawWaypoints.length,
+          'panel.savedRoutes.discardMsgCount', 'panel.savedRoutes.discardMsgCount'),
         confirmLabel: _t('panel.savedRoutes.discardConfirm', 'Discard'),
         cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
         type: 'danger',
@@ -2482,7 +2528,8 @@
       activity: 'hiking'
     });
     if (route) {
-      _toast('🌍 ' + _t('panel.savedRoutes.drawSaved', 'Route saved with ') + _drawWaypoints.length + _t('panel.savedRoutes.drawSavedWps', ' waypoints'), 'success');
+      _toast(_count(_t, _drawWaypoints.length,
+        'panel.savedRoutes.drawSavedCount', 'panel.savedRoutes.drawSavedCount'), 'success');
     }
     _drawMode = false;
     _drawWaypoints = [];
@@ -2775,7 +2822,7 @@
 
     var route = {
       id: id,
-      name: routeData.name || 'Untitled Route',
+      name: routeData.name || AUTO_ROUTE_NAME,
       activity: routeData.activity || 'hiking',
       customActivityName: routeData.customActivityName || null,
       difficulty: routeData.difficulty != null ? routeData.difficulty : _defaultDifficulty(routeData.activity),

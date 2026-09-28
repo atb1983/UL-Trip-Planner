@@ -710,8 +710,11 @@ async function runTests() {
       && !/_renderRouteDetailsPage|_clearRouteDetailsPage|_routeDetailsOpen/.test(mjsSrc),
       'the in-panel route-details page (markup, CSS and state) is fully retired');
     t.assert(/globalShowSharedModal\(\{[\s\S]{0,400}?id: 'sr-route-details-modal'/.test(mjsSrc)
-      && /title: route\.name \? String\(route\.name\) : _t\('panel\.savedRoutes\.routeDetails'/.test(mjsSrc),
+      && /title: route\.name && String\(route\.name\) !== AUTO_ROUTE_NAME \? String\(route\.name\) : _t\('panel\.savedRoutes\.routeDetails'/.test(mjsSrc),
       'the modal is the SHARED one and its title names the route being read');
+    t.assert(/AUTO_ROUTE_NAME = 'Untitled Route'/.test(mjsSrc)
+      && /function _routeName\(r\)/.test(mjsSrc),
+      "the stored auto-name is recognized at render time (so the title, the course row and the condensed row localize it without a migration)");
     t.assert(/function _routeSteps\(route\)/.test(mjsSrc)
       && /function _syncRouteDetailsLink\(route\)/.test(mjsSrc)
       && /link\.hidden = !_routeDetailsAvailable/.test(mjsSrc),
@@ -937,10 +940,22 @@ async function runTests() {
     const mjs = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
     const css = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    // Exactly one marker in the panel, and it is NOT in the header cluster
-    // (that is where it used to sit, before the route name's right edge).
-    t.assert((mjs.match(/sr-route-status-item is-calc/g) || []).length === 1,
-      'exactly one calculated marker in the panel markup');
+    // One marker PER VIEW, and never in the header cluster (that is where it
+    // used to sit, before the route name's right edge). The condensed
+    // featured row now carries it too (user request), so the count is two —
+    // but the panel renders the full editor OR the condensed sheet, never
+    // both, so a given route is never marked twice on screen.
+    t.assert((mjs.match(/sr-route-status-item is-calc/g) || []).length === 2,
+      'the calculated marker exists once per view (full rows + condensed rows)');
+    const condStart = mjs.indexOf('function _buildCondensedView');
+    const fullStart = mjs.indexOf('function _buildCourseItem');
+    const countIn = (from, to) => (mjs.slice(from, to).match(/sr-route-status-item is-calc/g) || []).length;
+    t.assert(condStart > fullStart
+      && countIn(fullStart, condStart) === 1
+      && countIn(condStart) === 1,
+      'exactly one marker in the course-row renderer and one in the condensed-view renderer');
+    t.assert(mjs.indexOf('data-route-status=') < mjs.indexOf('sr-route-status-item is-calc'),
+      'the marker still lives in the ROW cluster, not the header status cluster');
     t.assert(/data-cached="false">' \+\n\s*'<span class="sr-route-status-item is-cache"/.test(mjs),
       'the header status cluster starts with the cache chip (marker moved out)');
     // …and it renders inside the meta row's tail, before the badge.
@@ -1893,6 +1908,258 @@ async function runTests() {
     t.assert(/\.sr-map-details \{[\s\S]{0,160}?flex: 0 0 auto;/.test(cssSrc)
       && /\.sr-map-details:empty \{ display: none; \}/.test(cssSrc),
       'the host holds its place in the column and vanishes when empty');
+  });
+
+  // ── The activity LABEL is localized copy (user report) ───────────────
+  // The condensed recent-routes list showed "Hiking" / "Cycling" beside a
+  // Spanish "Rutas Recientes": every surface indexed ACTIVITY_LABELS directly,
+  // and that map is the ENGLISH vocabulary. The panel now asks the seam
+  // (RouteUiHelpers.activityLabel) through the sanctioned window bridge.
+  // Pinned by rendering the real condensed list, because the two cases the
+  // resolver must NOT translate — a custom activity's user-typed name, and an
+  // unknown id — are the ones a string assertion cannot see.
+  await tester.group('SavedRoutesPanel: route activity labels are localized', (t) => {
+    // The REAL seam, loaded the same way the shell's module block does.
+    const helpers = {};
+    const hsb = { console: console, window: helpers };
+    vm.createContext(hsb);
+    // The seam resolves through ITS OWN window (that is the app's topology:
+    // one real window, globalT on it), so the synthetic window it was loaded
+    // with needs the translator too.
+    helpers.globalT = (k, fb) => ({}[k] || fb);
+    vm.runInContext(stripEsm(helpersSrc), hsb);
+    const bridge = helpers.RouteUiHelpers;
+
+    t.assert(bridge && typeof bridge.activityLabel === 'function' && bridge.ACTIVITY_LABEL_KEYS,
+      'the bridge the panel consumes publishes activityLabel + ACTIVITY_LABEL_KEYS');
+
+    const ES = {
+      'route.activity.hiking': 'Senderismo',
+      'route.activity.cycling': 'Ciclismo',
+      'route.activity.running': 'Carrera',
+      'route.activity.walking': 'Caminata',
+      'route.activity.custom': 'Personalizada',
+    };
+    const globalT = (k, fb) => ES[k] || fb;
+    helpers.globalT = globalT;
+
+    // Mount the real panel over a seeded route store and read the labels back.
+    const routes = [
+      { id: 'sr-a', name: 'Outing in malagon', activity: 'hiking', distance: 25, createdAt: 4 },
+      { id: 'sr-b', name: 'Waypoint 1 → Waypoint 2', activity: 'cycling', distance: 209, createdAt: 3 },
+      { id: 'sr-c', name: 'Ruta AAC', activity: 'running', distance: 7.7, createdAt: 2 },
+      { id: 'sr-d', name: 'Surfeo', activity: 'custom', customActivityName: 'Surfeo de nieve', distance: 12, createdAt: 1 },
+    ];
+    const { sandbox: sb } = buildSandbox({ storage: { td_saved_routes: JSON.stringify(routes) } });
+    const slot = { innerHTML: '', classList: { add() {}, remove() {}, contains: () => false }, querySelector: () => null, querySelectorAll: () => [], appendChild() {}, setAttribute() {}, addEventListener() {} };
+    sb.window.RouteUiHelpers = bridge;
+    sb.window.globalT = globalT;
+    sb.document = {
+      getElementById: () => slot,
+      createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {} }),
+      addEventListener() {},
+      querySelectorAll: () => [],
+      body: { appendChild() {} },
+      head: { appendChild() {} },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.SavedRoutesPanel.mount(slot, {});
+    const labels = (String(slot.innerHTML).match(/class="panel-featured-cat">([^<]*)</g) || [])
+      .map((m) => m.replace(/^.*>/, '').replace(/<$/, ''));
+
+    t.assert(labels.length === routes.length,
+      'the condensed list rendered a row per route (got ' + labels.length + ')');
+    t.assert(labels[0] === ES['route.activity.hiking'],
+      'a hiking route reads Senderismo (got ' + labels[0] + ')');
+    t.assert(labels[1] === ES['route.activity.cycling'],
+      'a cycling route reads Ciclismo (got ' + labels[1] + ')');
+    t.assert(labels[2] === ES['route.activity.running'],
+      'a running route reads Carrera (got ' + labels[2] + ')');
+    t.assert(labels[3] === 'Surfeo de nieve',
+      "a custom activity keeps the name the user typed (got " + labels[3] + ')');
+    t.assert(labels.every((l) => !/^(Hiking|Cycling|Running|Walking)$/.test(l)),
+      'no English activity label survives in the list');
+
+    // The panel must not grow a second vocabulary of its own. ONE indexed read
+    // survives and it is the _actLabel fallback for a partial boot with no
+    // seam on the window — every VISIBLE label goes through the resolver.
+    t.assert((mjsSrc.match(/ACTIVITY_LABELS\[/g) || []).length === 1
+      && /: function \(id\) \{ return \(ACTIVITY_LABELS\[id\]/.test(mjsSrc),
+      'the only direct ACTIVITY_LABELS read is the no-seam fallback inside _actLabel');
+    t.assert(/var _actLabel = \(typeof window !== 'undefined' && window\.RouteUiHelpers && window\.RouteUiHelpers\.activityLabel\)/.test(mjsSrc),
+      'the panel resolves labels through the shared seam when it is present');
+    t.assert(/RouteUiHelpers\.activityLabel/.test(mjsSrc),
+      'the panel resolves labels through the shared seam');
+    // Route NAMES are user data (or a stored auto-name) — never translated.
+    t.assert(/class="panel-featured-name">Outing in malagon</.test(String(slot.innerHTML)),
+      'route names are left exactly as stored');
+  });
+
+  // ── Panel-wide copy: every literal in the markup is localized ──────────
+  // The panel had ~12 hardcoded English strings the dict never saw: the row
+  // cache/partial chips, the preview map's overlay legend, the header's route
+  // count, the unnamed-route label, and a discard toast glued from two
+  // translated fragments (the word-order hazard: "Ruta guardada con " + n +
+  // " puntos de ruta" only reads in Spanish by luck). Two of those also DROPPED
+  // a number — the discard dialog's waypoint count existed only inside a
+  // runtime-built English fallback the dict always overrode, so the figure the
+  // dialog exists to state was never shown.
+  await tester.group('SavedRoutesPanel: no hardcoded English copy remains', (t) => {
+    const ES = {
+      'panel.savedRoutes.routeCount': '{n} rutas',
+      'panel.savedRoutes.routeCountOne': '{n} ruta',
+      'panel.savedRoutes.waypointCount': '{n} puntos de ruta',
+      'panel.savedRoutes.waypointCountOne': '{n} punto de ruta',
+      'panel.savedRoutes.overlayStart': 'Inicio',
+      'panel.savedRoutes.overlayEnd': 'Fin',
+      'panel.savedRoutes.cacheLabel': 'En caché',
+      'panel.savedRoutes.partialLabel': 'Parcial',
+      'panel.savedRoutes.untitled': 'Ruta sin nombre',
+      'panel.savedRoutes.discardMsgCount': 'Tienes {n} waypoints colocados. ¿Descartarlos?',
+      'panel.savedRoutes.drawSavedCount': '🌍 Ruta guardada con {n} puntos de ruta',
+    };
+    const dictSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const enBlock = dictSrc.slice(dictSrc.indexOf('\n  en: {'), dictSrc.indexOf('\n  es: {'));
+    const esBlock = dictSrc.slice(dictSrc.indexOf('\n  es: {'));
+
+    // Every raw literal is gone from the markup.
+    [
+      ['>Cached</span>', 'the Cached chip label'],
+      ['title="Cached offline"', 'the Cached chip tooltip'],
+      ['>Partial</span>', 'the Partial chip label'],
+      ['title="Partial offline coverage"', 'the Partial chip tooltip'],
+      ['</span> Start', 'the overlay Start legend'],
+      ['</span> End', 'the overlay End legend'],
+      ["' waypoints</span>'", 'the overlay waypoint count'],
+      ["'1 route' : ", 'the header route count'],
+      ["'Untitled Route' }", 'the unnamed-route label'],
+      ["_t('panel.savedRoutes.drawSaved', 'Route saved with ')", 'the two-fragment save toast'],
+    ].forEach(([marker, label]) => {
+      t.assert(mjsSrc.indexOf(marker) === -1, label + ' is no longer a hardcoded literal');
+    });
+    // Each replaced string reads a dict key instead.
+    ['cacheLabel', 'cacheLabelTitle', 'partialLabel', 'partialLabelTitle', 'overlayStart',
+      'overlayEnd', 'waypointCount', 'routeCount', 'untitled', 'discardMsgCount',
+      'drawSavedCount'].forEach((k) => {
+      t.assert(mjsSrc.indexOf("'panel.savedRoutes." + k + "'") !== -1,
+        'the panel routes panel.savedRoutes.' + k + ' through _t');
+      t.assert(enBlock.indexOf("'panel.savedRoutes." + k + "':") !== -1, k + ' has an EN dict entry');
+      t.assert(esBlock.indexOf("'panel.savedRoutes." + k + "':") !== -1, k + ' has an ES dict entry');
+    });
+    // The count pair exists on both sides so a single route is not "1 routes".
+    ['waypointCount', 'routeCount'].forEach((k) => {
+      t.assert(enBlock.indexOf("'panel.savedRoutes." + k + "One':") !== -1, k + ' has a singular form');
+      t.assert(esBlock.indexOf("'panel.savedRoutes." + k + "One':") !== -1, k + ' has an ES singular form');
+    });
+    t.assert(/function _count\(t, n, manyKey, oneKey\)/.test(mjsSrc)
+      && /\.replace\('\{n\}', String\(n\)\)/.test(mjsSrc),
+      'one _count helper fills the {n} placeholder and picks the singular');
+
+    // Behaviour: the header count and the unnamed-route label in Spanish.
+    const routes = [
+      { id: 'sr-a', name: 'Outing in malagon', activity: 'hiking', distance: 25, createdAt: 2, waypoints: [{ lat: 40.4, lon: -3.7 }, { lat: 40.5, lon: -3.6 }] },
+      { id: 'sr-b', name: 'Untitled Route', activity: 'walking', distance: 4, createdAt: 1, waypoints: [{ lat: 40.2, lon: -3.9 }, { lat: 40.3, lon: -3.8 }] },
+    ];
+    const helpers = {};
+    helpers.globalT = (k, fb) => ES[k] || fb;
+    const hsb = { console: console, window: helpers, Math, Date, JSON, Intl, isFinite, String, Number, Object, Array, parseInt, parseFloat, encodeURIComponent, decodeURIComponent };
+    vm.createContext(hsb);
+    vm.runInContext(stripEsm(helpersSrc), hsb);
+
+    const { sandbox: sb } = buildSandbox({ storage: { td_saved_routes: JSON.stringify(routes), td_locale: 'es' } });
+    const slot = { innerHTML: '', classList: { add() {}, remove() {}, contains: () => false }, querySelector: () => null, querySelectorAll: () => [], appendChild() {}, setAttribute() {}, addEventListener() {} };
+    // The header + the course rows are the FULL editor, selected at mount by
+    // the sheet's fullscreen class.
+    const wrapper = { classList: { _s: new Set(['fullscreen']), contains: (c) => wrapper.classList._s.has(c), add() {}, remove() {} } };
+    slot.closest = (sel) => (sel === '.rail-sheet-wrapper' ? wrapper : null);
+    sb.window.RouteUiHelpers = helpers.RouteUiHelpers;
+    sb.window.globalT = (k, fb) => ES[k] || fb;
+    sb.document = {
+      getElementById: () => slot,
+      createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {} }),
+      addEventListener() {}, removeEventListener() {},
+      querySelector: () => null, querySelectorAll: () => [],
+      body: { appendChild() {} }, head: { appendChild() {} },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.SavedRoutesPanel.mount(slot, {});
+    const html = String(slot.innerHTML);
+
+    t.assert(/class="subtitle">2 rutas</.test(html),
+      'the header route count reads "2 rutas" (got: ' + (html.match(/class="subtitle">[^<]*</) || [''])[0] + ')');
+    t.assert(html.indexOf('Ruta sin nombre') !== -1,
+      "the stored auto-name renders as the localized label (no migration needed)");
+    t.assert(html.indexOf('>Outing in malagon<') !== -1,
+      "a route the user NAMED is left exactly as stored");
+    t.assert(/is-cache" title="En caché"/.test(html) || html.indexOf('En caché') !== -1,
+      'the cache chip label/tooltip come from the dict');
+    t.assert(html.indexOf('>Cached<') === -1, 'no English Cached label survives');
+    t.assert(html.indexOf('>Partial<') === -1, 'no English Partial label survives');
+  });
+
+  // ── The condensed rows carry the SAME status tail as the full rows ──────
+  // The full course row groups its route-calculated pip and the offline cache
+  // badge in one `.sr-meta-tail` cluster, because both answer the same kind of
+  // question about the route's data (is there a real line? are the tiles
+  // stored?). The condensed row shipped the badge alone, loose in the flex row,
+  // with no pip at all — so the condensed sheet could not say whether a listed
+  // route had a calculated line. The tail + pip are added there too, and the
+  // badge stays a <span>: the OfflineMapAction seam paints it from a READ and
+  // no handler exists anywhere, so a <button> would be a dead keyboard stop.
+  await tester.group('SavedRoutesPanel: condensed rows carry the route status tail', (t) => {
+    const ES = {
+      'panel.savedRoutes.routeCalculated': 'Ruta calculada',
+      'panel.savedRoutes.cacheAvailable': 'Disponible sin conexión',
+      'panel.savedRoutes.untitled': 'Ruta sin nombre',
+    };
+    const helpers = {};
+    helpers.globalT = (k, fb) => ES[k] || fb;
+    const hsb = { console: console, window: helpers, Math, Date, JSON, Intl, isFinite, String, Number, Object, Array, parseInt, parseFloat, encodeURIComponent, decodeURIComponent };
+    vm.createContext(hsb);
+    vm.runInContext(stripEsm(helpersSrc), hsb);
+
+    // sr-1 has two waypoints (a real line → the pip), sr-2 has none.
+    const routes = [
+      { id: 'sr-1', name: 'Ciudad Real - alarcos', activity: 'hiking', distance: 7.7, createdAt: 2, waypoints: [{ lat: 38.98, lon: -3.93 }, { lat: 38.99, lon: -3.9 }] },
+      { id: 'sr-2', name: 'A mano', activity: 'hiking', distance: 3, createdAt: 1 },
+    ];
+    const { sandbox: sb } = buildSandbox({ storage: { td_saved_routes: JSON.stringify(routes), td_locale: 'es' } });
+    const slot = { innerHTML: '', classList: { add() {}, remove() {}, contains: () => false }, querySelector: () => null, querySelectorAll: () => [], appendChild() {}, setAttribute() {}, addEventListener() {}, closest: () => null };
+    sb.window.RouteUiHelpers = helpers.RouteUiHelpers;
+    sb.window.globalT = (k, fb) => ES[k] || fb;
+    sb.document = {
+      getElementById: () => slot,
+      createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {} }),
+      addEventListener() {}, removeEventListener() {},
+      querySelector: () => null, querySelectorAll: () => [],
+      body: { appendChild() {} }, head: { appendChild() {} },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.SavedRoutesPanel.mount(slot, {});
+    const html = String(slot.innerHTML);
+
+    const rows = html.split('<div class="panel-featured-item sr-cond-item"').slice(1);
+    t.assert(rows.length === 2, 'both condensed rows rendered (got ' + rows.length + ')');
+    // The calculated pip appears on the row that HAS a line, and only there.
+    t.assert(/is-calc" title="Ruta calculada"/.test(rows[0]),
+      'the row with waypoints carries the route-calculated pip');
+    t.assert(!/is-calc/.test(rows[1]),
+      'a route with no calculated line carries no pip');
+    // Both rows group the pip + badge in the one tail cluster.
+    t.assert(rows.every((r) => /<span class="sr-meta-tail">/.test(r)),
+      'every condensed row wraps its status in .sr-meta-tail');
+    t.assert(rows.every((r) => /<span class="sr-cache-badge" data-cache-route="sr-\d" hidden title="Disponible sin conexión"/.test(r)),
+      'the cache badge is inside the tail, localized, and hidden until hydrated');
+    t.assert(rows.every((r) => /aria-label="Disponible sin conexión"/.test(r)),
+      'the badge keeps an accessible name for its state');
+    // The badge is a READ: a <button> here would be a focusable dead control.
+    t.assert(!/<button[^>]*class="sr-cache-badge"/.test(html),
+      'the condensed cache badge stays a span (no dead keyboard stop)');
+    // The tail cluster is the SAME box the full rows use (it owns --sr-icon-box).
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-meta-tail \{[\s\S]{0,120}?--sr-icon-box: 28px;[\s\S]{0,120}?margin-left: auto;/.test(cssSrc)
+      && /\.sr-route-status-item:not\(:has\(\.sr-route-status-label\)\) \{/.test(cssSrc),
+      'the icon-only pip takes its square from the tail box (no per-surface sizing)');
   });
 
   return tester.report();

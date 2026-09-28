@@ -135,7 +135,18 @@ export const EXPECTED = Object.freeze({
     // legitimate localization. Same reasoning as every prior raise: the bound
     // exists to catch a runaway insertion or an accidental dict reset, not to
     // cap localization. Headroom kept at ~2.6K.
-      charcountMax:   745_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
+      // raised 745K → 750K (2026-09, thirty-fourth pass):
+    // the Saved Routes panel stops shipping hardcoded English: the row
+    // cache/partial chips, the preview map's overlay legend, the header route
+    // count, the unnamed-route label, and the save toast + discard dialog
+    // (both of which DROPPED a number into a runtime-built English fallback,
+    // so the count the dialog exists to state was never shown) — plus the
+    // route.activity.* labels behind activityLabel(). All EN+ES.
+    // Measured 746,004 at the raise, so the 745K cap was tripped by ~1K.
+    // Same reasoning as every prior raise: the bound exists to catch a runaway
+    // insertion or an accidental dict reset, not to cap localization.
+    // Headroom kept at ~4K.
+      charcountMax:   750_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
     // the Trip Dialer panel's LOGIC RULES box copy (dashboard.widget.tripDialerFull.rules*:
     // the three honest states — loading, unavailable, count — plus the INACTIVE chip and the
     // RULES tab label) and the Gear Pack card's MINI preview readings

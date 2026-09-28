@@ -63,7 +63,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, ACTIVITY_LABEL_KEYS, activityLabel, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -399,6 +399,8 @@ async function runTests() {
       'bridge exposes esc/fmtDate/fmtRouteDist/relativeTime');
     t.assert(b && b.ACTIVITY_EMOJI && b.ACTIVITY_LABELS && b.TRANSPORT_EMOJI && b.TRANSPORT_LABELS,
       'bridge exposes the vocabulary maps');
+    t.assert(b && b.ACTIVITY_LABEL_KEYS && typeof b.activityLabel === 'function',
+      'bridge exposes ACTIVITY_LABEL_KEYS + activityLabel (classic consumers: SavedRoutesPanel)');
     t.assert(typeof b.ascentFromCoords === 'function' && b.ascentFromCoords([[0, 0, 0], [0, 0, 50]]) === 50,
       'bridge exposes ascentFromCoords');
     t.assert(typeof b.readActiveRouteWaypoints === 'function' && typeof b.activeRouteKey === 'function',
@@ -1368,6 +1370,50 @@ async function runTests() {
 
     t.assert(typeof loadHelpers().win.RouteUiHelpers.routeCoveredEndIndex === 'function',
       'the rule rides the window bridge for the classic consumers');
+  });
+
+  // ── activityLabel: the activity label is localized COPY, not data ───────
+  // ACTIVITY_LABELS is the English vocabulary an export / a route name / a PDF
+  // read; a visible label used to index it directly, so a Spanish surface said
+  // "Hiking". activityLabel() is the one resolver, and the two cases it must
+  // NOT translate are the reason it exists at all: a custom activity's name is
+  // the user's own, and an unknown id belongs to the caller's vocabulary.
+  await tester.group('activityLabel — localized label, verbatim custom name', (t) => {
+    const { exports: h } = loadHelpers();
+    const esT = (key, fallback) => ({
+      'route.activity.hiking': 'Senderismo',
+      'route.activity.cycling': 'Ciclismo',
+      'route.activity.running': 'Carrera',
+      'route.activity.walking': 'Caminata',
+      'route.activity.custom': 'Personalizada',
+    }[key] || fallback);
+
+    t.assert(h.activityLabel('hiking', { t: esT }) === 'Senderismo', 'hiking → Senderismo');
+    t.assert(h.activityLabel('cycling', { t: esT }) === 'Ciclismo', 'cycling → Ciclismo');
+    t.assert(h.activityLabel('running', { t: esT }) === 'Carrera', 'running → Carrera');
+    t.assert(h.activityLabel('walking', { t: esT }) === 'Caminata', 'walking → Caminata');
+    // Case-insensitive id (route rows carry whatever the importer wrote).
+    t.assert(h.activityLabel('HIKING', { t: esT }) === 'Senderismo', 'the id is matched case-insensitively');
+    // A custom activity's typed name is DATA: never translated, never replaced.
+    t.assert(h.activityLabel('custom', { t: esT, customName: 'Surfeo de nieve' }) === 'Surfeo de nieve',
+      'a custom activity keeps the name the user typed');
+    t.assert(h.activityLabel('custom', { t: esT }) === 'Personalizada',
+      'a custom activity with no name still gets the localized generic');
+    t.assert(h.activityLabel('custom', { t: esT, customName: '   ' }) === 'Personalizada',
+      'a whitespace-only custom name does not render as a blank label');
+    // An unknown id passes through rather than being guessed at.
+    t.assert(h.activityLabel('skateboarding', { t: esT }) === 'skateboarding',
+      'an unknown activity id is passed through');
+    // With no translator the English vocabulary is the fallback, so a build
+    // without the dict still says "Hiking" rather than nothing.
+    const noT = (k) => k;
+    t.assert(h.activityLabel('hiking', { t: noT }) === 'Hiking', 'an unresolvable key falls back to the English label');
+    t.assert(h.activityLabel('hiking', { t: () => '' }) === 'Hiking', 'an empty translation falls back too');
+    t.assert(h.ACTIVITY_LABELS.hiking === 'Hiking',
+      'ACTIVITY_LABELS stays the English vocabulary (exports + route names read it)');
+    t.assert(h.ACTIVITY_LABEL_KEYS.hiking === 'route.activity.hiking'
+      && Object.keys(h.ACTIVITY_LABEL_KEYS).length === 4,
+      'ACTIVITY_LABEL_KEYS covers exactly the four canonical activities');
   });
 
   await tester.group('file parses cleanly', (t) => {

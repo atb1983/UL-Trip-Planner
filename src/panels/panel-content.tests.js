@@ -2687,6 +2687,80 @@ async function runTests() {
     t.assert(/hydration, energy, and gear/.test(activitiesSrc), 'Activities preview explains calculation impact');
   });
 
+  // ─── Favourites empty-state copy (user report: still English in ES) ───
+  // Both empty states shipped hardcoded English sentences while their TITLE
+  // went through S.t — so a Spanish user saw "Aún no hay favoritos" directly
+  // above an English explanation and an English button. Pinned by behaviour
+  // (the real rendered markup) plus dict parity in both locales.
+  await tester.group('FavouritesPanel: empty states are fully localized', (t) => {
+    const favSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    ['panel.favourites.emptyDesc', 'panel.favourites.emptyAddFirst',
+      'panel.favourites.homeBaseEmptyTitle', 'panel.favourites.homeBaseEmptyDesc'].forEach((k) => {
+      t.assert(favSrc.indexOf("S.t('" + k + "'") !== -1, 'Favourites routes ' + k + ' through S.t');
+    });
+    // The hardcoded sentences are gone from the markup, not merely shadowed.
+    t.assert(favSrc.indexOf('>Click the ＋ Add button above to save your first favourite location.<') === -1
+      && favSrc.indexOf('>Add your first location</button>') === -1
+      && favSrc.indexOf('>Set your home base</h3>') === -1
+      && favSrc.indexOf('>Tap the Home Base pill above to set your location, then add favourite places.<') === -1,
+      'no Favourites empty-state sentence is hardcoded English any more');
+
+    const favDict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const enBlock = favDict.slice(favDict.indexOf('\n  en: {'), favDict.indexOf('\n  es: {'));
+    const esBlock = favDict.slice(favDict.indexOf('\n  es: {'));
+
+    // Behaviour: render both empty states through the panel's own path with a
+    // Spanish translator and read the copy back. The dict is an ES module, so
+    // the ES block is resolved from source text (the same slice the parity
+    // checks use) rather than imported.
+    const esEntries = {};
+    for (const m of esBlock.matchAll(/^ {4}'([^']+)':\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*,?\s*$/gm)) {
+      let raw = m[2];
+      let value = raw[0] === '"' ? raw.slice(1, -1) : raw.slice(1, -1).replace(/\\'/g, "'");
+      esEntries[m[1]] = value;
+    }
+    const spanishT = (key, fallback) => (esEntries[key] !== undefined ? esEntries[key] : (fallback || key));
+    const sharedStub = new Proxy({ t: spanishT }, {
+      get: (target, prop) => (prop in target ? target[prop] : () => ''),
+    });
+    const emptyOf = (html) => {
+      const i = html.indexOf('id="fav-empty-state"');
+      return i === -1 ? '' : html.slice(i, html.indexOf('</div></div>', i));
+    };
+    const home = { lat: 40.4168, lon: -3.7038, name: 'Madrid' };
+    // No home base → the full view states the Home Base prerequisite.
+    const noHome = emptyOf(loadPanel('FavouritesPanel.mjs', { _sharedPanel: sharedStub })
+      .FavouritesPanel.getContent([]));
+    t.assert(/Establece tu base de inicio/.test(noHome)
+      && /Pulsa la pastilla Base de inicio de arriba/.test(noHome),
+      'the no-home empty state is in Spanish (got: ' + noHome.slice(0, 200) + ')');
+    // With a home base and no favourites → the condensed state, its own add
+    // button and all.
+    const withHome = emptyOf(loadPanel('FavouritesPanel.mjs', {
+      _sharedPanel: sharedStub,
+      localStorage: { getItem: (k) => (k === 'td_home_location' ? JSON.stringify(home) : null), setItem: () => {}, removeItem: () => {} },
+    }).FavouritesPanel.getContent([]));
+    t.assert(/Pulsa el botón ＋ Añadir de arriba/.test(withHome),
+      'the condensed empty state explains itself in Spanish (got: ' + withHome.slice(0, 200) + ')');
+    t.assert(/Añade tu primer lugar/.test(withHome), 'its own add button is in Spanish');
+    t.assert(/Aún no hay favoritos/.test(withHome), 'its title is in Spanish');
+    // No English sentence survives in either empty state. Only the TEXT nodes
+    // are judged: class names and the `data-*` hooks are not copy.
+    const textOf = (html) => (html.match(/>([^<>]+)</g) || [])
+      .map((n) => n.slice(1, -1).trim())
+      .filter((n) => n && !/^[#.]?[a-z-]+$/.test(n) && !/^[A-Z]{2,}$/.test(n));
+    [noHome, withHome].forEach((html, i) => {
+      const english = textOf(html).filter((n) => /\b(the|your|to|and|above|then|with)\b/i.test(n));
+      t.assert(english.length === 0,
+        'no English words in empty state ' + i + ' text nodes (got: ' + JSON.stringify(english) + ')');
+    });
+
+    ['emptyDesc', 'emptyAddFirst', 'homeBaseEmptyTitle', 'homeBaseEmptyDesc'].forEach((k) => {
+      t.assert(enBlock.indexOf("'panel.favourites." + k + "':") !== -1, k + ' has an EN dict entry');
+      t.assert(esBlock.indexOf("'panel.favourites." + k + "':") !== -1, k + ' has an ES dict entry');
+    });
+  });
+
   // ─── Favourites offline sync contract ─────────────────────────────
   await tester.group('FavouritesPanel: local locations expose sync status', (t) => {
     const favouritesSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');

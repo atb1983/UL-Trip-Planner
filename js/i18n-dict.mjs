@@ -2529,6 +2529,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.favourites.title': 'Favourites',
     'panel.favourites.subtitle': 'Your saved places, ready to drop into any trip',
     'panel.favourites.empty': 'No saved favourites yet',
+    // The empty states ship their own copy: the condensed one points at the
+    // header's Add control and offers its own, and the full view's states the
+    // Home Base prerequisite. Both were hardcoded English.
+    'panel.favourites.emptyDesc': 'Tap the ＋ Add button above to save your first favourite location.',
+    'panel.favourites.emptyAddFirst': 'Add your first location',
+    'panel.favourites.homeBaseEmptyTitle': 'Set your home base',
+    'panel.favourites.homeBaseEmptyDesc': 'Tap the Home Base pill above to set your location, then add favourite places.',
     'panel.favourites.search': 'Search favourites…',
     'panel.favourites.add': 'Add',
     'panel.favourites.save': 'Save',
@@ -4333,6 +4340,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'locationInput.status.verifiedAria': 'Location verified',
     // SavedRoutesPanel
     'panel.savedRoutes.title': 'Saved Routes',
+    // Route ACTIVITY labels. ACTIVITY_LABELS in js/route-ui-helpers.mjs is the
+    // English vocabulary every export/route-name reads; activityLabel() is what
+    // a visible label reads, and these are its keys. A custom activity's name
+    // is the user's own and is never translated.
+    'route.activity.hiking': 'Hiking',
+    'route.activity.cycling': 'Cycling',
+    'route.activity.running': 'Running',
+    'route.activity.walking': 'Walking',
+    'route.activity.custom': 'Custom',
     'panel.savedRoutes.newRoute': 'New Route',
     'panel.savedRoutes.importGpx': 'Import GPX',
     'panel.savedRoutes.importRoute': 'Import route',
@@ -4422,6 +4438,25 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.condRoutes': 'Routes',
     'panel.savedRoutes.condRoute': 'route',
     'panel.savedRoutes.condTotal': 'Total km',
+    // The Saved Routes panel's remaining raw copy. Each was a hardcoded
+    // English literal in the markup: the row cache/partial chips, the preview
+    // map's overlay legend, the header route count and the unnamed-route
+    // label. The {n} placeholders are filled at the call site (globalT is a
+    // lookup only), and the count pair follows the repo's countOne/countMany
+    // convention so "1 route" does not read "1 routes".
+    'panel.savedRoutes.cacheLabel': 'Cached',
+    'panel.savedRoutes.cacheLabelTitle': 'Cached offline',
+    'panel.savedRoutes.partialLabel': 'Partial',
+    'panel.savedRoutes.partialLabelTitle': 'Partial offline coverage',
+    'panel.savedRoutes.overlayStart': 'Start',
+    'panel.savedRoutes.overlayEnd': 'End',
+    'panel.savedRoutes.waypointCount': '{n} waypoints',
+    'panel.savedRoutes.waypointCountOne': '{n} waypoint',
+    'panel.savedRoutes.routeCount': '{n} routes',
+    'panel.savedRoutes.routeCountOne': '{n} route',
+    'panel.savedRoutes.untitled': 'Untitled Route',
+    'panel.savedRoutes.discardMsgCount': 'You have {n} waypoints placed. Discard them?',
+    'panel.savedRoutes.drawSavedCount': '🌍 Route saved with {n} waypoints',
     'panel.savedRoutes.condActivities': 'Activities',
     'panel.savedRoutes.recentRoutes': 'Recent Routes',
     'panel.savedRoutes.openFull': 'Open Saved Routes',
@@ -8344,6 +8379,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.favourites.title': 'Favoritos',
     'panel.favourites.subtitle': 'Tus lugares guardados, listos para cualquier viaje',
     'panel.favourites.empty': 'Aún no hay favoritos',
+    'panel.favourites.emptyDesc': 'Pulsa el botón ＋ Añadir de arriba para guardar tu primer lugar favorito.',
+    'panel.favourites.emptyAddFirst': 'Añade tu primer lugar',
+    'panel.favourites.homeBaseEmptyTitle': 'Establece tu base de inicio',
+    'panel.favourites.homeBaseEmptyDesc': 'Pulsa la pastilla Base de inicio de arriba para fijar tu ubicación y después añade lugares favoritos.',
     'panel.favourites.search': 'Buscar favoritos…',
     'panel.favourites.add': 'Añadir',
     'panel.favourites.save': 'Guardar',
@@ -10064,6 +10103,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'locationInput.status.verifiedAria': 'Ubicación verificada',
     // SavedRoutesPanel
     'panel.savedRoutes.title': 'Rutas Guardadas',
+    'route.activity.hiking': 'Senderismo',
+    'route.activity.cycling': 'Ciclismo',
+    'route.activity.running': 'Carrera',
+    'route.activity.walking': 'Caminata',
+    'route.activity.custom': 'Personalizada',
     'panel.savedRoutes.newRoute': 'Nueva Ruta',
     'panel.savedRoutes.importGpx': 'Importar GPX',
     'panel.savedRoutes.importRoute': 'Importar ruta',
@@ -10150,7 +10194,20 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.sortRecent': 'Reciente',
     'panel.savedRoutes.condRoutes': 'Rutas',
     'panel.savedRoutes.condRoute': 'ruta',
-    'panel.savedRoutes.condTotal': 'Km total',
+    'panel.savedRoutes.condTotal': 'Total km',
+    'panel.savedRoutes.cacheLabel': 'En caché',
+    'panel.savedRoutes.cacheLabelTitle': 'Guardada sin conexión',
+    'panel.savedRoutes.partialLabel': 'Parcial',
+    'panel.savedRoutes.partialLabelTitle': 'Cobertura sin conexión parcial',
+    'panel.savedRoutes.overlayStart': 'Inicio',
+    'panel.savedRoutes.overlayEnd': 'Fin',
+    'panel.savedRoutes.waypointCount': '{n} puntos de ruta',
+    'panel.savedRoutes.waypointCountOne': '{n} punto de ruta',
+    'panel.savedRoutes.routeCount': '{n} rutas',
+    'panel.savedRoutes.routeCountOne': '{n} ruta',
+    'panel.savedRoutes.untitled': 'Ruta sin nombre',
+    'panel.savedRoutes.discardMsgCount': 'Tienes {n} waypoints colocados. ¿Descartarlos?',
+    'panel.savedRoutes.drawSavedCount': '🌍 Ruta guardada con {n} puntos de ruta',
     'panel.savedRoutes.condActivities': 'Actividades',
     'panel.savedRoutes.recentRoutes': 'Rutas Recientes',
     'panel.savedRoutes.openFull': 'Abrir Rutas Guardadas',
