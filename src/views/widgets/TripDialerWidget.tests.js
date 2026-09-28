@@ -4461,15 +4461,21 @@ async function runTests() {
     //     takes the free slot. The floor has to hold on ANY plugin set, so it
     //     is checked with EVERY gated plugin off as well as with the reported
     //     one.
-    const cellsOf = (html) => (html.match(/class="tele-cell"/g) || []).length;
+    // Counts CELLS, not <div>s: a cell that has a panel behind it is a native
+    // <button class="tele-cell tele-cell-btn">, so matching the div exactly
+    // would silently count only the inert ones. The floor of 4 is a contract
+    // about cells, and it must hold for both tag shapes.
+    const cellsOf = (html) => (html.match(/class="tele-cell[ "]/g) || []).length;
     const allOff = { plugin_gearManager: 'false', plugin_map: 'false', plugin_locations: 'false' };
     const pop = Object.assign({}, full, {
-      td_trip_history: JSON.stringify([{ name: 'Chamonix' }, { name: 'Torres' }]),
+      mission_history_logs: JSON.stringify([{ name: 'Chamonix' }, { name: 'Torres' }]),
       td_achievements: JSON.stringify([{ id: 'a1', unlocked: true }, { id: 'a2', unlocked: true }, { id: 'a3' }]),
     });
 
     // The reported case: locations off, the other two on → 4 cells, Trip
-    // History as the 4th, and the count read from td_trip_history.
+    // History as the 4th, and the count read from the real trip-history
+    // cascade (mission_history_logs here — NOT the dead td_trip_history key,
+    // which nothing in the app writes; see readTripCount).
     const sb4 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, pop, { plugin_locations: 'false' })) } });
     vm.runInContext(stripEsm(mjsSrc), sb4.sandbox);
     const dash4 = mountDash(sb4);
@@ -4517,7 +4523,11 @@ async function runTests() {
       td_gear_closet: JSON.stringify([{ name: 'Pack' }]),
       td_saved_routes: JSON.stringify([{ name: 'Loop', distance: 46 }]),
       td_favourite_places: JSON.stringify([{ name: 'A' }]),
-      td_trip_history: JSON.stringify([{ name: 'Chamonix' }]),
+      // ONE trip, and it must be the only history key present: the cascade
+      // takes the first non-empty array, so the two-trip mission_history_logs
+      // inherited from `pop` would correctly win over td_trips and the cell
+      // would (rightly) read "2 Trips".
+      mission_history_logs: JSON.stringify([{ name: 'Chamonix' }]),
       td_achievements: JSON.stringify([{ id: 'a1', unlocked: true }]),
     });
     const mountedWith = (store) => {
@@ -5147,12 +5157,299 @@ async function runTests() {
       'the rest of the on-trail suggestion feed still renders for the day trip');
   });
 
+  // ── Radar cells open their own panel ────────────────────────────────────
+  // User request: make the dashboard radar cells clickable so each one opens
+  // its own panel (Gear, Routes, Favourites, Trip History), with keyboard
+  // focus and aria support.
+  //
+  // The choice that makes the a11y half free is the native <button>: Enter and
+  // Space, the tab order and the button role come from the platform, so there
+  // is no hand-rolled keydown handler to get wrong, and the accessible name is
+  // the cell's own text with the emoji already aria-hidden. A div with
+  // role="button" + tabindex was the alternative and was rejected — the same
+  // result, done by hand.
+  //
+  // A cell is a button IF AND ONLY IF a panel genuinely exists behind it. Home
+  // Base, Emergency Contact and Crew have no single panel of their own, so
+  // they stay inert <div>s rather than shipping a button that opens something
+  // unrelated — an affordance that lies is worse than no affordance.
+  await tester.group('radar cells with a panel behind them are keyboard-reachable buttons', (t) => {
+    const i18n = minimalI18nDict();
+    function radarLs(extraStore) {
+      const store = Object.assign({}, extraStore || {});
+      return {
+        _store: store,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+    }
+    // Two fixtures, not one: the strip shows the FIRST four available pool
+    // cells, so the three plugin cells and the core cells are never on screen
+    // together. Switching the plugins off is what moves Trip History and
+    // Achievements into the strip.
+    function mountRadar(store) {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(store) } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot('slot-trip-dialer');
+      sb.sandbox.window.mountTripDialerWidget(slot, { span: 2 });
+      return { slot: slot, win: sb.sandbox.window };
+    }
+    const DATA = {
+      user_location_name: 'Chamonix, FR',
+      td_gear_closet: JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Loop', distance: 46 }]),
+      td_favourite_places: JSON.stringify([{ name: 'A' }]),
+      td_trip_logs: JSON.stringify([{ name: 'Chamonix' }, { name: 'Torres' }]),
+      td_achievements: JSON.stringify([{ id: 'a1', unlocked: true }]),
+    };
+    const ALL_OFF = {
+      plugin_gearManager: 'false', plugin_map: 'false', plugin_locations: 'false',
+    };
+    const targetsIn = (html) => (html.match(/data-tp-radar="[^"]+"/g) || [])
+      .map((frag) => /data-tp-radar="([^"]+)"/.exec(frag)[1]);
+    const isButton = (html, target) =>
+      html.indexOf('<button type="button" class="tele-cell tele-cell-btn" data-tp-radar="' + target + '">') !== -1;
+
+    // ── Fixture A: the three plugin cells ──
+    const m = mountRadar(DATA);
+    const html = m.slot._innerHTML;
+    t.assert(JSON.stringify(targetsIn(html)) === JSON.stringify(['GearCloset', 'SavedRoutes', 'Favourites']),
+      'each of the three plugin cells carries its OWN panel target (got ' + JSON.stringify(targetsIn(html)) + ')');
+    for (const n of ['GearCloset', 'SavedRoutes', 'Favourites']) {
+      t.assert(isButton(html, n), n + ': rendered as a native <button type="button">');
+    }
+    // Home Base leads the pool and IS on screen here, but it has no panel of
+    // its own, so it must not be dressed up as one.
+    t.assert(html.indexOf('<div class="tele-cell"><div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">📍</span>') !== -1,
+      'Home Base stays an inert div — there is no panel of its own to open');
+
+    // ── Fixture B: the core cells, with the plugin cells switched off ──
+    const m2 = mountRadar(Object.assign({}, DATA, ALL_OFF));
+    const html2 = m2.slot._innerHTML;
+    t.assert(html2.indexOf('>Trip History</span>') !== -1 && html2.indexOf('>Achievements</span>') !== -1,
+      'precondition: with the plugins off, the core cells are the ones that reach the strip');
+    t.assert(isButton(html2, 'TripHistory'), 'Trip History is a native button too');
+    t.assert(isButton(html2, 'Achievements'),
+      'Achievements is clickable as well — a real panel is already mapped for it');
+    t.assert(html2.indexOf('<div class="tele-cell"><div class="tele-cell-left"><span class="tele-cell-icon" aria-hidden="true">🚨</span>') !== -1,
+      'Emergency Contact stays an inert div — it is a fact, not a surface');
+    t.assert(JSON.stringify(targetsIn(html2)) === JSON.stringify(['TripHistory', 'Achievements']),
+      'and the two core cells that DO have panels are the only targeted ones (got ' + JSON.stringify(targetsIn(html2)) + ')');
+
+    // Keyboard reachability is the POINT of the native element, so it is
+    // asserted as an absence: no hand-written tabindex (the platform supplies
+    // focusability) and no div impersonating a control.
+    t.assert(html.indexOf('tabindex') === -1,
+      'no hand-rolled tabindex in the strip — the button is focusable natively');
+    t.assert(html.indexOf('role="button"') === -1,
+      'and no div impersonating a button with a role');
+
+    // aria: the emoji is decorative and the name is real text, so the
+    // accessible name is "Gear Closet 2 Items", not "backpack Gear Closet".
+    t.assert(html.indexOf('<span class="tele-cell-icon" aria-hidden="true">') !== -1,
+      'the cell emoji is aria-hidden, so it is not read as the name');
+    t.assert(html.indexOf('>Gear Closet</span>') !== -1 && html.indexOf('>2 Items</span>') !== -1,
+      'the accessible name comes from the cell title and its live value');
+
+    // ── The click opens THAT cell's own panel, by widget name ──
+    t.assert(typeof m.slot.__tpRadarClick === 'function' && typeof m.slot.__tpFullClick === 'function',
+      'mount wires both slot-level click delegates');
+    const openedOf = (win) => (win._openedFullPanels || []).slice();
+    // A real click lands on the cell's inner span, not on the button, so the
+    // delegation has to walk UP from the event target. The event target also
+    // answers the card-inspector's own `button, a, [role=button]` probe, which
+    // is what makes the precedence assertion below meaningful rather than
+    // assumed.
+    const clickCell = (mm, target) => {
+      const cell = { getAttribute(a) { return a === 'data-tp-radar' ? target : null; } };
+      const ev = {
+        target: {
+          closest(sel) {
+            if (sel === '[data-tp-radar]') return cell;
+            if (sel.indexOf('button') !== -1) return cell;
+            return null;
+          },
+        },
+      };
+      mm.slot.__tpFullClick(ev);
+      mm.slot.__tpRadarClick(ev);
+    };
+    const before = openedOf(m.win).length;
+    clickCell(m, 'GearCloset');
+    clickCell(m, 'Favourites');
+    const opened = openedOf(m.win);
+    t.assert(opened.indexOf('GearCloset') !== -1 && opened.indexOf('Favourites') !== -1,
+      'clicking a cell opens that cell\'s OWN panel, by widget name (got ' + JSON.stringify(opened) + ')');
+    t.assert(opened.length === before + 2,
+      'exactly one panel per click — the card-inspector delegate must not ALSO open the dialer. That is '
+      + 'what the native <button> buys: the card inspector already skips clicks landing on a button, so a '
+      + 'radar cell cannot open two things at once.');
+
+    // Negative cases run against the radar delegate alone. Firing both would be
+    // wrong here: a click on the strip background is legitimately the card
+    // inspector opening the dialer, and folding that into "the radar handler
+    // opened nothing" would hide a real double-open instead of testing it.
+    const n0 = openedOf(m.win).length;
+    const radarOnly = (ev) => m.slot.__tpRadarClick(ev);
+    radarOnly({ target: { closest: function () { return null; } } });
+    t.assert(openedOf(m.win).length === n0,
+      'a click on the strip background opens no panel from the radar handler');
+    radarOnly({ target: { closest: function () { return { getAttribute: function () { return null; } }; } } });
+    t.assert(openedOf(m.win).length === n0,
+      'a cell with no target (an inert div) opens nothing');
+    radarOnly({ target: { closest: function () { return { getAttribute: function () { return ''; } }; } } });
+    t.assert(openedOf(m.win).length === n0,
+      'an empty target never reaches globalOpenWidgetFullPanel');
+    radarOnly({});
+    t.assert(openedOf(m.win).length === n0, 'a bare event with no target is not a crash');
+
+    // ── Focus visibility is styled, not left to the UA ──
+    t.assert(/\.tele-cell-btn:focus-visible\{[^}]*outline:2px solid var\(--accent/.test(mjsSrc),
+      'the focus ring is declared — a style the UA may not paint is not a focus style');
+    t.assert(/\.tele-cell-btn\{[^}]*font-family:inherit/.test(mjsSrc),
+      'the button inherits the body family, because form controls do NOT inherit `font`');
+    t.assert(/\.tele-cell-btn\{[^}]*cursor:pointer/.test(mjsSrc),
+      'and the pointer cursor states the affordance');
+  });
+
   // The gate reads ONE owner (GearPackCore `_tripShapeFacts`) through a window
   // seam, because the dialer is import-free by contract
   // (docs/trip-guide-widget-spec.md §"Co-located Rule Engine"). Five private
   // copies of this predicate had accumulated and disagreed — the rail hid the
   // Pitch Guide for a quick day fastpack while the dialer still advertised it.
-  await tester.group('the trip-shape answer is read from ONE owner, not restated', (t) => {
+  await tester.group('Trip History counts the trips the app actually stores (user report)', (t) => {
+    // User report: the dashboard radar read "Trip History · No trips" in
+    // warning colours for a user who has completed trips.
+    //
+    // The cause was a DEAD KEY. readTripCount() read `td_trip_history`, which
+    // NOTHING in the app writes (grep finds this read and no writer), and fell
+    // back to `window.lastApiResult.trips`, which no producer ever sets. So the
+    // cell reported zero for everyone. The three pre-existing tests that
+    // covered this cell passed the whole time — they seeded the same dead key,
+    // so they asserted the number the source read rather than the number the
+    // user would see.
+    //
+    // Trip history actually lives in the SAME five-key cascade that
+    // UserStatsRepository, StatsPanel, AchievementRepository and
+    // AchievementsPanel already read. Each case below names a real key.
+    function radarLs(extraStore) {
+      const store = Object.assign({}, extraStore || {});
+      return {
+        _store: store,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+    }
+    function historyCell(store) {
+      const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: radarLs(store) } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot('slot-trip-dialer');
+      sb.sandbox.window.mountTripDialerWidget(slot, { span: 2 });
+      const html = slot._innerHTML;
+      // The cell is the <div|button class="tele-cell…"> that names Trip History.
+      const at = html.indexOf('tele-cell-title">Trip History');
+      if (at === -1) return { cellCls: '', valCls: '', val: '' };
+      // Read the cell OWN state precisely. The title lives inside
+      // .tele-cell-left, whose closing tag comes before the value span, and
+      // the NEXT tele-cell follows within a few hundred characters, so a
+      // windowed slice bled into the next cell and read its warning state as
+      // this one. The value span and the cell own class are matched directly.
+      const tail = html.slice(at, at + 400);
+      const val = /tele-cell-val([^"]*)"[^>]*>([^<]*)</.exec(tail);
+      // The cell own class attribute is the last "tele-cell" opening that is
+      // not one of the -left / -icon / -title / -val children.
+      const head = html.slice(Math.max(0, at - 600), at);
+      const own = /(class="tele-cell(?: tele-cell-btn)?")/.exec(head);
+      return {
+        cellCls: own ? own[1] : '',
+        valCls: val ? val[1] : '',
+        val: val ? val[2] : '',
+      };
+    }
+    const BASE = { plugin_gearManager: 'false', plugin_map: 'false', plugin_locations: 'false' };
+
+    // Every real key in the cascade is counted. The dead key is asserted
+    // INERT below, which is the regression this whole group exists for.
+    for (const key of ['trip_dialed_pastLogs_cache', 'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips']) {
+      const cell = historyCell(Object.assign({}, BASE, { [key]: JSON.stringify([{ name: 'A' }, { name: 'B' }, { name: 'C' }]) }));
+      t.assert(cell.val !== '', 'the Trip History cell renders a value for `' + key + '`');
+      t.assert(cell.val === '3 Trips',
+        'history stored under `' + key + '` is counted (got: ' + JSON.stringify(cell) + ')');
+      t.assert(cell.valCls.indexOf('is-warn') === -1,
+        'and the cell is not flagged as a warning when trips exist (got: ' + JSON.stringify(cell) + ')');
+      t.assert(cell.valCls.indexOf('is-succ') !== -1,
+        'it reads as a satisfied fact, not a gap');
+    }
+
+    // The dead key, on its own, counts for nothing — it is not a store.
+    const dead = historyCell(Object.assign({}, BASE, { td_trip_history: JSON.stringify([{ name: 'A' }, { name: 'B' }]) }));
+    t.assert(dead.val === 'No trips',
+      'the never-written td_trip_history key is NOT a trip store (got: ' + JSON.stringify(dead) + ')');
+
+    // A genuinely empty history still reads "No trips" — the fix must not
+    // turn a missing key into a non-zero count.
+    const none = historyCell(BASE);
+    t.assert(none.val === 'No trips',
+      'no history at all still reads "No trips" (got: ' + JSON.stringify(none) + ')');
+    t.assert(none.valCls.indexOf('is-warn') !== -1,
+      'and a genuinely empty history IS still a warning');
+
+    // ORDER is part of the contract, not an implementation detail: when two
+    // keys are populated the FIRST in the canonical list wins, because that is
+    // the order UserStatsRepository / StatsPanel / AchievementRepository all
+    // read. Populating a single key per case could never detect a reordering.
+    const twoKeys = historyCell(Object.assign({}, BASE, {
+      mission_history_logs: JSON.stringify([{ name: 'A' }, { name: 'B' }]),
+      td_past_trips: JSON.stringify([{ name: 'C' }, { name: 'D' }, { name: 'E' }]),
+    }));
+    t.assert(twoKeys.val === '2 Trips',
+      'with two keys populated the EARLIER canonical key wins (got: ' + JSON.stringify(twoKeys) + ')');
+
+    // An EMPTY array in an earlier key must not stop the cascade reaching a
+    // populated later key.
+    const skipped = historyCell(Object.assign({}, BASE, {
+      mission_history_logs: '[]',
+      td_trips: JSON.stringify([{ name: 'A' }, { name: 'B' }]),
+    }));
+    t.assert(skipped.val === '2 Trips',
+      'an empty array in an earlier key falls through to the populated one (got: ' + JSON.stringify(skipped) + ')');
+
+    // A {logs:[…]} wrapper is written by the journal surfaces; counting only
+    // top-level arrays would report 0 for a populated history.
+    const wrapped = historyCell(Object.assign({}, BASE, {
+      mission_history_logs: JSON.stringify({ logs: [{ name: 'A' }, { name: 'B' }] }),
+    }));
+    t.assert(wrapped.val === '2 Trips',
+      'a {logs:[…]} wrapper is unwrapped, not counted as 0 (got: ' + JSON.stringify(wrapped) + ')');
+
+    // Malformed JSON must degrade to 0, never throw out of the render.
+    const broken = historyCell(Object.assign({}, BASE, { mission_history_logs: '{not json' }));
+    t.assert(broken.val === 'No trips',
+      'unparseable history degrades to "No trips" instead of breaking the render');
+
+    // The in-memory owner is preferred, and the radar and the dashboard hero
+    // therefore cannot disagree about the same number.
+    const sbRepo = buildSandbox({
+      overrides: {
+        i18nDict: minimalI18nDict(),
+        localStorage: radarLs(Object.assign({}, BASE, { td_trips: JSON.stringify([{ name: 'A' }]) })),
+      },
+    });
+    // buildSandbox overrides carries only i18nDict + localStorage, so the
+    // repository is attached to the context directly. readTripCount reads it
+    // lazily at render time, so before mount is enough.
+    sbRepo.sandbox.window.UserStatsRepository = { get() { return { tripsCount: 7 }; } };
+    vm.runInContext(stripEsm(mjsSrc), sbRepo.sandbox);
+    const repoSlot = buildMockSlot('slot-trip-dialer');
+    sbRepo.sandbox.window.mountTripDialerWidget(repoSlot, { span: 2 });
+    const repoAt = repoSlot._innerHTML.indexOf('tele-cell-title">Trip History');
+    t.assert(repoAt !== -1 && repoSlot._innerHTML.indexOf('>7 Trips<', repoAt) !== -1,
+      'UserStatsRepository (the hero\'s owner) is preferred over the storage cascade');
+  });
+
+await tester.group('the trip-shape answer is read from ONE owner, not restated', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const shape = sb.sandbox.window.__tdTripShapeFacts;

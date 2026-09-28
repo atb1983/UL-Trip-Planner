@@ -56,6 +56,11 @@ const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8
 const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
 // The canonical collapsible-card switch (one owner — see js/card-toggle.mjs).
 const cardToggleSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'card-toggle.mjs'), 'utf8');
+// GearPackRender's recommended badge resolves its tooltip through the shared
+// i18n bridge. Same injection reason as card-toggle below: the module's ESM
+// imports are stripped, so the name has to exist as a sandbox global or the
+// render throws and the widget's catch paints an empty row.
+const i18nBridgeSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-bridge.mjs'), 'utf8');
 const editModalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mjs'), 'utf8');
 // The ONE place the gear pack's mark is declared. Read (never hardcoded) so a
 // surface that shows the pack cannot drift into a second icon for it.
@@ -274,7 +279,7 @@ function makeFakeEl(tag) {
           b.setAttribute('data-gp-em-mode', mode);
           b.setAttribute('aria-selected', mi === 0 ? 'true' : 'false');
           return b;
-        });
+  });
       }
       if (/class="[^"]*\bat-card\b/.test(html)) {
         this._atCard = {
@@ -533,6 +538,7 @@ function buildSandbox(opts) {
   // try/catch in the widget silently paints an EMPTY card, so this injection
   // is what lets the advisory test below fail loudly instead.
   try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* toggle is best-effort in tests */ }
+  try { vm.runInContext(stripEsm(i18nBridgeSrc), sb); } catch (e) { /* i18n bridge is best-effort in tests */ }
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* render is best-effort in tests */ }
   try { vm.runInContext(stripEsm(editModalSrc), sb); } catch (e) { /* modal session is best-effort in tests */ }
   // EffortGrade first: HydrationScenario's calculateScenario grades the trip
@@ -554,6 +560,35 @@ function buildSandbox(opts) {
       if (docListeners[type]) docListeners[type]({ detail: detail || {} });
     },
   };
+}
+
+// ── The recommended badge: ✨ alone, the word in the tooltip ───────────────
+// User request: replace the "✦ RECOMMENDED" chip with the app's recommended
+// symbol ✨, showing the word only as a tooltip. Two things follow, and both
+// are asserted below rather than assumed:
+//   * the chip's body is the GLYPH ALONE — the word must not survive as
+//     visible text anywhere in the row;
+//   * the word lives in the tooltip AND in the accessible name, because a
+//     <span> carrying only a `title` is not reliably announced and the word
+//     is now the badge's only label.
+// The row's REASON must also survive: moving the word off the row must not
+// throw away the explanation of WHY the item was recommended.
+//
+// These helpers assert the CONTRACT, not a mirrored copy of the builder
+// string, so they cannot drift into a tautology.
+function recChip(html) {
+  const i = html.indexOf('gp-badge-rec');
+  if (i === -1) return null;
+  const open = html.lastIndexOf('<span', i);
+  const close = html.indexOf('</span>', i);
+  return close === -1 ? null : html.slice(open, close + 7);
+}
+function chipBody(chip) {
+  return chip.replace(/^[^>]*>/, '').replace(/<\/span>$/, '');
+}
+function chipAttr(chip, name) {
+  const m = new RegExp(name + '="([^"]*)"').exec(chip);
+  return m ? m[1] : null;
 }
 
 async function runTests() {
@@ -2114,8 +2149,11 @@ async function runTests() {
     // icon belongs to NOT IN CLOSET alone (which is a different KIND of
     // statement — a fact about the closet — so it survives the collapse).
     t.assert(slot1._innerHTML.indexOf('gop-b-miss-ico') !== -1
-      && slot1._innerHTML.indexOf('&#10022; RECOMMENDED') !== -1,
-      'NOT IN CLOSET carries the drawn closet icon; the single tier carries ✦ (icon vocabulary)');
+      && recChip(slot1._innerHTML) !== null,
+      'NOT IN CLOSET carries the drawn closet icon; the single tier carries its own glyph (icon vocabulary)');
+    t.assert(chipBody(recChip(slot1._innerHTML)) === '\u2728',
+      'the tier chip is the \u2728 symbol ALONE — the word is not visible text (got: '
+      + JSON.stringify(chipBody(recChip(slot1._innerHTML))) + ')');
     t.assert(slot1._innerHTML.indexOf('gp-cb-missing') === -1,
       'recommendation rows use the uniform white pack checkbox, not the old status cb');
     t.assert(slot1._innerHTML.indexOf('gp-name-txt') !== -1,
@@ -4233,12 +4271,12 @@ async function runTests() {
     // longer observable on screen — the invariant that still matters is that
     // the ghost never loses its recommendation badge, and never borrows the
     // PACKED/owned look. The engine flag is pinned separately in the tier group.
-    t.assert(ghostRow.indexOf('&#10022; RECOMMENDED</span>') !== -1,
+    t.assert(recChip(ghostRow) !== null,
       'a packed NOT-IN-CLOSET ghost KEEPS a recommendation badge (it is a placeholder, never silently unbadged)');
     t.assert(ghostRow.indexOf('gp-badge-missing') !== -1 && ghostRow.indexOf('NOT IN CLOSET') !== -1,
       'packed NOT-IN-CLOSET ghost keeps the purple NOT IN CLOSET badge');
-    t.assert(ghostRow.indexOf('&#10022; RECOMMENDED</span>') !== -1 && ghostRow.indexOf('NOT IN CLOSET') !== -1
-      && ghostRow.indexOf('&#10022; RECOMMENDED</span>') < ghostRow.indexOf('NOT IN CLOSET'),
+    t.assert(recChip(ghostRow) !== null && ghostRow.indexOf('NOT IN CLOSET') !== -1
+      && ghostRow.indexOf('gp-badge-rec') < ghostRow.indexOf('NOT IN CLOSET'),
       'a ghost pairs the single tier + NOT IN CLOSET (tier first) whatever its engine tier was');
     // The tint class lives on the row's OPENING TAG, which sits BEFORE
     // `data-gp-item` — so `ghostRow` (sliced from that attribute) cannot see it.
@@ -4330,7 +4368,7 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('.gp-txt-must') === -1, 'the .gp-txt-must rule is deleted, not orphaned');
 
     // 2. Every tiered row reads RECOMMENDED, whatever the engine said.
-    t.assert(html.indexOf('<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>') !== -1,
+    t.assert(html.indexOf('<span class="gp-badge gp-badge-rec gp-badge-ico"') !== -1,
       'a tiered owned row shows the amber ✦ RECOMMENDED badge');
     t.assert(html.indexOf('data-gp-item="Puffy Jacket"') !== -1 && html.indexOf('gp-item-rec') !== -1,
       'and carries the amber tint + border');
@@ -4372,11 +4410,15 @@ async function runTests() {
       'missing recommendations still show the purple NOT IN CLOSET badge');
     t.assert(html.indexOf('gp-item-missing') !== -1,
       'missing recommendation row carries the purple tint + border');
-    t.assert(html.indexOf('&#10022; RECOMMENDED</span>') !== -1
-      && html.indexOf('&#10022; RECOMMENDED</span>') < html.indexOf('NOT IN CLOSET'),
+    t.assert(html.indexOf('gp-badge-rec') !== -1 && html.indexOf('gp-badge-rec') < html.indexOf('NOT IN CLOSET'),
       'an unowned recommendation pairs RECOMMENDED + NOT IN CLOSET (tier first)');
-    t.assert(html.indexOf('<span class="gp-badge gp-badge-rec" title="Required · You need to wear this">&#10022; RECOMMENDED</span>') !== -1,
-      'the missing baselayer keeps its REASON as the badge tooltip (the why survives even though the severity word does not)');
+    t.assert(/title="Recommended · [^"]*You need to wear this[^"]*"/.test(html),
+      'the missing baselayer keeps its REASON in the badge tooltip (the why survives even though the severity word does not) — got: '
+      + JSON.stringify(chipAttr(recChip(html), 'title')));
+    t.assert(chipAttr(recChip(html), 'aria-label') === chipAttr(recChip(html), 'title'),
+      'and the accessible name says the same thing as the tooltip, since the word is the badge\'s only label');
+    t.assert(chipBody(recChip(html)) === '\u2728',
+      'while the chip itself shows only the symbol');
 
     // 5. The SUMMARY states one number, not a required/recommended split.
     t.assert(html.indexOf('items flagged required') === -1, 'the summary no longer says "N items flagged required"');
@@ -5116,11 +5158,17 @@ async function runTests() {
     // Two-path placeholder (user: "it is a search and you can also add
     // elements to your gear pack directly without gear closet") — the bar
     // must say it searches the closet AND can pack new items directly.
-    t.assert(slot._innerHTML.indexOf('Search gear closet, or type to pack new') !== -1,
-      'placeholder communicates search-the-closet + pack-directly paths');
-    t.assert(slot._innerHTML.indexOf('No matching items in your gear closet') !== -1
-      && slot._innerHTML.indexOf('pack it as new below') !== -1,
-      'empty-state copy points to the direct-pack (not-in-closet) path');
+    t.assert(slot._innerHTML.indexOf('Search gear closet, or type to add new') !== -1,
+      'placeholder communicates search-the-closet + add-directly paths');
+    t.assert(slot._innerHTML.indexOf('Search gear closet, or type to pack new') === -1,
+      'the placeholder does not promise a pack \u2014 the quick-add adds to the checklist');
+    t.assert(slot._innerHTML.indexOf('No matching items in your gear closet') !== -1,
+      'the empty state explains there is nothing to match');
+    // The empty state offers exactly ONE control (the quick-add below it), so
+    // it must not promise another. It used to end with "or add it to the
+    // closet first", which the user cannot do from here (user report).
+    t.assert(slot._innerHTML.indexOf('add it to the closet first') === -1,
+      'the empty state does NOT promise a closet-add that is not offered here');
 
     // 3. Overnight categories render
     t.assert(slot._innerHTML.indexOf('Sleep') !== -1, 'renders Sleep group on overnight trips');
@@ -6622,8 +6670,10 @@ async function runTests() {
     // disagree with it — which is the point of the single tier. A REQUIRED
     // badge here while the row said RECOMMENDED is the contradiction this
     // change exists to prevent.
-    t.assert(popRegion.indexOf('gp-badge-rec') !== -1 && popRegion.indexOf('RECOMMENDED') !== -1,
-      'the popover head carries the SAME single tier badge as the row');
+    t.assert(popRegion.indexOf('gp-badge-rec') !== -1 && popRegion.indexOf('title="Recommended') !== -1,
+      'the popover head carries the SAME single tier badge as the row — glyph plus the word in its tooltip');
+    t.assert(chipBody(recChip(popRegion)) === '\u2728',
+      'and the popover chip is the symbol alone, exactly like the row');
     t.assert(popRegion.indexOf('gp-badge-must') === -1 && popRegion.indexOf('REQUIRED') === -1,
       'and never a second, contradicting REQUIRED badge');
     t.assert(popRegion.indexOf('class="dh-reason"') !== -1 && popRegion.indexOf('Required for') !== -1,
@@ -7605,13 +7655,13 @@ async function runTests() {
     const html = qaResults.innerHTML;
     t.assert(html.indexOf('Naturehike Cloud Up') !== -1, 'precondition: the term matches a row');
     t.assert(html.indexOf('data-gp-qa-add-ghost="Tent"') !== -1,
-      'the result list offers Pack "Tent" as new');
+      'the result list offers Add "Tent" to the checklist');
     t.assert(html.indexOf('gp-qa-add-new') < html.indexOf('gp-qa-result'),
       'and the ghost option leads the list (before the matching rows)');
-    t.assert(html.indexOf('Pack "Tent" as new (not in closet)') !== -1,
+    t.assert(html.indexOf('Add "Tent" to checklist (not in closet)') !== -1,
       'with the explicit not-in-closet label the user asked for');
-    t.assert(html.indexOf('title="Packs this item as a placeholder — it is not in your gear closet yet"') !== -1,
-      'and the placeholder tooltip that says what packing it means');
+    t.assert(html.indexOf('title="Adds this item to your gear checklist, NOT packed — and it is not in your gear closet yet"') !== -1,
+      'and a tooltip that says what adding it means (NOT packed — the copy used to claim it packs)');
 
     // No match: the same button (one builder) is still offered below the
     // explanatory message.
@@ -7621,8 +7671,15 @@ async function runTests() {
     t.assert(noMatch.indexOf('No matching items in your gear closet') !== -1
       && noMatch.indexOf('data-gp-qa-add-ghost="dad"') !== -1,
       'a no-match term still offers the ghost pack action');
-    t.assert(noMatch.indexOf('Pack "dad" as new (not in closet)') !== -1,
+    t.assert(noMatch.indexOf('Add "dad" to checklist (not in closet)') !== -1,
       'and names the typed term');
+    // The message must describe the ONE action this empty state offers.
+    t.assert(noMatch.indexOf('add \u201Cdad\u201D to your checklist below') !== -1,
+      'the no-match message names the single action it actually offers');
+    t.assert(noMatch.indexOf('or add it to the closet first') === -1,
+      'and does not offer a closet-add control that does not exist here (user report)');
+    t.assert(noMatch.indexOf('as new below') === -1,
+      'and does not claim the action packs \u2014 it adds to the checklist');
 
     // The label claims "not in your closet" — so an EXACT closet item keeps
     // its row's own ➕ Add and does NOT get the ghost CTA.
@@ -7734,9 +7791,14 @@ async function runTests() {
     t.assert(ghostItem && ghostItem.category === 'Shelter', 'ghost kept the chip category');
     t.assert(ghostItem && ghostItem.subcategory === 'Shelter>Stakes',
       'ghost carries the sub token (buckets under Stakes)');
-    const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing']);
-    t.assert(ghostMap['Groundhog Stakes'] && ghostMap['Groundhog Stakes'].sub === 'Stakes',
-      'ghost map persists the sub for reloads');
+    // The quick-add no longer PACKS (user request), and td_gear_packed_missing
+    // means "packed but not in the closet" — _mergeGhostRows re-renders every
+    // entry packed:true. Writing an unticked row into it would silently re-pack
+    // it on the next load, which is the auto-pack being removed. The row itself
+    // still survives a reload through the PLAN (asserted just below).
+    const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(!ghostMap['Groundhog Stakes'],
+      'an UNPACKED quick-add is not written to the ghost-PACKED map (it would re-pack on reload)');
 
     // 3. Re-mount: the ghost still renders INSIDE the Stakes section.
     const slot2 = buildMockSlot();
@@ -8402,12 +8464,18 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('RECOMMENDED') !== -1 && html.indexOf('T-Shirt') !== -1,
-      'an item rated for the trip low (20°C → gt18 band, hiking) gets the RECOMMENDED badge');
-    t.assert(/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec">/.test(html),
-      'the RECOMMENDED badge is on the best-for match (T-Shirt)');
-    t.assert(!/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(html),
-      'the 0–2°C puffy does NOT get the RECOMMENDED badge on a 20°C-low trip');
+    t.assert(recChip(html) !== null && html.indexOf('T-Shirt') !== -1,
+      'an item rated for the trip low (20°C → gt18 band, hiking) gets the recommended badge');
+    t.assert(chipAttr(recChip(html), 'title') !== null && chipAttr(recChip(html), 'title').indexOf('Recommended') === 0,
+      'and the badge is labelled by tooltip, not by visible text');
+    t.assert(/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec[ "]/i.test(html),
+      'the recommended badge is on the best-for match (T-Shirt) — the glyph plus its tooltip');
+    // The class boundary (not the closing quote) is what is matched, so this stays a real
+    // check: pinning "gp-badge-rec\"" would stop matching the moment the badge gained a
+    // modifier class, and the assertion would then pass because the PATTERN broke rather
+    // than because the badge was absent.
+    t.assert(!/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec[ "]/i.test(html),
+      'the 0–2°C puffy does NOT get the recommended badge on a 20°C-low trip');
 
     // The MIN drives the band, not the peak: a cold night with a warm day
     // (low 1 °C → range0_2, high 24 °C → gt18) must pick cold-rated gear,
@@ -8430,9 +8498,9 @@ async function runTests() {
     // that band (the ladder requires static at 0–2 °C and the catalog's
     // essential pick there is the down parka); the badge just no longer prints
     // that severity, so this asserts the SELECTION, not the wording.
-    t.assert(/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
+    t.assert(/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec[ "]/i.test(htmlCold),
       'cold night (1°C low → range0_2) selects the cold-rated puffy even when the day peaks at 24°C');
-    t.assert(!/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec">/.test(htmlCold),
+    t.assert(!/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec[ "]/i.test(htmlCold),
       'the warm-rated t-shirt is NOT recommended when the trip low is near freezing');
 
     // Manual mode suppresses the yellow RECOMMENDED badge on owned rows
@@ -8450,7 +8518,7 @@ async function runTests() {
         // pack, which is the row the no-rec-badge assertion talks about.
         'td_gear_checklist': JSON.stringify({ 'T-Shirt': true }),
       },
-    });
+  });
     vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
     const slotM = buildMockSlot();
     sbM.sandbox.window.mountGearPackWidget(slotM);
@@ -8605,6 +8673,61 @@ async function runTests() {
       'a freezing DAY fastpack RECOMMENDS no kitchen — no stove, fuel, pot or cold-soak (missing: ' + dayMissing + ')');
     t.assert(dayMissing.indexOf('Water Filter') !== -1 || dayMissing.indexOf('Collapsible Bottle') !== -1,
       '...while the water kit is still recommended — no cook is not no water');
+    // ── The tooltip is an ATTRIBUTE: it must be escaped like one ──
+    // The reason comes from the engine (GearPackCore `_kitRecReason`) and a
+    // reason is built from item names, layers and forecast numbers — none of
+    // which are trusted text. Interpolating one raw into `title=` would let a
+    // crafted item name close the attribute and inject markup, so the escaping
+    // is part of the contract and is asserted with a hostile value.
+    {
+      const hostile = buildSandbox({
+        gear: [{ name: 'Tent" onmouseover="alert(1)', category: 'Shelter', subcategory: 'Shelter ⛺>Tarp', weight: 300, bestForTemp: 'range_gt18', bestForActivity: 'any' }],
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), hostile.sandbox);
+      const hostileSlot = buildMockSlot();
+      hostile.sandbox.window.mountGearPackWidget(hostileSlot);
+      const chip = recChip(hostileSlot._innerHTML);
+      t.assert(chip === null || chip.indexOf('onmouseover="alert(1)"') === -1,
+        'a quote in the reason cannot break out of the tooltip attribute');
+      t.assert(chip !== null && chipAttr(chip, 'title') !== null
+        && chipAttr(chip, 'title').indexOf('Recommended') === 0,
+        'and the escaped tooltip still opens with the label (got: '
+        + JSON.stringify(chip && chipAttr(chip, 'title')) + ')');
+    }
+
+    // ── The label is localized, because the word is the badge's ONLY label ──
+    // It used to be hardcoded English VISIBLE text; moving it into a tooltip
+    // makes it the sole carrier of the meaning, so leaving it untranslated
+    // would hide the tier from every Spanish user.
+    {
+      const esSb = buildSandbox({
+        gear: [{ name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' }],
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
+          'td_locale': 'es',
+        },
+      });
+      esSb.sandbox.window.i18nDict = {
+        'widget.gearPack.badge.recommended': { en: 'Recommended', es: 'Recomendado' },
+      };
+      vm.runInContext(stripEsm(mjsSrc), esSb.sandbox);
+      const esSlot = buildMockSlot();
+      esSb.sandbox.window.mountGearPackWidget(esSlot);
+      const esChip = recChip(esSlot._innerHTML);
+      const esTip = esChip && chipAttr(esChip, 'title');
+      t.assert(esTip !== null && esTip.indexOf('Recomendado') === 0,
+        'in Spanish the tooltip OPENS with the localized word, not the hardcoded English one (got: '
+        + JSON.stringify(esTip) + ')');
+      t.assert(esTip !== null && esTip.indexOf('Recommended') === -1,
+        'and no untranslated "Recommended" survives anywhere in it');
+      t.assert(esTip !== null && esTip.length > 'Recomendado'.length,
+        'the reason still follows the localized label — translating the badge must not throw away the why');
+      t.assert(esChip !== null && chipAttr(esChip, 'aria-label') === esTip,
+        'and the accessible name says the same thing as the tooltip');
+    }
   });
 
   await tester.group('Missing-mandatory is band-scaled (shared requiredLayers; shoes+socks always)', async (t) => {
@@ -8847,11 +8970,233 @@ async function runTests() {
       'created item stays packed (promotion does not unpick it)');
   });
 
-  await tester.group('quick-add ghost button is explicitly labeled (Pack as new — not in closet)', (t) => {
-    t.assert(/Pack "/.test(mjsSrc) && /as new \(not in closet\)/.test(mjsSrc),
-      'quick-add ghost button carries the explicit Pack-as-new label');
-    t.assert(!/\uFF0B Add \"/.test(mjsSrc) && !/\+ Add \"/.test(mjsSrc) && !/Add \"/.test(mjsSrc),
-      'the old ambiguous "Add \"X\" to pack" label is gone');
+  await tester.group('quick-add ghost button is explicitly labeled (Add to checklist — not in closet, NOT packed)', (t) => {
+    t.assert(/Add "/.test(mjsSrc) && /to checklist \(not in closet\)/.test(mjsSrc),
+      'quick-add ghost button says it adds to the checklist, not that it packs');
+    // The label used to claim it packs; a button that says "Pack" but adds an
+    // unticked row is the same lying-copy defect class this whole change is about.
+    t.assert(!/Pack "/.test(mjsSrc),
+      'no "Pack \u201CX\u201D" label survives on a control that no longer packs');
+    // The label is now deliberately 'Add "X" to checklist', so the old
+    // whole-file guard is narrowed to THIS control’s own markup: a button
+    // that reads "Pack X" while adding an unticked row is the same lying-copy
+    // defect class as the pack-weight row that used to report the closet.
+    // Deliberately NOT a bare /pack/i test — the tooltip says "NOT packed",
+    // which is the honest wording we want.
+    const qaBtn = /<button[^>]*class="gp-qa-add-new"[\s\S]*?<\/button>/.exec(mjsSrc);
+    t.assert(!!qaBtn && !/>Pack "/.test(qaBtn[0]) && !/title="Packs/.test(qaBtn[0]),
+      'the quick-add button never claims to pack: no "Pack X" label, no "Packs …" tooltip'
+      + (qaBtn ? ' (got: ' + qaBtn[0] + ')' : ''));
+  });
+
+await tester.group('quick-add adds to the checklist WITHOUT packing, then scrolls to and flashes the row', async (t) => {
+    // User request: "if I add some items manually … do not pack it
+    // automatically. also when an item is added scroll down at the item and
+    // highlight it for a second."
+    const sb = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // The row the flash is supposed to find. Mocked here because the harness
+    // has no DOM: the slot hands back one [data-gp-item] row and records the
+    // scroll + class calls the flash helper makes.
+    const flashed = { classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
+      contains(c) { return this._s.has(c); } }, scrolled: 0, offsetWidth: 0 };
+    const rowStub = {
+      getAttribute: function (a) { return a === 'data-gp-item' ? 'Groundhog Stakes' : null; },
+      classList: flashed.classList,
+      scrollIntoView: function () { flashed.scrolled++; },
+      get offsetWidth() { return flashed.offsetWidth; },
+    };
+    const slot = buildMockSlot();
+    slot.querySelectorAll = function (sel) { return sel === '[data-gp-item]' ? [rowStub] : []; };
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    const toasts = [];
+    sb.sandbox.window.globalShowToast = function (title, opts) {
+      toasts.push({ title: title, variant: opts && opts.variant });
+    };
+
+    slot._card.fire('click', {
+      target: {
+        closest: function (sel) {
+          if (sel === '[data-gp-qa-add-ghost]') {
+            return { getAttribute: function (a) { return a === 'data-gp-qa-add-ghost' ? 'Groundhog Stakes' : null; } };
+          }
+          return null;
+        },
+      },
+    });
+
+    // ── 1. NOT packed ──
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Groundhog Stakes'] !== true,
+      'the added item is NOT ticked as packed (got: ' + JSON.stringify(checklist['Groundhog Stakes']) + ')');
+    const addedRow = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Groundhog Stakes');
+    t.assert(!!addedRow && addedRow.packed !== true,
+      'the plan row exists but carries no packed flag (so it renders unticked)');
+    t.assert(!!addedRow && addedRow._ghost === true,
+      'it is still flagged NOT-IN-CLOSET \u2014 the row keeps telling the truth');
+    const gmap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(!gmap['Groundhog Stakes'],
+      'and it is NOT written to the ghost-PACKED map, which would re-pack it on reload');
+
+    // ── 2. Scrolled to + highlighted ──
+    t.assert(flashed.scrolled === 1,
+      'the new row is scrolled into view (got ' + flashed.scrolled + ' scrollIntoView calls)');
+    t.assert(flashed.classList.contains('gp-added'),
+      'the new row carries the .gp-added highlight right after the add');
+
+    // ── 3. The toast must not claim it was packed ──
+    const lastToast = toasts[toasts.length - 1] || {};
+    t.assert(!/^Packed/.test(lastToast.title || ''),
+      'the toast no longer says "Packed" (got: ' + JSON.stringify(lastToast.title) + ')');
+    t.assert(/Added to checklist/.test(lastToast.title || ''),
+      'it says the item was added to the checklist instead');
+// ── 4. …and it clears again (the highlight lasts about a second) ──
+    // Asserted by WAITING, not by reading the timeout out of the source: a
+    // highlight that never clears tints the row for the rest of the session.
+    await new Promise((res) => setTimeout(res, 1150));
+    t.assert(!flashed.classList.contains('gp-added'),
+      'the highlight clears itself after ~1s (a permanently tinted row is worse than none)');
+
+    // ── 5. The OTHER add path (＋ Add on a search result) flashes too ──
+    // Same user intent ("when an item is added"), same helper — so the second
+    // call site is exercised here rather than left as an untested branch.
+    const sb2 = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const flashed2 = { classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
+      contains(c) { return this._s.has(c); } }, scrolled: 0, offsetWidth: 0 };
+    const rowStub2 = {
+      getAttribute: function (a) { return a === 'data-gp-item' ? 'Headlamp' : null; },
+      classList: flashed2.classList,
+      scrollIntoView: function () { flashed2.scrolled++; },
+      get offsetWidth() { return flashed2.offsetWidth; },
+    };
+    const slot2 = buildMockSlot();
+    slot2.querySelectorAll = function (sel) { return sel === '[data-gp-item]' ? [rowStub2] : []; };
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    sb2.sandbox.window.globalShowToast = function () {};
+    slot2._card.fire('click', {
+      target: {
+        closest: function (sel) {
+          if (sel === '[data-gp-qa-add]') {
+            return { getAttribute: function (a) {
+              if (a === 'data-gp-qa-add') return 'Headlamp';
+              if (a === 'data-gp-qa-cat') return 'Essentials';
+              return null;
+            } };
+          }
+          return null;
+        },
+      },
+    });
+    t.assert(flashed2.scrolled === 1 && flashed2.classList.contains('gp-added'),
+      'the \uFF0B Add search-result path scrolls to and highlights its row as well');
+  });
+
+await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all modal (moved from the Weight card)', (t) => {
+    // The warning is advice about the PACK, so it lives in the pack's own
+    // advisory card now (Edit Pack modal) instead of inside the Weight card,
+    // where it stated the same fact twice for one pack. These are the
+    // conditions the moved row must keep honouring, plus the modal it owns.
+    // The lists are passed EXPLICITLY to _buildBackpackAdvisory rather than
+    // read back off the sandbox, so each case states exactly what it means.
+    function ghostSandbox(ghosts, checklist) {
+      const sb = buildSandbox({ gear: [] });
+      if (checklist) sb.sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify(checklist));
+      if (ghosts) sb.sandbox.window.localStorage.setItem('td_gear_packed_missing', JSON.stringify(ghosts));
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb;
+    }
+    const TENT = { name: 'Tent', weight: 1200, weightType: 'carry' };
+    const ghostMap = { 'Active Baselayer / Sun Hoody': { cat: 'Clothing', wt: 150 } };
+
+    const packedBoth = { Tent: true, 'Active Baselayer / Sun Hoody': true };
+    const sb = ghostSandbox({ 'Active Baselayer / Sun Hoody': { cat: 'Clothing', wt: 150 } }, packedBoth);
+    // The hoody is in the ghost map and packed, but NOT in the item list:
+    // that is exactly the NOT-IN-CLOSET case the warning exists for.
+    const advisory = sb.sandbox._buildBackpackAdvisory([TENT], packedBoth);
+    t.assert(advisory.indexOf('gw-ghost-warn') !== -1,
+      'the advisory card renders the NOT-IN-CLOSET warning');
+    t.assert(advisory.indexOf('1 packed item') !== -1, 'counts exactly one ghost item');
+    t.assert(advisory.indexOf('not in your gear closet yet') !== -1, 'explains the warning');
+    t.assert(advisory.indexOf('Active Baselayer / Sun Hoody') === -1,
+      'the row stays clean \u2014 the ghost name is listed in the modal, not inline');
+    t.assert(advisory.indexOf('data-gp-ghost-view') !== -1, 'the row has a View-all button');
+    t.assert(advisory.indexOf('data-gp-bp-advisory') !== -1,
+      'and it is INSIDE the advisory card, not a sibling of it');
+
+    // \u2500\u2500 The View-all modal, from the details captured at that paint \u2500\u2500
+    const captured = sb.sandbox._gpGhostDetailsSnapshot();
+    // Repaint the SAME sandbox with a different ghost BEFORE building the
+    // summary. A summary reading ambient module state would now describe this
+    // second paint instead of the one the user clicked — the regression that
+    // made it order-dependent.
+    sb.sandbox.window.localStorage.setItem('td_gear_packed_missing',
+      JSON.stringify({ Other: { cat: 'Sleep', wt: 900 } }));
+    sb.sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ Other: true }));
+    sb.sandbox._buildBackpackAdvisory([{ name: 'Other', weight: 900, _ghost: true }], { Other: true });
+    const summary = sb.sandbox._gpGhostSummaryHtml(captured);
+    t.assert(summary.indexOf('Other') === -1,
+      'the modal describes the paint the user clicked, not a later repaint (pure, not ambient)');
+    t.assert(summary.indexOf('Active Baselayer / Sun Hoody') !== -1,
+      'and it still lists that paint\u2019s ghost item');
+    t.assert(summary.indexOf('Clothing') !== -1, 'modal shows the ghost category');
+    t.assert(summary.indexOf('150 g') !== -1, 'modal shows the ghost weight');
+    t.assert(summary.indexOf('packed for speed') !== -1, 'modal explains packed-for-speed');
+    t.assert(/role="dialog"/.test(summary) && /aria-modal="true"/.test(summary),
+      'the modal is a labelled dialog');
+
+    // \u2500\u2500 A ghost that is NOT packed must not warn \u2500\u2500
+    t.assert(sb.sandbox._buildBackpackAdvisory([TENT], { Tent: true }).indexOf('gw-ghost-warn') === -1,
+      'a ghost entry that is NOT in the packed checklist produces no warning');
+
+    // \u2500\u2500 A ghost backed by a REAL (non-ghost) row must not warn \u2500\u2500
+    // The user later added the item properly / created it in the closet, so the
+    // same name exists as a real row: warning again would report a ghost the
+    // user has already resolved.
+    const real = { name: 'Sun Hoody', weight: 180, weightType: 'worn' };
+    const sbReal = ghostSandbox({ 'Sun Hoody': { cat: 'Clothing', wt: 180 } });
+    t.assert(sbReal.sandbox._buildBackpackAdvisory([real], { 'Sun Hoody': true }).indexOf('gw-ghost-warn') === -1,
+      'a ghost matching a REAL (non-ghost) row is not flagged');
+
+    // \u2500\u2500 CRITICAL: the speed path pushes the ghost with _ghost:true \u2500\u2500
+    // A plain name check would suppress it here and the warning would never
+    // fire in the real flow (reviewer catch on the original implementation).
+    const sbGhost = ghostSandbox(ghostMap, packedBoth);
+    const ghostRow = { name: 'Active Baselayer / Sun Hoody', weight: 150, _ghost: true };
+    t.assert(sbGhost.sandbox._buildBackpackAdvisory([TENT, ghostRow], packedBoth).indexOf('gw-ghost-warn') !== -1,
+      'a ghost row carrying _ghost:true STILL triggers the warning');
+
+    // \u2500\u2500 The card renders for ghosts ALONE (no backpack, no load chip) \u2500\u2500
+    // Otherwise the warning silently disappears for exactly the packs that have
+    // ghosts and nothing else \u2014 the case the move could have regressed.
+    const sbAlone = ghostSandbox({ Hoody: { cat: 'Clothing', wt: 150 } });
+    const alone = sbAlone.sandbox._buildBackpackAdvisory(
+      [{ name: 'Hoody', weight: 150, _ghost: true }], { Hoody: true });
+    t.assert(alone.indexOf('gw-ghost-warn') !== -1,
+      'the advisory still renders for a pack with ghosts but no backpack/load chip (got: '
+      + JSON.stringify(alone) + ')');
+
+    // \u2500\u2500 Identity + styling live where the markup now lives \u2500\u2500
+    t.assert(/\.gw-ghost-warn\s*\{[^}]*rgba\(168,85,247/.test(mjsSrc),
+      'the banner keeps the purple NOT-IN-CLOSET identity colour');
+    t.assert(/\.gw-ghost-txt strong\s*\{[^}]*#c084fc/.test(mjsSrc),
+      'banner text highlight keeps its light purple');
+    t.assert(/\.gw-ghost-overlay\s*\{[^}]*position:fixed/.test(mjsSrc),
+      'the summary modal overlay is styled where the markup now lives');
+
+    // \u2500\u2500 The host wires View all on every paint of the advisory slot \u2500\u2500
+    t.assert(/ghostBtn\.addEventListener\('click'/.test(mjsSrc),
+      'the advisory slot binds the View-all button on every repaint');
+    t.assert(/_gpGhostNow = _gpGhostDetailsSnapshot\(\)/.test(mjsSrc),
+      'the host captures the ghost details at paint time, so the modal cannot describe a later render');
   });
 
   await tester.group('swap: offer to sync packed weight to the new item\'s closet weight', async (t) => {
@@ -9584,6 +9929,322 @@ async function runTests() {
       'the edited surface kept ITS props (no other surface\'s confirm gate leaked in)');
     t.assert(at._innerHTML.indexOf('gp-confirm-btn') !== -1,
       'the other mounted surface is untouched');
+  });
+
+await tester.group('search results state gear-checklist membership (user report)', (t) => {
+    // User report: searching "back" returned two backpacks. The result for the
+    // one ALREADY on the user's gear checklist ("my backpack 30l yellow" — the
+    // row that is in the list below) still offered a plain ＋ Add as if it were
+    // new, while the OTHER model read as news rather than as the alternative to
+    // what they own. No row ever said "this one is already on your list", so
+    // the two answers to "do I have this?" came from cross-reading the list.
+    //
+    // Membership is the CHECKLIST seam (`_checklistPresentSet`), which answers
+    // "is it on my list?" for a ticked OR unticked row — not `_packedKeySet`,
+    // which answers the different question "did I pack it?".
+    function searchWith(term, checklist) {
+      const sb = buildSandbox({
+        // The search reads the whole closet (_getAllClosetItems), so the
+        // result rows live in td_gear_closet, not the mount's `gear` fixture.
+        storage: {
+          'td_gear_closet': JSON.stringify([
+            { name: 'my backpack 30l yellow', category: 'Backpack 🎒', weight: 801 },
+            { name: 'Backpack 60L', category: 'Backpack 🎒', weight: 1100 },
+          ]),
+          'td_gear_checklist': JSON.stringify(checklist),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const handlers = {};
+      const qaInput = {
+        value: term, focused: false,
+        addEventListener(t2, fn) { handlers[t2] = fn; },
+        focus() { this.focused = true; },
+      };
+      const qaResults = { hidden: true, innerHTML: '' };
+      slot._els['.gp-qa-input'] = qaInput;
+      slot._els['.gp-qa-results'] = qaResults;
+      slot._els['.gp-qa-clear'] = { hidden: true };
+      sb.sandbox.window.mountGearPackWidget(slot);
+      if (handlers.input) handlers.input({ target: qaInput });
+      return qaResults.innerHTML;
+    }
+    // Slice one result row out of the results markup. Split on the row opener
+    // rather than matching a nested </div></div>, which stops at the FIRST pair
+    // and can truncate a row before its action slot.
+    const rowOf = (html, name) => {
+      const rows = html.split('<div class="gp-item gp-qa-result">').slice(1);
+      for (const row of rows) { if (row.indexOf('>' + name + '<') !== -1) return row; }
+      return '';
+    };
+
+    // The item already on the list is marked, and offers NO add.
+    const unticked = searchWith('back', { 'my backpack 30l yellow': false });
+    const mine = rowOf(unticked, 'my backpack 30l yellow');
+    t.assert(mine !== '', 'the checked item is in the results at all');
+    t.assert(mine.indexOf('✓ In checklist') !== -1,
+      'a result already on the gear checklist says so');
+    // The row's VISIBLE action area is what the user acts on; the trailing
+    // hidden detail popover carries its own buttons and is cut off so a
+    // background data-gp-qa-add= cannot stand in for the row's.
+    const mineActions = mine.split('<div class="gp-detail-pop')[0];
+    t.assert(mineActions.indexOf('data-gp-qa-add=') === -1,
+      'and offers NO ＋ Add — that would duplicate the row the user already has');
+    t.assert(mine.indexOf('gp-qa-btn-done') !== -1,
+      'the action slot states the resolved state instead');
+    t.assert(mine.indexOf('gp-qa-badge-inlist') !== -1,
+      'the row itself carries the membership badge, not only its action slot');
+
+    // An UNPACKED checklist row still counts as "on the list" — presence is the
+    // question, not the tick. (Checked above with `false`; assert the packed
+    // case agrees so the two cannot drift.)
+    const ticked = searchWith('back', { 'my backpack 30l yellow': true });
+    t.assert(rowOf(ticked, 'my backpack 30l yellow').indexOf('✓ In checklist') !== -1,
+      'a PACKED checklist row is marked the same way (presence, not the tick)');
+
+    // The other model is NOT on the list → it still gets its real actions.
+    const other = rowOf(ticked, 'Backpack 60L');
+    t.assert(other !== '', 'the unlisted item is in the results too');
+    t.assert(other.split('<div class="gp-detail-pop')[0].indexOf('data-gp-qa-add=') !== -1,
+      'a result NOT on the checklist still offers its normal actions');
+    t.assert(other.indexOf('✓ In checklist') === -1,
+      'and is not marked as already listed');
+  });
+
+await tester.group('pack rows show the item\'s OWN visual, not the category glyph (user report)', (t) => {
+    // User report: a checklist row for a backpack the user OWNS rendered
+    // "🎒" — the CATEGORY glyph — although the item had a real picture. Two
+    // backpacks in one closet both read 🎒, so the row could not be told from
+    // its neighbours, and the row's own detail popover showed the same glyph.
+    //
+    // The row hand-rolled its <img> from `g.photo` ALONE, so an item stored
+    // under `imgUrl`/`imageUrl`/`image` (or carrying an `emoji`/`icon` with no
+    // photo at all) silently fell through to the fallback. `_itemVisual` is
+    // the ONE resolver the quick-add results, the Gear Optimizer and the
+    // category widget already read — the pack row is now routed through it
+    // too, so every surface resolves one item the same way.
+    function renderWith(gear, opts) {
+      const sb = buildSandbox(Object.assign({ gear: gear }, opts || {}));
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return slot._innerHTML;
+    }
+    // The row's own <span class="gp-thumb">…</span>, for one item.
+    const thumbOf = (html, name) => {
+      const at = html.indexOf('data-gp-item="' + name + '"');
+      if (at === -1) return '';
+      const t = html.indexOf('<span class="gp-thumb">', at);
+      if (t === -1) return '';
+      return html.slice(t, html.indexOf('</span>', t));
+    };
+    const rowOfItem = (html, name) => {
+      const at = html.indexOf('data-gp-item="' + name + '"');
+      if (at === -1) return '';
+      const start = html.lastIndexOf('<div class="gp-item', at);
+      const next = html.indexOf('data-gp-item="', at + 1);
+      return html.slice(start, next === -1 ? html.length : next);
+    };
+
+    // The <span class="gp-thumb">…</span> slice inside an already-sliced row.
+    const thumbIn = (rowHtml) => {
+      const at = rowHtml.indexOf('<span class="gp-thumb">');
+      return at === -1 ? '' : rowHtml.slice(at, rowHtml.indexOf('</span>', at));
+    };
+    // A recommendation row's markup, from its data-gp-missing="…" marker.
+    const recRowSlice = (html, at) => {
+      const start = html.lastIndexOf('<div class="gp-item', at);
+      const next = html.indexOf('data-gp-missing="', at + 1);
+      return html.slice(start, next === -1 ? html.length : next);
+    };
+
+    // 1. A photo stored under `imgUrl` — NOT the `photo` key the row used to
+    //    read. This is the reported case.
+    const imgUrlHtml = renderWith([
+      { name: 'my backpack 30l yellow', category: 'Backpack 🎒', weight: 801, imgUrl: 'https://example.test/pack.jpg' },
+    ]);
+    const packThumb = thumbOf(imgUrlHtml, 'my backpack 30l yellow');
+    t.assert(packThumb !== '', 'the owned backpack renders a row');
+    t.assert(packThumb.indexOf('https://example.test/pack.jpg') !== -1,
+      'a picture stored under imgUrl reaches the row (got: ' + JSON.stringify(packThumb) + ')');
+    // The glyph still rides along in data-visual-fallback, which is correct
+    // — that is what a broken picture URL falls back to — so the <img> is
+    // what must be what the row SHOWS.
+    t.assert(packThumb.indexOf('<img') !== -1,
+      "the row's VISIBLE content is the picture, not the bare glyph");
+       // back to — so it is the <img> that must be what the row shows.');
+    t.assert(packThumb.indexOf('data-visual-fallback=') !== -1,
+      'the img carries the glyph fallback, so a broken picture still shows a symbol');
+    // ── The POPOVER must agree with its own row ────────────────────────────
+    // Asserting "the row slice contains the URL" was satisfiable by the row's
+    // OWN thumb, so a popover left on the bare glyph passed. Slice the
+    // popover out and assert on that alone.
+    const popoverOf = (rowHtml) => {
+      const at = rowHtml.indexOf('<div class="dh-photo"');
+      return at === -1 ? '' : rowHtml.slice(at, rowHtml.indexOf('</div>', at));
+    };
+    t.assert(popoverOf(rowOfItem(imgUrlHtml, 'my backpack 30l yellow')).indexOf('https://example.test/pack.jpg') !== -1,
+      'the detail popover shows the picture, not the bare glyph');
+
+    // ── A RECOMMENDATION row the user already owns ─────────────────────────
+    // The recommendation path is a SECOND call site with its own thumb and
+    // its own popover, and it resolves the closet MATCH (the real owned item)
+    // rather than the suggestion. It used `_thumb` on both, so an owned
+    // recommendation showed the category glyph even though the item it points
+    // at has a picture.
+    // The recommendation's closet match is resolved against the CLOSET
+    // (td_gear_closet), not the plan list — an item in the plan is simply a
+    // row. So the owned-but-unpacked shelter system lives in the closet, where
+    // the engine can match the recommendation to the real item.
+    const recHtml = renderWith(
+      [
+        { name: 'Light Sleeping Pad', category: 'Sleep', weight: 300 },
+        { name: 'Light Sleep Tee', category: 'Sleep', weight: 110 },
+        { name: 'Sleep Shorts', category: 'Sleep', weight: 90 },
+      ],
+      {
+        storage: {
+          'td_gear_pack_strategy': 'recommended',
+          'td_gear_closet': JSON.stringify([
+            { name: 'Bivy Sack', category: 'Shelter', weight: 410, imgUrl: 'https://example.test/bivy.jpg' },
+          ]),
+          'td_shell_designer_draft': JSON.stringify({
+            origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 19, tempHigh: 24,
+          }),
+        },
+      });
+    const recRow = (() => {
+      const at = recHtml.indexOf('data-gp-missing="Bivy Sack"');
+      if (at === -1) return '';
+      return recRowSlice(recHtml, at);
+    })();
+    t.assert(recRow !== '', 'the owned recommendation renders a row (got: no data-gp-missing="Bivy Sack")');
+    t.assert(thumbIn(recRow).indexOf('https://example.test/bivy.jpg') !== -1,
+      'a recommendation the user OWNS shows the item\'s own picture (got: ' + JSON.stringify(thumbIn(recRow)) + ')');
+    t.assert(popoverOf(recRow).indexOf('https://example.test/bivy.jpg') !== -1,
+      'and its detail popover agrees with the row');
+
+    // 2. The other accepted photo keys resolve identically, so the answer does
+    //    not depend on which key a given import happened to write.
+    for (const key of ['photo', 'imageUrl', 'image']) {
+      const h = renderWith([
+        { name: 'Pack ' + key, category: 'Backpack 🎒', weight: 900, url: 'https://example.test/x.jpg', [key]: 'https://example.test/x.jpg' },
+      ]);
+      t.assert(thumbOf(h, 'Pack ' + key).indexOf('https://example.test/x.jpg') !== -1,
+        'a picture stored under `' + key + '` reaches the row too');
+    }
+
+    // 3. No photo at all, but the item has its OWN emoji — the item's identity
+    //    wins over the category's.
+    const emojiHtml = renderWith([
+      { name: 'Stove', category: 'Cook & Hydration', weight: 320, emoji: '🔥' },
+    ]);
+    t.assert(thumbOf(emojiHtml, 'Stove').indexOf('🔥') !== -1,
+      'an item emoji reaches the row in place of the category glyph');
+
+    // 4. Neither photo nor emoji — a GLYPH fallback is the correct last
+    //    resort, so the row never renders empty. Which glyph is the owner's
+    //    call (`_thumb` prefers a name match over the category, and that
+    //    order is not this test's to change), so the contract asserted here is
+    //    "a non-empty glyph, and no <img> invented for an item that has none".
+    const bareHtml = renderWith([
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+    ]);
+    const bareThumb = thumbOf(bareHtml, 'Puffy Jacket');
+    t.assert(bareThumb.indexOf('<img') === -1,
+      'an item with no picture of its own does not get an <img> invented for it');
+    // thumbOf() already returns the INNER span contents, so only the
+    // opening tag needs stripping.
+    const bareInner = bareThumb.slice('<span class="gp-thumb">'.length).trim();
+    t.assert(bareInner.length > 0,
+      'but it still shows a glyph rather than rendering empty (got: ' + JSON.stringify(bareThumb) + ')');
+  });
+
+await tester.group('opening the weight picker does NOT jump the checklist scroll (user report)', (t) => {
+    // User report: "when we show the picker dialog, the gear checklist scroll
+    // jumps up". The picker is a position:absolute overlay INSIDE the card, so
+    // focusing its control makes the browser scroll the scrollable checklist
+    // ancestor to reveal it — throwing the list out from under the user on
+    // every open.
+    //
+    // Driven through the REAL click seam (the `.gp-weight` cell), and the mock
+    // slider deliberately IGNORES options and simulates the bad behaviour
+    // (scrolls the ancestor to 0), so this fails unless the offsets are saved
+    // and restored by the widget itself.
+    const sb = buildSandbox({
+      gear: [{ name: 'shoes', category: 'Sleep', weight: 307 }],
+      storage: { 'td_gear_checklist': JSON.stringify({ shoes: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // The scrollable checklist ancestor, with a non-zero offset.
+    const scroller = { scrollTop: 420, scrollLeft: 37, parentElement: null, focus() {} };
+    const slider = {
+      _opts: null, focused: 0, parentElement: scroller,
+      focus(opts) {
+        this._opts = opts;
+        this.focused++;
+        // A browser that ignores preventScroll scrolls the nearest scrollable
+        // ancestor into view. This mock ignores it unconditionally, so only the
+        // manual save/restore keeps the offset.
+        scroller.scrollTop = 0;
+        scroller.scrollLeft = 0;
+      },
+    };
+    const numberInput = {
+      _opts: null, focused: 0, value: '', parentElement: scroller,
+      focus(opts) { this._opts = opts; this.focused++; scroller.scrollTop = 0; scroller.scrollLeft = 0; },
+    };
+    const overlay = {
+      hidden: true, ownerDocument: null,
+      querySelector(sel) {
+        if (sel.indexOf('twt-slider') !== -1) return slider;
+        if (sel === '[data-gp-weight-num]' || sel === '[data-gp-weight-val]') return numberInput;
+        return null;
+      },
+    };
+    slot._els['[data-gp-weight-overlay]'] = overlay;
+
+    slot._card.fire('click', {
+      stopPropagation() {},
+      target: {
+        closest(sel) {
+          if (sel !== '.gp-weight') return null;
+          return {
+            getAttribute(a) {
+              if (a === 'data-gp-wt-name') return 'shoes';
+              if (a === 'data-gp-wt') return '307';
+              return null;
+            },
+          };
+        },
+      },
+    });
+
+    t.assert(overlay.hidden === false, 'precondition: the picker opened from the weight cell');
+    const focusedEl = slider.focused ? slider : numberInput;
+    t.assert(focusedEl.focused === 1,
+      'precondition: the picker focused its control on open (slider or fallback number input)');
+    t.assert(scroller.scrollLeft === 37,
+      'the horizontal offset is preserved too — restoring only one axis leaves '
+      + 'a sideways jump (got ' + scroller.scrollLeft + ', want 37)');
+    t.assert(scroller.scrollTop === 420,
+      'the checklist scroll offset survives opening the picker (got ' + scroller.scrollTop
+      + ', want 420) — opening a dialog must not move the list');
+    t.assert(focusedEl._opts && focusedEl._opts.preventScroll === true,
+      'and it asks the browser not to scroll at all (preventScroll), whichever '
+      + 'control took focus');
+
+    // The helper serves BOTH open-time focus sites, so the canonical-slider
+    // path and the bespoke-number fallback behave the same.
+    t.assert(/function _focusNoScroll\(/.test(mjsSrc), 'the scroll-preserving focus helper exists');
+    t.assert((mjsSrc.match(/_focusNoScroll\(/g) || []).length === 3,
+      'both open-time focus sites use it (definition + canonical slider + fallback number)');
+    t.assert(!/if \(range && range\.focus\) range\.focus\(\);/.test(mjsSrc),
+      'the plain scroll-triggering focus on the canonical slider is gone');
   });
 
   await tester.group('Edit Pack modal: ONE scroll for the whole view (neither column is a scroller)', (t) => {

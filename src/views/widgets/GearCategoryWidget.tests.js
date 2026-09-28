@@ -65,15 +65,51 @@ const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8
 // pass-through and the ORDER assertions would measure nothing (AGENTS §8:
 // install the module, not just the reader).
 const taxonomySrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'GearTaxonomy.mjs'), 'utf8');
+// js/card-toggle.mjs owns the ONE collapsible-card switch (markup + wiring).
+// The sandbox loads the real module rather than a stub, so this card's
+// toggle is measured through the same code path as the Weight card's.
+const cardToggleSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'card-toggle.mjs'), 'utf8');
 
+// The slot is a stub, but a stub that is GOOD ENOUGH for the shared card
+// toggle to wire itself: `_toggleHandlers` counts how many times the real
+// `wireCardToggle` bound a click on a fresh mount, which is how the suite can
+// prove the card is re-wired on EVERY render. The card is rebuilt from
+// innerHTML on every gear change, so a once-only wiring springs open — and a
+// textual `wireCardToggle(slotEl` assertion cannot tell the two apart.
 function buildMockSlot() {
-  return {
+  const mkEl = (cls) => ({
+    className: cls,
+    style: {},
+    textContent: '',
+    children: [],
+    matches(sel) {
+      return String(sel).split(',').some((p) => cls.indexOf(p.trim().replace(/^\./, '')) !== -1);
+    },
+    setAttribute() {}, getAttribute() { return null; },
+    addEventListener() {}, querySelector() { return null; },
+  });
+  const slot = {
     _innerHTML: '',
+    _toggleHandlers: 0,
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); },
-    querySelector() { return null; },
+    querySelector(sel) {
+      if (sel !== '.gc-card') return null;
+      const btn = {
+        textContent: '', _attrs: {}, _handlers: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(evt, fn) {
+          this._handlers[evt] = fn;
+          if (evt === 'click') slot._toggleHandlers++;
+        },
+      };
+      return { children: [mkEl('gc-head'), mkEl('gc-segbar'), mkEl('gc-dist-list')],
+        querySelector: (s) => (s === '.br-card-toggle' ? btn : null) };
+    },
     querySelectorAll() { return []; },
   };
+  return slot;
 }
 
 function buildSandbox(opts) {
@@ -106,6 +142,7 @@ function buildSandbox(opts) {
   // widget's `import { _getGhostPacked }` resolves in the sandbox.
   try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* taxonomy is best-effort in tests */ }
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort in tests */ }
+  try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* toggle owner, best-effort */ }
   return { sandbox: sb };
 }
 
@@ -571,6 +608,118 @@ async function runTests() {
       'mount scopes the distribution through the packed-name helper');
     t.assert(!/gearPackChecklistUniverseSet/.test(mjsSrc),
       'the closet-universe seam is gone — it is what made this card a catalogue');
+  });
+
+// ── The card collapses through the ONE canonical toggle (user request) ──
+  // The Category Distribution card is a fixed eight-row wall that never
+  // shrank; it now carries the same ▾/▸ switch as the Weight card beside it.
+  // The contract is deliberately NOT re-implemented here: the markup and the
+  // wiring both come from js/card-toggle.mjs, because that is the only owner
+  // (AGENTS.md §8 — one toggle, one rule set, and do not add a third copy).
+  await tester.group('collapsible through the canonical card toggle', (t) => {
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          { name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' },
+          { name: 'Puffy Jacket', category: 'Clothing 🧥', weight: 450, weightType: 'worn' },
+        ],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Puffy Jacket': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('class="br-card-toggle"') !== -1,
+      'the category card carries the CANONICAL .br-card-toggle, not a second pattern');
+    t.assert(/import \{[^}]*cardToggleButtonHtml[^}]*wireCardToggle[^}]*\} from '\/js\/card-toggle\.mjs'/.test(mjsSrc),
+      'both the markup and the wiring come from the shared owner (js/card-toggle.mjs)');
+    t.assert(!/function _wireGcCardToggle|_wireBrCardToggle/.test(mjsSrc),
+      'no local copy of the collapse logic is re-introduced in this panel');
+    // Sits INSIDE the head, before the body it collapses — otherwise the
+    // button would be hidden by its own click.
+    t.assert(html.indexOf('class="br-card-toggle"') > html.indexOf('class="gc-head"')
+      && html.indexOf('class="br-card-toggle"') < html.indexOf('class="gc-segbar"'),
+      'the toggle sits INSIDE the head, before the bar + rows it collapses');
+    const label = /br-card-toggle[^>]*aria-label="([^"]*)"/.exec(html);
+    t.assert(!!label && label[1].length > 0 && label[1] !== 'undefined',
+      'the toggle has a non-empty accessible name naming THIS card (got: '
+      + JSON.stringify(label && label[1]) + ')');
+    // A raw key is what an i18n lookup that found nothing returns, and it is
+    // non-empty — so "non-empty" alone would have accepted 'widget.…toggleAria'.
+    t.assert(!!label && !/^widget\./.test(label[1]),
+      'the accessible name is real copy, not an unresolved i18n key (got: '
+      + JSON.stringify(label && label[1]) + ')');
+    t.assert(/key: 'td_gc_category_card_expanded'/.test(mjsSrc) && /keep: '\.gc-head'/.test(mjsSrc),
+      'its OWN storage key, and the head is the element spared while collapsed');
+    // Wired on EVERY repaint: the card is rebuilt from innerHTML on every gear
+    // change, so a once-only wiring would spring open on the next tick.
+    t.assert(/wireCardToggle\(slotEl/.test(mjsSrc),
+      'the wiring runs against the slot on every render, not once at mount');
+    // Behavioural, and the ONLY way to tell a once-only wiring from a
+    // per-render one: mount again and watch the real owner bind a second time.
+    t.assert(slot._toggleHandlers === 1,
+      'the mount wires the toggle exactly once (got ' + slot._toggleHandlers + ')');
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    t.assert(slot._toggleHandlers === 2,
+      'a SECOND mount re-wires it — the card is rebuilt from innerHTML on every '
+      + 'gear change, so a once-only wiring would spring open (got ' + slot._toggleHandlers + ')');
+
+    // Behavioural, through the REAL owner (the harness has no DOM, so the card
+    // is hand-built the way the Weight card's own suite builds its).
+    function gcFakeCard() {
+      const btn = { textContent: '', _attrs: {}, _handlers: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(t2, fn) { this._handlers[t2] = fn; } };
+      const mk = (cls) => ({
+        classList: { contains: (c) => cls.indexOf(c) !== -1 },
+        matches: (sel) => String(sel).split(',').some((p) => cls.indexOf(p.trim().replace(/^\./, '')) !== -1),
+        style: {}
+      });
+      const children = [mk('gc-head'), mk('gc-segbar'), mk('gc-dist-list')];
+      return { children: children, btn: btn, card: { children: children, querySelector: (s) => (s === '.br-card-toggle' ? btn : null) } };
+    }
+    // This harness's localStorage.setItem is a no-op, so persistence is
+    // observed through a store spy rather than by changing the shared fixture.
+    const store = {};
+    sb.sandbox.window.localStorage = {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; }
+    };
+    const f = gcFakeCard();
+    t.assert(sb.sandbox.wireCardToggle(f.card, { card: f.card, key: 'td_gc_category_card_expanded', keep: '.gc-head' }) === true,
+      'the shared owner wires this card');
+    t.assert(f.btn.textContent === '▾' && f.btn.getAttribute('aria-expanded') === 'true',
+      'a MISSING key means EXPANDED — a first visit never opens onto a collapsed card');
+    f.btn._handlers.click({ stopPropagation() {} });
+    t.assert(f.btn.textContent === '▸' && f.btn.getAttribute('aria-expanded') === 'false'
+      && !f.children[0].style.display
+      && f.children[1].style.display === 'none'
+      && f.children[2].style.display === 'none',
+      'collapsing hides the bar + the eight rows and KEEPS the head reachable');
+    t.assert(store['td_gc_category_card_expanded'] === '0',
+      'the collapsed card persists under its own key');
+    const f2 = gcFakeCard();
+    sb.sandbox.wireCardToggle(f2.card, { card: f2.card, key: 'td_gc_category_card_expanded', keep: '.gc-head' });
+    t.assert(f2.btn.getAttribute('aria-expanded') === 'false' && f2.children[2].style.display === 'none',
+      'a re-rendered card re-applies the stored collapsed state (numbers keep updating underneath)');
+  });
+
+  // Both locales, because an accessible name is the one string a screen-reader
+  // user has and there is no visible label to fall back on.
+  await tester.group('the toggle is translated (EN + ES)', (t) => {
+    const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'widget\.gearCategory\.card\.toggleAria': 'Collapse or expand the category distribution'/.test(dictSrc),
+      'EN owns the toggle\'s accessible name');
+    t.assert(/'widget\.gearCategory\.card\.toggleTitle': 'Collapse\/Expand'/.test(dictSrc),
+      'EN owns the toggle\'s tooltip');
+    t.assert(/'widget\.gearCategory\.card\.toggleAria': 'Contraer o expandir la distribuci[oó]n por categor[ií]a'/.test(dictSrc),
+      'ES owns the toggle\'s accessible name');
+    t.assert(/'widget\.gearCategory\.card\.toggleTitle': 'Contraer\/Expandir'/.test(dictSrc),
+      'ES owns the toggle\'s tooltip');
   });
 
 

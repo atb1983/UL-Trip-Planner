@@ -37,7 +37,7 @@ function _tierWord(which) {
 }
 
 import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
@@ -394,38 +394,78 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
+    _flashAddedRow(slotEl, name);
     if (window.globalShowToast) {
       window.globalShowToast(asUnpacked ? '\u2713 Added to checklist' : '\u2713 Added to Pack',
         name + ' (' + _fmtWt(Number(wt) || 0) + (asUnpacked ? ') \u2014 tick it when it goes in the bag' : ')'));
     }
   }
 
-  // Speed path: pack a NOT-IN-CLOSET recommendation directly. The item is
-  // added to the pack with its typical weight and flagged in the ghost map
-  // (td_gear_packed_missing) so it survives reloads AND the Gear Weight
-  // widget can warn "packed but not in closet yet". No closet creation is
-  // forced — the user isn't stuck waiting on a dialog.
+// Quick-add from the search field for a name that is NOT in the closet.
+  //
+  // It ADDS the item to the gear checklist and deliberately does NOT pack it
+  // (user request: "if I add some items manually … do not pack it
+  // automatically"). The same `unpacked: true` seam the group ✚ affordance
+  // uses, so the row lands in the checklist unticked and the user decides when
+  // it goes in the bag. It is still flagged NOT-IN-CLOSET so the row keeps
+  // telling the truth about where it came from, but it is NOT written to the
+  // ghost-PACKED map (td_gear_packed_missing) — that map means "packed", and a
+  // ghost entry is re-rendered `packed: true` by _mergeGhostRows on the next
+  // load, which is exactly the auto-pack being removed here.
   function _addGhostItemToPack(slotEl, props, name, cat, wt, seedItems, sub) {
     if (!name) return;
     _closeSwapDrawer(slotEl);
     try {
       gearPackChecklistMutation('add', {
         name: name, category: cat, weight: wt, sub: sub,
-        ghost: true, seedItems: seedItems
+        unpacked: true, ghost: true, seedItems: seedItems
       });
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
+    // Point the user at the row they just created: it is inserted at the top
+    // of its category, which can be far from the search field they typed in.
+    _flashAddedRow(slotEl, name);
     // User: "packing something that doesn't exist — the user should know."
-    // A NOT-IN-CLOSET pack is a placeholder, so surface a WARNING toast (not
-    // the success-styled one) that names the item and points to Add to
-    // Closet.
+    // A NOT-IN-CLOSET checklist row is a placeholder, so surface a WARNING
+    // toast (not the success-styled one) that names the item and points to
+    // Add to Closet. It is NOT packed, so it does not say "Packed".
     if (window.globalShowToast) {
-      window.globalShowToast('\u26A0 Packed \u2014 not in your closet', {
+      window.globalShowToast('\u26A0 Added to checklist — not in your closet', {
         message: name + ' isn\u2019t in your gear closet (' + _fmtWt(Number(wt) || 0) + '). Add it there to track it properly.',
         variant: 'warn'
       });
     }
+  }
+
+  // Scroll the just-added row into view and flash it (user request: "when an
+  // item is added scroll down at the item and highlight it for a second").
+  // The row is rebuilt from innerHTML on every mount, so this runs AFTER the
+  // re-mount; mock slots without rows are a no-op, exactly like the swap
+  // flash. `.gp-added` is the same one-second shape as the swap's
+  // `.gp-swapped` and is declared once beside it in this widget's own styles.
+  function _flashAddedRow(slotEl, name) {
+    try {
+      if (!slotEl || !slotEl.querySelectorAll) return;
+      var rows = slotEl.querySelectorAll('[data-gp-item]');
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (!r || !r.getAttribute || r.getAttribute('data-gp-item') !== name) continue;
+        if (typeof r.scrollIntoView === 'function') {
+          try { r.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { r.scrollIntoView(); }
+        }
+        if (r.classList) {
+          // Restart cleanly when two adds land back to back.
+          r.classList.remove('gp-added');
+          void r.offsetWidth;
+          r.classList.add('gp-added');
+          setTimeout(function (el) {
+            return function () { if (el && el.classList) el.classList.remove('gp-added'); };
+          }(r), 1000);
+        }
+        break;
+      }
+    } catch (_) { /* never let the highlight break the add */ }
   }
 
   function _getSwapAlternatives(sourceItem, excludeNames, wxCtx) {
@@ -1252,6 +1292,34 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
      }
   }
 
+// Focus WITHOUT scrolling. The weight picker is a `position:absolute`
+  // overlay INSIDE the card, so its slider lives inside the scrollable
+  // checklist: calling focus() makes the browser scroll that ancestor to bring
+  // the input into view, which threw the list out from under the user every
+  // time the picker opened (user report: "when we show the picker dialog, the
+  // gear checklist scroll jumps up").
+  //
+  // `preventScroll` is the precise fix; the scrollTop/scrollLeft bookkeeping is
+  // the fallback for engines that ignore the option (and it is what keeps the
+  // behaviour measurable in tests, whose mock focus() takes no options).
+  function _focusNoScroll(el) {
+    if (!el || typeof el.focus !== 'function') return;
+    var saved = [];
+    try {
+      for (var p = el.parentElement; p; p = p.parentElement) {
+        if (p.scrollTop || p.scrollLeft) saved.push({ el: p, top: p.scrollTop, left: p.scrollLeft });
+      }
+    } catch (_) { /* a stub element has no parent chain */ }
+    try { el.focus({ preventScroll: true }); }
+    catch (_) { try { el.focus(); } catch (_) {} }
+    for (var i = 0; i < saved.length; i++) {
+      try {
+        if (saved[i].el.scrollTop !== saved[i].top) saved[i].el.scrollTop = saved[i].top;
+        if (saved[i].el.scrollLeft !== saved[i].left) saved[i].el.scrollLeft = saved[i].left;
+      } catch (_) { /* a stub may not accept the write */ }
+    }
+  }
+
   function _openWeightPicker(slotEl, props, name, grams) {
     var ov = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
     if (!ov) return;
@@ -1286,12 +1354,12 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           }
         }, { initial: Math.max(0, Math.round(grams) || 0), unitSystem: 'g', doc: ov.ownerDocument || document });
         var range = ov.querySelector ? ov.querySelector('#' + prefix + '-root .twt-slider') : null;
-        if (range && range.focus) range.focus();
+        if (range) _focusNoScroll(range);
         return;
       } catch (_) { /* fall through to bespoke focus below */ }
     }
     var num = ov.querySelector ? ov.querySelector('[data-gp-weight-num]') : null;
-    if (num && num.focus) num.focus();
+    if (num) _focusNoScroll(num);
   }
 
   function _closeWeightPicker(slotEl) {
@@ -1597,6 +1665,12 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
 
   // Re-mount the modal's companion cards (weight + category + backpack
   // advisory) so they reflect the latest checklist state after a toggle.
+  // Live NOT-IN-CLOSET summary modal ref (teleported to <body>). Lives here with
+  // the advisory row it opens — it used to belong to the Weight card.
+  var _gpGhostOv = null;
+  // Ghost items captured at the last advisory paint (the modal's content).
+  var _gpGhostNow = [];
+
   function _refreshEditModalCompanion(ov) {
     if (!ov) return;
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
@@ -1617,6 +1691,10 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           ? window.lastApiResult.totalList
           : _getGearItems();
         bpEl.innerHTML = _buildBackpackAdvisory(listBp, packedBp) || '';
+        // Snapshot AFTER the paint: the View-all modal lists exactly the items this
+        // render flagged, and a later repaint cannot change what the open modal
+        // says.
+        _gpGhostNow = _gpGhostDetailsSnapshot();
       } catch (_) { bpEl.innerHTML = ''; }
       // Re-wire on EVERY paint, not once: this card is rebuilt from scratch
       // after each checklist toggle, so a toggle bound to the previous markup
@@ -1631,7 +1709,55 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           keep: '.gp-bp-cap'
         });
       } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
+      // NOT-IN-CLOSET warning → View all → summary modal (teleported to <body>
+      // so the advisory card's containing block cannot trap the overlay).
+      // The card is rebuilt from scratch on every paint, so this re-binds each
+      // time; the modal itself is closed first so a second click never stacks
+      // two.
+      try {
+        _closeGhostSummary();
+        var ghostBtn = bpEl.querySelector ? bpEl.querySelector('[data-gp-ghost-view]') : null;
+        if (ghostBtn && ghostBtn.addEventListener) {
+          ghostBtn.addEventListener('click', function () { _openGhostSummary(); });
+        }
+      } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
     }
+  }
+
+  // Ghost summary modal (moved here with the warning row it belongs to). The
+  // markup comes from GearPackRender, which owns the advisory AND the row;
+  // this only owns the overlay's lifecycle, mirroring the pack widget's other
+  // body-teleported overlays. Closed on backdrop, ✕, Escape, and on every
+  // repaint, so no orphaned modal survives a re-render.
+  function _openGhostSummary() {
+    _closeGhostSummary();
+    if (!_gpGhostNow.length) return;
+    try {
+      if (typeof document === 'undefined' || !document.createElement || !document.body) return;
+      var ov = document.createElement('div');
+      ov.className = 'gw-ghost-overlay';
+      ov.setAttribute('data-gp-ghost-overlay', '');
+      ov.innerHTML = _gpGhostSummaryHtml(_gpGhostNow);
+      document.body.appendChild(ov);
+      _gpGhostOv = ov;
+      ov.addEventListener('click', function (e) {
+        if (!e) return;
+        var t = e.target;
+        if (t === ov || (t && t.closest && t.closest('[data-gp-ghost-close]'))) _closeGhostSummary();
+      });
+      ov.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Escape') _closeGhostSummary();
+      });
+      var closeBtn = ov.querySelector('[data-gp-ghost-close]');
+      if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
+    } catch (_) { /* modal is best-effort — the warning row itself never blocks */ }
+  }
+
+  function _closeGhostSummary() {
+    if (_gpGhostOv && _gpGhostOv.parentNode) {
+      try { _gpGhostOv.parentNode.removeChild(_gpGhostOv); } catch (_) {}
+    }
+    _gpGhostOv = null;
   }
 
   // Dead Weight data stays in the shared Gear Pack engine. The modal module
@@ -2624,7 +2750,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         '<div class="strategy-segment gp-strategy-segment">' +
           '<button type="button" class="strat-btn' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual" title="Manual mode: your own pack list \u2014 starts empty, add gear manually & see trail weather triggers">\uD83D\uDCCB Manual</button>' +
           '<button type="button" class="strat-btn' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>\u2728 Recommended</button>' +
-          '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>&#129693; Ultralight</button>' +
+          '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>&#129718; Ultralight</button>' +
         '</div>' +
       '</div>' +
       '<div class="gp-pc-right">' +
@@ -4107,7 +4233,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         var gName = String(gItem.name || gItem.item || '').toLowerCase();
         if (gName && gName === key) return '';
       }
-      return '<button type="button" class="gp-qa-add-new" data-gp-qa-add-ghost="' + _esc(rawTerm) + '" title="Packs this item as a placeholder — it is not in your gear closet yet">Pack "' + _esc(rawTerm) + '" as new (not in closet)</button>';
+      return '<button type="button" class="gp-qa-add-new" data-gp-qa-add-ghost="' + _esc(rawTerm) + '" title="Adds this item to your gear checklist, NOT packed — and it is not in your gear closet yet">Add "' + _esc(rawTerm) + '" to checklist (not in closet)</button>';
     }
 
     function renderQaResults(term) {
@@ -4196,16 +4322,25 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         } catch (_) {}
       }
       if (!matches.length) {
-        // No-match → offer an "add as new (not in closet)" action so a typed
-        // item that isn't in the closet can still be packed. Label is explicit
-        // (user review): the button must SAY it packs a provisional ghost so
-        // the user knowingly acknowledges the not-in-closet state.
+        // No-match → offer ONE action: add the typed item to the CHECKLIST
+        // without packing it (the button is explicit about both, so the user
+        // knowingly acknowledges the not-in-closet state). It is deliberately
+        // the only control offered here — which is why the message below names
+        // only it.
         qaResults.innerHTML = '<div class="gp-qa-empty">No matching items in your gear closet' +
-          (rawTerm ? ' \u2014 you can still pack \u201C' + _esc(rawTerm) + '\u201D as new below, or add it to the closet first.' : (_qaPill ? ' in ' + _esc(_catLabel(_qaPill.cat)) + ' \u2014 nothing to add from the closet yet.' : ' \u2014 try a different search.')) + '</div>' +
+          // Only ONE action exists here — the quick-add button below — so the copy
+          // names that one and nothing else. It used to promise "or add it to
+          // the closet first", but no such control is offered in this empty
+          // state (user report), and to say "pack" after the quick-add stopped
+          // packing was a second lie in the same sentence.
+          (rawTerm ? ' \u2014 you can still add \u201C' + _esc(rawTerm) + '\u201D to your checklist below.' : (_qaPill ? ' in ' + _esc(_catLabel(_qaPill.cat)) + ' \u2014 nothing to add from the closet yet.' : ' \u2014 try a different search.')) + '</div>' +
           _qaGhostAddHtml(rawTerm);
         return;
       }
       var rHtml = '';
+      // ONE membership read for the whole list: is each result already on
+      // the user's gear checklist? (See the note on each row below.)
+      var presentSet = _checklistPresentSet(_getPackedState());
       matches.slice(0, 20).forEach(function (m) {
         var mName = m.name || m.item || '';
         var mCat = _catLabel(m.category || 'Essentials');
@@ -4230,8 +4365,15 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           }
         }
 
+        var inChecklist = presentSet[_normGearName(mName)] === true;
+
         var actionBtns = '';
-        if (collisionItem && collisionItem._name !== mName) {
+        if (inChecklist) {
+          // Already on the list → do NOT offer an add that would duplicate it.
+          // The state is stated instead of inferred: the user could otherwise
+          // only work it out by cross-reading the checklist below.
+          actionBtns = '<span class="gp-qa-btn gp-qa-btn-done" title="Already in your gear checklist">✓ In checklist</span>';
+        } else if (collisionItem && collisionItem._name !== mName) {
           var colDelta = mWt - Number(collisionItem.weight || 0);
           var deltaLabel = _fmtDelta(colDelta);
           var deltaCls = colDelta <= 0 ? 'saved' : 'heavier';
@@ -4258,6 +4400,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           '<span class="gp-qa-ico">' + _itemVisual(m, _catOfItem(m), { cls: 'gp-qa-img' }) + '</span>' +
           '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span>' +
           '<span class="gp-qa-badges">' +
+            (inChecklist ? '<span class="gp-qa-badge gp-qa-badge-inlist" title="Already in your gear checklist">✓ In checklist</span>' : '') +
             '<span class="gp-qa-badge gp-qa-badge-temp" style="background:' + tempI.bg + ';border-color:' + tempI.bd + ';color:' + tempI.tx + ';">' + _esc(tempI.icon + ' ' + tempI.label) + '</span>' +
             _gpActBadgesHtml(m) +
           '</span></div>' +
@@ -5180,6 +5323,38 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '.gwp-confirm { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.35); color:var(--accent,#06b6d4); } ' +
       '.gwp-confirm:hover { background:rgba(6,182,212,0.28); } ' +
       '.gp-item.gp-swapped { background:rgba(6,182,212,0.16); transition:background 0.4s ease; } ' +
+      // Just-added row flash (quick-add / group ✗): one second, same shape as the
+      // swap flash, so "where did it go" is answered the same way everywhere.
+      '.gp-item.gp-added { background:rgba(34,197,94,0.18); transition:background 0.4s ease; } ' +
+      // Search result that is ALREADY on the gear checklist: stated, not
+      // inferred, and with no add button that would duplicate the row.
+      '.gp-qa-badge-inlist { background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.35); color:#4ade80; font-weight:700; } ' +
+      '.gp-qa-btn-done { background:rgba(34,197,94,0.10); border:1px solid rgba(34,197,94,0.30); color:#4ade80; cursor:default; font-weight:700; } ' +
+      // ── NOT-IN-CLOSET warning + summary modal (moved from the Weight card) ──
+      // Moved with the markup they style, so the advisory never renders unstyled
+      // on a surface that does not mount the Weight card.
+      '.gw-ghost-warn { margin-top:8px; padding:9px 12px; border-radius:10px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.35); font-size:10.5px; line-height:1.5; display:flex; gap:9px; align-items:center; color:var(--text-secondary,#94a3b8); transition:background 0.2s ease,border-color 0.2s ease; } ' +
+      '.gw-ghost-warn:hover { background:rgba(168,85,247,0.14); border-color:rgba(168,85,247,0.6); } ' +
+      '.gw-ghost-ico { font-size:13px; flex-shrink:0; line-height:1.3; } ' +
+      '.gw-ghost-txt { flex:1; min-width:0; } ' +
+      '.gw-ghost-txt strong { color:#c084fc; font-weight:800; } ' +
+      // width:auto + margin:0 + flex-shrink:0 neutralize the legacy unscoped
+      // button reset from _forms.css (same reset as .gp-qa-add-new).
+      '.gw-ghost-view { flex-shrink:0; font-family:inherit; font-size:9.5px; font-weight:800; letter-spacing:0.4px; padding:5px 10px; border-radius:99px; border:1px solid rgba(168,85,247,0.45); background:rgba(168,85,247,0.14); color:#d8b4fe; cursor:pointer; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
+      '.gw-ghost-view:hover { background:rgba(168,85,247,0.24); border-color:rgba(168,85,247,0.75); color:#e9d5ff; } ' +
+      '.gw-ghost-view:focus-visible { outline:2px solid #c084fc; outline-offset:2px; } ' +
+      '.gw-ghost-overlay { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(7,10,19,0.6); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } ' +
+      '.gw-ghost-modal { width:min(380px,100%); max-height:78vh; overflow-y:auto; background:#0f1629; border:1px solid rgba(168,85,247,0.4); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
+      '.gw-ghost-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; } ' +
+      '.gw-ghost-head strong { font-family:Sora,sans-serif; font-size:13px; font-weight:850; letter-spacing:0.5px; color:#e9d5ff; text-transform:uppercase; } ' +
+      '.gw-ghost-close { font-family:inherit; width:auto; margin:0; background:transparent; border:none; color:#94a3b8; font-size:14px; cursor:pointer; padding:4px; } ' +
+      '.gw-ghost-sub { margin:0 0 10px; font-size:10.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
+      '.gw-ghost-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; } ' +
+      '.gw-ghost-item { display:flex; align-items:center; gap:8px; font-size:11px; padding:7px 9px; border-radius:8px; background:rgba(255,255,255,0.04); } ' +
+      '.gw-ghost-item-name { flex:1; min-width:0; color:var(--text-primary,#e2e8f0); } ' +
+      '.gw-ghost-item-cat { color:#94a3b8; font-size:9.5px; } ' +
+      '.gw-ghost-item-wt { color:#c084fc; font-weight:700; } ' +
+      '@media (prefers-reduced-motion:reduce){.gw-ghost-warn,.gw-ghost-view{transition:none!important}} ' +
       '.gp-wx-ctx--nw .gp-wx-ico { color:var(--warning,#f59e0b); } ' +
       '.gp-mobile-summary { display:none; position:fixed; left:0; right:0; bottom:0; z-index:1200; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,0.94); border-top:1px solid rgba(255,255,255,0.1); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); } ' +
       '.gp-mss-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +

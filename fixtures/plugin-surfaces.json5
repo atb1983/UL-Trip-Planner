@@ -98,6 +98,7 @@
         // popover list it; the AT mounts it in slot-notes-at /
         // slot-briefing-notes-at via its own profiles.
         { slot: 'slot-notes',            span: 1, tint: 'slate-light',   label: 'My Notes',        focus: [] },
+        { slot: 'slot-briefing-notes-at',  span: 1, tint: 'slate-light',   label: 'My Notes (Active Trip)', focus: ['active'] },
         // My Notes also mounts on the Active Trip (slot-notes-at /
         // slot-briefing-notes-at) via the AT profiles — those AT slots are
         // NOT declared here (the gallery + customize popover only list the
@@ -257,6 +258,7 @@
       ],
       widget: [
         { slot: 'slot-forecast',   span: 1, tint: 'sky', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
+        { slot: 'slot-weather-at',   span: 1, tint: 'sky', label: 'Weather Window (Active Trip)', focus: ['active'] },
         // Weather Map (user request 2026-09): live OWM tile overlays on the
         // dashboard grid; the same weather toggle gates the full panel and
         // the designer inspector card (which mount the widget, not a new
@@ -264,6 +266,7 @@
         // User request: Trip Score is an Active-Trip widget (slot-score-at),
         // not a dashboard slot — no surface here.
         { slot: 'slot-hydration',  span: 1, tint: 'sky-light',   label: 'Hydration & Nutrition', focus: [] },
+        { slot: 'slot-hydration-at', span: 1, tint: 'sky-light', label: 'Hydration & Nutrition (Active Trip)', focus: ['active'] },
         // User request: the Timeline widget occupies a single grid column
         // (it was span 2 — too wide for a compact hourly strip). Active-Trip
         // only (catalogue gallery entry — mounted via slot-weather-timeline-at
@@ -354,6 +357,7 @@
       ],
       widget: [
         { slot: 'slot-celestial-outlook', tint: 'violet', label: 'Celestial Outlook', icon: '🔭', category: 'activity', type: 'grid', desc: 'Upcoming celestial events, sun times, and seasonal markers.', focus: ['first-time', 'returning'] },
+        { slot: 'slot-celestial-outlook-at', span: 1, tint: 'violet', label: 'Celestial Outlook (Active Trip)', focus: ['active'] },
       ],
       active: [
         { panel: 'celestial', atRef: 'AT-27', dataPanelName: 'celestial' },
@@ -390,6 +394,7 @@
       ],
       widget: [
         { slot: 'slot-lunar-phase', span: 1, tint: 'indigo', label: 'Lunar Phase', focus: [] },
+        { slot: 'slot-lunar-at', span: 1, tint: 'indigo', label: 'Lunar Phase (Active Trip)', focus: ['active'] },
       ],
       active: [],
       designer: [],
@@ -418,6 +423,7 @@
       ],
       widget: [
         { slot: 'slot-skyline', span: 1, tint: 'amber', label: 'Skyline', focus: [] },
+        { slot: 'slot-celestial-at', span: 1, tint: 'amber', label: 'Skyline (Active Trip)', focus: ['active'] },
       ],
       active: [],
       designer: [],
@@ -520,6 +526,7 @@
       ],
       widget: [
         { slot: 'slot-map', span: 2, tint: 'emerald', label: 'Map Preview', focus: [] },
+        { slot: 'slot-map-at', span: 2, tint: 'emerald', label: 'Map Preview (Active Trip)', focus: ['active'] },
         // Canonical short name (user request): the panel + rail already say
         // "Routes"; the widget label must match.
         { slot: 'slot-saved-routes', span: 1, tint: 'emerald-light', label: 'Routes', focus: [] },

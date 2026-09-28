@@ -1353,7 +1353,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
            activity) — atUpdateCanvasTools counts + filters on it. -->
       <!-- User request: Trip Prep is the highest-priority Focus widget — it
            is the FIRST slot so it shows at the top of the Focus grid. -->
-      <div id="slot-trip-dialer-at" data-widget="TripDialer" data-widget-cat="planning"></div>
+      <div id="slot-trip-dialer-at" data-widget="TripDialer" data-widget-cat="planning" data-widget-tint="slate-light"></div>
       <!-- Trip Route (user request): the trip's route / start → destination →
            waypoints card belongs in FOCUS on the Active Trip and Trail steps,
            where the route IS the thing being followed. It lives in this grid
@@ -1361,20 +1361,20 @@ var AT_FOCUS_GRID_TEMPLATE = `
            run) already shows it here; the step lists still demote it on the
            planning steps (weather / gear), which is why those keep it in
            AT_STEP_SECONDARY_SLOTS. -->
-      <div id="slot-trip-route-at" data-widget="TripRoute" data-widget-cat="trips"></div>
-      <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
-      <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
-      <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
-      <div id="slot-pitch-at" data-widget="Pitch" data-widget-cat="planning"></div>
-      <div id="slot-hydration-at" data-widget="HydrationTracker" data-widget-cat="activity"></div>
-      <div id="slot-water-radar-at" data-widget="NearbyTrails" data-widget-cat="activity"></div>
-      <div id="slot-map-at" data-widget="Map" data-widget-cat="trips" style="display:none"></div>
-      <div id="slot-celestial-at" data-widget="Skyline" data-widget-cat="celestial"></div>
-      <div id="slot-celestial-outlook-at" data-widget="CelestialOutlook" data-widget-cat="celestial"></div>
-      <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" style="display:none"></div>
-      <div id="slot-elevation-at" data-widget="ElevationProfile" data-widget-cat="trips" style="display:none"></div>
-      <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" class="span-2"></div>
-      <div id="slot-journal-at" data-widget="Journal" data-widget-cat="trips" class="span-2"></div>
+      <div id="slot-trip-route-at" data-widget="TripRoute" data-widget-cat="trips" data-widget-tint="emerald-light"></div>
+      <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning" data-widget-tint="teal"></div>
+      <div id="slot-score-at" data-widget="Score" data-widget-cat="planning" data-widget-tint="teal-light"></div>
+      <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity" data-widget-tint="slate"></div>
+      <div id="slot-pitch-at" data-widget="Pitch" data-widget-cat="planning" data-widget-tint="forest"></div>
+      <div id="slot-hydration-at" data-widget="HydrationTracker" data-widget-cat="activity" data-widget-tint="sky-light"></div>
+      <div id="slot-water-radar-at" data-widget="NearbyTrails" data-widget-cat="activity" data-widget-tint="emerald-light"></div>
+      <div id="slot-map-at" data-widget="Map" data-widget-cat="trips" data-widget-tint="emerald" style="display:none"></div>
+      <div id="slot-celestial-at" data-widget="Skyline" data-widget-cat="celestial" data-widget-tint="amber"></div>
+      <div id="slot-celestial-outlook-at" data-widget="CelestialOutlook" data-widget-cat="celestial" data-widget-tint="violet"></div>
+      <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" data-widget-tint="slate-dark" style="display:none"></div>
+      <div id="slot-elevation-at" data-widget="ElevationProfile" data-widget-cat="trips" data-widget-tint="emerald-dark" style="display:none"></div>
+      <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" data-widget-tint="red" class="span-2"></div>
+      <div id="slot-journal-at" data-widget="Journal" data-widget-cat="trips" data-widget-tint="brown" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">🎯</span>
@@ -1400,17 +1400,17 @@ var AT_SECONDARY_GRID_TEMPLATE = `
     </div>
     <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
       <!-- Secondary cards populated by WidgetRegistry -->
-      <div id="slot-weather-at" data-widget="Forecast" data-widget-cat="weather"></div>
+      <div id="slot-weather-at" data-widget="Forecast" data-widget-cat="weather" data-widget-tint="sky"></div>
       <!-- User request: the Timeline widget occupies a single grid column. -->
-      <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" class="span-1"></div>
-      <div id="slot-lunar-at" data-widget="LunarPhase" data-widget-cat="celestial"></div>
-      <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
-      <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning"></div>
+      <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" data-widget-tint="sky" class="span-1"></div>
+      <div id="slot-lunar-at" data-widget="LunarPhase" data-widget-cat="celestial" data-widget-tint="indigo"></div>
+      <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips" data-widget-tint="purple-light"></div>
+      <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning" data-widget-tint="gold"></div>
       <!-- User request: My Notes is a regular Everything Else card — it
            previously rendered in a separate #at-briefing-grid strip below
            the sections. The slot now lives in this grid so it follows the
            same arrange/visibility/empty-state rules as the other cards. -->
-      <div id="slot-briefing-notes-at" data-widget="Notes" data-widget-cat="planning"></div>
+      <div id="slot-briefing-notes-at" data-widget="Notes" data-widget-cat="planning" data-widget-tint="slate-light"></div>
     </div>
     <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">📋</span>
@@ -2546,6 +2546,70 @@ function _atNearestHourly(hourly, targetMin) {
 // The old WPS tier is gone: window.WeatherProcessingService was never
 // assigned anywhere, and a second algorithm is exactly what let the hero
 // ring and the widget drift apart.
+// ── Pack weight = PACKED CARRY items, not the whole closet ──
+// The deduction used to sum `appDataStore.getGearList()` — every item in the
+// closet, packed or not, worn and consumable included — and then print the
+// result as "Pack 12.3 kg". So a user who had packed 2 kg was still told their
+// pack weighed their entire closet, and the row's own copy said otherwise
+// (user report: "is this taking into account the gear checklist packed
+// elements??? or the whole gear closet ??").
+//
+// It now reads the SAME number as the Gear Pack, the pack canvas, the hero BPW
+// chip and the "CONFIRM GEAR PACK (x KG)" CTA: atComputeBpwG() — packed CARRY
+// items only (td_gear_checklist ∩ totalList), worn and consumable excluded,
+// which is what the canonical weight breakdown already calls pack weight.
+//
+// ONE helper, both call sites (atComputeTripScore + atHydrateScoreCard). They
+// previously duplicated the whole tier ladder, so they could drift apart and
+// report two different penalties for one trip.
+//
+// `row` is true whenever gearManager is on, even at 0 kg: the panel then shows
+// the check it made ("nothing packed yet") instead of dropping the row, which
+// read as "no gear" rather than "no pack weight".
+function atPackWeightPenalty() {
+  var out = { row: false, kg: 0, effKg: 0, crew: 1, penalty: 0, tier: '' };
+  // Gear-manager gate (user request 2026-08): the pack is gearManager-owned —
+  // with the plugin off there is no gear surface, so no pack row at all.
+  if (!atIsPluginEnabled('gearManager')) return out;
+  // With no pack data at all there is no check to report: emitting a row here
+  // put a "nothing packed" line on every trip that simply has no gear list,
+  // which is not what that line means.
+  var totalList = (typeof window !== 'undefined' && window.lastApiResult &&
+    Array.isArray(window.lastApiResult.totalList)) ? window.lastApiResult.totalList : [];
+  if (!totalList.length) return out;
+  out.row = true;
+  var packedG = 0;
+  try { packedG = atComputeBpwG() || 0; } catch (_) {}
+  out.kg = packedG > 0 ? packedG / 1000 : 0;
+  // Crew-aware: packed weight is shared across active human crew (pets
+  // excluded — they cannot carry gear).
+  var crewCount = 1;
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getCrewMembers === 'function') {
+      var crewMembers = window.appDataStore.getCrewMembers();
+      if (Array.isArray(crewMembers)) {
+        var humans = 0;
+        for (var ci = 0; ci < crewMembers.length; ci++) {
+          var cm = crewMembers[ci];
+          if (cm.type !== 'partner' && cm.isActive !== false) humans++;
+        }
+        if (humans > 0) crewCount = humans;
+      }
+    }
+  } catch (_) {}
+  var effKg = crewCount > 1 ? out.kg / crewCount : out.kg;
+  out.crew = crewCount;
+  out.effKg = effKg;
+  if (out.kg <= 0) return out;
+  // Flat per tier, so the penalty is independent of the weather/pitch blend.
+  if (effKg > 15) { out.penalty = 20; out.tier = 'Expedition (>15 kg)'; }
+  else if (effKg > 10) { out.penalty = 15; out.tier = 'Heavy (≤15 kg)'; }
+  else if (effKg > 7) { out.penalty = 10; out.tier = 'Standard (≤10 kg)'; }
+  else if (effKg > 4.5) { out.penalty = 5; out.tier = 'Lightweight (≤7 kg)'; }
+  return out;
+}
+
 function atComputeTripScore(draft) {
   if (!draft) draft = {};
   var origin = draft.origin || '';
@@ -2739,61 +2803,25 @@ function atComputeTripScore(draft) {
   // per tier so it's independent of weather and pitch blend.
   // Source: actual packed gear weight (appDataStore) → draft.packWeight
   // (trip designer goal) → 0 (no data = no penalty).
-  var gearWeightKg = 0;
-  try {
-    // Gear-manager gate (user request): the packed gear list is
-    // gearManager-owned — with the plugin disabled no gear weight can be
-    // derived from it, and the designer packWeight goal is skipped too
-    // (no gear penalty without the Gear Pack).
-    if (atIsPluginEnabled('gearManager') && typeof window !== 'undefined' && window.appDataStore &&
-        typeof window.appDataStore.getGearList === 'function') {
-      var gearList = window.appDataStore.getGearList();
-      if (Array.isArray(gearList)) {
-        for (var gi = 0; gi < gearList.length; gi++) {
-          if (typeof gearList[gi].weight === 'number') gearWeightKg += gearList[gi].weight;
-        }
-        // Gear list weights are in grams — convert to kg.
-        gearWeightKg = gearWeightKg / 1000;
-      }
-    }
-  } catch (_) {}
-  // Fallback: trip designer planned pack weight (kg). The pack-weight
-  // penalty is gear-owned — with the Gear Pack (gearManager) disabled
-  // there is no gear surface to derive/penalize weight from, so even the
-  // designer goal is skipped (user request 2026-08: no gear penalty when
-  // the gear pack is not available).
-  if (atIsPluginEnabled('gearManager') && gearWeightKg <= 0 && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
-    gearWeightKg = draft.packWeight;
-  }
-  if (gearWeightKg > 0) {
-    // Crew-aware: weight is shared across active human crew (pets
-    // excluded — they cannot carry gear). Mirrors atHydrateScoreCard so
-    // the full panel and the hero breakdown can never disagree.
-    var crewCount = 1;
-    try {
-      if (typeof window !== 'undefined' && window.appDataStore &&
-          typeof window.appDataStore.getCrewMembers === 'function') {
-        var crewMembers = window.appDataStore.getCrewMembers();
-        if (Array.isArray(crewMembers)) {
-          var humans = 0;
-          for (var ci = 0; ci < crewMembers.length; ci++) {
-            var cm = crewMembers[ci];
-            if (cm.type !== 'partner' && cm.isActive !== false) humans++;
-          }
-          if (humans > 0) crewCount = humans;
-        }
-      }
-    } catch (_) {}
-    var effKg = crewCount > 1 ? gearWeightKg / crewCount : gearWeightKg;
-    var wtPenalty = 0;
-    var wtTier = '';
-    if (effKg > 15) { wtPenalty = 20; wtTier = 'Expedition (>15 kg)'; }
-    else if (effKg > 10) { wtPenalty = 15; wtTier = 'Heavy (≤15 kg)'; }
-    else if (effKg > 7) { wtPenalty = 10; wtTier = 'Standard (≤10 kg)'; }
-    else if (effKg > 4.5) { wtPenalty = 5; wtTier = 'Lightweight (≤7 kg)'; }
-    if (wtPenalty > 0) {
-      deductions.push({ icon: '⚖️', label: 'Pack weight', val: wtPenalty, pct: Math.min(100, wtPenalty * 5), why: (crewCount > 1 ? 'Pack ' + gearWeightKg.toFixed(1) + ' kg shared across ' + crewCount + ' crew → ' + effKg.toFixed(1) + ' kg/person · ' : 'Pack ' + gearWeightKg.toFixed(1) + ' kg · ') + wtTier + ' tier −' + wtPenalty });
-      weatherScore = Math.max(0, weatherScore - wtPenalty);
+// Packed carry weight (td_gear_checklist ∩ totalList, worn + consumable
+  // excluded) — the same figure the Gear Pack and the hero BPW chip report.
+  // See atPackWeightPenalty for why the closet is no longer the source.
+  var _pw = atPackWeightPenalty();
+  if (_pw.row) {
+    if (_pw.penalty > 0) {
+      deductions.push({
+        icon: '⚖️', label: 'Pack weight', val: _pw.penalty,
+        pct: Math.min(100, _pw.penalty * 5),
+        why: (_pw.crew > 1
+          ? 'Pack ' + _pw.kg.toFixed(1) + ' kg shared across ' + _pw.crew + ' crew → ' + _pw.effKg.toFixed(1) + ' kg/person · '
+          : 'Pack ' + _pw.kg.toFixed(1) + ' kg · ') + _pw.tier + ' tier −' + _pw.penalty
+      });
+      weatherScore = Math.max(0, weatherScore - _pw.penalty);
+    } else {
+      // Nothing packed yet: the row states the check it made and takes no
+      // penalty off. No `why` here — the render layer owns this copy so it can
+      // be localized (ScoreFullWidget reads a −0 Pack weight row).
+      deductions.push({ icon: '⚖️', label: 'Pack weight', val: 0, pct: 0 });
     }
   }
 
@@ -8331,32 +8359,16 @@ function atHydrateScoreCard(canvas, draft) {
   // Gear-manager gate (user request): packed gear list is
   // gearManager-owned. With the plugin disabled the designer's
   // packWeight goal is skipped too (no gear penalty without the Gear Pack).
-  var _scGearKg = 0;
-  try {
-    if (atIsPluginEnabled('gearManager') && typeof window !== 'undefined' && window.appDataStore &&
-        typeof window.appDataStore.getGearList === 'function') {
-      var _scGl = window.appDataStore.getGearList();
-      if (Array.isArray(_scGl)) {
-        for (var _sgi = 0; _sgi < _scGl.length; _sgi++) {
-          if (typeof _scGl[_sgi].weight === 'number') _scGearKg += _scGl[_sgi].weight;
-        }
-        _scGearKg = _scGearKg / 1000;
-      }
+// The SAME helper as the hero score (atComputeTripScore), so the card and the
+  // full panel can never report two different pack weights for one trip.
+  var _pw2 = atPackWeightPenalty();
+  if (_pw2.row) {
+    if (_pw2.penalty > 0) {
+      deductions.push({ icon: '⚖️', label: 'Pack weight', val: _pw2.penalty, pct: Math.min(100, _pw2.penalty * 5) });
+    } else {
+      deductions.push({ icon: '⚖️', label: 'Pack weight', val: 0, pct: 0 });
     }
-  } catch (_) {}
-  if (atIsPluginEnabled('gearManager') && _scGearKg <= 0 && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
-    _scGearKg = draft.packWeight;
-  }
-  if (_scGearKg > 0) {
-    var _scWtPen = 0;
-    if (_scGearKg > 15) _scWtPen = 20;
-    else if (_scGearKg > 10) _scWtPen = 15;
-    else if (_scGearKg > 7) _scWtPen = 10;
-    else if (_scGearKg > 4.5) _scWtPen = 5;
-    if (_scWtPen > 0) {
-      deductions.push({ icon: '⚖️', label: 'Pack weight', val: _scWtPen, pct: Math.min(100, _scWtPen * 5) });
-      totalDed += _scWtPen;
-    }
+    totalDed += _pw2.penalty;
   }
   // ── Route pacing deduction (mirrors atComputeTripScore) ────────
   var _scRoutePen = atComputeRoutePenalty(draft);

@@ -54,7 +54,7 @@
       { id: 'slot-mission-tips-at', label: 'Trail Tips', icon: '💡', accent: '#eab308', category: 'planning', type: 'grid', pluginId: 'tips', dashboardSlot: null, tripSlot: 'slot-mission-tips-at', desc: 'Rotating ultralight backpacking tips and advice.' },
       { id: 'slot-support', label: 'Support the App', icon: '☕', accent: '#64748b', category: 'discovery', type: 'grid', pluginId: 'system', desc: 'Support the Trip Dialed project with a coffee donation.' },
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
-      { id: 'slot-celestial-outlook', label: 'Celestial Outlook', icon: '🔭', accent: '#8b5cf6', category: 'celestial', type: 'grid', pluginId: 'celestial', tier: 'pro', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
+      { id: 'slot-celestial-outlook', label: 'Celestial Outlook', icon: '🔭', accent: '#8b5cf6', category: 'celestial', type: 'grid', pluginId: 'celestial', tier: 'pro', tripSlot: 'slot-celestial-outlook-at', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
       { id: 'slot-skyline', label: 'Skyline & Sun Curve', icon: '🌄', accent: '#f59e0b', category: 'celestial', type: 'grid', pluginId: 'sky', tier: 'pro', tripSlot: 'slot-celestial-at', desc: 'Sunrise/sunset timeline and golden-hour windows for your location.' },
       // Trip Insights & Warnings is an Active-Trip widget gated by the
       // `insights` plugin (user request 2026-08): the gallery entry uses
