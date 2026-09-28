@@ -58,6 +58,11 @@ export function computeCompanionReadiness(draft, gear, env) {
         : (weatherNeedsReview
             ? _tdccT('dashboard.widget.tripDialerCompanion.pillarWeatherReview', 'Review the weather warnings')
             : _tdccT('dashboard.widget.tripDialerCompanion.pillarWeather', 'Review the forecast')),
+      // RED hazards escalate the blocker line (user request). Set on the
+      // pillar so the renderer reads the verdict rather than re-deriving
+      // hazardsNeedAck — the panel's fallback renderer and this card are the
+      // same question and must not answer it twice.
+      critical: !!hazNeedAck,
       // Forecast LOADED is not forecast REVIEWED. All three must hold: the
       // payload arrived, no red hazard is unacknowledged, and the conditions
       // step itself is satisfied (confirmed, or nothing to confirm).
@@ -170,7 +175,7 @@ export function renderCompanionCardHtml(params) {
     + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.sos ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarSos', 'SOS') + '</div>'
     + '</div>';
 
-  var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? '' : ' ok') + '">'
+  var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? (verdict.blocker.critical ? ' critical' : '') : ' ok') + '">'
     + (verdict.blocker
         ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
           + _tdccEsc(verdict.blocker.label)

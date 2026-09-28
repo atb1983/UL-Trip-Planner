@@ -409,6 +409,12 @@ function _brTripDialerReadiness(draft, gear) {
         : (weatherNeedsReview
             ? _brT('dashboard.widget.tripDialerCompanion.pillarWeatherReview', 'Review the weather warnings')
             : _brT('dashboard.widget.tripDialerCompanion.pillarWeather', 'Review the forecast')),
+      // RED hazards escalate the blocker line (user request): this is the one
+      // pillar whose blocker means "do not go out", not "not done yet". The
+      // flag lives HERE, on the pillar, so the two renderers read the verdict
+      // instead of each re-deriving hazardsNeedAck — the same class of drift
+      // the three-part weather rule above was written to prevent.
+      critical: !!hazNeedAck,
       done: !!wData && !hazNeedAck && !weatherNeedsReview, na: !_isPluginEnabled('weather') },
     // Gear Checklist (n/a when gearManager off) — "packed" is not "confirmed":
     // the pack's Confirm bar sets packedComplete, and until it does the
@@ -587,7 +593,7 @@ function _brTripDialerCompanionHtml(draft) {
   // (spec §10). The widget owns the interactive suggestion carousel; this
   // card shows ONLY the single highest-priority undone pillar, or the
   // all-clear verdict when everything is done.
-  var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? '' : ' ok') + '">'
+  var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? (verdict.blocker.critical ? ' critical' : '') : ' ok') + '">'
     + (verdict.blocker
         ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
           + _brEsc(verdict.blocker.label)

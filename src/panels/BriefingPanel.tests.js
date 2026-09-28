@@ -558,6 +558,28 @@ async function runTests() {
     t.assert(/confirm the pack/.test(pillHtml(unconfirmed)),
       'the fallback blocker names the confirmation that is outstanding');
 
+    // 3b. A RED hazard is a different KIND of blocker (user request): the
+    //     trip is fine to plan and not fine to leave, so the line escalates
+    //     while every other outstanding pillar stays amber. The severity
+    //     rides the PILLAR, so the fallback renderer and the canonical card
+    //     read one answer instead of each re-deriving hazardsNeedAck.
+    const hazard = readySb({ atHazardsNeedAcknowledgement: () => true });
+    const hV = JSON.parse(verdict(hazard));
+    t.assert(hV.blocker && hV.blocker.key === 'weather' && /Review serious hazards/.test(hV.blocker.label),
+      'a red hazard is the blocker (got: ' + JSON.stringify(hV.blocker) + ')');
+    t.assert(hV.blocker.critical === true, 'the hazard pillar carries the severity');
+    const hHtml = pillHtml(hazard);
+    t.assert(/class="br-tp-blocker critical"/.test(hHtml),
+      'the blocker line is RED for a serious hazard');
+    t.assert(/class="br-tp-blocker critical"[^>]*>[\s\S]*Review serious hazards/.test(hHtml),
+      'the red line is the one naming the hazards');
+    // Every other blocker stays amber — a red line must mean "serious".
+    const uV2 = JSON.parse(verdict(unreviewed));
+    t.assert(uV2.blocker.critical === false,
+      'an unreviewed forecast carries no severity (the weather pillar states false, not critical)');
+    t.assert(!/br-tp-blocker critical/.test(uHtml),
+      'an unreviewed-forecast blocker stays amber');
+
     // 4. BOTH outstanding ⇒ the exact reported 60% state, and it must not read
     //    "Ready".
     const both = readySb({ atWeatherStepSatisfied: () => false, atGearPackPending: () => true });
