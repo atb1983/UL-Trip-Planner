@@ -225,7 +225,15 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // this block sits at the end so no earlier equal-specificity color
     // rule can override it. warn/severe/extreme were previously missing
     // (hot-day temps ≥34° rendered ungraded).
-    + '.fcf-grade-freezing{color:#93c5fd}.fcf-grade-cold{color:#67e8f9}.fcf-grade-mild{color:#6ee7b7}.fcf-grade-warm{color:#ffffff}.fcf-grade-hot{color:#facc15}.fcf-grade-warn{color:#fb923c}.fcf-grade-severe{color:#ef4444}.fcf-grade-extreme{color:#dc2626}';
+    + '.fcf-grade-freezing{color:#93c5fd}.fcf-grade-cold{color:#67e8f9}.fcf-grade-mild{color:#6ee7b7}.fcf-grade-warm{color:#ffffff}.fcf-grade-hot{color:#facc15}.fcf-grade-warn{color:#fb923c}.fcf-grade-severe{color:#ef4444}.fcf-grade-extreme{color:#dc2626}'
+    // Day Telemetry severity grading — the SAME wx-* classes and hues the
+    // Active Trip conditions card grades its metric cells with (that card's
+    // .atf-cond-cell .val.wx-* block), driven by the canonical WeatherGrades
+    // thresholds. Without them these four values all read the same white, so a
+    // 100% rain peak and a 5% one looked identical.
+    + '.fcf-cell-v.wx-calm{color:#6ee7b7}.fcf-cell-v.wx-moderate{color:#fcd34d}.fcf-cell-v.wx-strong{color:#fb923c}.fcf-cell-v.wx-extreme{color:#f87171}'
+    + '.fcf-cell-v.wx-low{color:#93c5fd}.fcf-cell-v.wx-possible{color:#60a5fa}.fcf-cell-v.wx-likely{color:#38bdf8}.fcf-cell-v.wx-heavy{color:#2563eb}'
+    + '.fcf-cell-v.wx-humid{color:#38bdf8}';
 
   function _esc(s) {
     return String(s == null ? '' : s)
@@ -664,6 +672,33 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       : pct >= 45 ? _t('widget.forecastFull.humMod', 'Moderate')
       : _t('widget.forecastFull.humDry', 'Dry');
   }
+  // Wind / rain / humidity severity — the canonical WeatherGrades thresholds
+  // (src/utils/WeatherGrades.mjs), the same module the AT conditions card and
+  // the designer env card grade with. The inline fallbacks mirror the module
+  // verbatim so a pre-bridge build still grades instead of flattening.
+  var _WG = (typeof window !== 'undefined' && window.WeatherGrades) || {};
+  function _gradeWind(w) {
+    if (_WG.windGrade) return _WG.windGrade(w);
+    if (typeof w !== 'number' || !isFinite(w)) return '';
+    if (w < 12) return 'wx-calm';
+    if (w < 25) return 'wx-moderate';
+    if (w < 40) return 'wx-strong';
+    return 'wx-extreme';
+  }
+  function _gradeRain(r) {
+    if (_WG.rainGrade) return _WG.rainGrade(r);
+    if (typeof r !== 'number' || !isFinite(r)) return '';
+    if (r <= 10) return 'wx-low';
+    if (r < 30) return 'wx-possible';
+    if (r < 60) return 'wx-likely';
+    return 'wx-heavy';
+  }
+  function _gradeHumidity(h) {
+    if (_WG.humidityGrade) return _WG.humidityGrade(h);
+    if (typeof h !== 'number' || !isFinite(h)) return '';
+    return h > 80 ? 'wx-humid' : '';
+  }
+
   function _cloudWord(pct) {
     if (!isFinite(pct)) return '';
     return pct >= 85 ? _t('widget.forecastFull.cldOver', 'Overcast')
@@ -679,10 +714,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       : _t('widget.forecastFull.rainLow', 'Low chance');
   }
 
-  function _metricCell(labelKey, labelFallback, icon, value, sub) {
+  function _metricCell(labelKey, labelFallback, icon, value, sub, gradeCls) {
     return '<div class="fcf-cell">' +
       '<div class="fcf-cell-top"><span class="fcf-cell-k">' + _esc(_t(labelKey, labelFallback)) + '</span><span class="fcf-cell-ico" aria-hidden="true">' + icon + '</span></div>' +
-      '<div class="fcf-cell-v">' + value + '</div>' +
+      '<div class="fcf-cell-v' + (gradeCls ? ' ' + gradeCls : '') + '">' + value + '</div>' +
       (sub ? '<div class="fcf-cell-sub">' + _esc(sub) + '</div>' : '') +
     '</div>';
   }
@@ -700,9 +735,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var humSub = stats.humidity != null ? _humidityWord(stats.humidity) : '';
     var cloudSub = stats.clouds != null ? _cloudWord(stats.clouds) : '';
     var grid = '<div class="fcf-metrics-grid">' +
-      _metricCell('widget.forecastFull.mRain', 'Rain Peak', '🌧️', rainVal, rainSub) +
-      _metricCell('widget.forecastFull.mWind', 'Wind / Gusts', '💨', windVal, gustTxt || '') +
-      _metricCell('widget.forecastFull.mHumidity', 'Humidity', '💧', humVal, humSub) +
+      _metricCell('widget.forecastFull.mRain', 'Rain Peak', '🌧️', rainVal, rainSub, _gradeRain(stats.rain)) +
+      _metricCell('widget.forecastFull.mWind', 'Wind / Gusts', '💨', windVal, gustTxt || '', _gradeWind(stats.wind)) +
+      _metricCell('widget.forecastFull.mHumidity', 'Humidity', '💧', humVal, humSub, _gradeHumidity(stats.humidity)) +
       _metricCell('widget.forecastFull.mClouds', 'Cloud Cover', '☁️', cloudVal, cloudSub) +
     '</div>';
     return _moduleShell('fcf-metrics-shell', 'widget.forecastFull.telemetryTitle', 'Day Telemetry',
