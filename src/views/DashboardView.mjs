@@ -2182,6 +2182,34 @@ function resolveTimeOfDay(hour) {
 }
 
 /**
+ * The hero's current-weather glyph, or '' when there is nothing real to show.
+ *
+ * The hero already preferred the live condition, but it read it ONCE during
+ * mount — and the weather lands after that, so a dashboard opened cold kept
+ * the time-of-day fallback glyph (the reported "always 🌤️") for the rest of
+ * the session. Splitting the decision out lets the `weather:updated` listener
+ * re-stamp it with no second copy of the icon vocabulary: the glyph itself
+ * comes from window.globalGetWeatherEmoji (GlobalCore), the same resolver the
+ * weather chips and the AT hero use.
+ *
+ * @returns {string} an emoji, or '' when no live condition is available
+ */
+function _heroWeatherGlyph() {
+  try {
+    const w = (window.lastApiResult && window.lastApiResult.weather) || null;
+    const cur = (w && w.current) || null;
+    if (!cur || !cur.condition) return '';
+    if (typeof window.globalGetWeatherEmoji !== 'function') return '';
+    let isNight = false;
+    if (typeof window.globalIsNight === 'function') isNight = !!window.globalIsNight(w);
+    const temp = (typeof cur.temp === 'number') ? cur.temp : null;
+    return window.globalGetWeatherEmoji(cur.condition, isNight, temp) || '';
+  } catch (_) {
+    return '';
+  }
+}
+
+/**
  * P2.6 PR-N: delegate hero-stats reads to UserStatsRepository.
  *
  * Before P2.6 this function iterated localStorage keys (td_user_stats →
@@ -2345,24 +2373,32 @@ function globalMountDashboardView(canvasEl, props) {
   }
   const emojiEl = heroRoot.querySelector('[data-bind="hero-emoji"]');
   if (emojiEl) {
-    let weatherEmoji = null;
-    try {
-      const wCurrent = (window.lastApiResult && window.lastApiResult.weather && window.lastApiResult.weather.current)
-        ? window.lastApiResult.weather.current
-        : null;
-      if (wCurrent && wCurrent.condition) {
-        let isNight = false;
-        if (typeof window.globalIsNight === 'function') {
-          isNight = window.globalIsNight(window.lastApiResult.weather);
-        }
-        const temp = (typeof wCurrent.temp === 'number') ? wCurrent.temp : null;
-        if (typeof window.globalGetWeatherEmoji === 'function') {
-          weatherEmoji = window.globalGetWeatherEmoji(wCurrent.condition, isNight, temp);
-        }
-      }
-    } catch (_) { /* fallback */ }
-    emojiEl.textContent = weatherEmoji || time.emoji;
+    // The weather may land AFTER this mount (the fetch is async), so the
+    // glyph is re-stamped by the `weather:updated` listener below. Until a
+    // real condition exists the time-of-day glyph stands.
+    emojiEl.textContent = _heroWeatherGlyph() || time.emoji;
+    emojiEl.__tdTimeOfDayGlyph = time.emoji;
   }
+  // Re-stamp on a real weather arrival (user request: the hero showed the
+  // time-of-day glyph all session). Both documented channels are wired —
+  // the window event the briefing card uses and the bus event the AT hero
+  // listens for — so whichever the provider publishes, the icon follows.
+  try {
+    if (typeof window.addEventListener === 'function') {
+      const onWeather = function () {
+        const el = heroRoot.querySelector('[data-bind="hero-emoji"]');
+        if (!el) return;
+        const glyph = _heroWeatherGlyph();
+        if (glyph) el.textContent = glyph;
+      };
+      window.addEventListener('weather:updated', onWeather);
+      // Release the listener when the slot is re-rendered by the shell.
+      if (heroRoot && heroRoot.__tdHeroWeatherOff) {
+        try { window.removeEventListener('weather:updated', heroRoot.__tdHeroWeatherOff); } catch (_) {}
+      }
+      heroRoot.__tdHeroWeatherOff = onWeather;
+    }
+  } catch (_) { /* best-effort */ }
   const kmEl = heroRoot.querySelector('[data-bind="total-km"]');
   if (kmEl) kmEl.textContent = String(stats.totalKm);
 

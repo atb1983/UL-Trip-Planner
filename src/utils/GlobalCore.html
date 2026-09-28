@@ -924,7 +924,11 @@
     if (c.includes("snow")) return "❄️";
     if (temp !== null && temp <= 10) return "🧊"; // Prioritize cold visuals
     if (c.includes("clear") || c.includes("sun")) return isNight ? "🌙" : "☀️";
-    if (c.includes("cloud")) return "☁️";
+    // "overcast" has to be named here too: the Forecast widget's condition
+    // vocabulary already maps it to the cloud icon, and without the word here
+    // the hero and the weather chips answered a different glyph for the same
+    // condition (a thermometer for a fully overcast sky).
+    if (c.includes("cloud") || c.includes("overcast")) return "☁️";
     if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
     return isNight ? "🌙" : "🌡️";
   }
