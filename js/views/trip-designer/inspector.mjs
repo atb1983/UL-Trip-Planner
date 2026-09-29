@@ -700,12 +700,26 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         // said it twice. The copy keeps only what the user must DO (or, with no
         // place picked at all, that a place is still missing).
         var noFcLoc = tdEnvSelectedLocLabel(state) || state.origin || '';
+        // The same discipline the ERROR branch above already applies, for the
+        // same reason: this sentence used to end in "hit Refresh", but the
+        // body's ↻ was removed from the location row (the header Stale chip owns
+        // the refresh path now), and the Stale chip renders only when the payload
+        // is genuinely stale. So on a deck with no live source / no API key / an
+        // unresolvable place the card told the user to press a control that
+        // cannot be there (user report: "there is not refresh button"). Gate the
+        // instruction on the SAME predicate, and state the state instead when no
+        // refresh can be offered.
+        var noFcCanRetry = (typeof tdForecastRefreshAvailable === 'function')
+          && tdForecastRefreshAvailable(state);
         if (noFcLoc) {
-          emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.desc',
-            'Hit Refresh to fetch conditions.');
+          emptyDescEl.textContent = noFcCanRetry
+            ? tdI18nText('designer.env.empty.noForecast.desc',
+              'Hit Refresh to fetch conditions.')
+            : tdI18nText('designer.env.empty.noForecast.descUnavailable',
+              'Conditions are not available for this location yet.');
         } else {
           emptyDescEl.textContent = tdI18nText('designer.env.empty.noForecast.descNoLoc',
-            'Pick a location and hit Refresh to fetch conditions.');
+            'Pick a location to load its conditions.');
         }
       }
     } else {
