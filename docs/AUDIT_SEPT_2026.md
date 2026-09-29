@@ -834,6 +834,22 @@ invalidation and is not one.
 
 **→ PR-SEP-8.**
 
+> **✅ RESOLVED — PR-SEP-8c.** Shipped `d4ba2fbb`. The three dead WRITE branches are gone (bulk
+> delete, single delete, duplicate); each guarded `deleteItem` / `createItem` / `save` on a global
+> nothing attaches in the running app, and the preview stub has none of those methods. The **read**
+> fallback is deliberately KEPT and its reachability is now recorded at the branch: the widget-preview
+> stub does expose `getAll()`, so that block is dead in the app and live in the sandbox, where it
+> returns three fake items. Removing it too would have changed preview behaviour, which is not what
+> this finding asks for.
+>
+> The harm was not the dead bytes but the *claim*: the code named a second source of truth, and
+> `cachedGearItems` is the only local one — the same mechanism D1, D2 and D10 lean on to look like
+> they worked. A claim of a second source is how the real one stops being checked.
+>
+> 5/5, asserting the PREMISE as well as the removal — that the preview stub exposes only `getAll` — so
+> if a `deleteItem` ever appears there, these branches were not dead and the reasoning has to be
+> revisited rather than silently re-broken.
+
 #### D10 — A failed delete is presented as success and stays invisible until a reload
 
 **Severity: high (the screen and the server disagree, with no signal).** **Established.**
