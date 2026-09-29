@@ -15,6 +15,16 @@ complete — **91 findings, 66 PRs**. Stages 3–5 — the remaining sixteen plu
 Every plugin that has not been audited says so in the ledger — this document never implies coverage
 it does not have.
 
+**Shipped since the ledger was written (§6, `gearManager`).** Four findings are closed and carry a
+`✅ RESOLVED` note in place: **D8** (one normalizer — `601af251`), **D1** (a duplicate create can no
+longer destroy the item it duplicates — `601af251`, `e44ca587`, `6acf4482`), **D2** (the weight-type
+flip persists — `866328f0`) and **D3** (a rename onto an owned name is refused and rolled back —
+`601af251`, `e60a1269`). **D1 was the ledger's only blocker.** Nothing else in §6 is closed: D4 is
+*partly* addressed and stays open (see below), and D5–D11 are untouched. The **D4** note matters
+because PR-SEP-2 changed the contract underneath it — the pack's "create it anyway" does not pass
+`allowDuplicate`, so it now lands on the closet's own prompt rather than the parallel item its copy
+promises.
+
 **Part II (§22–§25)** holds the gear domain's deep documents and the PR specs, absorbed from the
 files that used to sit beside this one (§22). One document, one numbering — the former
 `docs/gear-surface-inventory.md` is §23, the former `docs/gear-checklist-pack-consistency-audit.md`
@@ -357,6 +367,15 @@ are gone; the row count is unchanged.
 
 **→ PR-SEP-2 (server contract), PR-SEP-3 (the closet's guard).**
 
+> **✅ RESOLVED — PR-SEP-1, PR-SEP-2, PR-SEP-3.** Shipped `601af251`, `e44ca587`, `6acf4482`.
+> One normalizer decides ownership (`src/services/gearNameKey.mjs`; the server's copy is pinned to
+> agree by `server/rpc/gear-items.name-key.tests.js`, because D8's shape is one judgement with
+> several owners). `addGearItemServer` now **refuses** a normalized duplicate and answers
+> `{ duplicate: true, code: 'DUPLICATE_NAME' }`; the deliberate duplicate passes `allowDuplicate: true`.
+> The dialog turns that refusal into a question instead of a success toast. Note the direction:
+> `GearPackCore._normGearName` is **frozen** — `td_gear_checklist` is keyed by it — so the seam was
+> made for the closet to join the pack, not the reverse.
+
 #### D2 — The item detail's weight-type button never persists
 
 **Severity: high (silent non-persistence, and every weight figure in between is wrong).**
@@ -387,6 +406,14 @@ reachable solely through the dead All Gear Manager of D5.
 
 **→ PR-SEP-4.**
 
+> **✅ RESOLVED — PR-SEP-4.** Shipped `866328f0`. The `cycle-type` handler now calls the
+> already-allowlisted `setGearWeightTypeServer`; the seam existed with **zero** live callers, so this
+> is a missing call rather than new behaviour. The trap worth keeping: the write alone would have
+> looked right and not worked — every reader gates on
+> `typeof markedAsWeightType === 'number' && === 1`, so a string would have persisted the flip and
+> still never restored it. `GearClosetPanel.weight-type-persistence.tests.js` proves the round trip
+> through the server's real `parseSheetWeightType`. A failed save is reported, never swallowed.
+
 #### D3 — Renaming onto a name you already own leaves a ghost that a later delete takes with it
 
 **Severity: high (silent cross-item deletion).** **Established.**
@@ -412,6 +439,16 @@ unrelated other from the closet.
 
 **→ PR-SEP-2 (the server refuses the rename), PR-SEP-1 (one normalizer decides).**
 
+> **✅ RESOLVED — PR-SEP-1, PR-SEP-2 (rename half).** Shipped `601af251` and `e60a1269`.
+> `editGearItemServer` now refuses a rename onto a name already owned, **before either store is
+> touched** — once `upsertRowToMasterGearSheet` has renamed the row there is nothing to un-rename it
+> back to, which is precisely how the two stores diverged. The client half matters as much: the
+> inline rename mutates the local cache *before* it asks the server, so a refusal is now **rolled
+> back** (both storage keys, panel repainted, user told) rather than warned into the void. A rename
+> is not a collision with itself, or case-only and punctuation-only edits could not be saved at all.
+> *(The rename half was committed as `e60a1269` under the label PR-SEP-4b rather than folded into
+> PR-SEP-2; the contract this row specifies is what shipped.)*
+
 #### D4 — "Create it anyway" cannot do what it says, and "Duplicate" cannot survive a refetch
 
 **Severity: medium (the app contradicts its own prompt).** **Established.**
@@ -432,6 +469,15 @@ clears `_gearFetched`. `globalDuplicateGearFromDetail` also swallows its own fai
 `.catch(function () {})`.
 
 **→ PR-SEP-1 (unique-name minting), PR-SEP-3 (corrected prompt copy).**
+
+> **🟡 PARTLY ADDRESSED — still open.** D1's own half is closed, but the two things this row asks
+> for are not. **No unique-name minting** has been built. And the pack's copy still over-promises:
+> `_gpAskDuplicateCreate` offers "create a separate item" but does not pass PR-SEP-2's
+> `allowDuplicate`, so that branch now lands the user on the *closet's* prompt asking the same
+> question a second time. The prompt is no longer untrue about data loss (nothing is destroyed any
+> more) but it is still untrue about what the user gets, and it now costs a round trip. Fixing this
+> means passing `allowDuplicate` through the pack's launch and correcting the copy to name what
+> actually happens.
 
 #### D5 — The legacy All Gear Manager is a second, complete Gear Closet that still ships and still warms
 
@@ -545,6 +591,12 @@ now gate-protects for the coordinate pair, and the reason PR-GP-7's guard could 
 reused by the closet.
 
 **→ PR-SEP-1.**
+
+> **✅ RESOLVED — PR-SEP-1.** Shipped `601af251`. `src/services/gearNameKey.mjs` is the single
+> judgement; `GearPackCore` and `GearClosetPanel` both delegate, each keeping its previous rule
+> **only** as a load-order fallback so a pre-boot caller still gets the same key. The closet's use
+> of the old weaker rule fed nothing but duplicate clustering, so aligning it cost nothing.
+> Mutation-checked: changing the frozen rule fails 3 of 5.
 
 
 #### D9 — The closet's "local mirror" writes have never executed
@@ -4216,10 +4268,10 @@ performance findings and are specified at §25.60–§25.66.
 
 | PR | Title | Fixes | Severity | Depends on |
 |---|---|---|---|---|
-| **PR-SEP-1** → §25.1 | One seam decides whether a gear name is already owned | D8 (C4) | medium | — |
-| **PR-SEP-2** → §25.2 | A gear create or rename never overwrites an existing item | D1, D3 (C6) | **blocker** | PR-SEP-1 |
-| **PR-SEP-3** → §25.3 | The closet refuses to create a duplicate, and the pack's prompt stops lying | D1, D4 (C6) | high | PR-SEP-1, PR-SEP-2 |
-| **PR-SEP-4** → §25.4 | The weight-type flip persists through `setGearWeightTypeServer` | D2 (C2) | high | — |
+| **PR-SEP-1** → §25.1 | One seam decides whether a gear name is already owned **— landed `601af251`** | D8 (C4) | medium | — |
+| **PR-SEP-2** → §25.2 | A gear create or rename never overwrites an existing item **— landed `e44ca587` (create) + `e60a1269` (rename)** | D1, D3 (C6) | **blocker** ✅ | PR-SEP-1 |
+| **PR-SEP-3** → §25.3 | The closet refuses to create a duplicate, and the pack's prompt stops lying — **half landed `6acf4482`**: the closet half is done; **the pack's prompt copy is outstanding**, so D4 stays open | D1, D4 (C6) | high (D1 ✅, D4 open) | PR-SEP-1, PR-SEP-2 |
+| **PR-SEP-4** → §25.4 | The weight-type flip persists through `setGearWeightTypeServer` **— landed `866328f0`** | D2 (C2) | high ✅ | — |
 | **PR-SEP-5** → §25.5 | Offline gear add/edit is queued, and a failed write stops being announced as success | D6, D10 (C3) | high | — |
 | **PR-SEP-6** → §25.6 | The closet's gear keys go through one storage adapter | D7 (C10) | medium | — |
 | **PR-SEP-7** → §25.7 | The legacy All Gear Manager is retired | D5 (C9, C5) | medium | PR-SEP-6 (relocates the live seams it orphans) |
