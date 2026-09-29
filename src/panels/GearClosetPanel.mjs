@@ -3184,6 +3184,11 @@
     var it = items[idx];
     if (!slotEl || !it || !patch) return;
     var originalName = String(it.name || it.item || '');
+    // PR-SEP-4b (audit D3): the local cache is mutated BEFORE the server is
+    // asked, so a refusal has to be able to put the original item back. Without
+    // this handle the local state stays diverged from the server and the rename
+    // silently disappears at the next fetch instead of telling anyone.
+    var originalItem = it;
     var vocab = _itemToEditVocabulary(it);
     var merged = {};
     for (var k in it) merged[k] = it[k];
@@ -3211,7 +3216,24 @@
     mount(slotEl);
     if (window.API && typeof window.API.rpc === 'function' && originalName) {
       window.API.rpc('editGearItemServer', originalName, vocab)
-        .then(function () { /* server write landed; next full mount/reload reflects it */ })
+        .then(function (res) {
+          // PR-SEP-4b (audit D3): the server now REFUSES a rename onto a name
+          // you already own, because the two stores used to disagree about the
+          // collision — gear_items merged to one document while the sheets
+          // mirror kept a second row with the same name — and
+          // removeRowsFromMasterGearSheet drops EVERY row matching a name, so
+          // deleting the renamed item later took the unrelated one with it.
+          // "I renamed one thing and later deleted it and an unrelated item
+          // vanished too."
+          //
+          // A refusal here is NOT a warning: the local cache has already been
+          // mutated, so the edit is rolled back to exactly what it was and the
+          // user is told. Rolling back is the whole point — leaving the local
+          // copy renamed means the closet shows a name the server never accepted.
+          if (res && res.duplicate) {
+            _rollbackInlineRename(slotEl, idx, originalItem, res.existingName || res.name);
+          }
+        })
         .catch(function (err) {
           console.warn('[GearCloset] inline edit saved locally, but the server write failed (will not survive reload):',
             (err && err.message) || err);
@@ -4256,6 +4278,31 @@
     refresh: mount,
     getContent: function () { return _buildHtml(); }
   };
+
+  // PR-SEP-4b (audit D3): undo a refused rename, and say so. One owner, so the
+  // inline path and any future caller cannot each invent a rollback.
+  function _rollbackInlineRename(slotEl, idx, originalItem, takenName) {
+    try {
+      var now = _readItems();
+      if (originalItem) now[idx] = originalItem;
+      window.cachedGearItems = now;
+      if (window.localStorage) {
+        window.localStorage.setItem('td_gear_closet', JSON.stringify(now));
+        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(now));
+      }
+      _notifyGearChanged();
+      if (slotEl) mount(slotEl);
+      var msg = 'You already have an item named "' + (takenName || '') + '". Rename cancelled.';
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, 'error');
+      if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+        globalThis._Logger.warn('[GearCloset] rename refused (already owned)', { taken: takenName });
+      }
+    } catch (err) {
+      if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+        globalThis._Logger.warn('[GearCloset] rename rollback failed', { error: (err && err.message) || err });
+      }
+    }
+  }
 
   // PR-SEP-4: the ONE place a weight type reaches the server. Named so the
   // intent is greppable and so no second copy grows beside it — the D8 shape
