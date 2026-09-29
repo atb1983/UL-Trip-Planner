@@ -19,6 +19,20 @@
 
   'use strict';
 
+// D18 (audit PR-SEP-11): the pitch scorers moved to insightsPitchScoring.mjs,
+// shared with InsightsFullWidget. They existed in both files verbatim, so a
+// one-sided edit to a threshold or a fallback would have shown two different
+// scores for one pitch — each surface internally correct, the two disagreeing,
+// and nothing to catch it.
+import {
+  _pwSunsetMin,
+  _pwMinutesOfDay,
+  _pwNearestHourly,
+  _pitchWorstNight,
+  _pitchScoreFor,
+  _pitchDrivers,
+} from '/js/widgets/insightsPitchScoring.mjs';
+
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="insights" id="at-insp-insights" role="region" aria-labelledby="at-insp-insights-title">' +
       '<div class="at-insp-panel-head">' +
@@ -114,80 +128,6 @@
   // bridge is loaded — weather AND moon phase included — and feeds the
   // WORST night into a "Poor pitch conditions" advisory. Local copy keeps
   // the standalone path honest without a bridge.
-  function _pwMinutesOfDay(date) {
-    return date.getHours() * 60 + date.getMinutes();
-  }
-
-  function _pwSunsetMin(day) {
-    try {
-      if (!day) return null;
-      var set = null;
-      if (typeof day.sunsetRaw === 'number') set = _pwMinutesOfDay(new Date(day.sunsetRaw * 1000));
-      else if (typeof day.sunset === 'string') {
-        var p = day.sunset.split(':').map(Number);
-        if (p.length === 2 && !isNaN(p[0]) && !isNaN(p[1]) && p[0] >= 0 && p[0] < 24) set = p[0] * 60 + p[1];
-      }
-      return (set == null || !isFinite(set)) ? null : set;
-    } catch (_) { return null; }
-  }
-
-  function _pwNearestHourly(hourly, targetMin) {
-    if (!Array.isArray(hourly) || !hourly.length) return null;
-    var best = null;
-    var bestDist = Infinity;
-    for (var i = 0; i < hourly.length; i++) {
-      var hs = hourly[i];
-      if (!hs || typeof hs.dt !== 'number') continue;
-      var slotMin = _pwMinutesOfDay(new Date(hs.dt * 1000));
-      var dist = Math.min(Math.abs(slotMin - targetMin), 1440 - Math.abs(slotMin - targetMin));
-      if (dist < bestDist) { bestDist = dist; best = hs; }
-    }
-    return best;
-  }
-
-  function _pitchScoreFor(wind, rain, temp, illum) {
-    try {
-      if (typeof window !== 'undefined' && window._computePitchScore && typeof window._computePitchScore === 'function') {
-        return window._computePitchScore({ windSpeed: wind, rain: rain, temp: temp, moonIllum: illum });
-      }
-    } catch (_) {}
-    return 100;
-  }
-
-  function _pitchWorstNight(wData, illum, aggWind, aggRain, aggTemp) {
-    var days = (wData && Array.isArray(wData.days)) ? wData.days : [];
-    var worst = null;
-    for (var i = 0; i < days.length; i++) {
-      var d = days[i];
-      if (!d || !Array.isArray(d.hourly) || !d.hourly.length) continue;
-      var setMin = _pwSunsetMin(d);
-      var target = (setMin != null) ? (setMin + 30) % 1440 : 19 * 60;
-      var row = _pwNearestHourly(d.hourly, target);
-      var slot = row && (row.slot || row);
-      if (!slot) continue;
-      var t = Number(slot.temp);
-      var w = Number(slot.wind);
-      var r = Number(slot.rain);
-      if (!isFinite(t) || !isFinite(w) || !isFinite(r)) continue;
-      var sc = _pitchScoreFor(w, r, t, illum);
-      if (worst == null || sc < worst.score) worst = { score: sc, wind: w, rain: r, temp: t };
-    }
-    if (worst == null && aggTemp != null) {
-      worst = { score: _pitchScoreFor(aggWind, aggRain, aggTemp, illum), wind: aggWind, rain: aggRain, temp: aggTemp };
-    }
-    return worst;
-  }
-
-  function _pitchDrivers(wind, rain, temp, illum) {
-    var parts = [];
-    if (wind > 15) parts.push(_t('widget.insights.adv.pitchWind', 'wind {n} km/h', { n: Math.round(wind) }));
-    if (rain > 15) parts.push(_t('widget.insights.adv.pitchRain', 'rain {n}%', { n: Math.round(rain) }));
-    if (illum != null && illum > 65) parts.push(_t('widget.insights.adv.pitchMoon', 'bright moon {n}%', { n: Math.round(illum) }));
-    if (temp != null && temp < 5) parts.push(_t('widget.insights.adv.pitchCold', 'cold {n}°C', { n: Math.round(temp) }));
-    else if (temp != null && temp > 28) parts.push(_t('widget.insights.adv.pitchHeat', 'heat {n}°C', { n: Math.round(temp) }));
-    return parts;
-  }
-
   function fetchWeatherData(draft) {
     // Canonical fetch seam (user request): the compact widget's weather
     // fetch (same source, same trip-window aggregation) is the single
@@ -536,7 +476,9 @@
       var _pitchIllum = (lunar && lunar.illumination != null) ? lunar.illumination : null;
       var _night = _pitchWorstNight(wData, _pitchIllum, wind, rain, temp);
       if (_night && _night.score < 55) {
-        var _pitchParts = _pitchDrivers(_night.wind, _night.rain, _night.temp, _pitchIllum);
+        // The shared scorer takes this surface's translate function (D18): the
+        // thresholds are shared, the words belong to whoever renders them.
+        var _pitchParts = _pitchDrivers(_t, _night.wind, _night.rain, _night.temp, _pitchIllum);
         advisories.push({
           icon: '\u26FA',
           title: _t('widget.insights.adv.pitchPoor', 'Poor pitch conditions \u2014 {n}/100', { n: _night.score }),

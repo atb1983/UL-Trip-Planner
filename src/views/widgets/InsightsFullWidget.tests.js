@@ -37,6 +37,13 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'InsightsFullWidget.mjs'), 'utf8');
+// D18 (audit PR-SEP-11): the pitch scorers moved to insightsPitchScoring.mjs,
+// shared with InsightsWidget. stripEsm drops that import, so the REAL module is
+// run in the same context — the same shape as the effort-grade bridge below.
+const pitchSrc = fs.readFileSync(path.join(WIDGET_DIR, 'insightsPitchScoring.mjs'), 'utf8');
+function installPitchScoring(sb) {
+  vm.runInContext(stripEsm(pitchSrc), sb);
+}
 
 function buildMockSlot() {
   const slot = {
@@ -168,6 +175,7 @@ function buildSandbox(opts) {
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
   installEffortGrade(sb);
+  installPitchScoring(sb);
   return { sandbox: sb };
 }
 
@@ -175,7 +183,15 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('InsightsFullWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    // D18 replaced "no imports" with "imports ONLY the one owner" — the widget
+    // was already a real ES module, so the old assertion was a snapshot of this
+    // file rather than a constraint, and it is what let the scorers be copied.
+    const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
+    t.assert(imports.length === 1, 'exactly one import (the shared pitch scorers); found ' + imports.length);
+    if (imports.length === 1) {
+      t.assert(imports[0][2] === '/js/widgets/insightsPitchScoring.mjs',
+        'the only import is the shared scoring owner, not ' + imports[0][2]);
+    }
     t.assert(/window\.mountInsightsFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
       'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');

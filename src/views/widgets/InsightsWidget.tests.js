@@ -51,6 +51,19 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'InsightsWidget.mjs'), 'utf
 // has no loader), so the sandbox installs the REAL module and re-creates the
 // named binding from it — an undefined `effortGrade` would throw inside the
 // engine's own guards and silently derive no opportunities at all.
+// D18 (audit PR-SEP-11): the pitch scorers moved to insightsPitchScoring.mjs,
+// shared with InsightsFullWidget. stripEsm drops that import too, so the REAL
+// module is installed and its named bindings re-created — the same shape as the
+// effort-grade bridge below. Without it every pitch advisory threw on
+// `_pitchWorstNight is not defined`, which is the harness being wrong about
+// the app rather than the app being wrong: the module is imported for real.
+const pitchSrc = fs.readFileSync(path.join(WIDGET_DIR, 'insightsPitchScoring.mjs'), 'utf8');
+function installPitchScoring(sb) {
+  // Running the module source in the SAME context makes its functions context
+  // globals, which the widget's own source (also run there) can then see — the
+  // mechanism the effort-grade bridge uses, for the same reason.
+  vm.runInContext(stripEsm(pitchSrc), sb);
+}
 const effortGradeSrc = fs.readFileSync(path.join(WIDGET_DIR, '../../services/EffortGrade.mjs'), 'utf8');
 function installEffortGrade(sb) {
   vm.runInContext(stripEsm(effortGradeSrc), sb);
@@ -199,6 +212,7 @@ function buildSandbox(opts) {
   };
   vm.createContext(sb);
   installEffortGrade(sb);
+  installPitchScoring(sb);
   return { sandbox: sb };
 }
 
@@ -206,7 +220,17 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('InsightsWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    // D18 replaced "no imports" with "imports ONLY the one owner". The widget was
+    // already a real ES module (explicit `export`s; the window bridge is kept
+    // only for legacy callers), so "no imports" was a snapshot of this file, not
+    // a constraint — and it is what let the pitch scorers be copied in here in
+    // the first place.
+    const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
+    t.assert(imports.length === 1, 'exactly one import (the shared pitch scorers); found ' + imports.length);
+    if (imports.length === 1) {
+      t.assert(imports[0][2] === '/js/widgets/insightsPitchScoring.mjs',
+        'the only import is the shared scoring owner, not ' + imports[0][2]);
+    }
     t.assert(/window\.mountInsightsWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
       'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');
