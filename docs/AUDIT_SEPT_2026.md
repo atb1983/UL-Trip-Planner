@@ -53,6 +53,34 @@ read fallback is kept, because it *is* reachable in that preview. **All eleven `
 > left open on a summary's authority — it has now been asserted twice in this session and was wrong
 > both times.**
 >
+> **🔍 The backpack `pack` vs `carry` layer-name disagreement is NOT a defect — it is two
+> vocabularies.** `GearKit.layerFor` returns `'pack'` for the `Backpack` category, while the SUGGEST
+> catalog row declares `layer: 'carry'` and `GearPackCore` declares `LAYERS.carry`
+> (`GearPackCore.mjs:1934`, label "Pack · Carry system"). Read quickly, that looks like one concept
+> with two names — the D8 shape.
+>
+> It is not. The Gear Optimizer's matrix has its OWN column vocabulary, and `pack` is a real key in
+> it: `'Pack': { key: 'pack', ico: '🎒', label: 'Pack' }` (`GearOptimizerPanel.mjs:375`). So
+> `layerFor` is naming the **optimizer's Pack column**, and the check at
+> `GearOptimizerPanel.mjs:1154` that excludes backpacks from reuse chips is comparing against that
+> same column key and **does** fire. `carry` is the Gear Pack widget's vocabulary for the same
+> physical object.
+>
+> Changing `pack` → `carry` in both places was attempted and **reverted**: it broke three existing
+> assertions (`a hidden-temperature second backpack does not inflate the Pack column badge`,
+> `backpack item renders in the Backpack matrix`, `the Pack column badge and visible cell agree on
+> the active backpack`) because the item moved out of the column the matrix renders by.
+>
+> **The real remaining gap is narrower and is not a naming problem:** `LAYER_SETS` has no `Backpack`
+> entry at all (its seven categories are Clothing, Sleep, Shelter, Cook & Hydration, Essentials,
+> Companion, Other), so `spec = LAYER_SETS[catKey] || { anyOf: [], base: [], tiers: [] }` gives
+> backpacks an **empty ladder** — they are surfaced only through `SUGGEST` and only for
+> `shapes: ['overnight']`, never as a laddered requirement. Adding one is a DESIGN decision (which
+> capacity band at what trip length, how it escalates), not a rename. Note the constraint recorded
+> at `GearKit.mjs:790-812`: a layer added as a shape `add` is SKIPPED in Ultralight, so a tier spelled
+> that way would silently vanish in that mode — the headlamp is kept in a `base` set for exactly this
+> reason.
+
 > Nor does §6's completion cover the **Gear Optimizer's own `GP-` series**, which is tracked separately from the
 > `D-` numbering: the weather-window question, Pack Summary's `all` mapping, the Layering Anatomy
 > staleness, strategy-popover positioning, the legend vocabulary, the backpack weight ladder, and the
