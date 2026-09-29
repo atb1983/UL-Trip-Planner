@@ -25,7 +25,7 @@
  *   - TD_TEST_CONCURRENCY=<n> forwards `--test-concurrency=<n>` to the
  *     runner (isolation cap for port/state-sensitive suites). When
  *     unset, node's default scheduling applies.
- *   - TD_TEST_HEAP_MB=<n> (default 4096) raises the V8 old-space ceiling for
+ *   - TD_TEST_HEAP_MB=<n> (default 6144) raises the V8 old-space ceiling for
  *     the runner AND every test process it spawns, via NODE_OPTIONS. A file's
  *     heap need is its own harness's, not a leak signal: the big view suites
  *     build a fresh mock canvas + vm sandbox per group and accumulate past
@@ -33,6 +33,14 @@
  *     crashed the whole file as OOM instead of reporting its assertions. This
  *     only raises a CEILING — no check is skipped, weakened or reordered, and
  *     an existing NODE_OPTIONS in the environment is preserved.
+ *     It was 4096 until the suite list grew past the point where the parallel
+ *     workers' combined load left TripDesignerView.tests.js (2707 assertions,
+ *     a fresh sandbox per group) on the edge: it passed alone, and OOMed in the
+ *     full run, and only when one more test FILE existed to schedule. That is
+ *     a ceiling that is too tight for the work, not a flaky test — so the
+ *     ceiling moved rather than the suite being skipped. 6144 of an 8 GB box
+ *     still leaves room for the other workers; raise TD_TEST_HEAP_MB further
+ *     if a future suite needs it.
  */
 
 import { readdirSync } from 'node:fs';
@@ -88,7 +96,7 @@ console.error(`[run-all-tests] discovered ${files.length} test files -> node --t
 // NODE_OPTIONS, so a file that legitimately needs more than the default can
 // still report its own assertions.
 const heapMb = Number.parseInt(process.env.TD_TEST_HEAP_MB ?? '', 10);
-const heapFlag = `--max-old-space-size=${Number.isInteger(heapMb) && heapMb > 0 ? heapMb : 4096}`;
+const heapFlag = `--max-old-space-size=${Number.isInteger(heapMb) && heapMb > 0 ? heapMb : 6144}`;
 const env = Object.assign({}, process.env, {
   NODE_OPTIONS: [process.env.NODE_OPTIONS, heapFlag].filter(Boolean).join(' '),
 });

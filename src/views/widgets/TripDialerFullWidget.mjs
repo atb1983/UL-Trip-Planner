@@ -49,6 +49,8 @@ import {
   restoreAllDashboardSuggestions,
   advisorMeta,
   runDashboardAdvisorAction,
+  isBadgeEarned,
+  readAchievements,
 } from '/js/widgets/trip-dialer-facts.mjs';
 
 var FULL_CSS = ''
@@ -1277,41 +1279,39 @@ function _dashboardReadinessHtml(locale, rows) {
 // Knowledge & Achievements (mockup §Readiness tab): a defensive count + a few
 // earned badge rows from the AchievementRepository seam (with a localStorage
 // fallback), never fabricating a badge when the repository is absent.
+//
+// D15 (PR-SEP-10): both branches used to ask for `unlocked` / `completed` /
+// `date` — three fields AchievementRepository never writes (its rows are
+// `{ …, earned, earnedAt }`, `AchievementRepository.mjs:251-252`). So this
+// telemetry reported "0 / 18 Badges" for every user in the app, and the
+// dashboard's `achievements_unlocked` rule could never fire. Both branches now
+// ask the ONE predicate in trip-dialer-facts.mjs, and the localStorage branch
+// reads the cache through the same owner rather than a second raw read of
+// `td_achievements` (which also retires its `Object.keys` fallback: the cache
+// is an array, so that branch could only ever report a wrong total).
 function _dashboardAchievementsHtml(locale) {
   var earned = 0, total = 0, earnedNames = [];
+  var rows = null;
   try {
     if (typeof window !== 'undefined' && window.AchievementRepository) {
       var badges = null;
       if (typeof window.AchievementRepository.getAll === 'function') badges = window.AchievementRepository.getAll();
       if ((!badges || !badges.length) && typeof window.AchievementRepository.getDefinitions === 'function') badges = window.AchievementRepository.getDefinitions();
-      if (Array.isArray(badges)) {
-        total = badges.length;
-        for (var i = 0; i < badges.length; i++) {
-          var b = badges[i] || {};
-          if (b.earned === true || b.unlocked === true || b.completed === true || b.date != null) {
-            earned++;
-            earnedNames.push(String(b.name || b.title || 'Badge'));
-          }
-        }
-      }
+      if (Array.isArray(badges) && badges.length) rows = badges;
     }
   } catch (_) {}
-  if (!total && typeof window !== 'undefined' && window.localStorage) {
-    try {
-      var raw = window.localStorage.getItem('td_achievements');
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          total = parsed.length;
-          for (var k = 0; k < parsed.length; k++) {
-            var a = parsed[k];
-            if (a && (a.unlocked === true || a.completed === true || a.date)) { earned++; earnedNames.push(String(a.name || a.title || 'Badge')); }
-          }
-        } else if (parsed && typeof parsed === 'object') {
-          total = Object.keys(parsed).length; earned = total;
-        }
+  // The repository seam is the owner; the cached rows are its own output, so
+  // the fallback reads exactly what the owner wrote.
+  if (!rows) rows = readAchievements();
+  if (rows.length) {
+    total = rows.length;
+    for (var i = 0; i < rows.length; i++) {
+      var b = rows[i] || {};
+      if (isBadgeEarned(b)) {
+        earned++;
+        earnedNames.push(String(b.name || b.title || 'Badge'));
       }
-    } catch (_) {}
+    }
   }
   var meta = total > 0
     ? _t(locale, 'dashboard.widget.tripDialerFull.achMeta', '{n} / {m} Badges', { n: earned, m: total })

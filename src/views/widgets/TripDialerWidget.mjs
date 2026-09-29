@@ -55,6 +55,8 @@ import {
   runDashboardAdvisorAction,
   openTripDesigner,
   openCelestialOutlookFullPanel,
+  readAchievementCount,
+  readTipsViewed,
 } from '/js/widgets/trip-dialer-facts.mjs';
 
 // ── Scoped Design-Token CSS (.tp-*) ──────────────────────────────────────────
@@ -1095,37 +1097,6 @@ function readHomeLocation() {
     if (loc && loc.lat != null) return { name: loc.name || '' };
   } catch (_) {}
   return null;
-}
-
-function readAchievementCount() {
-  if (typeof window === 'undefined' || !window.localStorage) return 0;
-  try {
-    var raw = window.localStorage.getItem('td_achievements');
-    if (!raw) return 0;
-    var parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      var unlocked = 0;
-      for (var i = 0; i < parsed.length; i++) {
-        var a = parsed[i];
-        if (a && (a.unlocked === true || a.completed === true || a.date)) unlocked++;
-      }
-      return unlocked;
-    }
-    if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
-  } catch (_) {}
-  return 0;
-}
-
-function readTipsViewed() {
-  if (typeof window === 'undefined' || !window.localStorage) return 0;
-  try {
-    var raw = window.localStorage.getItem('td_tips_viewed');
-    if (!raw) return 0;
-    var parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed.length;
-    if (typeof parsed === 'number') return parsed;
-  } catch (_) {}
-  return 0;
 }
 
 // Profile completeness (profile_incomplete rule): reports whether the user

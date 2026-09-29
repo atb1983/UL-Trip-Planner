@@ -4562,7 +4562,14 @@ async function runTests() {
       // inherited from `pop` would correctly win over td_trips and the cell
       // would (rightly) read "2 Trips".
       mission_history_logs: JSON.stringify([{ name: 'Chamonix' }]),
-      td_achievements: JSON.stringify([{ id: 'a1', unlocked: true }]),
+      // Audit D15 (PR-SEP-10): the badge rows use the OWNER's shape —
+      // `AchievementRepository` writes `{ …, earned, earnedAt }`
+      // (`AchievementRepository.mjs:251-252`), never `unlocked` / `completed` /
+      // `date`. This fixture used the retired dialect, so it was asserting the
+      // defect: the cell rendered "1 Unlocked" for a row the app would have
+      // counted as ZERO earned. A fixture is not neutral — it decides what the
+      // reader is being asked about.
+      td_achievements: JSON.stringify([{ id: 'a1', earned: true, earnedAt: '2025-01-05T00:00:00Z' }]),
     });
     const mountedWith = (store) => {
       const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(store) } });
@@ -4593,7 +4600,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), oneAch.sandbox);
     t.assert(mountDash(oneAch)._innerHTML.indexOf('1 Unlocked') !== -1,
       'at exactly one, Achievements reads "1 Unlocked"');
-    const twoAch = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, oneEach, { plugin_locations: 'false', plugin_map: 'false', td_achievements: JSON.stringify([{ id: 'a1', unlocked: true }, { id: 'a2', unlocked: true }]) })) } });
+    const twoAch = buildSandbox({ overrides: { i18nDict: i18n, localStorage: radarLs(Object.assign({}, oneEach, { plugin_locations: 'false', plugin_map: 'false', td_achievements: JSON.stringify([{ id: 'a1', earned: true, earnedAt: '2025-01-05T00:00:00Z' }, { id: 'a2', earned: true, earnedAt: '2025-02-05T00:00:00Z' }]) })) } });
     vm.runInContext(stripEsm(mjsSrc), twoAch.sandbox);
     t.assert(mountDash(twoAch)._innerHTML.indexOf('2 Unlocked') !== -1,
       'at two, Achievements reads "2 Unlocked" - the count reaches this cell too');
