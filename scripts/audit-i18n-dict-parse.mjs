@@ -157,7 +157,17 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization.
     // Headroom kept at ~4K.
-      charcountMax:   750_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
+    //
+    // Raised again for the pack's closet hand-off (PR-GP-6/7/8):
+    // `widget.gearpack.addToCloset` + its per-item `addToClosetAria`, and the
+    // five `widget.gearpack.dupe.*` strings behind the "you already own this
+    // name" prompt — the two-choice copy is the whole reason the prompt can be
+    // honest, and a prompt is useless in one locale. EN+ES.
+    // Measured 750,692 at this raise, so the 750K cap was tripped by ~0.7K.
+    // Same reasoning as every prior raise: the bound exists to catch a runaway
+    // insertion or an accidental dict reset, not to cap localization.
+    // Headroom kept at ~4K.
+      charcountMax:   755_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
     // the Trip Dialer panel's LOGIC RULES box copy (dashboard.widget.tripDialerFull.rules*:
     // the three honest states — loading, unavailable, count — plus the INACTIVE chip and the
     // RULES tab label) and the Gear Pack card's MINI preview readings
