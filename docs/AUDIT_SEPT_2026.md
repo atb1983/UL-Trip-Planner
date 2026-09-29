@@ -530,6 +530,44 @@ and is recorded once here, cross-referenced from §7 stage 5.
 
 **→ PR-SEP-7.**
 
+> **📋 DEPENDENCY MAP (PR-SEP-6e, analysis only — nothing removed).** Measured across
+> `src/` and `js/`, excluding tests. The point of doing this before touching anything: the section's
+> "live remainder" reads as fourteen globals the All Gear Manager owns, and it is not. **Only three
+> are defined by the manager or its legacy twin**; the other eleven already belong to live surfaces.
+>
+> | global | defined in | other files referencing it |
+> |---|---|---|
+> | `globalExportGearLibraryToCsv` | `src/panels/GearClosetPanel.mjs` | 3 |
+> | `globalShowImagePreview` | `src/panels/GearClosetPanel.mjs` | 2 |
+> | `globalShowImportDialog` | `src/panels/GearClosetPanel.mjs` | 2 |
+> | `globalClickSelectFile` | `src/panels/GearClosetPanel.mjs` | 4 |
+> | `globalSetWeightUnit` | `src/panels/UnitsPanel.mjs` | 5 |
+> | **`globalShowQuickEditGearModal`** | **`src/components/AllGearManager.html`** | 2 (`gearClosetDialogs.mjs`, `GearEditDialog.html`) |
+> | **`globalImportDefaultGear`** | **`src/legacy/AllGearManagerComponent.mjs`** | 3 (`gearClosetData.mjs`, `ImportDialog.html`, `gearImporter.js`) |
+> | **`currentWeightUnit`** | **`src/legacy/AllGearManagerComponent.mjs`** | 4 |
+> | `globalSoftRefreshAllGearManager` | `src/components/gearClosetData.mjs` | 3 |
+> | `invalidateAllGearCache` | `src/components/gearClosetData.mjs` | 5 |
+> | `globalParseCSV` | `src/components/gearClosetData.mjs` | 3 |
+> | `globalGenerateSampleGear` | `src/components/gearClosetData.mjs` | 2 |
+> | `loadAllGearManager` | `src/components/gearClosetData.mjs` | 6 |
+> | `globalGetActiveDocument` | `src/components/filterEngine.js` | **9** |
+>
+> **So the retirement is three separable jobs, not one 17-file sweep:**
+> 1. **Relocate six** out of the family files — `gearClosetData.mjs` (5 globals) and `filterEngine.js`
+>    (`globalGetActiveDocument`, the most widely used of all at nine external files). These are the
+>    real relocation work, and `filterEngine.js` is the one to do first: a single global with nine
+>    callers is cheap to move and expensive to discover late.
+> 2. **Resolve three** that die with the manager but still have callers — `globalShowQuickEditGearModal`
+>    (the closet's own quick-edit path routes through the dead panel) and the two on the legacy twin.
+> 3. **Then remove** the 67 dead globals, the fragment, its preload, its `FRAGMENTS_TO_WARM` entry and
+>    its build hook.
+>
+> **A file the finding does not name:** `src/legacy/AllGearManagerComponent.mjs` defines two of the
+> three job-2 globals, and **nothing in the build pipeline or the shell references it** — it is dead
+> weight that the section's file list does not currently include. If those two globals are genuinely
+> reachable, they are being satisfied by something this map has not accounted for, and that must be
+> settled before job 2 rather than assumed.
+
 #### D6 — An offline add or edit is announced as success and then vanishes
 
 **Severity: medium.** **Established.**
