@@ -1,0 +1,98 @@
+/**
+ * gear-count-one-owner.tests.js — PR-SEP-9, audit D12.
+ *
+ * "How many gear items do I own" was computed twice, from two different key
+ * sets, so the dashboard dialer and the Active-Trip dialer could print
+ * different counts for the same user — and the second could report a count from
+ * a cache nothing has written since the closet was rewritten.
+ *
+ * The longer chain was not a better answer, only a second one:
+ * `td_gear_closet_items` and `gear_items` are written by **nothing** in `src/`
+ * or `js/`, so reaching for them could only ever return a fossil. The file's own
+ * comment described them as "kept as legacy fallbacks only (no surface writes
+ * them today)" — a fallback to keys that do not exist.
+ *
+ * Both now resolve through the same ordered chain: the canonical
+ * `appDataStore.getGearCount()`, then the closet store's `count()`, then the one
+ * key that is actually written.
+ */
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const WIDGET = fs.readFileSync(path.join(ROOT, 'src/views/widgets/TripDialerWidget.mjs'), 'utf8');
+const FULL = fs.readFileSync(path.join(ROOT, 'src/views/widgets/TripDialerFullWidget.mjs'), 'utf8');
+
+const DEAD_KEYS = ['td_gear_closet_items', 'gear_items'];
+
+/** Balanced `{…}` body after `marker`. */
+function bodyOf(src, marker) {
+  const at = src.indexOf(marker);
+  assert.notEqual(at, -1, 'not found: ' + marker);
+  const open = src.indexOf('{', at);
+  let depth = 0;
+  for (let i = open; i < src.length; i += 1) {
+    if (src[i] === '{') depth += 1;
+    else if (src[i] === '}') { depth -= 1; if (depth === 0) return src.slice(open + 1, i); }
+  }
+  throw new Error('unbalanced: ' + marker);
+}
+
+const readCount = bodyOf(WIDGET, 'function readGearItemCount()');
+const fullCount = bodyOf(FULL, 'function _readGearClosetCount()');
+
+test('both dialers resolve through the SAME ordered chain', () => {
+  // The defect was never that one was wrong — it was that they disagreed.
+  for (const [name, body] of [['readGearItemCount', readCount], ['_readGearClosetCount', fullCount]]) {
+    const a = body.indexOf('appDataStore.getGearCount');
+    const b = body.indexOf('gearClosetStore.count');
+    const c = body.indexOf("getItem('td_gear_closet')");
+    assert.ok(a > -1, name + ': the canonical seam must be preferred');
+    assert.ok(b > -1, name + ': the closet store must be consulted');
+    assert.ok(c > -1, name + ': the single canonical key is the last resort');
+    assert.ok(a < b && b < c, name + ': the chain must be in ONE order, or the two can still disagree');
+  }
+});
+
+test('the two dead keys are gone from the count', () => {
+  // They are the whole reason the longer chain could differ: a fossil read
+  // would return a count no live writer ever produced.
+  for (const k of DEAD_KEYS) {
+    assert.doesNotMatch(fullCount, new RegExp(k),
+      k + ' is written by nothing — a fallback to it can only return stale data');
+  }
+});
+
+test('nothing in src/ or js/ writes the dead keys (the premise)', () => {
+  for (const k of DEAD_KEYS) {
+    let hits = '';
+    for (const dir of ['src', 'js']) {
+      try {
+        hits += execFileSync('grep', ['-rl', `setItem('${k}'`, dir, '--include=*.mjs', '--include=*.html'],
+          { encoding: 'utf8' });
+      } catch (e) { hits += e.stdout || ''; }
+    }
+    assert.equal(hits.trim(), '', k + ' now has a writer — the removal premise is void');
+  }
+});
+
+test('the closet store actually offers count()', () => {
+  // The chain is only sound if the seam it names exists.
+  const store = fs.readFileSync(path.join(ROOT, 'src/stores/gearClosetStore.mjs'), 'utf8');
+  assert.match(store, /function count\(\)/, 'gearClosetStore.count() is gone — the chain points at nothing');
+  assert.match(store, /return read\(\)\.length/, 'count() must read through the store, not re-read storage');
+});
+
+test('both still answer a number, never a fabricated one', () => {
+  // The dialers must stay silent rather than invent a measurement when nothing
+  // is available — that was the reason site 1 was written defensively.
+  for (const [name, body] of [['readGearItemCount', readCount], ['_readGearClosetCount', fullCount]]) {
+    assert.match(body, /return 0;\s*$/, name + ' must still answer a neutral 0');
+    assert.match(body, /typeof \w+ === 'number'/, name + ' must type-check what it reads');
+  }
+});

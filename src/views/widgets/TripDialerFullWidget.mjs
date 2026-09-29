@@ -472,18 +472,42 @@ function _restoreDismissed() {
 // / appDataStore), td_saved_routes (SavedRoutesPanel), td_favourite_places
 // (FavouritesPanel / SetLocationPicker). The old non-canonical keys are kept
 // as legacy fallbacks only (no surface writes them today).
+// PR-SEP-9 (audit D12): this counted ONE FACT four ways, and the longer chain
+// was not a better answer — only a second one. `td_gear_closet_items` and
+// `gear_items` are written by NOTHING in src/ or js/, so reaching for them could
+// only ever return a fossil, and the dashboard dialer (TripDialerWidget's
+// `readGearItemCount`) resolved the same fact through a different chain. Two
+// surfaces could therefore print different counts for the same user, and this
+// one could report a count from a cache nothing has written since the closet was
+// rewritten.
+//
+// It now resolves through the SAME seams as the compact dialer, in the same
+// order: the canonical `appDataStore.getGearCount()`, then the closet store's
+// own `count()`, then the single canonical key. The two dead keys are gone —
+// the old comment claiming they were "kept as legacy fallbacks" described a
+// fallback to keys that do not exist.
 function _readGearClosetCount() {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      var raw = window.localStorage.getItem('td_gear_closet')
-        || window.localStorage.getItem('trip_dialed_master_gear_cache')
-        || window.localStorage.getItem('td_gear_closet_items')
-        || window.localStorage.getItem('gear_items');
-      if (raw) {
-        var p = JSON.parse(raw);
-        if (Array.isArray(p)) return p.length;
-        if (p && typeof p === 'object') return Object.keys(p).length;
-      }
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getGearCount === 'function') {
+      var c = window.appDataStore.getGearCount();
+      if (typeof c === 'number') return c;
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.gearClosetStore &&
+        typeof window.gearClosetStore.count === 'function') {
+      var n = window.gearClosetStore.count();
+      if (typeof n === 'number') return n;
+    }
+  } catch (_) {}
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    var raw = window.localStorage.getItem('td_gear_closet');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.length;
+      if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
     }
   } catch (_) {}
   return 0;

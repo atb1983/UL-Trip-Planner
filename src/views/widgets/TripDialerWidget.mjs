@@ -1040,6 +1040,16 @@ function readGearItemCount() {
       if (typeof c === 'number') return c;
     }
   } catch (_) {}
+  // PR-SEP-9 (D12): the closet store's own count(), so BOTH dialers resolve this
+  // fact through the same ordered chain — canonical seam, then store, then the
+  // one key that exists. The two readers used to disagree here.
+  try {
+    if (typeof window !== 'undefined' && window.gearClosetStore &&
+        typeof window.gearClosetStore.count === 'function') {
+      var n = window.gearClosetStore.count();
+      if (typeof n === 'number') return n;
+    }
+  } catch (_) {}
   if (typeof window === 'undefined' || !window.localStorage) return 0;
   try {
     var raw = window.localStorage.getItem('td_gear_closet');
