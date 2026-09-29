@@ -28,8 +28,22 @@ ledger's only blocker.** **D9** is also closed (`d4ba2fbb`): the panel's claimed
 `window.GearRepository` "local mirror" never existed — nothing attaches that
 global in the running app, and the only definition is the widget-preview stub,
 which exposes only `getAll()`. The three dead write branches are gone and the
-read fallback is kept, because it *is* reachable in that preview. **Eight of the eleven `gearManager` findings are now closed; D5, D7, D9 and
-D11 remain.**
+read fallback is kept, because it *is* reachable in that preview. **All eleven `gearManager` findings
+(D1–D11) are now closed.**
+
+> **What this does NOT mean.** Closing §6 closes the `gearManager` plugin stage only. It does not
+> close gear work elsewhere in this ledger — **D12** ("how many gear items do I own" is computed
+> twice, from two different key sets) is a §7 finding and is open, and the gear surfaces also appear
+> in §12 (offline), §15 (copy/handoffs) and §16 (performance), none of it audited-to-fixed here.
+> Nor does it cover the **Gear Optimizer's own `GP-` series**, which is tracked separately from the
+> `D-` numbering: the weather-window question, Pack Summary's `all` mapping, the Layering Anatomy
+> staleness, strategy-popover positioning, the legend vocabulary, the backpack weight ladder, and the
+> visible-only event refresh. **GP-5 in particular is currently unverified** — the earlier claim that
+> "a trip starting tomorrow reads today's weather" could not be located in
+> `src/panels/GearOptimizerPanel.mjs`, which has no weather-service call and no trip start date at
+> all (its temperature is a manual slider persisted in `localStorage`, defaulting to 5). The finding
+> needs re-establishing from the code before it is fixed, and is recorded here as unverified rather
+> than closed on the strength of a summary.
 
 **Part II (§22–§25)** holds the gear domain's deep documents and the PR specs, absorbed from the
 files that used to sit beside this one (§22). One document, one numbering — the former
@@ -530,7 +544,26 @@ and is recorded once here, cross-referenced from §7 stage 5.
 
 **→ PR-SEP-7.**
 
-> **📋 DEPENDENCY MAP (PR-SEP-6e, analysis only — nothing removed).** Measured across
+> **✅ RESOLVED — PR-SEP-7.** Shipped `03536af6`. Removed: the fragment include
+> (`index-shell.html:564`) and its preload (`:39`); `globalOpenAllGearManagerDirect`
+> (`ModalsController.html`) — the only `global*Direct` opener in the codebase, zero callers, and now
+> a loader for a fragment the build no longer produces; `'all-gear-manager'` from
+> `FRAGMENTS_TO_WARM`; and the fragment source plus its `FRAGMENT_REPLACEMENTS` entry and
+> freshness-manifest listing in `build-legacy-pipeline.js`. The dependency map above is why it was
+> small: jobs 1 and 2 turned out to be unnecessary, so no global needed relocating.
+>
+> Two things fixed in passing: `gearClosetDialogs.mjs` was included **twice** (by the doomed fragment
+> and by the shell), so it loaded two times on every page load; and `src/utils/Storage.html`'s header
+> asserted a load-order contract against the All Gear Manager that no longer exists, so the sentence
+> is corrected rather than left describing a file that is not there.
+>
+> build 0, no gear fragment in `public/fragments`, `check:mirror-pairs` PASS, `panel-content` 4121/22
+> (pre-existing), `GearPackWidget` 1588/0, `GearPackCore` 350/0, `shell` 1139/0. `check:html-orphans`,
+> `audit:console`, `audit:gas-style` and `audit:html-orphans` FAIL — verified identical at HEAD with
+> these changes stashed, so pre-existing; the orphan is in `src/views/TripMainView.html`, untouched
+> here.
+
+> **📋 DEPENDENCY MAP (PR-SEP-6e — the analysis that preceded the removal).** Measured across
 > `src/` and `js/`, excluding tests. The point of doing this before touching anything: the section's
 > "live remainder" reads as fourteen globals the All Gear Manager owns, and it is not. **Only three
 > are defined by the manager or its legacy twin**; the other eleven already belong to live surfaces.
