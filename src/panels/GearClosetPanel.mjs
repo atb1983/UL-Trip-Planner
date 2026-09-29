@@ -2237,8 +2237,30 @@
     if (!slotEl._gearFetched) {
       slotEl._gearFetched = true;
       if (window.API && typeof window.API.rpc === 'function') {
+        // The mutation epoch, captured BEFORE the request goes out. A delete
+        // (or add, or edit) issued while this is in flight makes the answer
+        // stale, and applying it would put the deleted items straight back —
+        // reported as "shows 0 for a few seconds, then a fetch brings the
+        // deleted items back". The delete was never lost; the READ was stale.
+        // See gearClosetStore's epoch note for the whole sequence.
+        var fetchToken = (window.gearClosetStore && typeof window.gearClosetStore.mutationToken === 'function')
+          ? window.gearClosetStore.mutationToken()
+          : null;
         window.API.rpc('getGearLibraryFull')
-          .then(updateWithItems)
+          .then(function (items) {
+            if (fetchToken !== null && window.gearClosetStore &&
+                typeof window.gearClosetStore.isTokenCurrent === 'function' &&
+                !window.gearClosetStore.isTokenCurrent(fetchToken)) {
+              // Something was written while this was in flight, so the closet
+              // on screen is NEWER than this answer. Applying it would undo a
+              // confirmed mutation. Drop it and leave the current state alone.
+              if (globalThis._Logger && typeof globalThis._Logger.debug === 'function') {
+                globalThis._Logger.debug('[GearCloset] discarded a stale getGearLibraryFull resolve');
+              }
+              return;
+            }
+            updateWithItems(items);
+          })
           .catch(function (err) {
             console.warn('[GearCloset] getGearLibraryFull failed — falling back to local importer cache:', (err && err.message) || err);
             fetchFromImporter();
