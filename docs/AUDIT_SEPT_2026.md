@@ -562,6 +562,33 @@ and is recorded once here, cross-referenced from §7 stage 5.
 > 3. **Then remove** the 67 dead globals, the fragment, its preload, its `FRAGMENTS_TO_WARM` entry and
 >    its build hook.
 >
+> **📋 SECOND PASS — the relocation work is very largely unnecessary, and here is why.** Measuring
+> *which file* defines each global, rather than which file mentions it, collapses jobs 1 and 2:
+>
+> - **Job 2 is empty.** `globalImportDefaultGear` and `currentWeightUnit` are *also* defined in
+>   `src/components/gearClosetData.mjs` (an ESM export at `:54`, a window assignment at `:623`) — so
+>   they do not depend on the manager or on the legacy twin at all. And
+>   `globalShowQuickEditGearModalFromRow`, the only global defined *solely* in `AllGearManager.html`,
+>   exists to query `.agm-gear-row`, which only that family renders; its one caller
+>   (`gearClosetDialogs.mjs:461`) queries the same dead rows. The function and its caller die
+>   **together** — there is nothing to relocate.
+> - **Job 1 is very largely unnecessary.** The six "relocate" globals are defined in
+>   `gearClosetData.mjs` and `filterEngine.js`, and **neither file is in the removal set** — the
+>   retirement is of the `AllGearManager.html` fragment and its wiring, not of the sibling modules
+>   the shell already includes directly.
+>
+> **So the real work is job 3 alone**, and it is a smaller, more mechanical change than this
+> section's framing implies: drop the fragment, its preload, its `FRAGMENTS_TO_WARM` entry, its
+> `globalOpenAllGearManagerDirect` opener, its build hook, and the duplicate
+> `gearClosetDialogs.mjs` include (it is currently included twice — once by the doomed fragment at
+> `AllGearManager.html:937` and once by the shell at `index-shell.html:1621`, so that module is
+> loaded two times today).
+>
+> **Not started.** This touches `src/views/index-shell.html`, `src/controllers/ModalsController.html`
+> and `server/build-legacy-pipeline.js` — the build pipeline and the shell. Removing a fragment
+> halfway leaves a broken `public/`, and there was not enough budget left to run the build and the
+> full suite to prove otherwise. Recorded complete and ready rather than begun and unverified.
+
 > **A file the finding does not name:** `src/legacy/AllGearManagerComponent.mjs` defines two of the
 > three job-2 globals, and **nothing in the build pipeline or the shell references it** — it is dead
 > weight that the section's file list does not currently include. If those two globals are genuinely
