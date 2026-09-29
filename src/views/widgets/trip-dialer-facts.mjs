@@ -83,6 +83,97 @@ export function isDashboardSuggestionDismissed(id) {
 export function dismissDashboardSuggestionId(id) { _addToList(DASHBOARD_DISMISSED_KEY, id); }
 export function restoreAllDashboardSuggestions() { _clearList(DASHBOARD_DISMISSED_KEY); }
 
+// ── the tips marker (audit D14, PR-SEP-10) ─────────────────────────────────
+// "Has this user actually been shown a tip?" is a fact the TIPS plugin owns and
+// the dialer borrows. Before this, the dialer read a key nothing in the tree
+// had ever written, so the nudge could never clear except by being dismissed —
+// and the dismissal is itself the lie, because the app went on believing Tips
+// had never been opened.
+//
+// The store is a `string[]` of tip `key`s rather than a boolean because a list
+// is the honest shape: it survives the tip pool being filtered by tier, season
+// and trip, and it can answer "which of these has this user already seen"
+// without a second key. The dialer only needs the count.
+
+const TIPS_VIEWED_KEY = 'td_tips_viewed';
+
+// The documented shape is `string[]`, so the heal is SHAPE-aware rather than
+// merely "is it an array": a hand-edited or legacy `[1, 2]` must not read as
+// "two tips seen" and clear the nudge. Non-strings are dropped; duplicates
+// collapse, so a list that grew a repeated key cannot inflate the count.
+function _readTipKeyList() {
+  var out = [];
+  var raw = _readList(TIPS_VIEWED_KEY);
+  for (var i = 0; i < raw.length; i++) {
+    if (typeof raw[i] !== 'string' || !raw[i]) continue;
+    if (out.indexOf(raw[i]) === -1) out.push(raw[i]);
+  }
+  return out;
+}
+
+/** How many distinct tips this user has been shown. Absent ⇒ 0. */
+export function readTipsViewed() { return _readTipKeyList().length; }
+
+/** The tip keys themselves, for a caller that needs more than the count. */
+export function readViewedTips() { return _readTipKeyList(); }
+
+/** Record that a tip was shown. Additive, and idempotent per tip. */
+export function markTipViewed(tipKey) {
+  if (!tipKey) return;
+  _addToList(TIPS_VIEWED_KEY, String(tipKey));
+}
+
+// ── the achievement cache (audit D15, PR-SEP-10) ───────────────────────────
+// The dialer borrows the badge count from `AchievementRepository`, which caches
+// its result in `td_achievements`. The contract is documented in that
+// repository (`AchievementRepository.mjs:15`) and written at its `:251-252`:
+//
+//     { …, earned: !!(state && state.earned), earnedAt: … | null }
+//
+// Both dialers used to count `unlocked === true || completed === true || a.date`
+// — three fields the owner does not write. That is not a wrong number, it is a
+// DEAD RULE: `achievements_unlocked` (fires at 3) could never fire, and the
+// full widget's "N / M Badges" telemetry reported 0 earned for every user in
+// the app at every badge count.
+//
+// So the predicate below reads the OWNER's fields and only the owner's fields.
+// There is deliberately no compatibility branch for the retired spellings: they
+// were never written by anything, so there is nothing to be compatible with,
+// and a "belt and braces" extra spelling would re-open exactly the drift this
+// finding is about.
+
+const ACHIEVEMENTS_KEY = 'td_achievements';
+
+/** Is this badge row earned, in the owner's own vocabulary? */
+export function isBadgeEarned(row) {
+  if (!row || typeof row !== 'object') return false;
+  if (row.earned === true) return true;
+  // `earnedAt` is the owner's second signal on the same fact, so a stamp with
+  // no boolean still means the badge was earned.
+  return !!(row.earnedAt && typeof row.earnedAt === 'string' && row.earnedAt);
+}
+
+/** The cached badge rows, or `[]` when the cache is absent or malformed. */
+export function readAchievements() {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    var raw = window.localStorage.getItem(ACHIEVEMENTS_KEY);
+    if (!raw) return [];
+    var parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) { return []; }
+}
+
+/** How many badges the user has earned. Neutral 0 when the cache is absent. */
+export function readAchievementCount() {
+  var rows = readAchievements();
+  var n = 0;
+  for (var i = 0; i < rows.length; i++) {
+    if (isBadgeEarned(rows[i])) n++;
+  }
+  return n;
+}
+
 // ── shared forward seams ───────────────────────────────────────────────────
 // These were private helpers in the compact widget. They are destinations in
 // the table below, and the compact widget's trip-surface cards use them too, so

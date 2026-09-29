@@ -21,6 +21,16 @@
   'use strict';
 
   import { TRAIL_TIPS } from './trailTipsData.mjs';
+  // Audit D14 (PR-SEP-10): records the tips this surface shows, so the
+  // dialer's `tips_not_started` rule has a fact it can clear. TRAIL_TIPS rows
+  // carry no `key` (emoji/title/body only), so the identity is the title,
+  // which is unique across all 42 — a renamed tip then reads as a new one,
+  // which is the honest outcome for a "have you seen this" list.
+  import { markTipViewed } from './trip-dialer-facts.mjs';
+
+  function trailTipKey(tip) {
+    return tip && tip.title ? 'trail:' + tip.title : '';
+  }
 
   /**
    * Resolve the active-trip context used to tailor which tips show.
@@ -240,6 +250,15 @@
     if (cardEl) {
       cardEl.addEventListener('mouseenter', function () { paused = true; });
       cardEl.addEventListener('mouseleave', function () { paused = false; });
+      // Audit D14: engagement, not mount. This widget renders on the
+      // dashboard and on the Active Trip, both of which mount it without the
+      // user asking for tips, so a write on mount would clear the nudge for
+      // everyone. The pointer entering the card is the signal.
+      cardEl.addEventListener('mouseenter', function () {
+        var shown = tips[currentIdx];
+        var k = trailTipKey(shown);
+        if (k) markTipViewed(k);
+      });
     }
 
     slotEl.__ttInterval = intervalId;

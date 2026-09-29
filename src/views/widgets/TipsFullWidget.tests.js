@@ -43,6 +43,8 @@ function stripEsm(src) {
 const WIDGET_DIR = __dirname;
 const fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TipsFullWidget.mjs'), 'utf8');
 const tipsDataSrc = fs.readFileSync(path.join(WIDGET_DIR, 'tipsData.mjs'), 'utf8');
+// Audit D14 (PR-SEP-10): the marker store's shared owner.
+const factsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'trip-dialer-facts.mjs'), 'utf8');
 
 function buildSandbox(opts) {
   opts = opts || {};
@@ -69,6 +71,17 @@ function buildSandbox(opts) {
       ' this.getRelevantTips = getRelevantTips;' +
       ' this.tipText = tipText;' +
       ' this.detectLocale = detectLocale;',
+      sb
+    );
+  } catch (_) {}
+  // Audit D14 (PR-SEP-10): the shared owner of the tip marker store. The
+  // panel's `import` is stripped, so the module's real source is injected —
+  // same as tipsData above. Without it the panel throws on the first
+  // `markTipViewed` and every group in this file crashes.
+  try {
+    vm.runInContext(
+      factsSrc.replace(/^\s*export\s+/gm, '') +
+      '\n; this.markTipViewed = markTipViewed; this.readTipsViewed = readTipsViewed;',
       sb
     );
   } catch (_) {}
@@ -166,6 +179,46 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Go Pro') === -1, 'Pro user: Go Pro not shown in full panel');
     t.assert(slot._innerHTML.indexOf('Live weather starts with a key') === -1,
       'Pro user: weather-key tip not shown in full panel');
+  });
+
+  // Audit D14 (PR-SEP-10): the write half, for the FULL panel.
+  //
+  // The opposite rule from the dashboard widget, and deliberately so: this
+  // panel mounts only when the user opens Tips, which is exactly the thing the
+  // dialer's nudge asks about ("Haven't checked the travel tips yet?"). So here
+  // the MOUNT is the engagement, and recording on render is the honest moment.
+  // Asserting the store — not a returned value — is what makes this able to
+  // fail; the four dialer tests that inject `td_tips_viewed` as fixture state
+  // pin the reader, which was never the defect.
+  await tester.group('opening the full panel records every tip it showed (audit D14)', (t) => {
+    const store = {};
+    const ls = {
+      _store: store,
+      getItem(k) { return k in this._store ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({});
+    sb.sandbox.window.localStorage = ls;
+    vm.runInContext(stripEsm(fullSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTipsFull(slot, { locale: 'en' });
+
+    t.assert('td_tips_viewed' in store, 'opening the panel wrote the marker');
+    const written = JSON.parse(store.td_tips_viewed);
+    const pool = sb.sandbox.getRelevantTips(sb.sandbox.resolveTipsContext());
+    t.assert(Array.isArray(written) && written.length > 0,
+      'the marker holds the tips that were rendered: ' + JSON.stringify(written));
+    t.assert(written.length === pool.length,
+      'every rendered tip is recorded (' + written.length + ' of ' + pool.length + ')');
+    // The identity is the tips pool's OWN key, so the two surfaces agree on
+    // what a tip is called — the D8 shape this repo already gate-guards.
+    for (const tip of pool) {
+      t.assert(written.indexOf(tip.key) !== -1,
+        'the pool key "' + tip.key + '" is recorded verbatim, not a re-derivation');
+    }
+    t.assert(sb.sandbox.readTipsViewed() === written.length,
+      'the shared owner reads back exactly what the panel wrote');
   });
 
   return tester.report();

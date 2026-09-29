@@ -5,6 +5,12 @@
 
   'use strict';
 
+  // Audit D14 (PR-SEP-10): this panel mounts only when the user opens Trail
+  // Tips, so the mount IS the engagement — unlike the dashboard widgets, which
+  // render on their own. The rows carry no id, so the (unique) title is the
+  // identity, namespaced so it cannot collide with the general tips pool.
+  import { markTipViewed } from './trip-dialer-facts.mjs';
+
   var TIPS = [
     { icon: '🌍', title: 'Route Navigation', desc: 'Download offline maps and GPX tracks before you lose signal. Mark waypoints for water sources and camp spots.' },
     { icon: '⛈️', title: 'Weather Windows', desc: 'Plan high-exposure sections for morning hours when winds are typically calmer. Afternoon thunderstorms are common in alpine terrain.' },
@@ -57,6 +63,13 @@
 
     html += '</div></div>';
     slotEl.innerHTML = html;
+
+    // Audit D14: record what was actually shown. The panel lists every tip at
+    // once, so this is the whole pool — and since the panel is opened on
+    // purpose, recording on render is the honest moment.
+    for (var k = 0; k < TIPS.length; k++) {
+      if (TIPS[k] && TIPS[k].title) markTipViewed('trailFull:' + TIPS[k].title);
+    }
   }
 
   function unmountTrailTipsFull(slotEl) {

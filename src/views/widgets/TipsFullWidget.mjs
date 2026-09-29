@@ -17,6 +17,10 @@
   'use strict';
 
   import { resolveTipsContext, getRelevantTips, tipText, detectLocale } from './tipsData.mjs';
+  // Audit D14 (PR-SEP-10): this panel mounts only when the user opens Tips, so
+  // the mount IS the engagement — the dashboard widget renders on its own and
+  // cannot record here. See trip-dialer-facts.mjs for the store.
+  import { markTipViewed } from './trip-dialer-facts.mjs';
 
   var FULL_CSS = ''
     + '.tips-full-wrap{padding:16px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)}'
@@ -85,6 +89,13 @@
 
     html += '</div></div>';
     slotEl.innerHTML = html;
+
+    // Audit D14: record what was actually shown. The panel renders the whole
+    // relevant pool at once and is opened on purpose, so render is the honest
+    // moment — the tip keys are the tips pool's own (`tipsData.mjs`).
+    for (var v = 0; v < tips.length; v++) {
+      if (tips[v] && tips[v].key) markTipViewed(tips[v].key);
+    }
 
     // Wire deep-link actions through the canonical preferences seam.
     var buttons = slotEl.querySelectorAll('[data-tips-action]');

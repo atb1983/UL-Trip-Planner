@@ -34,6 +34,12 @@
   // the dashboard widget and the full inspector panel (TipsFullWidget)
   // always show the same tips.
   import { resolveTipsContext, getRelevantTips, tipText, detectLocale } from './tipsData.mjs';
+  // Audit D14 (PR-SEP-10): the dialer's `tips_not_started` rule reads
+  // `td_tips_viewed`, and nothing in the tree had ever written it — so the
+  // "Haven't checked the travel tips yet?" nudge could never clear except by
+  // being dismissed. This surface records the tips it shows; the shared owner
+  // of the store is trip-dialer-facts.mjs, which the dialer reads.
+  import { markTipViewed } from './trip-dialer-facts.mjs';
 
   // ── Self-contained widget CSS ───────────────────────────────────────
   var TIPS_CSS = ''
@@ -147,6 +153,18 @@
     if (cardEl) {
       cardEl.addEventListener('mouseenter', function () { paused = true; });
       cardEl.addEventListener('mouseleave', function () { paused = false; });
+      // Audit D14: the engagement signal, not the mount. This widget is
+      // visible by DEFAULT — `RailMounts` treats a catalogue entry with no
+      // `hideDefault` as active, and `registerMeta('Tips')` sets none — so it
+      // mounts on every dashboard visit. Writing on mount would clear the
+      // nudge for every user on their first page load, which is the same dead
+      // rule wearing a different hat. The pointer entering the card is the
+      // user actually being there; it is also the handler that already pauses
+      // the rotation, so it is not new machinery.
+      cardEl.addEventListener('mouseenter', function () {
+        var shown = tips[currentIdx];
+        if (shown && shown.key) markTipViewed(shown.key);
+      });
     }
 
     slotEl.__tipsInterval = intervalId;

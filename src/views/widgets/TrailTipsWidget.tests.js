@@ -47,6 +47,10 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TrailTipsWidget.mjs'), 'utf8');
 const dataSrc = fs.readFileSync(path.join(WIDGET_DIR, 'trailTipsData.mjs'), 'utf8');
+// Audit D14 (PR-SEP-10): the shared owner of the tip marker store. The widget's
+// `import` is stripped, so the module's real source is injected — the same
+// pattern as the trail-tips data module above.
+const factsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'trip-dialer-facts.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -135,6 +139,12 @@ function buildSandboxWithTips(opts) {
   const dataNoExport = dataSrc.replace(/^\s*export\s+/gm, '');
   // `this` at top level of runInContext is the context's global object.
   vm.runInContext(dataNoExport + '\n; this.TRAIL_TIPS = TRAIL_TIPS;', sandbox);
+  // Audit D14: the marker store's owner, loaded the same way.
+  vm.runInContext(
+    factsSrc.replace(/^\s*export\s+/gm, '') +
+    '\n; this.markTipViewed = markTipViewed; this.readTipsViewed = readTipsViewed;',
+    sandbox
+  );
   return { sandbox };
 }
 
@@ -321,6 +331,55 @@ async function runTests() {
       'mouseenter handler registered');
     t.assert(slot._clickHandlers['mouseleave'] && slot._clickHandlers['mouseleave'].length > 0,
       'mouseleave handler registered');
+  });
+
+  // Audit D14 (PR-SEP-10): the same contract as the general tips widget, and
+  // behavioural for the same reason — a static scan cannot tell "records on
+  // engagement" from "records whenever a tip renders", because the difference
+  // is only WHEN the store is written. This widget renders on the dashboard
+  // and on the Active Trip, both of which mount it unasked, so a write on
+  // mount would clear the dialer's nudge for every user immediately.
+  await tester.group('the trail tip marker is written on ENGAGEMENT, never on mount (audit D14)', (t) => {
+    const i18n = minimalI18nDict();
+    const store = {
+      // Trail Tips are trip-scoped: `relevantTips` returns [] without a draft,
+      // and the widget then takes its empty-state branch — which returns
+      // BEFORE wiring the card. So the premise here is a real trip.
+      td_shell_designer_draft: JSON.stringify({
+        activity: 'hike', durationDays: 1, crew: 'solo', intensity: 'moderate',
+        distance: 25, packWeight: 15, startDate: '2026-07-15',
+      }),
+    };
+    const sb = buildSandboxWithTips({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage = {
+      _store: store,
+      getItem(k) { return k in this._store ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    sb.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTrailTipsWidget(slot, { locale: 'en' });
+
+    t.assert(!('td_tips_viewed' in store),
+      'MOUNTING must not record a tip — this widget renders on its own surfaces');
+
+    const handlers = slot._clickHandlers['mouseenter'] || [];
+    t.assert(handlers.length > 0, 'precondition: the card has a mouseenter handler');
+    handlers.forEach(function (fn) { fn({}); });
+    t.assert('td_tips_viewed' in store,
+      'engaging the card records the trail tip that was shown');
+    const written = JSON.parse(store.td_tips_viewed);
+    t.assert(Array.isArray(written) && written.length === 1,
+      'exactly one tip key is recorded: ' + JSON.stringify(written));
+    // TRAIL_TIPS rows carry no `key`, so the identity is the unique title,
+    // namespaced so it cannot collide with the general tips pool.
+    t.assert(/^trail:/.test(written[0]),
+      'the recorded key is namespaced: ' + JSON.stringify(written[0]));
+    t.assert(sb.sandbox.readTipsViewed() === 1,
+      'the shared owner reads back exactly what the widget wrote');
+    sb.sandbox.window.unmountTrailTipsWidget(slot);
   });
 
   return tester.report();

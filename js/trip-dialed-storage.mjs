@@ -95,6 +95,11 @@
     'td_user_stats',
     'td_achievements',
     'user_tier',
+    // Tips the user has actually been shown: string[] of tip keys. Owned by
+    // the tips plugin, borrowed by the dialer `tips_not_started` rule. It was
+    // read by that rule and written by nothing, so it was undeclared state
+    // that also survived a sign-out (audit D14, PR-SEP-10).
+    'td_tips_viewed',
     'crew_explorers_list',
     'crew_partners_list',
     'crew_partner_icon',

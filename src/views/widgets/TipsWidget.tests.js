@@ -51,6 +51,10 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TipsWidget.mjs'), 'utf8');
 const tipsDataSrc = fs.readFileSync(path.join(WIDGET_DIR, 'tipsData.mjs'), 'utf8');
+// Audit D14 (PR-SEP-10): the widget records the tips it shows, through the
+// shared store owner. `stripEsm` drops the import, so the module's real source
+// is injected into the sandbox — same as tipsData below.
+const factsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'trip-dialer-facts.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -151,6 +155,17 @@ function buildSandbox(opts) {
       sb
     );
   } catch (_) { /* best-effort data load */ }
+  // Audit D14: the shared store owner, loaded the same way, because the
+  // widget's `markTipViewed` import is stripped and the marker must WRITE to
+  // the same localStorage the assertion reads.
+  try {
+    vm.runInContext(
+      factsSrc.replace(/^\s*export\s+/gm, '') +
+      '\n; this.markTipViewed = markTipViewed;' +
+      ' this.readTipsViewed = readTipsViewed;',
+      sb
+    );
+  } catch (_) { /* best-effort */ }
   return { sandbox: sb };
 }
 
@@ -354,6 +369,65 @@ async function runTests() {
       're-mount replaces the interval (no leak of the first one)');
     sb.sandbox.window.unmountTipsWidget(slot);
     t.assert(slot.__tipsInterval === null, 'unmount after re-mount clears cleanly');
+  });
+
+  // Audit D14 (PR-SEP-10) — the writer that never existed.
+  //
+  // This is deliberately BEHAVIOURAL rather than a source scan. The obvious
+  // implementation — "record the tip whenever it renders" — is wrong here, and a
+  // static check for a `markTipViewed` call near the card's event handler does
+  // not catch it: the extra call in `showTip` simply sits somewhere else in
+  // the same function. Only running the widget can tell the two apart, because
+  // the difference is WHEN the store is written.
+  //
+  // And it matters, because this widget is visible by DEFAULT: `RailMounts`
+  // treats a catalogue entry with no `hideDefault` as active (`:1578`) and
+  // `registerMeta('Tips')` sets none, so it mounts on every dashboard visit. A
+  // write on mount would clear the dialer's "Haven't checked the travel tips
+  // yet?" nudge for every user on their first page load — replacing a dead
+  // rule with one that dies before it is ever read.
+  await tester.group('the tip marker is written on ENGAGEMENT, never on mount (audit D14)', (t) => {
+    const i18n = tipsI18nDict();
+    const store = {};
+    const ls = {
+      _store: store,
+      getItem(k) { return k in this._store ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // This harness hardcodes a no-op localStorage and IGNORES
+    // `overrides.localStorage` (unlike the TripDialer harness, which honours
+    // it) — so the recording store is installed here. It has to be set AFTER
+    // buildSandbox: the shared owner reads `window.localStorage` at call time,
+    // not at load time.
+    sb.sandbox.window.localStorage = ls;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTipsWidget(slot);
+
+    // The assertion that matters, and the one a static scan cannot make.
+    t.assert(!('td_tips_viewed' in store),
+      'MOUNTING the widget must not record a tip — it renders on every dashboard visit, '
+      + 'so a write here would clear the nudge for everyone before they read it');
+
+    // The engagement signal: the pointer entering the card. It is the handler
+    // that already paused the rotation, so nothing new was invented.
+    const handlers = slot._clickHandlers.mouseenter || [];
+    t.assert(handlers.length > 0, 'precondition: the card has a mouseenter handler');
+    handlers.forEach(function (fn) { fn({}); });
+    t.assert('td_tips_viewed' in store,
+      'engaging the card records the tip that was shown (the write half of D14)');
+    const written = JSON.parse(store.td_tips_viewed);
+    t.assert(Array.isArray(written) && written.length === 1,
+      'exactly one tip key is recorded, not the whole pool: ' + JSON.stringify(written));
+    t.assert(typeof written[0] === 'string' && written[0].length > 0,
+      'the recorded value is a tip key, not an index or a boolean');
+
+    // And the store is the one the dialer reads, through the shared owner.
+    t.assert(sb.sandbox.readTipsViewed() === 1,
+      'the shared owner reads back exactly what the widget wrote');
+    sb.sandbox.window.unmountTipsWidget(slot);
   });
 
   return tester.report();

@@ -81,6 +81,18 @@ function makeMockLocalStorage() {
   return api;
 }
 
+// Strip `//` comments before a manifest is read out of a source array.
+//
+// The extractor below is a plain /'…'/ match, and a comment inside either
+// manifest is therefore part of the matched text. That is not hypothetical: an
+// apostrophe in a comment ("the dialer's …") opens a quoted span that runs to
+// the next apostrophe in the file, and the sentence between them is then
+// reported as a key that exists in neither list. Both manifests are full of
+// comments, so comments are the normal case, not the edge one.
+function stripComments(body) {
+  return body.replace(/\/\/[^\n]*/g, '');
+}
+
 function loadStorageInSandbox(localStorageMock) {
   const src = fs.readFileSync(path.join(__dirname, 'trip-dialed-storage.mjs'), 'utf8');
   const ctx = vm.createContext({
@@ -264,18 +276,17 @@ async function runTests() {
   // 7. Login.html's inline mirror must not drift from the canonical
   //    manifest (PR-R1.7: the standalone auth page can't load the shell
   //    module, so it keeps a documented copy of USER_OWNED_KEYS).
-  await tester.group('TripDialedStorage — Login.html inline manifest stays in sync', (t) => {
-    const loginSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'auth', 'Login.html'), 'utf8');
+  await tester.group('TripDialedStorage — Login.html inline manifest stays in sync', (t) => {    const loginSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'auth', 'Login.html'), 'utf8');
     const match = loginSrc.match(/LOGIN_RESET_OWNED_KEYS = \[([\s\S]*?)\]/);
     t.assert(match !== null, 'Login.html still declares LOGIN_RESET_OWNED_KEYS');
     if (!match) return;
-    const loginKeys = (match[1].match(/'([^']+)'/g) || []).map(s => s.slice(1, -1));
+    const loginKeys = (stripComments(match[1]).match(/'([^']+)'/g) || []).map(s => s.slice(1, -1));
 
     const modSrc = fs.readFileSync(path.join(__dirname, 'trip-dialed-storage.mjs'), 'utf8');
     const modMatch = modSrc.match(/var USER_OWNED_KEYS = \[([\s\S]*?)\n  \];/);
     t.assert(modMatch !== null, 'canonical USER_OWNED_KEYS found');
     if (!modMatch) return;
-    const canonicalKeys = (modMatch[1].match(/'([^']+)'/g) || []).map(s => s.slice(1, -1));
+    const canonicalKeys = (stripComments(modMatch[1]).match(/'([^']+)'/g) || []).map(s => s.slice(1, -1));
     // `__app_cache` is owned but defined via the APP_CACHE_KEY constant
     // (handled by isUserOwnedKey/resetOwned), not the array literal.
     canonicalKeys.push('__app_cache');
