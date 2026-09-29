@@ -4257,6 +4257,48 @@
     getContent: function () { return _buildHtml(); }
   };
 
+  // PR-SEP-4: the ONE place a weight type reaches the server. Named so the
+  // intent is greppable and so no second copy grows beside it — the D8 shape
+  // (one judgement, several owners) is what made this class of defect hard to
+  // see in the first place.
+  function _persistWeightType(itm, nextType) {
+    var name = (itm && (itm.name || itm.item)) || '';
+    if (!name) return;
+    var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function')
+      ? window.API
+      : (window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
+    if (!api) {
+      // No transport at all: the local flip stands (it still drives this
+      // session's weight budget) but the user is told it is not saved, rather
+      // than being left to discover it at the next reload.
+      _reportWeightTypeFailure(name, 'no API available');
+      return;
+    }
+    try {
+      var pending = api.rpc('setGearWeightTypeServer', name, nextType);
+      if (pending && typeof pending.then === 'function') {
+        pending.then(null, function (err) {
+          _reportWeightTypeFailure(name, (err && err.message) || 'save failed');
+        });
+      }
+    } catch (err) {
+      _reportWeightTypeFailure(name, (err && err.message) || 'save failed');
+    }
+  }
+
+  function _reportWeightTypeFailure(name, reason) {
+    try {
+      if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+        globalThis._Logger.warn('[GearCloset] weight type not saved', { name: name, reason: reason });
+      }
+    } catch (_) { /* logging must never break the UI */ }
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Could not save "' + name + '". It will reset on the next sync.', 'error');
+      }
+    } catch (_) { /* a toast must never break the UI */ }
+  }
+
   if (typeof window !== 'undefined') {
     window.GearClosetPanel = GearClosetPanel;
 
@@ -4344,6 +4386,36 @@
             _refreshDetailSubpanel(itm, idx);
             var panelSlot = window.GearClosetPanel && window.GearClosetPanel._slotEl;
             if (panelSlot) mount(panelSlot);
+
+            // PR-SEP-4 — audit D2 (high: silent non-persistence).
+            //
+            // Everything above is LOCAL. The flip survived every re-render and
+            // died on the next server fetch, because this handler issued no RPC:
+            // the panel's entire RPC surface was getGearLibraryFull / add / edit
+            // / delete. "I marked my puffy as worn and it went back to base
+            // weight when I reloaded it" — and until that reload, worn weight
+            // was excluded from base weight on every surface that reads it, so
+            // the weight budget was quietly wrong the whole time.
+            //
+            // The seam already existed and was already allowlisted
+            // (setGearWeightTypeServer), fully implemented to write gear_items
+            // AND mirror into the sheets `markedAsWeightType` column the closet
+            // actually reads. It had ZERO live callers — only the dead All Gear
+            // Manager (audit D5) reached it. So this is not new behaviour, it
+            // is a missing call.
+            //
+            // The value is `nextType`, the 0/1/2 the local model already uses.
+            // The server's parseSheetWeightType turns '1'/'2' back into 1/2 and
+            // anything else into 0, and the sheets column is written as a NUMBER,
+            // so every reader's
+            // `typeof markedAsWeightType === 'number' && === 1` still holds.
+            // (The server's `String(weightType || 'g')` turns base 0 into 'g',
+            // which parseSheetWeightType maps back to 0 — correct, but by
+            // accident rather than by design, so it is recorded here.)
+            //
+            // A failure is REPORTED, never swallowed: a silent catch here would
+            // recreate D2 exactly, just on a different day.
+            _persistWeightType(itm, nextType);
           }
         }
       }, true);
