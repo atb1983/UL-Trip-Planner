@@ -6859,7 +6859,10 @@ async function runTests() {
       remove(c) { cardKlass = cardKlass.split(/\s+/).filter((k) => k !== c).join(' '); },
       contains(c) { return cardKlass.split(/\s+/).indexOf(c) !== -1; },
     };
-    card.querySelectorAll = (sel) => (sel === '.gp-detail-pop' && !popMock.hidden) ? [popMock] : [];
+    // The elevation check queries BOTH popover families now ('.gp-detail-pop,
+    // .gp-strat-pop'), so this mock matches on substring rather than the exact
+    // old string - it answers the question the code actually asks.
+    card.querySelectorAll = (sel) => (sel.indexOf('.gp-detail-pop') !== -1 && !popMock.hidden) ? [popMock] : [];
     const origQs = slot.querySelector.bind(slot);
     slot.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card : origQs(sel);
     sb.sandbox.window.mountGearPackWidget(slot);
@@ -6880,6 +6883,49 @@ async function runTests() {
     t.assert(popMock.hidden === true, '✕ close hides the popover');
     t.assert(!card.classList.contains('gp-pop-open'),
       '✕ close drops gp-pop-open (card elevation released)');
+  });
+
+  await tester.group('item 29a: the STRATEGY menu is lifted too (a second popover family)', (t) => {
+    // The elevation check used to scan `.gp-detail-pop` ONLY, so opening the
+    // pack-context STRATEGY menu (`.gp-strat-pop`) left `anyOpen` false: the
+    // shells never got `.gp-pop-open`, kept their clipping overflow and their own
+    // stacking order, and the menu painted behind the rows and cards below it
+    // (user report: the popover shows behind other elements). The fix is in the
+    // SELECTOR the check queries - so that is what this pins, by name: a new
+    // popover added to the card without being added HERE would not be lifted.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const card = slot._card;
+    let cardKlass = 'at-card widget gp-card';
+    card.classList = {
+      add(c) { cardKlass = cardKlass.split(/\s+/).concat(c).join(' '); },
+      remove(c) { cardKlass = cardKlass.split(/\s+/).filter((k) => k !== c).join(' '); },
+      contains(c) { return cardKlass.split(/\s+/).indexOf(c) !== -1; },
+    };
+    // Record the selector the elevation check actually asks for, and answer it
+    // the way querySelectorAll would: only the families it names.
+    let askedFor = '';
+    card.querySelectorAll = (sel) => {
+      askedFor = sel;
+      if (sel.indexOf('.gp-strat-pop') !== -1) return [{ hidden: false }];
+      if (sel.indexOf('.gp-detail-pop') !== -1) return [];
+      return [];
+    };
+    const origQs = slot.querySelector.bind(slot);
+    slot.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card : origQs(sel);
+    sb.sandbox.window.mountGearPackWidget(slot);
+    // Drive the check directly through the public open path: clicking the chip.
+    const chip = {
+      getAttribute() { return null; },
+      setAttribute() {}, removeAttribute() {},
+      closest(sel) { return sel === '[data-gp-strat-menu]' ? chip : null; },
+    };
+    card.fire('click', { target: chip });
+    t.assert(askedFor.indexOf('.gp-strat-pop') !== -1,
+      'the elevation check asks about .gp-strat-pop, not just .gp-detail-pop (asked: ' + askedFor + ')');
+    t.assert(card.classList.contains('gp-pop-open'),
+      'an open STRATEGY menu lifts the card too, so it cannot paint behind the widgets below');
   });
 
   await tester.group('item 29b: popover elevation lifts EVERY clipping shell (Edit-Pack modal / full-panel body)', (t) => {
@@ -6916,7 +6962,10 @@ async function runTests() {
       },
     };
     card.parentNode = shell;
-    card.querySelectorAll = (sel) => (sel === '.gp-detail-pop' && !popMock.hidden) ? [popMock] : [];
+    // The elevation check queries BOTH popover families now ('.gp-detail-pop,
+    // .gp-strat-pop'), so this mock matches on substring rather than the exact
+    // old string - it answers the question the code actually asks.
+    card.querySelectorAll = (sel) => (sel.indexOf('.gp-detail-pop') !== -1 && !popMock.hidden) ? [popMock] : [];
     const origQs = slot.querySelector.bind(slot);
     slot.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card : origQs(sel);
     sb.sandbox.window.mountGearPackWidget(slot);
@@ -6998,7 +7047,7 @@ async function runTests() {
       return { overflowY: (node && node.__ovY) ? node.__ovY : 'visible' };
     };
     card.parentNode = shell;
-    card.querySelectorAll = (sel) => (sel === '.gp-detail-pop' && !pop.hidden) ? [pop] : [];
+    card.querySelectorAll = (sel) => (sel.indexOf('.gp-detail-pop') !== -1 && !pop.hidden) ? [pop] : [];
     const origQs = slot.querySelector.bind(slot);
     slot.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card : origQs(sel);
     sb.sandbox.window.mountGearPackWidget(slot);
@@ -7030,7 +7079,7 @@ async function runTests() {
       return { overflowY: (node && node.__ovY) ? node.__ovY : 'visible' };
     };
     card2.parentNode = shell2;
-    card2.querySelectorAll = (sel) => (sel === '.gp-detail-pop' && !second.pop.hidden) ? [second.pop] : [];
+    card2.querySelectorAll = (sel) => (sel.indexOf('.gp-detail-pop') !== -1 && !second.pop.hidden) ? [second.pop] : [];
     const origQs2 = slot2.querySelector.bind(slot2);
     slot2.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card2 : origQs2(sel);
     sb2.sandbox.window.mountGearPackWidget(slot2);
@@ -7114,7 +7163,7 @@ async function runTests() {
       querySelector(sel) { return sel === '.gp-detail-pop' ? pop : null; },
       getBoundingClientRect() { return { bottom: 400, left: 100, width: 500 }; },
     };
-    slot.querySelectorAll = function (sel) { return sel === '.gp-detail-pop' ? [pop] : []; };
+    slot.querySelectorAll = function (sel) { return sel.indexOf('.gp-detail-pop') !== -1 ? [pop] : []; };
     const rowTarget = { closest(sel) { return sel === '.gp-item' ? itemRow : null; } };
 
     card.fire('mouseover', { target: rowTarget });

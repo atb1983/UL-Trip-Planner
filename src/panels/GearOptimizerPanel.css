@@ -1182,8 +1182,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   margin-bottom: 18px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex; flex-direction: column; gap: 14px;
-  animation: gopFadeIn 0.25s ease;
 }
+/* The entry fade is NOT a property of the drawer being present: the panel is
+   rebuilt wholesale (`slot.innerHTML = _buildHtml(...)`) on every search
+   keystroke, so an animation on this rule replayed per character and an
+   already-open drawer visibly re-faded (user report). It is applied by the
+   render path ONLY on a hidden -> shown transition. */
+.gop-sim-drawer--enter { animation: gopFadeIn 0.25s ease; }
 .gop-sim-drawer[hidden] { display: none !important; }
 @keyframes gopFadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 

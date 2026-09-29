@@ -11936,7 +11936,20 @@ function atSyncMissionLockState(mode) {
         try { window.globalSyncDeploymentUI(window.lastApiResult); } catch (_) {}
       }
     } else {
-      if (window.isMissionLocked === false) return; // already unlocked — no-op
+      // The mirror (`window.isMissionLocked`) does NOT survive a page reload, so
+      // consulting it ALONE made this a no-op after a refresh: the boot-time
+      // load-order fallback sets the mirror to `false` (DashboardView's stale
+      // mission-state sweep), the guard below then returned early, and
+      // `mission_deployed_at` was never removed. That stale key is exactly what
+      // `hasActiveTripInProgress()` (TripDialerWidget) reads, so the dashboard
+      // kept offering "Your trip is live — View Active Trip" for a trip that was
+      // over (user report). The DEPLOY branch above already fixed this half of
+      // the same problem for the same reason ("reload-safe idempotency: the
+      // window mirror does not survive a page reload, so also consult the
+      // persisted flag"); this is the mirror of that fix.
+      var persistedLockedOnUnlock = !!(window.localStorage && window.localStorage.getItem('is_mission_locked') === 'true');
+      var hasDeployStamp = !!(window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+      if (window.isMissionLocked === false && !persistedLockedOnUnlock && !hasDeployStamp) return; // already unlocked — no-op
       window.isMissionLocked = false;
       try { window.localStorage.removeItem('is_mission_locked'); } catch (_) {}
       try { window.localStorage.removeItem('mission_deployed_at'); } catch (_) {}

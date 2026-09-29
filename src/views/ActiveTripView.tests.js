@@ -6066,6 +6066,36 @@ tester.group('Group 24-E — CONFIRM FORECAST label + tap confirms and advances 
 // the user stays on the Trail & Depart step (activetrip panel) and reaches
 // the Journal via the step's LOG MY TRIP CTA.
 tester.group('Group 24-D2 — deploy stays on the Trail step (activetrip panel, no journal jump)', function () {
+  // ── The unlock counterpart, after a reload ──
+  // atSyncMissionLockState's DEPLOY branch consults the PERSISTED lock flag
+  // because `window.isMissionLocked` does not survive a page reload. Its UNLOCK
+  // branch used the in-memory mirror alone, so after a refresh — where the boot
+  // sweep sets that mirror to `false` — it returned early as a "no-op" and left
+  // `mission_deployed_at` in storage. TripDialerWidget.hasActiveTripInProgress()
+  // reads exactly that key, so the dashboard kept offering "Your trip is live —
+  // View Active Trip" for a trip that was already over (user report).
+  //
+  // The function is a top-level declaration, so it resolves to the VM context
+  // global (`sandbox`), NOT `sandbox.window` — the same reason the note above
+  // says window overrides do not reach the module's own helpers.
+  {
+    const w = makeDefaultSandboxWindow();
+    const sbU = runOrchestratorInSandbox(w);
+    w.localStorage.setItem('is_mission_locked', 'true');
+    w.localStorage.setItem('mission_deployed_at', '1770000000000');
+    w.isMissionLocked = false;               // what the boot sweep leaves behind
+    tester.assert(typeof sbU.atSyncMissionLockState === 'function',
+      'the mission-lock sync is reachable as a context global (precondition)');
+    sbU.atSyncMissionLockState('not-deployed');
+    tester.assertEq(w.localStorage.getItem('mission_deployed_at'), null,
+      'unlock after a reload removes the deploy stamp even when the mirror reads false');
+    tester.assertEq(w.localStorage.getItem('is_mission_locked'), null,
+      'and clears the persisted lock flag too');
+    let threw = false;
+    try { sbU.atSyncMissionLockState('not-deployed'); } catch (e) { threw = true; }
+    tester.assert(!threw, 'a second unlock on clean state is still a safe no-op');
+  }
+
   const sandboxWindow = makeDefaultSandboxWindow();
   const panels = [];
   const doc = {
