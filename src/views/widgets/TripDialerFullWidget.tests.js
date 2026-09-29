@@ -53,6 +53,14 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerFullWidget.mjs'), 'utf8');
 const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+// D13: this widget reads the dashboard rule table and the dismissal accessors
+// from trip-dialer-facts.mjs, which the compact dialer reads too. `stripEsm`
+// drops the import, so the module's REAL source is injected into the sandbox —
+// otherwise every accessor reads as undefined and the advisor feed throws on
+// the first dismiss. Same pattern the shared resolver below follows, for the
+// same reason: a harness that does not mirror the real load order tests a
+// degraded path this app never takes.
+const factsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'trip-dialer-facts.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -130,6 +138,14 @@ function buildMockSlot() {
       // is precisely the dead-button shape this whole seam is about.
       if (selector === '[data-tp-dash-act]') return this._scanNodes('data-tp-dash-act');
       if (selector === '[data-tp-readiness-act]') return this._scanNodes('data-tp-readiness-act');
+      // The Proactive Advisor feed's three button families. Without these the
+      // advisor's wiring loop attached nothing, so an advisor card's action
+      // could not be clicked in this harness at all — and an unreachable
+      // action is the exact shape D13 shipped (a card whose button dismissed
+      // the card and opened nothing).
+      if (selector === '[data-tp-advisor-dismiss]') return this._scanNodes('data-tp-advisor-dismiss');
+      if (selector === '[data-tp-advisor-act]') return this._scanNodes('data-tp-advisor-act');
+      if (selector === '[data-tp-advisor-act2]') return this._scanNodes('data-tp-advisor-act2');
       return [];
     },
     _scanNodes(attr) {
@@ -251,6 +267,12 @@ function buildSandbox(opts) {
   // or it tests a degraded path this app never takes — the same rule the
   // compact Trip Dialer harness follows.
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
+  vm.runInContext(stripEsm(factsSrc), sb);
+  // `export const` becomes a lexically-scoped `const` under stripEsm, so it is
+  // not a sandbox property. A follow-up script in the same context CAN see it —
+  // which is how the tests below read the REAL table rather than re-parsing
+  // the module (a re-parse is a second copy of the rule list, in test form).
+  vm.runInContext('globalThis.__rules = DASHBOARD_ADVISOR_RULES;', sb);
   return { sandbox: sb };
 }
 
@@ -263,9 +285,21 @@ function fireClicks(slot) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('TripDialerFullWidget.mjs: static source check (no ESM, window-attached)', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'TripDialerFullWidget.mjs has NO `import ...;` statements');
+  await tester.group('TripDialerFullWidget.mjs: static source check (window-attached)', (t) => {
+    t.assert(/window\.mountTripDialerFull\s*=/.test(mjsSrc),
+      'mount function attached to window.mountTripDialerFull');
+    // D13 replaced "no imports" with "imports ONLY the one owner". The widget
+    // is window-attached (its contract), but it is loaded as an ES module by
+    // index-shell.html like every other widget, and 16 sibling window-attached
+    // widgets import — so the old assertion described this one file's history,
+    // not a constraint. What must hold now is the narrower thing: it reaches
+    // for no rule table of its own.
+    const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
+    t.assert(imports.length === 1, 'exactly one import (the shared owner); found ' + imports.length);
+    if (imports.length === 1) {
+      t.assert(imports[0][2] === '/js/widgets/trip-dialer-facts.mjs',
+        'the only import is the shared owner, not ' + imports[0][2]);
+    }
     t.assert(/window\.mountTripDialerFull\s*=/.test(mjsSrc),
       'mount function attached to window.mountTripDialerFull');
     t.assert(/window\.unmountTripDialerFull\s*=/.test(mjsSrc),
@@ -397,6 +431,138 @@ async function runTests() {
     t.assert(slotB._innerHTML.includes('id="tp-full-advisor-restore"'), 'dismissed suggestion → Restore button renders');
     t.assert(!slotB._innerHTML.includes('data-tp-advisor-dismiss="no_home_location"'), 'dismissed suggestion is filtered out of the feed');
     t.assert(slotB._innerHTML.includes('You have dismissed 1 suggestion'), 'dismissed + empty feed → restore copy renders');
+  });
+
+  // ── D13 (audit PR-SEP-9): the dashboard RULE TABLE, not just the dismissals ──
+  //
+  // D13's other claim is that the rule engine's *tables* are implemented twice:
+  // the compact dialer emits the rules, and this file carried its own copies of
+  // the two tables that consume them — the tag/heading map and the action
+  // router. Two hand-maintained lists is a promise to keep them equal, and it
+  // was broken: the engine emits 17 dashboard rules and these copies answered
+  // for 13. The four orphans rendered with a machine-derived label (the rule id
+  // uppercased) and, when clicked, fell off the end of the if/else chain: the
+  // card was DISMISSED and nothing opened — so it never came back.
+  await tester.group('D13: the advisor never answers a rule from a private list', (t) => {
+    // The inventory is DERIVED from the engine's own source. A hand-written
+    // list here would be the same duplication in test form, and it would
+    // quietly agree with a second omission — the failure this audit already
+    // recorded once ("a mutation that cannot apply looks exactly like a test
+    // that cannot fail").
+    const widgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerWidget.mjs'), 'utf8');
+    // Balanced-brace the ONE function, not a slice to a later marker: a slice
+    // that runs past its end swallows the trip-surface rule engine, and the
+    // inventory then lists ~36 rules of which 19 can never reach this widget —
+    // which reads as a wall of failures rather than the four that are real.
+    const at = widgetSrc.indexOf('function buildDashboardSuggestions(');
+    const open = widgetSrc.indexOf('{', at);
+    let depth = 0, end = -1;
+    for (let i = open; i < widgetSrc.length; i++) {
+      if (widgetSrc[i] === '{') depth++;
+      else if (widgetSrc[i] === '}') { depth--; if (depth === 0) { end = i; break; } }
+    }
+    const engine = widgetSrc.slice(open, end + 1);
+    const engineRules = [...new Set([...engine.matchAll(/\brule: '([a-z0-9_]+)'/g)].map((x) => x[1]))].sort();
+    t.assert(engineRules.length >= 15,
+      'only ' + engineRules.length + ' dashboard rules parsed from the engine — the derivation broke, '
+      + 'so every rule-coverage assertion below would be vacuous (anti-no-op floor)');
+    // Every rule the engine emits is a DASHBOARD rule (it marks them all
+    // `dashRule: true`), so the whole set can reach this widget's feed.
+    t.assert(engine.split('push({').length - 1 === engineRules.length,
+      'the engine pushes more suggestions than it names rules — one push has no rule, '
+      + 'so the coverage loop below would be checking something else');
+
+    // The four the private copies never answered for. Each is a distinct
+    // silent failure, so they are named rather than counted.
+    const orphans = ['api_key_missing', 'appearance_personalize', 'more_items', 'profile_incomplete'];
+    for (const r of orphans) {
+      t.assert(engineRules.includes(r), r + ' is no longer an engine rule — retire it from the orphan list');
+    }
+
+    // The duplication itself, asserted on the source. A rule-id-keyed literal
+    // map and an id-branching if/else chain are the same second copy spelled
+    // two ways, so both are refused.
+    t.assert(!/var meta = \{[\s\S]*?\}\[sug\.rule\]/.test(mjsSrc),
+      'this widget no longer carries its own rule-id → tag/heading table');
+    const router = mjsSrc.match(/function _runDashboardAdvisorAction[\s\S]*?\n}/);
+    t.assert(!!router, 'the advisor action router is still present (the behaviour must survive)');
+    if (router) {
+      t.assert(!/rule === '/.test(router[0]),
+        'the advisor action router no longer branches on literal rule ids');
+    }
+
+    // Behaviour: every rule the engine can emit renders a card carrying the
+    // table's OWN tag. The bug this replaces is subtler than "a card is
+    // missing": a rule with no table entry did not fail, it fell through to a
+    // fallback that rendered the rule id uppercased — which reads as a
+    // deliberate label. So the assertion is not "some card exists" but "this
+    // card is named by the table, and the table has an entry".
+    const lsAll = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbAll = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsAll } });
+    vm.runInContext(stripEsm(mjsSrc), sbAll.sandbox);
+    sbAll.sandbox.window.buildTripDialerDashboardSuggestions = function () {
+      return {
+        sugs: engineRules.map(function (r) {
+          return { cls: '', icon: '•', id: 'tp-dash-sug-' + r, rule: r, title: 'Trip Dialer',
+            html: 'body for ' + r, actionCls: 'tp-btn-action', actionLabel: 'Act ' + r,
+            actionId: 'tp-dash-act-' + r, dismissId: 'tp-dash-dsm-' + r,
+            weight: 50, dashRule: true, pluginId: 'system', action: 'Act' };
+        }),
+        total: engineRules.length,
+      };
+    };
+    const slotAll = buildMockSlot();
+    sbAll.sandbox.window.mountTripDialerFull(slotAll, { surface: 'dashboard' });
+    const table = sbAll.sandbox.__rules;
+    for (const r of engineRules) {
+      t.assert(!!table[r], r + ' has no entry in the shared rule table — its card would be '
+        + 'labelled with the rule id and its button would open nothing');
+    }
+    for (const r of engineRules) {
+      t.assert(slotAll._innerHTML.includes('data-tp-advisor-dismiss="' + r + '"'),
+        r + ' renders a card in the advisor feed');
+      if (table[r]) {
+        t.assert(slotAll._innerHTML.includes('>' + table[r].tag + '<'),
+          r + ' is labelled by the table ("' + table[r].tag + '"), not by a derived id');
+      }
+    }
+
+    // Behaviour: clicking an orphan's action opens a surface. Before the fix the
+    // click fell off the end of the chain — the card was dismissed and nothing
+    // was opened, which is the worst outcome because the dismissal is silent
+    // and permanent.
+    for (const r of orphans) {
+      const opened = [];
+      const ls = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+      const sb = buildSandbox({
+        overrides: {
+          i18nDict: {}, localStorage: ls,
+          window: {
+            globalShowPanel: (id) => { opened.push('show:' + id); },
+            globalOpenWidgetFullPanel: (id) => { opened.push('full:' + id); },
+            globalOpenPreferencesModal: (id) => { opened.push('prefs:' + id); },
+            globalRightInspector: { mountPanel: (id) => { opened.push('insp:' + id); return true; } },
+            globalShellMode: { set: (m) => { opened.push('mode:' + m); } },
+          },
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.buildTripDialerDashboardSuggestions = function () {
+        return { sugs: [{ cls: '', icon: '•', id: 'tp-dash-sug-' + r, rule: r, title: 'Trip Dialer',
+          html: 'body', actionCls: 'tp-btn-action', actionLabel: 'Act ' + r,
+          actionId: 'tp-dash-act-' + r, dismissId: 'tp-dash-dsm-' + r,
+          weight: 50, dashRule: true, pluginId: 'system', action: 'Act' }], total: 1 };
+      };
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+      const btn = slot.querySelectorAll('[data-tp-advisor-act]')[0];
+      t.assert(!!btn, r + ': the advisor renders an action button');
+      if (btn) {
+        btn.click();
+        t.assert(opened.length > 0,
+          r + ': clicking its action opens a surface (opened: ' + JSON.stringify(opened) + ')');
+      }
+    }
   });
 
   // The temporary Suggestion Debug tab + its tests were removed per user
