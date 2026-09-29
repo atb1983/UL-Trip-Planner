@@ -918,6 +918,25 @@
       if (clearFirst && currentCategory === 'Master Gear') {
         window.cachedGearItems = undefined;
         try { window.localStorage.removeItem('td_gear_closet'); } catch (_) {}
+        // PR-SEP-6b (audit D7): the SECOND key, which this clear was missing.
+        //
+        // `td_gear_closet` and `trip_dialed_master_gear_cache` are one value in
+        // two keys. Clearing only the primary left the mirror holding the whole
+        // previous closet — and gearClosetStore.readPersisted() reads
+        // `getItem(KEY) || ls.getItem(MIRROR_KEY)`, so the very next read fell
+        // through to the mirror and handed the old closet straight back.
+        //
+        // So "Replace" silently did not replace: the global was cleared, the
+        // primary was cleared, and the app then read the pre-import items as if
+        // the clear had never happened. The user would see their old gear and
+        // the import would merge into it. This is the same class as the 67/53
+        // incident, arrived at through a one-sided CLEAR rather than a
+        // one-sided write.
+        //
+        // `src/components/gearClosetData.mjs:84-85` and `:97-98` already clear
+        // both keys — the pattern existed in the codebase; this site was the
+        // exception, and it is now aligned rather than documented as special.
+        try { window.localStorage.removeItem('trip_dialed_master_gear_cache'); } catch (_) {}
       }
 
       // Local storage cache updates
