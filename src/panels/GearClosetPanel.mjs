@@ -137,6 +137,14 @@
       }
     } catch (_) { }
     try {
+      // PR-SEP-8c (audit D9): the read fallback is KEPT, and this is why. Unlike
+      // the three write branches it is not dead everywhere — the widget-preview
+      // stub (WidgetsPanel.html:2300) exposes getAll(), so this fires there and
+      // returns three FAKE items over the real closet. In the running app
+      // window.GearRepository is undefined and it never fires at all. Changing
+      // preview behaviour is not what D9 asks for, so the branch stays and its
+      // true reachability is recorded here rather than left to be misread as a
+      // second source of truth.
       var repo = window.GearRepository;
       if (repo && typeof repo.getAll === 'function') {
         var all = repo.getAll();
@@ -2762,15 +2770,20 @@
           }
           _notifyGearChanged();
 
-          // 2. Remove from GearRepository
-          if (window.GearRepository) {
-            targetItems.forEach(function (it) {
-              if (it && it.id && typeof window.GearRepository.deleteItem === 'function') {
-                window.GearRepository.deleteItem(it.id);
-              }
-            });
-            if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
-          }
+          // PR-SEP-8c (audit D9): the GearRepository branch is GONE. It was
+          // dead in the running app — nothing attaches window.GearRepository
+          // there, and the only definition anywhere is the widget-preview
+          // stub (src/components/WidgetsPanel.html:2300), which exposes ONLY
+          // getAll(). So `deleteItem` / `createItem` / `save` were never
+          // functions, and the branch guarded work that does not happen.
+          //
+          // That mattered beyond the dead bytes: the comment named a step
+          // ("Remove from GearRepository") that a reader would look for in a
+          // mirror which does not exist — and `cachedGearItems` is the only
+          // local truth, which is exactly what D1, D2 and D10 lean on to look
+          // like they worked. A claim of a second source is how the real one
+          // stops being checked.
+          // 2. (removed — see above)
 
           // 3. Clear browser AppCache for gear library
           try {
@@ -3748,12 +3761,8 @@
           console.warn('[GearCloset] LocalStorage write failed on single delete:', e);
         }
         _notifyGearChanged();
-        if (window.GearRepository) {
-          if (item.id && typeof window.GearRepository.deleteItem === 'function') {
-            window.GearRepository.deleteItem(item.id);
-          }
-          if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
-        }
+        // PR-SEP-8c (D9): the GearRepository branch is GONE — see the bulk
+        // delete above. Dead in the running app; the preview stub has no such methods.
 
         // Clear AppCache
         try {
@@ -3851,10 +3860,8 @@
         _persistCloset(items);
       } catch (_) { }
       _notifyGearChanged();
-      if (window.GearRepository && typeof window.GearRepository.createItem === 'function') {
-        window.GearRepository.createItem(dup);
-        if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
-      }
+      // PR-SEP-8c (D9): the GearRepository branch is GONE — see the bulk delete
+      // above. Dead in the running app; the preview stub has no createItem/save.
       if (window.API && typeof window.API.rpc === 'function') {
         // 'saveGearItem' is NOT an allowlisted RPC — it rejected silently and
         // the copy resurrected on the next server fetch. addGearItemServer is
