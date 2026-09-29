@@ -42,6 +42,32 @@
     } catch (_) { /* best-effort */ }
   }
 
+  // THE ONE writer for the closet's persisted pair.
+  //
+  // The closet is persisted under TWO keys - `td_gear_closet` and
+  // `trip_dialed_master_gear_cache` - and `_readItems` falls back from the first
+  // to the second. Every writer must therefore update BOTH, or the pair drifts
+  // and the next boot resurrects whatever the stale half still holds. Two sites
+  // wrote only `td_gear_closet` (the background-resolve writer and the item-merge
+  // writer), which is exactly how a confirmed delete could be undone: the delete
+  // cleared both keys, then one of those writers put a stale list back into the
+  // key the read PREFERS (user report: deleted all 67 items, the app confirmed
+  // it, and 53 were back on the next open).
+  //
+  // Deliberately not a migration or a key rename: the read order stays
+  // `td_gear_closet` first, so syncing the cache to the authoritative list
+  // cannot discard items the app was already treating as current.
+  function _persistCloset(items) {
+    if (!Array.isArray(items)) return;
+    var json = JSON.stringify(items);
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem('td_gear_closet', json);
+        window.localStorage.setItem('trip_dialed_master_gear_cache', json);
+      }
+    } catch (_) { /* best-effort - never break the write */ }
+  }
+
   // One-time heal on load (user request): legacy cached items that still
   // carry duplicated / ';'-joined / category-label tags show the old blob
   // everywhere until edited. Delegates to the canonical store heal
@@ -1333,6 +1359,26 @@
       + ' title="' + _t('panel.gearCloset.addInGroup', 'Add item in') + ' ' + _esc(label) + '" aria-label="' + _t('panel.gearCloset.addInGroup', 'Add item in') + ' ' + _esc(label) + '">+</button>';
   }
 
+  // One table column header: a decorative UL_ICONS mark beside the localized
+  // label (user request: "the headers could have some elegant icons"). The
+  // glyph is CHROME, not copy — aria-hidden, so the LABEL stays the accessible
+  // name and the sort caret (th[data-sort]::after) keeps its own place in the
+  // flow. Fail-soft: with no UL_ICONS loaded (early boot, or a test sandbox
+  // that does not include the UiKit) the header renders the plain word it
+  // always did, so the table never loses a column label.
+  //   opts = { sort, icon, title, key, label }
+  function _thCol(opts) {
+    var attrs = '';
+    if (opts.sort) attrs += ' data-sort="' + _esc(opts.sort) + '" aria-sort="none"';
+    if (opts.title) attrs += ' title="' + _esc(opts.title) + '"';
+    var text = _t(opts.key, opts.label);
+    var glyph = (window.UL_ICONS && window.UL_ICONS[opts.icon]) || '';
+    if (!glyph) return '<th' + attrs + '>' + text + '</th>';
+    return '<th' + attrs + '><span class="gc-th-lbl">'
+      + '<span class="ul-ico gc-th-ico" aria-hidden="true">' + glyph + '</span>'
+      + '<span>' + text + '</span></span></th>';
+  }
+
   // Default Group by (user request): Activity, which nests category and
   // subcategory inside each activity. The ⋯ menu still offers the flat
   // Category / Subcategory modes.
@@ -1790,12 +1836,12 @@
       html += '<div id="gc-view-table">'
         + '<table class="gc-table"><thead><tr>'
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="' + _t('panel.gearCloset.selectAll', 'Select all') + '" /></th>'
-        + '<th data-sort="name" aria-sort="none">' + _t('panel.gearCloset.colItem', 'Item / Model') + '</th>'
-        + '<th data-sort="brand" aria-sort="none">' + _t('panel.gearCloset.colBrand', 'Brand') + '</th>'
-        + '<th data-sort="cat" aria-sort="none">' + _t('panel.gearCloset.colCategory', 'Category') + '</th>'
-        + '<th data-sort="weight" aria-sort="none">' + _t('panel.gearCloset.colWeight', 'Weight') + '</th>'
-        + '<th data-sort="temp" aria-sort="none" title="' + _t('panel.gearCloset.bestForTemp', 'Best for temperature') + '">' + _t('panel.gearCloset.colTemp', 'Temp') + '</th>'
-        + '<th title="' + _t('panel.gearCloset.productLink', 'Product link') + '">' + _t('panel.gearCloset.colLink', 'Link') + '</th>'
+        + _thCol({ sort: 'name', icon: 'svgBox', key: 'panel.gearCloset.colItem', label: 'Item / Model' })
+        + _thCol({ sort: 'brand', icon: 'svgTag', key: 'panel.gearCloset.colBrand', label: 'Brand' })
+        + _thCol({ sort: 'cat', icon: 'svgLayers', key: 'panel.gearCloset.colCategory', label: 'Category' })
+        + _thCol({ sort: 'weight', icon: 'svgScale', key: 'panel.gearCloset.colWeight', label: 'Weight' })
+        + _thCol({ sort: 'temp', icon: 'svgThermometer', title: _t('panel.gearCloset.bestForTemp', 'Best for temperature'), key: 'panel.gearCloset.colTemp', label: 'Temp' })
+        + _thCol({ icon: 'svgLink', title: _t('panel.gearCloset.productLink', 'Product link'), key: 'panel.gearCloset.colLink', label: 'Link' })
         + '<th></th>'
         + '</tr></thead><tbody>';
       var _tableGroups = _computeGroups(items, _groupBy);
@@ -2101,7 +2147,9 @@
     var updateWithItems = function (items) {
       if (!Array.isArray(items)) return;
       window.cachedGearItems = items;
-      try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
+      // BOTH keys, via the one writer - a single-key write here is what let a
+      // background resolve undo a confirmed delete on the next boot.
+      _persistCloset(items);
       if (slotEl.isConnected) {
         // Re-capture at resolution time so whatever the user has selected
         // right now (not the pre-mount state) survives the data refresh.
@@ -3221,7 +3269,8 @@
           if (updatedItem.unit) merged.unit = updatedItem.unit;
           items[idx] = merged;
           window.cachedGearItems = items;
-          try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
+          // BOTH keys, via the one writer (same reason as the resolve path).
+          _persistCloset(items);
         }
         slotEl._gearFetched = false;
         mount(slotEl);
