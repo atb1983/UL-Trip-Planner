@@ -19,11 +19,11 @@ it does not have.
 `✅ RESOLVED` note in place: **D8** (one normalizer — `601af251`), **D1** (a duplicate create can no
 longer destroy the item it duplicates — `601af251`, `e44ca587`, `6acf4482`), **D2** (the weight-type
 flip persists — `866328f0`) and **D3** (a rename onto an owned name is refused and rolled back —
-`601af251`, `e60a1269`). **D1 was the ledger's only blocker.** Nothing else in §6 is closed: D4 is
-*partly* addressed and stays open (see below), and D5–D11 are untouched. The **D4** note matters
-because PR-SEP-2 changed the contract underneath it — the pack's "create it anyway" does not pass
-`allowDuplicate`, so it now lands on the closet's own prompt rather than the parallel item its copy
-promises.
+`601af251`, `e60a1269`). **D1 was the ledger's only blocker.** **D4** is now *partly* addressed: its
+prompt half shipped in `8670a471` (the pack's "create a separate item" threads PR-SEP-2's
+`allowDuplicate` through, so it delivers the parallel item its copy promises instead of asking
+twice), while its **unique-name minting** half — two Duplicates colliding on `<name> (Copy)` — is
+still unbuilt. **D5–D11 are untouched.**
 
 **Part II (§22–§25)** holds the gear domain's deep documents and the PR specs, absorbed from the
 files that used to sit beside this one (§22). One document, one numbering — the former
@@ -470,14 +470,17 @@ clears `_gearFetched`. `globalDuplicateGearFromDetail` also swallows its own fai
 
 **→ PR-SEP-1 (unique-name minting), PR-SEP-3 (corrected prompt copy).**
 
-> **🟡 PARTLY ADDRESSED — still open.** D1's own half is closed, but the two things this row asks
-> for are not. **No unique-name minting** has been built. And the pack's copy still over-promises:
-> `_gpAskDuplicateCreate` offers "create a separate item" but does not pass PR-SEP-2's
-> `allowDuplicate`, so that branch now lands the user on the *closet's* prompt asking the same
-> question a second time. The prompt is no longer untrue about data loss (nothing is destroyed any
-> more) but it is still untrue about what the user gets, and it now costs a round trip. Fixing this
-> means passing `allowDuplicate` through the pack's launch and correcting the copy to name what
-> actually happens.
+> **🟡 PARTLY ADDRESSED — still open.** D1's own half is closed, and the prompt half shipped in
+> `8670a471` (PR-SEP-3b): `_gpAskDuplicateCreate`'s "create a separate item" now threads PR-SEP-2's
+> `allowDuplicate` through the launch, so the copy is finally **true** — it promises a parallel item
+> and delivers one instead of asking the same question twice. The copy text is unchanged, which is
+> the point: it became accurate because the behaviour changed.
+>
+> **What remains is the other half this row asks for, and it is unbuilt: unique-name minting.**
+> Pressing Duplicate twice still mints the same `<name> (Copy)` both times, the sheets upsert
+> overwrites the first copy, and the panel shows two `(Copy)` rows while the server holds one until
+> the next mount clears `_gearFetched`. `globalDuplicateGearFromDetail` also still swallows its own
+> failure with `.catch(function () {})`. Those are the last pieces of D4.
 
 #### D5 — The legacy All Gear Manager is a second, complete Gear Closet that still ships and still warms
 
@@ -4270,7 +4273,7 @@ performance findings and are specified at §25.60–§25.66.
 |---|---|---|---|---|
 | **PR-SEP-1** → §25.1 | One seam decides whether a gear name is already owned **— landed `601af251`** | D8 (C4) | medium | — |
 | **PR-SEP-2** → §25.2 | A gear create or rename never overwrites an existing item **— landed `e44ca587` (create) + `e60a1269` (rename)** | D1, D3 (C6) | **blocker** ✅ | PR-SEP-1 |
-| **PR-SEP-3** → §25.3 | The closet refuses to create a duplicate, and the pack's prompt stops lying — **half landed `6acf4482`**: the closet half is done; **the pack's prompt copy is outstanding**, so D4 stays open | D1, D4 (C6) | high (D1 ✅, D4 open) | PR-SEP-1, PR-SEP-2 |
+| **PR-SEP-3** → §25.3 | The closet refuses to create a duplicate, and the pack's prompt stops lying — **landed `6acf4482` + `8670a471`**. D1 fully closed; D4's prompt half closed, its **unique-name minting** half not | D1, D4 (C6) | high (D1 ✅, D4 🟡) | PR-SEP-1, PR-SEP-2 |
 | **PR-SEP-4** → §25.4 | The weight-type flip persists through `setGearWeightTypeServer` **— landed `866328f0`** | D2 (C2) | high ✅ | — |
 | **PR-SEP-5** → §25.5 | Offline gear add/edit is queued, and a failed write stops being announced as success | D6, D10 (C3) | high | — |
 | **PR-SEP-6** → §25.6 | The closet's gear keys go through one storage adapter | D7 (C10) | medium | — |
