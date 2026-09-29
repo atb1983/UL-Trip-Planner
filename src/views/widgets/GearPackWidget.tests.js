@@ -22,10 +22,34 @@ class SimpleTester {
   group(name, fn) {
     console.log(`\n${name}`);
     const t = new SimpleTester();
-    return Promise.resolve(fn(t)).then(() => {
+    // A group that THROWS must not take the run with it. `Promise.resolve(fn(t))`
+    // never settles when `fn` throws synchronously, so the merge below was
+    // skipped AND the whole promise chain rejected - every group after the throw
+    // went unreported, which made the failure count a function of GROUP ORDER
+    // rather than of the code. That is what made a fixture migration look like it
+    // kept converging and then jumping: the counts were truncated, not real.
+    // The throw is recorded as a group-level failure and the run continues.
+    let ran;
+    try {
+      ran = Promise.resolve(fn(t));
+    } catch (err) {
+      return this._absorb(t, name, err);
+    }
+    return ran.then(
+      () => this._absorb(t, name, null),
+      (err) => this._absorb(t, name, err),
+    );
+  }
+  _absorb(t, name, err) {
+    if (err) {
+      const msg = 'group threw before finishing: ' + (err && err.message ? err.message : String(err));
+      this.passed += t.passed; this.failed += t.failed + 1;
+      this.failures.push(...t.failures, msg);
+      console.log(`  ✗ ${msg}`);
+    } else {
       this.passed += t.passed; this.failed += t.failed;
       this.failures.push(...t.failures);
-    });
+    }
   }
   assert(cond, msg) {
     if (cond) { this.passed++; }
@@ -583,10 +607,16 @@ function recChip(html) {
   const close = html.indexOf('</span>', i);
   return close === -1 ? null : html.slice(open, close + 7);
 }
+// These read a chip that may be ABSENT. They used to throw on null
+// (`chip.replace`), which - via the group's synchronous throw - killed the rest of
+// the run (see SimpleTester.group). A missing chip is an ordinary test
+// condition, so the readers answer null/'' and let the ASSERTION report it.
 function chipBody(chip) {
+  if (!chip) return null;
   return chip.replace(/^[^>]*>/, '').replace(/<\/span>$/, '');
 }
 function chipAttr(chip, name) {
+  if (!chip) return null;
   const m = new RegExp(name + '="([^"]*)"').exec(chip);
   return m ? m[1] : null;
 }
