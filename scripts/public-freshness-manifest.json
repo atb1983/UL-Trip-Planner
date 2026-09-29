@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "707ac8a90fbb2bdc",
+      "dest": "8028592e4a93967f",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -33,7 +33,7 @@
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
-        "src/components/GearEditDialog.html": "d0807ca937515950",
+        "src/components/GearEditDialog.html": "c8ab24613cffcfe6",
         "src/components/GearItemDetail.mjs": "d67a9ca7cbf92222",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "a36ea631064ddb0f",
@@ -114,7 +114,7 @@
         "src/panels/FontSizePanel.css": "0de295aad242a8ae",
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
         "src/panels/GearClosetPanel.css": "e44d6bfb6f88e8bf",
-        "src/panels/GearClosetPanel.mjs": "2fa3ef3e66d52edc",
+        "src/panels/GearClosetPanel.mjs": "daa4eeb4f53525a1",
         "src/panels/GearOptimizerPanel.css": "fe8cb62c5b5d257d",
         "src/panels/GearOptimizerPanel.mjs": "d8103e562be00888",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
@@ -227,7 +227,7 @@
         "src/utils/UiKit.html": "009322a5ed0c5afe",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "b0f580c24925f024",
+        "src/utils/ver.html": "ba7489cb48b9df8d",
         "src/views/ActiveTripView.html": "656ed35fb0c4948c",
         "src/views/ActiveTripView.mjs": "b4d263fbe4c8844f",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -330,7 +330,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "ca8d4db9f86aee7f",
+      "dest": "d5c68ddc2b36fca6",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

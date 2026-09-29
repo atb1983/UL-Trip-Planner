@@ -3282,8 +3282,26 @@
           }
         })
         .catch(function (err) {
-          console.warn('[GearCloset] inline edit saved locally, but the server write failed (will not survive reload):',
-            (err && err.message) || err);
+          // PR-SEP-5b (D6): this was a console.warn, so an offline edit was
+          // applied to the local cache, announced by _notifyGearChanged, and
+          // then silently discarded at the next fetch. The user had no way to
+          // know the change was not going to survive.
+          //
+          // The edit is now QUEUED, so the work is not lost — the closet can
+          // replay it because the handler above is registered here rather than
+          // in a panel that may never mount. The user is still told, because a
+          // queued edit is not a saved one.
+          try {
+            if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+              window.OfflineQueueService.enqueue('gear_item_edit', { origName: originalName, payload: vocab });
+            }
+          } catch (_) { /* queueing must never break the panel */ }
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Could not save your change to "' + originalName + '" yet. It is queued and will sync when you are back online.', 'error');
+          }
+          if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+            globalThis._Logger.warn('[GearCloset] inline edit queued, not saved', { name: originalName, reason: (err && err.message) || err });
+          }
         });
     }
   }
@@ -4666,6 +4684,39 @@
   }
 
   try {
+    // PR-SEP-5b (audit D6): the closet could QUEUE an edit but had no handler
+    // for it — `gear_item_edit` was registered only by the Gear Optimizer panel,
+    // so a queued closet edit silently replayed as a no-op unless that panel had
+    // been mounted in the same session. And `gear_item_add` existed nowhere at
+    // all, so an offline add had no way back to the server even in principle.
+    //
+    // Both are registered HERE, by the panel that produces them. A queue type
+    // whose handler lives in a different panel is a queue type that silently
+    // drops work, which is the same "reports success, changes nothing" shape as
+    // the rest of D6 — just with the failure arriving minutes later and
+    // attributed to nothing.
+    if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.registerHandler === 'function') {
+      window.OfflineQueueService.registerHandler('gear_item_add', function (payload) {
+        var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
+        if (api && payload && payload.payload) {
+          // A queued add is a DELIBERATE duplicate when it came from one of the
+          // "add it anyway" paths, so it replays with the same opt-in it was
+          // made under — otherwise the replay would be refused by PR-SEP-2 and
+          // the user's item would vanish a second time.
+          return api.rpc('addGearItemServer', payload.payload,
+            payload.allowDuplicate ? { allowDuplicate: true } : undefined);
+        }
+        return Promise.resolve();
+      });
+      window.OfflineQueueService.registerHandler('gear_item_edit', function (payload) {
+        var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
+        if (api && payload && payload.origName && payload.payload) {
+          return api.rpc('editGearItemServer', payload.origName, payload.payload);
+        }
+        return Promise.resolve();
+      });
+    }
+
     if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.registerHandler === 'function') {
       window.OfflineQueueService.registerHandler('gear_item_delete', function (payload) {
         var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
