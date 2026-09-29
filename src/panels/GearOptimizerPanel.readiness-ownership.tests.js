@@ -1,0 +1,84 @@
+/**
+ * GearOptimizerPanel.readiness-ownership.tests.js — the readiness score counts
+ * what the user OWNS, not what the catalog can answer.
+ *
+ * WHY (user report: "gear readiness is showing 100% … it is showing 100% even
+ * when there are no items in my closet. GHOSTS shouldn't count"): `_layerCoverage`
+ * returned `ok: true` whenever the engine could name a catalog SUGGESTION for a
+ * layer. With an empty closet every required layer therefore resolved "has a
+ * suggestion" → every layer covered → the score read as full readiness for a
+ * closet holding nothing. The score's question is "of what the system
+ * recommends, how much do I actually own", so a ghost is not coverage.
+ *
+ * THE SURFACE PINNED HERE is the fraction the panel actually renders — the
+ * per-band "n of m layers present" hint and the "n/m layers" row title. An
+ * earlier version of this test looked for a percentage dial, matched nothing,
+ * and passed against the BUGGY code; both tests now read a string the panel
+ * really emits, and there is no early return for "not rendered" — if the
+ * surface disappears, this fails instead of going quiet.
+ *
+ * This pins the SCORE only. The same `ok` flag also drives the row badge and the
+ * per-layer coverage state, where "the engine answers this layer" is the right
+ * thing to say — which is why the fix is a separate `ghost` flag rather than
+ * flipping `ok` and silently rewriting every badge.
+ */
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadPanelHarness } = require('../../scripts/audit-gear-parity.mjs');
+
+const H = loadPanelHarness();
+const PANEL = process.env.TD_GOP_PANEL || 'GearOptimizerPanel.mjs';
+
+function loadPanel(closet) {
+  return H.loadPanel(PANEL, {
+    localStorage: {
+      getItem: (k) => ({
+        td_gop_cat: 'Clothing',
+        td_gop_view: 'table',
+        td_gop_mode: 'recommended',
+        td_gop_sim: '1',
+        td_gop_temp: '6',
+        td_gop_weather: 'clear',
+        td_gop_style: 'day',
+        td_gop_act: 'hiking',
+      }[k] || null),
+      setItem() {}, removeItem() {},
+    },
+    cachedGearItems: closet,
+    globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+}
+
+/** Every "n of m layers present" the panel rendered, as [n, m] pairs. */
+function fractions(html) {
+  const out = [];
+  const re = /(\d+)\s+of\s+(\d+)\s+layers present/g;
+  let m;
+  while ((m = re.exec(html)) !== null) out.push([Number(m[1]), Number(m[2])]);
+  return out;
+}
+
+test('an EMPTY closet scores zero, not full readiness', () => {
+  const html = loadPanel([]).GearOptimizerPanel.getContent({});
+  const fr = fractions(html);
+  assert.ok(fr.length > 0,
+    'the panel rendered its layer fraction at all (got none — the surface moved)');
+  for (const [n, total] of fr) {
+    assert.equal(n, 0,
+      'with nothing owned, no band may report layers present (got ' + n + '/' + total + ')');
+  }
+});
+
+test('owning a required layer RAISES the score (ghosts excluded, real gear counted)', () => {
+  const bare = fractions(loadPanel([]).GearOptimizerPanel.getContent({}));
+  const owned = fractions(loadPanel([
+    { name: 'Merino Base Layer', category: 'Clothing', weight: 150, bestForTemp: 'any', bestForActivity: 'any' },
+  ]).GearOptimizerPanel.getContent({}));
+  assert.ok(bare.length > 0 && owned.length > 0, 'both panels rendered their fraction');
+  assert.ok(owned[0][0] > bare[0][0],
+    'owning a required base layer must move the score off zero — excluding ghosts ' +
+    'must not also exclude real gear (empty=' + bare[0][0] + ', owned=' + owned[0][0] + ')');
+});

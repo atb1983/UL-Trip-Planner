@@ -1464,7 +1464,19 @@
     if (cell.reuse.length || cell.xReuse.length) {
       return { ok: true, reuse: true, risk: cell.reuseRisky };
     }
-    if (cell.sugs.length) return { ok: true, reuse: false, risk: false };
+    // A layer the catalog can ANSWER but the user does not OWN is a GHOST, not
+    // coverage. It used to return `ok: true`, so with an empty closet every layer
+    // fell through to "has a suggestion" and the readiness dial read 100% for a
+    // closet holding nothing (user report). The dial's question is "of what the
+    // system recommends, how much do I actually own", so the score excludes it
+    // (see `_coverageFraction`).
+    //
+    // `ok` stays TRUE here on purpose: it also drives the row badge and the
+    // per-layer coverage STATE, where "the engine answers this layer" is the
+    // right thing to say. Only the SCORE is about ownership. The `ghost` flag is
+    // what lets the two questions be told apart instead of one flag answering
+    // both.
+    if (cell.sugs.length) return { ok: true, reuse: false, risk: false, ghost: true };
     return NONE;
   }
 
@@ -1543,14 +1555,15 @@
     var byReuse = 0;
     for (var i = 0; i < spec.req.length; i++) {
       var cov = _layerCoverage(catKey, spec.req[i], tempKey, actKey);
-      if (cov.ok) satisfied++;
+      // A ghost (a catalog suggestion the user does not own) is NOT coverage.
+      if (cov.ok && !cov.ghost) satisfied++;
       if (cov.reuse) byReuse++;
     }
     for (var g = 0; g < spec.anyOf.length; g++) {
       var grp = spec.anyOf[g];
       for (var m = 0; m < grp.length; m++) {
         var gcov = _layerCoverage(catKey, grp[m], tempKey, actKey);
-        if (gcov.ok) { satisfied++; if (gcov.reuse) byReuse++; break; }
+        if (gcov.ok && !gcov.ghost) { satisfied++; if (gcov.reuse) byReuse++; break; }
       }
     }
     return { satisfied: satisfied, total: spec.req.length + spec.anyOf.length, reuse: byReuse };
