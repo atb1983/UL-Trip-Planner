@@ -4099,12 +4099,28 @@
     }
     if (!originalName || window._editingGearItemData?._forceCreate === true) {
       _gearLog('info', 'calling API.rpc("addGearItemServer", updatedItem) → POST /api/rpc', { name: updatedItem.item });
-      window.API.rpc('addGearItemServer', updatedItem)
+      window.API.rpc('addGearItemServer', updatedItem,
+        window._editingGearItemData?._allowDuplicate ? { allowDuplicate: true } : undefined)
         .then(function (result) {
           // PR-SEP-3: a refusal is NOT a failure to report — it is a question to
           // ask. Anything else (a real error, or the success shape) keeps the
           // original handling, so this branch cannot change an unrelated outcome.
-          if (result && result.duplicate) { askDuplicateCreate(result, updatedItem); return; }
+          // PR-SEP-3b: the pack's "create a separate item" sets this on the
+          // prefill, so a deliberate duplicate is written on the FIRST attempt
+          // instead of prompting again for a decision the user already made. It
+          // is a flag the caller must set deliberately; nothing else sets it, and
+          // the create guard still refuses everything that does not.
+          if (result && result.duplicate && !window._editingGearItemData?._allowDuplicate) {
+            askDuplicateCreate(result, updatedItem); return;
+          }
+          if (result && result.duplicate && window._editingGearItemData?._allowDuplicate) {
+            // The caller already asked and was told. Re-issuing with the opt-in
+            // is the user's standing decision, not a silent overwrite.
+            window.API.rpc('addGearItemServer', updatedItem, { allowDuplicate: true })
+              .then(handleSuccess)
+              .catch(handleFailure);
+            return;
+          }
           handleSuccess(result);
         })
         .catch(handleFailure);
