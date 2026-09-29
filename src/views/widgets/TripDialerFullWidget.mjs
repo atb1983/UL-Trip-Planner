@@ -36,6 +36,21 @@
 
 'use strict';
 
+// D13 (audit PR-SEP-9): the dashboard rule table and the two dismissal
+// accessors are owned by ONE module, shared with the compact dialer that owns
+// the rule engine. This widget used to carry its own copy of both tables and
+// had fallen four rules behind — the symptom was a card labelled with its own
+// machine id, and an action button that dismissed the card and opened nothing.
+import {
+  readDismissed,
+  restoreAllSuggestions,
+  readDashboardDismissed,
+  dismissDashboardSuggestionId,
+  restoreAllDashboardSuggestions,
+  advisorMeta,
+  runDashboardAdvisorAction,
+} from '/js/widgets/trip-dialer-facts.mjs';
+
 var FULL_CSS = ''
   + '.tp-full-panel{display:flex;flex-direction:column;gap:12px;padding:14px 16px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc);background:var(--card-glass,rgba(13,20,36,0.85));backdrop-filter:blur(20px);border-radius:var(--radius-lg,16px);border:1px solid var(--border-subtle,rgba(255,255,255,0.08))}'
   + '.tp-full-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--border-medium,rgba(255,255,255,0.12))}'
@@ -451,20 +466,11 @@ function _readTripStops(draft) {
   return out;
 }
 
-function _dismissedList() {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
-  try {
-    var raw = window.localStorage.getItem('td_guide_dismissed_suggestions');
-    if (!raw) return [];
-    var list = JSON.parse(raw);
-    return Array.isArray(list) ? list : [];
-  } catch (_) { return []; }
-}
-
-function _restoreDismissed() {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try { window.localStorage.removeItem('td_guide_dismissed_suggestions'); } catch (_) {}
-}
+// D13: the dismissal accessors now come from trip-dialer-facts.mjs (imported
+// above). The local `_dismissedList` / `_restoreDismissed` and the advisor's
+// `_dashboardAdvisorDismissed` / `_dashboardAdvisorDismiss` /
+// `_dashboardAdvisorRestoreAll` were byte-identical copies of the compact
+// widget's, so a change to the store's shape had to land twice.
 
 // Canonical storage readers (audit 2026-08): the dashboard telemetry and
 // readiness counts must agree with the compact dialer and every other
@@ -897,7 +903,7 @@ function mountTripDialerFull(slotEl, props) {
     + '</div>';
 
   // ── Section 3: advisor controls (restore dismissed) ──
-  var dismissed = _dismissedList();
+  var dismissed = readDismissed();
   var section2Html = '<div class="tp-full-box" data-box="advisor">'
     + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.advisorHead', '💡 Proactive Advisor Controls') + '</span>'
     + (dismissed.length > 0
@@ -1019,7 +1025,7 @@ function mountTripDialerFull(slotEl, props) {
   if (restoreBtn) {
     restoreBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      _restoreDismissed();
+      restoreAllSuggestions();
       mountTripDialerFull(slotEl, props);
     });
   }
@@ -1071,33 +1077,11 @@ function _dashboardTab(label, tab, badge, active) {
 // of dismissible suggestion cards (tag / heading / ✕ / body / actions). The
 // rule engine lives in the compact TripDialerWidget (window.buildTripDialer-
 // DashboardSuggestions); the full widget only renders + wires it — no
-// duplicated rules. Dismissals use the same dashboard-only key
-// (td_guide_dashboard_dismissed) the rule engine already reads.
-function _dashboardAdvisorDismissed() {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
-  try {
-    var raw = window.localStorage.getItem('td_guide_dashboard_dismissed');
-    if (!raw) return [];
-    var list = JSON.parse(raw);
-    return Array.isArray(list) ? list : [];
-  } catch (_) { return []; }
-}
-
-function _dashboardAdvisorDismiss(rule) {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    var list = _dashboardAdvisorDismissed();
-    if (list.indexOf(rule) === -1) {
-      list.push(rule);
-      window.localStorage.setItem('td_guide_dashboard_dismissed', JSON.stringify(list));
-    }
-  } catch (_) {}
-}
-
-function _dashboardAdvisorRestoreAll() {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try { window.localStorage.removeItem('td_guide_dashboard_dismissed'); } catch (_) {}
-}
+// duplicated rules, and (D13) no duplicated rule TABLE either: what a rule is
+// called and what its button opens is asked of trip-dialer-facts.mjs, the one
+// owner the compact dialer reads too. Dismissals use the same dashboard-only
+// key (td_guide_dashboard_dismissed) the rule engine already reads, through
+// the same accessors.
 
 function _advisorTintClass(cls) {
   var c = String(cls || '');
@@ -1109,39 +1093,21 @@ function _advisorTintClass(cls) {
 }
 
 function _advisorMeta(sug) {
-  var meta = {
-    draft_in_progress:      { tag: 'TRIP DRAFT',      heading: 'Trip Draft in Progress' },
-    no_home_location:       { tag: 'SETUP BASE',      heading: 'No Home Location' },
-    gear_closet_empty:      { tag: 'GEAR CLOSET',     heading: 'Gear Closet Empty' },
-    favourites_empty:       { tag: 'FAVOURITES',      heading: 'No Favourites Saved' },
-    no_saved_routes:        { tag: 'SAVED ROUTES',    heading: 'No Saved Routes' },
-    tips_not_started:       { tag: 'TIPS',            heading: 'Travel Tips' },
-    achievements_unlocked:  { tag: 'ACHIEVEMENTS',    heading: 'Achievements Unlocked' },
-    nearby_celestial_event: { tag: 'CELESTIAL',       heading: 'Stargazing Window' },
-    plugins_discover:       { tag: 'PLUGINS',         heading: 'Plugins Switched Off' },
-    active_trip_inprogress: { tag: 'ACTIVE TRIP',     heading: 'Trip is Live' },
-    weather_planning_window: { tag: 'WEATHER WINDOW', heading: 'Clear Weather Window' },
-    trip_history:           { tag: 'TRIP HISTORY',    heading: 'Past Trips' },
-    all_set_ready:          { tag: 'ALL SET',         heading: 'Ready for Your Next Trip' }
-  }[sug.rule];
-  if (meta) {
-    return {
-      // Tag stays English/mono like the mockup's code-style chips (TRIP DRAFT,
-      // CELESTIAL, GEAR RADAR); only the heading is localized.
-      tag: meta.tag,
-      heading: _t(detectLocale(), 'dashboard.widget.tripDialerFull.advisorHead_' + sug.rule, meta.heading)
-    };
-  }
-  var r = String(sug.rule || '').replace(/[_-]+/g, ' ').trim();
-  return {
-    tag: r ? r.toUpperCase() : 'SYSTEM',
-    heading: r || 'Suggestion'
-  };
+  // D13: the rule's tag/heading is asked of the one owner, not read out of a
+  // private map. The tag stays English/mono like the mockup's code-style chips
+  // (TRIP DRAFT, CELESTIAL, GEAR RADAR); only the heading is localized. A rule
+  // with no entry in that table is a BUG, and `advisorMeta` flags it — the old
+  // copy could not tell the difference and rendered the rule id uppercased,
+  // which is what a reader sees as a deliberate label.
+  var locale = detectLocale();
+  return advisorMeta(sug.rule, function (key, fallback) {
+    return _t(locale, key, fallback);
+  });
 }
 
 function _dashboardAdvisorHtml(locale, draft) {
   var sugs = _dashboardAdvisorSuggestions(locale, draft);
-  var dismissed = _dashboardAdvisorDismissed();
+  var dismissed = readDashboardDismissed();
   var visible = [];
   for (var i = 0; i < sugs.length; i++) {
     if (dismissed.indexOf(sugs[i].rule) === -1) visible.push(sugs[i]);
@@ -1203,74 +1169,21 @@ function _advisorBtnClass(cls) {
 }
 
 // Dashboard advisor drill-down: routes the canonical action label to the same
-// seams the compact widget's action wiring uses (no duplicated business logic).
-function _runDashboardAdvisorAction(rule, slotEl, props) {
-  _dashboardAdvisorDismiss(rule);
+// seams the compact widget's action wiring uses — through the ONE rule table
+// both read (D13), rather than this file's own copy of it.
+//
+// That copy is what broke: it covered 13 of the 17 rules the engine emits, so
+// `api_key_missing`, `appearance_personalize`, `more_items` and
+// `profile_incomplete` fell off the end of this chain. The click still
+// DISMISSED the card (the first line, before the chain), and then opened
+// nothing — a silent, permanent loss of a suggestion the user could act on.
+// It also had drifted for rules it DID cover: `nearby_celestial_event` opened
+// only the condensed sky panel here while the compact widget escalated to the
+// full view, and the secondary action of a two-button card routed to the same
+// branch as the primary, so "Import" opened the closet.
+function _runDashboardAdvisorAction(rule, slotEl, props, slot) {
   try {
-    if (rule === 'draft_in_progress' || rule === 'all_set_ready') {
-      if (typeof document !== 'undefined') {
-        var btn = document.getElementById('at-btn-back-designer');
-        if (btn && typeof btn.click === 'function') { btn.click(); return; }
-      }
-      window.__tdEditActivePending = true;
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('designing');
-      } else if (typeof window.globalReturnToDesigner === 'function') {
-        window.globalReturnToDesigner();
-      }
-    } else if (rule === 'active_trip_inprogress') {
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('deployed');
-      } else if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('activetrip');
-      }
-    } else if (rule === 'no_home_location') {
-      // Canonical home-base entry point: mount the set-location panel in the
-      // right inspector (registered as 'set-location' — the old 'location'
-      // id was unregistered and silently did nothing).
-      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        try { window.globalRightInspector.mountPanel('set-location'); } catch (_) {}
-      } else if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('set-location');
-      }
-    } else if (rule === 'gear_closet_empty') {
-      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearCloset');
-    } else if (rule === 'favourites_empty') {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('favourites');
-      else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Favourites');
-    } else if (rule === 'no_saved_routes') {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('saved-routes');
-      else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('SavedRoutes');
-    } else if (rule === 'tips_not_started') {
-      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Tips');
-    } else if (rule === 'achievements_unlocked') {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('achievements');
-      else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Achievements');
-    } else if (rule === 'nearby_celestial_event') {
-      // The dedicated CelestialOutlook full panel was retired; the Celestial Outlook
-      // inspector is the single sky surface for this suggestion.
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('celestial');
-    } else if (rule === 'plugins_discover') {
-      if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal('plugins');
-      else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
-      else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('preferences');
-    } else if (rule === 'weather_planning_window') {
-      // Plan in the Window → the Trip Designer (same forward seam as
-      // all_set_ready — the card points at a clear window to start in).
-      if (typeof document !== 'undefined') {
-        var btn = document.getElementById('at-btn-back-designer');
-        if (btn && typeof btn.click === 'function') { btn.click(); return; }
-      }
-      window.__tdEditActivePending = true;
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('designing');
-      } else if (typeof window.globalReturnToDesigner === 'function') {
-        window.globalReturnToDesigner();
-      }
-    } else if (rule === 'trip_history') {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('history');
-      else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('TripHistory');
-    }
+    runDashboardAdvisorAction(rule, slot);
   } catch (_) { /* best-effort drill-down */ }
   mountTripDialerDashboard(slotEl, props);
 }
@@ -1846,7 +1759,7 @@ function _wireDashboardAdvisor(slotEl, props) {
   for (var i = 0; i < dismissBtns.length; i++) (function (b) {
     b.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      _dashboardAdvisorDismiss(b.getAttribute('data-tp-advisor-dismiss'));
+      dismissDashboardSuggestionId(b.getAttribute('data-tp-advisor-dismiss'));
       mountTripDialerDashboard(slotEl, props);
     });
   })(dismissBtns[i]);
@@ -1861,14 +1774,14 @@ function _wireDashboardAdvisor(slotEl, props) {
   for (var a2 = 0; a2 < act2Btns.length; a2++) (function (b) {
     b.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      _runDashboardAdvisorAction(b.getAttribute('data-tp-advisor-act2'), slotEl, props);
+      _runDashboardAdvisorAction(b.getAttribute('data-tp-advisor-act2'), slotEl, props, 'secondary');
     });
   })(act2Btns[a2]);
   var restore = slotEl.querySelector('#tp-full-advisor-restore');
   if (restore) {
     restore.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      _dashboardAdvisorRestoreAll();
+      restoreAllDashboardSuggestions();
       mountTripDialerDashboard(slotEl, props);
     });
   }

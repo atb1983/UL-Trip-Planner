@@ -61,6 +61,9 @@ const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 
 // the REAL module source is injected into the sandbox — the same pattern
 // GearPackWidget.tests.js uses — and its listener binds against the mock window.
 const gearCoreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
+// D13: the shared owner of the dismissal accessors, the forward seams and the
+// dashboard rule table. The full widget reads it too, which is the point.
+const factsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'trip-dialer-facts.mjs'), 'utf8');
 
 function buildMockSlot(id) {
   // Default surface: the Active-Trip canvas (slot-trip-dialer-at). The trip
@@ -282,6 +285,12 @@ function buildSandbox(opts) {
   // to this bridge, so the harness must mirror the include order.
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
   try { vm.runInContext(stripEsm(gearCoreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
+  // D13: the dialer reads the dismissal accessors, the forward seams and the
+  // dashboard rule table from trip-dialer-facts.mjs — the ONE owner the full
+  // widget reads too (index-shell.html imports it before this widget, so the
+  // order is real). `stripEsm` drops the import statement, so the module's
+  // actual source is injected, exactly as the two bridges above are.
+  vm.runInContext(stripEsm(factsSrc), sb);
   // The CHECKLIST WRITE bridge. In the app this is published by GearPackWidget
   // at MODULE scope, and the shell imports that module unconditionally
   // (index-shell.html:1751), so the dialer always finds it; the harness loads
@@ -372,9 +381,19 @@ function weatherDataWithWindyCamp() {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('TripDialerWidget.mjs: static source check (no ESM, window-attached)', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'TripDialerWidget.mjs has NO `import ...;` statements');
+  await tester.group('TripDialerWidget.mjs: static source check (window-attached)', (t) => {
+    // D13 replaced "no imports" with "imports ONLY the one owner". The widget is
+    // window-attached (its contract), but index-shell.html loads it as an ES
+    // module like every other widget, and 16 sibling window-attached widgets
+    // import — so the old assertion described this file's history rather than a
+    // constraint, and it is what let the widget carry a private copy of the
+    // rule table the full widget also carried.
+    const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
+    t.assert(imports.length === 1, 'exactly one import (the shared owner); found ' + imports.length);
+    if (imports.length === 1) {
+      t.assert(imports[0][2] === '/js/widgets/trip-dialer-facts.mjs',
+        'the only import is the shared owner, not ' + imports[0][2]);
+    }
     t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
       'TripDialerWidget.mjs has NO `export ...` statements');
     t.assert(/window\.mountTripDialerWidget\s*=/.test(mjsSrc),
@@ -5556,6 +5575,10 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     delete sb.sandbox.window.__tdTripShapeFacts;
     const noCore = { console: console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: sb.sandbox.window, Date: Date };
     vm.createContext(noCore);
+    // The rule table's owner still loads here: this group removes ONE seam
+    // (GearPackCore, the trip-shape owner) to prove the gate fails closed, and
+    // omitting a second, unrelated one would test a state the app never has.
+    vm.runInContext(stripEsm(factsSrc), noCore);
     vm.runInContext(stripEsm(mjsSrc), noCore);
     t.assert(noCore.window.__tdTripShapeFacts === undefined,
       'precondition: the shape owner really is absent in this sandbox');

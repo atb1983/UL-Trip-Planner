@@ -33,6 +33,30 @@
 
 'use strict';
 
+// D13 (audit PR-SEP-9): the two dismissal accessors, the two forward seams and
+// the dashboard rule table are owned by trip-dialer-facts.mjs, which the full
+// widget reads too. This file kept private copies of all four, which is how the
+// two surfaces came to disagree about what a rule is called and what its button
+// opens — and how four of the seventeen rules the engine below emits ended up
+// with no answer at all on the other side.
+//
+// It was imported here to make that one owner. The widget stays window-attached
+// (`window.mountTripDialerWidget`); it is loaded as an ES module by
+// index-shell.html like every other widget, and 16 sibling window-attached
+// widgets already import — so the old "no ESM" self-description was a snapshot
+// of this one file, not a platform constraint.
+import {
+  readDismissed,
+  isSuggestionDismissed,
+  dismissSuggestionId,
+  restoreAllSuggestions,
+  isDashboardSuggestionDismissed,
+  dismissDashboardSuggestionId,
+  runDashboardAdvisorAction,
+  openTripDesigner,
+  openCelestialOutlookFullPanel,
+} from '/js/widgets/trip-dialer-facts.mjs';
+
 // ── Scoped Design-Token CSS (.tp-*) ──────────────────────────────────────────
 var TP_CSS = ''
   + '.tp-widget-shell{border:1px solid rgba(99,102,241,0.22)}'
@@ -966,67 +990,15 @@ function readCrewCount() {
   return humans > 0 ? humans : 1;
 }
 
-// ── Dismissal persistence (td_guide_dismissed_suggestions, JSON string[]) ──
-function readDismissed() {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
-  try {
-    var raw = window.localStorage.getItem('td_guide_dismissed_suggestions');
-    if (!raw) return [];
-    var list = JSON.parse(raw);
-    return Array.isArray(list) ? list : [];
-  } catch (_) { return []; }
-}
+// ── Dismissal persistence ──────────────────────────────────────────────────
+// D13: `td_guide_dismissed_suggestions` (trip-bound) and
+// `td_guide_dashboard_dismissed` (app-level) are two stores on purpose — the
+// dashboard's trip-agnostic state must not be invalidated by the Active Trip's
+// trip fingerprint (spec §12.5). Only the ACCESSORS are shared, and they now
+// live in trip-dialer-facts.mjs with the full widget's copies deleted: these
+// were byte-identical duplicates, so a change to the store's shape had to land
+// twice. The keys themselves stay exactly as they were.
 
-function isSuggestionDismissed(id) {
-  return readDismissed().indexOf(id) !== -1;
-}
-
-function dismissSuggestionId(id) {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    var list = readDismissed();
-    if (list.indexOf(id) === -1) {
-      list.push(id);
-      window.localStorage.setItem('td_guide_dismissed_suggestions', JSON.stringify(list));
-    }
-  } catch (_) {}
-}
-
-function restoreAllSuggestions() {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try { window.localStorage.removeItem('td_guide_dismissed_suggestions'); } catch (_) {}
-}
-
-// ── Dashboard-surface dismissal persistence ────────────────────────────────
-// The dashboard Trip Dialer renders APP-LEVEL onboarding/data-gap suggestions
-// (spec §12), which are trip-agnostic. Dismissals live under their own key
-// (td_guide_dashboard_dismissed, JSON string[]) so the dashboard state never
-// collides with (or gets invalidated by) the Active-Trip widget's trip-bound
-// td_guide_dismissed_suggestions (spec §12.5).
-function readDashboardDismissed() {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
-  try {
-    var raw = window.localStorage.getItem('td_guide_dashboard_dismissed');
-    if (!raw) return [];
-    var list = JSON.parse(raw);
-    return Array.isArray(list) ? list : [];
-  } catch (_) { return []; }
-}
-
-function isDashboardSuggestionDismissed(id) {
-  return readDashboardDismissed().indexOf(id) !== -1;
-}
-
-function dismissDashboardSuggestionId(id) {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    var list = readDashboardDismissed();
-    if (list.indexOf(id) === -1) {
-      list.push(id);
-      window.localStorage.setItem('td_guide_dashboard_dismissed', JSON.stringify(list));
-    }
-  } catch (_) {}
-}
 
 // ── Dashboard-surface data readers (spec §12.2 — all read-only, defensive) ──
 // Each returns a primitive (count/boolean/string) or null; a missing store,
@@ -4191,41 +4163,19 @@ function mountTripDialerWidget(slotEl, props) {
 
   /**
    * Open the Celestial Outlook in the right inspector in its FULL view.
-   * "Sky Outlook" means the rich outlook, not the condensed overview whose
-   * own CTA is one more tap. Prefers the canonical InspectorSlot API
-   * (opts.fullscreen mounts the sheet fullscreen directly); falls back to
-   * globalShowPanel + forcing the sheet's .fullscreen class (the same state
-   * the panel's "Open Celestial Outlook" CTA produces), then to the legacy
-   * widget full panel.
+   * D13: the body moved to trip-dialer-facts.mjs as
+   * `openCelestialOutlookFullPanel`, because the dashboard rule table needs the
+   * same escalation and a second copy of it is how the two surfaces drifted
+   * (the full widget opened only the condensed panel for the same suggestion).
+   * "Sky Outlook" means the rich outlook, not the condensed overview whose own
+   * CTA is one more tap.
    */
-  function _openCelestialOutlookFullPanel() {
-    if (typeof window === 'undefined') return;
-    if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-      try {
-        if (window.globalRightInspector.mountPanel('celestial', null, { fullscreen: true }) !== false) return;
-      } catch (_) { /* fall through to the globalShowPanel route */ }
-    }
-    try {
-      if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('celestial');
-        if (typeof document !== 'undefined') {
-          var host = document.getElementById('shell-inspector');
-          var wrapper = host ? host.querySelector('.rail-sheet-wrapper') : null;
-          if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
-        }
-        return;
-      }
-    } catch (_) {}
-    try {
-      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Celestial');
-    } catch (_) {}
-  }
 
   // celestial_event → open the FULL Celestial Outlook (not the condensed
   // overview).
   wireById('tp-act-celestial', function () {
     dismissSuggestionId('celestial_event');
-    _openCelestialOutlookFullPanel();
+    openCelestialOutlookFullPanel();
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-celestial', function () { dismissSuggestionId('celestial_event'); mountTripDialerWidget(slotEl, props); });
@@ -4271,25 +4221,11 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-crew', function () { dismissSuggestionId('crew_check'); mountTripDialerWidget(slotEl, props); });
 
-  function openTripDesigner() {
-    if (typeof document !== 'undefined') {
-      var btn = document.getElementById('at-btn-back-designer');
-      if (btn && typeof btn.click === 'function') {
-        btn.click();
-        return;
-      }
-    }
-    if (typeof window !== 'undefined') {
-      window.__tdEditActivePending = true;
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('designing');
-      } else if (typeof window.globalReturnToDesigner === 'function') {
-        window.globalReturnToDesigner();
-      } else if (typeof window.globalReturnToDashboard === 'function') {
-        window.globalReturnToDashboard();
-      }
-    }
-  }
+  // D13: `openTripDesigner` moved to trip-dialer-facts.mjs — three of the
+  // dashboard rules below enter the designer through it, and the full widget
+  // needs the same seam.
+
+
 
   // Set the trip start to "now" (⚡ Set to Now): the same shared compare
   // confirm dialog the designer's Fix buttons use (Your start vs Now + the
@@ -4768,244 +4704,41 @@ function mountTripDialerWidget(slotEl, props) {
   }
 
   // ── Dashboard-surface actions (spec §12.4 — app-level suggestions) ──
-  // Each action opens its resolving surface and dismisses its own rule under
-  // the dashboard-only dismissal key. No-op when the ids aren't rendered
-  // (trip-surface mount) — wireById guards on querySelector.
-  wireById('tp-dash-act-draft', function () {
-    openTripDesigner();
-    dismissDashboardSuggestionId('draft_in_progress');
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-draft', function () { dismissDashboardSuggestionId('draft_in_progress'); mountTripDialerWidget(slotEl, props); });
-
-  // all_set_ready Plan New Trip → enter the Trip Designer (the forward
-  // action for a fully-configured dashboard); dismiss the card so it doesn't
-  // linger behind the designer.
-  wireById('tp-dash-act-plan-trip', function () {
-    dismissDashboardSuggestionId('all_set_ready');
-    openTripDesigner();
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-ready', function () { dismissDashboardSuggestionId('all_set_ready'); mountTripDialerWidget(slotEl, props); });
-
-  // weather_planning_window Plan in the Window → the Trip Designer (the same
-  // forward seam as all_set_ready — the user plans the trip for the clear
-  // window the card points at).
-  wireById('tp-dash-act-weather-window', function () {
-    dismissDashboardSuggestionId('weather_planning_window');
-    openTripDesigner();
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-weather-window', function () { dismissDashboardSuggestionId('weather_planning_window'); mountTripDialerWidget(slotEl, props); });
-
-  // trip_history View Trip History → the canonical Trip History surface
-  // (WidgetRegistry TripHistory, aliased globalShowPanel('history')).
-  wireById('tp-dash-act-history', function () {
-    dismissDashboardSuggestionId('trip_history');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('history');
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('TripHistory');
+  // D13: these were EIGHTEEN hand-written `wireById` blocks, one per rule, each
+  // restating the same three lines (dismiss my rule, call my seam, remount) —
+  // and the full widget kept a second copy of the same table, which fell four
+  // rules behind. Both are now one owner: the wiring is derived from the
+  // suggestions actually rendered, and "where does this rule's button go" is
+  // asked of trip-dialer-facts.mjs. Adding a rule to the engine above is
+  // therefore all it takes for its card to become actionable here.
+  //
+  // The action ids are still emitted by the engine (`actionId` / `action2Id`),
+  // and the dismiss id is derived from the rule — so a rule whose id the
+  // engine forgot to name still wires, rather than rendering a dead ✕.
+  for (var dsg = 0; dsg < sugs.length; dsg++) {
+    (function (sg) {
+      if (!sg || sg.dashRule !== true || !sg.rule) return;
+      if (sg.actionId) {
+        wireById(sg.actionId, function () {
+          runDashboardAdvisorAction(sg.rule);
+          mountTripDialerWidget(slotEl, props);
+        });
       }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-history', function () { dismissDashboardSuggestionId('trip_history'); mountTripDialerWidget(slotEl, props); });
-
-  // active_trip_inprogress View Active Trip → mount the Active Trip canvas
-  // (shell mode 'deployed', the same way a started trip is shown), so the
-  // dashboard dialer hands off to the live trip rather than suggesting a new
-  // one while one is running (user report).
-  wireById('tp-dash-act-active-trip', function () {
-    dismissDashboardSuggestionId('active_trip_inprogress');
-    try {
-      if (typeof window !== 'undefined' && window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('deployed');
-        mountTripDialerWidget(slotEl, props);
-        return;
+      if (sg.action2Id) {
+        wireById(sg.action2Id, function () {
+          runDashboardAdvisorAction(sg.rule, 'secondary');
+          mountTripDialerWidget(slotEl, props);
+        });
       }
-    } catch (_) {}
-    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-      window.globalShowPanel('activetrip');
-    }
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-active-trip', function () { dismissDashboardSuggestionId('active_trip_inprogress'); mountTripDialerWidget(slotEl, props); });
-
-  wireById('tp-dash-act-home', function () {
-    dismissDashboardSuggestionId('no_home_location');
-    // Open the set-location panel in the right inspector — the canonical
-    // home-base entry point (same route as the topbar location badge and
-    // the setup card). The panel is registered as 'set-location', NOT
-    // 'location' (globalShowPanel('location') is unregistered and no-ops,
-    // which previously dismissed the suggestion without opening anything).
-    try {
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('set-location');
-      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('set-location');
+      if (sg.dismissId) {
+        wireById(sg.dismissId, function () {
+          dismissDashboardSuggestionId(sg.rule);
+          mountTripDialerWidget(slotEl, props);
+        });
       }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-home', function () { dismissDashboardSuggestionId('no_home_location'); mountTripDialerWidget(slotEl, props); });
+    })(sugs[dsg]);
+  }
 
-  wireById('tp-dash-act-gear', function () {
-    dismissDashboardSuggestionId('gear_closet_empty');
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('GearCloset');
-    }
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-act-import', function () {
-    dismissDashboardSuggestionId('gear_closet_empty');
-    if (typeof window !== 'undefined' && typeof window.globalOpenImportDialog === 'function') {
-      window.globalOpenImportDialog();
-    }
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-gear', function () { dismissDashboardSuggestionId('gear_closet_empty'); mountTripDialerWidget(slotEl, props); });
-
-  wireById('tp-dash-act-fav', function () {
-    dismissDashboardSuggestionId('favourites_empty');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('favourites');
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('Favourites');
-      }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-fav', function () { dismissDashboardSuggestionId('favourites_empty'); mountTripDialerWidget(slotEl, props); });
-
-  wireById('tp-dash-act-routes', function () {
-    dismissDashboardSuggestionId('no_saved_routes');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('saved-routes');
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('SavedRoutes');
-      }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-routes', function () { dismissDashboardSuggestionId('no_saved_routes'); mountTripDialerWidget(slotEl, props); });
-
-  wireById('tp-dash-act-profile', function () {
-    dismissDashboardSuggestionId('profile_incomplete');
-    // Open the Profile panel in the right inspector (canonical route — same
-    // as the Profile rail tab; the name/avatar edit persists server-side).
-    try {
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('profile');
-      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('profile');
-      }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-profile', function () { dismissDashboardSuggestionId('profile_incomplete'); mountTripDialerWidget(slotEl, props); });
-
-  wireById('tp-dash-act-tips', function () {
-    dismissDashboardSuggestionId('tips_not_started');
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Tips');
-    }
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-tips', function () { dismissDashboardSuggestionId('tips_not_started'); mountTripDialerWidget(slotEl, props); });
-
-  wireById('tp-dash-act-ach', function () {
-    dismissDashboardSuggestionId('achievements_unlocked');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('achievements');
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('Achievements');
-      }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-ach', function () { dismissDashboardSuggestionId('achievements_unlocked'); mountTripDialerWidget(slotEl, props); });
-
-  wireById('tp-dash-act-celestial', function () {
-    dismissDashboardSuggestionId('nearby_celestial_event');
-    // The dedicated CelestialOutlook full panel was retired; the Celestial Outlook
-    // FULL view is the single sky surface for this suggestion.
-    _openCelestialOutlookFullPanel();
-    mountTripDialerWidget(slotEl, props);
-  });
-
-  wireById('tp-dash-dsm-celestial', function () { dismissDashboardSuggestionId('nearby_celestial_event'); mountTripDialerWidget(slotEl, props); });
-
-  wireById('tp-dash-act-plugins', function () {
-    // Manage Plugins → the Preferences panel's plugins section (the canonical
-    // PluginsManager surface). Mirrors the ProfilePanel seam.
-    dismissDashboardSuggestionId('plugins_discover');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal('plugins');
-      } else if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
-      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('preferences');
-      }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-plugins', function () { dismissDashboardSuggestionId('plugins_discover'); mountTripDialerWidget(slotEl, props); });
-
-  // more_items (the capped-feed summary card) → Preferences, the surface where
-  // the remaining setup items live. Same seam as Manage Plugins.
-  wireById('tp-dash-act-more', function () {
-    dismissDashboardSuggestionId('more_items');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal('preferences');
-      } else if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('preferences');
-      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('preferences');
-      }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-more', function () { dismissDashboardSuggestionId('more_items'); mountTripDialerWidget(slotEl, props); });
-
-  // api_key_missing Connect API Key → the Preferences API-keys section.
-  wireById('tp-dash-act-apikey', function () {
-    dismissDashboardSuggestionId('api_key_missing');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal('apikeys');
-      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('preferences');
-      }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-apikey', function () { dismissDashboardSuggestionId('api_key_missing'); mountTripDialerWidget(slotEl, props); });
-
-  // appearance_personalize Customize Look → the Preferences appearance panel
-  // (ColorTint), mirroring the Manage Plugins seam.
-  wireById('tp-dash-act-appearance', function () {
-    dismissDashboardSuggestionId('appearance_personalize');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal('preferences');
-      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('preferences');
-      }
-    } catch (_) {}
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dash-dsm-appearance', function () { dismissDashboardSuggestionId('appearance_personalize'); mountTripDialerWidget(slotEl, props); });
 
   // Live elapsed clock (active phase): tick just the bound tp-elapsed node
   // every second — a full re-mount per second would be wasteful, so the

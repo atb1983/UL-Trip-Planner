@@ -32,9 +32,16 @@ read fallback is kept, because it *is* reachable in that preview. **All eleven `
 (D1–D11) are now closed.**
 
 > **What this does NOT mean.** Closing §6 closes the `gearManager` plugin stage only. It does not
-> close gear work elsewhere in this ledger — **D12** ("how many gear items do I own" is computed
-> twice, from two different key sets) is a §7 finding and is open, and the gear surfaces also appear
-> in §12 (offline), §15 (copy/handoffs) and §16 (performance), none of it audited-to-fixed here.
+> close gear work elsewhere in this ledger, and the gear surfaces also appear in §12 (offline), §15
+> (copy/handoffs) and §16 (performance), none of it audited-to-fixed here.
+>
+> **Shipped since (§7.1, `tripDialer`).** **PR-SEP-9 is complete — D12 and D13 both closed.** D12
+> (`3f3edc70`) made the two gear-count readers agree. D13 found the *worse* half: the dashboard rule
+> table existed in both widgets and the two copies had already drifted by four rules out of
+> seventeen, so four advisor cards were labelled with their own machine id and their buttons
+> **dismissed the card and opened nothing**. Both are now one owner
+> (`src/views/widgets/trip-dialer-facts.mjs`); the full details, the three mutations and the
+> baseline are in §7.1's D13 note. D14/D15 (PR-SEP-10) are the next pair and remain open.
 > **🔍 The `GP-5` weather-window claim was investigated and NOT reproduced.** Located and read
 > (`src/views/widgets/ForecastWidget.mjs:606` `_readTripWindow`, the one shared trip-window reader).
 > It is date-aware by design: it maps each forecast day to a calendar-day key and compares that against
@@ -996,8 +1003,8 @@ family, not uniformly.
 
 | Finding | Plugin | Class | Severity | One line | PR |
 |---|---|---|---|---|---|
-| D12 | `tripDialer` | C4, C5 | medium | "How many gear items do I own" is computed twice, from two key sets | PR-SEP-9 |
-| D13 | `tripDialer` | C5 | medium | The rule engine and its dismissal store exist twice | PR-SEP-9 |
+| D12 | `tripDialer` | C4, C5 | medium | "How many gear items do I own" is computed twice, from two key sets | PR-SEP-9 ✅ |
+| D13 | `tripDialer` | C5 | medium | The rule engine and its dismissal store exist twice | PR-SEP-9 ✅ |
 | D14 | `tripDialer` (store owned by `tips`) | C1, C6 | high | `td_tips_viewed` has no writer, so "never opened Tips" can never clear | PR-SEP-10 |
 | D15 | `tripDialer` | C1, C5 | high | Badges are counted in a dialect `AchievementRepository` does not write, so the rule never fires | PR-SEP-10 |
 | D16 | `insights` | C9 | medium | The plugin's only sidebar surface is rendered by nothing | PR-SEP-11 |
@@ -1078,6 +1085,60 @@ as its own rule-id → copy map (`:1094`) that restates the ids `TripDialerWidge
 
 Two stores for two surfaces is the documented intent (the comment at `TripDialerWidget.mjs:1003-1006`
 says so); two copies of the *accessors and the rule table* is not.
+
+> **✅ RESOLVED — PR-SEP-9 (D13 half).** The duplication was worse than "a change has to land
+> twice": the two rule tables had already **drifted**, and every divergence is a silent failure in
+> the full widget's Proactive Advisor feed rather than a maintenance note.
+>
+> Measured, the engine emits **seventeen** dashboard rules and the full widget's two copies answered
+> for **thirteen**. The four orphans — `api_key_missing`, `appearance_personalize`, `more_items` and
+> `profile_incomplete` — produced three separate symptoms:
+>
+> 1. **A card labelled with its own machine id.** A rule with no table entry did not fail; it fell
+>    through to the fallback branch, which renders the rule id uppercased (`API KEY MISSING`). That
+>    reads as a deliberate label, which is why it survived.
+> 2. **An action button that dismissed the card and opened nothing.** `_runDashboardAdvisorAction`
+>    dismissed the rule on its FIRST line, before the if/else chain — so an unhandled rule still
+>    dismissed, then fell off the end. A user in that panel who clicked "🔑 Connect API Key" or
+>    "👤 Complete Profile" got a card that silently vanished, and a *dismissal*, so it never came
+>    back. Four rules, one tap, permanent.
+> 3. **Behavioural drift on the rules that WERE covered.** `nearby_celestial_event` escalated to the
+>    full sky view in the compact widget but opened only the condensed panel here; and a two-button
+>    card routed BOTH buttons to the same branch by rule id, so `gear_closet_empty`'s secondary
+>    "⬆️ Import" opened the closet instead of the importer.
+>
+> `src/views/widgets/trip-dialer-facts.mjs` is now the single owner: both dismissal accessor sets,
+> both forward seams (`openTripDesigner`, `openCelestialOutlookFullPanel`) and the seventeen-entry
+> rule table, whose destinations are the compact widget's own — moved verbatim, because the compact
+> widget is the engine's owner and the full widget's weaker copy was the one that had drifted. The
+> full widget's private map, its id router and its five accessor copies are deleted; the compact
+> widget's eighteen hand-written `wireById` blocks are replaced by wiring derived from the
+> suggestions actually rendered, so **a rule added to the engine is actionable on both surfaces the
+> day it is emitted** rather than the day somebody remembers to add it twice.
+>
+> Two things worth recording, because both are the failure mode this repo keeps meeting:
+>
+> - **The completeness gate caught a bug in the fix itself.** The first table I wrote omitted
+>   `trip_history` — the same class of omission, in the new owner. The derived check failed on it
+>   immediately. Worth stating plainly: a rule list typed by hand is wrong the moment it is finished,
+>   which is why the inventory in the test is *parsed from the engine* and compared, never listed.
+> - **The "no ESM imports" assertion in `TripDialerWidget.tests.js` was load-bearing for the wrong
+>   reason.** It read as a platform constraint and was only ever a snapshot of one file: the widget is
+>   loaded as an ES module by `index-shell.html` like every other widget, and sixteen sibling
+>   *window-attached* widgets already import. That self-description is what let this file carry a
+>   private rule table at all. Both suites now assert the narrower, real contract — window-attached,
+>   and importing **only** the one owner — so a second import cannot creep back either.
+>
+> The two dismissal **keys** are deliberately untouched: app-level vs trip-bound is a real
+> distinction (§7.1's Protect note), and only the accessors were shared. Six heading keys were also
+> added — the four orphans plus `weather_planning_window` and `trip_history`, which the old table
+> covered *without* a dictionary entry, so a Spanish reader saw the English fallback for those two.
+>
+> Tests: `TripDialerFullWidget.tests.js` group 9, `288/0`; `TripDialerWidget.tests.js` `664/0`;
+> `gear-count-one-owner.tests.js` (D12's half) `5/0`. Three mutations, each restored from a disk
+> snapshot: removing a table entry, making an entry's `open` a no-op, and re-introducing a private
+> map + id router. Full suite: **19 failing files before and after, identical set** — nothing
+> introduced, nothing masked.
 
 #### D14 — the "you have never opened Tips" nudge can never clear
 
@@ -4533,7 +4594,7 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-6** → §25.6 | The closet's gear keys go through one storage adapter | D7 (C10) | medium | — |
 | **PR-SEP-7** → §25.7 | The legacy All Gear Manager is retired | D5 (C9, C5) | medium | PR-SEP-6 (relocates the live seams it orphans) |
 | **PR-SEP-8** → §25.8 | The closet stops maintaining a mirror that does not exist, and merges what it is sent | D9, D11 (C9, C5) | medium | — |
-| **PR-SEP-9** → §25.9 | One gear count and one dismissal store in the Trip Dialer | D12, D13 (C4, C5) | medium | — |
+| **PR-SEP-9** → §25.9 | One gear count and one dismissal store in the Trip Dialer — **D12 landed `3f3edc70`, D13 landed (one rule table, one owner)** | D12, D13 (C4, C5) | medium ✅ | — |
 | **PR-SEP-10** → §25.10 | The dialer's borrowed facts are read in their owner's shape | D14, D15 (C1, C5) | high | — |
 | **PR-SEP-11** → §25.11 | One `globalShowPanel`, a rendered Smart Insights tab, one pitch scorer | D16, D17, D18 (C9, C4, C5) | high | — |
 | **PR-SEP-12** → §25.12 | A rejected crew write stops being reported as saved | D19 (C3, C2) | high | — |
