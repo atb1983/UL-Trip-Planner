@@ -640,6 +640,15 @@ widget **preview sandbox**: `src/components/WidgetsPanel.html:2299` stashes the 
 (`_previewOriginalServices.GearRepository = window.GearRepository`, i.e. `undefined`) and `:2300`
 installs a stub while a widget preview renders.
 
+> **📌 CORRECTION TO AN EARLIER NOTE IN THIS SESSION.** A working note claimed this finding's
+> root cause was wrong ("nothing defines `window.GearRepository` in the browser"). That misquoted it:
+> the finding above already documents the preview-sandbox definition and correctly scopes the claim
+> to the **running app**, which is right. The one nuance worth recording is narrower than that claim
+> implied — inside the preview sandbox itself, the `_readItems()` read fallback (`:140`) *is*
+> reachable, because the stub exposes `getAll()`. So block 4 is dead in the app and live in the
+> sandbox, where it returns three fake items. Blocks 1–3 are dead everywhere: the stub has no
+> `deleteItem` / `createItem` / `save`.
+
 So all four blocks are dead in the running app, and the step the surrounding comment names
 ("Remove from GearRepository") describes work that does not happen. Two consequences:
 
@@ -720,6 +729,17 @@ change on a backpack can repaint its own detail card without a capacity until th
 arrives, and both the card and the list are built from a copy the code knows is incomplete.
 
 **→ PR-SEP-8.**
+
+> **✅ RESOLVED (backpack half) — PR-SEP-8b.** Shipped `d1a4104f`. The `onSave` merge in `_openEditForm`
+> now copies `isBackpack`, `capacityL` and `comfortWeightG`. The consequence was subtler than a lost
+> field: `merged` starts as a copy of `orig`, so the value the user had edited **away from** was
+> retained — editing a capacity silently did nothing to the cached item. The refetch would have
+> corrected the LIST, but not before `_refreshDetailSubpanel(fresh, idx)` repaints the open card from
+> the merged cache, so the card being looked at showed the old value until a reload. Each numeric
+> field is taken only when actually sent, so an unrelated edit cannot blank a spec by omission — the
+> mirror image of the bug. 5/5, mutation-checked.
+> *D9's half of PR-SEP-8 (the "local mirror" the code claims to maintain) is a different piece of
+> work — see D9.*
 
 ### Protect — do not break these while fixing the above
 
