@@ -75,6 +75,11 @@
 
   // ── v3 Simulator & Guides State ──
   var _simEnabled = false;
+  // The drawer's PREVIOUS visibility, so the entry fade can be tied to a real
+  // hidden -> shown transition instead of replaying on every panel rebuild.
+  // `null` = not yet rendered, so the first paint of an enabled drawer still
+  // fades in (that appearance is real); a rebuild while it stays open does not.
+  var _simWasOn = null;
   var _simTemp = 5;
   // The simulator's weather KEY. `clear`/`rain`/`wind`/`snow` are the classic
   // TOKENS — a bare token is advisory BY CONTRACT, because GearKit has no
@@ -3836,6 +3841,16 @@
     // hidden even if _simEnabled persisted true.
     var simOn = _simEnabled && _mode !== 'manual';
 
+    // The entry fade fires ONLY on a hidden -> shown transition, never on a
+    // plain rebuild. `_softRefreshAll()` replaces the whole panel with
+    // `slot.innerHTML = _buildHtml(...)` on every search keystroke, so an
+    // animation declared on the drawer's own rule replayed on each character
+    // and the open drawer visibly re-faded while the user typed (user report).
+    // The drawer is not "appearing" on a rebuild - it is already open - so the
+    // animation is driven by the visibility change, not by DOM insertion.
+    var simEnter = simOn && _simWasOn !== true;
+    _simWasOn = simOn;
+
     // The trigger-badge strip that used to sit here (the Gear Pack's forecast
     // badges, projected onto the simulator's weather token) is GONE by user
     // request: the drawer states enough, and the strip needed a token→reading
@@ -3844,7 +3859,7 @@
     // Gear Pack's forecast strip is their only consumer now, and it is a
     // forecast, not a token.
 
-    return '<div class="gop-sim-drawer gop-sim-v2" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
+    return '<div class="gop-sim-drawer gop-sim-v2' + (simEnter ? ' gop-sim-drawer--enter' : '') + '" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
       '<div class="sim-cockpit-top">' +
         '<div class="sim-cockpit-title-wrap">' +
           '<span class="sim-pulse-dot" aria-hidden="true"></span>' +

@@ -2146,7 +2146,16 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     var card = slotEl.querySelector('.gp-card, .at-card');
     if (!card || !card.classList) return;
     var anyOpen = false;
-    var pops = card.querySelectorAll ? card.querySelectorAll('.gp-detail-pop') : [];
+    // BOTH popover families count. This used to scan `.gp-detail-pop` only, so
+    // opening the STRATEGY menu (`.gp-strat-pop`, added with the chip in the
+    // pack-context row) left `anyOpen` false: the shells never got
+    // `gp-pop-open`, so they kept their clipping overflow and their own stacking
+    // order, and the menu painted BEHIND the rows and cards below it (user
+    // report). The lifting rule and the `gp-pop-open` contract are unchanged and
+    // still one owner — this only stops a second popover from being invisible to
+    // the check that drives it. A new popover must be added HERE or it will
+    // silently not be lifted.
+    var pops = card.querySelectorAll ? card.querySelectorAll('.gp-detail-pop, .gp-strat-pop') : [];
     for (var p = 0; p < pops.length; p++) {
       if (pops[p] && !pops[p].hidden) { anyOpen = true; break; }
     }

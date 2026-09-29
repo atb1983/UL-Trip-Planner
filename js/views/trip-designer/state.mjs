@@ -203,9 +203,16 @@ globalThis.WHERE_TEMPLATE = `
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">
           <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Load a saved route</span>
           <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">Fills in the start, stops and end point</span>
+          <!-- The QUIET state is the SAME control, not a second one. It used to be
+               a bare <span> that sat OUTSIDE this button, and the stylesheet hid
+               the button in favour of it: so once a start point was set
+               (td-route-bar--manual) the bar showed an underlined, pointer-cursored
+               "Load a saved route instead" that had no handler and did nothing -
+               loading a saved route became impossible (user report: "this doesnt
+               work ... it is also button"). One control, two presentations. -->
+          <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">Load a saved route instead</span>
         </button>
         <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
-        <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">Load a saved route instead</span>
         <!-- Route actions — the route LIFECYCLE (user request: "integrate it
              with #td-route-bar"): Calculate → routed geometry, applied inline;
              Save to Routes → the explicit library write. They live IN the bar,

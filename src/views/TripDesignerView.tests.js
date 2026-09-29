@@ -15501,6 +15501,36 @@ async function runTests() {
       'no location: desc has no dangling {loc} suffix (got ' + (descE && descE.textContent) + ')');
   });
 
+  // The route bar's quiet state must stay ONE control. It used to be a bare
+  // <span> outside the trigger with the stylesheet hiding the trigger in its
+  // favour, so with a start point set (td-route-bar--manual) the bar showed an
+  // underlined pointer-cursored label that had no handler and did nothing.
+  tester.group('route bar: the quiet label lives INSIDE the trigger (one control, two presentations)', () => {
+    const i18n = minimalI18nDict();
+    const sbq = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbq);
+    sbq.sandbox.window.globalMountTripDesignerView(sbq.canvas);
+    const html = sbq.canvas._innerHTML;
+    const bar = html.slice(html.indexOf('id="td-route-bar"'), html.indexOf('id="td-route-bar"') + 1600);
+    tester.assert(/id="td-route-open"/.test(bar), 'the bar still has its one real control');
+    const btnOpen = bar.indexOf('id="td-route-open"');
+    const quiet = bar.indexOf('td-route-lbl--quiet');
+    const btnClose = bar.indexOf('</button>', btnOpen);
+    tester.assert(quiet > btnOpen && quiet < btnClose,
+      'the quiet label is INSIDE the trigger, not a sibling after it (user report: it looked like a button but did nothing)');
+    // …and the stylesheet must not hide the trigger in that state, or the same
+    // dead-label swap comes back through the other door.
+    const tpl = fs.readFileSync(path.join(__dirname, 'TripDesignerView.html'), 'utf8');
+    const manualBlock = /\.td-route-bar--manual[^{]*\{[^}]*\}/g;
+    let hidesTrigger = false;
+    let m;
+    while ((m = manualBlock.exec(tpl)) !== null) {
+      if (/\.td-route-trigger/.test(m[0]) && /display:\s*none/.test(m[0])) hidesTrigger = true;
+    }
+    tester.assert(!hidesTrigger,
+      'no --manual rule hides .td-route-trigger (that is what left a dead label in its place)');
+  });
+
   // Group — Trip Weather Envelope (docs/trip-weather-envelope.md). The trip's
   // OVERALL weather across the whole route, not a forecast per waypoint:
   // dense helpers are spread evenly (anonymous), only typed POIs become named

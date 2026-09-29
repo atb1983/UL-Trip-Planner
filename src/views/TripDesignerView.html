@@ -8681,7 +8681,31 @@
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
-    margin-left: auto;
+  }
+  /* The icon leads its row (user request), so the auto margin belongs to
+     whatever comes AFTER it — and in the applied chip that is the route
+     NAME. One shared `margin-right: auto` was doing two opposite jobs.
+
+     In .td-route-bar the icon is the SECOND child (after the trigger), and
+     the auto margin is what parks it and the lifecycle actions at the right
+     end. In the applied chip the icon is the FIRST child, and the very same
+     declaration absorbed ALL the free space on its right — so the name and
+     the meta were shoved to the far right of the button instead of sitting
+     beside the icon (user report: the route name and "— · —" are not at the
+     left edge). Measured against the real rule set: the name sat 39.2px in
+     from the button's left edge and the meta 141.3px.
+
+     So the auto margin is scoped to the BAR, where it is the thing that
+     positions the actions. The chip keeps its free space, which the
+     "Route" state chip already claims via its own `margin-left: auto` — so
+     the name now measures 21px in (the icon's 14px + the 7px gap), flush
+     left beside the glyph, and the bar is unchanged.
+
+     An inline `margin-right: auto` on the BAR icon would NOT do: the chip's
+     icon is the same element, and a same-value inline declaration would win
+     in both contexts. */
+  .td-route-bar .td-route-ico {
+    margin-right: auto;
   }
   .td-route-hint {
     margin-left: auto;
@@ -8697,8 +8721,15 @@
      The 44px minimum target is kept in the quiet state (only the chrome goes),
      because a smaller tap target is not a "quieter" affordance. */
   .td-route-lbl--quiet { display: none; }
-  .td-route-bar--manual .td-route-trigger,
-  .td-route-bar--manual .td-route-ico { display: none; }
+  /* The trigger is NEVER hidden: it is the only control that opens the picker.
+     What swaps is its PRESENTATION - the full call-to-action gives way to the
+     quiet one inside the same button. Hiding the button and showing a bare
+     pointer-cursored span in its place left the user with a link that did
+     nothing (user report). */
+  .td-route-bar--manual .td-route-ico,
+  .td-route-bar--manual .td-route-lbl--full,
+  .td-route-bar--manual .td-route-hint { display: none; }
+  .td-route-bar--manual .td-route-trigger { margin-left: auto; }
   .td-route-bar--manual .td-route-lbl--quiet {
     display: inline-flex;
     align-items: center;
