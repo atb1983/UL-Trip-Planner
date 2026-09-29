@@ -333,6 +333,21 @@ const DEPLOYED_TABS = [
   // dedicated globalOpenActiveTripMap seam (see _deployedOpenTool below) so
   // it opens as a full panel overlay instead of the AT side inspector.
   { id: 'map',             icon: '🗺️', label: 'Map'                  },
+  // Smart Insights — the `insights` plugin declares
+  // `{ mode: 'deployed', tab: 'insights', label: 'Smart Insights' }` in
+  // fixtures/plugin-surfaces.json5, and that declaration used to be DEAD: the
+  // dynamic rail skips every surface whose mode is not 'dashboard' (`:215`),
+  // so a 'deployed' surface is rendered only if it is ALSO listed here — and
+  // `pitch` is (see its comment above), `insights` was not. The plugin had an
+  // icon defined for the tab (`:281`) and a panel that renders fine
+  // (`InsightsFullWidget` registers with WidgetRegistry), so the only thing
+  // missing was the list entry.
+  //
+  // It routes through `globalShowPanel('insights')` below, which resolves
+  // through the shell's WidgetRegistry FullWidget bridge. That bridge is the
+  // half of D17 this depends on: the Active Trip's copy of `globalShowPanel`
+  // had no bridge, so even a listed tab could not have opened.
+  { id: 'insights',        icon: '🛡️', label: 'Smart Insights'      },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -415,6 +430,12 @@ function _deployedTabPluginId(tabId) {
   // surface (handbook §3 "In-App Map"; mirrors atMapPluginEnabled in
   // ActiveTripView — the map card hides when its plugin is disabled).
   if (tabId === 'map') return 'map';
+  // Smart Insights belongs to the `insights` plugin, and the fixture is
+  // explicit that its surfaces are plugin-gated ("when the plugin is disabled
+  // the widget slot clears and the AT inspector panel hides"). Without this the
+  // tab would render even with the plugin switched off — the tab claiming a
+  // surface its own owner has withdrawn.
+  if (tabId === 'insights') return 'insights';
   return null;
 }
 function _deployedPluginEnabled(pluginId) {

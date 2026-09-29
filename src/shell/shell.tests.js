@@ -3747,10 +3747,16 @@ async function runTests() {
       sbDeployed
     );
     const deployedTabs = sbDeployed.buildDeployedTabs();
-    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === 8,
-      'buildDeployedTabs returns the 8 Active Trip sidebar tabs (incl. the MAP route-map tool) (got ' + (deployedTabs && deployedTabs.length) + ')');
+    // Was 8; the Smart Insights tab was added by D16, whose `insights` plugin has
+    // declared a `deployed` surface since the fixture was written. It renders now
+    // because D17 gave the shell's globalShowPanel the WidgetRegistry bridge the
+    // tab needs to resolve — the AT's copy had no bridge, so even a listed tab
+    // could not have opened. See src/shell/deployed-rail-declared-tabs.tests.js,
+    // which reads the fixture and fails on the NEXT unrendered declaration.
+    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === 9,
+      'buildDeployedTabs returns the 9 Active Trip sidebar tabs (incl. MAP + Smart Insights) (got ' + (deployedTabs && deployedTabs.length) + ')');
     const deployedIds = deployedTabs.map(function (tab) { return tab.id; });
-    t.assert(deployedIds.join(',') === 'briefing,gear-checklist,active,journal,pitch,map,summary,preferences',
+    t.assert(deployedIds.join(',') === 'briefing,gear-checklist,active,journal,pitch,map,insights,summary,preferences',
       'buildDeployedTabs lists the Active Trip buttons in rail order (got ' + deployedIds.join(',') + ')');
     t.assert(deployedTabs.every(function (tab) { return tab.pinned === true; }),
       'buildDeployedTabs marks every Active Trip tab pinned (fixed trip list — read-only in the menu)');
