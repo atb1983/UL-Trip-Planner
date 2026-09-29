@@ -94,9 +94,9 @@
     if (!items || typeof window.appDataStore !== 'object' ||
         typeof window.appDataStore.healGearTags !== 'function') return items;
     try {
-      if (window.appDataStore.healGearTags(items) && window.localStorage) {
-        window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
-        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
+      if (window.appDataStore.healGearTags(items)) {
+        // PR-SEP-6 (audit D7): through the ONE writer, like every other site.
+        _persistCloset(items);
       }
     } catch (_) { /* best-effort — never break the read */ }
     return items;
@@ -2753,10 +2753,10 @@
           var remaining = items.filter(function (it, idx) { return toDeleteIndices.indexOf(idx) === -1; });
           window.cachedGearItems = remaining;
           try {
-            if (window.localStorage) {
-              window.localStorage.setItem('td_gear_closet', JSON.stringify(remaining));
-              window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(remaining));
-            }
+            // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+            // of this pair is a second owner of two keys that must stay in lockstep —
+            // which is how a confirmed delete came back (67 gone, 53 on the next open).
+            _persistCloset(remaining);
           } catch (e) {
             console.warn('[GearCloset] LocalStorage error:', e);
           }
@@ -2854,10 +2854,10 @@
                 return !byName[n];
               });
               window.cachedGearItems = restore;
-              if (window.localStorage) {
-                window.localStorage.setItem('td_gear_closet', JSON.stringify(restore));
-                window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(restore));
-              }
+              // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+              // of this pair is a second owner of two keys that must stay in lockstep —
+              // which is how a confirmed delete came back (67 gone, 53 on the next open).
+              _persistCloset(restore);
               _notifyGearChanged();
               slotEl._gearFetched = false;
               mount(slotEl);
@@ -3251,10 +3251,10 @@
     items[idx] = merged;
     window.cachedGearItems = items;
     try {
-      if (window.localStorage) {
-        window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
-        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
-      }
+      // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+      // of this pair is a second owner of two keys that must stay in lockstep —
+      // which is how a confirmed delete came back (67 gone, 53 on the next open).
+      _persistCloset(items);
     } catch (_) { /* best-effort — never break the edit */ }
     _notifyGearChanged();
     // Re-render from memory WITHOUT a server re-fetch: mount's fetch block is
@@ -3715,10 +3715,10 @@
         var remaining = items.filter(function (it, i) { return i !== idx; });
         window.cachedGearItems = remaining;
         try {
-          if (window.localStorage) {
-            window.localStorage.setItem('td_gear_closet', JSON.stringify(remaining));
-            window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(remaining));
-          }
+          // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+          // of this pair is a second owner of two keys that must stay in lockstep —
+          // which is how a confirmed delete came back (67 gone, 53 on the next open).
+          _persistCloset(remaining);
         } catch (e) {
           console.warn('[GearCloset] LocalStorage write failed on single delete:', e);
         }
@@ -3820,10 +3820,10 @@
       var dupIndex = items.length - 1;
       window.cachedGearItems = items;
       try {
-        if (window.localStorage) {
-          window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
-          window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
-        }
+        // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+        // of this pair is a second owner of two keys that must stay in lockstep —
+        // which is how a confirmed delete came back (67 gone, 53 on the next open).
+        _persistCloset(items);
       } catch (_) { }
       _notifyGearChanged();
       if (window.GearRepository && typeof window.GearRepository.createItem === 'function') {
@@ -4404,10 +4404,10 @@
         now.splice(at, 0, item);
       }
       window.cachedGearItems = now;
-      if (window.localStorage) {
-        window.localStorage.setItem('td_gear_closet', JSON.stringify(now));
-        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(now));
-      }
+      // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+      // of this pair is a second owner of two keys that must stay in lockstep —
+      // which is how a confirmed delete came back (67 gone, 53 on the next open).
+      _persistCloset(now);
       _notifyGearChanged();
       // CLEARED, not set: the next mount must re-read, or the panel keeps
       // painting a local guess as though it were the server's answer.
@@ -4441,10 +4441,10 @@
       }
       if (at >= 0) now.splice(at, 1);
       window.cachedGearItems = now;
-      if (window.localStorage) {
-        window.localStorage.setItem('td_gear_closet', JSON.stringify(now));
-        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(now));
-      }
+      // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+      // of this pair is a second owner of two keys that must stay in lockstep —
+      // which is how a confirmed delete came back (67 gone, 53 on the next open).
+      _persistCloset(now);
       _notifyGearChanged();
       if (slotEl) { slotEl._gearFetched = false; mount(slotEl); }
       if (typeof window.globalShowToast === 'function') {
@@ -4500,10 +4500,10 @@
       var now = _readItems();
       if (originalItem) now[idx] = originalItem;
       window.cachedGearItems = now;
-      if (window.localStorage) {
-        window.localStorage.setItem('td_gear_closet', JSON.stringify(now));
-        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(now));
-      }
+      // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+      // of this pair is a second owner of two keys that must stay in lockstep —
+      // which is how a confirmed delete came back (67 gone, 53 on the next open).
+      _persistCloset(now);
       _notifyGearChanged();
       if (slotEl) mount(slotEl);
       var msg = 'You already have an item named "' + (takenName || '') + '". Rename cancelled.';
@@ -4638,10 +4638,10 @@
             itm.isConsumable = (nextType === 2);
             itm.markedAsWeightType = nextType;
             try {
-              if (window.localStorage) {
-                window.localStorage.setItem('td_gear_closet', JSON.stringify(allItems));
-                window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(allItems));
-              }
+              // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
+              // of this pair is a second owner of two keys that must stay in lockstep —
+              // which is how a confirmed delete came back (67 gone, 53 on the next open).
+              _persistCloset(allItems);
             } catch (_) {}
             _notifyGearChanged();
             _refreshDetailSubpanel(itm, idx);
