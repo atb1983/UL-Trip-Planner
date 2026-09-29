@@ -162,6 +162,10 @@ function _normGearName(n) {
 }
 
 // Owned closet items (GearRepository → td_gear_closet → td_all_gear), matching
+// PR-SEP-6c (audit D7): `td_all_gear` is gone from this cascade. Nothing writes
+// it, so reading it could surface a stale closet whenever td_gear_closet was
+// legitimately empty. gearClosetStore reads it once as a last resort and
+// migrates it forward, which is what makes dropping it here safe.
 // GearPackCore._getOwnedClosetItems so the Active Trip tab has a fallback when
 // no plan/result is loaded.
 function _getOwnedClosetItems() {
@@ -175,7 +179,7 @@ function _getOwnedClosetItems() {
   if (!closet.length) {
     try {
       var raw = (typeof window !== 'undefined' && window.localStorage) ?
-        (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear')) : null;
+        (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache')) : null;
       if (raw) closet = JSON.parse(raw);
     } catch (_) {}
   }

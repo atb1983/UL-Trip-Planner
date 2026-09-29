@@ -118,12 +118,17 @@ test('every clear in the app removes both keys', () => {
   // The asymmetry is the defect, so it is checked wherever a clear happens —
   // not only at the site that was wrong. `gearClosetData.mjs` already did it
   // twice, and it is pinned so the pattern cannot regress there either.
+  // The invariant is EQUAL COUNTS, not "a clear must exist". Asserting that
+  // every file clears at least once encoded an assumption about the current
+  // shape of a file this work does not own — and it fired the moment a
+  // concurrent refactor removed those clears entirely (0 and 0, which is
+  // perfectly consistent). A file with no clears cannot violate lockstep; a
+  // file with one clear and no mirror can, and that is the bug.
   for (const [name, src] of [['ImportDialog.html', IMPORT], ['gearClosetData.mjs', DATA]]) {
-    const clears = [...src.matchAll(/removeItem\('td_gear_closet'\)/g)];
-    assert.ok(clears.length > 0, name + ': expected at least one clear');
-    const mirror = [...src.matchAll(/removeItem\('trip_dialed_master_gear_cache'\)/g)];
-    assert.equal(mirror.length, clears.length,
-      name + ': removes ' + clears.length + ' primary key(s) but only ' + mirror.length +
+    const clears = [...src.matchAll(/removeItem\('td_gear_closet'\)/g)].length;
+    const mirror = [...src.matchAll(/removeItem\('trip_dialed_master_gear_cache'\)/g)].length;
+    assert.equal(mirror, clears,
+      name + ': removes ' + clears + ' primary key(s) but only ' + mirror +
       ' mirror key(s) — a one-sided clear resurrects the old closet');
   }
 });

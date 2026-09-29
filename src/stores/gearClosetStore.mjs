@@ -41,6 +41,23 @@
 const KEY = 'td_gear_closet';
 const MIRROR_KEY = 'trip_dialed_master_gear_cache';
 const GLOBAL = 'cachedGearItems';
+// PR-SEP-6c (audit D7): the LEGACY key, read as a last resort and then
+// migrated forward exactly once.
+//
+// Seven surfaces used to fall back to `td_all_gear`, a key **nothing in the app
+// or the server writes any more**. That is not a harmless legacy fallback — it
+// is a stale-read hazard: whenever `td_gear_closet` is legitimately empty, those
+// surfaces would surface whatever ancient value that dead key happened to hold
+// while the closet, the optimizer and ChromeMounts correctly showed empty. Two
+// answers to one question, which is the whole shape of D7 and D8.
+//
+// It cannot simply be deleted, though: a device whose only copy of the closet
+// ever lived under `td_all_gear` would lose it, and that is data loss traded for
+// tidiness. So the key is read LAST, and the moment it answers, it is written
+// forward to the canonical pair — after which the legacy key is no longer
+// load-bearing for anything. Reading it here, once, is what lets the seven
+// readers below stop reading it individually and forever.
+const LEGACY_KEY = 'td_all_gear';
 
 function _ls() {
   try {
@@ -62,8 +79,23 @@ function readPersisted() {
   const ls = _ls();
   if (!ls) return null;
   let raw = null;
-  try { raw = ls.getItem(KEY) || ls.getItem(MIRROR_KEY); } catch (_) { return null; }
-  return _parse(raw);
+  let fromLegacy = false;
+  try {
+    raw = ls.getItem(KEY) || ls.getItem(MIRROR_KEY);
+    if (!raw) { raw = ls.getItem(LEGACY_KEY); fromLegacy = !!raw; }
+  } catch (_) { return null; }
+  const parsed = _parse(raw);
+  // Migrate forward, once. A device still living on the legacy key gets it
+  // written into the canonical pair the first time it is read, so the seven
+  // former readers of `td_all_gear` can stop reading it without losing anyone.
+  if (fromLegacy && parsed && parsed.length) {
+    try {
+      const json = JSON.stringify(parsed);
+      ls.setItem(KEY, json);
+      ls.setItem(MIRROR_KEY, json);
+    } catch (_) { /* best-effort — the read still answers */ }
+  }
+  return parsed;
 }
 
 /**

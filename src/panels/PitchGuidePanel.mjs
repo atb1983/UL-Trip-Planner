@@ -472,7 +472,10 @@ function _pgNormName(n) {
 }
 
 // Owned closet items (GearRepository → td_gear_closet → td_all_gear), the
-// same cascade every gear surface reads.
+// PR-SEP-6c (audit D7): `td_all_gear` is gone from this cascade. Nothing writes
+// it, so reading it could surface a stale closet whenever td_gear_closet was
+// legitimately empty. gearClosetStore reads it once as a last resort and
+// migrates it forward, which is what makes dropping it here safe.
 function _pgClosetItems() {
   var closet = [];
   try {
@@ -484,7 +487,7 @@ function _pgClosetItems() {
   if (!closet.length) {
     try {
       var raw = (typeof window !== 'undefined' && window.localStorage)
-        ? (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear')) : null;
+        ? (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache')) : null;
       if (raw) closet = JSON.parse(raw) || [];
     } catch (_) {}
   }
@@ -752,7 +755,7 @@ function _pgClosetShelters() {
       if (Array.isArray(all) && all.length) closet = all;
     }
     if (!closet.length && window.localStorage) {
-      var raw = window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear');
+      var raw = window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache');
       if (raw) {
         var parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) closet = parsed;

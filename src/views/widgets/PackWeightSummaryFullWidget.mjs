@@ -153,7 +153,7 @@
     if (!closet.length) {
       try {
         var rawCloset = window.localStorage &&
-          (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+          (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
         if (rawCloset) {
           var parsedCloset = JSON.parse(rawCloset);
           if (Array.isArray(parsedCloset)) closet = parsedCloset;

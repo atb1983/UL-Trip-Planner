@@ -100,7 +100,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     }
     if (!items.length) {
       try {
-        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
         if (raw) {
           var closet = JSON.parse(raw);
           if (Array.isArray(closet) && closet.length > 0) items = closet;
