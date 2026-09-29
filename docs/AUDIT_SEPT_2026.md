@@ -35,7 +35,25 @@ read fallback is kept, because it *is* reachable in that preview. **All eleven `
 > close gear work elsewhere in this ledger — **D12** ("how many gear items do I own" is computed
 > twice, from two different key sets) is a §7 finding and is open, and the gear surfaces also appear
 > in §12 (offline), §15 (copy/handoffs) and §16 (performance), none of it audited-to-fixed here.
-> Nor does it cover the **Gear Optimizer's own `GP-` series**, which is tracked separately from the
+> **🔍 The `GP-5` weather-window claim was investigated and NOT reproduced.** Located and read
+> (`src/views/widgets/ForecastWidget.mjs:606` `_readTripWindow`, the one shared trip-window reader).
+> It is date-aware by design: it maps each forecast day to a calendar-day key and compares that against
+> the parsed trip start. Two date sources are tried in order — `d.dateISO`, then `d.dt` — and the
+> index-based fallback is reached only when a day carries neither.
+>
+> The real payload reaches the date-aware path. `WeatherService._processForecastDays` builds each day
+> with `dt: dDt` (`src/services/WeatherService.mjs:236`), so `typeof d.dt === 'number'` holds and the
+> day is keyed by its actual date rather than by position. (The service also produces a `date` string
+> per day at `:421`, which `_readTripWindow` does not read — but `dt` is present and sufficient, so
+> this is redundancy, not a defect.)
+>
+> So the reported symptom — *a trip starting tomorrow reads today's weather* — does not arise here.
+> The one path that WOULD be position-based is the documented undated-data fallback, which fires only
+> for demo/undated payloads. **The claim is recorded as not reproduced, with the evidence, rather than
+> left open on a summary's authority — it has now been asserted twice in this session and was wrong
+> both times.**
+>
+> Nor does §6's completion cover the **Gear Optimizer's own `GP-` series**, which is tracked separately from the
 > `D-` numbering: the weather-window question, Pack Summary's `all` mapping, the Layering Anatomy
 > staleness, strategy-popover positioning, the legend vocabulary, the backpack weight ladder, and the
 > visible-only event refresh. **GP-5 in particular is currently unverified** — the earlier claim that
