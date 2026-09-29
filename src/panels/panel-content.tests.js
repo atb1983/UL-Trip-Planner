@@ -2780,7 +2780,6 @@ async function runTests() {
     const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/lunar-data-status/.test(lunarSrc), 'Lunar Forecast renders an accessible status region');
     t.assert(/device timezone/.test(lunarSrc), 'Lunar Forecast labels timezone assumptions');
-
     // ONE owner for the status line: the mount appends it (it needs the base
     // location, which the body builder cannot see). A second copy inside the
     // body builder is what shipped a cross-scope `statusMsg` reference — a
@@ -4111,15 +4110,23 @@ async function runTests() {
   // (removes inspector-open + fullscreen + unmounts the sheet) — the
   // intent was only to dismiss the deleted item's detail subpanel. It must
   // call closeSubPanel() instead, never close().
-  await tester.group('GearClosetPanel: single-delete closes the detail subpanel but keeps the full panel open', (t) => {
+  await tester.group('GearClosetPanel: single-delete closes the detail subpanel but keeps the full panel open', async (t) => {
     const gcSrc = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(gcSrc.indexOf("[GearCloset] Bulk delete clicked") === -1 &&
       gcSrc.indexOf("[GearCloset] Resolved API object") === -1, 'no per-step debug-trace console.warn in the delete flows');
 
     const inspectorCalls = [];
     let confirmOpts = null;
+    // PR-SEP-5 (audit D10): this group is about a SUCCESSFUL delete — which
+    // subpanel is dismissed, and that close() is never used. It previously ran
+    // with no transport at all, so it silently exercised the OFFLINE path; now
+    // that a refused delete no longer renders as a deletion (it restores the
+    // item, because the server still has it), the test would have been pinning
+    // D10's bug. Give it a transport and let the promise settle, so it tests
+    // what it is named for. The refused case is pinned separately, below.
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
+      API: { rpc: function () { return Promise.resolve({ success: true }); } },
       globalRightInspector: {
         close: function () { inspectorCalls.push('close'); },
         closeSubPanel: function () { inspectorCalls.push('closeSubPanel'); }
@@ -4137,12 +4144,49 @@ async function runTests() {
       t.assert((confirmOpts.message || '').indexOf('Tent') !== -1, 'confirm names the item being deleted');
       confirmOpts.onConfirm();
     }
+    // The delete is optimistic locally, but finishDelete runs on the resolved
+    // promise — await it before asserting what the panel did.
+    await new Promise(function (r) { setTimeout(r, 0); });
 
     t.assert(inspectorCalls.indexOf('closeSubPanel') !== -1,
       'delete dismisses the item-detail SUBPANEL (closeSubPanel)');
     t.assert(inspectorCalls.indexOf('close') === -1,
       'delete NEVER closes the whole inspector (close() would yank the full panel)');
     t.assert((gcWin.cachedGearItems || []).length === 0, 'item removed from the cached library');
+  });
+
+  // ─── GearClosetPanel: a REFUSED delete is not a delete (PR-SEP-5, D10) ──
+  // "I deleted something, it disappeared, and then it was back." A delete the
+  // server REFUSES must leave the item visible and must not dismiss the detail
+  // subpanel — the item is still there, so its detail is still what the user is
+  // looking at. Painting the removal is what D10 was.
+  await tester.group('GearClosetPanel: a refused delete keeps the item and its subpanel', async (t) => {
+    let confirmOpts = null;
+    const inspectorCalls = [];
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
+      API: { rpc: function () { return Promise.reject(new Error('offline')); } },
+      OfflineQueueService: { enqueue: function () { }, registerHandler: function () { } },
+      globalRightInspector: {
+        close: function () { inspectorCalls.push('close'); },
+        closeSubPanel: function () { inspectorCalls.push('closeSubPanel'); }
+      },
+      globalShowConfirmDialogV2: function (opts) { confirmOpts = opts; },
+      globalShowToast: function () { }
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    gcWin.globalDeleteGearItemFromDetail(0);
+    if (confirmOpts) confirmOpts.onConfirm();
+    await new Promise(function (r) { setTimeout(r, 0); });
+
+    t.assert((gcWin.cachedGearItems || []).length === 1,
+      'a refused delete leaves the item in the closet — the server still has it');
+    t.assert(inspectorCalls.indexOf('closeSubPanel') === -1,
+      'a refused delete must not dismiss the subpanel: the item it shows is still there');
   });
 
   // ─── GearClosetPanel Grid/List toggle (PR-GC view-mode) ───────────
@@ -17646,6 +17690,84 @@ async function runTests() {
     t.assert(optCss.indexOf('.gop-shortcuts') === -1 && optCss.indexOf('.gop-kbd') === -1
       && optCss.indexOf('.gop-foot-divider') === -1,
       'the removed shortcut row left no dead CSS behind');
+  });
+
+  // The table's column headers draw a decorative UL_ICONS mark beside each
+  // label (user request: "the headers could have some elegant icons"). It is
+  // CHROME, not copy: aria-hidden, so the LABEL is still the accessible name and
+  // the sort caret (th::after) keeps its own place. Two failure modes are
+  // pinned here — an icon NAME that is not in the registry would render no
+  // mark at all and read as a no-op, and the header must still carry its label
+  // when the registry is absent (early boot / this sandbox).
+  await tester.group('Gear Closet: the table column headers carry chrome icons', (t) => {
+    const uiKitSrc = readSrc(path.join(__dirname, '..', 'utils', 'UiKit.html'), 'utf8');
+    const UL_ICONS = (function () {
+      // Same extraction as GearPackWidget.tests.js: anchor on the full marker
+      // (the call opens an empty target object first, so the first `{` after
+      // the call is the wrong one) and brace-match to the end of the literal.
+      const marker = 'window.UL_ICONS = Object.assign({}, window.UL_ICONS, {';
+      const at = uiKitSrc.indexOf(marker);
+      if (at === -1) throw new Error('UiKit.html: UL_ICONS assignment not found');
+      const open = at + marker.length - 1;
+      let depth = 0;
+      let end = -1;
+      for (let i = open; i < uiKitSrc.length; i++) {
+        if (uiKitSrc[i] === '{') depth++;
+        else if (uiKitSrc[i] === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
+      }
+      if (end === -1) throw new Error('UiKit.html: UL_ICONS object is unterminated');
+      const icons = vm.runInNewContext('(' + uiKitSrc.slice(open, end) + ')');
+      if (!icons || !icons.svgTrash) throw new Error('UiKit.html: UL_ICONS extraction produced no usable icons');
+      return icons;
+    })();
+
+    // The REAL registry through the REAL panel: the shell includes the UiKit
+    // before the module block, so a stub would assert on markup production
+    // never renders.
+    const gWin = loadPanel('GearClosetPanel.mjs', {
+      UL_ICONS,
+      cachedGearItems: [
+        { id: '1', name: 'Puffy Jacket', weight: 300, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'hiking' },
+        { id: '2', name: 'Softshell', weight: 420, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'hiking' },
+      ],
+    });
+    const slotEl = gWin.document.createElement('div');
+    gWin.document.body.appendChild(slotEl);
+    gWin.GearClosetPanel.mount(slotEl);
+    const viewEl = slotEl.querySelector('#gc-view-table');
+    const thHtml = viewEl ? viewEl.innerHTML : '';
+    console.error('DBG thHtml:', JSON.stringify(thHtml.slice(0, 600)), 'icons:', typeof gWin.UL_ICONS, gWin.UL_ICONS && typeof gWin.UL_ICONS.svgBox);
+
+    [['name', 'svgBox', 'Item / Model'], ['brand', 'svgTag', 'Brand'], ['cat', 'svgLayers', 'Category'],
+      ['weight', 'svgScale', 'Weight'], ['temp', 'svgThermometer', 'Temp']].forEach((col) => {
+      const th = thHtml.match(new RegExp('<th data-sort="' + col[0] + '"[^>]*>([\\s\\S]*?)</th>'));
+      t.assert(!!th && /aria-hidden="true"/.test(th[1]) && th[1].indexOf('<svg') !== -1
+        && th[1].indexOf('>' + col[2] + '<') !== -1,
+        'the ' + col[2] + ' header draws its ' + col[1] + ' mark and keeps the label as text');
+      t.assert(typeof UL_ICONS[col[1]] === 'string' && UL_ICONS[col[1]].indexOf('ul-ico-svg') !== -1,
+        col[1] + ' exists in UL_ICONS as inline SVG (an unknown name renders no mark at all)');
+    });
+    const linkTh = thHtml.match(/<th title="Product link">([\s\S]*?)<\/th>/);
+    t.assert(!!linkTh && /aria-hidden="true"/.test(linkTh[1]) && linkTh[1].indexOf('>Link<') !== -1
+      && typeof UL_ICONS.svgLink === 'string',
+      'the unsorted Link header carries its mark too');
+    t.assert((thHtml.match(/class="ul-ico gc-th-ico"/g) || []).length === 6,
+      'every labelled column has exactly one mark (no double-draw, none skipped)');
+
+    // Fail-soft: no registry = no mark, but never a missing label.
+    const bWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Puffy Jacket', weight: 300, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForActivity: 'hiking' },
+      ],
+    });
+    const bareSlot = bWin.document.createElement('div');
+    bWin.document.body.appendChild(bareSlot);
+    bWin.GearClosetPanel.mount(bareSlot);
+    const bareView = bareSlot.querySelector('#gc-view-table');
+    const bareHtml = bareView ? bareView.innerHTML : '';
+    t.assert(bareHtml.indexOf('gc-th-ico') === -1 && bareHtml.indexOf('>Item / Model<') !== -1
+      && bareHtml.indexOf('>Weight<') !== -1,
+      'with no UL_ICONS the headers fall back to the plain word, not to nothing');
   });
 
   await tester.group('Gear Optimizer: the requirement spec comes from the engine, never a panel mirror', (t) => {
