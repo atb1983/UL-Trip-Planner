@@ -24,7 +24,11 @@ flip persists — `866328f0`) and **D3** (a rename onto an owned name is refused
 learn "do I already own this?" from one seam), and **D6 + D10** (an offline or refused write is
 queued and replayed, or restored — never announced as done — `cc7e350d`, `b29b726d`; the rule they
 establish is that a queue type must be registered by the panel that *produces* it). **D1 was the
-ledger's only blocker.** **Seven of the eleven `gearManager` findings are now closed; D5, D7, D9 and
+ledger's only blocker.** **D9** is also closed (`d4ba2fbb`): the panel's claimed
+`window.GearRepository` "local mirror" never existed — nothing attaches that
+global in the running app, and the only definition is the widget-preview stub,
+which exposes only `getAll()`. The three dead write branches are gone and the
+read fallback is kept, because it *is* reachable in that preview. **Eight of the eleven `gearManager` findings are now closed; D5, D7, D9 and
 D11 remain.**
 
 **Part II (§22–§25)** holds the gear domain's deep documents and the PR specs, absorbed from the
@@ -592,6 +596,24 @@ names the two foreign writers explicitly.
 copy, so a mutation the server rejected is still on screen.
 
 **→ PR-SEP-6.**
+
+> **✅ WRITE SIDE COMPLETE — PR-SEP-6, 6b, 6c, 6d.** Shipped `2be5a4a5`, `7ba27a0e`,
+> `ffdd97b7`, `46ab7d61`. The panel's hand-written pair-writes went **11 → 1**, and the one that
+> remains IS `_persistCloset`'s load-order fallback, asserted positively rather than tolerated.
+> The three foreign writers (`appDataStore._persistGearCache`, GearOptimizerPanel, SummaryFullWidget)
+> now go through `gearClosetStore.write()` with the raw pair kept as a fallback. All **13 readers**
+> share one chain, `td_gear_closet → trip_dialed_master_gear_cache`.
+>
+> Two findings came out of measuring before touching, which is why this section reads differently from
+> its first draft:
+> - **The writers were symmetric.** All four wrote both keys correctly, so routing them was tidiness,
+>   not a live data-loss fix — which is why it is the LAST of D7, not the first.
+> - **The data loss was in the REMOVERS.** ImportDialog's "Replace" cleared only the primary, and
+>   `readPersisted` reads `KEY || MIRROR`, so the next read fell through to the mirror and the whole
+>   pre-import closet came back: *"Replace" silently did not replace* (`7ba27a0e`).
+>
+> The dead `td_all_gear` fallback is read once, by the store, and migrated forward — a device whose
+> only closet ever lived there would otherwise lose it, which is data loss traded for tidiness.
 
 #### D8 — Three private implementations decide whether you already own a name
 
