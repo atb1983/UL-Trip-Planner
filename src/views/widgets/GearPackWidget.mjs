@@ -1818,6 +1818,78 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   // this only owns the overlay's lifecycle, mirroring the pack widget's other
   // body-teleported overlays. Closed on backdrop, ✕, Escape, and on every
   // repaint, so no orphaned modal survives a re-render.
+  // GP-8: ONE predicate, one place. `+ Add to Closet` is a CLOSET write, and
+  // every pack mutation funnels through `_writeChecklist` — which calls
+  // `_invalidateGearConfirmation()` and drops `packedComplete`. So offering
+  // creation on a confirmed pack silently reopens the trip's confirmed pack.
+  // The gate is the confirmation the app already owns, not a second phase test:
+  // "pre-deploy only" and "unconfirmed only" are the same instruction in the
+  // normal flow, and they disagree only for an active-but-unconfirmed trip,
+  // which is exactly the case where re-packing (and creating) is legitimate.
+  function _gpCanCreateCloset() {
+    try { return _readConfirmState().packedComplete !== true; } catch (_) { return true; }
+  }
+
+  // GP-7: the owned row whose NORMALIZED name matches, resolved through the
+  // same owned-closet read and the same `_normGearName` the row used to decide
+  // the item is unowned. Returns null when there is no match, so the ordinary
+  // launch is unchanged.
+  function _gpOwnedTwinOf(name) {
+    try {
+      var wanted = _normGearName(name);
+      if (!wanted) return null;
+      var owned = _getOwnedClosetItems() || [];
+      for (var i = 0; i < owned.length; i++) {
+        var it = owned[i] || {};
+        var nm = it.name || it.item || it._name || '';
+        if (nm && _normGearName(nm) === wanted) return it;
+      }
+      return null;
+    } catch (_) { return null; }
+  }
+
+  // GP-7: the two-choice prompt. "Pack the one I own" is a PACK action (the
+  // item already exists, so nothing is written to the closet); "Create it
+  // anyway" re-enters the unchanged launch. Shown AT MOST ONCE per action —
+  // the create branch calls the launch directly, so the prompt cannot loop.
+  function _gpAskDuplicateCreate(slotEl, props, name, cat, wt, twin) {
+    var proceed = function () { _gpLaunchClosetCreate(slotEl, props, name, cat, wt); };
+    if (typeof window.globalShowConfirmDialogV2 !== 'function') { proceed(); return; }
+    try {
+      window.globalShowConfirmDialogV2({
+        title: _tGpFormat('widget.gearpack.dupe.title', 'You already have {name}', { name: name }),
+        body: _tGp('widget.gearpack.dupe.body',
+          'Creating a second row with the same name makes the pack read the item oddly \u2014 packed and unpacked at once. Pack the one you own, or create a separate item.'),
+        confirmLabel: _tGp('widget.gearpack.dupe.actions.pack', 'Pack the one I own'),
+        cancelLabel: _tGp('widget.gearpack.dupe.actions.create', 'Create it anyway'),
+        danger: false,
+        onConfirm: function () {
+          // The item EXISTS: this is a pack action, never a closet write.
+          try { gearPackChecklistMutation('autoPack', { name: twin && (twin.name || twin.item) ? (twin.name || twin.item) : name }); } catch (_) {}
+          try { _capturePackSnapshot(); mountGearPackWidget(slotEl, props); } catch (_) {}
+          _refreshSideWidgets();
+        },
+        onCancel: proceed
+      });
+    } catch (_) { proceed(); }
+  }
+
+  // GP-7: the launch itself, so the prompt's "create anyway" branch and the
+  // ordinary path are literally the same call.
+  function _gpLaunchClosetCreate(slotEl, props, missingName, missingCat, wtHint) {
+    if (!missingName) return;
+    var prefill = { name: missingName, category: missingCat || 'Essentials \uD83C\uDFED' };
+    if (Number(wtHint) > 0) prefill.weight = Number(wtHint) || 0;
+    try {
+      if (typeof window.globalShowAddGearModalWithPrefilledItem !== 'function') return;
+      window.globalShowAddGearModalWithPrefilledItem(prefill, function () {
+        try { gearPackChecklistMutation('autoPack', { name: missingName }); } catch (_) {}
+        try { mountGearPackWidget(slotEl, props); } catch (_) {}
+        _refreshSideWidgets();
+      });
+    } catch (_) {}
+  }
+
   function _openGhostSummary() {
     _closeGhostSummary();
     if (!_gpGhostNow.length) return;
@@ -1826,13 +1898,22 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       var ov = document.createElement('div');
       ov.className = 'gw-ghost-overlay';
       ov.setAttribute('data-gp-ghost-overlay', '');
-      ov.innerHTML = _gpGhostSummaryHtml(_gpGhostNow);
+      // GP-8: the create affordance is withheld once the pack is confirmed,
+      // and GP-6 needs the translator for the new row copy.
+      ov.innerHTML = _gpGhostSummaryHtml(_gpGhostNow, {
+        canCreateCloset: _gpCanCreateCloset(),
+        t: _tGp,
+      });
       document.body.appendChild(ov);
       _gpGhostOv = ov;
       ov.addEventListener('click', function (e) {
         if (!e) return;
         var t = e.target;
-        if (t === ov || (t && t.closest && t.closest('[data-gp-ghost-close]'))) _closeGhostSummary();
+        if (t === ov || (t && t.closest && t.closest('[data-gp-ghost-close]'))) { _closeGhostSummary(); return; }
+        // A row's own `+ Add to Closet` is the card handler's job (it owns the
+        // prefill and the save callback); let it bubble to the card rather than
+        // treating the click as a backdrop close.
+        if (t && t.closest && t.closest('[data-gp-add-closet-name]')) return;
       });
       ov.addEventListener('keydown', function (e) {
         if (e && e.key === 'Escape') _closeGhostSummary();
@@ -3004,7 +3085,11 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     body += _buildFilterBar(categorized, _rowCounts, _totalRows, _slotFilter);
 
     // Gear items
-    body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual', _slotFilter);
+    // GP-6/GP-8: the closet hand-off's two runtime facts ride one options
+    // object — the copy resolver, and the confirmation gate.
+    body += _buildItems(categorized, packed, wxCtx, missingItems, draft,
+      currentStrategy === 'manual', _slotFilter,
+      { t: _tGp, canCreateCloset: _gpCanCreateCloset() });
 
     // Manual mode starts empty (see the list filter above): with nothing added
     // yet there are no groups to render at all, and a body that is just the
@@ -3842,25 +3927,65 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         // fills in the weight and saves (dialog-based creation, same as the
         // Gear Closet toolbar). Plain "Open Gear Closet" links (pin row)
         // keep opening the gear panel below.
-        var missingRow = pinLink.closest ? pinLink.closest('.gp-item-missing') : null;
-        if (missingRow) {
+        // GP-6: a SELF-ADDRESSING action carries the item it is for, and is
+        // preferred over the ancestry resolution so a button outside a row (the
+        // ghost list's modal, teleported to <body>) still opens the pre-filled
+        // create dialog rather than the closet panel. The ancestry path below
+        // is unchanged, so every existing site keeps working unmodified.
+        // Read defensively: `closest()` can return any element-like object (the
+        // suite's doubles are bare `{}`), and a create action that cannot be
+        // addressed must fall back to the ancestry path rather than throw.
+        var attrOf = function (el, name) {
+          try { return (el && el.getAttribute) ? (el.getAttribute(name) || '') : ''; }
+          catch (_) { return ''; }
+        };
+        var addrName = attrOf(pinLink, 'data-gp-add-closet-name');
+        var addrCat = attrOf(pinLink, 'data-gp-add-closet-cat');
+        var addrWt = Number(attrOf(pinLink, 'data-gp-add-closet-wt')) || 0;
+        var missingRow = addrName ? null : (pinLink.closest ? pinLink.closest('.gp-item-missing') : null);
+        if (addrName || missingRow) {
           // Ghost rows carry data-gp-item (not data-gp-missing): the ghost
           // row is a packed placeholder, and "+ Add to Closet" promotes it
           // to a real closet item — the name comes from data-gp-item (user
           // review: reuse the ghost name + delete the ghost map entry on
           // save, not on the next drift check).
-          var missingName = missingRow.getAttribute('data-gp-missing') || missingRow.getAttribute('data-gp-item') || '';
-          var groupEl = missingRow.closest ? missingRow.closest('.gp-group') : null;
+          var missingName = addrName
+            || (missingRow.getAttribute('data-gp-missing') || missingRow.getAttribute('data-gp-item') || '');
+          // null on the ADDRESSED path (GP-6): a self-addressing action has no
+          // row ancestor to read a group from, and the attributes carry the same
+          // facts — so this must tolerate a null row rather than dereference it.
+          var groupEl = (missingRow && missingRow.closest) ? missingRow.closest('.gp-group') : null;
           // Bivy is displayed in the Sleep checklist group but remains
           // canonically Shelter. The row carries its real category so Add to
           // Closet does not create a Shelter system as Sleep clothing.
-          var missingCat = missingRow.getAttribute('data-gp-missing-cat')
-            || (groupEl ? groupEl.getAttribute('data-gp-cat') : '');
+          var missingCat = addrCat
+            || (missingRow
+              ? (missingRow.getAttribute('data-gp-missing-cat')
+                || (groupEl ? groupEl.getAttribute('data-gp-cat') : ''))
+              : '');
           // globalShowAddGearModalWithPrefilledItem opens the Add Gear dialog
           // in CREATE mode with the name + category pre-filled (_forceCreate
           // keeps the "➕ Create New Gear Item" chrome + add RPC even though a
           // name is present); _defaultGearSaveRefresh inside it invalidates the
           // gear cache before our callback, so the re-mount picks up the item.
+          // GP-7: the create path APPENDS (the dialog is opened with
+          // `_forceCreate`, and the server's add has no uniqueness check), so a
+          // name that already normalizes to an owned row would leave two rows
+          // the pack's name-keyed lookup cannot tell apart — a ticked row that
+          // reads as unpacked (audit §3.1, §14.3). Ask BEFORE launching, in the
+          // pack rather than in the shared dialog: the dialog is the closet
+          // layer's surface, and teaching it the pack's normalization would put
+          // pack knowledge in the closet.
+          //
+          // Both choices stay honest: pack the one you own (a PACK action), or
+          // create the variant anyway (exactly today's launch). A name the user
+          // typed themselves never comes through here, so the prompt cannot
+          // fire for something they did not ask to create.
+          var ownedTwin = _gpOwnedTwinOf(missingName);
+          if (ownedTwin) {
+            _gpAskDuplicateCreate(slotEl, props, missingName, missingCat, addrWt, ownedTwin);
+            return;
+          }
           if (missingName && typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
             try {
               // Rich prefill: the missing row's SUGGEST entry (when the pick

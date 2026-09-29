@@ -747,13 +747,41 @@ function _tierWord(which) {
   // The View-all summary modal's contents (the host widget teleports this to
   // <body>, so the advisory card's containing block cannot trap the overlay).
   // PURE: it describes the `details` it is handed, not ambient state.
-  function _gpGhostSummaryHtml(details) {
+  function _gpGhostSummaryHtml(details, o) {
+    o = o || {};
+    var t = o.t || null;
     var items = details || [];
+    // GP-6: each row now offers the SAME hand-off the pack rows do. The action
+    // ADDRESSES ITSELF (`data-gp-add-closet-*`) rather than relying on an
+    // ancestor row: a button in this teleported modal has no `.gp-item-missing`
+    // ancestor by construction, so the ancestry resolution would have opened
+    // the closet PANEL instead of the pre-filled create dialog.
+    // GP-8: the row renders the action only while the pack is unconfirmed — a
+    // closet write funnels through `_writeChecklist` and would silently reopen
+    // the gear confirmation. The LIST still reports either way, which is the
+    // honest fallback.
+    var canCreate = o && o.canCreateCloset !== false;
+    var addLbl = t ? (t('widget.gearpack.addToCloset', '+ Add to Closet') || '+ Add to Closet') : '+ Add to Closet';
     var rows = items.map(function (g) {
+      var gName = g && g.name ? g.name : '';
+      var act = (canCreate && gName)
+        ? '<button type="button" class="gp-dpa gp-dpa-add gw-ghost-item-act" data-gp-action="open-gear-closet"'
+          + ' data-gp-add-closet-name="' + _esc(gName) + '"'
+          + ' data-gp-add-closet-cat="' + _esc((g && g.cat) || '') + '"'
+          + ' data-gp-add-closet-wt="' + (Number(g && g.wt) || 0) + '"'
+          // Interpolated HERE, not by the resolver: the pack's `t` is the
+          // two-argument `_tGp`, so passing `{name}` through it would print the
+          // placeholder literally.
+          + ' aria-label="' + _esc(String(t
+            ? t('widget.gearpack.addToClosetAria', 'Add {name} to your gear closet')
+            : 'Add {name} to your gear closet').split('{name}').join(gName)) + '"'
+          + '>' + _esc(addLbl) + '</button>'
+        : '';
       return '<li class="gw-ghost-item">' +
-        '<span class="gw-ghost-item-name">' + _esc(g.name) + '</span>' +
-        (g.cat ? '<span class="gw-ghost-item-cat">' + _esc(g.cat) + '</span>' : '') +
-        '<span class="gw-ghost-item-wt">' + (g.wt ? _fmtWt(g.wt) : '--') + '</span>' +
+        '<span class="gw-ghost-item-name">' + _esc(gName) + '</span>' +
+        (g && g.cat ? '<span class="gw-ghost-item-cat">' + _esc(g.cat) + '</span>' : '') +
+        '<span class="gw-ghost-item-wt">' + (g && g.wt ? _fmtWt(g.wt) : '--') + '</span>' +
+        act +
       '</li>';
     }).join('');
     return '<div class="gw-ghost-modal" role="dialog" aria-modal="true" aria-labelledby="gp-ghost-title">' +
@@ -883,7 +911,13 @@ function _tierWord(which) {
       '</div>';
   }
 
-  function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual, activeFilter) {
+  function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual, activeFilter, opts) {
+    // GP-6/GP-8: `opts` carries the closet hand-off's two runtime facts — the
+    // i18n resolver for the `+ Add to Closet` copy, and whether creation is
+    // allowed at all. Both default to today's behaviour when absent, so a
+    // direct model/HTML call keeps rendering the action.
+    opts = opts || {};
+    var _tt = opts.t || function (_k, fb) { return fb; };
     var packedKeys = _packedKeySet(packed);
     var wornState = _getWornState();
     var html = '';
@@ -1105,7 +1139,7 @@ function _tierWord(which) {
                 (match ? '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>' : ''),
               actionsHtml:
                 '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(m._name) + '">&#128260; Swap</button>' +
-                (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button>')
+                (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : (opts.canCreateCloset === false ? '' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>'))
             }) +
           '</div>' +
         '</div>';
@@ -1265,7 +1299,9 @@ function _tierWord(which) {
                 // via data-gp-item and the save callback clears the ghost
                 // map entry on the spot.
                 (g._ghost
-                  ? '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button>'
+                  ? (opts.canCreateCloset === false
+                    ? ''
+                    : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')
                   : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>') +
                 '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>'
             }) +

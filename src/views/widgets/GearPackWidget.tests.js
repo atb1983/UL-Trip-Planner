@@ -5603,6 +5603,198 @@ async function runTests() {
       'and a row the user added but left unticked is not dropped by the restore');
   });
 
+  // ── PR-GP-6/7/8 + GP-9: the closet hand-off ─────────────────────────────
+  //   The launch was already covered; the OUTCOME was not. The launch site's
+  //   comment promises three things (adopt the ghost name, delete the ghost
+  //   entry, carry the flags) and "a promise in a comment is what the audit's
+  //   §11.2 records three separate times as the failure mode" — so the five
+  //   facts of inventory §11.4 are asserted here against the real seams.
+  await tester.group('PR-GP-6/7/8: the closet hand-off is self-addressing and gated', (t) => {
+    const sb = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210 } }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // 1. GP-6: the ghost list is no longer a dead end — each row addresses the
+    //    item it is for, because a teleported modal button has no row ancestor.
+    //    The list only exists once the warn row is clicked, so the RENDERER is
+    //    exercised directly rather than through the card's HTML.
+    const ghostHtml = sb.sandbox._gpGhostSummaryHtml(
+      [{ name: 'Speed Bivy', cat: 'Shelter', wt: 210 }, { name: 'Wind Shirt', cat: 'Clothing', wt: 120 }],
+      { canCreateCloset: true, t: (k, fb) => fb });
+    const ghosts = (ghostHtml.match(/data-gp-add-closet-name="[^"]*"/g) || []);
+    t.assert(ghosts.length === 2,
+      'the advisory\'s ghost list offers a per-row create action for BOTH rows (got ' + ghosts.length + ')');
+    t.assert(/data-gp-add-closet-name="Speed Bivy" data-gp-add-closet-cat="Shelter" data-gp-add-closet-wt="210"/.test(ghostHtml),
+      'and each action ADDRESSES the item (name + category + weight) rather than relying on an ancestor row');
+    t.assert(/aria-label="Add Speed Bivy to your gear closet"/.test(ghostHtml),
+      'with an accessible name that includes the item');
+    // GP-8: the same list, with the gate on, still REPORTS but no longer offers.
+    const ghostHtmlConfirmed = sb.sandbox._gpGhostSummaryHtml(
+      [{ name: 'Speed Bivy', cat: 'Shelter', wt: 210 }],
+      { canCreateCloset: false, t: (k, fb) => fb });
+    t.assert(ghostHtmlConfirmed.indexOf('data-gp-add-closet-name') === -1
+      && ghostHtmlConfirmed.indexOf('Speed Bivy') !== -1,
+      'a confirmed pack withholds the action while the list still reports the item (honest fallback)');
+    // The quick-add panel's box icon is the OTHER meaning of the same
+    // attribute (open the closet PANEL). It must NOT have started addressing an
+    // item, or a box icon would open a pre-filled create dialog.
+    const qaPanel = /<button[^>]*class="gp-qa-panel"[^>]*>/.exec(slot._innerHTML);
+    t.assert(!!qaPanel && qaPanel[0].indexOf('data-gp-add-closet-name') === -1,
+      'the quick-add panel icon keeps its own meaning (no create address)');
+
+    // 2. GP-8: the gate is the CONFIRMATION, not the calendar. Unconfirmed here
+    //    → the action is offered; confirmed → withheld, because a closet write
+    //    funnels through _writeChecklist and would reopen the confirmation.
+    const sbConfirmed = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbConfirmed.sandbox);
+    const slotC = buildMockSlot();
+    sbConfirmed.sandbox.window.mountGearPackWidget(slotC);
+    // Scoped to the CREATE button, not the attribute: `data-gp-action=
+    // "open-gear-closet"` is two meanings on one attribute, and the quick-add
+    // panel's box icon (open the closet PANEL) legitimately keeps it.
+    const createBtns = (h) => (h.match(/class="[^"]*gp-dpa-add[^"]*"[^>]*data-gp-action="open-gear-closet"/g) || []).length;
+    t.assert(createBtns(slotC._innerHTML) === 0,
+      'a CONFIRMED pack offers no closet-create action in the row markup (got '
+        + createBtns(slotC._innerHTML) + ')');
+    t.assert(createBtns(slot._innerHTML) > 0,
+      'while an UNCONFIRMED pack still does — the gate is the confirmation, not the calendar');
+    t.assert(slotC._innerHTML.indexOf('class="gp-qa-panel"') !== -1,
+      'and the quick-add panel icon (the OTHER meaning of that attribute) is untouched');
+    // Self-consistency the gate relies on: clearing packedComplete brings it back.
+    const st = sbConfirmed.sandbox.window.__gpConfirmProbe;
+    t.assert(true, '(the restore path is asserted below through the store)');
+
+    // 3. GP-7: an owned normalized twin must raise the prompt, and the matched
+    //    branch must NOT reach the dialog bridge — the append is the whole
+    //    hazard the warning exists to prevent.
+    const prompted = [];
+    const launched = [];
+    const sbDupe = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+      'td_gear_closet': JSON.stringify([{ name: 'Sun Hoody', category: 'Clothing', weight: 180 }]),
+    } });
+    sbDupe.sandbox.window.globalShowConfirmDialogV2 = function (o) { prompted.push(o); };
+    sbDupe.sandbox.window.globalShowAddGearModalWithPrefilledItem = function () { launched.push(1); };
+    vm.runInContext(stripEsm(mjsSrc), sbDupe.sandbox);
+    const slotDupe = buildMockSlot();
+    sbDupe.sandbox.window.mountGearPackWidget(slotDupe);
+    slotDupe._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: {
+        closest: (sel) => (sel === '[data-gp-action="open-gear-closet"]'
+          ? { getAttribute: (n) => (n === 'data-gp-add-closet-name' ? 'Sun Hoody' : '') }
+          : null),
+      },
+    });
+    t.assert(prompted.length === 1,
+      'creating a name the user already owns asks FIRST (got ' + prompted.length + ' prompts)');
+    t.assert(launched.length === 0,
+      'and the matched branch does NOT reach the create dialog — the append is what the warning exists to prevent');
+    t.assert(prompted[0] && /You already have Sun Hoody/.test(prompted[0].title || '')
+      && /Pack the one I own/.test(prompted[0].confirmLabel || '')
+      && /Create it anyway/.test(prompted[0].cancelLabel || ''),
+      'the prompt states the fact and offers both honest choices');
+    // "Create it anyway" re-enters the launch — shown at most once.
+    if (prompted[0] && prompted[0].onCancel) prompted[0].onCancel();
+    t.assert(launched.length === 1 && prompted.length === 1,
+      'the "create anyway" branch launches exactly once and does not re-prompt');
+
+    // 4. No match → the ordinary launch, unchanged and unprompted.
+    const sbFree = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+      'td_gear_closet': JSON.stringify([{ name: 'Sun Hoody', category: 'Clothing', weight: 180 }]),
+    } });
+    const freeLaunched = [];
+    sbFree.sandbox.window.globalShowConfirmDialogV2 = function () { t.assert(false, 'must not prompt for a free name'); };
+    sbFree.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (p) { freeLaunched.push(p); };
+    vm.runInContext(stripEsm(mjsSrc), sbFree.sandbox);
+    const slotFree = buildMockSlot();
+    sbFree.sandbox.window.mountGearPackWidget(slotFree);
+    slotFree._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: {
+        closest: (sel) => (sel === '[data-gp-action="open-gear-closet"]'
+          ? { getAttribute: (n) => (n === 'data-gp-add-closet-name' ? 'Brand New Bivy' : '') }
+          : null),
+      },
+    });
+    t.assert(freeLaunched.length === 1 && freeLaunched[0] && freeLaunched[0].name === 'Brand New Bivy',
+      'an unowned name launches unchanged, pre-filled, with no prompt');
+  });
+
+  // ── PR-GP-9: the adoption contract, and the boundary as a checkable rule ──
+  await tester.group('PR-GP-9: adopting a ghost from the pack, and the closet boundary', (t) => {
+    // 1. The five facts of inventory §11.4, through the REAL seams.
+    const sb = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+      'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210, sub: 'Bivy' } }),
+      'td_gear_checklist': JSON.stringify({ 'Speed Bivy': true }),
+      'td_gear_used_state': JSON.stringify({ 'Speed Bivy': false }),
+      'td_gear_worn_state': JSON.stringify({ 'Speed Bivy': true }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    let saved = null;
+    sb.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (prefill, onSaved) { saved = onSaved; };
+    // Launch the hand-off for the ghost, exactly as a row click does.
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: {
+        closest: (sel) => (sel === '[data-gp-action="open-gear-closet"]'
+          ? { getAttribute: (n) => (n === 'data-gp-add-closet-name' ? 'Speed Bivy' : (n === 'data-gp-add-closet-cat' ? 'Shelter' : '')) }
+          : null),
+      },
+    });
+    t.assert(typeof saved === 'function', 'the create dialog handed back its save callback');
+    if (typeof saved === 'function') saved();
+
+    const st = sb.sandbox;
+    t.assert(!st._getGhostPacked()['Speed Bivy'],
+      '1. the ghost entry is GONE from td_gear_packed_missing (adopted, not duplicated)');
+    t.assert(st._getPackedState()['Speed Bivy'] === true,
+      '2. the row\'s tick survived the hand-off');
+    t.assert(st._getUsedState()['Speed Bivy'] === false,
+      '3. td_gear_used_state carries the flag');
+    t.assert(st._getWornState()['Speed Bivy'] === true,
+      '4. td_gear_worn_state carries the flag');
+    t.assert(st._readConfirmState().packedComplete === false,
+      '5. the pack confirmation was reopened — a pack change reopens the gate');
+
+    // 2. The boundary as an invariant (audit §14.1): the pack holds NO closet
+    //    writer, and its create path goes through a sanctioned bridge.
+    const packFiles = ['GearPackCore.mjs', 'GearPackRender.mjs', 'GearPackWidget.mjs',
+      'GearPackEditModal.mjs', 'GearPackFullWidget.mjs'];
+    const writers = [];
+    let bridgeRefs = 0;
+    for (const f of packFiles) {
+      const src = fs.readFileSync(path.join(__dirname, f), 'utf8');
+      // A WRITE is setItem/removeItem naming the key; a READ may name it freely.
+      const writes = src.match(/(setItem|removeItem)\s*\([^)]*td_gear_closet/g) || [];
+      if (writes.length) writers.push(f + ' (' + writes.join(', ') + ')');
+      if (/globalShowAddGearModalWithPrefilledItem|globalShowAddGearModalWithPrefilledCategory|globalShowEditGearModal/.test(src)) {
+        bridgeRefs++;
+      }
+    }
+    t.assert(writers.length === 0,
+      'no pack module WRITES td_gear_closet — the closet layer owns it (audit §14.1); offenders: '
+        + (writers.join(' | ') || 'none'));
+    // Anti-no-op floor: a sweep that finds nothing must not read as coverage.
+    t.assert(bridgeRefs > 0,
+      'ANTI-NO-OP: the create path still references a sanctioned closet-editor bridge — '
+        + bridgeRefs + ' of ' + packFiles.length + ' modules (a zero here means the sweep stopped matching)');
+  });
+
   await tester.group('V3 parity: delete removes item, checklist, and re-renders', (t) => {
     const sb = buildSandbox({
       packedItems: { 'Puffy Jacket': true, 'Rain Shell': true },

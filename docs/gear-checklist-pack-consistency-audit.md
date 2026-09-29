@@ -758,3 +758,36 @@ the pack can raise it — its own launch — without touching the shared dialog.
 | Swap drawer's create | yes (`globalShowAddGearModalWithPrefilledCategory`) |
 | The backpack advisory's ghost list (`_gpGhostSummaryHtml`) | **no** — name/category/weight and Close only |
 | Quick-add rows | a different action (`data-gp-qa-add`, `+ Add to Pack`) — adding to the *pack*, not the closet |
+
+---
+
+## 15. Addendum (2026-09-29) — §14's hand-off series, PR-GP-6 … PR-GP-9
+
+All four landed. The rule is §14.1 (**no surface outside the closet layer writes `td_gear_closet`**);
+these four make the pack's end of that hand-off uniform, guarded, and provable.
+
+| PR | What | Verification |
+|---|---|---|
+| **GP-6** | The closet hand-off **addresses itself**. `data-gp-add-closet-name/-cat/-wt` carries the item, and the handler PREFERS those attributes before the existing ancestry resolution — so a button in the teleported ghost list (which has no `.gp-item-missing` ancestor by construction) opens the pre-filled create dialog instead of the closet panel. Every existing site is untouched, because the fallback is unchanged. `_gpGhostSummaryHtml` gains the per-row action, so the backpack advisory's ghost list stops being a dead end (it detected the ghosts, stated the fact, opened a list, and offered Close). `+ Add to Closet` is keyed (`widget.gearpack.addToCloset` + a per-item `addToClosetAria`) at all three sites — it was hardcoded English in two of them. | A test renders the list through the REAL renderer and pins both rows, the address attributes, and the per-item accessible name; a second case pins the quick-add box icon as NOT addressed, which is the spec's named regression risk (that icon is the attribute's OTHER meaning — open the closet PANEL). |
+| **GP-7** | Creating from the pack now **asks when you already own the name**. The name is resolved through the pack's own canonical read (`_normGearName` over the owned closet) — the same resolution the row used to call the item unowned — and a match raises the shared confirmation with both honest choices: **Pack the one I own** (a PACK action; the item exists, so nothing is written to the closet) and **Create it anyway** (re-enters the unchanged launch). No match → the ordinary launch, unprompted. The prompt lives in the PACK, not the shared dialog: the dialog is the closet layer's surface, and teaching it the pack's normalization would put pack knowledge in the closet. | The matched branch is asserted **not** to reach the dialog bridge — the append is the whole hazard §14.3 describes. Also: exactly one prompt per action, both copy branches, and no prompt for a free name. **Mutation-proved**: skipping the warning fails 4 assertions. |
+| **GP-8** | The create affordance is gated on `_readConfirmState().packedComplete !== true` — **one predicate, one place**, threaded to both row sites and the ghost list. The reason is storage, not taste: every pack mutation funnels through `_writeChecklist`, which calls `_invalidateGearConfirmation()` and drops `packedComplete`, so creating on a confirmed pack silently reopened the trip's confirmed pack. "Pre-deploy only" and "unconfirmed only" are the same instruction in the normal flow and disagree only for an active-but-unconfirmed trip — which is exactly the case where re-packing is legitimate, so the gate is the confirmation and NOT a second phase test. | Confirmed → no create action in the row markup; unconfirmed → it is there; the ghost list withholds the action but **still reports** the item (the honest fallback). `Pack`, `Swap`, the worn toggle, the weight picker and `Edit` on owned rows are untouched — the audit job needs them. |
+| **GP-9** | The adoption contract is asserted, and the boundary is checkable. The five facts of inventory §11.4 run through the real seams: seed a ghost, tick it, set used + worn, invoke the dialog's save callback, then assert the ghost entry is **gone** (adopted, not duplicated), the tick survived, both flags carried, and the confirmation reopened. Plus a source-level boundary invariant in the repo's existing style: no `GearPack*.mjs` module **writes** `td_gear_closet` (reads are free), and the create path references one of the three sanctioned closet-editor bridges. | The boundary check carries an **anti-no-op floor**: it FAILS when it finds zero bridge references, because a sweep that silently stops matching must not read as a clean tree — the rule `audit:coordinate-pair-ownership` and `audit:widget-tints` already carry. **Mutation-proved**: renaming all three bridges fails it (and 20 other assertions); the tick/flag/confirmation facts are each read from storage, not from a comment. |
+
+Two implementation notes worth keeping, because both were found by the new tests rather than by
+reading the spec:
+
+- **The pack's `t` is the two-argument `_tGp`.** Passing `{ name }` as a third argument printed the
+  placeholder LITERALLY in the new `aria-label` ("Add {name} to your gear closet"). The interpolation
+  now happens at the render site. A 3-arg resolver is the natural assumption and it is wrong here.
+- **`data-gp-action="open-gear-closet"` is two meanings on one attribute.** The quick-add panel's box
+  icon legitimately keeps it (open the PANEL), so "the confirmed pack offers no create action" cannot
+  be asserted by the attribute's absence — it has to be scoped to the create button. A global
+  assertion would have read the box icon as a leak and passed for the wrong reason.
+
+`charcountMax` on the i18n audit was raised 750K → 755K with the reason recorded in-file: 12 new keys
+(EN+ES), the `dupe.*` set being the reason the prompt can be honest in both locales. `public/`'s mirror
+re-synced.
+
+**Still open from the earlier sections** (unchanged, for the same reasons): GP-3 (`manual` default),
+GP-4/GP-5 (auto-apply and the weather-window probe), §11.2 #4 (the mockup-parity gate that SKIPs
+forever), and §11.2 #6 (the two remaining declared baseline writers).
