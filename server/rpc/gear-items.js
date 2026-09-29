@@ -660,10 +660,71 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         };
       }
 
+      // The gear-name key, byte-identical to `normGearName` in
+      // src/services/gearNameKey.mjs. Duplicated HERE rather than imported
+      // because this file is a CommonJS server module and that one is a browser
+      // ESM seam; the two are pinned to agree by
+      // `server/rpc/gear-items.name-key.tests.js`, so the rule cannot drift the
+      // way the three private copies did (audit D8).
+      function normGearKeyForMatch(n) {
+        return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      }
+
       if (method === 'addGearItemServer') {
-        const [item] = args;
+        const [item, opts] = args;
         const itemName = (item.name || item.item || '').toString().trim();
         if (!itemName) throw Object.assign(new Error('Item name is required'), { code: 'VALIDATION_ERROR' });
+
+        // PR-SEP-2 (audit D1, blocker / data loss). An explicit create used to be
+        // an UNCONDITIONAL overwrite: `updateOne({ userId, name }, { $set: doc },
+        // { upsert: true })` with a doc from `normalizeItemFields`, which fills
+        // every absent field with '' / 0 / 1 / []. So creating an item whose name
+        // you already own blanked that item's brand, description, photo, URL and
+        // tags, the sheets mirror replaced the row the same way, and the handler
+        // still returned `success: true` - the dialog toasted "added to gear
+        // closet" while the count stayed flat. "I added a second pot and my
+        // other pot disappeared."
+        //
+        // The uniqueness index that appears to prevent this is on `gear_items`
+        // (`ensureGearIndex`), which the closet does NOT read - it reads the
+        // `sheets` mirror - so the app enforced uniqueness on the wrong store and
+        // structurally could not prevent this.
+        //
+        // Matching is NORMALIZED, not exact, using the same rule as
+        // src/services/gearNameKey.mjs (audit D8): "Sea to Summit" and
+        // "Sea-to-Summit" are one item, and a create must not silently destroy
+        // either. Parity between the two implementations is pinned by
+        // `server/rpc/gear-items.name-key.tests.js`.
+        //
+        // The deliberate "create anyway" path - the closet's duplicate prompt from
+        // PR-GP-7 - passes `allowDuplicate: true` and is unaffected. Default is
+        // refuse, so a caller that has not thought about duplicates cannot
+        // destroy anything.
+        const allowDuplicate = !!(opts && opts.allowDuplicate);
+        if (!allowDuplicate) {
+          const wantedKey = normGearKeyForMatch(itemName);
+          if (wantedKey) {
+            const existing = await collection.find(
+              { userId },
+              { projection: { name: 1, item: 1 } },
+            ).toArray();
+            const clash = existing.find((row) => {
+              const rowName = (row && (row.name || row.item)) || '';
+              return normGearKeyForMatch(rowName) === wantedKey;
+            });
+            if (clash) {
+              logger.info(`[gear_items] addGearItemServer refused duplicate "${itemName}" (owns "${clash.name || clash.item}")`);
+              return {
+                success: false,
+                persisted: false,
+                duplicate: true,
+                code: 'DUPLICATE_NAME',
+                name: itemName,
+                existingName: clash.name || clash.item || '',
+              };
+            }
+          }
+        }
         await ensureGearIndex(collection, true);
         const updatedAt = timestamp();
         const doc = {
