@@ -6796,8 +6796,19 @@
           window.cachedGearItems = closet;
           try {
             if (window.localStorage) {
-              window.localStorage.setItem('td_gear_closet', JSON.stringify(closet));
-              window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(closet));
+// PR-SEP-6d (audit D7): through the ONE writer. Every hand-written copy of
+// `td_gear_closet` + `trip_dialed_master_gear_cache` is a second owner of two
+// keys that must stay in lockstep - which is how a confirmed delete came
+// back (67 deleted, 53 on the next open). The store is preferred; the raw
+// pair remains only as a load-order fallback, so a caller that runs before
+// it still persists rather than dropping the write.
+
+              var _gcs = window.gearClosetStore;
+              if (_gcs && typeof _gcs.write === 'function') { _gcs.write(closet); }
+              else {
+                window.localStorage.setItem('td_gear_closet', JSON.stringify(closet));
+                window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(closet));
+              }
             }
           } catch (_) { }
           if (window.GearRepository && typeof window.GearRepository.createItem === 'function') {

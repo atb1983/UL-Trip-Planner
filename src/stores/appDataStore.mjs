@@ -242,6 +242,14 @@ var appDataStore = (function () {
   function _persistGearCache(items) {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return;
+// PR-SEP-6d (audit D7): through the ONE writer. Every hand-written copy of
+// `td_gear_closet` + `trip_dialed_master_gear_cache` is a second owner of two
+// keys that must stay in lockstep - which is how a confirmed delete came
+// back (67 deleted, 53 on the next open). The store is preferred; the raw
+// pair remains only as a load-order fallback, so a caller that runs before
+// it still persists rather than dropping the write.
+      var store = window.gearClosetStore;
+      if (store && typeof store.write === 'function') { store.write(items); return; }
       window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
       window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
     } catch (_) { /* best-effort — never break the read */ }
