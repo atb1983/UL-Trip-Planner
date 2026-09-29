@@ -15,14 +15,17 @@ complete — **91 findings, 66 PRs**. Stages 3–5 — the remaining sixteen plu
 Every plugin that has not been audited says so in the ledger — this document never implies coverage
 it does not have.
 
-**Shipped since the ledger was written (§6, `gearManager`).** Five findings are closed and carry a
+**Shipped since the ledger was written (§6, `gearManager`).** Seven findings are closed and carry a
 `✅ RESOLVED` note in place: **D8** (one normalizer — `601af251`), **D1** (a duplicate create can no
 longer destroy the item it duplicates — `601af251`, `e44ca587`, `6acf4482`), **D2** (the weight-type
 flip persists — `866328f0`) and **D3** (a rename onto an owned name is refused and rolled back —
 `601af251`, `e60a1269`), and **D4** (a duplicate create that behaves like one — `8670a471`,
 `acc3ad0b`; its minting half asks the PR-SEP-1 normalizer, so it is the fourth surface that had to
-learn "do I already own this?" from one seam). **D1 was the ledger's only blocker.** Five of the
-eleven `gearManager` findings are now closed; **D5–D11 are untouched.**
+learn "do I already own this?" from one seam), and **D6 + D10** (an offline or refused write is
+queued and replayed, or restored — never announced as done — `cc7e350d`, `b29b726d`; the rule they
+establish is that a queue type must be registered by the panel that *produces* it). **D1 was the
+ledger's only blocker.** **Seven of the eleven `gearManager` findings are now closed; D5, D7, D9 and
+D11 remain.**
 
 **Part II (§22–§25)** holds the gear domain's deep documents and the PR specs, absorbed from the
 files that used to sit beside this one (§22). One document, one numbering — the former
@@ -541,6 +544,21 @@ fixed, but the closet's own add and edit paths still never enqueue.
 
 **→ PR-SEP-5.**
 
+> **✅ RESOLVED — PR-SEP-5b.** Shipped `b29b726d`. All three holes closed. `gear_item_add` now exists
+> and is registered; `gear_item_edit` is registered **by the closet** instead of only by the Gear
+> Optimizer, so a queued closet edit no longer replays as a no-op unless that panel happened to be
+> mounted; and the closet's `_persistInlineEdit` failure — previously a `console.warn` — now queues
+> and tells the user. The governing rule this establishes, and the one every queue type now follows:
+> **a queue type must be registered by the panel that PRODUCES it.** A type whose handler lives in
+> another panel drops work silently, arriving minutes later and attributed to nothing.
+>
+> A queued add replays **with the deliberate-duplicate opt-in it was made under** — without that,
+> PR-SEP-2 would refuse the replay and the item would vanish a *second* time, later and with no
+> prompt. A **refusal** is never queued: `DUPLICATE_NAME` arrives as a resolved value and is routed
+> to the prompt before `handleFailure`, so the failure path only ever sees a genuine transport error.
+> If that routing were removed, a refusal would replay as a real write — turning a question the user
+> can answer into a silent duplicate.
+
 #### D7 — Nine raw storage writes, two keys in lockstep, and no adapter
 
 **Severity: medium.** **Established.**
@@ -664,6 +682,22 @@ whether the offline queue's replay succeeds. Either way the user is shown a stat
 agreed to, which is the D6 problem arriving through the delete door.
 
 **→ PR-SEP-5** (the same class as D6: a failure must not be rendered as success).
+
+> **✅ RESOLVED — PR-SEP-5 (D10 half).** Shipped `cc7e350d`. A refused delete now **restores** the
+> item at its original position — identity first, so a refetch that already restored it does not get
+> a second copy — **clears** `_gearFetched` so the next mount re-reads the server, and tells the user
+> it is **queued** rather than done. The enqueue is kept: restoring is not a retraction, and
+> dropping the request would be a different data loss. Three call sites shared the defect
+> independently (the single delete's catch, its no-transport branch, the bulk `.finally`) and now
+> share one owner; the bulk path additionally tracks refused names, because a **partial** failure is
+> not a finished delete.
+>
+> Setting `_gearFetched = true` was the mechanism of the lie, so that one line is pinned explicitly.
+> `panel-content`'s single-delete group was **running with no transport at all** and was therefore
+> silently exercising the offline path — its "item removed from the cached library" assertion pinned
+> D10's bug as correct. It now has a transport and awaits the promise, so it tests what it is named
+> for (a *successful* delete calling `closeSubPanel`, never `close()`), with a separate group pinning
+> the refused case.
 
 #### D11 — The edit callback drops the backpack fields the dialog sent
 
@@ -4274,7 +4308,7 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-2** → §25.2 | A gear create or rename never overwrites an existing item **— landed `e44ca587` (create) + `e60a1269` (rename)** | D1, D3 (C6) | **blocker** ✅ | PR-SEP-1 |
 | **PR-SEP-3** → §25.3 | The closet refuses to create a duplicate, and the pack's prompt stops lying — **landed `6acf4482` + `8670a471`**; D4's minting half landed as `acc3ad0b` | D1, D4 (C6) | high (D1 ✅, D4 ✅) | PR-SEP-1, PR-SEP-2 |
 | **PR-SEP-4** → §25.4 | The weight-type flip persists through `setGearWeightTypeServer` **— landed `866328f0`** | D2 (C2) | high ✅ | — |
-| **PR-SEP-5** → §25.5 | Offline gear add/edit is queued, and a failed write stops being announced as success | D6, D10 (C3) | high | — |
+| **PR-SEP-5** → §25.5 | Offline gear add/edit is queued, and a failed write stops being announced as success — **landed `cc7e350d` + `b29b726d`** | D6, D10 (C3) | high ✅ | — |
 | **PR-SEP-6** → §25.6 | The closet's gear keys go through one storage adapter | D7 (C10) | medium | — |
 | **PR-SEP-7** → §25.7 | The legacy All Gear Manager is retired | D5 (C9, C5) | medium | PR-SEP-6 (relocates the live seams it orphans) |
 | **PR-SEP-8** → §25.8 | The closet stops maintaining a mirror that does not exist, and merges what it is sent | D9, D11 (C9, C5) | medium | — |
