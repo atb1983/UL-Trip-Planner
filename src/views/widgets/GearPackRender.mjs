@@ -1548,7 +1548,7 @@ function _tierWord(which) {
       });
   }
 
-  // ── Gear Pack v2 (proposal/gear-pack-v2.html) ────────────────────────────
+  // ── Gear Pack v2 (trip-specific status card) ─────────────────────────────
   //
   // Trip-specific pack STATUS card, rendered ONLY into the Active Trip's
   // #slot-gearpack-at while the trip is live (the gate lives in

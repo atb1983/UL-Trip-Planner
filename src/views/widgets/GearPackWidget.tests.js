@@ -11381,7 +11381,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the modal owns footer rendering and visible-row discovery; the widget supplies only callbacks');
   });
 
-  await tester.group('Gear Pack v2 status card (proposal/gear-pack-v2.html) — AT gear slot only (phase-independent)', (t) => {
+  await tester.group('Gear Pack v2 status card — AT gear slot only (phase-independent)', (t) => {
     const FULL_CLOSET = [
       { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
       { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
