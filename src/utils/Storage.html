@@ -54,11 +54,17 @@
   Component_AllGearManager, the error path no longer fires.
 
   Loaded by `<?!= include('src/utils/Storage') ?>` in
-  src/views/index-shell.html, placed BEFORE
-  <?!= include('src/components/AllGearManager'); ?> so the
-  defensive `Storage?.agm?.X?.()` calls in AllGearManager resolve
-  to real localStorage operations instead of falling back to
-  defaults.
+  src/views/index-shell.html.
+
+  PR-SEP-7 (audit D5): this header used to state that Storage is placed
+  BEFORE the AllGearManager include "so the defensive `Storage?.agm?.X?.()`
+  calls in AllGearManager resolve to real localStorage operations". The All
+  Gear Manager has been retired - its fragment, preload, warm entry, opener and
+  build hook are gone - so that load-order contract no longer exists and the
+  sentence would have been a claim about a file that is not there. The `agm.*`
+  namespace proxy below is kept: it is a generic mechanism, and the key it
+  derives is still the All Gear Manager's historic one, which is why it is
+  noted rather than silently retained.
 -->
 <script>
   (function () {

@@ -36,7 +36,6 @@
   <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <!-- Phase 46 9.3.A: warm-cache the heavy fragments so FragmentLoader.execScripts/mount hit browser-cache on first use rather than a 140KB+ round-trip. Uses `as="fetch"` (the corner-case-correct attribution for HTML fragments, not `as="document"` which double-fetches or `as="script"` which fetches but doesn't broadcast) + `crossorigin="anonymous"` to share the cache with the FragmentLoader's later authenticated fetch from a same-origin URL. -->
-  <link rel="preload" href="/fragments/all-gear-manager.html" as="fetch" crossorigin="anonymous">
   <link rel="preload" href="/fragments/map-view.html" as="fetch" crossorigin="anonymous">
   <!-- Phase 46 9.3.B: critical CSS subset inlined BEFORE src/styles/Styles.html so the very
      first paint already has theme tokens + body bg + base font, eliminating the
@@ -544,7 +543,7 @@
   <?!= include('src/components/GearPreviewOverlay'); ?>
   <!-- P7.1 + P7.2 + P7.3: god-file decomposition extractions.
        Classic <script> blocks (not type=module) so they execute
-       synchronously BEFORE the AllGearManager/DialogSavedLocation
+       synchronously BEFORE the DialogSavedLocation
        HTML fragments that consume these functions. Each file uses
        an IIFE + idempotent guard so redefinition is safe during
        the transition period (functions still live in their original
@@ -561,7 +560,6 @@
   <script><?!= include('src/views/savedLocationView.js'); ?></script>
 
 
-  <?!= include('src/components/AllGearManager'); ?>
   <?!= include('src/components/GearEditDialog'); ?>
   <!-- Logic Tuner modal (logicTunerModal.html) removed — the legacy "Tune
        Gear Suggestion" dialog is retired; swap flows use the Gear

@@ -631,7 +631,6 @@ function resolveIncludes(content, baseDir) {
  *   4. Done — FragmentLoader handles the rest.
  */
 const FRAGMENTS = [
-  { source: 'src/components/AllGearManager.html', output: 'fragments/all-gear-manager.html' },
   { source: 'src/components/MapView.html',        output: 'fragments/map-view.html' }
 ];
 
@@ -648,7 +647,6 @@ const FRAGMENTS = [
  * 'map-view-mount') looks for at runtime.
  */
 const FRAGMENT_REPLACEMENTS = {
-  'Component_AllGearManager': '',
   'Component_MapView':        '<div id="map-view-mount"></div>'
 };
 
@@ -1015,7 +1013,7 @@ function build() {
   bootLog('BUILD', '\n🔍 Post-build validation: checking for ESM leaks...');
   const allBuiltHtml = [
     'index.html', 'landing.html', 'modals.html', 'environment.html', 'import-dialog.html',
-    'fragments/all-gear-manager.html', 'fragments/map-view.html'
+    'fragments/map-view.html'
   ];
   let totalLeaks = 0;
   const leakyFiles = [];
