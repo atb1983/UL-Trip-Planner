@@ -3736,7 +3736,13 @@
         // 'saveGearItem' is NOT an allowlisted RPC — it rejected silently and
         // the copy resurrected on the next server fetch. addGearItemServer is
         // the allowlisted write and mirrors into the sheets Master Gear.
-        window.API.rpc('addGearItemServer', dup).catch(function () { });
+        // PR-SEP-2: the server now REFUSES a create whose normalized name is
+        // already owned, because an unconditional upsert blanked the existing
+        // item's brand/description/photo/URL/tags and still reported success
+        // (audit D1, data loss). This path is the user's explicit "create it
+        // anyway" from the duplicate prompt, so it opts in deliberately - which
+        // is the only way a duplicate is ever written.
+        window.API.rpc('addGearItemServer', dup, { allowDuplicate: true }).catch(function () { });
       }
 
       var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
