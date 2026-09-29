@@ -163,6 +163,65 @@ function makeDefaultSandboxWindow() {
     __atListenerRegistered: false,
     globalShellMode: null,
     globalRightInspector: null,
+    // D17 (audit PR-SEP-11): `window.globalShowPanel` is installed by the
+    // SHELL (src/shell/InspectorSlot.mjs), not by this file. ActiveTripView
+    // used to assign its own copy at include time — later than the shell's,
+    // since index-shell.html includes InspectorSlot at :1562 and ActiveTripView
+    // at :1918 — and that overwrite was the bug. The file now only exports
+    // `atRoutePanelToSideInspector` for the shell's single implementation to
+    // call, so a harness that runs ActiveTripView alone must supply the shell's
+    // function itself, exactly as the browser already has it by then.
+    //
+    // The stub mirrors the MERGED implementation's branch order — the AT router
+    // first, and only then the registered-panel path — because that order is
+    // what the groups below assert: `gear-checklist`, `activetrip` and
+    // `journal` are all AT side panels, and a stub that skipped the router
+    // would fail them while looking like the fix had broken something.
+    //
+    // The rail sync and the `td_rail_active` persist are the THIRD piece of the
+    // merged behaviour and are not optional: three groups assert that opening
+    // `activetrip` leaves the 🚀 Active tab selected, gives it the roving
+    // tabindex, and persists the canonical id so a reload validates it. Those
+    // assertions were passing before, because the function under test used to
+    // BE the Active Trip's copy; keeping them green is the point of the merge,
+    // not an accident to be re-baselined away.
+    //
+    // Without any stub at all the harness reported `window.globalShowPanel is
+    // not a function` in five groups — the harness being wrong about the app,
+    // not the app being wrong: in the real page this global is installed before
+    // this module is ever evaluated.
+    globalShowPanel: function (panelId, props) {
+      var w = this;
+      if (typeof w.atRoutePanelToSideInspector === 'function') {
+        try {
+          if (w.atRoutePanelToSideInspector(panelId, props)) {
+            var AT_RAIL_TAB_FOR_PANEL = { activetrip: 'active', 'active-trip': 'active', depart: 'active' };
+            var railTabId = AT_RAIL_TAB_FOR_PANEL[panelId] || panelId;
+            // `document` is a vm CONTEXT global, not a `window` property — and
+            // this stub is HOST code, so a bare `document` here would resolve
+            // to Node's own, not the one the orchestrator ran against. The
+            // harness's own `__document__` reference is the honest source.
+            var doc = w.__document__ || (typeof document !== 'undefined' ? document : null);
+            var rail = doc && doc.getElementById ? doc.getElementById('shell-rail') : null;
+            if (rail && rail.querySelectorAll) {
+              var tabs = rail.querySelectorAll('.rail-tab[data-tab]');
+              for (var t = 0; t < tabs.length; t++) {
+                var on = tabs[t].getAttribute('data-tab') === railTabId;
+                tabs[t].setAttribute('aria-selected', on ? 'true' : 'false');
+                tabs[t].setAttribute('tabindex', on ? '0' : '-1');
+              }
+            }
+            try { if (w.localStorage) w.localStorage.setItem('td_rail_active', railTabId); } catch (_) {}
+            return true;
+          }
+        } catch (_) { /* fall through to the registered-panel path */ }
+      }
+      if (w.globalRightInspector && typeof w.globalRightInspector.mountPanel === 'function') {
+        w.globalRightInspector.mountPanel(panelId, props);
+        return true;
+      }
+      return false;
+    },
     i18nDict: null,
     addEventListener: function () {},
     setTimeout: function (fn, ms) { return setTimeout(fn, ms); },

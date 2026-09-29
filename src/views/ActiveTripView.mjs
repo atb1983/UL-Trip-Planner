@@ -14042,90 +14042,6 @@ function globalOpenActiveTripMap() {
     });
 }
 
-function globalShowPanel(panelName, options) {
-  if (panelName === 'preferences') {
-    if (typeof window !== 'undefined' && window.globalRightInspector &&
-        typeof window.globalRightInspector.mountPanel === 'function') {
-      try { window.globalRightInspector.mountPanel('preferences', options); return; } catch (_) {}
-    }
-  }
-  // AT side-panel names that are not themselves rail tabs map to their
-  // canonical rail tab id (the 🚀 Active tab). This keeps the sidebar
-  // highlight + td_rail_active persistence in sync with the panel that
-  // actually opened — 'activetrip'/'depart' are AT side panels, the rail
-  // tab is 'active' (validated by RAIL_TABS on reload, so an unmapped
-  // id would silently fall back to briefing).
-  var RAIL_TAB_FOR_PANEL = { activetrip: 'active', 'active-trip': 'active', depart: 'active' };
-  var railTabId = RAIL_TAB_FOR_PANEL[panelName] || panelName;
-
-  // In deployed mode when #at-canvas-inspector exists, route panels to
-  // the AT side panel instead of the shell-level overlay.
-  if (typeof document !== 'undefined' && document.getElementById('at-canvas-inspector')) {
-    if (atRoutePanelToSideInspector(panelName, options)) {
-      // Update shell rail active state for the sidebar buttons.
-      var shellRail = document.getElementById('shell-rail');
-      if (shellRail) {
-        var railTabs = shellRail.querySelectorAll('.rail-tab[data-tab]');
-        railTabs.forEach(function (tab) {
-          tab.setAttribute('aria-selected', tab.getAttribute('data-tab') === railTabId ? 'true' : 'false');
-          tab.setAttribute('tabindex', tab.getAttribute('data-tab') === railTabId ? '0' : '-1');
-        });
-      }
-      // Persist the active tab so it survives reloads (mirrors persistActiveTab in RailMounts.mjs).
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.setItem('td_rail_active', railTabId);
-        }
-      } catch (_) {}
-      try {
-        var activeCanvas = document.getElementById('shell-canvas');
-        if (activeCanvas) atHydrateHeroTools(activeCanvas);
-        if (options && options.opener) atFocusHeroToolPanel(panelName === 'journal' ? 'at-side-journal-panel' : 'at-side-gear-panel');
-      } catch (_) {}
-      return;
-    }
-  }
-
-  // Fallback: delegate to InspectorSlot for registered panels.
-  if (typeof window !== 'undefined' && window.globalRightInspector &&
-      typeof window.globalRightInspector.getPanel === 'function' &&
-      window.globalRightInspector.getPanel(panelName)) {
-    if (typeof window.globalRightInspector.mountPanel === 'function') {
-      try { window.globalRightInspector.mountPanel(panelName); } catch (_) {}
-    }
-    return;
-  }
-
-  // Legacy: inline [data-panel-name] panels.
-  var inspector = document.querySelector('.inspector, #at-inspector-panels, [data-panel-name]');
-  if (!inspector) return;
-
-  var panels = inspector.querySelectorAll('[data-panel-name]');
-  var panelEls = {};
-  panels.forEach(function (p) {
-    panelEls[p.getAttribute('data-panel-name')] = p;
-  });
-
-  var keys = Object.keys(panelEls);
-  if (!panelEls[panelName] && keys.length > 0) {
-    panelName = keys[0];
-  }
-
-  Object.keys(panelEls).forEach(function (name) {
-    panelEls[name].style.display = name === panelName ? '' : 'none';
-  });
-
-  var shellRail = document.getElementById('shell-rail');
-  if (shellRail) {
-    var railTabs = shellRail.querySelectorAll('.rail-tab[data-tab]');
-    railTabs.forEach(function (tab) {
-      tab.setAttribute('aria-selected', tab.getAttribute('data-tab') === panelName ? 'true' : 'false');
-      tab.setAttribute('tabindex', tab.getAttribute('data-tab') === panelName ? '0' : '-1');
-    });
-  }
-
-  inspector.scrollTop = 0;
-}
 
 // ─── Window-attach + bi-directional R5 binding (preserved) ──────────────────
 
@@ -14153,8 +14069,29 @@ if (typeof window !== 'undefined') {
       window.console.warn('[ActiveTripView] TripDesigner did not pin __tdDesignerDraftKey before our init. Local fallback to AT_DRAFT_KEY="' + AT_DRAFT_KEY + '" may drift silently — load TripDesignerView first.');
     }
   }
-  // Functions exposed for vm.runInContext tests.
-  window.globalShowPanel = globalShowPanel;
+  // D17 (audit PR-SEP-11): this file USED to assign `window.globalShowPanel`
+  // to its own local copy of that function. Because index-shell.html includes
+  // InspectorSlot.mjs at :1562 and this file at :1918, that assignment ran LAST
+  // and silently replaced the shell's implementation for the rest of the
+  // session — and the two are not interchangeable:
+  //
+  //   * the AT copy had no WidgetRegistry FullWidget bridge, so ids only the
+  //     bridge can open (`pitch`, `journal` — which the rail dispatches through
+  //     globalShowPanel at RailMounts.mjs:399) could not resolve; and
+  //   * when an id matched nothing it substituted the FIRST inline panel it
+  //     could find (`if (!panelEls[panelName] && keys.length > 0)
+  //     panelName = keys[0]`), so a miss opened an UNRELATED panel instead of
+  //     reporting a miss.
+  //
+  // So the AT routing now lives as an explicit branch inside the shell's single
+  // `globalShowPanel`, and this file only EXPORTS its router for that branch to
+  // call. Both halves of the defect were silent: nothing warned, and the rail
+  // highlight still moved, so the click looked like it had done something.
+  //
+  // The router is registered explicitly rather than relied on as an implicit
+  // top-level global, and it is an owner + removal target in
+  // scripts/window-namespace-repo-baseline.json like every other global here.
+  window.atRoutePanelToSideInspector = atRoutePanelToSideInspector;
   window.globalOpenActiveTripMap = globalOpenActiveTripMap;
   // Shared trip-route assembler (map opener + Trip Route widget).
   window.globalGetActiveTripRoute = globalGetActiveTripRoute;
