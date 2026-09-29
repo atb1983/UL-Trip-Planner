@@ -140,6 +140,18 @@ const READ = () => {
     });
     const r = await page.evaluate(READ);
     await page.screenshot({ path: path.join(ROOT, '.freebuff/gc-group-hdr-centre.png') });
+    // A 2x crop of the column-header strip: the icons are 11px chrome, so the
+    // full-page shot above cannot show whether they read.
+    const clip = await page.evaluate(() => {
+      const th = document.querySelector('#gc-view-table th[data-sort="name"]');
+      if (!th) return null;
+      const host = document.querySelector('#gc-harness').getBoundingClientRect();
+      const r = th.closest('tr').getBoundingClientRect();
+      return { x: host.left, y: r.top, width: Math.min(host.width, 1400), height: r.height + 4 };
+    });
+    if (clip) {
+      await page.screenshot({ path: path.join(ROOT, '.freebuff/gc-th-icons.png'), clip, scale: 'css' });
+    }
     console.log(JSON.stringify(r, null, 2));
     if (errors.length) console.log('pageerrors: ' + JSON.stringify(errors.slice(0, 5)));
 
