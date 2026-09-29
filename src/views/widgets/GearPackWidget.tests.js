@@ -5149,12 +5149,14 @@ async function runTests() {
     // Shortcuts must sit in row 1's right cluster (after the segment, before
     // the status row), always to the right of Strategy.
     const rightIdx = slot._innerHTML.indexOf('gp-pc-right');
-    const stratSegIdx = slot._innerHTML.indexOf('gp-strategy-segment');
+    // PR-GP-1: the strategy group is `.gp-pc-strat` (the mode CHIP + the `⋯`
+    // trigger + its popover); the three-segment bar it replaced is gone.
+    const stratSegIdx = slot._innerHTML.indexOf('gp-pc-strat"');
     const row2Idx = slot._innerHTML.indexOf('gp-pc-row2');
     t.assert(stratSegIdx !== -1 && rightIdx > stratSegIdx
       && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') > rightIdx
       && row2Idx > rightIdx,
-      'shortcuts sit in .gp-pc-right after the strategy segment and before the status row');
+      'shortcuts sit in .gp-pc-right after the strategy chip and before the status row');
     // Two-path placeholder (user: "it is a search and you can also add
     // elements to your gear pack directly without gear closet") — the bar
     // must say it searches the closet AND can pack new items directly.
@@ -5335,17 +5337,24 @@ async function runTests() {
     // table — a surface that no longer exists, so the pack could never be
     // following "these rules". Both are gone, and the empty sentence is left
     // unrendered rather than shipped as a blank span.
-    t.assert(slot._innerHTML.indexOf('gp-pc-chip--rec') !== -1
-      && slot._innerHTML.indexOf('>Recommended</span>') !== -1,
-      'recommended mode chips the MODE ("Recommended")');
+    // PR-GP-1: the mode lives in the ROW-1 CHIP now, and row 2 states the
+    // weather only. The mode was previously printed TWICE on one card (the
+    // segment bar's active button and row 2's chip), which is why the row
+    // needed 543.5px to say one thing.
+    t.assert(/<span class="gp-strat-chip-lbl">Recommended<\/span>/.test(slot._innerHTML),
+      'recommended mode names the MODE in the row-1 chip ("Recommended")');
+    t.assert(slot._innerHTML.indexOf('gp-pc-chip--rec') === -1
+      && slot._innerHTML.indexOf('gp-pc-chip--manual') === -1,
+      'and row 2 no longer repeats the mode (the duplicate chip is gone)');
     t.assert(slot._innerHTML.indexOf('Weather-driven pack logic') === -1
       && slot._innerHTML.indexOf('MUST / AUTO badges') === -1
       && !/\d+ rules/.test(slot._innerHTML),
       'the rules-count chip and the MUST/AUTO sentence are gone');
     const recStatus = /<span class="gp-pc-status-txt">([\s\S]*?)<\/span>\s*<span class="gp-pc-pills">/.exec(slot._innerHTML);
     t.assert(!!recStatus, 'the status row renders');
-    t.assert(recStatus && recStatus[1].trim() === '<span class="gp-pc-chip gp-pc-chip--rec">Recommended</span>',
-      '...with no trailing empty sentence span (got: ' + (recStatus ? recStatus[1] : 'NO MATCH') + ')');
+    t.assert(recStatus && recStatus[1].trim() === '',
+      '...and in recommended mode the status row adds no chip and no empty sentence span (got: '
+        + (recStatus ? JSON.stringify(recStatus[1]) : 'NO MATCH') + ')');
     // Ultralight is a DIFFERENT plan, not a synonym for recommended, so the
     // chip names it rather than borrowing the recommended word.
     const sbU = buildSandbox({ storage: {
@@ -5355,8 +5364,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
     const slotU = buildMockSlot();
     sbU.sandbox.window.mountGearPackWidget(slotU);
-    t.assert(slotU._innerHTML.indexOf('gp-pc-chip--rec">Ultralight</span>') !== -1,
-      'ultralight mode chips "Ultralight", not "Recommended"');
+    t.assert(/<span class="gp-strat-chip-lbl">Ultralight<\/span>/.test(slotU._innerHTML)
+      && slotU._innerHTML.indexOf('gp-strat-chip-lbl">Recommended<') === -1,
+      'ultralight mode names "Ultralight" in the chip, not "Recommended"');
     const sbM = buildSandbox({ storage: {
       'td_gear_pack_strategy': 'manual',
       'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
@@ -5364,9 +5374,233 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
     const slotM = buildMockSlot();
     sbM.sandbox.window.mountGearPackWidget(slotM);
-    t.assert(slotM._innerHTML.indexOf('gp-pc-chip--manual">Manual</span>') !== -1
+    t.assert(/<span class="gp-strat-chip-lbl">Manual<\/span>/.test(slotM._innerHTML)
       && slotM._innerHTML.indexOf('weather is <b>advisory</b> only') !== -1,
-      'manual mode keeps its own chip AND its advisory sentence (unchanged)');
+      'manual mode names "Manual" in the chip AND keeps its advisory sentence');
+  });
+
+  // ── PR-GP-1: the strategy control is a state CHIP + a card-local `⋯`
+  //    popover whose modes are a real radiogroup. ────────────────────────────
+  // The control it replaces had NO accessible state at all (`.strategy-segment`
+  // was a bare div of plain buttons: no role, no aria-checked, no aria-pressed)
+  // and needed 543.5px to hold one line, so it wrapped to 96px on every card
+  // under 544px — while the mode was ALSO printed in row 2, and two of its
+  // three segments sat disabled at 0.4 opacity in exactly the state a
+  // first-run user meets. Layout is not asserted here (jsdom has no layout);
+  // the browser probe is the only thing that can falsify the height claim.
+  await tester.group('PR-GP-1: the strategy is a chip + an accessible radio popover', (t) => {
+    const sb = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+
+    // 1. The retired three-segment bar is GONE, in markup and in CSS.
+    t.assert(html.indexOf('strategy-segment') === -1 && html.indexOf('strat-btn') === -1,
+      'the three-segment strategy bar no longer renders');
+    t.assert(mjsSrc.indexOf('.gp-strategy-segment {') === -1
+      && !/\.strat-btn\{/.test(mjsSrc),
+      'and its CSS is gone rather than left as a no-op');
+
+    // 2. The mode is stated ONCE, in a chip that names it.
+    t.assert(html.indexOf('gp-strat-chip') !== -1
+      && /gp-strat-chip-lbl">Recommended</.test(html),
+      'row 1 carries a chip naming the active mode');
+    t.assert(html.indexOf('gp-pc-chip--rec') === -1 && html.indexOf('gp-pc-chip--manual') === -1,
+      'row 2 no longer repeats it — the mode is stated exactly once per card');
+
+    // 3. The chip is a real control with a spoken name, not a bare glyph.
+    const trig = /<button[^>]*id="gp-strat-trigger"[^>]*>/.exec(html);
+    t.assert(!!trig, 'the `⋯` trigger renders');
+    t.assert(!!trig && /aria-haspopup="dialog"/.test(trig[0])
+      && /aria-expanded="false"/.test(trig[0])
+      && /aria-controls="gp-strat-pop"/.test(trig[0]),
+      'the trigger declares the dialog it owns and starts collapsed');
+    t.assert(!!trig && /aria-label="Pack strategy: Recommended"/.test(trig[0]),
+      'and its accessible name carries the mode, not the glyph');
+
+    // 4. The popover is hidden until asked for (the [hidden] contract).
+    const pop = /<div[^>]*id="gp-strat-pop"[^>]*>/.exec(html);
+    t.assert(!!pop && /hidden/.test(pop[0]) && /role="dialog"/.test(pop[0]),
+      'the popover ships hidden and is a labelled dialog');
+
+    // 5. The modes are a radiogroup, with one checked radio and roving tabindex.
+    t.assert(html.indexOf('role="radiogroup"') !== -1, 'the modes are a radiogroup');
+    t.assert((html.match(/role="radio"/g) || []).length === 3, 'with three radios');
+    t.assert((html.match(/aria-checked="true"/g) || []).length === 1, 'exactly one is checked');
+    // Scoped to the popover: the card has other tab stops (the disclosure, the
+    // search input), so a card-wide count would prove nothing about the group.
+    const popHtml = html.slice(html.indexOf('id="gp-strat-pop"'), html.indexOf('gp-pc-right'));
+    t.assert((popHtml.match(/tabindex="0"/g) || []).length === 1
+      && (popHtml.match(/tabindex="-1"/g) || []).length === 2,
+      'the GROUP is one tab stop (roving tabindex: 1×0, 2×-1)');
+
+    // 6. The `No forecast` chip SURVIVES in row 2 — the row that used to carry
+    //    the mode is the one that must now carry the warning, and that swap is
+    //    the real regression risk in this PR.
+    // No-weather is the PLUGIN being off, not a draft without temps (a draft
+    // with tempLow/tempHigh is a weather-bearing draft, which is the case above).
+    const sbNoWx = buildSandbox({ storage: { 'plugin_weather': 'false' } });
+    vm.runInContext(stripEsm(mjsSrc), sbNoWx.sandbox);
+    const slotNoWx = buildMockSlot();
+    sbNoWx.sandbox.window.mountGearPackWidget(slotNoWx);
+    t.assert(slotNoWx._innerHTML.indexOf('Needs a forecast') !== -1,
+      'with no forecast the row-2 warning survives (got chip: '
+        + ((/gp-strat-chip-lbl">([^<]*)</.exec(slotNoWx._innerHTML)) || [])[1] + ')');
+    t.assert(/gp-strat-chip-lbl">Manual</.test(slotNoWx._innerHTML),
+      'and the chip names the forced mode (Manual) — the mode is never hidden');
+
+    // 7. Switching a mode still WRITES NOTHING (engine doc §16.3) — the popover
+    //    is a surface change, not a licence to tick.
+    t.assert(/must not turn a recommendation into a packed item behind/.test(mjsSrc)
+      || /writes nothing/i.test(mjsSrc),
+      'the "a mode switch writes nothing" rule is still stated at the seam');
+  });
+
+  // ── PR-GP-2: `Apply to my checklist` — membership only, never a tick, and
+  //    an Undo that actually restores. ──────────────────────────────────────
+  // The spec is explicit that no Undo control may ship before the restore path
+  // is pinned by a test that fails without it, so the restore is asserted
+  // here against the real storage, not against a mock.
+  await tester.group('PR-GP-2: Apply adds the missing set unpacked, and Undo restores it', (t) => {
+    function applySandbox(extra) {
+      const storage = Object.assign({
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+      }, extra || {});
+      const sb = buildSandbox({ storage: storage });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb;
+    }
+
+    // 1. The control is in the popover, and its hint states the engine's count
+    //    rather than a locally built number.
+    const sbA = applySandbox();
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountGearPackWidget(slotA);
+    const applyBtn = /<button[^>]*data-gp-strat-apply="1"[^>]*>/.exec(slotA._innerHTML);
+    t.assert(!!applyBtn, 'the popover carries Apply');
+    t.assert(!!applyBtn && !/aria-disabled/.test(applyBtn[0]),
+      'and it is enabled when the mode has a missing set');
+    t.assert(/Adds the \d+ items this trip is missing/.test(slotA._innerHTML),
+      'its hint states the count, and says they land unpacked');
+
+    // 2. Manual has NO missing set by design (engine doc §16.2), so the row is
+    //    disabled AND says why — never a dead `0`.
+    const sbM = applySandbox({ 'td_gear_pack_strategy': 'manual' });
+    const slotM = buildMockSlot();
+    sbM.sandbox.window.mountGearPackWidget(slotM);
+    const manualApply = /<button[^>]*data-gp-strat-apply="1"[^>]*>/.exec(slotM._innerHTML);
+    t.assert(!!manualApply && /aria-disabled="true"/.test(manualApply[0]),
+      'in manual the Apply row is aria-disabled');
+    t.assert(/Nothing to apply \u2014 Manual is your own list/.test(slotM._innerHTML)
+      || /Manual is your own list/.test(slotM._innerHTML),
+      'and it states the reason in words rather than showing a dead 0');
+
+    // 3. THE behaviour assertion: Apply lands the items UNPACKED. The whole
+    //    point of the verb is that membership is the user's to accept and the
+    //    tick stays theirs — a tick here is the auto-pack it exists to avoid.
+    const sbB = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountGearPackWidget(slotB);
+    // The engine's missing set, read off the rows the card ACTUALLY rendered —
+    // so "the added set equals the missing set" is checked against the list,
+    // not against a fixture someone typed.
+    // The names are read off the RENDERED card, so they arrive HTML-escaped
+    // ("Map &amp; Compass"); the checklist key is the real one, so the set is
+    // compared unescaped. Comparing the escaped form would fail on any gear
+    // name carrying an ampersand.
+    const unescAttr = (v) => String(v).replace(/&amp;/g, '&').replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    const missingBefore = (slotB._innerHTML.match(/data-gp-missing="([^"]+)"/g) || [])
+      .map(function (r) { return unescAttr(/data-gp-missing="([^"]+)"/.exec(r)[1]); });
+    t.assert(missingBefore.length > 0,
+      'the fixture really does have a missing set (got ' + missingBefore.length + ' rows)');
+    // Click Apply through the card's own handler.
+    const clickAct = (slot, which) => slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: {
+        closest: (sel) => (sel && sel.indexOf('strat-' + which) !== -1
+          ? { getAttribute: () => null } : null),
+      },
+    });
+    clickAct(slotB, 'apply');
+    const afterApply = sbB.sandbox._getPackedState ? sbB.sandbox._getPackedState() : null;
+    t.assert(!!afterApply, 'the checklist is readable after Apply');
+    const presentAfter = sbB.sandbox._checklistPresentSet
+      ? sbB.sandbox._checklistPresentSet(afterApply) : {};
+    const addedNames = Object.keys(presentAfter);
+    t.assert(addedNames.length > 0,
+      'Apply added checklist MEMBERSHIP (rows now present)');
+    // `presentAfter` is a NORMALIZED key set (the canonical `_normGearName`
+    // rule), so the display names are normalized the same way before comparing
+    // — otherwise every name with a space would read as absent.
+    const normKey = sbB.sandbox._normGearName;
+    t.assert(missingBefore.every(function (n) { return !!presentAfter[normKey(n)]; }),
+      'and the added set is the engine\'s MISSING set, item for item (missing: '
+        + missingBefore.join(', ') + ')');
+    t.assert(addedNames.length === missingBefore.length,
+      'nothing beyond the missing set was added (added ' + addedNames.length
+        + ', missing ' + missingBefore.length + ')');
+    // "Ticked" must be asked through the CANONICAL query (`_packedKeySet`),
+    // not by indexing the raw map: `addedNames` are normalized keys while
+    // `afterApply` is the raw {name: bool} map, so a raw index would be
+    // undefined for every row and the assertion would pass no matter what
+    // Apply wrote. (Found by mutating `unpacked: true` → `false`: the tick
+    // assertion passed under the mutant until it was rewritten this way.)
+    const tickedAfter = sbB.sandbox._packedKeySet(afterApply);
+    const tickedNames = addedNames.filter(function (n) { return !!tickedAfter[n]; });
+    t.assert(tickedNames.length === 0,
+      '...and NOT ONE of them is ticked — the tick stays the user (ticked: '
+        + JSON.stringify(tickedNames) + ')');
+
+    // 4. Idempotent: applying twice adds no duplicate and reports nothing.
+    const sbC = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountGearPackWidget(slotC);
+    const clickApply = function () {
+      slotC._card.fire('click', {
+        stopPropagation() {}, preventDefault() {},
+        target: {
+          closest: (sel) => (sel && sel.indexOf('strat-apply') !== -1
+            ? { getAttribute: () => null } : null),
+        },
+      });
+    };
+    clickApply();
+    const once = JSON.stringify(sbC.sandbox._getPackedState());
+    clickApply();
+    t.assert(JSON.stringify(sbC.sandbox._getPackedState()) === once,
+      'applying twice is idempotent — no duplicate row, no second write');
+
+    // 5. Undo restores the PRIOR checklist EXACTLY, including an unticked row
+    //    the user had added on purpose (the reason the pre-apply map keeps
+    //    `false` entries and not just the ticked ones).
+    const sbD = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Camp Mug': false }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot();
+    sbD.sandbox.window.mountGearPackWidget(slotD);
+    const before = JSON.stringify(sbD.sandbox._getPackedState());
+    clickAct(slotD, 'apply');
+    t.assert(JSON.stringify(sbD.sandbox._getPackedState()) !== before,
+      'precondition: Apply changed the checklist');
+    clickAct(slotD, 'undo');
+    const restored = sbD.sandbox._getPackedState();
+    t.assert(JSON.stringify(restored) === before,
+      'Undo restores the checklist byte-for-byte, unticked rows included (before '
+        + before + ' → after ' + JSON.stringify(restored) + ')');
+    t.assert(restored['Camp Mug'] === false,
+      'and a row the user added but left unticked is not dropped by the restore');
   });
 
   await tester.group('V3 parity: delete removes item, checklist, and re-renders', (t) => {
@@ -5742,16 +5976,32 @@ async function runTests() {
       'strategy segment bar has Manual / Recommended / Ultralight (optimizer vocabulary)');
     t.assert(m0.indexOf('Balanced Pack') === -1 && m0.indexOf('Manual Checklist') === -1,
       'legacy Balanced / Manual Checklist labels removed');
-    t.assert(m0.indexOf('📋 Manual') !== -1 && m0.indexOf('✨ Recommended') !== -1 && m0.indexOf('Ultralight') !== -1,
-      'segment names match the optimizer exactly');
+    // PR-GP-1: the three modes are radios in the popover, each with a one-line
+    // hint, and the ACTIVE one is carried by aria-checked (the old control had
+    // no accessible state at all — a bare div of plain buttons).
+    t.assert(m0.indexOf('role="radiogroup"') !== -1
+      && (m0.match(/role="radio"/g) || []).length === 3,
+      'the three modes are a radiogroup of three radios');
+    t.assert(/gp-strat-radio-t">Manual</.test(m0) && /gp-strat-radio-t">Recommended</.test(m0)
+      && /gp-strat-radio-t">Ultralight</.test(m0),
+      'radio labels match the optimizer vocabulary exactly');
+    t.assert((m0.match(/gp-strat-radio-h">/g) || []).length === 3,
+      'and each mode states what it does to the list in one line');
+    t.assert((m0.match(/aria-checked="true"/g) || []).length === 1,
+      'exactly one radio is aria-checked (the active mode)');
+    // Attribute order is not part of the contract, so the assertion reads the
+    // radio's own tag rather than assuming which attribute comes first.
+    const recRadio = /<button[^>]*data-gp-strategy="recommended"[^>]*>/.exec(m0);
+    t.assert(!!recRadio && /aria-checked="true"/.test(recRadio[0]),
+      "legacy 'balanced' resolves to recommended, and the RADIO carries the state");
     // The legacy Strategy DROPDOWN was removed (user request) — the top
     // segment bar is the only switcher now.
     t.assert(m0.indexOf('gp-strategy-wrap') === -1 && m0.indexOf('strategy-item') === -1
       && m0.indexOf('data-gp-strategy-btn') === -1 && m0.indexOf('data-gp-autopack-toggle') === -1,
       'legacy Strategy dropdown (trigger/menu/autopack toggle) fully removed');
-    t.assert(m0.indexOf('data-gp-strategy="recommended" class="strat-btn active"') !== -1 ||
-      m0.indexOf("class=\"strat-btn active\" data-gp-strategy=\"recommended\"") !== -1,
-      "legacy 'balanced' storage value migrates to 'recommended' (active segment)");
+    t.assert(!!recRadio && /class="[^"]*is-active/.test(recRadio[0])
+      && /tabindex="0"/.test(recRadio[0]),
+      "the migrated mode's radio is the checked one AND the group's single tab stop");
 
     // ── Recommended: trip-rated gear + suggestion ghosts for uncovered
     // required layers. Cold trip → gloves + beanie layers are required but
@@ -9478,10 +9728,12 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(slotA._innerHTML.indexOf('data-gp-action="enable-weather-plugin"') === -1
       && slotA._innerHTML.indexOf('gp-wx-enable-btn') === -1,
       'banner is condensed — no inline enable-plugin button (demo badge is the action)');
-    t.assert(slotA._innerHTML.indexOf('data-gp-strategy="recommended" disabled="disabled"') !== -1,
-      'recommended strategy option is disabled');
-    t.assert(slotA._innerHTML.indexOf('data-gp-strategy="ultralight" disabled="disabled"') !== -1,
-      'ultralight strategy option is disabled');
+    t.assert(/data-gp-strategy="recommended"[^>]*aria-disabled="true"/.test(slotA._innerHTML)
+      && /Needs a forecast/.test(slotA._innerHTML),
+      'recommended option is aria-disabled AND states the reason in the popover');
+    t.assert(/data-gp-strategy="ultralight"[^>]*aria-disabled="true"/.test(slotA._innerHTML)
+      && /Needs a forecast/.test(slotA._innerHTML),
+      'ultralight option is aria-disabled AND states the reason in the popover');
     t.assert(slotA._innerHTML.indexOf('NOT IN CLOSET') === -1,
       'recommendations suppressed (manual mode enforced)');
 
@@ -9520,8 +9772,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(slotB._innerHTML.indexOf('data-gp-action="add-weather-key"') === -1
       && slotB._innerHTML.indexOf('gp-wx-enable-btn') === -1,
       'banner is condensed — no inline add-key button (demo badge is the action)');
-    t.assert(slotB._innerHTML.indexOf('data-gp-strategy="recommended" disabled="disabled"') !== -1,
-      'recommended option disabled when API key missing');
+    t.assert(/data-gp-strategy="recommended"[^>]*aria-disabled="true"/.test(slotB._innerHTML),
+      'recommended option is aria-disabled when the API key is missing');
 
     // Demo badge with the key missing → shared demo dialog (the dialog's
     // "Add API key" deep-links to the OpenWeather config).
