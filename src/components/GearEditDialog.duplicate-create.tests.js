@@ -32,14 +32,26 @@ test('the create path routes a duplicate refusal to the prompt, not to success',
   // The refusal is an ordinary resolved value from the server, NOT a rejection,
   // so it lands in .then(). If it went to handleSuccess the user gets a success
   // toast for an item that was not created.
-  const branch = /API\.rpc\('addGearItemServer', updatedItem\)[\s\S]{0,900}?\.catch\(handleFailure\)/.exec(SRC);
+  // The call now carries an optional third arg (PR-SEP-3b: the caller may have
+  // already asked, so the opt-in rides the first attempt). Matched loosely
+  // enough to survive that signature change — the CONTRACT asserted below is
+  // unchanged, only the argument list moved.
+  // Anchored on the OUTER structure (… handleSuccess(result); }) .catch(…)), not
+  // on the first `.catch(handleFailure)` — the deliberate-duplicate re-issue
+  // contains an inner one, and matching that truncated the block mid-way.
+  const branch = /API\.rpc\('addGearItemServer', updatedItem[\s\S]{0,2000}?handleSuccess\(result\);\s*\}\)\s*\.catch\(handleFailure\)/.exec(SRC);
   assert.ok(branch, 'the create branch is gone — this test would pass on a build that dropped the guard entirely');
 
-  const then_ = /\.then\(function \(result\) \{([\s\S]*?)\}\)/.exec(branch[0]);
-  assert.ok(then_, 'the create branch no longer inspects the result');
-  assert.match(then_[1], /result\s*&&\s*result\.duplicate/, 'the create branch must test the duplicate signal');
-  assert.match(then_[1], /askDuplicateCreate\(result,\s*updatedItem\)/, 'a duplicate must be routed to the prompt');
-  assert.match(then_[1], /handleSuccess\(result\)/, 'every non-duplicate result must still take the original success path');
+  // Asserted against the WHOLE anchored branch rather than a captured inner
+  // block: the deliberate-duplicate re-issue ends in `{ allowDuplicate: true })`,
+  // so a non-greedy `.*?\}\)` capture stopped inside that call and missed the
+  // rest. Because the branch regex is anchored on the outer structure, asserting
+  // on branch[0] is now both simpler and stricter.
+  assert.match(branch[0], /result\s*&&\s*result\.duplicate/, 'the create branch must test the duplicate signal');
+  assert.match(branch[0], /!window\._editingGearItemData\?\._allowDuplicate/,
+    'the prompt must still stand for a caller that has NOT already asked');
+  assert.match(branch[0], /askDuplicateCreate\(result,\s*updatedItem\)/, 'a duplicate must be routed to the prompt');
+  assert.match(branch[0], /handleSuccess\(result\)/, 'every non-duplicate result must still take the original success path');
 });
 
 test('the prompt offers a choice, and only the user can write the duplicate', () => {

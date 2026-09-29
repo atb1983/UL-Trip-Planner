@@ -1853,7 +1853,9 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   // anyway" re-enters the unchanged launch. Shown AT MOST ONCE per action —
   // the create branch calls the launch directly, so the prompt cannot loop.
   function _gpAskDuplicateCreate(slotEl, props, name, cat, wt, twin) {
-    var proceed = function () { _gpLaunchClosetCreate(slotEl, props, name, cat, wt); };
+    // "Create a separate item" is now a promise the app keeps: the opt-in rides
+    // the prefill to the closet's save, so the user is asked ONCE, here.
+    var proceed = function () { _gpLaunchClosetCreate(slotEl, props, name, cat, wt, true); };
     if (typeof window.globalShowConfirmDialogV2 !== 'function') { proceed(); return; }
     try {
       window.globalShowConfirmDialogV2({
@@ -1876,10 +1878,21 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
 
   // GP-7: the launch itself, so the prompt's "create anyway" branch and the
   // ordinary path are literally the same call.
-  function _gpLaunchClosetCreate(slotEl, props, missingName, missingCat, wtHint) {
+  // PR-SEP-3b (audit D4). `allowDuplicate` exists because the prompt above made
+  // a promise the code could not keep: it offered "create a separate item" and
+  // re-entered the launch with the SAME name, which — given D1 — destroyed the
+  // first row instead of adding a second. PR-SEP-2 gave the server a real
+  // opt-in; without threading it here, choosing that button lands the user on
+  // the closet's own duplicate prompt asking the same question a second time.
+  // The copy now describes what actually happens.
+  function _gpLaunchClosetCreate(slotEl, props, missingName, missingCat, wtHint, allowDuplicate) {
     if (!missingName) return;
     var prefill = { name: missingName, category: missingCat || 'Essentials \uD83C\uDFED' };
     if (Number(wtHint) > 0) prefill.weight = Number(wtHint) || 0;
+    // Carried on the prefill, which the dialog keeps whole as
+    // `_editingGearItemData` — the same route `_forceCreate` takes, because
+    // `updatedItem` is rebuilt from DOM fields and would drop it.
+    if (allowDuplicate) prefill._allowDuplicate = true;
     try {
       if (typeof window.globalShowAddGearModalWithPrefilledItem !== 'function') return;
       window.globalShowAddGearModalWithPrefilledItem(prefill, function () {
