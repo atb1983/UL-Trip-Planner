@@ -3412,6 +3412,31 @@
           if (typeof updatedItem.price !== 'undefined') merged.price = updatedItem.price;
           if (typeof updatedItem.quantity === 'number' && isFinite(updatedItem.quantity)) merged.quantity = updatedItem.quantity;
           if (updatedItem.unit) merged.unit = updatedItem.unit;
+          // PR-SEP-8b (audit D11): the backpack spec the dialog SENT.
+          //
+          // `_itemToEditVocabulary` hands the dialog `isBackpack`, `capacityL`
+          // and `comfortWeightG`, and the detail card reads all three (:584 for
+          // capacity, :1165 for the comfort weight). This merge copied every
+          // other field but not these, so an edit to a capacity never reached
+          // the cached item: `merged` starts as a copy of `orig`, so the value
+          // the user just changed was silently discarded in favour of the one
+          // they were editing away from.
+          //
+          // The refetch that follows (below, `_gearFetched = false`) would
+          // eventually correct the LIST — but not before
+          // `_refreshDetailSubpanel(fresh, idx)` paints the open detail from
+          // the merged cache, so the card the user is looking at showed the old
+          // capacity until a reload. That is the reported symptom.
+          //
+          // Each is copied only when the dialog actually sent it, so an
+          // unrelated edit cannot blank a backpack's spec by omission.
+          if (typeof updatedItem.isBackpack !== 'undefined') merged.isBackpack = updatedItem.isBackpack === true;
+          if (updatedItem.capacityL != null && updatedItem.capacityL !== '' && !isNaN(Number(updatedItem.capacityL))) {
+            merged.capacityL = Number(updatedItem.capacityL);
+          }
+          if (updatedItem.comfortWeightG != null && updatedItem.comfortWeightG !== '' && !isNaN(Number(updatedItem.comfortWeightG))) {
+            merged.comfortWeightG = Number(updatedItem.comfortWeightG);
+          }
           items[idx] = merged;
           window.cachedGearItems = items;
           // BOTH keys, via the one writer (same reason as the resolve path).
