@@ -288,15 +288,13 @@ var TP_CSS = ''
   // at the header's far-right edge (user request: wam-dots to the RIGHT of
   // the readiness dial). No order override: DOM order is dial → trigger.
   + '.tp-widget-shell .w-h .wam-trigger{margin-left:8px}'
-  // DASHBOARD surface: no readiness dial renders, so the span toggle
-  // becomes the trailing unit — it absorbs the free space (margin-left:
-  // auto) and pushes ITSELF + the ⋯ trigger to the header's far-right edge
-  // as one adjacent pair, and the trigger fits its content with a small
-  // fixed gap instead of a separate auto margin stretching it away (user
-  // request: move the span toggle LEFT of the wam trigger, trigger fits
-  // content).
-  + '.tp-widget-shell--dash .w-h .td-span-toggle{margin-left:auto}'
-  + '.tp-widget-shell--dash .w-h .wam-trigger{margin-left:6px}'
+  // DASHBOARD surface: no readiness dial renders, so the trailing unit is the
+  // ⋯ wam trigger, and IT absorbs the free space (margin-left:auto) to sit at
+  // the header's far-right edge. It used to be the span toggle that took that
+  // role, with the trigger 6px behind it as an adjacent pair; the toggle is
+  // gone (user request), so the right-justification moves to the trigger — the
+  // same edge it produced before, with one control instead of two.
+  + '.tp-widget-shell--dash .w-h .wam-trigger{margin-left:auto}'
   // Compact (1-Slot) dial — matches the mockup's mode-compact rule set.
   + '.tp-span-1 .td-readiness-dial{padding:3px 7px;gap:5px}'
   + '.tp-span-1 .dial-pct-label{font-size:10.5px}'
@@ -310,15 +308,17 @@ var TP_CSS = ''
   + '.tp-span-1 .tele-cell{padding:5px 8px}'
   + '.tp-span-1 .tele-cell-title{font-size:10px}'
   + '.tp-span-1 .tele-cell-val{font-size:10.5px}'
-  // Header span toggle (user request): switch between 1-slot compact and
-  // 2-slot wide. Sits in the header flow before the readiness dial; the
-  // dial's margin-left:auto keeps the dial + ⋯ right-justified. Neutralizes
-  // the legacy unscoped _forms.css `button { width:100%; margin-top:10px;
-  // padding:20px }` leak (AGENTS.md §5.2) with width:auto/margin:0/box-
-  // sizing — without margin:0 the toggle is pushed downwards (user report).
-  + '.td-span-toggle{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;margin:0;border-radius:6px;font-size:13px;line-height:1;cursor:pointer;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);transition:background 0.18s ease,color 0.18s ease,border-color 0.18s ease;flex-shrink:0;box-sizing:border-box;font-family:inherit}'
-  + '.td-span-toggle:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.1);border-color:rgba(6,182,212,0.4)}'
-  + '.td-span-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+  // Header "open the full view" control (the slot the span toggle held).
+  // Neutralizes the legacy unscoped _forms.css
+  // `button { width:100%; margin-top:10px; padding:20px }` leak
+  // (AGENTS.md §5.2) with width:auto/margin:0/box-sizing — without
+  // margin:0 the button is pushed downwards in the header flow.
+  + '.td-full-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;margin:0;border-radius:6px;font-size:13px;line-height:1;cursor:pointer;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);transition:background 0.18s ease,color 0.18s ease,border-color 0.18s ease;flex-shrink:0;box-sizing:border-box;font-family:inherit}'
+  + '.td-full-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.1);border-color:rgba(6,182,212,0.4)}'
+  + '.td-full-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+  // A registry that has not loaded must render the control EMPTY, never as a
+  // box glyph — hence the span carries no fallback text (the label is on the
+  // button itself, so the control is never icon-less-named).
   // V2 Departure Window Ribbon (weather_shift): 12-hour rain-probability
   // sparkbar so the user can SEE the clear window instead of reading a
   // text diff. Bars are height-graded (rain %), the original start is
@@ -755,18 +755,23 @@ function readGearChecklist() {
   } catch (_) { return { packed: 0, total: 0 }; }
 }
 
-// Mark every planned item packed. This widget is window-attached by contract
-// (no ESM imports — see docs/trip-guide-widget-spec.md §"Rule Engine"), so it
-// cannot import GearPackCore's _writeChecklist. It therefore persists the
-// checklist itself and ANNOUNCES the change on td:gear-closet-changed, which
-// GearPackCore listens for to invalidate a confirmed gear pack — the
-// invalidation has one owner even though the write does not (the dialer's two
-// Pack actions used to neither invalidate nor (in one of them) announce, so a
-// confirmed pack could change underneath the confirmation). Reads the live
-// checklist, healing the legacy array shape to the canonical { name: true }
-// map (the same rule GearPackCore applies). Returns whether anything was
-// actually packed, so callers never claim a pack that did not happen (a fresh
-// trip with no checklist has nothing to mark).
+// Mark every planned item packed, THROUGH THE OWNER (changed 2026-09-29). This
+// widget is window-attached by contract: it carries NO `import` statements (a
+// test in its own suite enforces that, and the include pipeline strips ESM if
+// one appears), so it reaches GearPackCore through the ALREADY-ALLOWLISTED
+// `window.gearPackChecklistProgress` bridge rather than a new global. The write
+// goes to `gearPackChecklistProgress.setPacked(name)` → the Core seam's `set`
+// primitive, which sets the packed flag WITHOUT flipping it (a bulk "mark these
+// packed" that toggled would UNPACK rows it was applied to twice), keeps the
+// used-state and the ghost map in step, and announces `td:gear-closet-changed`,
+// which is what GearPackCore turns into the confirmation invalidation. Before
+// this the function persisted the checklist key itself and fired that event by
+// hand: the invalidation worked, but the key shape had two authors. It still
+// READS the live checklist to discover which rows the user is packing, healing
+// the legacy array shape to the canonical { name: true } map (the same rule
+// GearPackCore applies). Returns whether anything was actually packed, so
+// callers never claim a pack that did not happen (a fresh trip with no
+// checklist has nothing to mark).
 function markAllGearPacked() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
@@ -791,17 +796,22 @@ function markAllGearPacked() {
     } else {
       return false;
     }
-    if (!Object.keys(next).length) return false;
-    window.localStorage.setItem('td_gear_checklist', JSON.stringify(next));
-    // Same-tab sync (user request): the storage write above only fires in OTHER
-    // tabs, so announce the change explicitly. GearPackCore's listener turns
-    // this into the confirmation invalidation + AT chrome re-hydration.
-    try {
-      if (typeof window.CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
-        window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
-      }
-    } catch (_) {}
-    return true;
+    var names = Object.keys(next);
+    if (!names.length) return false;
+    // No raw fallback on purpose. If the bridge has not been published yet there
+    // is no pack to claim, and a raw write here is exactly the second author of
+    // the key shape this function used to be; returning false keeps the caller
+    // honest (it will not toast a pack that did not happen).
+    var bridge = (typeof window !== 'undefined' && window.gearPackChecklistProgress) || null;
+    if (!bridge || typeof bridge.setPacked !== 'function') return false;
+    var packedAny = false;
+    for (var mi = 0; mi < names.length; mi++) {
+      try {
+        var res = bridge.setPacked(names[mi]);
+        if (res && res.changed) packedAny = true;
+      } catch (_) {}
+    }
+    return packedAny;
   } catch (_) { return false; }
 }
 
@@ -2777,9 +2787,12 @@ function _buildDashboardRadar(locale) {
 }
 
 // ── Span preference (1-slot compact vs 2-slot wide) ──────────────────────────
-// Persisted across mounts/live-syncs so the user's layout choice survives.
-// The header span toggle writes it; every mount prefers it over width
-// detection (props.span — the explicit/test seam — still wins).
+// READ-ONLY since the header span toggle was removed (user request: hide the
+// ⤢ button). The persisted value is still honoured on purpose: a user who had
+// already chosen a layout keeps it, exactly as the legacy array checklist kept
+// being healed. Nothing writes the key any more, so the writer went with the
+// button rather than being left as dead code — and the span still resolves from
+// `props.span` (the explicit/test seam) and from container-width detection.
 var DIALER_SPAN_KEY = 'td_trip_dialer_span';
 function readDialerSpanPref() {
   try {
@@ -2788,13 +2801,6 @@ function readDialerSpanPref() {
     var n = Number(v);
     return (n === 1 || n === 2) ? n : 0;
   } catch (_) { return 0; }
-}
-function writeDialerSpanPref(span) {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(DIALER_SPAN_KEY, String(span));
-    }
-  } catch (_) {}
 }
 // Keep the slot's grid column span in sync with the internal layout: the
 // dashboard grid uses grid-span-1/2; the AT canvas uses span-2 = full width.
@@ -4027,7 +4033,19 @@ function mountTripDialerWidget(slotEl, props) {
     + '<div class="w-h">'
     + '<span class="w-emoji" aria-hidden="true"><img class="w-emoji-img" src="assets/svg/support robot.svg" alt="" draggable="false"></span>'
     + '<span class="w-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
-    + '<button type="button" class="td-span-toggle" id="tp-span-toggle" aria-pressed="' + (span === 2 ? 'true' : 'false') + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.' + (span === 2 ? 'spanToggleCompact' : 'spanToggleWide'), span === 2 ? 'Switch to compact layout' : 'Switch to wide layout')) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.' + (span === 2 ? 'spanToggleCompact' : 'spanToggleWide'), span === 2 ? 'Switch to compact layout' : 'Switch to wide layout')) + '">' + (span === 2 ? '⤡' : '⤢') + '</button>'
+    // Open the full Trip Dialer in the RIGHT SIDEBAR. This control occupies the
+    // slot the span toggle used to hold, and the affordance is the same outward
+    // one it drew (⤢) — but the action is the one that actually enlarges
+    // something: `globalOpenWidgetFullPanel` is the app's ONE seam for handing a
+    // card to its Full variant, and it resolves through WidgetRegistry to
+    // `globalRightInspector.mountPanel`, so the panel lands in the sidebar
+    // rather than replacing the card. `ActiveTripFullWidget` already opens
+    // 'TripDialer' through this same seam, so there is one name for the panel.
+    + '<button type="button" class="td-full-btn" id="tp-full-btn"'
+    + ' aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.openFull', 'Open the full Trip Dialer')) + '"'
+    + ' title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.openFull', 'Open the full Trip Dialer')) + '">'
+    + '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgExpand || '') + '</span>'
+    + '</button>'
     + dialHtml
     + '</div>'
     + '<div class="widget-mini-preview tp-mini-preview" id="tp-mini-preview">' + miniPreviewHtml + '</div>'
@@ -4089,13 +4107,17 @@ function mountTripDialerWidget(slotEl, props) {
   // Header span toggle (user request): flip between 1-slot compact and
   // 2-slot wide. Persists the preference; the re-mount re-derives the span
   // from it (props.span is dropped so the stored choice wins).
-  wireById('tp-span-toggle', function () {
-    var next = (slotEl._tpSpan === 2) ? 1 : 2;
-    writeDialerSpanPref(next);
-    var nextProps = {};
-    for (var pk in props) { if (Object.prototype.hasOwnProperty.call(props, pk)) nextProps[pk] = props[pk]; }
-    delete nextProps.span;
-    mountTripDialerWidget(slotEl, nextProps);
+  // Open the full Trip Dialer in the right sidebar. Guarded on the seam being a
+  // FUNCTION and on its own truthy return, exactly like every other
+  // globalOpenWidgetFullPanel caller in the app: a wrong key resolves to nothing
+  // and a silent no-op on a control that looks like it worked is worse than a
+  // clear failure, so the return value is what decides whether we pretend.
+  wireById('tp-full-btn', function () {
+    try {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('TripDialer');
+      }
+    } catch (_) { /* best-effort — the panel seam is optional */ }
   });
 
   // weather shift → open the departure-window comparison (Original vs

@@ -1501,6 +1501,102 @@ async function runTests() {
     t.assert(cl3['Tent'] === true && cl3['Puffy Jacket'] === true, 'Pack All persists every item as packed');
   });
 
+  // The panel used to keep its own checklist writer, and that writer had two
+  // defects the canonical seam removes. The stored key is the item's OWN name
+  // while the universe's is the NORMALIZED one, so writing the row's name left
+  // a `true` under the decorated spelling that a `false` under the plain one
+  // could never beat — `_packedKeySet` only ever ADDS on `=== true` — and the
+  // panel also accepted an array checklist, whose merged write
+  // `JSON.stringify` discards on the way out.
+  await tester.group('gear tab: a pack write goes through the canonical seam, not a private key', (t) => {
+    function buildRows(checklist) {
+      function makeChk(checked) {
+        const cls = new Set(checked ? ['checked'] : []);
+        return {
+          classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
+        };
+      }
+      function makeRow(name, wt, type, checked) {
+        const handlers = {};
+        return {
+          _handlers: handlers,
+          _attrs: { 'data-name': name, 'data-weight': String(wt), 'data-type': type },
+          _chk: makeChk(checked),
+          addEventListener(t, fn) { handlers[t] = fn; },
+          getAttribute(k) { return k in this._attrs ? this._attrs[k] : null; },
+          querySelector(sel) { return sel === '.atf-gear-chk' ? this._chk : null; },
+        };
+      }
+      // The list carries the PLAIN name while the store carries the decorated
+      // one — the exact state that made the untick silently fail.
+      return [makeRow('Puffy Jacket', 450, 'base', true), makeRow('Tent', 1800, 'base', true)];
+    }
+    function makeBtn() {
+      const handlers = {};
+      return { addEventListener(t, fn) { handlers[t] = fn; }, fire(t) { if (handlers[t]) handlers[t](); } };
+    }
+    function harness(storage) {
+      const sb = buildSandbox({ storage: Object.assign({
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      }, storage || {}) });
+      sb.sandbox.window.lastApiResult = {
+        totalList: [
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        ],
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const rows = buildRows();
+      const els = { '#atf-pack-all': makeBtn(), '#atf-reset-pack': makeBtn() };
+      const slot = {
+        _innerHTML: '',
+        _els: els,
+        set innerHTML(v) { this._innerHTML = String(v); },
+        get innerHTML() { return this._innerHTML; },
+        querySelector(sel) { return sel in this._els ? this._els[sel] : null; },
+        querySelectorAll(sel) { return sel === '.atf-gear-item' ? rows : []; },
+      };
+      sb.sandbox.window.mountActiveTripFull(slot);
+      return { sb: sb, rows: rows, els: els };
+    }
+
+    // 1. Unticking a row whose stored key is decorated must land ON that key.
+    let h = harness({ td_gear_checklist: JSON.stringify({ 'Puffy Jacket 🧥': true, Tent: true }) });
+    h.rows[0]._handlers.click();
+    let cl = JSON.parse(h.sb.storage['td_gear_checklist']);
+    t.assert(cl['Puffy Jacket 🧥'] === false,
+      'unticking writes the EXISTING decorated key, not a second plain one (got: ' + JSON.stringify(cl) + ')');
+    t.assert(cl['puffy jacket'] === undefined && cl['Puffy Jacket'] === undefined,
+      'and leaves no spelling-duplicate entry behind');
+    t.assert(h.sb.sandbox._packedKeyHas(h.sb.sandbox._packedKeySet(h.sb.sandbox._getPackedState()), 'Puffy Jacket') === false,
+      'so the item now reads as UNPACKED to every surface, not just this panel');
+    t.assert(JSON.parse(h.sb.storage['td_gear_checklist']).Tent === true,
+      'and the other entries survive the merge');
+
+    // 2. An array-shaped checklist is a supported state. The private writer
+    //    merged into the array and `JSON.stringify` dropped the string key, so
+    //    the write was discarded: the checkbox moved and nothing persisted.
+    h = harness({ td_gear_checklist: '["Tent"]' });
+    h.rows[1]._handlers.click(); // Tent, rendered packed → untick
+    const healed = JSON.parse(h.sb.storage['td_gear_checklist']);
+    t.assert(!Array.isArray(healed) && healed.Tent === false,
+      'a tick on an array-shaped checklist persists instead of being dropped (got: '
+        + h.sb.storage['td_gear_checklist'] + ')');
+    t.assert(h.sb.storage['td_gear_checklist'].indexOf('[') === -1,
+      'and the array shape is normalized, so the next write has a key to land on');
+
+    // 3. The bulk buttons STATE a value; they must not invert it.
+    h = harness({ td_gear_checklist: JSON.stringify({ 'Puffy Jacket': true, Tent: false }) });
+    h.els['#atf-pack-all'].fire('click');
+    cl = JSON.parse(h.sb.storage['td_gear_checklist']);
+    t.assert(cl['Puffy Jacket'] === true && cl.Tent === true,
+      'Pack All sets every row to packed, including one already packed (got: ' + JSON.stringify(cl) + ')');
+    h.els['#atf-reset-pack'].fire('click');
+    cl = JSON.parse(h.sb.storage['td_gear_checklist']);
+    t.assert(cl['Puffy Jacket'] === false && cl.Tent === false,
+      'Reset sets every row to unpacked, including one already unpacked (got: ' + JSON.stringify(cl) + ')');
+  });
+
   await tester.group('route tab: a check-in writes the CANONICAL waypoint id in the route bucket', (t) => {
     // REGRESSION (user report): the panel used to write '<routeKey>-<index>',
     // an id no other surface derives — so a check-in made here never advanced

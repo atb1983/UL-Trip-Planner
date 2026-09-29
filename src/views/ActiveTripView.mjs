@@ -72,6 +72,11 @@ var AT_ACTIVE_TRIP_KEYS = [
   'td_gear_checklist',        // packed-item checklist — cleared at teardown so
                               // a new trip must be packed again (user request)
   'td_gear_used_state',       // packed-item used/unused audit state
+  'td_gear_worn_state',       // worn-vs-carried split — PER-TRIP (user decision
+                              // 2026-09-29): the split feeds the BPW/worn-weight
+                              // maths, so a new trip must not inherit the last
+                              // one's marked-worn rows. Also cleared for the
+                              // designer's fresh-trip path by clearTripScoped().
   'td_camp_checklist',        // end-of-day camp setup ticks (js/camp-checklist.mjs)
                               // — cleared for the same reason as the pack
                               // checklist: a new trip starts with an unticked
@@ -4247,6 +4252,87 @@ function atWeatherWarningTitles() {
 // "N packed · M left" chips, which must agree with that card. Counting the
 // closet made an added-1-of-12 trip read "1/67" (user report: "it should
 // show … the total of items added to the gear checklist").
+// ═══ Normalized packed/worn key sets ═══════════════════════════════════
+// The ONE reason these exist: `td_gear_checklist` is keyed by the item's OWN
+// name while the pack universe is keyed by the NORMALIZED name, so a raw
+// `checklist[name] === true` test answers "not packed" for a decorated spelling
+// (`Down Parka 🧥` — which is the catalogue's own spelling) or any case/punct
+// variant. Four readers here did exactly that, and each fed a visible number:
+// the hero BPW chip, the "CONFIRM GEAR PACK (x KG)" CTA, the hero Gear chip's
+// "N/M packed · K required", and the wrap-up dead-weight audit.
+//
+// Prefer the OWNER (GearPackCore, published on the sanitized
+// `window.gearPackChecklistProgress` bridge by GearPackWidget.mjs). This module
+// is include-pipeline with no ESM imports, so the bridge is how it reads the
+// one rule; the fallback below is the pre-boot / test path and applies the same
+// normalization, so a page that boots before the widget can still answer.
+function _atNormGearName(name) {
+  return String(name == null ? '' : name).toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function _atPackedKeySetFromLocalStorage(key) {
+  var set = {};
+  try {
+    var raw = window.localStorage && window.localStorage.getItem(key);
+    if (raw === null || raw === undefined) return set;
+    var parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      for (var i = 0; i < parsed.length; i++) { if (parsed[i]) { var ai = _atNormGearName(parsed[i]); if (ai) set[ai] = true; } }
+      return set;
+    }
+    if (parsed && typeof parsed === 'object') {
+      for (var k in parsed) {
+        if (Object.prototype.hasOwnProperty.call(parsed, k) && parsed[k] === true) {
+          var nk = _atNormGearName(k);
+          if (nk) set[nk] = true;
+        }
+      }
+    }
+  } catch (_) {}
+  return set;
+}
+function _atPackedKeys() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.gearPackChecklistProgress === 'function'
+        && typeof window.gearPackChecklistProgress.packedKeys === 'function') {
+      return window.gearPackChecklistProgress.packedKeys() || {};
+    }
+  } catch (_) {}
+  return _atPackedKeySetFromLocalStorage('td_gear_checklist');
+}
+function _atWornKeys() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.gearPackChecklistProgress === 'function'
+        && typeof window.gearPackChecklistProgress.wornKeys === 'function') {
+      return window.gearPackChecklistProgress.wornKeys() || {};
+    }
+  } catch (_) {}
+  return _atPackedKeySetFromLocalStorage('td_gear_worn_state');
+}
+// The `false` entries of a gear map, normalized. A dedicated reader because
+// the question is "did the user mark this USED?", and a `true` set answers the
+// opposite question — the two are not interchangeable (see atDeadWeightSnapshot).
+function _atUnusedKeySet() {
+  var set = {};
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('td_gear_used_state');
+    if (raw === null || raw === undefined) return set;
+    var parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (var k in parsed) {
+        if (Object.prototype.hasOwnProperty.call(parsed, k) && parsed[k] === false) {
+          var nk = _atNormGearName(k);
+          if (nk) set[nk] = true;
+        }
+      }
+    }
+  } catch (_) {}
+  return set;
+}
+function _atPackedKeyHas(keys, name) {
+  var key = _atNormGearName(name);
+  return !!key && !!keys && keys[key] === true;
+}
+
 function atGearChecklistProgress() {
   // Prefer the OWNER: GearPackCore.gearPackChecklistProgress, published as
   // window.gearPackChecklistProgress by GearPackWidget.mjs (its module-scope
@@ -4369,23 +4455,17 @@ function atGearPackedRatio() {
         }
       }
     } catch (_) {}
-    // Packed checklist (heal legacy arrays the same way the widget does).
-    var packed = {};
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-      if (raw !== null && raw !== undefined) {
-        var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          for (var pli = 0; pli < parsed.length; pli++) { if (parsed[pli]) packed[parsed[pli]] = true; }
-        } else if (parsed && typeof parsed === 'object') {
-          packed = parsed;
-        }
-      }
-    } catch (_) {}
+    // Packed through the sanitized bridge, not a private reader + a
+    // `packed[name] === true` test. The checklist is keyed by the item's OWN
+    // name while the universe is keyed by the NORMALIZED one, so a stored
+    // `Down Parka 🧥` answered "not packed" here and the hero chip understated
+    // the pack. The private reader also healed the legacy array shape itself,
+    // i.e. a second copy of the rule the owner already states.
+    var packedKeys = _atPackedKeys();
     var packedCount = 0;
     for (var pi = 0; pi < items.length; pi++) {
       var name = items[pi] && (items[pi].name || items[pi].item || items[pi]._name || '');
-      if (name && packed[name] === true) packedCount++;
+      if (name && _atPackedKeyHas(packedKeys, name)) packedCount++;
     }
     return { packed: packedCount, total: items.length };
   } catch (_) {}
@@ -8947,6 +9027,31 @@ function globalActiveTripOnModeChange(mode) {
         window.localStorage.removeItem('td_camp_checklist');
         window.localStorage.removeItem('td_active_trip_dead_weight_audit');
         window.localStorage.removeItem('td_active_trip_dead_weight_reviewed');
+        // The ghost map is per-TRIP pack state ("packed and not in the closet"),
+        // so it belongs to this reset too. It was the one pack key nothing ever
+        // removed, and a ghost packed on the last trip came back as an
+        // already-packed row on this one — the same report this reset was
+        // written for, arriving through a second key. Routed through the owner
+        // (GearPackCore, via the sanitized bridge) with the direct removal as
+        // the pre-boot fallback, since this file is include-pipeline.
+        //
+        // STILL A DECLARED NON-OWNER WRITE (deliberate, 2026-09-29): migrating
+        // this block to the owner's `resetTripPack()` seam needs the suite's
+        // sandbox to publish the same `gearPackChecklistProgress` bridge the
+        // app does (see TripDialerWidget.tests.js `buildSandbox` for the
+        // pattern) — without it the seed never happens and
+        // "deployed mount seeds an empty live checklist" fails. The WORN SPLIT
+        // is cleared for this path by AT_ACTIVE_TRIP_KEYS, which now names it.
+        try {
+          if (typeof window.gearPackChecklistProgress === 'function'
+              && typeof window.gearPackChecklistProgress.clearTripScoped === 'function') {
+            window.gearPackChecklistProgress.clearTripScoped();
+          } else {
+            window.localStorage.removeItem('td_gear_packed_missing');
+          }
+        } catch (_) {
+          try { window.localStorage.removeItem('td_gear_packed_missing'); } catch (_) {}
+        }
       }
       window.localStorage.removeItem('gear_checklist_state');
     }
@@ -10056,16 +10161,14 @@ function atGearToolStatus() {
   try {
     var list = window.lastApiResult && Array.isArray(window.lastApiResult.totalList)
       ? window.lastApiResult.totalList : [];
-    var checklist = {};
-    var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-    if (raw) checklist = JSON.parse(raw) || {};
+    var packedKeys = _atPackedKeys();
     for (var i = 0; i < list.length; i++) {
       var item = list[i] || {};
       var isRequired = item._must === true || item.must === true || item.required === true || item.mandatory === true || item._badge === 'must';
       if (!isRequired) continue;
       required++;
       var name = item.name || item.item || item._name || '';
-      if (name && checklist[name] === true) packedRequired++;
+      if (name && _atPackedKeyHas(packedKeys, name)) packedRequired++;
     }
   } catch (_) {}
   var missing = required > 0 ? Math.max(0, required - packedRequired) : 0;
@@ -10228,15 +10331,24 @@ function atDeadWeightSnapshot() {
     }
   } catch (_) {}
   try {
-    var usedRaw = window.localStorage && window.localStorage.getItem('td_gear_used_state');
-    var used = usedRaw ? JSON.parse(usedRaw) || {} : {};
-    var packedRaw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-    var packed = packedRaw ? JSON.parse(packedRaw) || {} : {};
+    // Normalized key sets, not raw maps tested by exact name (see the
+    // _atPackedKeys note). This one is the wrap-up audit: the user marks an
+    // item unused through the AT dead-weight toggle — which writes the
+    // checklist and the used flag correctly — and a stored spelling variant
+    // made `packed[name] !== true` skip the row, so the debrief reported
+    // "0 g · No dead weight" for gear the user had explicitly flagged.
+    var packedKeys = _atPackedKeys();
+    // Only an EXPLICIT `false` marks dead weight. "No entry" means the user
+    // never classified the item, which is the common case (packing through
+    // Core writes `used = true`, but a row packed before that, or through a
+    // surface that only writes the checklist, has none) — treating absent as
+    // dead weight would report the whole pack as waste.
+    var unusedKeys = _atUnusedKeySet();
     var list = window.lastApiResult && Array.isArray(window.lastApiResult.totalList) ? window.lastApiResult.totalList : [];
     for (var i = 0; i < list.length; i++) {
       var item = list[i] || {};
       var name = item.name || item.item || item._name || '';
-      if (!name || packed[name] !== true || used[name] !== false) continue;
+      if (!name || !_atPackedKeyHas(packedKeys, name) || !_atPackedKeyHas(unusedKeys, name)) continue;
       var weight = Number(item.weight || item.weightG) || 0;
       items.push(name);
       deadWeight += weight;
@@ -10809,25 +10921,22 @@ function atComputeBpwG() {
   try {
     var totalList = (typeof window !== 'undefined' && window.lastApiResult &&
       Array.isArray(window.lastApiResult.totalList)) ? window.lastApiResult.totalList : [];
-    var checklist = {};
-    try {
-      var rawC = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-      if (rawC) checklist = JSON.parse(rawC) || {};
-    } catch (_) {}
-    var worn = {};
-    try {
-      var rawW = window.localStorage && window.localStorage.getItem('td_gear_worn_state');
-      if (rawW) worn = JSON.parse(rawW) || {};
-    } catch (_) {}
+    // Both maps come from the sanitized bridge as NORMALIZED key sets. They
+    // used to be read raw and tested by exact name, which under-reported
+    // against any stored spelling variant — and this number feeds the hero BPW
+    // chip, the "CONFIRM GEAR PACK (x KG)" CTA and the trip score's pack-weight
+    // penalty tier, so a decorated key read as "carrying nothing".
+    var packedKeys = _atPackedKeys();
+    var wornKeys = _atWornKeys();
     for (var i = 0; i < totalList.length; i++) {
       var it = totalList[i];
       if (!it) continue;
       var name = it.name || it.item || it._name || '';
       if (!name) continue;
       var wt = Number(it.weight || it.weightG) || 0;
-      var isWorn = worn[name] === true || it.weightType === 'worn' || Number(it.weightType) === 1;
+      var isWorn = _atPackedKeyHas(wornKeys, name) || it.weightType === 'worn' || Number(it.weightType) === 1;
       var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
-      var packed = checklist[name] === true;
+      var packed = _atPackedKeyHas(packedKeys, name);
       if (packed && !isWorn && !isCons) bpwG += wt;
     }
   } catch (_) {}

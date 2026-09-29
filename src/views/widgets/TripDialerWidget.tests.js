@@ -53,9 +53,11 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerWidget.mjs'), 'utf8');
 const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
-// The dialer persists the checklist itself (window-attached widget, no ESM
-// imports allowed) and announces td:gear-closet-changed; GearPackCore owns the
-// confirmation invalidation for that announcement. stripEsm drops imports, so
+// The dialer is a window-attached widget (no ESM imports allowed, enforced by
+// an assertion in this suite) and now writes the checklist through the
+// gearPackChecklistProgress bridge rather than persisting the key itself; the
+// seam announces td:gear-closet-changed and GearPackCore owns the confirmation
+// invalidation for that announcement. stripEsm drops imports, so
 // the REAL module source is injected into the sandbox — the same pattern
 // GearPackWidget.tests.js uses — and its listener binds against the mock window.
 const gearCoreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
@@ -280,6 +282,19 @@ function buildSandbox(opts) {
   // to this bridge, so the harness must mirror the include order.
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
   try { vm.runInContext(stripEsm(gearCoreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
+  // The CHECKLIST WRITE bridge. In the app this is published by GearPackWidget
+  // at MODULE scope, and the shell imports that module unconditionally
+  // (index-shell.html:1751), so the dialer always finds it; the harness loads
+  // GearPackCore but not GearPackWidget, so the write half is installed here,
+  // backed by the same Core seam the real bridge calls. Without it
+  // markAllGearPacked would have nothing to write through and reports false —
+  // which is the correct production answer pre-boot, not a useful test state.
+  if (typeof sb.gearPackChecklistMutation === 'function') {
+    win.gearPackChecklistProgress = win.gearPackChecklistProgress || {};
+    win.gearPackChecklistProgress.setPacked = function (name) {
+      return sb.gearPackChecklistMutation('set', { name: name, packed: true });
+    };
+  }
   return { sandbox: sb };
 }
 
@@ -4681,13 +4696,59 @@ async function runTests() {
       'persisted span=2 renders the 2-slot internal layout');
     t.assert(slotA._innerHTML.indexOf('tp-widget-shell--dash"') !== -1,
       'dashboard surface: shell carries the --dash class (span toggle right-justifies the header pair)');
-    // Dashboard header layout (user request): the span toggle absorbs the
-    // free space (margin-left:auto) so it + the ⋯ wam trigger sit adjacent
-    // at the far-right edge, and the trigger fits its content (fixed 6px gap
-    // — no auto margin stretching it away from the toggle).
-    t.assert(/\.tp-widget-shell--dash \.w-h \.td-span-toggle\{margin-left:auto\}/.test(mjsSrc)
-      && /\.tp-widget-shell--dash \.w-h \.wam-trigger\{margin-left:6px\}/.test(mjsSrc),
-      'dashboard header: span toggle right-justifies via margin-left:auto and the wam trigger fits content (6px gap)');
+    // Dashboard header layout: the ⋯ wam trigger is the trailing unit and
+    // absorbs the free space (margin-left:auto) to sit at the far-right edge.
+    // It used to be the span toggle that took that role, with the trigger 6px
+    // behind it as an adjacent pair; the toggle is gone, so the same edge is
+    // produced by one control instead of two.
+    t.assert(/\.tp-widget-shell--dash \.w-h \.wam-trigger\{margin-left:auto\}/.test(mjsSrc),
+      'dashboard header: the wam trigger right-justifies via margin-left:auto');
+    t.assert(mjsSrc.indexOf('td-span-toggle') === -1 && mjsSrc.indexOf('tp-span-toggle') === -1,
+      'the span toggle is gone from markup, CSS and wiring (user request: hide the button)');
+    t.assert(mjsSrc.indexOf('writeDialerSpanPref') === -1,
+      'and its writer went with it rather than being left as dead code');
+
+    // (b2) The slot it freed now opens the FULL Trip Dialer in the right
+    // sidebar. `globalOpenWidgetFullPanel` is the app's one hand-off seam and
+    // resolves through WidgetRegistry to globalRightInspector.mountPanel, so
+    // the panel lands in the sidebar instead of replacing the card — and
+    // 'TripDialer' is the same panel name ActiveTripFullWidget already uses,
+    // so there is one name for it.
+    const openedPanels = [];
+    sbA.sandbox.window.globalOpenWidgetFullPanel = function (name) { openedPanels.push(name); return true; };
+    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite' } });
+    const fullBtn = slotA.querySelector('#tp-full-btn');
+    t.assert(!!fullBtn, 'the header renders the open-full control in the freed slot');
+    t.assert(/aria-label="[^"]+"/.test(slotA._innerHTML.match(/<button[^>]*id="tp-full-btn"[^>]*>/)[0]),
+      'and it carries a readable accessible name (an icon-only control must)');
+    // The sandbox has no UL_ICONS, so the rendered button carries no glyph —
+    // which is the point: an icon that fails to resolve must render EMPTY
+    // rather than as a boxed hex code. The registry contract is therefore
+    // asserted at its source: the key exists and is the shared stroke set.
+    t.assert(/<button[^>]*id="tp-full-btn"[^>]*>\s*<span aria-hidden="true"><\/span>\s*<\/button>/
+      .test(slotA._innerHTML),
+      'with no registry loaded the control renders an EMPTY icon span, never a fallback glyph');
+    t.assert(mjsSrc.indexOf('svgExpand') !== -1
+      && /\(\s*window\.UL_ICONS\s*\|\|\s*\{\}\s*\)\.svgExpand/.test(mjsSrc),
+      'and it is read from the UL_ICONS registry rather than an inline one-off');
+    const uiKitSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'utils', 'UiKit.html'), 'utf8');
+    t.assert(/svgExpand:\s*'<svg class="ul-ico-svg"/.test(uiKitSrc),
+      'UL_ICONS defines svgExpand in the shared .ul-ico-svg stroke set');
+
+    t.assert(fullBtn && fullBtn._handlers.click.length > 0, 'the control is wired');
+    (fullBtn._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(openedPanels.length === 1 && openedPanels[0] === 'TripDialer',
+      'clicking it opens the TripDialer Full panel through the one seam (got: ' + JSON.stringify(openedPanels) + ')');
+    // A page where the seam has not published must not throw out of the click.
+    const sbNoSeam = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs({}) } });
+    vm.runInContext(stripEsm(mjsSrc), sbNoSeam.sandbox);
+    const slotNoSeam = buildMockSlot('slot-trip-dialer');
+    sbNoSeam.sandbox.window.mountTripDialerWidget(slotNoSeam, { draft: { origin: 'Yosemite' } });
+    const btnNoSeam = slotNoSeam.querySelector('#tp-full-btn');
+    t.assert(!!btnNoSeam, 'the control still renders when the panel seam is absent');
+    (btnNoSeam._handlers.click || []).forEach(function (fn) {
+      t.assert(fn({}) === undefined, 'and clicking it is a safe no-op, not a throw');
+    });
     // 1-slot radar telemetry (user report): the auto-fit minmax(130px,1fr)
     // strip overflows a narrow slot, so the compact span pins it to a 2×2
     // grid (mockup .mode-compact .td-telemetry-strip).
@@ -4705,28 +4766,35 @@ async function runTests() {
     t.assert(slotB._innerHTML.includes('tp-span-1') && !slotB.classList.contains('span-2'),
       'persisted span=1 renders 1-slot layout with no AT span-2 class');
 
-    // (c) Toggle click flips the preference + slot class + re-renders.
+    // (c) The control is GONE (user request: hide the ⤢ button), and the
+    // layout it used to choose still resolves — the stored preference is
+    // honoured, nothing writes it any more, and the span falls back to
+    // container-width detection when there is no stored value.
     const lsC = mkLs({ td_trip_dialer_span: '1' });
     const sbC = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsC } });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot('slot-trip-dialer'); // dashboard surface
     sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite' } });
-    t.assert(slotC._innerHTML.includes('tp-span-1'), 'precondition: starts 1-slot (width 0 fallback)');
-    t.assert(lsC.getItem('td_trip_dialer_span') === '1', 'precondition: pref stored as 1');
-    const toggleBtn = slotC.querySelector('#tp-span-toggle');
-    t.assert(toggleBtn && toggleBtn._handlers.click.length > 0, 'span toggle button is rendered and wired');
-    (toggleBtn._handlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(lsC.getItem('td_trip_dialer_span') === '2',
-      'toggle click persists span=2');
-    t.assert(slotC._innerHTML.includes('tp-span-2'),
-      'toggle re-renders the 2-slot internal layout');
-    t.assert(slotC.classList.contains('grid-span-2') && !slotC.classList.contains('grid-span-1'),
-      'toggle applies grid-span-2 on the dashboard slot');
-    // Toggle again → back to compact.
-    const toggleBtn2 = slotC.querySelector('#tp-span-toggle');
-    (toggleBtn2._handlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(lsC.getItem('td_trip_dialer_span') === '1' && slotC._innerHTML.includes('tp-span-1'),
-      'second toggle flips back to 1-slot');
+    t.assert(slotC._innerHTML.includes('tp-span-1'), 'precondition: starts 1-slot (stored pref)');
+    t.assert(!slotC.querySelector('#tp-span-toggle'),
+      'no span-toggle button is rendered in the header');
+    t.assert(slotC._innerHTML.indexOf('td-span-toggle') === -1
+      && slotC._innerHTML.indexOf('tp-span-toggle') === -1,
+      'and no span-toggle markup is left anywhere in the card');
+    t.assert(slotC._innerHTML.indexOf('\u2922') === -1 && slotC._innerHTML.indexOf('\u2921') === -1,
+      'nor its wide/compact glyph');
+    // Re-mounting cannot change the span any more, and cannot write the key.
+    sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite' } });
+    t.assert(slotC._innerHTML.includes('tp-span-1') && lsC.getItem('td_trip_dialer_span') === '1',
+      'the stored layout is still honoured and still read-only');
+    // No stored value → the width fallback still decides, as before.
+    const lsC2 = mkLs({});
+    const sbC2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsC2 } });
+    vm.runInContext(stripEsm(mjsSrc), sbC2.sandbox);
+    const slotC2 = buildMockSlot('slot-trip-dialer');
+    sbC2.sandbox.window.mountTripDialerWidget(slotC2, { draft: { origin: 'Yosemite' } });
+    t.assert(slotC2._innerHTML.includes('tp-span-1') && lsC2.getItem('td_trip_dialer_span') === null,
+      'with no stored preference the card falls back to width detection and stores nothing');
 
     // (d) Live-sync re-mount honors the stored preference (no props.span).
     const lsD = mkLs({ td_trip_dialer_span: '2' });

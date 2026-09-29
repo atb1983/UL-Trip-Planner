@@ -147,6 +147,30 @@ test('evaluateOpportunities surfaces golden hour photo opportunity when the trip
   assert.equal(gh.badge, 'Photo Opportunity');
 });
 
+// The advisory used to say "reach the viewpoints 45 minutes before local
+// sunset" and never name a clock time, so the card gave advice the user could
+// not act on (user report: "cool but we don't know when"). The window is the
+// one the overlap test already computed: sunset−60min → sunset, clipped to the
+// trip's own start.
+test('golden hour states the clock window it was derived from', () => {
+  const draft = { activity: 'walk', startDate: '2026-08-20T19:30:00', durationDays: 0.3 };
+  const weather = { current: { temp: 18, rain: 0 } };
+  const gh = evaluateOpportunities(draft, weather).find(o => o.id === 'opp_golden_hour');
+  assert.ok(gh, 'golden hour opportunity present');
+  const clock = ms => String(new Date(ms).getHours()).padStart(2, '0') + ':' +
+    String(new Date(ms).getMinutes()).padStart(2, '0');
+  // Both ends are real clock times, and the title carries them.
+  assert.match(gh.title, /\d{2}:\d{2}\D+\d{2}:\d{2}/,
+    'title states a from–to window: ' + gh.title);
+  assert.equal(gh.windowFromMs, Math.max(new Date(draft.startDate).getTime(), gh.windowToMs - 60 * 60000),
+    'window starts at the trip start when the trip starts inside the window');
+  assert.ok(gh.windowToMs > gh.windowFromMs, 'window ends after it starts');
+  assert.equal(gh.windowFromMs, new Date(draft.startDate).getTime(),
+    'a 19:30 start inside the window is clipped to 19:30, not 19:15');
+  assert.ok(gh.sub.includes(clock(gh.windowToMs)),
+    'sub names the sunset the advice is measured against: ' + gh.sub);
+});
+
 test('evaluateOpportunities skips golden hour without a start date', () => {
   const opps = evaluateOpportunities({ activity: 'walk' }, { current: { temp: 18, rain: 0 } });
   assert.ok(!opps.find(o => o.id === 'opp_golden_hour'), 'no start date → no golden hour');

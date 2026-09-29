@@ -1583,14 +1583,21 @@ function _tierWord(which) {
     }
     var totalG = baseG + wornG + consG;
 
-    // The completion PAIR is the checklist's, never the pack list's: `o.progress`
-    // is GearPackCore's gearPackChecklistProgress (the caller computes it once),
-    // the same read the v1 badge, the mini preview and the Gear Weight card's
-    // `Confirm gear packed (x/y)` button state. The rows above stay the pack
-    // list — browsable content, not the fraction. Absent progress (a direct
-    // model call) keeps the list counts.
+    // The completion PAIR describes the LIST this card draws, exactly as the
+    // Edit Pack footer was corrected to do (see
+    // docs/gear-checklist-pack-consistency-audit.md). `o.progress` is
+    // gearPackChecklistProgress, whose denominator is `_gearUniverse` — the
+    // plan ∪ ghosts ∪ the whole GEAR CLOSET — so a user who owns 68 items
+    // whose trip packs 19 read "20 / 68 items packed for this trip" and "29%"
+    // directly above a list of their own 19 rows totalling 3.21 kg (user
+    // report: "it is counting the gear closet total items"). The rows, the
+    // weight tiles and the fraction were describing three different sets.
+    //
+    // The list counts above are therefore kept, and the universe is now a
+    // FALLBACK for the no-rows case only — so a direct model call with an empty
+    // list still reports the checklist rather than claiming "0 / 0".
     var prog = o.progress;
-    if (prog && prog.total !== undefined && prog.total !== null) {
+    if (!totalCount && prog && prog.total !== undefined && prog.total !== null) {
       totalCount = Math.max(0, Number(prog.total) || 0);
       packedCount = Math.min(Math.max(0, Number(prog.packed) || 0), totalCount);
     }

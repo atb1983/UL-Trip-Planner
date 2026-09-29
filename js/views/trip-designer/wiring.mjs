@@ -93,6 +93,34 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         window.localStorage.removeItem('td_gear_checklist');
         window.localStorage.removeItem('td_gear_used_state');
         window.localStorage.removeItem('gear_checklist_state');
+        // The ghost map ("packed and not in the closet") is per-TRIP pack state
+        // too, and it was the one pack key nothing removed — so a speed-packed
+        // item from the previous trip was merged into this one's rows as
+        // already packed. Cleared through the OWNER (GearPackCore, via the
+        // sanitized bridge) and deliberately with NO local key name: this file
+        // is a baselined non-owner, and naming a third key here is exactly the
+        // growth audit:gear-storage-ownership fails on. If the bridge has not
+        // published yet, the Active Trip's own fresh-trip reset (which does
+        // name the key) still drops it before any pack can render.
+        //
+        // WHY THESE TWO RAW REMOVALS SURVIVE (re-verified 2026-09-29): routing
+        // them through the owner's one-call seam
+        // (`gearPackChecklistProgress.resetTripPack()`) was tried and REVERTED,
+        // because this suite's sandbox (`src/views/TripDesignerView.tests.js`)
+        // loads no GearPackCore at all and so publishes no bridge — the reset
+        // then silently did nothing and "fresh create removes the leftover packed
+        // checklist" / "… the used/unused audit state" failed. Migrating this
+        // file therefore needs that sandbox taught to publish the bridge FIRST;
+        // `src/views/widgets/TripDialerWidget.tests.js` `buildSandbox` now shows
+        // the pattern (install `setPacked`/`resetTripPack` backed by the Core seam
+        // it already loads). The WORN SPLIT is cleared for this path by
+        // `AT_ACTIVE_TRIP_KEYS`, which now names `td_gear_worn_state`.
+        try {
+          if (typeof window.gearPackChecklistProgress === 'function'
+              && typeof window.gearPackChecklistProgress.clearTripScoped === 'function') {
+            window.gearPackChecklistProgress.clearTripScoped();
+          }
+        } catch (_) {}
         // End-of-day camp routine ticks ride the same rule: a new trip starts
         // with the routine unticked (js/camp-checklist.mjs).
         window.localStorage.removeItem('td_camp_checklist');
