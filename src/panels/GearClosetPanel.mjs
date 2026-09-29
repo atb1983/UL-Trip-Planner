@@ -2848,8 +2848,40 @@
           var promises = [];
           if (api && itemNames.length) {
             itemNames.forEach(function (nm) {
+              // WRITE AHEAD, then send.
+              //
+              // Reported as: "the closet shows 0 after restarting, then a fetch
+              // brings the previously deleted items back". The delete was never
+              // lost — it was never FINISHED. The local prune is immediate and
+              // persisted; the server delete was a fire-and-forget request, and
+              // the queue was only reached from the FAILURE path. So closing
+              // or reloading the app mid-flight aborted the request, nothing
+              // rejected, no catch ran, and the intent evaporated with the tab.
+              // The next boot then fetched the server's rows — which still had
+              // the items — and put them back.
+              //
+              // So the intent is recorded BEFORE the request and cleared only
+              // once the server confirms. The queue is then the durable record
+              // of "this delete is still owed", and it is drained on boot and
+              // whenever the handler registers (OfflineQueueService), so an
+              // interrupted delete replays instead of evaporating.
+              var intentId = null;
+              try {
+                if (window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+                  intentId = window.OfflineQueueService.enqueue('gear_item_delete', { name: nm });
+                }
+              } catch (_) {}
               var p = api.rpc('deleteGearItemServer', nm)
                 .then(function (res) {
+                  // The intent is cleared ONLY when the server actually
+                  // removed the row. `persisted: false` means it matched
+                  // nothing, so the delete is still owed and the queued intent
+                  // must survive — which is why this is an `if` on success and
+                  // not an unconditional remove.
+                  if (!(res && res.persisted === false) && intentId
+                      && window.OfflineQueueService && typeof window.OfflineQueueService.remove === 'function') {
+                    try { window.OfflineQueueService.remove(intentId); } catch (_) {}
+                  }
                   // A RESOLVED promise is not a deleted item. The server now
                   // computes `persisted` instead of asserting it, because a
                   // delete that matched no row in either store used to look
@@ -3840,8 +3872,23 @@
         var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
         var nm = _getItemName(item);
         if (api && nm) {
+          // WRITE AHEAD (D17-era lesson, applied here too): the single-item
+          // path had the same durability hole as the bulk one — the intent was
+          // only recorded from the FAILURE path, so an app closed mid-request
+          // lost the delete entirely and the item returned on the next fetch.
+          var intentId = null;
+          try {
+            if (window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+              intentId = window.OfflineQueueService.enqueue('gear_item_delete', { name: nm });
+            }
+          } catch (_) {}
           api.rpc('deleteGearItemServer', nm)
             .then(function (res) {
+              // Cleared only on a real delete — see the bulk path for why.
+              if (!(res && res.persisted === false) && intentId
+                  && window.OfflineQueueService && typeof window.OfflineQueueService.remove === 'function') {
+                try { window.OfflineQueueService.remove(intentId); } catch (_) {}
+              }
               // Same contract as the bulk path: a resolved call is not a
               // deleted item. `persisted: false` means the server matched no
               // row, so the item is still there and must go back on screen.
