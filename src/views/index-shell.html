@@ -578,6 +578,16 @@
        Loaded BEFORE FavouritesPanel.mjs so window.appDataStore is available when the panel's
        _readPlaces() calls getFavourites(). Pattern mirrors userPreferencesStore above. -->
   <script><?!= include('src/stores/appDataStore.mjs'); ?></script>
+  <!-- The ONE owner of the gear closet (read policy + the storage pair + the
+       change announcement). Loaded here, before any closet consumer, because
+       GearClosetPanel.mjs is a CLASSIC IIFE that reaches it through the
+       sanctioned window.gearClosetStore bridge — the same pattern as
+       appDataStore above. Three closet bugs came from that list living in four
+       places (cachedGearItems + two storage keys + a server resolve) with reads
+       and writes disagreeing about which was current: a confirmed delete came
+       back, the export saw nothing while 41 items were shown, and the CSV export
+       depended on a global absent from the build. -->
+  <script><?!= include('src/stores/gearClosetStore.mjs'); ?></script>
   <?!= include('src/components/PreferencesPanel'); ?>
   <?!= include('src/components/FetchBadge'); ?>
   <?!= include('src/components/component_stats'); ?>
