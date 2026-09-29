@@ -1353,8 +1353,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.copyChecklist': 'Copy Checklist',
     'widget.gearpack.done': 'Done',
     'widget.gearpack.toastChecklistCopied': '📋 Checklist copied to clipboard!',
-    // Gear Pack v2 — trip-specific status card (proposal/gear-pack-v2.html),
-    // live AT gear slot only. {n}/{packed}/{total}/{w} interpolate at render.
+    // Gear Pack v2 — trip-specific status card, live AT gear slot only.
+    // {n}/{packed}/{total}/{w} interpolate at render.
     'widget.gearpack.v2.badgePacked': '&#10003; Packed',
     'widget.gearpack.v2.badgeMissing': '&#9888;&#65039; {n} missing',
     'widget.gearpack.v2.badgeDayTrip': 'Day trip',

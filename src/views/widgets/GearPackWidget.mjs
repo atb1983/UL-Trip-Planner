@@ -1464,7 +1464,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     _weightTriggerEl = null;
   }
 
-  // v2 gate (proposal/gear-pack-v2.html): the trip-specific status card is
+  // v2 gate: the trip-specific status card is
   // the ACTIVE TRIP surface's own design, so the SLOT is the whole condition
   // — #slot-gearpack-at exists only in the Active Trip view (the dashboard
   // gear card is #slot-gearpack; the inspector's is at-insp-gear-pack-body),
@@ -2934,8 +2934,8 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     var body = '';
 
     // ── Pack Context panel — ONE chrome box for strategy + weather ──────
-    // (v2 mockup proposal/gear-pack-strategy-wx-v2.html: strategy segment,
-    // panel shortcuts and weather status/detail share one border. The
+    // (strategy segment, panel shortcuts and weather status/detail share
+    // one border. The
     // shortcuts stay on the RIGHT of row 1 in every state, including the
     // no-forecast / weather-off variant.)
     var pcNoWx = !hasWeather || !weatherPluginEnabled || isApiKeyMissing;
@@ -5382,7 +5382,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // a 2-across grid — the card sits in a normal 1-column slot, so a
       // 2-col inner grid was cramped.
       '.gp-summary-metrics { display:grid; grid-template-columns:1fr; gap:6px; } ' +
-      // ── Gear Pack v2 (proposal/gear-pack-v2.html) ──────────────────────
+      // ── Gear Pack v2 (trip-specific status card) ────────────────────────
       // Trip-specific status card, live AT gear slot only. .gp-summary-card
       // already owns the card padding + outer gap, so .gp2 only stacks.
       //

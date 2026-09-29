@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "e9d9115c4f01250e",
+      "dest": "841d084a90b4d7f8",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -96,7 +96,7 @@
         "src/panels/ApiKeysPanel.css": "83c77fa6d880d46e",
         "src/panels/ApiKeysPanel.mjs": "bd52c5d316a2a40e",
         "src/panels/BriefingPanel.css": "9941d75410927eeb",
-        "src/panels/BriefingPanel.mjs": "37de77745c3f2eb0",
+        "src/panels/BriefingPanel.mjs": "bbe88613d5effb34",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "99b55b32972a930c",
         "src/panels/CelestialOutlookPanel.css": "1544b264b74aef19",
@@ -214,7 +214,7 @@
         "src/utils/AnimationEffects.html": "efbc32158744504d",
         "src/utils/ClientUtils.html": "e3b0c44298fc1c14",
         "src/utils/GearDataImporter.html": "b1014e10f2b00068",
-        "src/utils/GlobalCore.html": "b5aaef86da705612",
+        "src/utils/GlobalCore.html": "3c3991c58e13b0e3",
         "src/utils/GlobalJournal.html": "37626840c3fc7d27",
         "src/utils/GlobalPdf.html": "b17164f2d93f12f9",
         "src/utils/GlobalPreferences.html": "ebee2d42761bfd6b",
@@ -222,19 +222,19 @@
         "src/utils/Logger.mjs": "dacf10c9ec9775ae",
         "src/utils/Storage.html": "28e5bba3b5cda231",
         "src/utils/Tooltips.html": "62f69a110cb0b2a6",
-        "src/utils/UiKit.html": "eee664e7a2fdaf48",
+        "src/utils/UiKit.html": "009322a5ed0c5afe",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "812a25ecaf8e2d68",
+        "src/utils/ver.html": "4093de3a032e92b9",
         "src/views/ActiveTripView.html": "656ed35fb0c4948c",
-        "src/views/ActiveTripView.mjs": "9c8a8bb4889789f4",
+        "src/views/ActiveTripView.mjs": "bab1e1454a8381b4",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
-        "src/views/DashboardView.html": "68f544d03783ad05",
-        "src/views/DashboardView.mjs": "f758f084b181b3b4",
+        "src/views/DashboardView.html": "ffb31d5a31f95610",
+        "src/views/DashboardView.mjs": "daf43c1626412f1a",
         "src/views/EnvironmentView.html": "ee471406643407be",
         "src/views/JournalView.html": "bbb422a435fb909f",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "d6a28e8a3c10ebb4",
+        "src/views/TripDesignerView.html": "eeaefa07e37a96f5",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "a14662aa171569ee",
         "src/views/index-shell.html": "ca874ed4947d6cdc",
@@ -248,7 +248,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "30c16ea41edd2be7",
+      "dest": "0d7f1343ec89b81d",
       "inputs": {
         "src/views/Landing.html": "1749e23058f151ce"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "300d505be925ef89",
+      "dest": "be93d83416455ac9",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
