@@ -127,6 +127,9 @@ function read() {
  */
 function write(items) {
   if (!Array.isArray(items)) return false;
+  // A mutation invalidates every read that is already in flight. See the epoch
+  // note above the token helpers.
+  epoch += 1;
   try { window[GLOBAL] = items; } catch (_) { /* noop */ }
   try {
     const ls = _ls();
@@ -157,11 +160,53 @@ function announce(count) {
 
 function count() { return read().length; }
 
+/**
+ * THE MUTATION EPOCH — a read cannot land on top of a write that overtook it.
+ *
+ * Reported as: "the deleted gear closet shows 0 after restarting for a few
+ * seconds, then a fetch happens and previously deleted items appear again."
+ * That is not a failed delete. It is a read-after-write race, and it is
+ * invisible to every guard that exists here, because the delete did succeed —
+ * locally — and the SERVER delete was still in flight when the fetch resolved.
+ *
+ * The sequence, measured in the code:
+ *   1. a panel mounts and fires `getGearLibraryFull`, setting `_gearFetched`
+ *      so nothing else will re-fire it;
+ *   2. the user deletes; the local copy is pruned at once and the server
+ *      deletes are issued (the closet showed 0 — correctly, for now);
+ *   3. the request from step 1 resolves with the rows it read BEFORE those
+ *      deletes committed, and `updateWithItems` applies it unconditionally:
+ *      `window.cachedGearItems = items; _persistCloset(items);`
+ *   4. the deleted items are back, and the server has since agreed they should
+ *      be gone — so nothing corrects it until the next full reload.
+ *
+ * So a fetch must be DISCARDED if the closet was mutated while it was in
+ * flight. A token, not a timestamp: the ordering that matters is the ordering
+ * of writes on this device, and there is one writer.
+ *
+ * The discard is safe, and is not a way to strand stale data: the mutation
+ * that invalidated the fetch has already written the current state, and the
+ * paths that mutate set `_gearFetched = false` where a re-read is wanted. A
+ * fetch is only ever dropped when something BETTER than it is already on
+ * screen.
+ */
+let epoch = 0;
+
+/** Capture BEFORE issuing a read; pass the result to `isTokenCurrent`. */
+function mutationToken() { return epoch; }
+
+/** False once anything has been written since the token was taken. */
+function isTokenCurrent(token) { return token === epoch; }
+
 // The sanctioned `window` bridge, matching `appDataStore`. `GearClosetPanel.mjs`
 // is a CLASSIC IIFE with no ESM imports (its header forbids them), so this is
 // how it reaches the store - the same shape the panel already uses for
 // `window.appDataStore`. Recorded in scripts/window-namespace-repo-baseline.json.
 try { if (typeof window !== 'undefined') window.gearClosetStore = gearClosetStore; } catch (_) { /* noop */ }
 
-export const gearClosetStore = { read, write, readPersisted, count, announce, KEY, MIRROR_KEY, GLOBAL };
+export const gearClosetStore = {
+  read, write, readPersisted, count, announce,
+  mutationToken, isTokenCurrent,
+  KEY, MIRROR_KEY, GLOBAL,
+};
 export default gearClosetStore;

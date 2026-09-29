@@ -5574,9 +5574,27 @@
 
   function _refetchClosetAndRefresh() {
     if (!window.API || typeof window.API.rpc !== 'function') { _softRefreshAll(); return; }
+    // The mutation epoch, captured before the request: a closet mutation that
+    // lands while this is in flight makes the answer stale, and applying it put
+    // deleted items straight back (gearClosetStore's epoch note has the whole
+    // sequence). The write also goes through the store now rather than poking
+    // `window.cachedGearItems` — that raw assignment was a SECOND owner of the
+    // closet's global, which is the exact class the store exists to remove.
+    var closetToken = (window.gearClosetStore && typeof window.gearClosetStore.mutationToken === 'function')
+      ? window.gearClosetStore.mutationToken() : null;
     window.API.rpc('getGearLibraryFull').then(function (data) {
       if (Array.isArray(data)) {
-        try { window.cachedGearItems = data; } catch (_) { }
+        if (closetToken !== null && window.gearClosetStore &&
+            typeof window.gearClosetStore.isTokenCurrent === 'function' &&
+            !window.gearClosetStore.isTokenCurrent(closetToken)) {
+          _softRefreshAll();
+          return;
+        }
+        if (window.gearClosetStore && typeof window.gearClosetStore.write === 'function') {
+          window.gearClosetStore.write(data);
+        } else {
+          try { window.cachedGearItems = data; } catch (_) { }
+        }
       }
       _softRefreshAll();
     }).catch(function () { _softRefreshAll(); });
@@ -7263,9 +7281,21 @@
     if (items && items.length) { _closetFetchDone = true; return; }
     _closetFetchDone = true;
     if (!window.API || typeof window.API.rpc !== 'function') return;
+    // Same epoch guard and same single-writer rule as the refresh above: a
+    // fetch that a mutation overtook is dropped, and a fetch that survives
+    // writes through the store instead of the raw global.
+    var closetToken2 = (window.gearClosetStore && typeof window.gearClosetStore.mutationToken === 'function')
+      ? window.gearClosetStore.mutationToken() : null;
     window.API.rpc('getGearLibraryFull').then(function (data) {
       if (Array.isArray(data) && data.length) {
-        try { window.cachedGearItems = data; } catch (_) { }
+        if (closetToken2 !== null && window.gearClosetStore &&
+            typeof window.gearClosetStore.isTokenCurrent === 'function' &&
+            !window.gearClosetStore.isTokenCurrent(closetToken2)) return;
+        if (window.gearClosetStore && typeof window.gearClosetStore.write === 'function') {
+          window.gearClosetStore.write(data);
+        } else {
+          try { window.cachedGearItems = data; } catch (_) { }
+        }
         if (_mountedSlot) _softRefreshAll();
       }
     }).catch(function () { });
