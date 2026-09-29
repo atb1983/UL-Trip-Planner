@@ -3987,6 +3987,63 @@
       }
     };
 
+    // PR-SEP-3 — the closet's half of audit D1.
+    //
+    // The server now REFUSES a create whose normalized name is already owned
+    // (PR-SEP-2) and answers `{ duplicate: true, code: 'DUPLICATE_NAME' }`
+    // instead of overwriting. Before that, this path toasted "added to gear
+    // closet" while the owned item's brand, description, photo, URL and tags
+    // were blanked underneath it — the one failure in the ledger the user
+    // actually loses data to.
+    //
+    // So the signal is now a CHOICE, not a failure. The shared confirmation
+    // dialog is used rather than a new alert() (AGENTS §5.3). The dialog stays
+    // open on cancel, so renaming the item is one edit away rather than a
+    // re-open — the refusal is the cheapest possible moment to change your mind.
+    const askDuplicateCreate = (result, item) => {
+      const existing = (result && (result.existingName || result.name)) || (item && (item.item || item.name)) || '';
+      // No confirm dialog available (pre-boot host): refuse rather than guess.
+      // An unguarded write here is the data loss this whole branch exists to stop.
+      if (typeof window.globalShowConfirmDialogV2 !== 'function') {
+        handleFailure(Object.assign(
+          new Error('You already have an item named "' + existing + '".'),
+          { code: 'DUPLICATE_NAME' }
+        ));
+        return;
+      }
+      const resolveText = typeof window.resolveText === 'function'
+        ? window.resolveText : function (k, fb) { return fb; };
+      try {
+        window.globalShowConfirmDialogV2({
+          title: resolveText('gear.closet.dupe.title', 'You already have “' + existing + '”'),
+          body: resolveText('gear.closet.dupe.body',
+            'A second item with the same name makes the closet list twice and the pack read the item oddly. Rename this one, or add it as a separate item anyway.'),
+          confirmLabel: resolveText('gear.closet.dupe.create', 'Add it as a separate item'),
+          cancelLabel: resolveText('gear.closet.dupe.rename', 'Rename it'),
+          danger: false,
+          onConfirm: function () {
+            // The ONLY path in the app that writes a deliberate duplicate. The
+            // server refuses by default, so this explicit opt-in is what makes
+            // it possible at all — and it is the user's choice, made knowingly.
+            _gearLog('info', 'duplicate create confirmed by user', { name: existing });
+            window.API.rpc('addGearItemServer', item, { allowDuplicate: true })
+              .then(handleSuccess)
+              .catch(handleFailure);
+          },
+          onCancel: function () {
+            // Deliberately nothing: the dialog is still open with the typed name,
+            // so the user can just edit it.
+            _gearLog('info', 'duplicate create declined by user', { name: existing });
+          }
+        });
+      } catch (_) {
+        handleFailure(Object.assign(
+          new Error('You already have an item named "' + existing + '".'),
+          { code: 'DUPLICATE_NAME' }
+        ));
+      }
+    };
+
     const handleFailure = (err) => {
       restoreSaveButton();
       const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
@@ -4043,7 +4100,13 @@
     if (!originalName || window._editingGearItemData?._forceCreate === true) {
       _gearLog('info', 'calling API.rpc("addGearItemServer", updatedItem) → POST /api/rpc', { name: updatedItem.item });
       window.API.rpc('addGearItemServer', updatedItem)
-        .then(handleSuccess)
+        .then(function (result) {
+          // PR-SEP-3: a refusal is NOT a failure to report — it is a question to
+          // ask. Anything else (a real error, or the success shape) keeps the
+          // original handling, so this branch cannot change an unrelated outcome.
+          if (result && result.duplicate) { askDuplicateCreate(result, updatedItem); return; }
+          handleSuccess(result);
+        })
         .catch(handleFailure);
     } else {
       _gearLog('info', 'calling API.rpc("editGearItemServer", originalName, updatedItem) → POST /api/rpc', { originalName });
