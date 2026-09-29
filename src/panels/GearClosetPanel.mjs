@@ -803,16 +803,40 @@
   }
 
   // Normalized item name for duplicate matching (case/punct/whitespace folded).
+  // The ONE normalizer (src/services/gearNameKey.mjs, audit D8 / PR-SEP-1).
+  //
+  // This used to lowercase and collapse separator runs to a single SPACE, so
+  // "Sea to Summit" keyed as "sea to summit" while GearPackCore keyed the same
+  // name as "seatosummit" — the closet's duplicate clustering and the pack's
+  // ownership test could therefore disagree about the same item, which is why
+  // PR-GP-7's duplicate guard could not be reused here.
+  //
+  // The pack's key is the canonical one and is frozen: `td_gear_checklist` is
+  // keyed by it, so changing THAT would re-key every user's packed state. This
+  // side moves to it. Only the duplicate-clustering key reads it — not display,
+  // not sort, not storage — so the change costs nothing and closes the split.
+  // The inline fallback keeps the pre-boot behaviour if the module is absent.
   function _normItemName(s) {
+    try {
+      if (typeof window !== 'undefined' && window.GearNameKey &&
+          typeof window.GearNameKey.normGearName === 'function') {
+        return window.GearNameKey.normGearName(s);
+      }
+    } catch (_) {}
     return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/^\s+|\s+$/g, '');
   }
-  // Strip generation/model noise so "Rain Shell V2" ≈ "Rain Shell". Keeps at
-  // least one token so a bare name never collapses to ''.
+  // Strip generation/model noise so "Rain Shell V2" ≈ "Rain Shell". Now built on
+  // the shared seam rather than on this file's own weaker key, so the two cannot
+  // drift apart again. Kept at least one character so a bare name never
+  // collapses to ''.
   function _stemItemName(s) {
-    var n = _normItemName(s).split(' ').filter(function (t) {
-      return t && !/^(v\d|mk\d|\d+(\.\d+)?)$/.test(t);
-    });
-    return n.length ? n.join(' ') : _normItemName(s);
+    try {
+      if (typeof window !== 'undefined' && window.GearNameKey &&
+          typeof window.GearNameKey.stemGearName === 'function') {
+        return window.GearNameKey.stemGearName(s);
+      }
+    } catch (_) {}
+    return _normItemName(s);
   }
 
   // Normalized best-for-temp / best-for-activity token lists (accepts either

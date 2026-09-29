@@ -1161,6 +1161,9 @@
     "src/stores/gearClosetStore.mjs": [
       "gearClosetStore"
     ],
+    "src/services/gearNameKey.mjs": [
+      "GearNameKey"
+    ],
     "src/sw.tests.js": [
       "MAP_CONFIG"
     ],

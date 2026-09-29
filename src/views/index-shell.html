@@ -588,6 +588,12 @@
        back, the export saw nothing while 41 items were shown, and the CSV export
        depended on a global absent from the build. -->
   <script><?!= include('src/stores/gearClosetStore.mjs'); ?></script>
+  <!-- The ONE gear-name normalizer (audit D8 / PR-SEP-1). Loaded before the
+       closet so its duplicate clustering and GearPackCore's ownership test
+       answer "do I already own this?" identically. Reached through the
+       sanctioned window.GearNameKey bridge because GearClosetPanel.mjs is a
+       CLASSIC IIFE that cannot import. -->
+  <script><?!= include('src/services/gearNameKey.mjs'); ?></script>
   <?!= include('src/components/PreferencesPanel'); ?>
   <?!= include('src/components/FetchBadge'); ?>
   <?!= include('src/components/component_stats'); ?>
