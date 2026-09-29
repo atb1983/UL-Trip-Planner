@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "b4a5963880d3efe6",
+      "dest": "adc953ca80fbec51",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -25,7 +25,6 @@
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
-        "src/components/AllGearManager.html": "27f10566559a6496",
         "src/components/BulkActionsBar.html": "4b78159b123fa15b",
         "src/components/CalendarAuth.html": "e3b0c44298fc1c14",
         "src/components/CrewQuickEditor.html": "ebec9210cde1f0c8",
@@ -73,7 +72,6 @@
         "src/components/component_stats.html": "3149bf28a5530961",
         "src/components/filterEngine.js": "89a2cc6900ca70f9",
         "src/components/gear-detection.mjs": "0461e9528e4330fb",
-        "src/components/gearClosetData.mjs": "847cff25cfdcaf52",
         "src/components/gearClosetDialogs.mjs": "d2106deeadaf0b4d",
         "src/components/gearDialogs.mjs": "63fde90255a15b23",
         "src/components/gearImporter.js": "08b0736ead228bff",
@@ -82,7 +80,7 @@
         "src/components/inspirationWidget.js": "1c7811d081c55c3f",
         "src/components/mapLeaflet.js": "a2f3db377b11e118",
         "src/controllers/DashboardController.html": "cc4a203287dd80a8",
-        "src/controllers/ModalsController.html": "47fadb7a10623f45",
+        "src/controllers/ModalsController.html": "f15c0e03deacd3aa",
         "src/controllers/NavigationController.html": "583917c7df1dac92",
         "src/controllers/QuickEditorsController.html": "fe1bbbdbd9021f3c",
         "src/controllers/SystemController.html": "bfc2cfbfe06881ef",
@@ -222,12 +220,12 @@
         "src/utils/GlobalPreferences.html": "ebee2d42761bfd6b",
         "src/utils/GlobalRoster.html": "c789610df855a611",
         "src/utils/Logger.mjs": "dacf10c9ec9775ae",
-        "src/utils/Storage.html": "28e5bba3b5cda231",
+        "src/utils/Storage.html": "947646b7a8eeee4a",
         "src/utils/Tooltips.html": "62f69a110cb0b2a6",
         "src/utils/UiKit.html": "009322a5ed0c5afe",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "e874a98eeb060010",
+        "src/utils/ver.html": "09ec8ba6f08cddcd",
         "src/views/ActiveTripView.html": "656ed35fb0c4948c",
         "src/views/ActiveTripView.mjs": "7919dcb63688f976",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -239,7 +237,7 @@
         "src/views/TripDesignerView.html": "2dd84a45c8fb5974",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "a14662aa171569ee",
-        "src/views/index-shell.html": "aed199b1fb74c909",
+        "src/views/index-shell.html": "068850c94165b0ce",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "94fb8e91d4bae9eb",
         "src/widgets/widget-catalogue.mjs": "d92fbeaa65ca5b67",
@@ -258,7 +256,7 @@
     "public/modals.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a8ef265e7fb2534d",
+      "dest": "11719821b5372308",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
@@ -270,7 +268,7 @@
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
-        "src/controllers/ModalsController.html": "47fadb7a10623f45"
+        "src/controllers/ModalsController.html": "f15c0e03deacd3aa"
       }
     },
     "public/environment.html": {
@@ -312,7 +310,7 @@
     "public/fragments/all-gear-manager.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a21fd7b1da36aabb",
+      "dest": null,
       "inputs": {
         "src/components/AllGearManager.html": "27f10566559a6496",
         "src/components/gearClosetData.mjs": "847cff25cfdcaf52",
@@ -330,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "ba07ff1cf909ac78",
+      "dest": "2d15757242f9ef90",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

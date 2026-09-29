@@ -2121,62 +2121,11 @@
   // Same pattern as the Pack Optimizer above. See that comment for the
   // guard-rail rationale. The pre-warm on boot means the fragment is
   // usually already in cache by the time the user opens this dialog.
-  async function globalOpenAllGearManagerDirect() {
-    if (typeof window.invalidateAllGearCache === 'function') {
-      // Invalidate the client-side AllGearManager cache so the next RPC
-      // re-fetches fresh gear rows from the server. Kept verbatim from
-      // the legacy opener — purely a data-freshness flag, not related to
-      // the modal-flavor migration.
-      window.invalidateAllGearCache();
-    }
-    // Phase 50 PR-N: route through globalShowSharedModal. Same mount +
-    // auto-fullscreen pattern the (now removed) Pack Logic Manager used.
-    // Stable
-    // id keeps reopen idempotent. The .fullscreen class added below opens
-    // the dialog viewport-fill on first paint (replaces the legacy
-    // mc.style.maxWidth='100%' override block that previously needed 6
-    // imperative DOM queries on every reopen).
-    const id = 'smc-gear-inventory';
-    const overlay = globalShowSharedModal({
-      id: id,
-      icon: '📦',
-      title: 'GEAR INVENTORY',
-      // initialFullscreen:true mounts the dialog viewport-fill up front
-      // (replaces the legacy mc.style.maxWidth='100%' override intent);
-      // pairs with fullscreen:true which emits the ⛶ toggle button.
-      // Replaces the prior 5-line post-mount block.
-      fullscreen: true,
-      initialFullscreen: true,
-      bodyHtml: '<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;">' +
-        '<div class="modal-loader-container">' +
-          '<div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto 15px auto;"></div>' +
-          '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
-            '📦 Loading Gear Inventory...' +
-          '</p>' +
-        '</div>' +
-      '</div>'
-    });
-
-    try {
-      if (window.FragmentLoader) {
-        await window.FragmentLoader.execScripts('all-gear-manager');
-      }
-    } catch (err) {
-      console.error('[Gear Inventory] Fragment load failed:', err);
-      if (typeof globalShowToast === 'function') globalShowToast('Failed to load Gear Inventory. Please try again.', 'error');
-      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
-      return;
-    }
-    if (typeof loadAllGearManager !== 'function') {
-      console.error('[Gear Inventory] loadAllGearManager still not defined after fragment load.');
-      if (typeof globalShowToast === 'function') globalShowToast('Gear Inventory failed to initialize. Please reload.', 'error');
-      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
-      return;
-    }
-    loadAllGearManager();
-  }
-  window.globalOpenAllGearManagerDirect = globalOpenAllGearManagerDirect;
-
+  // PR-SEP-7 (audit D5): globalOpenAllGearManagerDirect is REMOVED. It was the
+  // only `global*Direct` opener defined anywhere in src/ or js/, and it had zero
+  // callers — the retired All Gear Manager had no other entry point. With the
+  // fragment gone, keeping the opener would leave a loader for a fragment the
+  // build no longer produces.
   // Lazy-load the Map View fragment before letting the user in. The map
   // fragment is HTML+JS (it has its own modal markup), so we use
   // FragmentLoader.mount() which sets innerHTML + re-executes the
@@ -2327,7 +2276,7 @@
           continue;
         }
         // Phase 33 PR-N3 — eval-preflight collision guard (broadened). The original PR-N2 patch handled only the `var X` Annex-B-3.4 collision (V8 runs `redeclaration of non-configurable global property X`); PR-N3 broadens the regex to also catch the parser-level `redeclaration of const|let|class|function X` variants V8 throws when a top-level binding already lives in the global lexical environment — the variant that surfaced for this user as `redeclaration of const spinner` after Dialog.html strip-then-FragmentLoader.refetch ran the same logic-tuner script body twice. The 3
-        // JS-only fragments (all-gear-manager /
+        // JS-only fragments (
         // map-view's inline scripts) are loaded TWICE in the page's
         // lifecycle: once via Dialog.html's `<?!= include() ?>`
         // scriptlet at page load, and once via
@@ -2512,7 +2461,7 @@
   // critical path. setTimeout is the universal fallback.
   (function prewarmLazyFragments() {
     if (typeof window === 'undefined' || !window.FragmentLoader) return;
-    var FRAGMENTS_TO_WARM = ['all-gear-manager', 'map-view'];
+    var FRAGMENTS_TO_WARM = ['map-view'];
     var run = function () {
       FRAGMENTS_TO_WARM.forEach(function (id) { window.FragmentLoader.preload(id); });
     };
