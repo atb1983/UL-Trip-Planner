@@ -194,13 +194,87 @@
     } catch (_) { return false; }
   }
 
+  // The CSV column contract, OWNED here.
+  //
+  // This used to delegate the whole build to `window.globalExportGearLibraryToCsv`,
+  // which is installed by `src/components/gearClosetData.mjs` - a file included
+  // ONLY inside the classic `AllGearManager.html` include, and absent from the
+  // built output entirely. The Gear Closet PANEL is an ESM module that reaches
+  // the exporter without that surface ever loading, so the delegate was usually
+  // missing: `_buildCsv` returned false and `_runExport` then toasted
+  // "Nothing to export" on top of the real "Gear export unavailable" - a
+  // misleading pair of messages for what is actually a missing dependency (user
+  // report: the export reported nothing to export while 41 items were on screen).
+  //
+  // The exporter already HOLDS the items (`f.items`, handed to it by the panel),
+  // so it needs no global to do this. The column list below is the same contract
+  // `gearClosetData.mjs` writes - kept byte-for-byte, including the backpack
+  // fields, so a CSV produced here and one produced by the classic include stay
+  // interchangeable for a round-trip import.
+  var CSV_HEADERS = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Price', 'Description',
+    'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType',
+    'isBackpack', 'capacityL', 'comfortWeightG', 'tags'];
+
+  function _csvCell(v) {
+    var str = v == null ? '' : String(v);
+    if (str.indexOf(',') !== -1 || str.indexOf('"') !== -1 || str.indexOf('\n') !== -1 || str.indexOf('\r') !== -1) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  function _csvFor(items) {
+    var rows = [CSV_HEADERS.join(',')];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {};
+      var tags = Array.isArray(it.tags) ? it.tags.join(';') : '';
+      var sub = Array.isArray(it.subcategory) ? it.subcategory.join(';') : (it.subcategory || '');
+      rows.push([
+        it.name || '', it.brand || '', it.category || '', sub,
+        it.weight !== undefined ? it.weight : '',
+        it.price !== undefined ? it.price : '',
+        it.desc || '', it.imgUrl || '', it.url || '',
+        it.bestForTemp || '', it.bestForActivity || '',
+        it.markedAsWeightType !== undefined ? it.markedAsWeightType : '',
+        it.isBackpack === true ? '1' : '',
+        it.capacityL !== undefined ? it.capacityL : '',
+        it.comfortWeightG !== undefined ? it.comfortWeightG : '',
+        tags,
+      ].map(_csvCell).join(','));
+    }
+    return rows.join('\n');
+  }
+
+  function _downloadCsv(filename, text) {
+    try {
+      var doc = (typeof window !== 'undefined' && window.document) ? window.document : null;
+      if (!doc || typeof Blob === 'undefined' || !doc.createElement) return false;
+      var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = doc.createElement('a');
+      a.href = url;
+      a.download = filename;
+      if (doc.body && doc.body.appendChild) doc.body.appendChild(a);
+      a.click();
+      if (a.remove) a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (_) {} }, 0);
+      return true;
+    } catch (_) { return false; }
+  }
+
   function _buildCsv(f) {
-    var fn = (typeof window !== 'undefined') && window.globalExportGearLibraryToCsv;
-    if (typeof fn !== 'function') {
+    var items = f && Array.isArray(f.items) ? f.items : [];
+    if (!items.length) {
+      // One honest message for one condition. Previously this path toasted
+      // "unavailable" and then "Nothing to export" for the same failure.
+      _toast(_t('panel.gear.export.none', 'Nothing to export'), 'warn');
+      return false;
+    }
+    var name = 'gear-closet.csv';
+    if (!_downloadCsv(name, _csvFor(items))) {
       _toast(_t('panel.gear.export.unavailable', 'Gear export unavailable. Please update the app.'), 'warn');
       return false;
     }
-    fn(f.items);
     return true;
   }
 
