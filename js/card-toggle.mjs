@@ -30,13 +30,22 @@
 // src/panels/BriefingPanel.css, which meant the Active Trip cards shipped the
 // class with no styles at all on any surface that never loads that panel.
 //
-// KNOWN SECOND COPY: src/panels/BriefingPanel.mjs keeps an inline
-// `_wireBrCardToggle`. That file is a classic GAS include whose header forbids
-// `import` statements outright, so it cannot reach this module without adding a
-// `window.*` bridge and a load-order dependency — a worse trade than the
-// duplication, which is why it is documented rather than deleted. When
-// BriefingPanel ever becomes an ES module, delete that function and import
-// `wireCardToggle` here; there is nothing else to change.
+// The excuse that used to sit here was false. It read: "BriefingPanel.mjs is a
+// classic GAS include whose header forbids `import` statements outright, so it
+// cannot reach this module without adding a `window.*` bridge and a
+// load-order dependency — a worse trade than the duplication."
+//
+// Neither half survives contact with the repo. `BriefingPanel.mjs` is inlined
+// inside the SINGLE `<script type="module">` block that opens at
+// `src/views/index-shell.html:1531` — verified: no `</script>` before its
+// include — and `MapPanel.mjs`, inlined in that same block, already carries
+// three `import` statements. So the "cannot import" premise was never true.
+//
+// It also cost nothing to leave: `BriefingPanel`'s `_wireBrCardToggle` had NO
+// call site anywhere in the repo (verified repo-wide), so the duplication was
+// dead code rather than a trade. It is deleted; `BriefingPanel.mjs` now calls
+// `wireCardToggle` like every other surface. The matching sentence in
+// AGENTS.md §8 is corrected in the same change.
 // =====================================================================
 
 // A deliberately tiny escaper: the toggle's only interpolated values are its

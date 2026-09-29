@@ -22,25 +22,41 @@ what, so the surfaces drifted.
 The user-visible symptom class: *the same trip reports different pack numbers on
 different screens, and some screens report a **different trip's** numbers.*
 
+This document counts the domain one way; `docs/gear-surface-inventory.md` counts
+it another, and the two numbers do not replace each other. This section counts
+**code readers** of packed-state — fifteen modules, four writers, six
+independently written "how packed is it?" computations. The inventory counts
+**places the answer is printed**: ten statements of the packed/total pair across
+its S1–S8. One reader can print in three places, and one printed pair can be fed
+by three readers, so a surface can be doubled in one count and single in the
+other without either being wrong. Section 2's table carries that document's
+S-number per surface for exactly this reason.
+
 ---
 
 ## 2. Surfaces in this audit
 
-| Surface | File | Where it renders | Mode |
-|---|---|---|---|
-| Gear Pack card (interactive checklist) | `src/views/widgets/GearPackWidget.mjs` | AT focus grid `#slot-gearpack-at` (gear step), Dashboard `#slot-gearpack` | editable |
-| Gear Pack summary card | same widget, `_mountGearPackSummary` | AT focus/secondary grid once packed is confirmed | read-only |
-| Gear Pack full panel | `src/views/widgets/GearPackFullWidget.mjs` | AT inspector (rail tab) | editable |
-| Gear Pack **Edit Pack** modal | `GearPackWidget._openEditPackModal` | body-level overlay from the rail tab / stepper chip / ✏️ Edit Pack | editable |
-| Gear Pack logic + data access | `src/views/widgets/GearPackCore.mjs` | imported by the widget (+ Gear Weight) | — |
-| Gear Pack HTML builders | `src/views/widgets/GearPackRender.mjs` | imported by the widget | — |
-| Gear Weight card (progress + Pack All/Confirm) | `src/views/widgets/GearWeightWidget.mjs` | AT side panel `#at-side-weight-content` | editable |
-| Category Distribution card | `src/views/widgets/GearCategoryWidget.mjs` | AT side panel `#at-side-category-content` | read-only |
-| **Pack Weight** inspector panel | `src/views/widgets/PackWeightSummaryFullWidget.mjs` | AT inspector `#at-insp-pack-weight` | read-only |
-| Pack Weight dashboard card | `src/views/widgets/PackWeightSummaryWidget.mjs` | Dashboard | read-only |
-| End-of-day camp setup checklist | `js/camp-checklist.mjs` | appended inside the Gear Pack card (overnight only) | editable |
-| Rail gear tab status | `src/shell/chrome/RailMounts.mjs` (`_readGearPackRailStatus`) | left rail `data-pack-status-for="gear-checklist"` | read-only |
-| AT gear CTA + caution copy | `src/views/ActiveTripView.mjs` (`atGearPackCounts`, `atGearPackedRatio`, `atGearPackCautionText`) | AT deploy row / stepper chip | read-only |
+| Surface | File | Where it renders | Mode | Job (inventory) |
+|---|---|---|---|---|
+| Gear Pack card — interactive checklist (S1) | `src/views/widgets/GearPackWidget.mjs` | AT focus grid `#slot-gearpack-at` (gear step), Dashboard `#slot-gearpack` | editable | plan/pack |
+| Gear Pack card — **v2** summary, AT only (S1) | same widget, `_mountGearPackSummary` + `_gpSummaryV2` | AT focus grid `#slot-gearpack-at`, once packed is confirmed | read-only | report (packing completeness) |
+| Gear Pack card — **v1** summary (S1) | same widget, `_mountGearPackSummary` | Dashboard `#slot-gearpack`, `#ov-secondary-grid` / `#dw-secondary-grid` | read-only | report |
+| Gear Pack card — mini reading (S1) | same widget, `gpMiniPreviewHtml` / `gpMiniReading` | any widget slot in the registry's `mini` state | read-only | report |
+| Gear Pack full panel (S4) | `src/views/widgets/GearPackFullWidget.mjs` | AT inspector (rail tab `gear-checklist`) | editable | plan/pack — the only PDF export path |
+| Gear Pack **Edit Pack** modal (S2) | `GearPackWidget._openEditPackModal` + `GearPackEditModal.mjs` | body-level overlay from the rail tab / stepper chip / ✏️ Edit Pack / the hero gear chip | editable | plan/pack + gate + audit |
+| Gear Pack logic + data access | `src/views/widgets/GearPackCore.mjs` | imported by the widget (+ Gear Weight) | — | owner of every storage seam (§3) |
+| Gear Pack HTML builders | `src/views/widgets/GearPackRender.mjs` | imported by the widget | — | shared renderers (S1, S5, S6) |
+| Gear Weight card (BPW + progress + Pack All/Confirm) (S3) | `src/views/widgets/GearWeightWidget.mjs` | AT side panel `#at-side-weight-content` | editable | report + gate |
+| Category Distribution card (S3) | `src/views/widgets/GearCategoryWidget.mjs` | AT side panel `#at-side-category-content` | read-only | report |
+| Hydration & Nutrition card (S3) | `HydrationTrackerFull` (mounted in the gear side panel) | AT side panel `#at-side-hydration-content` | editable | plan/pack — it owns the pack's derived water/food rows |
+| **Pack Weight** inspector panel | `src/views/widgets/PackWeightSummaryFullWidget.mjs` | AT inspector `#at-insp-pack-weight` | read-only | report |
+| Pack Weight dashboard card | `src/views/widgets/PackWeightSummaryWidget.mjs` | Dashboard | read-only | report |
+| Pack Summary modal (S5) | `GearPackRender._buildPackSummaryModalHtml` | from the pack card's progress bar, the Gear Weight card and the Gear Optimizer | read-only | report — the only off-device path |
+| AT wrap-up "Gear & Audit" card (S6) | `src/views/ActiveTripView.mjs` | wraphub | read-only | audit |
+| Trip Dialer companion (S7) | `src/components/TripDialerCompanionCard.mjs` | dashboard / briefing sidebar | read-only | gate |
+| End-of-day camp setup checklist | `js/camp-checklist.mjs` | appended inside the Gear Pack card (overnight only) | editable | plan/pack |
+| Rail gear tab status (S8) | `src/shell/chrome/RailMounts.mjs` (`_readGearPackRailStatus`) | left rail `data-pack-status-for="gear-checklist"` | read-only | report |
+| AT gear CTA + caution copy + hero chips (S8) | `src/views/ActiveTripView.mjs` (`atGearPackCounts`, `atGearPackedRatio`, `atGearPackCautionText`, `atGearToolStatus`, `at-hero-gear-packed`) | AT deploy row / stepper chip / hero row | read-only | report — the `20/68` report lives here (F6) |
 
 ---
 
@@ -51,9 +67,10 @@ different screens, and some screens report a **different trip's** numbers.*
 | `td_gear_checklist` | Gear pack (packed state) | `{ [itemName]: true \| false }` | `GearPackCore._writeChecklist` (canonical seam), AT deployed-mount seeds `'{}'` for a fresh session | **The** packed-state key. Key *presence* wins, even `'{}'` (so Clear packed can't be resurrected by the plan snapshot). Legacy array-of-names shape is still healed on read. |
 | `td_gear_packed_missing` | Gear pack | `{ [name]: { cat, wt } }` | `GearPackCore._setGhostPacked` | "Ghost packed" — packed straight from a recommendation without a closet entry. |
 | `td_gear_pack_weight_overrides` | Gear pack | `{ [name]: grams }` | `GearPackCore._setWeightOverrides` | Inline weight edits for this pack only. |
-| `td_gear_worn_state` | Gear pack | `{ [name]: true }` | `GearPackWidget` | Worn-vs-carried split (drives BPW/worn weight). Cleared on fresh-trip teardown. |
+| `td_gear_worn_state` | Gear pack | `{ [name]: true }` | `GearPackWidget` (row toggles); cleared by `GearPackCore._clearTripScopedPackState` | Worn-vs-carried split (drives BPW/worn weight). **PER-TRIP — decided and fixed 2026-09-29** (§11.3): a fresh trip starts with nothing marked worn. Cleared by `GearPackCore._clearTripScopedPackState()`, reached through the `gearPackChecklistProgress.clearTripScoped()` / `resetTripPack()` bridge, and the key is now named in `AT_ACTIVE_TRIP_KEYS`. Before this the row claimed a teardown that did not exist and NO code removed the key, so a new trip inherited the previous trip's split. |
 | `td_gear_used_state` | Gear pack / dead-weight audit | `{ [name]: bool }` | `GearPackWidget` | Post-trip "did I actually use it" audit; read by Summary/AT Full. |
-| `td_gear_pack_strategy` | Gear pack | string (`manual` / `recommended` / `ultralight`) | `GearPackWidget` | Drives which rows render as recommendations. |
+| `td_gear_pack_strategy` | Gear pack | string (`manual` / `recommended` / `ultralight`) | `GearPackWidget` | **The pack's MODE, and engine input** — it is the `mode` argument to `GearKit.strategyPlan`, so it selects which plan the checklist projects: the list's universe, whether `_detectMissingMandatory` runs at all, and every row's REQUIRED/RECOMMENDED tier. `'balanced'` is the legacy spelling of `recommended`. Switching it writes NOTHING into the pack on purpose (a mode is not a pack action). Per-DEVICE, never cleared by a trip teardown. Full contract: engine doc §16. |
+| `td_gear_pack_auto_apply` | Gear pack | bool (absent = off) | `GearPackWidget` (planned) | The opt-in "keep me up to date" flag: re-applies the plan's items when `_tripPlan`'s inputs change. **ADD membership only** — it may add items, never tick them and never remove a hand-added row, and its state must be visible whenever it is on. Deliberately NOT `htfp_pack_mode`, which is the hydration tracker's unrelated AUTO/MANUAL. Not implemented yet (engine doc §16.7). |
 | `td_gear_pack_snapshot` | Gear pack | `{ v, ts, items, layers, alts }` | `GearPackCore._capturePackSnapshot` | Drift baseline for the "gear closet changed since you packed" toasts. |
 | `td_active_trip_confirm_state` | Active Trip | `{ weatherConfirmed, packedComplete, hazardsAcknowledged, hazardFingerprint, tripState }` | `atSaveConfirmState` / `GearPackCore._persistConfirm` | `packedComplete` is the "gear confirmed" gate. |
 | `td_camp_checklist` | Camp routine | `{ [taskKey]: bool }` | `js/camp-checklist.mjs` | End-of-day setup ticks. |
@@ -294,6 +311,7 @@ New regression tests added:
 | G6, G8 | `src/views/ActiveTripView.mjs` |
 | G7 | `src/views/widgets/GearPackCore.mjs` |
 | G8 | `src/views/DashboardView.mjs`, `js/views/trip-designer/wiring.mjs` |
+| §11 — strategy surface **decided, not implemented** | spec series `docs/pr-gp-1.md` … `docs/pr-gp-5.md`; contract in `docs/gear-optimizer-engine.md` §16. No source change yet, so `audit:public-freshness` and the pack suites are untouched by it. |
 
 ---
 
@@ -439,3 +457,304 @@ the foot needs no commit action of its own.
 `GearPackWidget.tests.js` pins the new shape (the modal foot is the one Update Pack action, no
 progress card / confirm gate / Pack All, unchanged across a segment switch, the body's confirm gate
 intact, and the bridge and its wiring gone from the source).
+
+---
+
+## 11. Addendum (2026-09-29) — the pack's strategy becomes an action
+
+### 11.1 Decided
+
+The pack's mode control was a three-segment bar (`📋 Manual` · `✨ Recommended` ·
+`🪂 Ultralight`) that reads as an ACTION while the code performs a FILTER. It is
+decided that:
+
+- **the state moves to a chip and stays visible.** Row 1 becomes
+  `Strategy [Manual] [⋯]`; row 2's duplicate `gp-pc-chip` mode statement goes.
+  The mode changes the LIST'S UNIVERSE, so it is a fact about the screen —
+  hiding it behind an overflow would leave the user unable to explain their own
+  checklist.
+- **the choices move behind a card-local `⋯` popover** — the pack's existing
+  `.gp-detail-pop` / `popover-open` pattern, never the widget's chrome `⋯`
+  (that one is `WidgetRegistry`'s expand / mini / close).
+- **the modes become an accessible radiogroup.** Measured defect: the shipped
+  control has NO accessible state — `.strategy-segment` is a bare `div` and the
+  buttons are plain `<button class="strat-btn active">` with no `role`,
+  `aria-checked` or `aria-pressed`. `GearPackWidget._gpEditSegHtml` already
+  ships the correct pattern one file away (`role="tablist"` + `aria-selected`).
+- **an explicit `Apply to my checklist`**, which is the action the user was
+  reaching for. It adds the plan's items **UNPACKED** through the owner
+  (`gearPackChecklistMutation('add', { …, unpacked: true })`, the seam
+  `_addItemToPack` already reaches with `opts.unpacked`), takes its set from
+  `_detectMissingMandatory` + `strategyPlan` rather than a local filter, never
+  ticks anything, and is undoable through `_capturePackSnapshot` /
+  `GP_SNAPSHOT_KEY`. This EXTENDS §5.2's "a strategy switch writes nothing"
+  rule with a user-pressed verb; it does not repeal it.
+- **an off-by-default auto-apply**, under its own key `td_gear_pack_auto_apply`,
+  triggered by `_tripPlan`'s own input key changing, scoped to ADD membership,
+  never ticking, never removing a hand-added row, stated on the chip whenever it
+  is on, and inert in `manual`.
+- **`manual` as the default** (currently the fallback is `recommended`) is the
+  decided direction and its own change, since it alters what a first-run user
+  sees. It is a fallback flip in `GearPackCore._gearMode()` plus the widget's
+  mount read; no key is renamed.
+
+**Measured, on the BUILT widget with weather on** (so the widest variant
+renders; `.freebuff/strategy-row-measure.cjs`): the row carrying the control
+needs **543.5px** to stay on one line — strategy group 339.6 + gap 8 +
+shortcuts-and-disclosure 171.9 + padding 24 — so it wrapped to 2 lines / 96px on
+every card under 544px, and reached 117px at 320px. `chip + ⋯` holds one line
+from 360px up (55px). The control was **62%** of that requirement, the mode was
+stated twice on the same card, and with no weather two of its three segments
+were `disabled` at 0.4 opacity.
+
+**No engine behaviour changes.** `strategyPlan`, the three plans, the tiers and
+the missing scan are untouched; this is a surface, an accessibility fix and one
+new user-pressed writer.
+
+The work is specified as a five-file PR series — `docs/pr-gp-1.md` (control +
+a11y), `pr-gp-2.md` (Apply + Undo), `pr-gp-3.md` (manual default), `pr-gp-4.md`
+(auto-apply), `pr-gp-5.md` (the trip-window weather prerequisite) — with the
+contract written into `docs/gear-optimizer-engine.md` §16.
+
+### 11.2 Contract drift found (2026-09-29 while writing §11.1)
+
+These are contract drift, not part of the strategy change. This section is the
+record of what was FOUND — **§11.3 records what has since been fixed, and what
+still is not.** Items below are left in their original wording on purpose: the
+finding is the history, the status lives in §11.3.
+
+1. **`td_gear_worn_state` is declared per-trip and coded durable.** This file's
+   own storage map said "Cleared on fresh-trip teardown"; there is no
+   `removeItem` for the key anywhere in `src/` or `js/`, and
+   `AT_ACTIVE_TRIP_KEYS` (documented as removing "EXACTLY this set … so no stale
+   trip state can leak into the next trip") omits it — as it omits
+   `td_gear_pack_weight_overrides`. A new trip therefore inherits the previous
+   trip's worn-vs-carried flags, which feed the BPW / worn-weight math.
+   **Owed: a product decision** (is worn state per-trip or per-item?), then
+   either the teardown entry or a doc that states the durability on purpose.
+   Weight overrides look deliberately durable (the user's own numbers for their
+   own gear) and should be pinned as such rather than silently kept.
+2. **§5.2 O1 is marked CLOSED while a raw writer remains.**
+   `src/views/widgets/TripDialerWidget.mjs` still does
+   `setItem('td_gear_checklist', …)` directly (~:795), which skips
+   `_invalidateGearConfirmation` and the `td:gear-closet-changed`
+   announcement — the exact failure O1 describes.
+3. **`gearPackChecklistProgress.clearTripScoped()` clears one key.** Its name
+   and both call sites' comments (`js/views/trip-designer/wiring.mjs`,
+   `ActiveTripView.mjs`) say per-trip pack state; the body is a single
+   `_clearGhostPacked()`. Rename it to what it does, or make it do what it says.
+4. **`audit:mockup-parity:gear-pack` SKIPs** because the mockup it names
+   (`proposal/gear_pack_concept_v3.html`) is not in this checkout, while
+   `proposal/gear-pack-v2.html` and `proposal/gear-pack-strategy-wx-v2.html`
+   exist. A gate that can SKIP forever reads as coverage without being any.
+5. **The "cannot import" claim on the two legacy copies is stale.** AGENTS.md
+   and `BriefingPanel.mjs`'s own comment justify the duplicated
+   collapsible-card wiring by saying these files are classic GAS includes whose
+   headers forbid `import` / that reaching the shared module "would need a
+   `window.*` bridge and a load-order dependency". Both files are inlined in the
+   SINGLE `<script type="module">` block that opens at
+   `src/views/index-shell.html:1531` (verified: no `</script>` before the include
+   at :1632), and `MapPanel.mjs` — inlined in that same block — already has
+   three `import` statements. Deleting the copies for
+   `import { wireCardToggle } from '/js/card-toggle.mjs'` therefore REDUCES
+   GAS-style code; the trade the comment describes is not the one that applies.
+6. **The blocking ownership gate is red.**
+   `node scripts/audit-gear-storage-ownership.mjs --gate` reports 17 non-owner
+   production files, four of them WRITERS (`GearPackWidget`,
+   `ActiveTripView`, `TripDialerWidget`, `js/views/trip-designer/wiring.mjs`).
+   `wiring.mjs` is a *declared* baselined offender with an exemplary comment —
+   that is the model for the other three.
+
+---
+
+## 11.3 Addendum (2026-09-29) — what §11.2's drift looks like after the fixes
+
+Worked the same day the drift was found. Status per §11.2 item, with the
+verification that backs each one.
+
+| § | status | what changed / what is left |
+|---|---|---|
+| 1 — worn state | **FIXED** | Worn state is **per-trip** (product decision, 2026-09-29). `GearPackCore._clearTripScopedPackState()` clears the ghost map AND the worn split; the `gearPackChecklistProgress.clearTripScoped()` bridge now calls it; and `AT_ACTIVE_TRIP_KEYS` names `td_gear_worn_state` so the Active Trip's teardown drops it too. `td_gear_pack_weight_overrides` is **deliberately durable** (the user's own numbers for their own gear) and `td_gear_pack_strategy` is the device's mode — both are now stated as such at the seam that skips them. |
+| 2 — raw writer in Trip Dialer | **FIXED** | `markAllGearPacked` no longer persists the key. It calls `gearPackChecklistProgress.setPacked(name)`, a new write half of the existing allowlisted bridge, backed by the Core `set` primitive — which sets the packed flag **without flipping it** (a bulk action that toggled would unpack the rows it was applied to twice), keeps the used-state and ghost map in step, and announces `td:gear-closet-changed` itself. `TripDialerWidget.tests.js`: **654 passed, 0 failed** (was 650/4 while the harness had no bridge). |
+| 3 — `clearTripScoped` over-promise | **FIXED** | It now does what its name says: ghost map + worn split, both owner-side. |
+| 4 — SKIPping mockup gate | **OPEN** | `audit:mockup-parity:gear-pack` still names `proposal/gear_pack_concept_v3.html`, which is not in the checkout, while `proposal/gear-pack-v2.html` exists. Repointing needs the entry's `renames` map re-derived against v2 — that is a real piece of work, not a path edit, so it is left recorded rather than half-done. |
+| 5 — "cannot import" claim | **PARTLY FIXED** | `BriefingPanel.mjs`'s copy is **deleted**: `_wireBrCardToggle` had **no call site anywhere in the repo** (verified repo-wide), so the duplication was dead code, not a trade. Its comment now records the deletion and why the excuse was false. `BriefingPanel.tests.js`: **107 passed, 0 failed**. Still to correct in the same spirit: the matching claim in `js/card-toggle.mjs`'s header and the sentence in AGENTS.md; `TripDialerCompanionCard.mjs`'s own copy of the pattern is untouched. |
+| 6 — ownership gate red | **PARTIALLY FIXED** | The four WRITERS were the target. `GearPackWidget` (mode key → new `GearPackCore._setGearMode`) and `TripDialerWidget` (checklist → the bridge) are **done**, so the gate now reports **16 non-owner files and TWO writers** instead of 17 and four. `js/views/trip-designer/wiring.mjs` and `ActiveTripView.mjs` were attempted and **reverted**: both suites' sandboxes publish no `gearPackChecklistProgress` bridge, so the owner-side call silently did nothing and their assertions failed (`TripDesignerView.tests.js` 2701/1 → 2700/2; `ActiveTripView.tests.js` "deployed mount seeds an empty live checklist"). Migrating them needs those two sandboxes taught to publish the bridge first — `TripDialerWidget.tests.js` `buildSandbox` now shows the pattern — and the reason is recorded in-file at both call sites so it is not re-attempted blind. |
+
+**Also still open from the same review:** `js/views/trip-designer/wiring.mjs` and `src/views/ActiveTripView.mjs` remain declared baseline writers, and the ownership gate stays red on them by design until the sandbox work above lands.
+
+[read_files: showing lines 442-500 of 500.]
+
+---
+
+## 12. Addendum (2026-09-29) — §11.1's series, part 1 and 2 landed
+
+`pr-gp-1` and `pr-gp-2` are implemented. `pr-gp-3`–`pr-gp-5` are **not**, and the reason is
+recorded in §12.2 rather than left implicit.
+
+### 12.1 What landed
+
+| PR | What | Verification |
+|---|---|---|
+| **GP-1** | The three-segment bar is gone — in markup and CSS. Row 1 is `Strategy [chip] [⋯]`: the chip always names the mode, and the `⋯` opens a **card-local** popover whose three modes are a real `role="radiogroup"` / `role="radio"` + `aria-checked` set with a one-line hint each, a roving tabindex, arrow-key movement that SKIPS a disabled choice, ESC-to-close with focus restored, and mutual exclusion with the row detail popovers. Row 2 dropped its duplicate mode chip and keeps the `No forecast` warning. The no-weather case now **states** the reason (`aria-disabled` + a visible "Needs a forecast") instead of two segments at `0.4` opacity whose only explanation was a `title` hover. | `GearPackWidget.tests.js` **1556/0**. A new group pins the chip, the radiogroup, the roving tabindex, the trigger's `aria-haspopup`/`aria-expanded`/`aria-label`, the popover shipping `hidden`, that the mode is stated exactly ONCE per card, and that the warning survives the swap. The ten assertions that pinned the retired segments were rewritten to the new contract rather than deleted. **Mutation-proved**: removing `role="radio"` and re-adding the row-2 chip fails 5. |
+| **GP-2** | `Apply to my checklist` in the popover, and `Undo last apply`. Apply takes its set from the engine's own `strategyMissing` (the `_detectMissingMandatory` output the rows are rendered from — a second list is what `audit:gear-parity` exists to catch), writes every row through `gearPackChecklistMutation('add', { …, unpacked: true })`, and re-mounts once. It **never ticks**: the tick stays the user's, which is §16.3's rule extended by a user-pressed verb rather than repealed. `manual` offers the row `aria-disabled` with the reason in words, never a dead `0`. | The Undo path is the spec's option **(a)**: the pre-apply checklist map rides the **existing** `GP_SNAPSHOT_KEY` and is **carried forward** by `_capturePackSnapshot`, so Undo stays valid across the re-mounts Apply itself causes. Both `true` AND `false` entries are recorded, because Apply adds `false` rows and restoring only the ticked ones would drop what the user added on purpose. One-shot: a second Undo cannot replay a stale map. `GearPackCore.tests.js` 350/0. **Mutation-proved**: `unpacked: true → false` fails the tick assertion with all 14 rows reported as ticked, and a no-op restore fails the byte-for-byte restore. One assertion had to be REWRITTEN rather than trusted: it compared a normalized key set against the raw map, so it passed under the tick mutant until it was re-asked through `_packedKeySet`. |
+
+i18n: 20 new flat keys across the two PRs, EN + ES (`audit-i18n-dict-parse` clean, and the
+`public/` mirror re-synced — the parity half of that gate fails the moment a key is added to
+`js/i18n-dict.mjs` without `node scripts/sync-esm-mirrors.mjs`).
+
+### 12.2 What is NOT landed, and why
+
+- **GP-3 (`manual` default) — specified, unblocked, deliberately deferred.** The flip is two
+  lines (the two fallbacks, located by `_gearMode` and the mount read, never by line number).
+  Attempting it turns **11 assertions across 5 fixture groups** red — not product bugs: those
+  fixtures seed no mode and assert *recommended-mode* rendering (the `NOT IN CLOSET` tier chip,
+  `Pack All` over visible rows, the nothing-packed confirm warning, the unconfirmed Focus-grid
+  rule, the AT confirm bar). Per §12.1's own rule — a fixture that seeds `'recommended'` is
+  asserting a CHOICE, not the default — the correct follow-up is to seed that key in those five
+  groups and add the new cases, **not** to weaken them. Shipping the flip with a red suite is
+  worse than shipping it second, so it is queued whole.
+- **GP-4 (auto-apply) — blocked on GP-5 by its own spec** ("the trigger is only honest if the
+  plan's weather is the trip's window"). The seam it needs is real and ready: the snapshot now
+  carries a restorable pre-apply map, and `Apply` is the one writer to automate.
+- **GP-5 (the weather window) — BLOCKED, and it is a probe, not a fix.** The spec is explicit that
+  it "deliberately does not assert a root cause": it requires a **browser probe against the built
+  app** (a trip starting tomorrow, capturing `_wxCandidates`, the service `days[]` shape and date
+  FORMAT, `_scanTripTemps`, `_getWeather`, and the env-preview payload) to pick between cause A
+  (date matching), B (horizon) and C (a now-only preview seam). No such probe has been run and
+  the harness to run one is not available here, so choosing a cause would be a guess. The
+  report is real and unexplained: `Dawn Low (17°C)` and `Day Peak (17°C)` — identical low and
+  high, which is the signature of a context filled from a single current reading, because one
+  reading cannot have a low different from its high.
+- **§11.2 #4 (the SKIPping mockup gate) is still OPEN** and is a real coverage lie: it names
+  `proposal/gear_pack_concept_v3.html`, which is not in the checkout, so `audit:mockup-parity`
+  SKIPs forever while other gear mockups exist. Repointing needs the entry's `renames` map
+  re-derived against v2.
+- **§11.2 #5 remains partly open** — `js/card-toggle.mjs`'s header and the AGENTS.md sentence
+  still carry the "cannot import" claim; `TripDialerCompanionCard.mjs` still has its own copy.
+
+---
+
+## 13. Addendum (2026-09-29) — reconciled against the surface inventory
+
+`docs/gear-surface-inventory.md` was written the same day to answer the question
+this audit deliberately left out: **which of the four jobs — plan/pack, gate,
+audit, report — is each surface for.** The two documents describe one domain, so
+their split is now explicit rather than assumed:
+
+| Question | Owner |
+|---|---|
+| Where does a surface render, and can it change state? | this document, §2 |
+| What is each key's storage contract? | this document, §3 |
+| Which list is canonical to count? | this document, §3.1 |
+| What contract drifted, and what was fixed when? | this document, §5, §9, §11, §12 |
+| **Which job a surface serves, and what it owes** | the inventory, its §2, §3 and §6 |
+
+Where the two disagree about a **stored fact**, §3 here wins. Where they disagree
+about a surface's **purpose**, the inventory wins. A change that makes one of them
+wrong makes both wrong until both are updated.
+
+### 13.1 What this reconciliation changed here
+
+- **§2 gained a Job column** carrying the inventory's S-number for each surface,
+  so the same surface is named once and pointed at twice instead of described
+  twice.
+- **Four surfaces this table did not list were added**, because the inventory
+  named them: the **Pack Summary modal** (S5 — the only surface that can leave
+  the device, and it was absent from this table entirely), the **Hydration &
+  Nutrition card** (S3, mounted in the same gear side panel as the weight and
+  category cards), the **AT wrap-up "Gear & Audit" card** (S6 — the only canvas
+  surface that names the audit job) and the **Trip Dialer companion** (S7, whose
+  Gear cell and Gear radar dot state different facts).
+- **The pack card's summary row was split into two.** One row claimed "AT
+  focus/secondary grid once packed is confirmed" for both, but they are two
+  different renderings: **v2** exists only on `#slot-gearpack-at`
+  (`_gpSummaryV2`), while the dashboard `#slot-gearpack` and the two secondary
+  grids are always the **v1** summary. Reading them as one surface is what let
+  the inventory's F1 — a live-trip card stating a pre-departure fact — go
+  unnoticed.
+- **§3 did not change.** The storage map is this document's alone, and the
+  inventory defers to it by name.
+- **The inventory's §6 is a *target*, §2 here is *current state*.** Where they
+  differ — the full panel is editable today, and the inventory's target says it
+  should become the read surface — that difference is the work, not a conflict.
+  §2 records what ships; the inventory's §6 records what each surface owes.
+
+### 13.2 The one finding that is also a correctness bug
+
+The inventory's **F6** — `atGearToolStatus()` taking its total from
+`atGearPackCounts()` (the closet) and `_readGearPackRailStatus()` filtering its
+own key set — is a breach of §3.1 by two readers. That is why the inventory files
+it as an ownership finding and **this document files it as a defect**: it is the
+reported `20/68 packed`, where one label carries the closet's count beside a
+missing-item half that is checklist-aware, so the chip states two universes at
+once.
+
+Its fix belongs in §5.2 (or §5.1, when it lands) and its guard is a gate in the
+shape of `audit:gear-storage-ownership`: no production module may produce a
+packed/total pair outside `gearPackChecklistProgress()`.
+
+### 13.3 The rest of the inventory's findings are not defects
+
+The inventory's F1–F5 and F7 are statements about **purpose** — a live-trip card
+stating a pre-departure fact, an audit job with no canvas surface, one weight
+split rendered four times, two components called a companion, a pass-through
+panel, three summary designs. None is a wrong value, a lost write or a storage
+breach, so they are deliberately **not** filed in §5. Filing them here would make
+this document's defect list mean two different things, which is the failure mode
+§11.2 was written to prevent.
+
+---
+
+## 14. Addendum (2026-09-29) — who may write the closet
+
+The pack's relationship to the closet is now decided rather than implied. This
+addendum records the **storage** consequences; the job-level contract (the four
+rules) lives in `docs/gear-surface-inventory.md` §11, and the work is
+`docs/pr-gp-6.md` … `docs/pr-gp-9.md`.
+
+### 14.1 The rule
+
+**No surface outside the closet layer writes `td_gear_closet`.** The pack's
+create path is a **dialog hand-off**: it launches the closet's own editor with a
+pre-filled item and lets that editor own the write, its validation and its
+invalidations. What the pack may do to the closet is *ask*.
+
+This is the same boundary `audit:gear-storage-ownership` already enforces for the
+pack's own keys, applied to the one key the pack is deliberately not the owner
+of (§3).
+
+### 14.2 What that means per key
+
+| Key | Consequence |
+|---|---|
+| `td_gear_closet` | Written only by the closet layer, through its own dialog. The pack reads it (`_getAllClosetItems`, `_getOwnedClosetItems`, `_getGearItems`) and never writes it. |
+| `td_gear_packed_missing` | The **only** key a create-from-pack touches beyond the checklist: the ghost entry for the created name is deleted at save, so the placeholder is adopted rather than duplicated (inventory §11.4). |
+| `td_gear_pack_weight_overrides` | Stays **pack-scope, deliberately**. A weight edited in the pack is *this pack's* number for the item; promoting it into the closet would give one item two weights, which is the drift class §5.2 documents. Written by `GearPackCore._setWeightOverrides`, never a closet path. |
+| `td_gear_used_state` / `td_gear_worn_state` | Carried onto the created row; the ghost's flags must survive the hand-off (inventory §11.4 items 3–4). |
+| `td_gear_checklist` | Touched only through `_writeChecklist`, which is what reopens the confirmation (§3) — and is why the create affordance is gated on that confirmation rather than on the trip's phase. |
+
+### 14.3 The hazard this rule protects against
+
+The pack keys its rows by **normalized name**, and `td_gear_closet` is keyed by
+whatever the closet's editor stored. A create-from-pack that appends a second row
+whose name normalizes to an existing one creates exactly the split §3.1 and the
+gear-storage-ownership note describe: a row the user ticked can read as unpacked
+because the stored key differs from the name being looked up.
+
+The path has no guard today: `_forceCreate: true` makes the dialog call
+**`addGearItemServer`** (an append) even when a name is pre-filled
+(`GearEditDialog.html:1966`, `:2380`), the server's add path has no uniqueness
+check, and the app's only duplicate detector (`globalDetectGearDuplicates`) is
+bound to CSV import. `pr-gp-7.md` adds the client-side warning at the one place
+the pack can raise it — its own launch — without touching the shared dialog.
+
+### 14.4 Coverage today
+
+| Row | Offers the hand-off? |
+|---|---|
+| Unowned recommendation row | yes (`GearPackRender.mjs:1108`) |
+| Ghost row (popover action row) | yes (`GearPackRender.mjs:1268`), and the save clears the ghost |
+| Swap drawer's create | yes (`globalShowAddGearModalWithPrefilledCategory`) |
+| The backpack advisory's ghost list (`_gpGhostSummaryHtml`) | **no** — name/category/weight and Close only |
+| Quick-add rows | a different action (`data-gp-qa-add`, `+ Add to Pack`) — adding to the *pack*, not the closet |

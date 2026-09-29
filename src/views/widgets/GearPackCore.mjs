@@ -853,6 +853,58 @@
     try { window.localStorage.setItem('td_gear_packed_missing', JSON.stringify(map)); } catch (_) {}
   }
 
+  // Drop the ghost map. It means "PACKED and not in the closet" — per-TRIP pack
+  // state, not closet data — and nothing in the tree removed it, so a ghost
+  // packed on trip 1 was still merged into trip 2's rows
+  // (`_mergeGhostRows` re-renders every ghost entry as `packed: true`, and the
+  // Gear Category card unions the ghost keys into its packed set). That is the
+  // reported "Gear Pack showed items as already packed on a brand-new trip"
+  // coming back through a second key after the checklist itself was reset.
+  //
+  // Exposed as a seam rather than a raw `removeItem` at each call site so the
+  // "these are the trip-scoped pack keys" statement has ONE owner: the two
+  // fresh-trip resets (the Active Trip's and the designer's) both call it, and
+  // the storage-ownership gate keeps the key named in this one file.
+  function _clearGhostPacked() {
+    try { window.localStorage.removeItem('td_gear_packed_missing'); } catch (_) {}
+  }
+
+  // EVERY trip-scoped pack key, not just the ghost map. The bridge that calls
+  // this is named `clearTripScoped`, and until now it cleared the ghost map
+  // alone while its own comment — and both fresh-trip call sites — claimed it
+  // owned "the trip-scoped pack keys". Worn state is the key that made that a
+  // real defect: it is a per-trip packing decision, so a new trip inherited the
+  // previous trip's worn-vs-carried split, which feeds the BPW / worn-weight
+  // maths.
+  //
+  // Deliberately NOT here: `td_gear_pack_weight_overrides` (the user's OWN
+  // numbers for their OWN gear — durable by design, so a new trip keeps them)
+  // and `td_gear_pack_strategy` (the device's mode preference, engine doc
+  // §16.8). Neither is a decision about one trip.
+  function _clearTripScopedPackState() {
+    _clearGhostPacked();
+    _writeGearMap('td_gear_worn_state', {});
+  }
+
+  // A FRESH trip's pack reset, as ONE call, so "what a new trip must not inherit"
+  // has a single author. The checklist is written EMPTY rather than removed —
+  // key PRESENCE is what `_getPackedState` reads (an absent key falls back to the
+  // plan snapshot), and routing through `_writeChecklist` also invalidates a
+  // stale gear confirmation. The used-state audit and the trip-scoped keys go
+  // with it. Deliberately NOT touched: `td_gear_pack_weight_overrides` (the
+  // user's own numbers for their own gear) and `td_gear_pack_strategy` (the
+  // device's mode).
+  //
+  // Both fresh-trip resets used to name these keys themselves — the designer's
+  // (`js/views/trip-designer/wiring.mjs`) and the Active Trip's — which is how
+  // the same rule came to have two authors and how the WORN SPLIT slipped
+  // through both of them for good.
+  function _resetTripPack() {
+    _writeChecklist({});
+    try { window.localStorage.removeItem('td_gear_used_state'); } catch (_) {}
+    _clearTripScopedPackState();
+  }
+
   // Weight overrides from the inline weight picker — name → grams. Applied
   // on every mount (mirrors the ghost map) so in-place weight edits survive
   // re-mounts without mutating the closet/trip source of truth.
@@ -958,7 +1010,62 @@
         alts[lyr] = alt ? { name: alt.name, wt: alt.wt } : null;
       }
     }
-    _writePackSnapshot({ v: 1, ts: Date.now(), items: items, layers: layers, alts: alts });
+    // PR-GP-2: the pre-APPLY checklist rides the SAME key (the spec's
+    // recommended option (a)) and is CARRIED FORWARD here, so an Undo offered
+    // by an apply stays valid across the re-mounts that apply itself causes.
+    // `_capturePackSnapshot` runs on every mutation, so writing the pre-apply
+    // map here instead would make Undo a coin flip.
+    var prev = _readPackSnapshot();
+    var out = { v: 1, ts: Date.now(), items: items, layers: layers, alts: alts };
+    if (prev && prev.preApply) out.preApply = prev.preApply;
+    _writePackSnapshot(out);
+  }
+
+  // ── The pre-apply checklist (PR-GP-2's Undo) ──────────────────────────────
+  // Engine doc §16.6: Apply "is revertible" and the restore path must be pinned
+  // by a test before the control ships. The snapshot was a DRIFT BASELINE
+  // (`items`/`layers`/`alts`) — it cannot restore a checklist — so the pre-apply
+  // MAP is what makes "Undo last apply" honest, and it lives on the same key so
+  // there is still one snapshot, not two.
+  //
+  // Both PRESENT and ABSENT entries are recorded, not just the ticked ones:
+  // Apply adds rows as `false`, so restoring only the `true` entries would drop
+  // every row the user had deliberately added-and-unticked.
+  function _setPackPreApply() {
+    try {
+      var snap = _readPackSnapshot() || { v: 1, items: {}, layers: {}, alts: {} };
+      var packed = _getPackedState() || {};
+      var pre = {};
+      for (var k in packed) {
+        if (Object.prototype.hasOwnProperty.call(packed, k)) pre[k] = packed[k] === true;
+      }
+      snap.preApply = { ts: Date.now(), checklist: pre };
+      _writePackSnapshot(snap);
+      return true;
+    } catch (_) { return false; }
+  }
+  function _hasPackPreApply() {
+    try {
+      var snap = _readPackSnapshot();
+      return !!(snap && snap.preApply && snap.preApply.checklist
+        && typeof snap.preApply.checklist === 'object');
+    } catch (_) { return false; }
+  }
+  function _restorePackPreApply() {
+    try {
+      var snap = _readPackSnapshot();
+      if (!snap || !snap.preApply || !snap.preApply.checklist) return null;
+      var pre = snap.preApply.checklist;
+      // Restore through the ONE writer, so the gear confirmation is
+      // invalidated and the change is announced exactly like any other pack
+      // change. A restore is a pack change like any other.
+      _writeChecklist(pre);
+      // One-shot: a second Undo must not replay the same map, or a later
+      // apply's Undo would restore a STALE checklist.
+      delete snap.preApply;
+      _writePackSnapshot(snap);
+      return pre;
+    } catch (_) { return null; }
   }
 
   // Returns { weight:[{name,oldWt,newWt}], fit:[{layer,layerLabel,alt,
@@ -1387,6 +1494,20 @@
       mode = stored === 'balanced' ? 'recommended' : stored;
     } catch (_) {}
     return mode;
+  }
+
+  // The ONLY writer of the mode key. The pack widget used to write it raw,
+  // which made it the last non-owner WRITE on the pack (audit:gear-storage-
+  // ownership), and the key's vocabulary plus the legacy spelling belong here
+  // for the same reason the read above does: one owner decides what a stored
+  // value means. An unrecognized value is ignored rather than written through,
+  // so a typo cannot persist a fourth mode the engine has never heard of.
+  function _setGearMode(mode) {
+    var m = String(mode || '').trim().toLowerCase();
+    if (m === 'balanced') m = 'recommended';
+    if (m !== 'manual' && m !== 'recommended' && m !== 'ultralight') return _gearMode();
+    try { if (window.localStorage) window.localStorage.setItem('td_gear_pack_strategy', m); } catch (_) {}
+    return m;
   }
 
   // A night out is the shape that adds the static layer, the sleep roles and
@@ -2237,9 +2358,16 @@
   function _getWornState() {
     try {
       var raw = window.localStorage && window.localStorage.getItem('td_gear_worn_state');
-      if (raw) return JSON.parse(raw);
-    } catch (_) {}
-    return {};
+      var parsed = raw ? JSON.parse(raw) : {};
+      // The same guard `_getUsedState` carries, plus the ARRAY case that
+      // `_getPackedState` already documents: `JSON.stringify` drops
+      // string-keyed properties written onto an array, so an array-shaped
+      // worn map silently lost every "Counts-As" change, while `_setWornState`
+      // below writes through this in STRICT mode — a string or `null` value
+      // made `state[name] = …` throw a TypeError out of the row's delegated
+      // click handler, so the card showed no response to the click at all.
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return {}; }
   }
 
   // Used-state is a namespaced map alongside the checklist: it records whether
@@ -3763,6 +3891,40 @@
         removeGhost();
       }
       _setPlanPacked(plan, name, state[key] === true);
+    } else if (action === 'set') {
+      // SET a row to a known packed state, without the flip. `toggle` is the
+      // right primitive for a row's OWN checkbox (the UI has just inverted it)
+      // and is deliberately not reused here: a bulk "check these rows" that
+      // toggled would invert whatever the row already held, so applying it
+      // twice — or applying it to rows a filter had hidden — would silently
+      // UNPACK instead. This is the missing primitive that made one surface
+      // keep a private writer (see ActiveTripFullWidget's note), because the
+      // seam had no way to say "true" without meaning "the opposite of now".
+      if (!name) return result;
+      var wantPacked = opts.packed === true;
+      var wasPacked = state[key] === true;
+      setEntry(wantPacked);
+      if (wantPacked) {
+        if (used[name] === undefined) used[name] = true;
+        // A row packed by a bulk action is a real pack decision, so a ghost is
+        // registered the same way the row's own checkbox registers one.
+        if (opts.missing && !opts.inCloset && !ghosts[name]) {
+          ghosts[name] = {
+            cat: opts.category || 'Clothing',
+            wt: Number(opts.weight) || _typicalWeight(opts.item || { name: name }),
+            layer: opts.layer,
+            must: opts.must ? true : undefined,
+            rec: opts.rec ? true : undefined
+          };
+        }
+      } else {
+        delete used[name];
+        removeGhost();
+      }
+      _setPlanPacked(plan, name, wantPacked);
+      // A no-op set must not invalidate the gear confirmation: a "check all"
+      // over rows that were already checked is not a pack change.
+      if (wasPacked === wantPacked) result.changed = false;
     } else if (action === 'category') {
       // ONE subject: every row the category RENDERS — the checklist rows and
       // its recommendation rows. The group counter already counts both, so the
@@ -3933,25 +4095,41 @@
       return result;
     }
 
+    // A `set` that landed on the value the row already held is not a pack
+    // change, so it must not reopen the gear confirmation or announce a
+    // `td:gear-closet-changed` that nothing changed behind.
+    if (!result.changed) return result;
+
     _writeChecklist(state);
-    if (action === 'toggle') _writeGearMap('td_gear_used_state', used);
+    if (action === 'toggle' || action === 'set') _writeGearMap('td_gear_used_state', used);
     if (action === 'remove' || action === 'swap') _writeGearMap('td_gear_worn_state', worn);
     if (action === 'swap') _setWeightOverrides(overrides);
     // `category` persists the ghost map too: a category Pack all can placeholder
     // the unowned recommendations it covers (see the branch above).
-    if (action === 'add' || action === 'toggle' || action === 'remove' || action === 'swap' || action === 'autoPack' || action === 'category') _setGhostPacked(ghosts);
+    if (action === 'add' || action === 'toggle' || action === 'set' || action === 'remove'
+      || action === 'swap' || action === 'autoPack' || action === 'category') _setGhostPacked(ghosts);
     return result;
   }
 
   // ── One owner for "a pack change reopens the gear confirmation" ──────────
-// _writeChecklist invalidates directly, but not every writer can import it:
-// TripDialerWidget (and, by the same contract, ActiveTripFullWidget) are
-// window-attached with no ESM imports allowed (docs/trip-guide-widget-spec.md
-// §"Co-located Rule Engine"), so they persist the checklist themselves and
-// announce td:gear-closet-changed. Binding the invalidation to that
-// announcement means the rule has ONE owner instead of a private copy in every
-// writer: the dialer's "Pack" actions used to change a pack after "Gear
-// Confirmed ✓" while the trip stayed confirmed, with nothing to correct it.
+  // _writeChecklist invalidates directly, and every surface that can import
+  // this module now routes its writes through it. TripDialerWidget and its
+  // siblings are the documented exception: they are window-attached with no ESM
+  // imports allowed (docs/trip-guide-widget-spec.md §"Co-located Rule Engine"),
+  // so they persist the checklist themselves and announce
+  // td:gear-closet-changed. Binding the invalidation to that announcement
+  // means the rule has ONE owner instead of a private copy in every writer: the
+  // dialer's "Pack" actions used to change a pack after "Gear Confirmed ✓"
+  // while the trip stayed confirmed, with nothing to correct it.
+  //
+  // That exception used to name ActiveTripFullWidget too, on the grounds that
+  // it "has no ESM imports allowed". That was never true — it has imported this
+  // module since the used-state work — and it is what kept a second writer
+  // alive: it wrote the row's OWN name (so an untick could not beat an existing
+  // `true` under a decorated spelling) and it accepted an array-shaped
+  // checklist (so `JSON.stringify` discarded the merged write on the way out).
+  // It now calls `gearPackChecklistMutation` like every other pack surface.
+
 // _writeChecklist's own dispatch lands here too (a harmless no-op — it has
 // already cleared packedComplete by then).
 var _gearInvalidationBound = false;
@@ -3985,4 +4163,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
+export { _esc, _safeUrl, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };

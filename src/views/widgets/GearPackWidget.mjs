@@ -36,7 +36,7 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
@@ -820,6 +820,95 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   //                   the list rule where `filtered` is built.
   //   · ultralight  — one lightest pick per layer, rendered as a LIST; it
   //                   never writes the checklist, ghost map, or worn state.
+  // ── PR-GP-2: `Apply to my checklist` — the verb the mode switch was
+  //    pretending to be. ───────────────────────────────────────────────────
+  // It EXTENDS §5.2's "a mode switch writes nothing" rule rather than
+  // repealing it: this is a button the user PRESSED, and the items land
+  // UNPACKED. The tick stays the user's, everywhere, for the reason
+  // `_applyPackStrategy` gives.
+  //
+  // The SET is the engine's, never a local filter: it is the same
+  // `strategyMissing` the row scan produced (`_detectMissingMandatory` against
+  // the active mode's plan), so a second list built here is exactly what
+  // `audit:gear-parity` exists to catch. Every row lands through
+  // `gearPackChecklistMutation('add', { …, unpacked: true })` — the owner seam
+  // `_addItemToPack`'s own `opts.unpacked` reaches.
+  function _applyStrategyToChecklist(slotEl, props, mode, missingRows) {
+    var rows = (missingRows || []).filter(function (r) { return r && (r._name || r.name || r.item); });
+    if (mode === 'manual' || !rows.length) {
+      if (window.globalShowToast) {
+        window.globalShowToast(
+          '\uD83D\uDCCB ' + _tGp('widget.gearpack.strategy.apply', 'Apply to my checklist'),
+          _tGp('widget.gearpack.strategy.nothingToApply',
+            'Nothing to apply \u2014 this pack already matches the trip\'s recommendations.'));
+      }
+      return 0;
+    }
+    // Undo is captured BEFORE the first write, and the map includes the
+    // unticked rows too (an Apply adds `false` entries, so restoring only the
+    // ticked ones would drop what the user had added on purpose).
+    _setPackPreApply();
+    var added = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      var name = r._name || r.name || r.item || '';
+      if (!name) continue;
+      var cat = _catKey(_catOfItem(r)) || 'Essentials';
+      try {
+        gearPackChecklistMutation('add', {
+          name: name,
+          category: cat,
+          sub: _subCaption(r) || undefined,
+          weight: Number(r.weight || 0),
+          item: r,
+          // The whole point: membership only. A tick here would be the
+          // auto-pack this control exists to avoid.
+          unpacked: true,
+          missing: true,
+          inCloset: !!r._closetMatch,
+          ghost: !r._closetMatch,
+          must: r._must === true,
+          rec: r._badge === _tierWord('RECOMMENDED'),
+          layer: r._layer && r._layer.cls,
+        });
+        added++;
+      } catch (_) { /* one bad row must not abandon the rest */ }
+    }
+    if (!added) return 0;
+    _capturePackSnapshot();
+    mountGearPackWidget(slotEl, props);
+    _refreshSideWidgets();
+    if (window.globalShowToast) {
+      window.globalShowToast(
+        '\u2728 ' + _tGpFormat('widget.gearpack.strategy.applied', '{n} items added to this pack', { n: added }),
+        _tGp('widget.gearpack.strategy.appliedHint',
+          'They are unpacked \u2014 tick each one as it goes in the bag.'));
+    }
+    return added;
+  }
+
+  // The restore half of PR-GP-2. Goes through the owner, so the gear
+  // confirmation is invalidated and the change is announced like any other.
+  function _undoStrategyApply(slotEl, props) {
+    var restored = _restorePackPreApply();
+    if (!restored) {
+      if (window.globalShowToast) {
+        window.globalShowToast(
+          '\u21BA ' + _tGp('widget.gearpack.strategy.undo', 'Undo last apply'),
+          _tGp('widget.gearpack.strategy.nothingToUndo', 'There is no apply to undo.'));
+      }
+      return 0;
+    }
+    _capturePackSnapshot();
+    mountGearPackWidget(slotEl, props);
+    _refreshSideWidgets();
+    if (window.globalShowToast) {
+      window.globalShowToast(
+        '\u21BA ' + _tGp('widget.gearpack.strategy.undoDone', 'Checklist restored'), '');
+    }
+    return Object.keys(restored).length;
+  }
+
   function _applyPackStrategy(slotEl, props, stratKey) {
     if (stratKey === 'manual') {
       // Manual: no persistence changes — just feedback + re-render.
@@ -1878,8 +1967,9 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   // GearPackEditModal owns the horizontal progress-card markup, visible-row
   // discovery, and all footer event wiring. This adapter only supplies
   // canonical checklist reads, mutations, toasts, and shared-engine seams.
-  function _editModalFooterContext() {
+  function _editModalFooterContext(mode) {
     return {
+      mode: mode || 'edit',
       progress: gearPackChecklistProgress,
       packedKeys: function () { return _packedKeySet(_getPackedState()); },
       packedHas: _packedKeyHas,
@@ -2027,8 +2117,57 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     return null;
   }
 
+  // ── The strategy popover's open/close (PR-GP-1) ──────────────────────────
+  // `hidden` is the state (the app-wide [hidden] contract owns it), the
+  // trigger's `aria-expanded` mirrors it, and focus returns to the trigger on
+  // close so a keyboard user is not dropped at the top of the card. One
+  // popover at a time: opening a row's detail popover closes this one, the
+  // same rule the row popovers already hold between themselves.
+  function _strategyPopEls(slotEl) {
+    if (!slotEl || !slotEl.querySelector) return { trigger: null, pop: null };
+    return {
+      trigger: slotEl.querySelector('#gp-strat-trigger'),
+      pop: slotEl.querySelector('#gp-strat-pop')
+    };
+  }
+  function _closeStrategyPop(slotEl, restoreFocus) {
+    var els = _strategyPopEls(slotEl);
+    if (!els.pop || els.pop.hidden) return false;
+    els.pop.hidden = true;
+    if (els.trigger && els.trigger.setAttribute) els.trigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && els.trigger && typeof els.trigger.focus === 'function') {
+      try { els.trigger.focus(); } catch (_) {}
+    }
+    return true;
+  }
+  function _toggleStrategyPop(slotEl) {
+    var els = _strategyPopEls(slotEl);
+    if (!els.pop) return false;
+    if (!els.pop.hidden) return _closeStrategyPop(slotEl, true);
+    // Mutually exclusive with the row detail popovers, which are the pack's
+    // other overlay.
+    var rows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.popover-open') : [];
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i] && rows[i].classList) rows[i].classList.remove('popover-open');
+    }
+    var rowPops = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
+    for (var p = 0; p < rowPops.length; p++) {
+      if (rowPops[p] && rowPops[p].hidden === false) rowPops[p].hidden = true;
+    }
+    els.pop.hidden = false;
+    if (els.trigger && els.trigger.setAttribute) els.trigger.setAttribute('aria-expanded', 'true');
+    // Focus the checked radio, not the dialog: it is the element a keyboard
+    // user is choosing between.
+    var checked = els.pop.querySelector ? els.pop.querySelector('.gp-strat-radio[aria-checked="true"]') : null;
+    if (checked && typeof checked.focus === 'function') {
+      try { checked.focus(); } catch (_) {}
+    }
+    return true;
+  }
+  // A row's detail popover opening closes the strategy popover (one overlay).
   function _openRowDetailPop(slotEl, rowEl) {
     if (!slotEl || !rowEl) return false;
+    _closeStrategyPop(slotEl, false);
     var pop = rowEl.querySelector ? rowEl.querySelector('.gp-detail-pop') : null;
     var wasOpen = pop && !pop.hidden;
     var allPops = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
@@ -2716,22 +2855,24 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // no-forecast / weather-off variant.)
     var pcNoWx = !hasWeather || !weatherPluginEnabled || isApiKeyMissing;
     var pcCollapsed = pcNoWx ? true : _gpWxBannerCollapsed;
-    // The chip states the MODE, not a rule count. It used to read "N rules"
-    // and the sentence beside it promised that the "MUST / AUTO badges below
-    // follow these rules" — that named the retired Pack List Optimizer's
-    // rules table, which no longer exists. The pack is built by the GearKit
-    // strategy plan, so the honest label is the mode itself. Ultralight keeps
-    // its own word: it is a different plan, not a synonym for Recommended.
+    // The chip states the MODE, and now it is the ONLY place it is stated
+    // (PR-GP-1): row 1 carries it beside the `⋯` that opens the mode choices,
+    // and row 2's duplicate chip is gone. The mode changes the LIST'S UNIVERSE
+    // (engine doc §16.2), so it is a fact about the screen, not a setting — a
+    // user who cannot see it cannot explain their own checklist.
+    // Row 2's leading glyph states the WEATHER context (a warning, or the
+    // mode's own mark), which is a different claim from the mode chip in row 1
+    // — so it keeps its own icon rather than borrowing the chip's.
     var pcIcon = pcNoWx ? '\u26A0\uFE0F' : (currentStrategy === 'manual' ? '\uD83C\uDF24\uFE0F' : '\u26A1');
+    var pcModeLbl = currentStrategy === 'manual' ? 'Manual'
+      : (currentStrategy === 'ultralight' ? 'Ultralight' : 'Recommended');
+    var pcModeIco = currentStrategy === 'manual' ? '\uD83D\uDCCB'
+      : (currentStrategy === 'ultralight' ? '\uD83E\uDDB8' : '\u2728');
+    // Row 2 keeps ONE chip, and it is the no-forecast warning: the mode is no
+    // longer repeated there, and a warning is a different claim from a label.
     var pcChip = pcNoWx
-      ? '<span class="gp-pc-chip gp-pc-chip--warn">No forecast</span>'
-      : (currentStrategy === 'manual'
-        ? '<span class="gp-pc-chip gp-pc-chip--manual">Manual</span>'
-        : '<span class="gp-pc-chip gp-pc-chip--rec">'
-          + (currentStrategy === 'ultralight' ? 'Ultralight' : 'Recommended') + '</span>');
-    // The non-manual mode has nothing to add after the chip: it IS the label
-    // now, and the trigger pills to the right already say what the weather did.
-    // An empty sentence is left unrendered rather than shipped as a blank span.
+      ? '<span class="gp-pc-chip gp-pc-chip--warn">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>'
+      : '';
     var pcStatusTxt = pcNoWx
       ? '<b>' + (!weatherPluginEnabled ? 'Weather off' : (isApiKeyMissing ? 'No weather key' : 'No forecast')) + '</b> \u00b7 add a key for live gear logic. Manual mode.'
       : (currentStrategy === 'manual'
@@ -2743,14 +2884,81 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     var pcCanExpand = !pcNoWx;
 
     body += '<div class="gp-pack-context' + (pcNoWx ? ' gp-pc--static gp-pc--nw' : '') + (pcCollapsed ? ' gp-wx-collapsed' : '') + '">';
-    // Row 1 — strategy + panel shortcuts (always right) + disclosure.
+    // Row 1 — the mode CHIP + the `⋯` that opens the mode choices, then the
+    // panel shortcuts (always right) + the weather disclosure.
+    //
+    // PR-GP-1. The three-segment bar this replaces needed 543.5px to hold one
+    // line, so it wrapped to 96px on every card under 544px — 41px of card
+    // height for a control whose state was already printed in row 2, and whose
+    // two other segments were `disabled` at 0.4 opacity in exactly the state a
+    // first-run user meets. It also carried NO accessible state: a bare `div`
+    // of plain buttons, so a screen reader heard three modes with no
+    // indication which was on. The chip + `⋯` holds one line (55px) from 360px
+    // and the modes are a real radiogroup (engine doc §16.4–16.5).
+    var stratRadio = function (mode, label, hint) {
+      var off = !hasWeather && mode !== 'manual';
+      return '<button type="button" class="gp-strat-radio' + (currentStrategy === mode ? ' is-active' : '') + (off ? ' gp-strat-radio--off' : '') + '"'
+        + ' role="radio" aria-checked="' + (currentStrategy === mode ? 'true' : 'false') + '"'
+        + ' tabindex="' + (currentStrategy === mode ? '0' : '-1') + '"'
+        + ' data-gp-strategy="' + mode + '"'
+        + (off ? ' aria-disabled="true"' : '')
+        + '><span class="gp-strat-radio-t">' + _esc(label) + '</span>'
+        + '<span class="gp-strat-radio-h">' + _esc(hint) + '</span>'
+        + (off ? '<span class="gp-strat-radio-note">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>' : '')
+        + '</button>';
+    };
+    // The count Apply states is the engine's missing set — the same array the
+    // rows below are rendered from, so the button cannot promise a number the
+    // list does not show.
+    var stratMissingCount = currentStrategy === 'manual'
+      ? 0
+      : (Array.isArray(strategyMissing) ? strategyMissing.length : 0);
     body += '<div class="gp-pc-row1">' +
       '<div class="gp-pc-strat">' +
         '<span class="gp-pc-strat-lbl">Strategy</span>' +
-        '<div class="strategy-segment gp-strategy-segment">' +
-          '<button type="button" class="strat-btn' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual" title="Manual mode: your own pack list \u2014 starts empty, add gear manually & see trail weather triggers">\uD83D\uDCCB Manual</button>' +
-          '<button type="button" class="strat-btn' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>\u2728 Recommended</button>' +
-          '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>&#129718; Ultralight</button>' +
+        '<button type="button" class="gp-strat-chip" id="gp-strat-trigger" data-gp-strat-menu="1"'
+        + ' aria-haspopup="dialog" aria-expanded="false" aria-controls="gp-strat-pop"'
+        + ' aria-label="' + _esc(_tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl })) + '"'
+        + ' title="' + _esc(_tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl })) + '">'
+        + '<span class="gp-strat-chip-ico" aria-hidden="true">' + pcModeIco + '</span>'
+        + '<span class="gp-strat-chip-lbl">' + _esc(pcModeLbl) + '</span>'
+        + '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>'
+        + '</button>' +
+        '<div class="gp-strat-pop" id="gp-strat-pop" role="dialog"' +
+        ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>' +
+          '<div class="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Which list')) + '</div>' +
+          '<div class="gp-strat-group" role="radiogroup"' +
+          ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.which', 'Which list')) + '">' +
+            stratRadio('manual',
+              _tGp('widget.gearpack.strategy.manual', 'Manual'),
+              _tGp('widget.gearpack.strategy.manualHint', 'Your own pack. Starts empty, no suggestions \u2014 weather is advisory only.')) +
+            stratRadio('recommended',
+              _tGp('widget.gearpack.strategy.recommended', 'Recommended'),
+              _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer.")) +
+            stratRadio('ultralight',
+              _tGp('widget.gearpack.strategy.ultralight', 'Ultralight'),
+              _tGp('widget.gearpack.strategy.ultralightHint', 'One lightest pick per layer, band-agnostic.')) +
+          '</div>' +
+          // PR-GP-2: the verb. Membership only, and never a tick.
+          '<div class="gp-strat-acts">' +
+            '<button type="button" class="gp-strat-act" data-gp-strat-apply="1"'
+            + (currentStrategy === 'manual' ? ' aria-disabled="true"' : '') + '>'
+            + '<span class="gp-strat-act-t">' + _esc(_tGp('widget.gearpack.strategy.apply', 'Apply to my checklist')) + '</span>'
+            + '<span class="gp-strat-act-h">' + _esc(
+                currentStrategy === 'manual'
+                  ? _tGp('widget.gearpack.strategy.applyNoneInManual',
+                      'Nothing to apply — Manual is your own list, so the trip has no missing set to add.')
+                  : _tGpFormat('widget.gearpack.strategy.applyHint',
+                      'Adds the {n} items this trip is missing. They land unpacked — tick them as they go in the bag.',
+                      { n: stratMissingCount })) + '</span>'
+            + '</button>' +
+            (_hasPackPreApply()
+              ? '<button type="button" class="gp-strat-act" data-gp-strat-undo="1">'
+                + '<span class="gp-strat-act-t">' + _esc(_tGp('widget.gearpack.strategy.undo', 'Undo last apply')) + '</span>'
+                + '<span class="gp-strat-act-h">' + _esc(_tGp('widget.gearpack.strategy.undoHint', 'Put the checklist back the way it was before the last apply.')) + '</span>'
+                + '</button>'
+              : '') +
+          '</div>' +
         '</div>' +
       '</div>' +
       '<div class="gp-pc-right">' +
@@ -3192,12 +3400,50 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         return;
       }
 
-      // Strategy mode chosen — the top segment bar's three modes mirror the
-      // Gear Optimizer's Optimization Mode (manual / recommended / ultralight)
-      // and apply the SAME selection logic the optimizer shows for this trip's
+      // The `⋯` opens the mode popover (PR-GP-1). It is CARD-LOCAL and uses the
+      // trigger's own open/close discipline, mirroring the row detail popover:
+      // ESC closes and returns focus to the trigger, and an outside click
+      // closes. `data-gp-strategy` now lives on the popover's radios, so the
+      // ONE switch handler below still owns the change.
+      var stratTrigger = e.target.closest('[data-gp-strat-menu]');
+      if (stratTrigger) {
+        _toggleStrategyPop(slotEl);
+        return;
+      }
+      // A click INSIDE the popover that is not a mode choice (the Apply row in
+      // PR-GP-2 lives here) must not read as an outside click and close it.
+      if (slotEl.querySelector && e.target.closest && e.target.closest('.gp-strat-pop')
+          && !e.target.closest('[data-gp-strategy]')) {
+        return;
+      }
+      if (_closeStrategyPop(slotEl)) return;
+
+      // Apply / Undo (PR-GP-2). Both are USER-PRESSED writers, which is the
+      // whole distinction from a mode switch: Apply adds the engine's missing
+      // set UNPACKED, Undo restores the checklist captured before it.
+      var stratApplyBtn = e.target.closest('[data-gp-strat-apply]');
+      if (stratApplyBtn) {
+        if (stratApplyBtn.getAttribute('aria-disabled') === 'true') {
+          if (e.stopPropagation) e.stopPropagation();
+          return;
+        }
+        if (e.stopPropagation) e.stopPropagation();
+        _applyStrategyToChecklist(slotEl, props, currentStrategy, strategyMissing);
+        return;
+      }
+      var stratUndoBtn = e.target.closest('[data-gp-strat-undo]');
+      if (stratUndoBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        _undoStrategyApply(slotEl, props);
+        return;
+      }
+
+      // Strategy mode chosen — the popover's radios mirror the Gear
+      // Optimizer's Optimization Mode (manual / recommended / ultralight) and
+      // apply the SAME selection logic the optimizer shows for this trip's
       // band × activity (the pack is the optimizer filtered by weather,
       // duration and activity). The legacy Strategy dropdown menu was removed
-      // (user request) — the segment bar is the only switcher.
+      // (user request) and the segment bar gave way to this radiogroup.
       var stratItem = e.target.closest('[data-gp-strategy]');
       if (stratItem) {
         var stratKey = stratItem.getAttribute('data-gp-strategy') || 'recommended';
@@ -3205,7 +3451,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           if (e.stopPropagation) e.stopPropagation();
           return;
         }
-        try { window.localStorage.setItem('td_gear_pack_strategy', stratKey); } catch (_) {}
+        try { _setGearMode(stratKey); } catch (_) {}
         _applyPackStrategy(slotEl, props, stratKey, strategySource, strategySource, strategyMissing, wxCtx);
         return;
       }
@@ -4114,6 +4360,54 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     } catch (_) {}
     // Demo badge keyboard operation (role=button + tabindex): Enter / Space
     // open the shared demo dialog, same as the click path.
+    // ESC closes the strategy popover and returns focus to its trigger, so a
+    // keyboard user is never left inside a dismissed dialog (PR-GP-1). Arrow
+    // keys move the radiogroup, because it is a real radiogroup and a
+    // screen-reader user will send them.
+    card.addEventListener('keydown', function (e) {
+      if (!e) return;
+      var popEl = slotEl.querySelector ? slotEl.querySelector('#gp-strat-pop') : null;
+      var popOpen = !!(popEl && popEl.hidden === false);
+      if (e.key === 'Escape') {
+        if (popOpen) {
+          if (e.stopPropagation) e.stopPropagation();
+          _closeStrategyPop(slotEl, true);
+        }
+        return;
+      }
+      if (!popOpen) return;
+      var keys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (keys.indexOf(e.key) === -1) return;
+      var radios = popEl.querySelectorAll ? popEl.querySelectorAll('.gp-strat-radio') : [];
+      if (!radios || !radios.length) return;
+      var at = -1;
+      for (var ri = 0; ri < radios.length; ri++) {
+        if (radios[ri].getAttribute('aria-checked') === 'true') { at = ri; break; }
+      }
+      if (at === -1) at = 0;
+      var next = at;
+      if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = radios.length - 1;
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (at + 1) % radios.length;
+      else next = (at - 1 + radios.length) % radios.length;
+      // Roving tabindex: the group is one tab stop, and the arrow moves within
+      // it. A DISABLED choice is skipped, so the keyboard path cannot land on
+      // something the click path refuses.
+      var guard = 0;
+      while (guard < radios.length && radios[next].getAttribute('aria-disabled') === 'true') {
+        next = (next + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : radios.length - 1)) % radios.length;
+        guard++;
+      }
+      if (e.preventDefault) e.preventDefault();
+      for (var rj = 0; rj < radios.length; rj++) {
+        var on = rj === next;
+        radios[rj].setAttribute('aria-checked', on ? 'true' : 'false');
+        radios[rj].setAttribute('tabindex', on ? '0' : '-1');
+        if (rj === next && typeof radios[rj].focus === 'function') {
+          try { radios[rj].focus(); } catch (_) {}
+        }
+      }
+    });
     card.addEventListener('keydown', function (e) {
       if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
       var badge = e.target && e.target.closest ? e.target.closest('[data-gp-action="demo-api-keys"]') : null;
@@ -5090,7 +5384,45 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       '.gp-group { margin-bottom:10px; border-radius:14px; border:1px solid rgba(255,255,255,0.07); background:rgba(15,23,42,0.45); box-shadow:0 6px 20px rgba(0,0,0,0.25); transition:border-color 0.2s ease,box-shadow 0.2s ease; } ' +
       '.gp-group:hover { border-color:rgba(255,255,255,0.12); box-shadow:0 8px 24px rgba(0,0,0,0.35); } ' +
       '.gp-group:last-child { margin-bottom:0; } ' +
-      '.gp-strategy-segment { display:inline-flex; align-items:center; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:2px; gap:2px; } ' +
+      // ── PR-GP-1: the mode CHIP + the card-local `⋯` popover ──────────────
+      // Replaces `.gp-strategy-segment`, which needed 543.5px to hold one line.
+      // width:auto + margin:0 + flex:0 0 auto neutralize the legacy unscoped
+      // `button { width:100%; margin-top:25px }` in _forms.css (AGENTS §5.1);
+      // without them the chip is pushed onto its own line.
+      '.gp-pc-strat { position:relative; display:flex; align-items:center; gap:6px; min-width:0; } ' +
+      '.gp-strat-chip { display:inline-flex; align-items:center; gap:5px; width:auto; margin:0; flex:0 0 auto; min-height:28px; padding:4px 9px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:10.5px; font-weight:700; white-space:nowrap; background:rgba(6,182,212,0.16); border:1px solid rgba(6,182,212,0.38); color:#7dd3fc; } ' +
+      '.gp-strat-chip:hover { background:rgba(6,182,212,0.26); color:#fff; } ' +
+      '.gp-strat-chip:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-strat-chip-ico { font-size:11px; line-height:1; } ' +
+      '.gp-strat-chev { font-size:8px; opacity:0.6; } ' +
+      // The popover is CARD-LOCAL and `hidden` by default (the [hidden]
+      // contract in _preamble.css is what makes it authoritative); it is never
+      // a second .gp-detail-pop, whose absolute row-relative geometry does not
+      // apply to a header trigger.
+      '.gp-strat-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:40; width:min(320px, calc(100vw - 48px)); padding:8px; border-radius:12px; background:linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 18px 40px rgba(0,0,0,0.6); } ' +
+      '.gp-strat-pop-h { font-size:8.5px; font-weight:800; letter-spacing:0.6px; text-transform:uppercase; color:var(--text-tertiary,#94a3b8); padding:0 4px 6px; } ' +
+      '.gp-strat-group { display:flex; flex-direction:column; gap:4px; } ' +
+      '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px 9px; text-align:left; cursor:pointer; font-family:inherit; border-radius:8px; background:transparent; border:1px solid transparent; } ' +
+      '.gp-strat-radio:hover { background:rgba(255,255,255,0.07); } ' +
+      '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      '.gp-strat-radio.is-active { background:rgba(6,182,212,0.16); border-color:rgba(6,182,212,0.42); } ' +
+      '.gp-strat-radio-t { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); } ' +
+      '.gp-strat-radio-h { font-size:9.5px; line-height:1.4; color:var(--text-tertiary,#94a3b8); } ' +
+      // Unavailable is a STATED reason, not a 0.4-opacity greyed button: the
+      // old segments explained themselves only in a `title` hover.
+      '.gp-strat-radio--off { opacity:0.55; } ' +
+      '.gp-strat-radio--off .gp-strat-radio-note { font-size:8.5px; font-weight:750; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; } ' +
+      // PR-GP-2: the Apply / Undo rows. `aria-disabled` carries the Manual
+      // case and the row still explains itself in words.
+      '.gp-strat-acts { display:flex; flex-direction:column; gap:4px; margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.10); } ' +
+      '.gp-strat-act { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px 9px; text-align:left; cursor:pointer; font-family:inherit; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.34); } ' +
+      '.gp-strat-act:hover { background:rgba(6,182,212,0.22); } ' +
+      '.gp-strat-act:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      '.gp-strat-act-t { font-size:11.5px; font-weight:800; color:#7dd3fc; } ' +
+      '.gp-strat-act-h { font-size:9.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-strat-act[aria-disabled="true"] { opacity:0.55; cursor:default; } ' +
+      '@media (max-width:400px) { .gp-strat-pop { width:calc(100vw - 32px); } } ' +
+      '@media (prefers-reduced-motion:reduce) { .gp-strat-pop { transition:none!important; } } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
       // the legacy unscoped `button { width:100%; margin-top:25px }` /
       // `input, select, button { width:100%; margin-top:10px; padding:20px;
@@ -5446,7 +5778,13 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       if (!element) return;
       _refreshEditModalCompanion(element);
       var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
-      if (foot) renderGearPackEditFooter(foot, _editModalFooterContext());
+      // The mode travels WITH the footer because the footer is the one surface
+      // whose content depends on it: the deadweight tab is not captioning the
+      // checklist, so it renders its own single control. `view.mode()` is the
+      // controller's own state — the same value `renderMode` was handed — so
+      // the tab and its footer can never disagree about which tab is open.
+      var tabMode = view && typeof view.mode === 'function' ? view.mode() : null;
+      if (foot) renderGearPackEditFooter(foot, _editModalFooterContext(tabMode));
     },
     createFocusTrap: function (element) {
       var Ctor = typeof FocusTrap === 'function' ? FocusTrap : null;
@@ -5482,6 +5820,60 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // ONE rule instead of mirroring it. GearPackCore owns the function; this
     // is the sanctioned exposure of it (AGENTS.md §8 window bridges).
     window.gearPackChecklistProgress = gearPackChecklistProgress;
+    // The per-NAME half of the same seam, on the SAME global rather than a
+    // second one. `gearPackChecklistProgress` answers "how many of the universe
+    // are packed", which no caller can use to decide whether ONE row is packed —
+    // and four ActiveTripView readers (the hero BPW chip and its gear CTA,
+    // `atGearToolStatus`, `atDeadWeightSnapshot`, `atGearPackedRatio`) answered
+    // that by reading `td_gear_checklist` raw and testing `checklist[name] ===
+    // true`. The checklist is keyed by the item's OWN name while the universe is
+    // keyed by the NORMALIZED one, so a stored `Down Parka 🧥` (the catalogue
+    // spelling) read as unpacked: the hero chip showed 0 g, the CTA read
+    // "CONFIRM GEAR PACK (0.00 KG)", the trip score's pack-weight penalty
+    // graded the trip as carrying nothing, and the wrap-up dead-weight audit
+    // reported "0 g · No dead weight" for gear the user had flagged.
+    //
+    // A property on the existing bridge, not a new `window.*`: the name is
+    // already allowlisted, so the namespace gate is unchanged, and there is
+    // still exactly one owner of the rule.
+    window.gearPackChecklistProgress.packedKeys = function () {
+      try { return _packedKeySet(_getPackedState()); } catch (_) { return {}; }
+    };
+    window.gearPackChecklistProgress.wornKeys = function () {
+      try { return _packedKeySet(_getWornState()); } catch (_) { return {}; }
+    };
+    window.gearPackChecklistProgress.isPacked = function (name) {
+      try { return _packedKeyHas(_packedKeySet(_getPackedState()), name); } catch (_) { return false; }
+    };
+    window.gearPackChecklistProgress.isWorn = function (name) {
+      try { return _packedKeyHas(_packedKeySet(_getWornState()), name); } catch (_) { return false; }
+    };
+    // The WRITE half of the same bridge, for a window-attached consumer that
+    // cannot import GearPackCore (TripDialerWidget's Pack action — its own
+    // contract forbids `import`, and its suite enforces it). `set` and not
+    // `toggle`: a bulk "mark these packed" that toggled would UNPACK the rows it
+    // was applied to twice. Returns the seam's own result so the caller can say
+    // "nothing was packed" instead of claiming a pack that did not happen.
+    window.gearPackChecklistProgress.setPacked = function (name) {
+      try { return gearPackChecklistMutation('set', { name: name, packed: true }); } catch (_) { return null; }
+    };
+    // A FRESH trip's pack reset, in ONE call, for the two fresh-trip resets that
+    // used to name each gear key themselves (the designer's and the Active
+    // Trip's). Owner-side, so "what a new trip must not inherit" has one author.
+    // The WORN SPLIT is the key that made the split between those two authors
+    // visible: between them they named the checklist, the used-state and the
+    // ghost map, and neither named worn state at all.
+    window.gearPackChecklistProgress.resetTripPack = function () {
+      try { _resetTripPack(); return true; } catch (_) { return false; }
+    };
+    // The trip-scoped pack keys a FRESH trip must not inherit. Published (not
+    // raw `removeItem` at the call sites) so the "what is per-trip pack state"
+    // statement has one owner: the ghost map in particular means "PACKED and not
+    // in the closet", so it survived a checklist reset and re-appeared as
+    // already-packed rows on the next trip.
+    window.gearPackChecklistProgress.clearTripScoped = function () {
+      try { _clearTripScopedPackState(); } catch (_) {}
+    };
     // Locked-step surface (Active Trip): open the same full-screen Edit
     // Pack modal the summary card's ✏️ Edit Pack button opens. `slotEl`
     // defaults to the AT gearpack slot; `props` default to the AT mount
