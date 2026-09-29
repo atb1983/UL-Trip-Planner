@@ -41,7 +41,22 @@ read fallback is kept, because it *is* reachable in that preview. **All eleven `
 > seventeen, so four advisor cards were labelled with their own machine id and their buttons
 > **dismissed the card and opened nothing**. Both are now one owner
 > (`src/views/widgets/trip-dialer-facts.mjs`); the full details, the three mutations and the
-> baseline are in §7.1's D13 note. D14/D15 (PR-SEP-10) are the next pair and remain open.
+> baseline are in §7.1's D13 note.
+>
+> **Shipped since (§7.1, `tripDialer` — PR-SEP-10).** **D14 and D15 are both closed.** Two DEAD
+> RULES, one on each side of the seam — and a dead rule looks exactly like a rule whose condition is
+> simply not met, which is why neither was ever reported. `td_achievements` was read in a dialect its
+> owner never writes (`unlocked`/`completed`/`date` for `earned`/`earnedAt`), so `achievements_unlocked`
+> never fired; and `td_tips_viewed` was read by a rule that nothing had ever written, so "Haven't
+> checked the travel tips yet?" could never clear. Both now have one owner in
+> `src/views/widgets/trip-dialer-facts.mjs`.
+>
+> **D15 also corrects this ledger.** It recorded the full widget as counting badges correctly; measured
+> before fixing, it carried the same wrong dialect, so the finding is *worse* than filed and the
+> "N / M Badges" telemetry had been reporting 0 earned for every user in the app. Two fixtures had
+> encoded the defect too. That is the third claim in this document to have drifted between being
+> written and being worked — see §7.9's standing instruction to re-read before building.
+
 > **🔍 The `GP-5` weather-window claim was investigated and NOT reproduced.** Located and read
 > (`src/views/widgets/ForecastWidget.mjs:606` `_readTripWindow`, the one shared trip-window reader).
 > It is date-aware by design: it maps each forecast day to a calendar-day key and compares that against
@@ -1005,8 +1020,8 @@ family, not uniformly.
 |---|---|---|---|---|---|
 | D12 | `tripDialer` | C4, C5 | medium | "How many gear items do I own" is computed twice, from two key sets | PR-SEP-9 ✅ |
 | D13 | `tripDialer` | C5 | medium | The rule engine and its dismissal store exist twice | PR-SEP-9 ✅ |
-| D14 | `tripDialer` (store owned by `tips`) | C1, C6 | high | `td_tips_viewed` has no writer, so "never opened Tips" can never clear | PR-SEP-10 |
-| D15 | `tripDialer` | C1, C5 | high | Badges are counted in a dialect `AchievementRepository` does not write, so the rule never fires | PR-SEP-10 |
+| D14 | `tripDialer` (store owned by `tips`) | C1, C6 | high | `td_tips_viewed` has no writer, so "never opened Tips" can never clear | PR-SEP-10 ✅ |
+| D15 | `tripDialer` | C1, C5 | high | Badges are counted in a dialect `AchievementRepository` does not write, so the rule never fires | PR-SEP-10 ✅ |
 | D16 | `insights` | C9 | medium | The plugin's only sidebar surface is rendered by nothing | PR-SEP-11 |
 | D17 | `insights` | C4, C5 | high | Two `globalShowPanel` implementations; the Active Trip one is installed last | PR-SEP-11 |
 | D18 | `insights` | C5 | low | The full panel carries a second copy of the pitch scorers and a fallback advisory engine | PR-SEP-11 |
@@ -1170,6 +1185,33 @@ threshold is permanently met.
 *Established* from source, on both sides. The reader is tested; the writer does not exist. §7.3
 records the fix as the tips plugin's.
 
+> **✅ RESOLVED — PR-SEP-10.** `td_tips_viewed` now has writers on all four tips surfaces and is
+> registered as user-owned in both the canonical manifest and `Login.html`'s inline mirror, so it
+> no longer survives a sign-out.
+>
+> **The spec's "record on render-through" was wrong for two of the four surfaces, and the reason is
+> worth recording.** §25.10 says to record "where a tip is actually shown … (not on mount, so an
+> unread tip still counts as unread)". That is right about *not* mounting, but it does not follow
+> that the two dashboard WIDGETS may record on render — because they mount on their own.
+> `RailMounts` treats a catalogue entry with no `hideDefault` as active (`:1578`,
+> `visMap.hasOwnProperty(w.id) ? !!visMap[w.id] : !w.hideDefault`) and `registerMeta('Tips')` sets
+> none, so **the Tips widget is on every user's dashboard and mounts on every visit**. A write on
+> mount would clear the nudge for every user on their first page load: the same dead rule wearing a
+> different hat, and harder to spot because it would look *fixed*.
+>
+> So the two rules differ by surface, and the difference is the point:
+> - **the two dashboard widgets** record on **ENGAGEMENT** — the card's existing `mouseenter`, which
+>   already pauses the rotation, so no new machinery;
+> - **the two full panels** record on mount, because they are only mounted when the user opens them,
+>   which is precisely what the nudge asks about.
+>
+> Mutation-proofing this needed a BEHAVIOURAL test, and the first attempt was a false negative worth
+> recording: a static assertion that a `markTipViewed` call sits near the `mouseenter` handler
+> **passes** against the "obvious" record-on-render implementation, because the extra call simply
+> sits elsewhere in the same function. Only running the widget can tell them apart, since the
+> difference is *when* the store is written. Both widgets now assert the store is empty after mount
+> and written after engagement.
+
 #### D15 — badges are counted in a dialect `AchievementRepository` does not write
 
 **Severity** high · **Class** C1, C5 · **PR-SEP-10**
@@ -1192,11 +1234,42 @@ The cache's owner writes neither `unlocked` nor `completed` nor `date`: every ba
 `{ … earned: !!(state && state.earned), earnedAt: … }` (`src/repositories/AchievementRepository.mjs:251-252`,
 contract documented at `:15`). The `Object.keys(parsed).length` branch cannot rescue it either,
 because the cache is an array. So the dashboard reader returns 0 in every real state and the rule at
-`TripDialerWidget.mjs:2326` is dead — the full widget's copy, one file over, counts the same badges
-correctly.
+`TripDialerWidget.mjs:2326` is dead — ~~and the full widget's copy, one file over, counts the same
+badges correctly.~~
+
+> **🔍 CORRECTION — the full widget did NOT count them correctly, and this section said it did.**
+> Re-measured before fixing: `TripDialerFullWidget.mjs:1308` had come to carry the **same** wrong
+> dialect as the compact widget (`a.unlocked === true || a.completed === true || a.date`), in both
+> of its branches — the `AchievementRepository` seam *and* the localStorage fallback. The audit's
+> snapshot, taken when the full widget still listed `earned || unlocked || completed || date`, is no
+> longer the shipped code, so the two readers are not "one right and one wrong" but **two wrong**.
+>
+> That makes the finding **worse than filed**, and it widens the blast radius: `achievements_unlocked`
+> never fired, *and* the full widget's "N / M Badges" telemetry reported **0 earned for every user
+> in the app, at every badge count**. A dashboard showing "0 / 18 Badges" to someone with 12 badges
+> is a visible falsehood, not a latent one.
+>
+> Recorded because this is the third time in this ledger that a claim was written down from a
+> single reading and had drifted by the time the work started. The lesson is the one already drawn
+> in §7.9 — **re-read before you build**, and treat a section's "measured" as a dated snapshot.
 
 *Established* from source. This is §6's D8 shape (three private implementations deciding one fact)
 with a provable consequence instead of a latent one.
+
+> **✅ RESOLVED — PR-SEP-10.** Both readers now go through ONE predicate, `isBadgeEarned`, in the
+> shared owner `src/views/widgets/trip-dialer-facts.mjs` (the module PR-SEP-9 created, which the
+> spec had already named as the natural home). It reads the owner's own fields and **only** the
+> owner's fields — there is deliberately no compatibility branch for the retired spellings, because
+> they were never written by anything and a "belt and braces" extra spelling would re-open exactly
+> the drift the finding is about. The full widget's second raw read of `td_achievements` is gone too
+> (it now reads the cache through the same owner), which retires its `Object.keys` fallback: the
+> cache is an array, so that branch could only ever report a wrong total.
+>
+> Two fixtures in `TripDialerWidget.tests.js` had to change, and that is the more interesting part:
+> they used `{ id: 'a1', unlocked: true }`, so they were asserting the DEFECT — the cell rendered
+> "1 Unlocked" for a row the app would have counted as **zero** earned. A fixture is not neutral
+> state; it decides what the reader is being asked about, and a wrong one makes a suite agree with
+> a bug. The assertions were kept; only the fixture shape moved to the owner's.
 
 **Protect — do not break these while fixing the above**
 
@@ -4595,7 +4668,7 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-7** → §25.7 | The legacy All Gear Manager is retired | D5 (C9, C5) | medium | PR-SEP-6 (relocates the live seams it orphans) |
 | **PR-SEP-8** → §25.8 | The closet stops maintaining a mirror that does not exist, and merges what it is sent | D9, D11 (C9, C5) | medium | — |
 | **PR-SEP-9** → §25.9 | One gear count and one dismissal store in the Trip Dialer — **D12 landed `3f3edc70`, D13 landed (one rule table, one owner)** | D12, D13 (C4, C5) | medium ✅ | — |
-| **PR-SEP-10** → §25.10 | The dialer's borrowed facts are read in their owner's shape | D14, D15 (C1, C5) | high | — |
+| **PR-SEP-10** → §25.10 | The dialer's borrowed facts are read in their owner's shape — **landed** | D14, D15 (C1, C5) | high ✅ | — |
 | **PR-SEP-11** → §25.11 | One `globalShowPanel`, a rendered Smart Insights tab, one pitch scorer | D16, D17, D18 (C9, C4, C5) | high | — |
 | **PR-SEP-12** → §25.12 | A rejected crew write stops being reported as saved | D19 (C3, C2) | high | — |
 | **PR-SEP-13** → §25.13 | One custom activity, one writer, one store | D20, D21 (C4, C9) | medium | — |
