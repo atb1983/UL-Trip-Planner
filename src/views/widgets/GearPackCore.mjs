@@ -4041,8 +4041,29 @@
       for (var pk in state) {
         if (Object.prototype.hasOwnProperty.call(state, pk)) state[pk] = true;
       }
+      // `opts.ghostMeta` describes the rows being packed that are NOT owned
+      // (name → { category, weight, layer, must, rec }). Without it a
+      // "not in closet" row is written to the checklist and to nothing else,
+      // so the pack re-renders with the row gone — the user packed it and it
+      // vanished. A row packed by a bulk action is a real pack decision, so it
+      // registers its ghost exactly as its own checkbox does.
+      var ghostMeta = opts.ghostMeta && typeof opts.ghostMeta === 'object' ? opts.ghostMeta : {};
+      var registerGhost = function (ghostName) {
+        if (!ghostName || ghosts[ghostName]) return;
+        var meta = ghostMeta[ghostName] || ghostMeta[_normGearName(ghostName)] || {};
+        ghosts[ghostName] = {
+          cat: meta.category || meta.cat || 'Clothing',
+          wt: Number(meta.weight != null ? meta.weight : meta.wt) || _typicalWeight({ name: ghostName }),
+          layer: meta.layer,
+          must: meta.must ? true : undefined,
+          rec: meta.rec ? true : undefined
+        };
+      };
       for (var ni = 0; ni < names.length; ni++) {
-        if (names[ni]) state[_checklistKeyFor(state, names[ni])] = true;
+        if (names[ni]) {
+          state[_checklistKeyFor(state, names[ni])] = true;
+          registerGhost(names[ni]);
+        }
       }
       if (!names.length) {
         // The universe the badge counts — NOT a narrower private set. When the
@@ -4135,7 +4156,8 @@
     // `category` persists the ghost map too: a category Pack all can placeholder
     // the unowned recommendations it covers (see the branch above).
     if (action === 'add' || action === 'toggle' || action === 'set' || action === 'remove'
-      || action === 'swap' || action === 'autoPack' || action === 'category') _setGhostPacked(ghosts);
+      || action === 'swap' || action === 'autoPack' || action === 'category'
+      || action === 'packAll') _setGhostPacked(ghosts);
     return result;
   }
 

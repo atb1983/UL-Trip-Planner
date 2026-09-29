@@ -121,15 +121,31 @@ function renderGearPackDeadWeight(mainEl, context) {
   }
 }
 
-function discoverVisiblePackNames(footEl, norm) {
+function discoverVisiblePackNames(footEl, norm, resolveName) {
   var names = [];
   var seen = {};
+  var resolve = typeof resolveName === 'function' ? resolveName : function (n) { return n; };
   try {
     var host = footEl && footEl.parentNode;
     var main = host && host.querySelector ? host.querySelector('[data-gp-em-main]') : null;
-    var rows = main && main.querySelectorAll ? main.querySelectorAll('[data-gp-item]') : [];
+    if (!main || !main.querySelectorAll) return names;
+    // BOTH row shapes are list rows, and both are packable by clicking their
+    // checkbox (`data-gp-cb-pack` on a "not in closet" row, `data-gp-cb` on an
+    // owned one). Reading only the owned shape left the footer's fraction, its
+    // Pack All badge and its Pack All target describing a list the user could
+    // see rows missing from — the footer is a CAPTION for the list it sits
+    // under, and it was captioning a subset (user request: "we should take into
+    // account the Not in closet. we can pack and unpack them as normal").
+    var rows = main.querySelectorAll('[data-gp-item], [data-gp-missing]');
     for (var i = 0; i < rows.length; i++) {
-      var name = rows[i] && rows[i].getAttribute ? (rows[i].getAttribute('data-gp-item') || '') : '';
+      var row = rows[i];
+      if (!row || !row.getAttribute) continue;
+      var raw = row.getAttribute('data-gp-item') || row.getAttribute('data-gp-missing') || '';
+      // A "not in closet" row with a closet match packs the OWNED name, so the
+      // footer must count the same name the checkbox would pack — otherwise the
+      // count and the pack disagree. `resolveName` is the caller's single rule
+      // for that (GearPackWidget._resolvePackNameForRow).
+      var name = resolve(raw);
       var key = norm(name);
       if (!name || !key || seen[key]) continue;
       seen[key] = true;
@@ -155,7 +171,7 @@ function renderGearPackEditFooter(footEl, context) {
     var key = norm(name);
     return !!(keys && key && keys[key]);
   };
-  var visibleNames = discoverVisiblePackNames(footEl, norm);
+  var visibleNames = discoverVisiblePackNames(footEl, norm, context.resolvePackName);
   var visiblePacked = 0;
   for (var vi = 0; vi < visibleNames.length; vi++) {
     if (packedHas(packedKeys, visibleNames[vi])) visiblePacked++;

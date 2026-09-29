@@ -98,6 +98,10 @@ assert(context.injectGearPackEditModalStyles(styleDoc) === true
   && styleNode.textContent.indexOf('.gp-em-dw-row') !== -1,
   'injects the modal stylesheet, including Dead Weight layout rules');
 
+// `rowNames` may be plain strings (an OWNED row, `data-gp-item`) or
+// `{ name, missing: true }` (a "not in closet" recommendation row, which
+// carries `data-gp-missing` instead). Both are list rows and both are packable
+// by clicking their checkbox, so the footer must caption both.
 function makeFooterNode(rowNames) {
   const controls = {
     '[data-gw-summary]': { addEventListener(type, fn) { this.fn = fn; } },
@@ -105,11 +109,29 @@ function makeFooterNode(rowNames) {
     '[data-gw-unpack-all]': { addEventListener(type, fn) { this.fn = fn; } },
     '[data-gw-confirm]': { addEventListener(type, fn) { this.fn = fn; } },
   };
-  const rows = (rowNames || []).map((name) => ({
-    getAttribute() { return name; },
-  }));
+  const rows = (rowNames || []).map((entry) => {
+    const missing = entry && typeof entry === 'object';
+    const name = missing ? entry.name : entry;
+    return {
+      getAttribute(attr) {
+        if (attr === 'data-gp-item') return missing ? null : name;
+        if (attr === 'data-gp-missing') return missing ? name : null;
+        return null;
+      },
+    };
+  });
   const main = {
-    querySelectorAll(selector) { return selector === '[data-gp-item]' ? rows : []; },
+    querySelectorAll(selector) {
+      // Both row shapes, as the real list renders them. The mock used to answer
+      // only the exact owned-row selector, so widening the real query without
+      // widening this made every list-scoped assertion fall back to the whole
+      // 67-item closet — the harness disagreeing with the app, which is the
+      // failure this suite exists to catch.
+      if (selector === '[data-gp-item], [data-gp-missing]') return rows;
+      if (selector === '[data-gp-item]') return rows.filter((r) => r.getAttribute('data-gp-item'));
+      if (selector === '[data-gp-missing]') return rows.filter((r) => r.getAttribute('data-gp-missing'));
+      return [];
+    },
   };
   return {
     innerHTML: '',
@@ -172,6 +194,74 @@ assert(emptyConfirm === 1,
 // all packed, and the footer used to read "19 of 67 Packed (28%)" with a 28%
 // bar and "Pack All 0" directly beneath it — the list said 100% and the
 // number said 28%, in the same three lines.
+// ── "Not in closet" rows are list rows too (user request) ───────────────────
+// The Edit-Pack modal lists two row shapes: an OWNED row (`data-gp-item`) and a
+// "not in closet" recommendation (`data-gp-missing`). Both are packable by
+// clicking their checkbox, so the footer has to caption both — it used to read
+// only the owned shape, which left its fraction, its Pack All badge and its
+// Pack All target describing a list the user could plainly see rows missing from.
+const ghostFooter = makeFooterNode([
+  'Tent', 'Stove',
+  { name: 'Adidas t shirt blue', missing: true },
+]);
+let ghostPackedNames = null;
+context.renderGearPackEditFooter(ghostFooter, {
+  progress() { return { packed: 1, total: 3, pct: 33 }; },
+  packedKeys() { return { tent: true }; },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return { packedComplete: false }; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll(names) { ghostPackedNames = names; },
+  onConfirm() {},
+  refresh() {},
+});
+const ghostHtml = ghostFooter.innerHTML;
+assert(/1 of 3 Packed \(33%\)/.test(ghostHtml),
+  'the status line counts the "not in closet" rows as rows (got: '
+    + (ghostHtml.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
+ghostFooter.controls['[data-gw-pack-all]'].fn({ stopPropagation() {} });
+assert(ghostPackedNames && ghostPackedNames.length === 3
+  && ghostPackedNames.indexOf('Adidas t shirt blue') !== -1,
+  'Pack All packs the "not in closet" rows too — they are packable like any other row (got: '
+    + JSON.stringify(ghostPackedNames) + ')');
+
+// A "not in closet" row that HAS a closet match packs the OWNED name, so the
+// footer must count that same name or the caption and the pack disagree.
+const matchedFooter = makeFooterNode([
+  'Merino Base Layer',
+  { name: 'Adidas t shirt blue', missing: true },
+]);
+let matchedNames = null;
+context.renderGearPackEditFooter(matchedFooter, {
+  progress() { return { packed: 0, total: 2, pct: 0 }; },
+  packedKeys() { return {}; },
+  packedHas() { return false; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return { packedComplete: false }; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  // The caller's single rule, as GearPackWidget supplies it.
+  resolvePackName(name) { return name === 'Adidas t shirt blue' ? 'Adidas t shirt' : name; },
+  onPackAll(names) { matchedNames = names; },
+  onConfirm() {},
+  refresh() {},
+});
+matchedFooter.controls['[data-gw-pack-all]'].fn({ stopPropagation() {} });
+assert(matchedNames && matchedNames.indexOf('Adidas t shirt') !== -1
+  && matchedNames.indexOf('Adidas t shirt blue') === -1,
+  'a "not in closet" row with a closet match is counted under the OWNED name, so the footer and '
+  + 'the row checkbox agree about what is packed (got: ' + JSON.stringify(matchedNames) + ')');
+
 const listFooter = makeFooterNode(['Tent', 'Stove', 'Quilt']);
 listFooter.querySelector = makeFooterNode([]).querySelector;
 let listPackedNames = null;

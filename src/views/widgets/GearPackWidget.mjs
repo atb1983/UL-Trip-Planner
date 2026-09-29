@@ -2061,20 +2061,81 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   // GearPackEditModal owns the horizontal progress-card markup, visible-row
   // discovery, and all footer event wiring. This adapter only supplies
   // canonical checklist reads, mutations, toasts, and shared-engine seams.
-  function _editModalFooterContext(mode) {
+  // ONE resolver for "under what name does this row pack?" — user request:
+  // the "not in closet" rows in the Edit-Pack modal are packable and unpackable
+  // like every other row, which means the FOOTER has to count them too.
+  //
+  // It cannot simply read the row's own name. A recommendation row that has a
+  // CLOSET MATCH must pack the REAL owned item's name, not the recommendation's
+  // (audit fix: the "Pack adidas t shirt blue" checkbox used to pack a
+  // 'Merino Base Layer' ghost instead of the owned t-shirt). The pack is keyed
+  // by item name, so if the footer counted the recommendation name while the
+  // checkbox packed the owned one, the fraction and the Pack All badge would
+  // disagree with what is actually in the pack — the footer is a CAPTION for the
+  // list it sits under, and a caption that miscounts is the defect the footer
+  // was rebuilt to remove.
+  //
+  // So the rule lives ONCE, here, and both the row checkbox and the footer's
+  // row discovery call it. A second copy of "what name does this pack under" is
+  // the D8 shape this repo has now fixed in three places.
+  // The missing/recommendation list is a PARAMETER, not a captured variable.
+  // This function is module-scope while `_currentMissing` is declared inside
+  // `mountGearPackWidget`, so reading the variable from here raised a
+  // ReferenceError — which `discoverVisiblePackNames`'s defensive `catch`
+  // swallowed, so the footer silently saw an EMPTY list and fell back to the
+  // whole-closet universe (its own "18 rows" and "0 names" disagreed, and the
+  // reported symptom was Pack All doing nothing). Passing the list keeps this
+  // a pure function of its argument, with no scope to get wrong.
+  function _resolvePackNameForRow(missingList, rawName) {
+    var name = String(rawName == null ? '' : rawName);
+    if (!name) return '';
+    var list = missingList || [];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (m && m._name === name) {
+        var owned = m._closetMatch && (m._closetMatch.name || m._closetMatch.item);
+        return owned || name;
+      }
+    }
+    return name;
+  }
+
+  function _editModalFooterContext(mode, missingList) {
     return {
       mode: mode || 'edit',
       progress: gearPackChecklistProgress,
       packedKeys: function () { return _packedKeySet(_getPackedState()); },
       packedHas: _packedKeyHas,
       norm: _normGearName,
+      // The same resolver the row checkbox uses, so the footer's counts and its
+      // Pack All target name the same things the user would pack by clicking.
+      resolvePackName: function (rawName) { return _resolvePackNameForRow(missingList, rawName); },
       confirmState: _readConfirmState,
       esc: _esc,
       t: _tGp,
       tFormat: _tGpFormat,
       icon: _gpModalIcon,
       onPackAll: function (visibleNames) {
-        var result = gearPackChecklistMutation('packAll', { names: visibleNames });
+        // Describe the rows being packed that are NOT owned, so the core can
+        // register the same ghost the row's own checkbox would. A "not in
+        // closet" row whose name resolves to an OWNED match is deliberately
+        // absent: it is packed as the owned item, so it is not a ghost.
+        var ghostMeta = {};
+        for (var gi = 0; gi < (missingList || []).length; gi++) {
+          var gm = missingList[gi];
+          if (!gm) continue;
+          var gname = gm._name || gm.name || gm.item;
+          if (!gname) continue;
+          if (gm._closetMatch) continue;
+          ghostMeta[gname] = {
+            category: gm.category || (gm._layer && gm._layer.cat) || 'Clothing',
+            weight: gm.wt != null ? gm.wt : gm.weight,
+            layer: gm._layer && gm._layer.cls,
+            must: gm._must === true,
+            rec: gm._badge === _tierWord('OPTIONAL') && gm._must !== true
+          };
+        }
+        var result = gearPackChecklistMutation('packAll', { names: visibleNames, ghostMeta: ghostMeta });
         if (!result.count) {
           if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '🎒 Pack All'), _tGp('widget.gearpack.modal.noItems', 'No items in your checklist yet.'));
           return;
@@ -2438,6 +2499,15 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // handler resolves a ghost's closet match from the surface it was clicked
     // on, never from whichever pack mounted last.
     var _currentMissing = [];
+    // The SAME list, published on this mount's record. The edit-modal
+    // controller is built once at module scope, so the footer's resolver cannot
+    // close over a per-mount local; the record is the per-mount channel. Kept in
+    // step with every `_currentMissing` assignment below.
+    if (_mount) _mount.missingItems = _currentMissing;
+    var _publishMissing = function (list) {
+      _currentMissing = list;
+      if (_mount) _mount.missingItems = list;
+    };
     // Derived AUTO hydration rows (Water/Food/Electrolytes) — injected at mount
     // from the shared HydrationScenario service and NEVER persisted to the
     // checklist (the toggle / pack-all / worn handlers skip _derivedHydration
@@ -2619,7 +2689,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       var mt = m._closetMatch;
       return !(mt && _packedKeyHas(_packedKeySet(packed), mt.name || mt.item || ''));
     });
-    _currentMissing = missingItems;
+    _publishMissing(missingItems);
 
     // Normalize names and keep EVERY gear item that belongs to an allowed category.
     var filtered = [];
@@ -2806,7 +2876,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
               return !mn || !_visibleNames[_normGearName(mn)];
             });
           }
-          _currentMissing = missingItems;
+          _publishMissing(missingItems);
         }
       }
     }
@@ -3872,6 +3942,11 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         // owned name, and ghosting under the rec name would pack a phantom
         // (audit fix: the "Pack adidas t shirt blue" checkbox packed a
         // 'Merino Base Layer' ghost instead of the owned t-shirt).
+        // The one resolver (see _resolvePackNameForRow): a recommendation row
+        // with a closet match packs the OWNED name, not the recommendation's.
+        // The match object is still needed here for the tier/layer fields, so
+        // this walk stays — but it no longer decides the NAME, which is what the
+        // footer's counts are derived from.
         var matchItem = null;
         var matchIsCloset = false;
         if (!cb && itemEl.getAttribute('data-gp-missing')) {
@@ -3879,7 +3954,7 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
             if (_currentMissing[_rci] && _currentMissing[_rci]._name === itemName) {
               matchItem = _currentMissing[_rci];
               matchIsCloset = !!(matchItem._closetMatch);
-              if (matchIsCloset) itemName = matchItem._closetMatch.name || matchItem._closetMatch.item || itemName;
+              if (matchIsCloset) itemName = _resolvePackNameForRow(_currentMissing, itemName);
               break;
             }
           }
@@ -6015,7 +6090,15 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // controller's own state — the same value `renderMode` was handed — so
       // the tab and its footer can never disagree about which tab is open.
       var tabMode = view && typeof view.mode === 'function' ? view.mode() : null;
-      if (foot) renderGearPackEditFooter(foot, _editModalFooterContext(tabMode));
+      if (foot) {
+        // Per-mount channel: the footer resolves a ghost's closet match against
+        // the list published by the mount that RENDERED this modal, read through
+        // the session's own slot. A mount entry is dropped on unmount, so a
+        // torn-down surface resolves to no list rather than to another pack's.
+        var footEntry = _gpMountEntry(session && session.slot, false);
+        var footMissing = footEntry && footEntry.missingItems ? footEntry.missingItems : [];
+        renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
+      }
     },
     createFocusTrap: function (element) {
       var Ctor = typeof FocusTrap === 'function' ? FocusTrap : null;
