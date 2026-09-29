@@ -745,53 +745,18 @@ function _brBuildOverview(draft, opts) {
 // head (+ separator) and persists under a per-card key (missing key =
 // expanded). stopPropagation keeps the card's own tap-to-full-panel onclick
 // from firing when the user collapses/expands.
-// The KNOWN SECOND COPY of the collapsible-card wiring. The one owner is
-// js/card-toggle.mjs (`wireCardToggle`) — every ESM surface (the Active Trip
-// cards, the pack advisory, the weight-breakdown card) imports it, and the
-// `.br-card-toggle` rules live once in src/styles/styles/_panel-primitives.css.
-//
-// This function cannot import it: this file is a classic GAS include and its
-// header forbids `import` statements outright (see the include pipeline, §4.6
-// of AGENTS.md). Reaching the shared module would need a `window.*` bridge and
-// a load-order dependency, which is a worse trade than ~30 duplicated lines —
-// so the duplication is recorded here instead of hidden. If this panel ever
-// becomes an ES module, delete this function and call `wireCardToggle`; there
-// is nothing else to change.
-function _wireBrCardToggle(slotEl, cardSel, key) {
-  try {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var card = slotEl.querySelector(cardSel);
-    var btn = card && typeof card.querySelector === 'function' ? card.querySelector('.br-card-toggle') : null;
-    if (!card || !btn) return;
-    var stored = null;
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) stored = window.localStorage.getItem(key);
-    } catch (_) {}
-    var expanded = stored === null ? true : stored !== '0';
-    var apply = function (exp) {
-      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
-      btn.textContent = exp ? '▾' : '▸';
-      var children = card.children;
-      for (var i = 0; i < children.length; i++) {
-        if (children[i].classList && (children[i].classList.contains('br-card-head') || children[i].classList.contains('br-card-sep'))) continue;
-        children[i].style.display = exp ? '' : 'none';
-      }
-    };
-    apply(expanded);
-    if (typeof btn.addEventListener === 'function') {
-      btn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        expanded = !expanded;
-        try {
-          if (typeof window !== 'undefined' && window.localStorage) {
-            window.localStorage.setItem(key, expanded ? '1' : '0');
-          }
-        } catch (_) { /* storage unavailable — state still applies in-memory */ }
-        apply(expanded);
-      });
-    }
-  } catch (_) { /* best-effort */ }
-}
+// The local copy that used to live here — `_wireBrCardToggle` — was DELETED
+// (2026-09-29). It had no call site anywhere in the repo, and the reason it
+// gave for existing was false: it claimed a classic GAS include could not
+// `import`, but this file is inlined into the SAME single
+// `<script type="module">` block (src/views/index-shell.html, opened at :1531)
+// as the panels that import normally — src/panels/MapPanel.mjs, inlined a few
+// lines earlier in that block, already has three `import` statements. So
+// `import { wireCardToggle } from '/js/card-toggle.mjs'` was always available,
+// and the "worse trade than ~30 duplicated lines" it described was never the
+// trade on offer. js/card-toggle.mjs remains the one owner, with the
+// `.br-card-toggle` rules in src/styles/styles/_panel-primitives.css; the
+// briefing cards that DO collapse are wired inline below.
 
 // User request: the briefing's compact Start Conditions card is REMOVED.
 // The full Conditions Preview component (the same card the Trip Designer

@@ -899,6 +899,16 @@
 }
 .gc-table th:hover { color: var(--text-secondary, #94a3b8); }
 .gc-table th.sorted { color: var(--accent, #06b6d4); }
+/* Column-header icon + label are ONE centred row (the th stays table-cell, and
+   the sort caret is its ::after, so it keeps its own place in the flow). The
+   mark is 1.15em of a 9.5px uppercase label — enough presence to scan the
+   header, small enough not to shout — and it inherits the header's colour, so
+   hover / .sorted repaint icon and word together. */
+.gc-th-lbl {
+  display: inline-flex; align-items: center; gap: 6px;
+  vertical-align: middle;
+}
+.gc-th-ico { font-size: 1.15em; opacity: 0.8; }
 /* Sortable column-header indicator (user request: sort by any field). The
    active column shows a caret — ▲ ascending, ▼ descending — via aria-sort. */
 .gc-table th[data-sort] {

@@ -32,6 +32,11 @@ whole kitchen — stove, winter fuel and cookware — on every activity, keeping
 only the water kit, and the third shape the UI has always offered — Multi-Day
 Trek — is now a real answer instead of a relabelled `overnight` (§15.5).
 
+**§16** is the strategy mode — which of the engine's three plans the pack
+shows, and what its Apply action is allowed to write. Read it before changing
+the mode control, the missing-item scan, or anything that calls
+`strategyPlan`.
+
 ---
 
 ## 1. The pipeline, in order
@@ -60,6 +65,11 @@ The one thing worth internalising: **(4) is a ladder applied in that order.**
 Weather sits *on top of* temperature, not after activity; trip shape sits on
 top of weather; mode is last. Each layer only ever ADDS roles (or, for mode,
 excludes ones it replaces).
+
+Step (6) is the only step the USER picks, and §16 is its contract: which of the
+three plans the pack shows, what each one changes on the checklist, and what
+the pack is allowed to write when the user asks for a recommendation to be
+applied. The mode reaches the pack as the `mode` argument and nowhere else.
 
 ---
 
@@ -825,6 +835,14 @@ Everything on the original list of this section is now closed or pinned:
    the harness’s `__omitGearKit` opt-out) but the taxonomy it renders *is*
    GearKit, so the contract is enforced statically rather than by a render.
 
+8. ~~**The pack's strategy mode wore an action's label.**~~ — **closed**
+   (§16). The segment said `✨ Recommended` while performing a filter, and
+   the pack's own row 2 already stated the mode once. The state is now stated
+   once, the choices moved behind a card-local `⋯` popover, and the apply
+   verb the user was reaching for became a real, revertible action. Nothing
+   about `strategyPlan` or the three plans changed — the defect was the
+   surface, not the engine.
+
 Still open, and deliberately so:
 
 - ~~**A day fastpack still required a stove.**~~ — **closed** (§15). The
@@ -1465,3 +1483,165 @@ Pinned by the panel suite group *"the readiness card says what the trip STYLE
 leaves out, and why"* — including a mutant that replaces
 `GK.categoryInShape` and requires the line to follow it, so a panel-side
 "day = no sleep or shelter" list fails rather than passing.
+
+---
+
+## 16. The strategy mode: which plan the pack shows, and what Apply writes
+
+`td_gear_pack_strategy` (`manual` / `recommended` / `ultralight`) is the pack's
+MODE, and it is engine **input**: it is the `mode` argument to
+`GearKit.strategyPlan(mode, opts)`, and it selects which of the engine's three
+plans the checklist projects. It is not a display filter — and a surface that
+treats it as one ends up asking the user to read an action where the code
+performs a filter, which is the defect §16.3 records.
+
+### 16.1 One read, one plan, many consumers
+
+`GearPackCore._gearMode()` reads the key (`'balanced'` is the legacy spelling of
+`recommended`) and its only consumer is `_tripPlan(wxCtx, draft, modeOverride)`,
+memoized on `[tempLow, tempHigh, rain, wind, act, shape, mode]`. Every pack-side
+statement of the engine's answer reads that ONE plan, so a row badge can never
+come from a different plan than the row it sits on:
+
+| pack statement | seam | reads |
+|---|---|---|
+| a row's tier (REQUIRED / RECOMMENDED) | `_recTier` | `_tripPlan(...)` for the active mode |
+| what the trip is missing | `_detectMissingMandatory` | the same plan — **and is not called at all in `manual`** |
+| what Ultralight changes vs Recommended | `_strategyModeDelta` | two plans, one call, different `mode` |
+| the collapsed card's "n recommended" | `gpMiniPreviewHtml` | the caller passes `0` in `manual` rather than letting a manual list borrow the word |
+
+What each mode answers was already fixed by §5 (the ladder), §7 (the resolver)
+and §8 (ultralight priority): `recommended` is the ladder's full requirement
+with one best hit per layer; `ultralight` is one LIGHTEST pick per layer,
+band-agnostic; `manual` is the raw closet with no reuse and no catalog
+suggestions.
+
+### 16.2 What the mode changes on the checklist
+
+Three consequences, all of them in the pack's render, none of them in GearKit:
+
+| what moves | seam |
+|---|---|
+| the list UNIVERSE | `recommended` / `ultralight` narrow the list to the plan's picks; `manual` starts EMPTY and holds only what the user added |
+| the missing rows | `missingItems = currentStrategy === 'manual' ? [] : _detectMissingMandatory(allItems, wxCtx, draft)` — manual suppresses the scan entirely |
+| the row tiers | REQUIRED vs RECOMMENDED, from that same plan |
+
+A day-1 consequence worth stating because it is easy to mistake for a bug: a
+manual pack legitimately shows NO missing rows and NO suggestion rows. That is
+the mode working, not the scan failing.
+
+### 16.3 Switching the mode writes nothing, and that stays
+
+`_applyPackStrategy` (`GearPackWidget.mjs` ~:823) does the same three things for
+all three modes — toast, `_capturePackSnapshot`, re-mount — and says why:
+recommended and ultralight are **LIST** actions, and "a strategy switch must not
+turn a recommendation into a packed item behind the user's back". The only
+writers are the row checkbox and a missing row's Pack CTA. That rule is not
+negotiable by this section; §16.5 extends it rather than replacing it.
+
+### 16.4 The label was the defect, and the control paid for it
+
+The control was a three-segment bar reading `📋 Manual` · `✨ Recommended` ·
+`🪂 Ultralight`, and everything about it said ACTION while the code performed a
+FILTER. Measured on the built widget (weather on, so the widest variant
+renders), the row carrying it needs **543.5px** to stay on one line — strategy
+group 339.6 (`Manual` 74.5 / `Recommended` 113.4 / `Ultralight` 84.7; segment
+282.6) + gap 8 + shortcuts-and-disclosure 171.9 + padding 24:
+
+| card width | three segments | state chip + `⋯` |
+|---|---|---|
+| 320px | 117px, 2 lines | 91px |
+| 375–520px | **96px, 2 lines** | **55px, 1 line** |
+| ≥560px | 55px, 1 line | 55px |
+
+So the control cost 41px of card height on every narrow card — and two details
+made that pure overhead: the mode is **already** stated once in row 2
+(`gp-pc-chip`), and with no weather the `recommended`/`ultralight` segments are
+`disabled` at 0.4 opacity, i.e. two-thirds of the control was inert in exactly
+the state a first-run user meets. The same control also had **no accessible
+state at all**: `.strategy-segment` is a bare `div` and the buttons are plain
+`<button class="strat-btn active">` with no `role`, `aria-checked` or
+`aria-pressed`, so a screen reader heard three modes with no indication which
+was on. (The Edit Pack modal's own `gp-em-seg` in the same widget already ships
+the correct pattern: `role="tablist"` + `aria-selected`.)
+
+### 16.5 The decided surface: a state chip and a card-local popover
+
+Decided 2026-09-29. Row 1 becomes `Strategy [Manual] [⋯]`:
+
+- **the state is never hidden.** The chip always names the active mode, and row
+  2's duplicate mode chip goes. Burying the mode behind an overflow would leave
+  the user unable to explain why the list looks the way it does — the mode
+  changes the list's universe (§16.2), so it is a fact about the screen, not a
+  setting.
+- **the choices move behind a `⋯`** that opens a CARD-LOCAL popover, reusing the
+  pack's existing `.gp-detail-pop` / `popover-open` pattern (`_detailPopover`),
+  never the widget's chrome `⋯` — that one belongs to `WidgetRegistry`
+  (expand / mini / close) and is the shell's.
+- **the modes are a radiogroup**, `role="radiogroup"` + `role="radio"` with
+  `aria-checked`, one line of "what this does to your list" per mode. The
+  trigger carries `aria-haspopup` + `aria-expanded`; the popover traps focus and
+  restores it; ESC closes. This fixes §16.4's a11y gap rather than relocating it.
+
+This is a layout change and an accessibility fix. **No engine behaviour
+changes.**
+
+### 16.6 What `Apply` writes: membership only, never a tick
+
+§16.3's rule governs a mode SWITCH. It does not forbid an ACTION, and the user
+was reaching for one — which is why the popover carries an explicit verb:
+
+- **`Apply to my checklist`** adds the plan's items to the checklist
+  **UNPACKED**. It is a bulk version of a writer that already exists per item:
+  `gearPackChecklistMutation('add', { …, unpacked: true })` through
+  `GearPackCore` (the owner), one mount, one summary toast. `_addItemToPack`
+  already supports `opts.unpacked`.
+- **the set comes from the engine**, never a local filter:
+  `_detectMissingMandatory` + the plan. A second list built here is what
+  `audit:gear-parity` exists to catch.
+- **it never ticks.** The tick stays the user's, everywhere, for the reason
+  §16.3 gives.
+- **it is revertible.** `_capturePackSnapshot` / `GP_SNAPSHOT_KEY` already run on
+  every mutation, so `Undo last apply` is a read of a seam that exists.
+
+### 16.7 Auto-apply: off by default, one trigger, a stated boundary
+
+An automatic re-apply is allowed, and its boundary is the point:
+
+| property | contract |
+|---|---|
+| default | **off**, under its own key (`td_gear_pack_auto_apply`) — never overloaded onto `htfp_pack_mode`, which is the hydration tracker's unrelated AUTO/MANUAL and is `GearPackCore`-owned |
+| trigger | the plan's own inputs changing — `_tripPlan`'s cache key `[tempLow, tempHigh, rain, wind, act, shape, mode]` is the computable event, not a re-render |
+| scope | ADD membership only. Never tick. Never remove what the user added by hand |
+| visibility | the chip states it whenever it is on (`Recommended · auto`) |
+| reversibility | undoable through the snapshot seam |
+| manual mode | inert — manual is by definition the user's own list |
+
+A mode whose consequence is invisible is the failure this whole section is
+about; an automatic one that is invisible is that failure with a timer.
+
+### 16.8 What this section does not decide
+
+- **Where the popover lives if it outgrows a popover.** The documented escape
+  hatch is to promote the WHOLE strategy surface into the Edit Pack modal as a
+  fourth segment beside `Edit Pack` / `Dead Weight` / `Summary` (the `gp-em-seg`
+  tab machinery already exists), leaving the card a chip that opens it. It moves
+  **wholly** there — one owner, never two surfaces stating the mode.
+- **The default.** `manual` (rather than the current `recommended` fallback) is
+  the decided direction and is its own change, because it changes what a
+  first-run user sees. It is a fallback flip in `_gearMode()` and the widget's
+  mount read; no key is renamed.
+- **Whether the mode is per-trip or per-device.** Today it is per-device (it is
+  never cleared by a trip teardown). That is consistent with a mode, and it is
+  recorded here so a future trip-scoped reset does not adopt it by accident.
+
+### 16.9 How to verify
+
+- `audit:gear-parity` is the gate that matters: it mounts the real panel and
+  requires every row the pack surfaces to be named by `strategyPlan` for the
+  same input, so a hand-rolled apply set fails there rather than shipping.
+- `GearPackWidget.tests.js` (1521 assertions locally) owns the mode matrix; a
+  change to the scan, the tiers or the universe belongs in it.
+- `.freebuff/strategy-row-measure.cjs` measures the row against the BUILT widget
+  at 320/375/420/480/560/700/1100px, which is how §16.4's numbers were taken
+  and how the chip + popover shape is meant to be re-checked.

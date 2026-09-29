@@ -272,7 +272,7 @@ Status worth knowing before touching this: the shell does not currently load `sr
 
 ## 3. Plugin catalogue
 
-The catalog defines 26 plugin/system entries and their owned surfaces. The table below summarizes the actual ownership contract; a surface may be a sidebar tab, dashboard/Active Trip widget slot, panel, designer surface, badge, or notification group.
+The catalog defines **25** plugin entries and their owned surfaces (corrected 2026-09-29: this line previously said 26; `fixtures/plugin-surfaces.json5` is the authority and declares 25 — see `docs/AUDIT_SEPT_2026.md` §18). The table below summarizes the actual ownership contract; a surface may be a sidebar tab, dashboard/Active Trip widget slot, panel, designer surface, badge, or notification group.
 
 ### System and core
 
@@ -625,6 +625,7 @@ back on the trigger); `src/shell/shell.tests.js` pins both branches (owned Escap
 - **Plugin ownership contract:** `fixtures/plugin-surfaces.json5`.
 - **Detailed widget/panel specifications:** focused specifications such as `docs/trip-guide-widget-spec.md`.
 - **Architecture/security/legacy policy:** architecture and threat-model documents.
+- **Per-plugin defect ledger:** `docs/AUDIT_SEPT_2026.md` — what is *wrong* in each plugin, with file:line evidence and the PR that fixes it. The ownership contract stays `fixtures/plugin-surfaces.json5`, the catalogue stays this handbook, and this handbook’s §3 “Suggestions” are not findings.
 - **Roadmaps and audits:** retain their separate status and do not treat proposed behavior as shipped behavior.
 
 When a focused guide conflicts with this handbook or the source code, update the focused guide or mark its claim as historical/proposed; do not silently preserve contradictory “current” claims.

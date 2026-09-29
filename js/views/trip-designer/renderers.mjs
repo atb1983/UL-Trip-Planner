@@ -146,21 +146,57 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
       for (var ri = 0; ri < restored.length; ri++) {
         if (byId[restored[ri]]) { selectedIds.add(restored[ri]); added++; }
       }
-      // The first team leader is ALWAYS part of the crew (user request) —
-      // a restored selection from an older session may predate the rule.
-      var leaderRestored = _tdMemberId(members[0]);
-      if (!selectedIds.has(leaderRestored)) { selectedIds.add(leaderRestored); added++; }
+      // The leader is forced in by the render invariant below, not here: a
+      // restored selection from an older session may predate the rule, but
+      // that is now the same statement for EVERY path.
       if (added) state.crew = Array.from(selectedIds).join(',');
     }
-    if (!state.crew && members[0]) {
+    if (!state.crew && members[0] && !noAutoSeed) {
       // First mount with no persisted selection: seed with the first
       // member — unless the trip is a solo trip (crew='solo'), which is a
-      // mode, not a member id. Reset skips this so the Who section starts
-      // truly blank.
+      // mode, not a member id. Reset skips this branch (noAutoSeed) so a
+      // reset never revives a previous crew; the leader invariant below
+      // still selects the leader, because the leader is part of who is
+      // going — a blank Who was a seeding gap, not a contract (user decision).
       var firstId = _tdMemberId(members[0]);
       selectedIds.add(firstId);
       state.crew = firstId;
     }
+  }
+
+  // THE CREW LEADER IS ALWAYS SELECTED — as a RENDER invariant, not as three
+  // scattered guards.
+  //
+  // "The first member is the trip leader" was previously enforced in three
+  // separate places: the click handler refuses to deselect them, the session
+  // restore path forces them back in, and a first mount seeds them. None of
+  // them ran on the ORDINARY render path, so any selection that arrived
+  // without the leader left it unselected — the row rendered with
+  // aria-pressed="false" and no .selected class while the app still called
+  // them the leader (user report).
+  //
+  // It is stated once, here, AFTER every way of arriving at a selection has
+  // run, so no path can produce a crew whose leader is not in it. This is
+  // also the one place the invariant now lives: the restore branch above
+  // carried its own leader-add, which was the same statement for one path
+  // out of three, and it is gone.
+  //
+  // Reset (opts.noAutoSeed) is deliberately NOT exempt: the leader is part of
+  // who is going, so a blank Who was never true — it was a seeding gap (user
+  // decision). The persisted selection is still cleared by Reset, so the next
+  // mount comes up on the leader rather than an old crew.
+  // ...but the SOLO mode is exempt, and it has to be. `crew === 'solo'` is a
+  // trip MODE, not a member id: HydrationTrackerWidget, trailTipsData and the
+  // inspector all branch on that exact string, so appending the leader to it
+  // produced `solo,alex`, which matches none of them — a solo trip silently
+  // lost its own hydration factor and its tips. The solo default is written by
+  // misc-utils when the adventure-team toggle is off, and that is a statement
+  // about the trip, not a member selection, so nothing is forced into it.
+  var crewIsSoloMode = String(state.crew || '').trim().toLowerCase() === 'solo';
+  var leaderId = members.length ? _tdMemberId(members[0]) : null;
+  if (leaderId && !crewIsSoloMode && !selectedIds.has(leaderId)) {
+    selectedIds.add(leaderId);
+    state.crew = Array.from(selectedIds).join(',');
   }
 
   var html = '';
@@ -202,11 +238,11 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
     badge.classList.toggle('complete', selectedIds.size > 0);
   }
 
-  // The first team leader is ALWAYS part of the crew (user request 2026-09):
-  // deselecting them is refused the same way the last-member guard works —
-  // a brief shake + the aria-live hint, no toast/dialog. The leader cannot
-  // be removed even when other members are selected.
-  const leaderId = members.length ? _tdMemberId(members[0]) : null;
+  // Deselecting the leader is refused the same way the last-member guard
+  // works — a brief shake + the aria-live hint, no toast/dialog — so the
+  // user gets told WHY it will not move rather than watching the row refuse
+  // silently. `leaderId` is the one declared by the render invariant above; it
+  // used to be recomputed here, which is how the two could drift.
 
   // Wire avatar click handlers
   members.forEach(function (m) {
