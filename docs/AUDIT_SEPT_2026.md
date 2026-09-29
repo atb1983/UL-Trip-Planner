@@ -76,6 +76,25 @@ read fallback is kept, because it *is* reachable in that preview. **All eleven `
 > Companion, Other), so `spec = LAYER_SETS[catKey] || { anyOf: [], base: [], tiers: [] }` gives
 > backpacks an **empty ladder** — they are surfaced only through `SUGGEST` and only for
 > `shapes: ['overnight']`, never as a laddered requirement. Adding one is a DESIGN decision (which
+
+> **🔍 Why the backpack ladder needs a NEW mechanism, not a new entry.** Both existing policy
+> mechanisms are keyed on something a capacity ladder is not:
+> - **`LAYER_SETS.tiers` is temperature-keyed.** `requiredLayers(catKey, tempKey)`
+>   (`GearKit.mjs:837`) compares `idx > spec.tiers[t].at` against `TEMP_IDX[tempKey]` — the function
+>   takes **no duration or shape input at all**. A 20/40/65 L ladder is keyed on trip LENGTH, so it
+>   cannot be expressed as a tier.
+> - **`STRATEGY_SHAPE_POLICY` is binary.** Its keys are `day` and `overnight` (`GearKit.mjs:926`):
+>   a trim set and an add set. Three capacity bands need three durations, not two shapes.
+>
+> So a backpack ladder requires a **third, duration-keyed policy** with its own vocabulary and three
+> consumers (the optimizer, the Pack summary, the Active Trip list) — and it must satisfy the
+> Ultralight constraint recorded at `GearKit.mjs:790-812` (a shape `add` is skipped in Ultralight, so
+> a capacity rule spelled as an add would silently vanish in that mode).
+>
+> That is why it is recorded rather than built: it is a mechanism with three consumers, not a row in
+> a table. It needs four design answers first — the band boundaries, whether the ceiling is a hard
+> cap or advice, whether a day trip gets a pack at all, and how the recommendation reads when the
+> user owns nothing in the smallest band.
 > capacity band at what trip length, how it escalates), not a rename. Note the constraint recorded
 > at `GearKit.mjs:790-812`: a layer added as a shape `add` is SKIPPED in Ultralight, so a tier spelled
 > that way would silently vanish in that mode — the headlamp is kept in a `base` set for exactly this
