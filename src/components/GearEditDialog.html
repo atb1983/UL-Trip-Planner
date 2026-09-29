@@ -4054,6 +4054,36 @@
         // textContent (safe output boundary).
         error: msg, code: (err && err.code) || null
       });
+      // PR-SEP-5b (audit D6): `gear_item_add` did not exist anywhere, so an
+      // offline add had no way back to the server even in principle — the item
+      // was written to the local cache, the closet announced it, and it simply
+      // never reached the server. `gear_item_edit` existed but its handler was
+      // registered by the Gear Optimizer, not here, so a queued edit replayed
+      // as a no-op unless that panel had been mounted. Both queue types are
+      // now registered by the closet (the panel that produces them) and are
+      // enqueued from here.
+      //
+      // A FAILURE is queued, not a REFUSAL: a `DUPLICATE_NAME` answer is a
+      // resolved value and is routed to askDuplicateCreate before reaching
+      // handleFailure, so this only ever sees a real transport/server error.
+      try {
+        if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+          if (isEdit) {
+            window.OfflineQueueService.enqueue('gear_item_edit', { origName: originalName, payload: updatedItem });
+          } else {
+            // Carries the deliberate-duplicate opt-in it was made under, so the
+            // replay is not refused by PR-SEP-2 and the item does not vanish a
+            // second time when the queue drains.
+            window.OfflineQueueService.enqueue('gear_item_add', {
+              payload: updatedItem,
+              allowDuplicate: window._editingGearItemData?._allowDuplicate === true
+            });
+          }
+        }
+      } catch (_) { /* queueing must never break the dialog */ }
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Could not reach the server. "' + (updatedItem && (updatedItem.item || updatedItem.name) || 'your change') + '" is queued and will sync when you are back online.', 'error');
+      }
       if (typeof window.globalSetModalSaveState === 'function') {
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'error');
       }        const footer = topDoc.querySelector('.edit-modal-card .emc-footer');
