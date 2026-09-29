@@ -1343,6 +1343,8 @@ async function runTests() {
   await tester.group('Rec 4: confirm bar renders in AT context (opt-in prop) when gear not confirmed', (t) => {
     const sb = buildSandbox({
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }),
       },
@@ -1361,6 +1363,8 @@ async function runTests() {
     // 1) Nothing packed → warn-empty amber treatment + ⚠️ icon + tooltip.
     const sb = buildSandbox({
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }),
       },
@@ -1468,6 +1472,8 @@ async function runTests() {
     // editing belong to the Focus grid / full-panel / Edit Pack modal.
     const sb = buildSandbox({
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         // pack NOT confirmed — the strongest counter-case for summary mode.
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
@@ -1864,6 +1870,8 @@ async function runTests() {
     const sb = buildSandbox({
       noLastApiResult: true,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_gear_closet': JSON.stringify(closet),
         'td_gear_checklist': '{}',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
@@ -2119,6 +2127,8 @@ async function runTests() {
   await tester.group('Rec 4: confirm click routes through globalFinishPacking', (t) => {
     const sb = buildSandbox({
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }),
       },
@@ -2157,6 +2167,8 @@ async function runTests() {
   await tester.group('Missing mandatory gear detection and recommendation', (t) => {
     // Sandbox with missing active layer & pants & socks
     const sbWithoutActive = buildSandbox({
+  // PR-GP-3: stated, not inherited from the default.
+  storage: { 'td_gear_pack_strategy': 'recommended' },
       gear: [
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
@@ -2196,6 +2208,8 @@ async function runTests() {
     // Sandbox with full clothing closet (headwear now required at every
     // band — a sun cap satisfies the warm default, so no acc row is flagged).
     const sbWithFullCloset = buildSandbox({
+  // PR-GP-3: stated, not inherited from the default.
+  storage: { 'td_gear_pack_strategy': 'recommended' },
       gear: [
         { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
         { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
@@ -2618,7 +2632,9 @@ async function runTests() {
 
     // Same closet, default strategy (recommended) → the rows DO appear
     // (contrast — recommended keeps the suggestions).
-    const sbRec = buildSandbox({ gear: gear });
+    // PR-GP-3: the contrast against the manual cases above has to ASK for
+    // recommended now, rather than inherit it from the absent-key default.
+    const sbRec = buildSandbox({ gear: gear, storage: { 'td_gear_pack_strategy': 'recommended' } });
     vm.runInContext(stripEsm(mjsSrc), sbRec.sandbox);
     const slotRec = buildMockSlot();
     sbRec.sandbox.window.mountGearPackWidget(slotRec);
@@ -3132,7 +3148,9 @@ async function runTests() {
       'with no red severity badge anywhere in manual mode either');
 
     // ── The SUMMARY states ONE number, and it is the SUM ────────────────
-    const auto = mount({ 'td_shell_designer_draft': mild });
+    // PR-GP-3: the tiered summary is the ENGINE's output, which `manual`
+    // does not produce - so the mode is stated here.
+    const auto = mount({ 'td_gear_pack_strategy': 'recommended', 'td_shell_designer_draft': mild });
     const adv = (auto.match(/<div class="gp-wx-txt">[\s\S]*?<\/div>/) || [''])[0];
     t.assert(adv.length > 40, 'the pack summary rendered (' + adv.length + ' chars)');
     t.assert(adv.indexOf('items flagged required') === -1, 'the summary no longer splits required from recommended');
@@ -3532,7 +3550,8 @@ async function runTests() {
     // read like real pack rows.
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2}' },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -3566,6 +3585,8 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_gear_closet': JSON.stringify([
           { name: 'Sun Hoody', category: 'Clothing 🧥', weight: 180 },
           { name: 'Trekking poles', category: 'Essentials', weight: 420 },
@@ -3849,6 +3870,8 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_gear_closet': JSON.stringify([
           { name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150, weightType: 'worn' },
           { name: 'Hiking Pants', category: 'Clothing 🧥', weight: 220 },
@@ -3943,6 +3966,8 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 30, tempLow: 20 }),
         'td_gear_closet': JSON.stringify([
           { name: 'Merino T-Shirt', category: 'Clothing 🧥', weight: 150, weightType: 'worn' },
@@ -3970,6 +3995,8 @@ async function runTests() {
     const sb2 = buildSandbox({
       gear: [],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 30, tempLow: 20 }),
         'td_gear_closet': JSON.stringify([
           { name: 'Merino T-Shirt', category: 'Clothing 🧥', weight: 150, weightType: 'worn' },
@@ -3996,7 +4023,8 @@ async function runTests() {
     // row/checkbox which still carry data-gp-pack-missing.
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -4053,7 +4081,8 @@ async function runTests() {
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
       ],
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+      // PR-GP-3: a MISSING row is a recommended-mode row, so it STATES the mode.
+      storage: { 'td_gear_pack_strategy': 'recommended', 'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -4141,7 +4170,8 @@ async function runTests() {
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
       ],
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -4204,6 +4234,8 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', durationDays: 2, tempHigh: 15, tempLow: 5 }),
       },
     });
@@ -4375,6 +4407,8 @@ async function runTests() {
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
       ],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         // Cold + rainy: the ladder requires static at −2 °C and a shell at
         // 0–2 °C, so baselayer/pants/shoes/socks/gloves stay missing
         // (NOT IN CLOSET) and both owned rows are tiered.
@@ -4415,6 +4449,8 @@ async function runTests() {
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
       ],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 6, tempHigh: 16, precipChance: 40 }),
       },
     });
@@ -4553,6 +4589,8 @@ async function runTests() {
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
       ],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 8, precipChance: 40 }),
         'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true }),
       },
@@ -4580,6 +4618,8 @@ async function runTests() {
     // with no trip the row this group is about would not render at all. The
     // subject here is the Counts-as pill, not the category gate.
     const sb = buildSandbox({ gear, storage: {
+        // PR-GP-3: stated, not inherited from the default.
+        'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, tripType: 'overnight' }),
     } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -4769,6 +4809,8 @@ async function runTests() {
     // throws, so the whole widget failed to mount in the AT (which surfaces
     // the full closet since the all-categories fix).
     const sb = buildSandbox({
+  // PR-GP-3: stated, not inherited from the default.
+  storage: { 'td_gear_pack_strategy': 'recommended' },
       gear: [
         { name: 'Merino Base', category: 'Clothing', weight: 150, markedAsWeightType: 1 },
         { name: 'Rain Shell', category: 'Clothing', weight: 320, weightType: 'worn' },
@@ -4819,6 +4861,8 @@ async function runTests() {
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
       ],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_gear_closet': JSON.stringify([
           { name: 'Therm-a-Rest XTherm', category: 'Sleep 🛌', weight: 430 },
           { name: 'Dog Harness', category: 'Companion 🐕', weight: 180 },
@@ -4857,6 +4901,8 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ duration: 'quick', tripType: 'quick', durationHours: 3 }),
         'td_gear_closet': JSON.stringify([
           { name: 'Sun Hoody', category: 'Clothing 🧥', weight: 180 },
@@ -4887,6 +4933,8 @@ async function runTests() {
     const sbNight = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ duration: 'overnight', tripType: 'overnight', nights: 1 }),
         'td_gear_closet': JSON.stringify([
           { name: 'Lanshan Tent', category: 'Shelter ⛺', weight: 1100 },
@@ -4916,6 +4964,8 @@ async function runTests() {
         { name: 'Headlamp', categoryType: 'base', weight: 60 },
       ],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ duration: 'overnight', durationDays: 2 }),
         'plugin_nutrition': 'true',
         'plugin_hydration': 'true',
@@ -4945,6 +4995,8 @@ async function runTests() {
     const sb = buildSandbox({
       noLastApiResult: true,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', duration: 'overnight', durationDays: 2, dogComing: true }),
         'plugin_adventureTeam': 'true',
         'plugin_nutrition': 'true',
@@ -4999,6 +5051,8 @@ async function runTests() {
     sb = buildSandbox({
       gear: gear,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'plugin_adventureTeam': 'false',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', dogComing: true }),
       },
@@ -5012,7 +5066,8 @@ async function runTests() {
     // 3. Only INACTIVE companions in the crew → hidden.
     sb = buildSandbox({
       gear: gear,
-      storage: { 'crew_partners_list': JSON.stringify([{ name: 'Rex', type: 'partner', isActive: false }]) },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'crew_partners_list': JSON.stringify([{ name: 'Rex', type: 'partner', isActive: false }]) },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     slot = buildMockSlot();
@@ -5023,7 +5078,8 @@ async function runTests() {
     // 4. Active companion in the crew → Companion renders.
     sb = buildSandbox({
       gear: gear,
-      storage: { 'crew_partners_list': JSON.stringify([{ name: 'Rex', type: 'partner', isActive: true }]) },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'crew_partners_list': JSON.stringify([{ name: 'Rex', type: 'partner', isActive: true }]) },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     slot = buildMockSlot();
@@ -5038,6 +5094,8 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         // Sub-freezing: the shared band-scaled model requires the accessory
         // layer (acc) only below 0°C — the same band the optimizer's lt0 row
         // requires it at.
@@ -5065,6 +5123,8 @@ async function runTests() {
       noLastApiResult: true,
       gear: [],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         // Bottom + shoes owned but NO active layer: the baselayer stays a
         // genuinely MISSING recommendation (the Active Trip surfaces the
         // closet via _getGearItems, so an owned t-shirt would satisfy it).
@@ -5333,7 +5393,8 @@ async function runTests() {
 
   await tester.group('V3 parity: mount renders row actions, popover, drawer', (t) => {
     const sb = buildSandbox({
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}' },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -5420,6 +5481,8 @@ async function runTests() {
   // the browser probe is the only thing that can falsify the height claim.
   await tester.group('PR-GP-1: the strategy is a chip + an accessible radio popover', (t) => {
     const sb = buildSandbox({ storage: {
+        // PR-GP-3: stated, not inherited from the default.
+        'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
     } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -5497,6 +5560,10 @@ async function runTests() {
   await tester.group('PR-GP-2: Apply adds the missing set unpacked, and Undo restores it', (t) => {
     function applySandbox(extra) {
       const storage = Object.assign({
+        // PR-GP-3: this group's subject is the MISSING set, which only the
+        // recommended union produces - so the mode is stated once here, and a
+        // case may still override it (sbM below asks for manual on purpose).
+        'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
       }, extra || {});
       const sb = buildSandbox({ storage: storage });
@@ -5532,6 +5599,8 @@ async function runTests() {
     //    point of the verb is that membership is the user's to accept and the
     //    tick stays theirs — a tick here is the auto-pack it exists to avoid.
     const sbB = buildSandbox({ storage: {
+        // PR-GP-3: stated, not inherited from the default.
+        'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
     } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
@@ -5590,6 +5659,8 @@ async function runTests() {
 
     // 4. Idempotent: applying twice adds no duplicate and reports nothing.
     const sbC = buildSandbox({ storage: {
+        // PR-GP-3: stated, not inherited from the default.
+        'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
     } });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
@@ -5614,6 +5685,8 @@ async function runTests() {
     //    the user had added on purpose (the reason the pre-apply map keeps
     //    `false` entries and not just the ticked ones).
     const sbD = buildSandbox({ storage: {
+        // PR-GP-3: stated, not inherited from the default.
+        'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
       'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Camp Mug': false }),
     } });
@@ -5641,6 +5714,8 @@ async function runTests() {
   //   facts of inventory §11.4 are asserted here against the real seams.
   await tester.group('PR-GP-6/7/8: the closet hand-off is self-addressing and gated', (t) => {
     const sb = buildSandbox({ storage: {
+        // PR-GP-3: stated, not inherited from the default.
+        'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
       'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
       'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210 } }),
@@ -6456,14 +6531,17 @@ async function runTests() {
     ];
     const warmDraft = JSON.stringify({ origin: 'Sierra', tempHigh: 30, tempLow: 18, durationDays: 2, nights: 1 });
 
-    // 1. Recommended (the default mode) at mount: the cold-rated rows are
+    // 1. Recommended at mount: the cold-rated rows are
     //    not this trip's recommendation, so they are not listed at all.
-    const sbR = buildSandbox({ gear: GEAR, storage: { 'td_shell_designer_draft': warmDraft } });
+    //    PR-GP-3: this case used to lean on the absent key, which meant
+    //    "recommended" and is now `manual`, so it STATES the mode. The group is
+    //    about what recommended/ultralight LIST, not about which mode is default.
+    const sbR = buildSandbox({ gear: GEAR, storage: { 'td_gear_pack_strategy': 'recommended', 'td_shell_designer_draft': warmDraft } });
     vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
     const slotR = buildMockSlot();
     sbR.sandbox.window.mountGearPackWidget(slotR);
-    t.assert(!sbR.storage['td_gear_pack_strategy'],
-      'precondition: no stored strategy → the mount reads as Recommended (the default)');
+    t.assert(sbR.storage['td_gear_pack_strategy'] === 'recommended',
+      'precondition: the mode is STATED, so this case tests recommended listing');
     t.assert(slotR._innerHTML.indexOf('data-gp-item="Sun Hoody"') !== -1,
       'recommended lists the row that fits this trip');
     t.assert(slotR._innerHTML.indexOf('data-gp-item="Merino Beanie"') === -1
@@ -6475,6 +6553,8 @@ async function runTests() {
     const sbOwn = buildSandbox({
       gear: GEAR,
       storage: {
+        // PR-GP-3: stated, like case 1 - this case is about recommended listing.
+        'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': warmDraft,
         'td_gear_checklist': JSON.stringify({ 'Merino Beanie': false }),
       },
@@ -6588,7 +6668,8 @@ async function runTests() {
       'swap no longer routes through the retired LogicTuner (globalOpenSwapDialog/_openTunerSwap gone)');
 
     // Swap → in-widget swap drawer (closet alternatives), not the tuner.
-    const sb = buildSandbox({ gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }] });
+    // PR-GP-3: the swap/edit/full-details taps need a row that RENDERS.
+    const sb = buildSandbox({ gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }], storage: { 'td_gear_pack_strategy': 'recommended' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     const { overlay } = buildSwapOverlayMock();
@@ -7053,6 +7134,8 @@ async function runTests() {
     // dh-sub meta line; it must NOT also render as a fallback tag chip (it
     // previously repeated: tags chip + meta line).
     const sb = buildSandbox({
+  // PR-GP-3: stated, not inherited from the default.
+  storage: { 'td_gear_pack_strategy': 'recommended' },
       gear: [{ name: 'Down Parka', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', weight: 450 }],
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -7088,6 +7171,8 @@ async function runTests() {
 
     // Owned row WITH real tags: the tags row still renders the item tags.
     const sb2 = buildSandbox({
+  // PR-GP-3: stated, not inherited from the default.
+  storage: { 'td_gear_pack_strategy': 'recommended' },
       gear: [{ name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', weight: 450, tags: ['down', 'warm'] }],
     });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
@@ -7108,7 +7193,8 @@ async function runTests() {
     // old '<Recommendation><sub>' pairing (repeated sub) is gone.
     const sb3 = buildSandbox({
       gear: [],
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', durationDays: 2, tempHigh: 15, tempLow: 5 }) },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', durationDays: 2, tempHigh: 15, tempLow: 5 }) },
     });
     vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
     const slot3 = buildMockSlot();
@@ -7127,7 +7213,8 @@ async function runTests() {
     // the item details the reason").
     const sb = buildSandbox({
       gear: [{ name: 'Down Parka', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', weight: 450 }],
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: -1, tempLow: -6 }) },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: -1, tempLow: -6 }) },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -7270,7 +7357,8 @@ async function runTests() {
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450, url: 'https://example.com/puffy', tags: ['down', 'warm'] },
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
       ],
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":8,"precipChance":40}' },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":8,"precipChance":40}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -7332,6 +7420,8 @@ async function runTests() {
     // crew + overnight seed below.
     const sb = buildSandbox({
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ durationDays: 2, nights: 1, dogComing: true }),
         'plugin_adventureTeam': 'true',
       },
@@ -7415,7 +7505,8 @@ async function runTests() {
     // categories must NOT be first-token normalized into a misleading merged
     // group — they keep their raw header label.
     const sb = buildSandbox({
-      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","precipChance":40}' },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': '{"origin":"Sierra","precipChance":40}' },
       gear: [
         // Legacy category WITHOUT any weather badge must still render.
         { name: 'Trail Runners', category: 'Footwear', weight: 420 },
@@ -7490,6 +7581,8 @@ async function runTests() {
     // auto-generated missing-recommendation rows survived). They must now
     // render under the fallback 'Other' group.
     const sb = buildSandbox({
+  // PR-GP-3: stated, not inherited from the default.
+  storage: { 'td_gear_pack_strategy': 'recommended' },
       gear: [
         { name: 'Backpack', weight: 850 },
         { name: 'Headlamp', weight: 45 },
@@ -7521,6 +7614,8 @@ async function runTests() {
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
       ],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true })
       },
@@ -8646,6 +8741,8 @@ async function runTests() {
   await tester.group('mountGearPackWidget: mode === summary renders compact read-only summary card', (t) => {
     const sb = buildSandbox({
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
         'td_gear_checklist': JSON.stringify({ 'Down Jacket': true, 'Tent': true }),
@@ -8715,6 +8812,8 @@ async function runTests() {
     // at module scope and return the checklist-progress pair.
     const sb = buildSandbox({
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, Tent: false }),
       },
     });
@@ -8737,6 +8836,8 @@ async function runTests() {
     // children (head/metrics/cats) were display:none → empty box.
     const sb = buildSandbox({
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
         'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true }),
@@ -8929,6 +9030,8 @@ async function runTests() {
         { name: 'Quilt', category: 'Sleep', subcategory: 'Sleep 🛌>Bag', weight: 540, bestForTemp: 'range0_2', bestForActivity: 'any' },
       ],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
       },
     });
@@ -8958,6 +9061,8 @@ async function runTests() {
         { name: 'Puffy Jacket', category: 'Clothing', subcategory: 'Clothing 🧥>Camp Layer', weight: 450, bestForTemp: 'range0_2', bestForActivity: 'hiking' },
       ],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 1 }),
       },
     });
@@ -9155,6 +9260,8 @@ async function runTests() {
       const hostile = buildSandbox({
         gear: [{ name: 'Tent" onmouseover="alert(1)', category: 'Shelter', subcategory: 'Shelter ⛺>Tarp', weight: 300, bestForTemp: 'range_gt18', bestForActivity: 'any' }],
         storage: {
+        // PR-GP-3: stated, not inherited from the default.
+        'td_gear_pack_strategy': 'recommended',
           'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
         },
       });
@@ -9178,6 +9285,8 @@ async function runTests() {
       const esSb = buildSandbox({
         gear: [{ name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' }],
         storage: {
+        // PR-GP-3: stated, not inherited from the default.
+        'td_gear_pack_strategy': 'recommended',
           'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
           'td_locale': 'es',
         },
@@ -9218,7 +9327,8 @@ async function runTests() {
     //    gloves/beanie/puffy rows; the headwear row is a SUN HAT.
     const warm = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 18, tempHigh: 26 }) },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 18, tempHigh: 26 }) },
     });
     vm.runInContext(stripEsm(mjsSrc), warm.sandbox);
     const warmSlot = buildMockSlot();
@@ -9249,7 +9359,8 @@ async function runTests() {
     //    the honest answer for that trip and says nothing about the band.
     const cold = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 4, nights: 1 }) },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 4, nights: 1 }) },
     });
     vm.runInContext(stripEsm(mjsSrc), cold.sandbox);
     const coldSlot = buildMockSlot();
@@ -9268,7 +9379,8 @@ async function runTests() {
     //    stiff-soled Cycling Shoes instead (user report).
     const cyc = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 22, tempHigh: 28, activity: 'cycling' }) },
+      storage: { 'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 22, tempHigh: 28, activity: 'cycling' }) },
     });
     vm.runInContext(stripEsm(mjsSrc), cyc.sandbox);
     const cycSlot = buildMockSlot();
@@ -9683,6 +9795,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         { name: 'Down jacket', category: 'Clothing', weight: 280 },
       ],
       storage: {
+        // PR-GP-3: swapping into a MISSING slot is a recommended-mode flow.
+        'td_gear_pack_strategy': 'recommended',
         // Closet source for the replacement + a stale pack override (400 g)
         // that differs from its closet weight (280 g) — the exact drift the
         // review flagged ("keeping the old override").
@@ -9758,7 +9872,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(/gearPackCheckClosetDrift\(\)/.test(mjsSrc),
       'review button runs the same drift check as the passive toasts');
 
-    const sb = buildSandbox({});
+    // PR-GP-3: the AT confirm gate needs a pack with rows, so the mode is stated.
+    const sb = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     const driftBody = { innerHTML: '', _innerHTML: '' };
@@ -10353,7 +10468,9 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
   });
 
   await tester.group('weight picker: confirm re-renders the surface it was opened on', (t) => {
-    const sb = buildSandbox({});
+    // PR-GP-3: the AT confirm gate needs a pack with rows to confirm, which the
+    // closet-UNION list provides - so the mode is stated.
+    const sb = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
     const pickers = [];
     sb.sandbox.window.globalInitTripWeightPicker = function (prefix, handlers) {
       pickers.push({ prefix: prefix, handlers: handlers });
@@ -10499,7 +10616,9 @@ await tester.group('pack rows show the item\'s OWN visual, not the category glyp
     // category widget already read — the pack row is now routed through it
     // too, so every surface resolves one item the same way.
     function renderWith(gear, opts) {
-      const sb = buildSandbox(Object.assign({ gear: gear }, opts || {}));
+      // PR-GP-3: these assertions are about the item's VISUAL reaching a row,
+      // which is the closet-UNION list `manual` does not build - stated once here.
+      const sb = buildSandbox(Object.assign({ gear: gear, storage: { 'td_gear_pack_strategy': 'recommended' } }, opts || {}));
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountGearPackWidget(slot);
@@ -11178,6 +11297,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sb = buildSandbox({
       noLastApiResult: true,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
         'td_gear_closet': JSON.stringify(closet),
@@ -11283,6 +11404,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sbPacked = buildSandbox({
       gear: FULL_CLOSET,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
@@ -11339,6 +11462,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       gear: FULL_CLOSET,
       noLastApiResult: true,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
@@ -11363,6 +11488,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       gear: FULL_CLOSET,
       noLastApiResult: true,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
@@ -11395,6 +11522,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sbPre = buildSandbox({
       gear: FULL_CLOSET,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': preDeployState,
@@ -11418,6 +11547,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sbNoPhase = buildSandbox({
       gear: FULL_CLOSET,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true }),
@@ -11435,6 +11566,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sbDash = buildSandbox({
       gear: FULL_CLOSET,
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
         'td_active_trip_confirm_state': liveState,
         'td_gear_checklist': JSON.stringify(packedAll),
@@ -11453,6 +11586,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sbMiss = buildSandbox({
       gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
       storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': liveState,
       },
@@ -11820,6 +11955,58 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the optimizer summary resolves the same role key, so both summaries share one vocabulary');
   });
 
+
+  await tester.group('PR-GP-3: an ABSENT strategy key means `manual` (the honest first-run state)', (t) => {
+    // The change under test: only the meaning of an ABSENT key moved. Manual is
+    // the only mode that makes no claim about the trip, needs no forecast, and
+    // is the mode whose empty state the card already explains.
+    const ABSENT = null;
+    function modeFor(storage) {
+      const sb = buildSandbox({ storage: storage || {} });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      // The ACTIVE mode is the radio carrying aria-checked (the segment bar
+      // always renders all three), so read that tag - not the first match.
+      const active = /<button[^>]*aria-checked="true"[^>]*>/.exec(slot._innerHTML);
+      const m = active && /data-gp-strategy="([a-z]+)"/.exec(active[0]);
+      return m ? m[1] : null;
+    }
+
+    // 1. No key at all, no trip context -> manual.
+    t.assert(modeFor({ 'td_gear_checklist': JSON.stringify({}) }) === 'manual',
+      'an absent key resolves to manual (no trip context)');
+
+    // 2. No key, but a real trip -> STILL manual. This is the case the change
+    //    is actually about: a forecast must not silently pick the user's mode.
+    t.assert(modeFor({
+      'td_gear_checklist': JSON.stringify({}),
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 8 }),
+    }) === 'manual',
+      'a trip context does NOT promote the absent key to recommended (the reported bug)');
+
+    // 3. Every STORED value is untouched - a stored choice is a choice whatever
+    //    its spelling, including the legacy 'balanced'.
+    t.assert(modeFor({ 'td_gear_pack_strategy': 'recommended' }) === 'recommended',
+      'a stored `recommended` still reads recommended');
+    t.assert(modeFor({ 'td_gear_pack_strategy': 'ultralight' }) === 'ultralight',
+      'a stored `ultralight` still reads ultralight');
+    t.assert(modeFor({ 'td_gear_pack_strategy': 'manual' }) === 'manual',
+      'a stored `manual` still reads manual');
+    t.assert(modeFor({ 'td_gear_pack_strategy': 'balanced' }) === 'recommended',
+      "the legacy 'balanced' spelling STILL resolves to recommended (no migration, no rewrite)");
+
+    // 4. BOTH read sites agree, in ONE assertion. The owner is Core._gearMode();
+    //    the widget mount reads the same key again. They live in two files, so a
+    //    half-flipped pair is the failure this change is exposed to - and a pair
+    //    of separate assertions would each still pass if the OTHER were wrong.
+    const coreSays = /var mode = 'manual';/.test(coreSrc);
+    const widgetSays = /var currentStrategy = 'manual';/.test(mjsSrc);
+    t.assert(coreSays && widgetSays,
+      'BOTH read sites default to manual: Core._gearMode() and the widget mount read');
+    t.assert(/var rawStrat = \(window\.localStorage && window\.localStorage\.getItem\('td_gear_pack_strategy'\)\) \|\| 'manual';/.test(mjsSrc),
+      "and the widget's own fallback is 'manual', not a second literal");
+  });
 
   return tester.report();
 }

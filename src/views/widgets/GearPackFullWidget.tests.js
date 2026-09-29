@@ -199,6 +199,9 @@ async function runTests() {
     // for a trip with no gear at all.
     const sbCloset = buildSandbox({
       storage: {
+        // PR-GP-3: this group asserts the closed-fraction over a CLOSET list,
+        // which is the union `recommended` builds - so the mode is stated.
+        'td_gear_pack_strategy': 'recommended',
         'td_gear_closet': JSON.stringify([{ name: 'Tent', weight: 1800 }, { name: 'Quilt', weight: 800 }]),
       },
     });

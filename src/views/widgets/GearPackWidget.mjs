@@ -2407,9 +2407,13 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // When weather or API key is not available, only manual mode is allowed.
     // Resolved EARLY (before missing detection) so manual mode can suppress
     // the suggestion/not-in-closet rows the way the optimizer does.
-    var currentStrategy = 'recommended';
+    // PR-GP-3, read site 2 of 2. These two reads live in two files and only the
+    // Core one is the owner, so a HALF-flipped pair is the failure this change is
+    // exposed to; the new test group asserts the two against each other in one
+    // assertion rather than trusting either alone.
+    var currentStrategy = 'manual';
     try {
-      var rawStrat = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'recommended';
+      var rawStrat = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'manual';
       currentStrategy = rawStrat === 'balanced' ? 'recommended' : rawStrat;
     } catch (_) {}
     if (!hasWeather) {
