@@ -2192,6 +2192,17 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       node.classList.contains('widget') ||
       node.classList.contains('at-card') ||
       node.classList.contains('gp-em-main') ||
+      // The pack-context panel is the strategy chip's own container
+      // (`.gp-pack-context > .gp-pc-row1 > .gp-pc-strat > .gp-strat-pop`), and
+      // its `overflow:hidden` clipped the popover against the panel's own
+      // rounded edge — the menu was cut off at the bottom of the card and the
+      // user had no way to reach the choices below the fold (user report).
+      //
+      // Safe to lift: the `overflow:hidden` there is there to clip CHILDREN to
+      // the rounded box, not to round the background — `border-radius` already
+      // clips the background on its own, so making it `visible` while a popover
+      // is open does not square off the panel's corners.
+      node.classList.contains('gp-pack-context') ||
       node.classList.contains('at-insp-gear-pack-body');
   }
 
@@ -2237,10 +2248,25 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     var els = _strategyPopEls(slotEl);
     if (!els.pop || els.pop.hidden) return false;
     els.pop.hidden = true;
+    // Drop the open-time placement. The flip writes inline `top`/`bottom`, and
+    // a stale `bottom` would survive into the next open — where the measure
+    // step sets `top` and `bottom:auto` anyway, but only if the trigger can be
+    // measured. Clearing here means the resting state is the stylesheet's, and
+    // a menu that never gets measured (no layout, detached) is not left
+    // half-positioned from the previous time it was open.
+    if (els.pop.style) {
+      els.pop.style.top = '';
+      els.pop.style.bottom = '';
+      els.pop.style.visibility = '';
+    }
     if (els.trigger && els.trigger.setAttribute) els.trigger.setAttribute('aria-expanded', 'false');
     if (restoreFocus && els.trigger && typeof els.trigger.focus === 'function') {
       try { els.trigger.focus(); } catch (_) {}
     }
+    // Nothing is open any more, so the lifted shells go back to clipping.
+    // Without this the panel stayed `overflow:visible` for the rest of the
+    // session after one menu was closed.
+    _syncGpPopCardClass(slotEl);
     return true;
   }
   function _toggleStrategyPop(slotEl) {
@@ -2259,6 +2285,47 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     }
     els.pop.hidden = false;
     if (els.trigger && els.trigger.setAttribute) els.trigger.setAttribute('aria-expanded', 'true');
+    // Place it, then reveal it. The row detail popovers have done this since
+    // PR-GP-1: measure the popover against the box that ACTUALLY clips it and
+    // flip it above the trigger when it does not fit below. The strategy
+    // popover was added without that step, so it always opened downward from a
+    // row that sits in the pack-context panel's TOP strip — which is the worst
+    // possible place for it, and why it was reported as both cut off and
+    // painted behind the rows below.
+    //
+    // The ruler is the clip box, never the viewport: the panel is a scroller,
+    // so a row can have 300px of screen below it and almost none inside the
+    // body. Same rule, same helper, same reason.
+    if (els.pop.hidden === false && els.pop.getBoundingClientRect) {
+      try {
+        var anchor = els.trigger;
+        var anchorRect = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+        if (anchorRect) {
+          var clipEl = _gpPopClipBox(anchor);
+          var clipRect = (clipEl && clipEl.getBoundingClientRect) ? clipEl.getBoundingClientRect() : null;
+          var roomBelow = ((clipRect ? clipRect.bottom : window.innerHeight) - 6) - anchorRect.bottom;
+          var roomAbove = anchorRect.top - ((clipRect ? clipRect.top : 0) + 6);
+          // Hidden from paint for the one measurement read, so nothing flashes
+          // at the wrong place. `hidden` is already false, so `visibility` is
+          // the only thing that changes and it is restored immediately.
+          els.pop.style.visibility = 'hidden';
+          els.pop.style.top = 'calc(100% + 6px)';
+          els.pop.style.bottom = 'auto';
+          var popH = els.pop.offsetHeight || 0;
+          if (!popH && els.pop.getBoundingClientRect) popH = els.pop.getBoundingClientRect().height || 0;
+          if (popH && roomBelow < popH && roomAbove > roomBelow) {
+            els.pop.style.top = 'auto';
+            els.pop.style.bottom = 'calc(100% + 6px)';
+          }
+          els.pop.style.visibility = '';
+        }
+      } catch (_) { try { els.pop.style.visibility = ''; } catch (_e) {} }
+    }
+    // Lift the shells so nothing between this row and the viewport clips or
+    // stacks over the menu. Driven by the same `gp-pop-open` contract the row
+    // popovers use, and `.gp-strat-pop` is already in that helper's scan — this
+    // is the call that actually applies it on this path.
+    _syncGpPopCardClass(slotEl);
     // Focus the checked radio, not the dialog: it is the element a keyboard
     // user is choosing between.
     var checked = els.pop.querySelector ? els.pop.querySelector('.gp-strat-radio[aria-checked="true"]') : null;
@@ -5550,7 +5617,11 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // contract in _preamble.css is what makes it authoritative); it is never
       // a second .gp-detail-pop, whose absolute row-relative geometry does not
       // apply to a header trigger.
-      '.gp-strat-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:40; width:min(320px, calc(100vw - 48px)); padding:8px; border-radius:12px; background:linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 18px 40px rgba(0,0,0,0.6); } ' +
+      // The menu paints above the panel's own rows. `z-index:40` matched the
+      // `.gp-qa-results` popover and happened to work only because nothing in
+      // this panel had a higher index — the value was never a contract, so it
+      // is stated next to the `60` the lifted shells use.
+      '.gp-strat-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:61; width:min(320px, calc(100vw - 48px)); padding:8px; border-radius:12px; background:linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 18px 40px rgba(0,0,0,0.6); } ' +
       '.gp-strat-pop-h { font-size:8.5px; font-weight:800; letter-spacing:0.6px; text-transform:uppercase; color:var(--text-tertiary,#94a3b8); padding:0 4px 6px; } ' +
       '.gp-strat-group { display:flex; flex-direction:column; gap:4px; } ' +
       '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px 9px; text-align:left; cursor:pointer; font-family:inherit; border-radius:8px; background:transparent; border:1px solid transparent; } ' +
@@ -5746,7 +5817,16 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // popover is instead kept inside that box by the open-time flip in
       // _openRowDetailPop, which measures the row against the box that
       // actually clips it.
-      '.gp-card.gp-pop-open, .widget.gp-pop-open, .at-card.gp-pop-open, .gp-em-main.gp-pop-open, .at-insp-gear-pack-body.gp-pop-open { overflow: visible !important; z-index: 60; } ' +
+      '.gp-card.gp-pop-open, .widget.gp-pop-open, .at-card.gp-pop-open, .gp-em-main.gp-pop-open, .gp-pack-context.gp-pop-open, .at-insp-gear-pack-body.gp-pop-open { overflow: visible !important; z-index: 60; } ' +
+      // `z-index` is inert on a `static` element, so the lift above only
+      // REORDERED anything that was already positioned — and `.gp-pack-context`
+      // is `display:flex` with no `position`, so the strategy popover inside it
+      // kept competing at the widget's level and could still be painted over by
+      // the rows and cards below (the second half of the user report: "behind
+      // other elements"). `position:relative` with no offsets moves nothing and
+      // changes no containing block for `.gp-strat-pop`, which is already
+      // anchored to `.gp-pc-strat`.
+      '.gp-pack-context.gp-pop-open { position: relative; } ' +
       '.gp-em-body.gp-pop-open { z-index: 60; } ' +
       // User request: isolation:isolate on popover-open items prevents the
       // parent's backdrop-filter from creating a compositing context that
