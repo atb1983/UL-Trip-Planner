@@ -753,11 +753,63 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
       }
 
       if (method === 'editGearItemServer') {
-        const [originalName, updatedItem] = args;
+        const [originalName, updatedItem, opts] = args;
         const origName = String(originalName || '').trim();
         if (!origName) throw Object.assign(new Error('Original item name is required'), { code: 'VALIDATION_ERROR' });
         let newName = (updatedItem.name || updatedItem.item || '').toString().trim();
         if (!newName) newName = origName;
+
+        // PR-SEP-4b — audit D3 (high: SILENT CROSS-ITEM DELETION).
+        // "I renamed one thing and later deleted it and an unrelated item
+        // vanished too."
+        //
+        // The two stores disagreed about a collision. On `gear_items` the rename
+        // hits the unique index (11000), so it updates the existing name and
+        // deletes the original — ONE document. The sheets mirror was then called
+        // with the ORIGINAL name, so it renamed that row to the same name and
+        // sheets ended up holding TWO rows sharing it. Divergence.
+        //
+        // The damage is done later: `removeRowsFromMasterGearSheet` filters on the
+        // name and drops EVERY matching row, so deleting the one item the user
+        // renamed took the unrelated one with it. The stores had already
+        // diverged by the time the delete arrived, and nothing reported it.
+        //
+        // Refusing BEFORE either store is touched is the only point where the
+        // two can still be kept identical — once the sheets row is renamed there
+        // is nothing to un-rename it back to. Same contract as the create guard
+        // (PR-SEP-2), on the same normalized key (PR-SEP-1), with the same
+        // explicit `allowDuplicate` opt-in for a caller that means it.
+        const allowRenameDup = !!(opts && opts.allowDuplicate);
+        if (!allowRenameDup) {
+          const wantedKey = normGearKeyForMatch(newName);
+          // A rename that does not change the key (a case-only or
+          // punctuation-only edit) is not a collision with itself.
+          if (wantedKey && wantedKey !== normGearKeyForMatch(origName)) {
+            const rows = await collection.find(
+              { userId },
+              { projection: { name: 1, item: 1 } },
+            ).toArray();
+            const clash = rows.find((row) => {
+              const rowName = (row && (row.name || row.item)) || '';
+              // The item being renamed is not a collision with itself.
+              if (rowName === origName) return false;
+              return normGearKeyForMatch(rowName) === wantedKey;
+            });
+            if (clash) {
+              logger.info(`[gear_items] editGearItemServer refused rename "${origName}" -> "${newName}" (owns "${clash.name || clash.item}")`);
+              return {
+                success: false,
+                persisted: false,
+                duplicate: true,
+                code: 'DUPLICATE_NAME',
+                name: newName,
+                originalName: origName,
+                existingName: clash.name || clash.item || '',
+              };
+            }
+          }
+        }
+
         await ensureGearIndex(collection);
 
         // Sheets mirror for every edit outcome (rename, merge, or plain
