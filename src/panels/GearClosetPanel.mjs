@@ -57,8 +57,22 @@
   // Deliberately not a migration or a key rename: the read order stays
   // `td_gear_closet` first, so syncing the cache to the authoritative list
   // cannot discard items the app was already treating as current.
+  function _closetStore() {
+    return (typeof window !== 'undefined' && window.gearClosetStore) ? window.gearClosetStore : null;
+  }
+  // THE writer, delegated to the one owner (src/stores/gearClosetStore.mjs):
+  // it sets the in-memory global and BOTH storage keys together and announces
+  // the change once. Writing the pair apart is what let a confirmed delete come
+  // back (67 deleted, 53 on the next open), so the pair is now the store's
+  // business rather than each call site's.
+  //
+  // The fallback is the same pair, kept for load order only: the store is a
+  // small module loaded in the shell's module block, and a panel that mounts
+  // before it must still persist rather than silently drop the user's edit.
   function _persistCloset(items) {
     if (!Array.isArray(items)) return;
+    var store = _closetStore();
+    if (store && typeof store.write === 'function') { store.write(items); return; }
     var json = JSON.stringify(items);
     try {
       if (window.localStorage) {
@@ -100,6 +114,14 @@
     //
     // An empty global therefore only wins when storage is empty too, which is
     // the one case where "the closet really is empty" is the correct answer.
+    var store = _closetStore();
+    if (store && typeof store.read === 'function') {
+      return _healCachedTags(store.read());
+    }
+    // Load-order fallback: the same rule, inline. A non-empty global wins; an
+    // EMPTY one must not shadow a populated store - `Array.isArray([])` is true,
+    // and that guard is what made the export report nothing while 41 items were
+    // on screen.
     if (Array.isArray(window.cachedGearItems) && window.cachedGearItems.length) {
       return _healCachedTags(window.cachedGearItems);
     }

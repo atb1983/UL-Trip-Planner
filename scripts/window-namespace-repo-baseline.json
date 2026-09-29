@@ -1158,6 +1158,9 @@
       "appDataStore",
       "cachedGearItems"
     ],
+    "src/stores/gearClosetStore.mjs": [
+      "gearClosetStore"
+    ],
     "src/sw.tests.js": [
       "MAP_CONFIG"
     ],
