@@ -5221,7 +5221,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.empty.loading.title': 'Fetching conditions…',
     'designer.env.empty.loading.descNoLoc': 'Getting the forecast…',
     'designer.env.empty.noForecast.desc': 'Hit Refresh to fetch conditions.',
-    'designer.env.empty.noForecast.descNoLoc': 'Pick a location and hit Refresh to fetch conditions.',
+    // No refresh can be offered (no live source / no API key / unresolvable place)
+    // and the body's ↻ is gone, so the card must not send the user to a control
+    // that is not there. States the state instead of promising an action.
+    'designer.env.empty.noForecast.descUnavailable': 'Conditions are not available for this location yet.',
+    'designer.env.empty.noForecast.descNoLoc': 'Pick a location to load its conditions.',
     'designer.env.empty.error.title': 'Refresh failed',
     'designer.env.empty.error.desc': 'Check your connection, then tap Refresh to try again.',
     'designer.env.empty.noForecast.title': 'No forecast for this location yet',
@@ -10885,7 +10889,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.empty.loading.title': 'Obteniendo condiciones…',
     'designer.env.empty.loading.descNoLoc': 'Obteniendo el pronóstico…',
     'designer.env.empty.noForecast.desc': 'Pulsa Actualizar para obtener las condiciones.',
-    'designer.env.empty.noForecast.descNoLoc': 'Elige una ubicación y pulsa Actualizar para obtener las condiciones.',
+    'designer.env.empty.noForecast.descUnavailable': 'Todavía no hay condiciones disponibles para esta ubicación.',
+    'designer.env.empty.noForecast.descNoLoc': 'Elige una ubicación para cargar sus condiciones.',
     'designer.env.empty.error.title': 'No se pudo actualizar',
     'designer.env.empty.error.desc': 'Revisa tu conexión y pulsa Actualizar para intentarlo de nuevo.',
     'designer.env.empty.noForecast.title': 'Aún no hay pronóstico para esta ubicación',

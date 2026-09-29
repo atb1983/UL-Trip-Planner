@@ -15354,6 +15354,13 @@ async function runTests() {
     sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
     sb.sandbox.window.__tdLastWeatherData = null;
     sb.sandbox.window.__tdForecastOrigin = undefined;
+    // The refresh gate (`tdForecastRefreshAvailable`) needs a LIVE source and the
+    // transport to exist, so the fixture states them: without these the
+    // no-forecast copy would read "unavailable" for SANDBOX reasons, and the
+    // assertion below would pass/fail for the wrong reason.
+    st.forecastSource = 'live';
+    sb.sandbox.window.API = sb.sandbox.window.API || { rpc: function () { return Promise.resolve({}); } };
+    sb.sandbox.window.cachedRpc = sb.sandbox.window.cachedRpc || function () { return Promise.resolve(null); };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const envEmpty = sb.canvas.querySelector('#td-env-empty');
     const locRow = sb.canvas.querySelector('#td-env-loc-row');
@@ -15371,6 +15378,30 @@ async function runTests() {
       'desc drives straight to Refresh (got ' + txt('env-empty-desc') + ')');
     t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('Pick a location') === -1,
       'desc does NOT re-ask for a location once one is picked (got ' + txt('env-empty-desc') + ')');
+    // …and the OTHER half of the same rule: when no refresh CAN be offered (here
+    // the transport is gone), the strip must not send the user to a control that
+    // cannot be there — the body's ↻ was removed, and the header Stale chip only
+    // renders for a genuinely stale payload. It states the state instead.
+    {
+      const sbNo = buildSandbox({ overrides: { i18nDict: i18n } });
+      runDesigner(sbNo);
+      sbNo.sandbox.window.globalMountTripDesignerView(sbNo.canvas);
+      const stNo = sbNo.sandbox.window.__tripDesignerState;
+      stNo.origin = '38.9839,-3.9298';
+      stNo.originLat = 38.9839; stNo.originLon = -3.9298; stNo.originName = 'My Location';
+      stNo.startDate = '2026-08-21T08:00';
+      stNo.forecastSource = 'live';
+      sbNo.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
+      sbNo.sandbox.window.__tdLastWeatherData = null;
+      sbNo.sandbox.window.API = undefined;          // no transport -> no refresh
+      sbNo.sandbox.window.cachedRpc = undefined;
+      sbNo.sandbox.tdRefreshEnvironmentPreview(sbNo.canvas, stNo);
+      const descNo = sbNo.canvas.querySelector('[data-bind="env-empty-desc"]');
+      t.assert(descNo && descNo.textContent.indexOf('Refresh') === -1,
+        'no refresh available: desc does NOT promise one (got ' + (descNo && descNo.textContent) + ')');
+      t.assert(descNo && descNo.textContent.indexOf('not available') !== -1,
+        'no refresh available: desc states the state instead (got ' + (descNo && descNo.textContent) + ')');
+    }
     // The merged bar (user request): the guidance lives INSIDE the
     // freshness bar, which still carries the cache/live/offline status +
     // the selected location in its status line.
@@ -15459,9 +15490,12 @@ async function runTests() {
     const descE = sbE.canvas.querySelector('[data-bind="env-empty-desc"]');
     t.assert(envEmptyE && envEmptyE.hidden === false,
       'no location: strip visible (hidden=' + (envEmptyE && envEmptyE.hidden) + ')');
+    // The pick-a-location guidance stays, and it no longer ends in a promise to
+    // press a control the card does not have (the body's ↻ was removed; the
+    // header Stale chip owns the refresh path and only renders when stale).
     t.assert(descE && descE.textContent.indexOf('Pick a location') !== -1
-      && descE.textContent.indexOf('Refresh') !== -1,
-      'no location: desc keeps the pick-a-location guidance (got ' + (descE && descE.textContent) + ')');
+      && descE.textContent.indexOf('Refresh') === -1,
+      'no location: desc keeps the pick-a-location guidance without promising a refresh (got ' + (descE && descE.textContent) + ')');
     t.assert(descE && descE.textContent.indexOf('for .') === -1
       && descE.textContent.indexOf('for ') === -1,
       'no location: desc has no dangling {loc} suffix (got ' + (descE && descE.textContent) + ')');
