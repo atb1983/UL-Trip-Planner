@@ -4423,7 +4423,7 @@ function atGearPackedRatio() {
     } catch (_) {}
     if (!closet.length) {
       try {
-        var rawCloset = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        var rawCloset = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
         if (rawCloset) closet = JSON.parse(rawCloset);
       } catch (_) {}
     }

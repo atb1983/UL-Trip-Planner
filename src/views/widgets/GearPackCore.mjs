@@ -3754,7 +3754,7 @@
     } catch (_) {}
     if (!closet.length) {
       try {
-        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
         if (raw) closet = JSON.parse(raw);
       } catch (_) {}
     }
