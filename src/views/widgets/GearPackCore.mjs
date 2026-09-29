@@ -724,7 +724,23 @@
 
   // Normalized name for dedup — strips emoji/punctuation so a planned item
   // ('Puffy Jacket 🧥') and its closet twin ('Puffy Jacket') count as one.
+  // The ONE normalizer (src/services/gearNameKey.mjs, audit D8 / PR-SEP-1). Three
+  // private copies of this judgement existed and disagreed on any name with a
+  // separator — the closet answered "sea to summit", this one "seatosummit" — so
+  // two surfaces could return opposite answers to "do I already own this?".
+  //
+  // The rule is THIS function's, not the other way round: `td_gear_checklist` is
+  // keyed by the name an item was packed under, so this output is load-bearing
+  // for every user's stored packed state and cannot change. The seam exists so
+  // the closet can join it rather than so this can be rewritten.
+  //
+  // Delegates when the module is loaded, and otherwise keeps the identical rule
+  // inline — a pre-boot caller must get the same key, not a different one.
   function _normGearName(n) {
+    try {
+      var seam = (typeof window !== 'undefined') ? window.GearNameKey : null;
+      if (seam && typeof seam.normGearName === 'function') return seam.normGearName(n);
+    } catch (_) {}
     return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
