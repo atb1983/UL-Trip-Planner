@@ -90,7 +90,19 @@
 
   function _readItems() {
     if (typeof window === 'undefined') return [];
-    if (Array.isArray(window.cachedGearItems)) return _healCachedTags(window.cachedGearItems);
+    // An EMPTY `cachedGearItems` must not shadow a persisted closet. The guard
+    // was `Array.isArray(...)`, and `[]` passes it - so once the in-memory global
+    // was emptied (a mass delete sets it to []), every later read returned []
+    // without ever consulting storage, while the panel still DISPLAYED items
+    // fetched from elsewhere. That is why the gear export reported nothing to
+    // export while 41 items were on screen (user report): `_openGearExport`
+    // hands the exporter exactly what this returns.
+    //
+    // An empty global therefore only wins when storage is empty too, which is
+    // the one case where "the closet really is empty" is the correct answer.
+    if (Array.isArray(window.cachedGearItems) && window.cachedGearItems.length) {
+      return _healCachedTags(window.cachedGearItems);
+    }
     try {
       var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
       if (raw) {
