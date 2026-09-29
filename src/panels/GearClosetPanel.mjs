@@ -2801,16 +2801,30 @@
             if (bar) bar.style.width = pct + '%';
           }
 
+          // PR-SEP-5 (D10): the names the server REFUSED. A bulk delete can
+
+
+          // partially fail, and the ones that failed are still in the closet.
+
+
+          var refusedNames = [];
+
+
           var promises = [];
           if (api && itemNames.length) {
             itemNames.forEach(function (nm) {
               var p = api.rpc('deleteGearItemServer', nm)
                 .then(function () { updateProgress(); })
                 .catch(function (err) {
-                  console.warn('[GearCloset] deleteGearItemServer failed for "' + nm + '":', err && err.message || err);
+                  // PR-SEP-5 (D10): identical to the single path, reached
+                  // independently. The enqueue keeps the user's intent; the
+                  // `updateProgress()` that used to follow painted the pruned
+                  // list as though the server had agreed.
                   if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
                     try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
                   }
+                  var refused = (refusedNames || (refusedNames = []));
+                  refused.push(nm);
                   updateProgress();
                 });
               promises.push(p);
@@ -2825,6 +2839,39 @@
 
           Promise.all(promises).finally(function () {
             if (progressEl.parentNode) progressEl.parentNode.removeChild(progressEl);
+            // PR-SEP-5 (D10): a PARTIAL failure must not be rendered as a
+            // finished delete. If anything was refused, put those items back and
+            // CLEAR the fetch flag so the next mount re-reads the server's real
+            // state — setting it true here is what let a failed bulk delete stand
+            // as a completed one for the rest of the session.
+            if (refusedNames && refusedNames.length) {
+              var byName = {};
+              for (var ri = 0; ri < refusedNames.length; ri++) {
+                byName[String(refusedNames[ri] || '').trim().toLowerCase()] = true;
+              }
+              var restore = _readItems().filter(function (it) {
+                var n = String((it && (it.name || it.item || it.displayName)) || '').trim().toLowerCase();
+                return !byName[n];
+              });
+              window.cachedGearItems = restore;
+              if (window.localStorage) {
+                window.localStorage.setItem('td_gear_closet', JSON.stringify(restore));
+                window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(restore));
+              }
+              _notifyGearChanged();
+              slotEl._gearFetched = false;
+              mount(slotEl);
+              var lbl = refusedNames.length === 1
+                ? '"' + refusedNames[0] + '"'
+                : refusedNames.length + ' items';
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast('Could not delete ' + lbl + ' yet. They are still in your closet and the deletes are queued.', 'error');
+              }
+              if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+                globalThis._Logger.warn('[GearCloset] bulk delete partially refused; items restored', { count: refusedNames.length });
+              }
+              return;
+            }
             slotEl._gearFetched = true;
             mount(slotEl);
           });
@@ -3699,17 +3746,24 @@
           api.rpc('deleteGearItemServer', nm)
             .then(function () { finishDelete(); })
             .catch(function (err) {
-              console.warn('[GearCloset] deleteGearItemServer failed for "' + nm + '":', err && err.message || err);
+              // PR-SEP-5 (D10): the enqueue is right — the user's intent is
+              // preserved and will replay. Calling finishDelete() here is what
+              // made the refusal invisible: it re-mounted with _gearFetched
+              // true, so the pruned cache stood in for the server for the rest of
+              // the session. Restore the item and say what actually happened.
               if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
                 try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
               }
-              finishDelete();
+              _restoreRefusedDelete(window.GearClosetPanel && window.GearClosetPanel._slotEl, item, idx, (err && err.message) || err);
             });
         } else {
+          // PR-SEP-5 (D10): no transport at all is the same situation as a
+          // refusal — the server still has the item. Queue it, put it back, and
+              // do not paint a deletion that never happened.
           if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
             try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
           }
-          finishDelete();
+          _restoreRefusedDelete(window.GearClosetPanel && window.GearClosetPanel._slotEl, item, idx, 'no API available');
         }
       };
 
@@ -4295,6 +4349,64 @@
     refresh: mount,
     getContent: function () { return _buildHtml(); }
   };
+
+  // PR-SEP-5 (audit D10, high): a delete the server REFUSED must not be rendered
+  // as one that happened.
+  //
+  // The delete paths are optimistic: `runDelete` prunes the item locally, then
+  // `finishDelete` sets `slotEl._gearFetched = true` and re-mounts — and because
+  // `mount()` only fetches `if (!slotEl._gearFetched)`, that flag deliberately
+  // SKIPS the re-read and paints the pruned cache. On success that is a harmless
+  // optimisation. On failure it is a lie that persists: the catch enqueues
+  // `gear_item_delete` and then calls `finishDelete()` anyway, so the item is
+  // gone from the panel and, with no fetch behind it, STAYS gone for the rest of
+  // the session. It comes back on the next reload — or is silently deleted then,
+  // if the queue replays. Either way the user is shown a state the server never
+  // agreed to. "I deleted it and it was back", and worse, the reverse.
+  //
+  // The honest state after a refused delete is: the item is still there (that is
+  // what the server says), and the request is queued. So it goes back, the fetch
+  // flag is CLEARED so the next mount re-reads the truth, and the user is told
+  // it is queued rather than done. One owner for both the single and bulk paths,
+  // which had the same defect independently.
+  function _restoreRefusedDelete(slotEl, item, idx, reason) {
+    try {
+      var now = _readItems();
+      // Re-insert at the original position so the list does not reshuffle under
+      // the user. Identity first: if the same item is somehow already back
+      // (a refetch restored it), do not add a second copy of it.
+      var already = false;
+      for (var i = 0; i < now.length; i++) {
+        if (now[i] === item) { already = true; break; }
+        if (item && now[i] && item.id != null && now[i].id != null
+          && String(now[i].id) === String(item.id)) { already = true; break; }
+      }
+      if (!already && item) {
+        var at = (typeof idx === 'number' && idx >= 0 && idx <= now.length) ? idx : now.length;
+        now.splice(at, 0, item);
+      }
+      window.cachedGearItems = now;
+      if (window.localStorage) {
+        window.localStorage.setItem('td_gear_closet', JSON.stringify(now));
+        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(now));
+      }
+      _notifyGearChanged();
+      // CLEARED, not set: the next mount must re-read, or the panel keeps
+      // painting a local guess as though it were the server's answer.
+      if (slotEl) { slotEl._gearFetched = false; mount(slotEl); }
+      var label = (item && (item.name || item.item || item.displayName)) || 'item';
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Could not delete "' + label + '" yet. It is still in your closet and the delete is queued.', 'error');
+      }
+      if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+        globalThis._Logger.warn('[GearCloset] delete refused; item restored', { name: label, reason: reason });
+      }
+    } catch (err) {
+      if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+        globalThis._Logger.warn('[GearCloset] could not restore a refused delete', { error: (err && err.message) || err });
+      }
+    }
+  }
 
   // PR-SEP-4c (audit D4): a copy the server did not take must not sit in the
   // closet pretending it did. One owner, mirroring _rollbackInlineRename.
