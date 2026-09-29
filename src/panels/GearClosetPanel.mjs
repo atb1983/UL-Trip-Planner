@@ -3739,9 +3739,13 @@
       var dup = Object.assign({}, item);
       delete dup.id;
       delete dup._id;
-      dup.name = (dup.name || dup.displayName || 'Item') + ' (Copy)';
+      // PR-SEP-4c (D4): a minted name that is not already owned, so pressing
+      // Duplicate twice yields "<name> (Copy)" and "<name> (Copy 2)" rather than
+      // two identical rows where the second silently overwrote the first.
+      dup.name = _mintDuplicateName(items, dup.name || dup.displayName || 'Item');
 
       items.push(dup);
+      var dupIndex = items.length - 1;
       window.cachedGearItems = items;
       try {
         if (window.localStorage) {
@@ -3764,7 +3768,20 @@
         // (audit D1, data loss). This path is the user's explicit "create it
         // anyway" from the duplicate prompt, so it opts in deliberately - which
         // is the only way a duplicate is ever written.
-        window.API.rpc('addGearItemServer', dup, { allowDuplicate: true }).catch(function () { });
+        // PR-SEP-4c (D4): the failure was swallowed with `.catch(function () {})`,
+        // which is this session's recurring character — a write that reports
+        // success and changes nothing. Worse here, because the local list keeps
+        // the phantom copy and `_gearFetched` stays true, so the closet shows a
+        // row the server never took until something forces a refetch.
+        //
+        // A duplicate is a DELIBERATE duplicate, so the opt-in is right; but a
+        // failure must roll the local push back and say so, exactly as a refused
+        // rename does (PR-SEP-4b). The rollback is the point — the name is
+        // already unique, so the retry the user makes will mint a fresh one.
+        window.API.rpc('addGearItemServer', dup, { allowDuplicate: true })
+          .then(null, function (err) {
+            _rollbackDuplicateCopy(slotEl, dupIndex, dup, (err && err.message) || 'save failed');
+          });
       }
 
       var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
@@ -4278,6 +4295,73 @@
     refresh: mount,
     getContent: function () { return _buildHtml(); }
   };
+
+  // PR-SEP-4c (audit D4): a copy the server did not take must not sit in the
+  // closet pretending it did. One owner, mirroring _rollbackInlineRename.
+  function _rollbackDuplicateCopy(slotEl, dupIndex, dup, reason) {
+    try {
+      var now = _readItems();
+      // Remove by identity first, then by index: an intervening edit can have
+      // re-ordered the array, and removing the wrong row would be a second
+      // silent data loss on top of the first.
+      var at = -1;
+      for (var i = 0; i < now.length; i++) {
+        if (now[i] === dup) { at = i; break; }
+        if (i === dupIndex && now[i] && dup && now[i].name === dup.name) { at = i; break; }
+      }
+      if (at >= 0) now.splice(at, 1);
+      window.cachedGearItems = now;
+      if (window.localStorage) {
+        window.localStorage.setItem('td_gear_closet', JSON.stringify(now));
+        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(now));
+      }
+      _notifyGearChanged();
+      if (slotEl) { slotEl._gearFetched = false; mount(slotEl); }
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Could not duplicate "' + (dup.name || 'item') + '". It was not saved.', 'error');
+      }
+      if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+        globalThis._Logger.warn('[GearCloset] duplicate copy not saved', { name: dup.name, reason: reason });
+      }
+    } catch (err) {
+      if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+        globalThis._Logger.warn('[GearCloset] duplicate rollback failed', { error: (err && err.message) || err });
+      }
+    }
+  }
+
+  // PR-SEP-4c (audit D4): mint a duplicate name that is NOT already owned.
+  //
+  // Pressing Duplicate twice used to mint the same "<name> (Copy)" both times,
+  // so the local list held two rows with one name, the sheets upsert overwrote
+  // the first copy, and the panel showed two `(Copy)` rows while the server held
+  // one — until the next mount cleared `_gearFetched` and the phantom vanished.
+  //
+  // The ownership test goes through the ONE normalizer (PR-SEP-1 / D8) rather
+  // than a fresh comparison, which is the whole point of having built it: this
+  // is a third surface that needed to know "do I already own this?", and a
+  // private string compare here is how the three-way split happened again.
+  function _mintDuplicateName(items, base) {
+    var norm = (window.GearNameKey && typeof window.GearNameKey.normGearName === 'function')
+      ? function (n) { return window.GearNameKey.normGearName(n); }
+      // Same rule, inline, for a pre-boot call before the seam loads.
+      : function (n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    var taken = {};
+    for (var i = 0; i < items.length; i++) {
+      var key = norm((items[i] && (items[i].name || items[i].item)) || '');
+      if (key) taken[key] = true;
+    }
+    var stem = String(base || 'Item');
+    var first = stem + ' (Copy)';
+    if (!taken[norm(first)]) return first;
+    // Numbered rather than timestamped: "(Copy 2)" reads as a duplicate of the
+    // original, where a timestamp reads as a different product.
+    for (var n = 2; n < 1000; n++) {
+      var candidate = stem + ' (Copy ' + n + ')';
+      if (!taken[norm(candidate)]) return candidate;
+    }
+    return stem + ' (Copy ' + Date.now() + ')';
+  }
 
   // PR-SEP-4b (audit D3): undo a refused rename, and say so. One owner, so the
   // inline path and any future caller cannot each invent a rollback.
