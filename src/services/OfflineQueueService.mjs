@@ -94,6 +94,28 @@ function clearQueue() {
 function registerHandler(type, handlerFn) {
   if (typeof type !== 'string' || typeof handlerFn !== 'function') return;
   _handlers.set(type, handlerFn);
+  // Registering a handler is the moment a PERSISTED intent becomes actionable,
+  // so it is a drain trigger in its own right. Without this the queue only
+  // ever flushed on an `online` / connection-change event, so work queued
+  // before the last reload sat untouched until the user's network happened to
+  // toggle — which for a delete means the item stayed on the server and came
+  // back on the next fetch, with nothing to explain the gap.
+  //
+  // Best-effort and non-blocking: a handler may be registered very early, long
+  // before the surfaces that need it have mounted, and `flush()` already
+  // preserves any item whose handler is still missing.
+  //
+  // `setTimeout` itself is probed, not just the flush: this is a service that
+  // runs in bare sandboxes as well as the browser, and a bare ReferenceError
+  // here would propagate out of `registerHandler` and take the caller with it —
+  // registering a handler must never be able to fail.
+  if (typeof setTimeout === 'function') {
+    setTimeout(() => {
+      try { flush(); } catch (_) { /* best-effort */ }
+    }, 0);
+  } else {
+    try { flush(); } catch (_) { /* best-effort */ }
+  }
 }
 
 function unregisterHandler(type) {
@@ -150,6 +172,12 @@ function start() {
   if (_started) return;
   _started = true;
   if (typeof window !== 'undefined') {
+    // Drain anything a previous session left behind. `start()` runs on boot,
+    // which is the one moment a queue persisted by a session that ended
+    // mid-write can still be honoured — the `online` listeners below only fire
+    // on a TRANSITION, so a device that was already online when the app closed
+    // would otherwise never drain it at all.
+    try { flush(); } catch (_) {}
     window.addEventListener('online', () => {
       try { flush(); } catch (_) {}
     });

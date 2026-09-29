@@ -138,14 +138,66 @@ test('the offline replay handler deliberately does NOT treat `persisted:false` a
 test('a `persisted: false` delete is routed into the D10 recovery machinery', () => {
   // Checking is not enough: the refusal has to reach the same restore + toast
   // + queue path a rejection reaches, or the item still vanishes silently.
-  const sites = [...PANEL_CODE.matchAll(/res\.persisted\s*===\s*false/g)];
-  assert.equal(sites.length, 2, 'expected the check on both delete paths; found ' + sites.length);
-  for (const m of sites) {
-    const after = PANEL_CODE.slice(m.index, m.index + 700);
-    assert.match(after, /enqueue\('gear_item_delete'/,
-      'a `persisted: false` delete must queue the intent for replay');
-    assert.match(after, /_restoreRefusedDelete|notFound|refused/,
-      'a `persisted: false` delete must restore the item / mark it refused, not let it vanish');
+  //
+  // Anchored on the delete CALL SITES rather than on a count of the string
+  // `persisted === false`. The write-ahead path mentions the field a second
+  // time per call site (the guard that clears the queued intent only on a real
+  // delete), so counting occurrences reported four for two paths and would have
+  // failed on correct code — the same brittleness that made
+  // `refused-delete` pin a literal `.then(function () {…})` shape.
+  const sites = [...PANEL_CODE.matchAll(/api\.rpc\('deleteGearItemServer'/g)];
+  assert.equal(sites.length, 3,
+    'expected 3 delete call sites (single + bulk + the replay handler); found ' + sites.length);
+  for (const [i, m] of sites.entries()) {
+    const window = PANEL_CODE.slice(m.index, m.index + 1400);
+    const thenAt = window.indexOf('.then(');
+    if (thenAt === -1) continue; // the replay handler returns the promise directly
+    // Wide enough to clear the write-ahead comment block that now precedes the
+    // success branch — a window sized to the old shape would report correct
+    // code as missing its recovery, which is worse than no assertion.
+    const thenBlock = window.slice(thenAt, thenAt + 2200);
+    assert.match(thenBlock, /res\.persisted\s*===\s*false/,
+      'delete call site #' + i + ' does not branch on `persisted`');
+    assert.match(thenBlock, /enqueue\('gear_item_delete'/,
+      'delete call site #' + i + ' must keep the intent queued when the server matched nothing');
+    assert.match(thenBlock, /_restoreRefusedDelete|notFound|refused/,
+      'delete call site #' + i + ' must restore the item / mark it refused, not let it vanish');
+  }
+});
+
+test('a delete records its intent BEFORE sending, and clears it only on a real delete', () => {
+  // The durability half. Reported as: "the closet shows 0 after restarting,
+  // then a fetch brings the previously deleted items back" — the delete was
+  // never lost, it was never FINISHED. The local prune is immediate and
+  // persisted; the server delete was fire-and-forget and the queue was reached
+  // only from the FAILURE path, so closing the app mid-request aborted it,
+  // nothing rejected, and the intent evaporated with the tab.
+  //
+  // So the intent is written ahead of the request and cleared only once the
+  // server confirms — and `persisted: false` (matched no row) must NOT clear
+  // it, because the delete is still owed.
+  // The REPLAY handler is the queue's own consumer: it is where a queued
+  // intent is honoured, so requiring it to record an intent first would be
+  // asking it to queue itself. It is excluded by name, and the exclusion is
+  // asserted rather than assumed.
+  const replayAt = PANEL_CODE.indexOf("registerHandler('gear_item_delete'");
+  assert.ok(replayAt > -1, 'the gear_item_delete replay handler is gone');
+  const sites = [...PANEL_CODE.matchAll(/api\.rpc\('deleteGearItemServer'/g)];
+  for (const [i, m] of sites.entries()) {
+    if (m.index > replayAt) continue; // the replay handler
+    const before = PANEL_CODE.slice(Math.max(0, m.index - 1400), m.index);
+    const after = PANEL_CODE.slice(m.index, m.index + 2400);
+    assert.match(before, /enqueue\('gear_item_delete'/,
+      'delete call site #' + i + ' sends the request with no intent recorded first — an app closed '
+      + 'mid-flight loses the delete entirely');
+    const thenAt = after.indexOf('.then(');
+    assert.ok(thenAt > -1, 'delete call site #' + i + ' has no .then');
+    const thenBlock = after.slice(thenAt, thenAt + 2200);
+    assert.match(thenBlock, /remove\(intentId\)/,
+      'delete call site #' + i + ' never clears the queued intent on success');
+    assert.match(thenBlock, /!\(res && res\.persisted === false\)/,
+      'delete call site #' + i + ' clears the intent even when the server matched nothing — the '
+      + 'delete is still owed and must replay');
   }
 });
 
