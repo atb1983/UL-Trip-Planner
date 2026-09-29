@@ -1165,12 +1165,66 @@ if (typeof window !== 'undefined') {
   // Also handles alias remapping (mirrors mountPanel) and deployed-mode
   // inline panels (at-insp-* elements in ActiveTripView).
   TripDialed.register('globalShowPanel', function globalShowPanel(panelId, props) {
-    if (!panelId) return;
+    if (!panelId) return false;
     // Alias support (mirrors mountPanel).
     if (panelId === 'history') panelId = 'trip-history';
     if (panelId === 'gear') panelId = 'gear-closet';
+
+    // ── D17 (audit PR-SEP-11): the Active Trip branch ──────────────────
+    // This function used to exist TWICE. `ActiveTripView.mjs` declared its own
+    // `globalShowPanel` and assigned it to `window` at include time — and since
+    // index-shell.html includes InspectorSlot at :1562 and ActiveTripView at
+    // :1918, the AT copy was installed LAST and silently replaced the shell's.
+    //
+    // The two were not interchangeable, and the difference was a correctness
+    // bug rather than a style one. The AT copy has NO WidgetRegistry FullWidget
+    // bridge, and when an id matched nothing it substituted the FIRST inline
+    // panel it could find:
+    //
+    //     if (!panelEls[panelName] && keys.length > 0) { panelName = keys[0]; }
+    //
+    // The rail dispatches every non-map tool tab through `globalShowPanel`
+    // (`RailMounts.mjs:399`), and `pitch` / `journal` are ids only the BRIDGE
+    // can open — so after entering an Active Trip, clicking Pitch either opened
+    // the panel or landed on an unrelated one, depending on which copy had won.
+    //
+    // So the AT's routing is now an explicit BRANCH here rather than a second
+    // implementation, and its silent substitution is gone (below). The AT copy
+    // in ActiveTripView.mjs no longer assigns this global.
+    if (panelId === 'preferences') {
+      if (window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('preferences', props); return true; } catch (_) {}
+      }
+    }
+    // AT side-panel names that are not rail tabs map to their canonical tab
+    // (the 🚀 Active tab), so the rail highlight and `td_rail_active` stay in
+    // sync with the panel that actually opened.
+    var AT_RAIL_TAB_FOR_PANEL = { activetrip: 'active', 'active-trip': 'active', depart: 'active' };
+    var atRouter = (typeof window !== 'undefined') ? window.atRoutePanelToSideInspector : null;
+    if (typeof atRouter === 'function') {
+      try {
+        if (atRouter(panelId, props)) {
+          var atRailTabId = AT_RAIL_TAB_FOR_PANEL[panelId] || panelId;
+          var atRail = document.getElementById('shell-rail');
+          if (atRail) {
+            var atTabs = atRail.querySelectorAll('.rail-tab[data-tab]');
+            for (var t = 0; t < atTabs.length; t++) {
+              var on = atTabs[t].getAttribute('data-tab') === atRailTabId;
+              atTabs[t].setAttribute('aria-selected', on ? 'true' : 'false');
+              atTabs[t].setAttribute('tabindex', on ? '0' : '-1');
+            }
+          }
+          try {
+            if (window.localStorage) window.localStorage.setItem('td_rail_active', atRailTabId);
+          } catch (_) {}
+          return true;
+        }
+      } catch (_) { /* fall through to the shell's own routing */ }
+    }
+
     var insp = window.globalRightInspector;
-    if (!insp) return;
+    if (!insp) return false;
     var panel = insp.getPanel(panelId);
 
     // ── WidgetRegistry bridge: FullWidget variants ──────────────
