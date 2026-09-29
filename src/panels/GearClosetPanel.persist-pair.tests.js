@@ -61,3 +61,17 @@ test('the pair is read with the same precedence the writer keeps', () => {
     'the read still prefers td_gear_closet — the precedence the writer pair relies on',
   );
 });
+
+test('an EMPTY cachedGearItems does not shadow the persisted closet', () => {
+  // The read rule the export bug exposed. `Array.isArray([])` is true, so the
+  // old guard let an emptied in-memory global shadow storage forever: the panel
+  // displayed items from elsewhere while every `_readItems()` caller - including
+  // the exporter - got []. Pinned on the source because the failure is a
+  // property of the guard, not of one render.
+  const src = fs.readFileSync(SRC, 'utf8');
+  assert.ok(
+    /Array\.isArray\(window\.cachedGearItems\) && window\.cachedGearItems\.length/.test(src),
+    'the cachedGearItems fast path is guarded on LENGTH, not just isArray - an empty ' +
+    'global must fall through to the persisted copy or the export reads empty',
+  );
+});
