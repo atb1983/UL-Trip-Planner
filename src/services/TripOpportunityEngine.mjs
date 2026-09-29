@@ -651,13 +651,36 @@ export function evaluateOpportunities(draft, weatherData, opts) {
       var _tripStartMs = _startD.getTime();
       var _tripEndMs = _tripStartMs + durationHours * 3600000;
       if (_tripStartMs <= _ghEndMs && _tripEndMs >= _ghStartMs) {
+        // The advisory is only useful if it says WHEN. It already computes the
+        // window it tested against — sunset−60min → sunset — and then threw
+        // both numbers away, so the card said "plan to reach viewpoints 45
+        // minutes before local sunset" without ever naming a clock time the
+        // user could act on (user report: "cool but we don't know when").
+        //
+        // The window is stated in the TITLE, next to the badge, because that is
+        // the line the card scans; the `sub` keeps the advice. Both labels come
+        // from the same two milliseconds the overlap test used, so the sentence
+        // cannot disagree with the rule that produced it.
+        var _ghFrom = _fmtClock(_ghStartMs);
+        var _ghTo = _fmtClock(_ghEndMs);
         opportunities.push({
           id: 'opp_golden_hour',
           icon: '🌅',
           badge: _badge('PHOTO'),
           tag: 'photo',
-          title: _t('widget.insights.opp.goldenHour', 'Golden trail light window'),
-          sub: _t('widget.insights.opp.goldenHourSub', 'Soft, directional light creates warm relief. Plan to reach scenic viewpoints 45 minutes before local sunset.'),
+          // A window that starts before the trip is clipped to the trip's own
+          // start, so the pair is a time the user is actually on the trail for
+          // rather than a window the rule merely overlapped.
+          title: _t('widget.insights.opp.goldenHour', 'Golden trail light window ({from}–{to})', {
+            from: _tripStartMs > _ghStartMs ? _fmtClock(_tripStartMs) : _ghFrom,
+            to: _ghTo
+          }),
+          sub: _t('widget.insights.opp.goldenHourSub', 'Soft, directional light creates warm relief. Plan to reach scenic viewpoints 45 minutes before local sunset ({sunset}).', { sunset: _ghTo }),
+          // The window travels with the advisory so a surface can place it
+          // without re-deriving the rule (and so a second surface can never
+          // state a different one).
+          windowFromMs: _tripStartMs > _ghStartMs ? _tripStartMs : _ghStartMs,
+          windowToMs: _ghEndMs,
           valuation: 'good',
           type: 'opportunity',
           severity: 'low',

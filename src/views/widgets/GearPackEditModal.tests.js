@@ -250,6 +250,82 @@ context.renderGearPackEditFooter(unrenderedFooter, {
 assert(/19 of 67 Packed/.test(unrenderedFooter.innerHTML),
   'with no rows rendered the footer still falls back to the checklist universe');
 
+// The DEAD WEIGHT tab shows a review list, not the checklist, so the footer
+// that captions the checklist (bar + Pack All / Unpack All / Summary) was
+// captioning a list that was not on screen — and its three bulk actions
+// packed rows the user was not looking at (user report: with Dead weight
+// selected, the footer "should be hidden"). It keeps ONE control: the green
+// confirm CTA, relabelled, because its counts were the same contradiction.
+const dwFooter = makeFooterNode(['Tent', 'Stove', 'Quilt']);
+let dwConfirmed = 0;
+let dwPacked = 0;
+context.renderGearPackEditFooter(dwFooter, {
+  mode: 'deadweight',
+  progress() { return { packed: 20, total: 68, pct: 29 }; },
+  packedKeys() { return { tent: true, stove: true, quilt: true }; },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return { packedComplete: true }; },
+  t(key, fallback) { return fallback; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll() { dwPacked++; },
+  onUnpackAll() { dwPacked++; },
+  onSummary() {},
+  onConfirm() { dwConfirmed++; },
+  refresh() {},
+});
+const dwHtml = dwFooter.innerHTML;
+assert(dwHtml.indexOf('gw-pp-track') === -1 && dwHtml.indexOf('gw-pp-col') === -1
+  && dwHtml.indexOf('data-gw-pack-all') === -1 && dwHtml.indexOf('data-gw-unpack-all') === -1
+  && dwHtml.indexOf('data-gw-summary') === -1,
+  'the deadweight tab hides the progress card and all three bulk actions');
+assert(dwHtml.indexOf('Packed (') === -1 && dwHtml.indexOf('20 of 68') === -1
+  && dwHtml.indexOf('Confirm gear packed') === -1,
+  'the deadweight tab states no pack fraction — the numbers it hid are the ones it no longer claims');
+assert(/data-gw-confirm/.test(dwHtml) && /gw-confirm-btn dialed/.test(dwHtml) && />OK</.test(dwHtml),
+  'the deadweight tab keeps the green confirm CTA, relabelled to a plain OK');
+dwFooter.querySelector('[data-gw-confirm]').fn({ stopPropagation() {} });
+assert(dwConfirmed === 1 && dwPacked === 0,
+  'the OK is the same confirm control and never packs anything on the way');
+// An empty pack still takes the empty-state branch, exactly as the full
+// footer's confirm does — the tab changed the LABEL, not the action.
+const dwEmptyFooter = makeFooterNode([]);
+let dwEmpty = 0;
+context.renderGearPackEditFooter(dwEmptyFooter, {
+  mode: 'deadweight',
+  progress() { return { packed: 0, total: 0, pct: 0 }; },
+  confirmState() { return {} },
+  onConfirmEmpty() { dwEmpty++; },
+  onConfirm() { dwEmpty += 10; },
+});
+dwEmptyFooter.querySelector('[data-gw-confirm]').fn({ stopPropagation() {} });
+assert(dwEmpty === 1,
+  'the deadweight OK still delegates the empty-state message instead of confirming');
+// Any other mode keeps the full checklist footer.
+const editTabFooter = makeFooterNode(['Tent', 'Stove']);
+context.renderGearPackEditFooter(editTabFooter, {
+  mode: 'edit',
+  progress() { return { packed: 1, total: 2, pct: 50 }; },
+  packedKeys() { return { tent: true } },
+  packedHas(keys, name) { return String(name).toLowerCase() === 'tent'; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return {} },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll() {}, onConfirm() {}, refresh() {},
+});
+assert(/data-gw-pack-all/.test(editTabFooter.innerHTML) && /gw-pp-track/.test(editTabFooter.innerHTML),
+  'the checklist tab is untouched — only the deadweight tab changes');
+
 let toggled = '';
 const deadweightButton = {
   attrs: { 'data-gp-dw-name': 'Puffy <Jacket>' },

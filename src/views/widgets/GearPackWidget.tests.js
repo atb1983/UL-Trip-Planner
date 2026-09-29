@@ -10434,15 +10434,31 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'every icon key the modal requests exists in the real UL_ICONS registry (referenced '
         + keys.length + ', missing: ' + (missing.join(',') || 'none') + ')');
 
+    // `active: true` opens the modal on DEAD WEIGHT instead — the default for a
+    // live trip (`_gpEditSegState('active').def`). That tab has its own
+    // one-control footer, so the two setups are the two footer shapes; the
+    // checklist footer and the deadweight content are each asserted against the
+    // state that actually shows them.
     function setup(sandboxOpts) {
+      const active = !!(sandboxOpts && sandboxOpts.active);
+      const opts = Object.assign({}, sandboxOpts || {});
+      delete opts.active;
       const sb = buildSandbox(Object.assign({
         storage: {
           'td_shell_designer_draft': '{"origin":"Sierra"}',
-          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+          // PRE-DEPLOY so the modal opens on the CHECKLIST tab (`def: 'edit'`)
+          // unless `active` asks for the live-trip default. This group is about
+          // the checklist footer's five emoji controls, so it must be looking at
+          // the checklist; the active variant is asserted separately below.
+          'td_active_trip_confirm_state': JSON.stringify({
+            weatherConfirmed: true,
+            packedComplete: true,
+            tripState: active ? 'active' : 'pre-deploy',
+          }),
           'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Quilt': true }),
           'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': false, 'Quilt': true }),
         },
-      }, sandboxOpts || {}));
+      }, opts));
       const md = buildModalDoc();
       sb.sandbox.document = md.document;
       sb.sandbox.window.mountGearWeightWidget = function (el) { el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
@@ -10529,11 +10545,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and no two footer buttons share a glyph — they are told apart BY the glyph now that color: is gone (got: '
         + glyphs.join(' ') + ')');
 
-    // 4. Dead-weight rows: the used/unused state is an icon + a word.
-    const dw = String(live.mainEl.innerHTML);
+    // 4. Dead-weight rows: the used/unused state is an icon + a word. A live
+    //    trip opens on this tab, so it is the active setup's panel.
+    const dwLive = setup({ active: true });
+    const dw = String(dwLive.mainEl.innerHTML);
     t.assert(dw.indexOf('gp-em-dw-total-ico') !== -1 && dw.indexOf('gp-em-dw-state-ico') !== -1,
       'the dead-weight total and each used/unused state draw a shared icon');
-    t.assert(!/['"]\s*[\u2713\u2714\u2717\u2718\u274C\u2705]/u.test(dw) && dw.indexOf('Unused') !== -1 && dw.indexOf('Used') !== -1,
+    t.assert(!/['"]\s*[✓✔✗✘❌✅]/u.test(dw) && dw.indexOf('Unused') !== -1 && dw.indexOf('Used') !== -1,
       'the used/unused state reads as a word, not a ✓/✗ glyph');
 
     // 5. Accessibility: the icon is decorative, the control keeps its name.
@@ -10559,6 +10577,36 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the missing-registry path emits no empty icon spans in the head chrome');
     t.assert(bare.head.indexOf('Dead Weight') !== -1 || bare.head.indexOf('Edit Pack') !== -1,
       'the fallback still states the segmented labels as readable text');
+
+    // 7. The DEAD WEIGHT tab's footer is a DIFFERENT footer, and it is the one
+    //    a live trip opens on. It showed the checklist footer — bar, Pack All,
+    //    Unpack All, Summary and a CTA badged "20 of 68 Packed" — underneath a
+    //    list of dead-weight reviews that was not the checklist, so its three
+    //    bulk actions packed rows nobody was looking at (user report: with Dead
+    //    weight selected the footer "should be hidden"). It keeps ONE control:
+    //    the green confirm CTA, relabelled, since its counts were the same
+    //    contradiction one element smaller.
+    const dwFoot = dwLive.footHtml;
+    t.assert(dwFoot.indexOf('gw-pp-track') === -1 && dwFoot.indexOf('gw-pp-col') === -1
+      && dwFoot.indexOf('data-gw-pack-all') === -1 && dwFoot.indexOf('data-gw-unpack-all') === -1
+      && dwFoot.indexOf('data-gw-summary') === -1,
+      'the dead-weight tab hides the progress card and all three bulk actions');
+    t.assert(dwFoot.indexOf('Packed (') === -1 && dwFoot.indexOf('Confirm gear packed') === -1
+      && dwFoot.indexOf('Gear Confirmed') === -1,
+      'and states no pack fraction at all — the numbers it hid are the ones it no longer claims');
+    t.assert(dwFoot.indexOf('data-gw-confirm') !== -1
+      && dwFoot.indexOf('gw-confirm-btn dialed') !== -1
+      && dwFoot.indexOf('gw-confirm-subtext') === -1,
+      'it keeps the green confirm CTA, without the checklist subline');
+    t.assert(dwFoot.indexOf('>OK<') !== -1,
+      'relabelled to a plain OK (got: ' + (dwFoot.match(/gw-confirm-lbl">([^<]*)</) || [])[1] + ')');
+    // Same glyph rules as the checklist footer: one per control, decorative,
+    // and never standing in for the control's name.
+    t.assert(dwFoot.indexOf('ul-ico-svg') === -1
+      && (dwFoot.match(/<span class="gp-em-foot-ico" aria-hidden="true">/g) || []).length === 1,
+      'the ack draws exactly one inline glyph and no stroke icon');
+    t.assert(/<span class="gw-confirm-lbl">OK<\/span>/.test(dwFoot),
+      'the control keeps a readable label, so the glyph is never the name');
   });
 
   await tester.group('Edit Pack modal belongs to the surface that opened it', (t) => {
@@ -11052,6 +11100,52 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       const n = (dict.match(new RegExp("'widget\\.gearpack\\.v2\\." + k + "':", 'g')) || []).length;
       t.assert(n === 2, 'i18n key widget.gearpack.v2.' + k + ' present in BOTH locales (got ' + n + ')');
     });
+
+    // The card's fraction must describe the LIST it draws. It used to take its
+    // pair from `o.progress` (gearPackChecklistProgress), whose denominator is
+    // `_gearUniverse` — the plan ∪ ghosts ∪ the whole GEAR CLOSET — so a user
+    // who owns 68 items and packs 19 read "20 / 68 items packed for this trip"
+    // and "29%" directly above their own 19 rows totalling 3.21 kg (user
+    // report: "it is counting the gear closet total items"). This is the same
+    // defect the Edit Pack footer was corrected for.
+    (function () {
+      const sb = buildSandbox();
+      const list = [
+        { _name: 'Sun Hoody', category: 'Clothing', weight: 180, _badge: 'OPTIONAL' },
+        { _name: 'Headlamp', category: 'Essentials', weight: 60, _badge: 'RECOMMENDED' },
+        { _name: 'UL Canister Stove', category: 'Cook & Hydration', weight: 180 },
+        { _name: 'Water Filter', category: 'Cook & Hydration', weight: 90 },
+      ];
+      const packed = {
+        'Sun Hoody': true, 'Headlamp': true,
+        'UL Canister Stove': true, 'Water Filter': false,
+      };
+      // A closet far bigger than the trip's pack, which is the reported state.
+      const closetProgress = { packed: 20, total: 68, pct: 29 };
+      const m = sb.sandbox.buildGearPackSummaryV2Model({
+        allItems: list,
+        packed: packed,
+        progress: closetProgress,
+      });
+      t.assert(m.packedCount === 3 && m.totalCount === 4,
+        'the fraction counts the pack list, not the 68-item closet (got '
+          + m.packedCount + '/' + m.totalCount + ')');
+      t.assert(m.pct === 75, 'and the percentage follows those rows (got ' + m.pct + '%)');
+      const html = sb.sandbox._buildGearPackSummaryV2Html(m);
+      t.assert(html.indexOf('20 / 68') === -1 && html.indexOf('68') === -1,
+        'the card never states the closet total (got: '
+          + (html.match(/<b>[^<]*<\/b>/) || [''])[0] + ')');
+      t.assert(/3 \/ 4/.test(html) && /75%/.test(html),
+        'it states its own rows instead: 3 / 4 at 75%');
+      // The universe is still the fallback when the card has no list to
+      // describe, so an empty or not-yet-mounted card cannot claim "0 / 0".
+      const empty = sb.sandbox.buildGearPackSummaryV2Model({
+        allItems: [], packed: {}, progress: closetProgress,
+      });
+      t.assert(empty.totalCount === 68 && empty.packedCount === 20,
+        'with no rows rendered the card still falls back to the checklist universe (got '
+          + empty.packedCount + '/' + empty.totalCount + ')');
+    }());
   });
 
   await tester.group('normalized packed identity agrees across render and mutation', (t) => {

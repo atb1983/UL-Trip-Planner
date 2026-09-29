@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _getUsedState, _toggleUsedState } from '/js/widgets/GearPackCore.mjs';
+import { _getUsedState, _toggleUsedState, gearPackChecklistMutation } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -277,19 +277,24 @@ function _getGearPackChecklist() {
 }
 
 // ── Gear checklist persistence (canonical contract) ────────────────────
-// Toggles in this widget's gear tab are REAL pack mutations: they write
-// through to td_gear_checklist (merge, preserving other items) and — when
-// the gear step was already confirmed — invalidate packedComplete so the
-// user must re-confirm (the "changing something → confirm again" rule).
-// Mirrors GearPackWidget's _writeChecklist/_invalidateGearConfirmation.
+// Toggles in this widget's gear tab are REAL pack mutations, and they now go
+// through the ONE owner (`gearPackChecklistMutation`) like every other pack
+// surface: the key is resolved with `_checklistKeyFor`, the plan/ghost/used
+// rows stay in step, and the "changing something → confirm again" invalidation
+// runs once from `_writeChecklist` instead of a private copy here.
 
+// READ-ONLY now: this panel no longer writes the checklist, so this is just
+// the view. It still heals the legacy ARRAY shape (typeof [] === 'object')
+// for the same reason GearPackCore._getPackedState does — an array checklist is
+// a supported state, and a view that rendered it as an empty pack while every
+// other surface listed its rows is the one disagreement this is here to remove.
 function _readChecklist() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return {};
     var raw = window.localStorage.getItem('td_gear_checklist');
     if (raw) {
       var p = JSON.parse(raw);
-      if (p && typeof p === 'object') return p;
+      if (p && typeof p === 'object' && !Array.isArray(p)) return p;
     }
   } catch (_) {}
   return {};
@@ -304,33 +309,36 @@ function _readConfirmState() {
   return null;
 }
 
-function _invalidateGearConfirmation() {
-  try {
-    var cs = _readConfirmState();
-    if (!cs || !cs.packedComplete) return;
-    cs.packedComplete = false;
-    window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(cs));
-    // Re-sync the Active Trip chrome (stepper badge, deploy-row confirm CTA)
-    // so the invalidation is visible immediately. Guarded for non-AT
-    // contexts where the canvas isn't mounted yet.
-    if (typeof window.globalUpdateTripUI === 'function' &&
-        typeof document !== 'undefined' && document.getElementById) {
-      var c = document.getElementById('shell-canvas');
-      if (c) { try { window.globalUpdateTripUI(c); } catch (_) {} }
-    }
-  } catch (_) {}
-}
-
-function _persistGearUpdate(update) {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    var next = _readChecklist();
-    for (var k in (update || {})) {
-      if (Object.prototype.hasOwnProperty.call(update, k)) next[k] = update[k];
-    }
-    window.localStorage.setItem('td_gear_checklist', JSON.stringify(next));
-    _invalidateGearConfirmation();
-  } catch (_) {}
+// The SAME intent, through the ONE owner. This panel used to write the
+// checklist itself, which put two real bugs behind one missing import:
+//
+//  1. It wrote the ROW's own name. The checklist is keyed by the item's name
+//     while the universe is keyed by the NORMALIZED name, so an untick wrote
+//     `{"Puffy Jacket 🧥": true, "Puffy Jacket": false}` and `_packedKeySet`
+//     — which only ever ADDS on `=== true` — still answered "packed". The
+//     checkbox looked unticked here and stayed ticked everywhere else.
+//  2. `_readChecklist` accepted an array (typeof [] === 'object'), and
+//     `JSON.stringify` drops string keys written onto an array, so the merged
+//     write was DISCARDED on the way out. The checkbox moved, the progress bar
+//     updated, and nothing persisted.
+//
+// `gearPackChecklistMutation` resolves the key through `_checklistKeyFor`,
+// keeps the plan/ghost/used rows in step, heals the array shape through
+// `_getPackedState`, and runs the single `_writeChecklist` invalidation + the
+// `td:gear-closet-changed` announcement the private copy skipped — which is
+// what kept the Hydration planner, the Trip Dialer cell and the Briefing gear
+// cell showing pre-toggle counts until they were remounted.
+function _persistGearUpdateThroughCore(entries) {
+  var names = Object.keys(entries || {});
+  if (!names.length) return;
+  for (var i = 0; i < names.length; i++) {
+    try {
+      // `set`, not `toggle`: these callers STATE a value. A toggle would invert
+      // whatever the row already held, so a bulk "check these" would unpack the
+      // rows that were already checked.
+      gearPackChecklistMutation('set', { name: names[i], packed: entries[names[i]] === true });
+    } catch (_) { /* one bad row must not abandon the rest */ }
+  }
 }
 
 function _fmtWt(g) {
@@ -3575,7 +3583,7 @@ function mountActiveTripFull(slotEl, props) {
     else chk.classList.remove('checked');
     if (persist) {
       var name = gearRowName(row);
-      if (name) _persistGearUpdate((function () { var o = {}; o[name] = checked; return o; })());
+      if (name) _persistGearUpdateThroughCore((function () { var o = {}; o[name] = checked; return o; })());
     }
   }
 
@@ -3598,7 +3606,7 @@ function mountActiveTripFull(slotEl, props) {
         setRowChecked(row, true, false);
         if (name) all[name] = true;
       });
-      if (Object.keys(all).length) _persistGearUpdate(all);
+      if (Object.keys(all).length) _persistGearUpdateThroughCore(all);
       updateGearMath();
     });
   }
@@ -3612,7 +3620,7 @@ function mountActiveTripFull(slotEl, props) {
         setRowChecked(row, false, false);
         if (name) all[name] = false;
       });
-      if (Object.keys(all).length) _persistGearUpdate(all);
+      if (Object.keys(all).length) _persistGearUpdateThroughCore(all);
       updateGearMath();
     });
   }

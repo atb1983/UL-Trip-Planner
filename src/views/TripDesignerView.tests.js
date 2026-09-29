@@ -1919,9 +1919,20 @@ async function runTests() {
       'a start pick re-measures the stored fraction (was ' + beforeLen
         + ', now ' + st.durationDays + ')');
     const endNow = sb.sandbox.tdTripEndDate(st);
-    t.assert(endNow && endNow.getDate() === later.getDate() + 1,
+    // Compare CALENDAR days, not day-of-month arithmetic. `later.getDate() + 1`
+    // is only a valid "the next day" whenever the start is not the last day of a
+    // month — and `FUTURE_START` is `now + 90d`, so the day this test runs can
+    // put it on the 31st and ask for a 32nd that does not exist. It failed on
+    // the 1st of a month for exactly that reason (observed 2026-09-29, where
+    // the start lands on Dec 31), reporting a correct end and a broken
+    // expectation. The statement is "the morning after", so compare the two
+    // local dates offset by one day instead.
+    const dayKey = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    const dayAfter = new Date(later.getFullYear(), later.getMonth(), later.getDate() + 1);
+    t.assert(endNow && dayKey(endNow) === dayKey(dayAfter),
       'and the plan still ends the morning after its own start (got '
-        + (endNow && endNow.toISOString()) + ')');
+        + (endNow && endNow.toISOString()) + ', expected the day after '
+        + dayKey(later) + ')');
   });
 
   // Group 8 — Mount does NOT flip the shell mode (mode is flipped by
@@ -2760,7 +2771,14 @@ async function runTests() {
       t.assert(!stF.activity && !stF.intensity, 'reset: activity + intensity blank');
       t.assert(stF.customActivityName === 'Kayaking' && stF.customIntensity === 'low',
         'reset: custom-activity definition persists (user preference, only editable via ✏️ panel)');
-      t.assert(!stF.crew, 'reset: crew blank (Who section cleared)');
+      // Who is NOT blank after reset: the crew leader is always selected, and
+      // that is a render invariant now rather than a seeding nicety. Reset
+      // still clears the PERSISTED selection (so a later mount comes up on the
+      // leader, not an old crew) — it just does not leave the leader off.
+      // The solo MODE is the one thing that may sit alone here.
+      const stFCrewIds = String(stF.crew || '').split(',').map((x) => x.trim()).filter(Boolean);
+      t.assert(stFCrewIds.length <= 1 && (!stF.crew || String(stF.crew).trim().toLowerCase() === 'solo' || stFCrewIds.length === 1),
+        'reset: crew holds at most ONE member (never the stale crew), or the solo mode (got: ' + stF.crew + ')');
       t.assert(!stF.startDate, 'reset: startDate blank (no now prefill)');
       t.assert(stF.durationDays !== 4 && stF.durationDays !== 0.1 && !stF.durationDays,
         'reset: durationDays blank — no 4d/0.1d prefill (got: ' + stF.durationDays + ')');
@@ -6006,9 +6024,23 @@ async function runTests() {
       return el ? String(el.textContent) : null;
     };
 
+    // "The Nth day of a live trip" is a CALENDAR-day statement, and the render
+    // derives it by counting local midnights (`dayIdx` in
+    // tdRefreshEnvironmentPreview). These setups used to express that as
+    // `Date.now() - n*86400000 + 8*3600000` — an instant, not a calendar day.
+    // Past 16:00 local the +8h crosses midnight into the day being counted, so
+    // "2 days ago" resolved to ONE day ago and the last-day case silently
+    // rendered as day 2 (observed at 22:49 CEST: dayIdx 2, not 3), failing on
+    // the clock rather than on the code. Anchored local dates make the
+    // statement exact at every hour.
+    const localDaysAgoAt = (days, hour) => {
+      const n = new Date();
+      return sb.sandbox.tdFormatDateToISO(new Date(n.getFullYear(), n.getMonth(), n.getDate() - days, hour, 0, 0));
+    };
+
     // A 3-day trip that started yesterday: it is on its SECOND day, so a night
     // is still to sleep.
-    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() - 86400000 + 8 * 3600000));
+    st.startDate = localDaysAgoAt(1, 8);
     st.durationDays = 3;
     st.durationSource = '';
     sb.sandbox.window.localStorage.setItem('td_trail_launched', '1');
@@ -6030,7 +6062,7 @@ async function runTests() {
 
     // The LAST day of that trip: there is no wake-up left to recommend, so the
     // depart pill stands down and only the return is stated.
-    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() - 2 * 86400000 + 8 * 3600000));
+    st.startDate = localDaysAgoAt(2, 8);
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const depLast = sb.canvas.querySelector('#td-env-pill-depart');
     t.assert(depLast && depLast.hidden === true,
@@ -11217,8 +11249,109 @@ async function runTests() {
     sb3.sandbox.tdClearForm(sb3.canvas);
     t.assert(!sb3.sandbox.window.localStorage.getItem('td_designer_crew_selection'),
       'reset clears the persisted selection');
-    t.assert(!st3.crew, 'reset leaves Who blank (got ' + st3.crew + ')');
+    // Reset used to leave Who blank. It no longer does, and that is the
+    // contract the user chose: the leader is part of who is going, so a blank
+    // Who was a seeding gap. The persisted KEY is still cleared (asserted
+    // above) — what survives is the leader alone, never the old crew.
+    t.assert(st3.crew === 'alex' || String(st3.crew || '').trim().toLowerCase() === 'solo',
+      'reset leaves the leader selected and does not revive the old crew (got: ' + st3.crew + ')');
+    const st3Html = sb3.canvas._innerHTML || '';
+    t.assert(/data-id="alex"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-id="alex"/.test(st3Html)
+      || /class="crew-member selected"[^>]*data-id="alex"/.test(st3Html),
+      'and the leader row is rendered SELECTED, not just present in state');
   });
+
+  // The leader is a RENDER invariant. It used to be enforced in three
+  // scattered places — the click handler refuses a deselect, the session
+  // restore path forces the leader back in, and a first mount seeds them —
+  // and NONE of them ran on the ordinary render path. So a selection that
+  // arrived without the leader (here: the user's own `__self__` row, with
+  // `state.crew` already set to someone else) rendered the leader with
+  // aria-pressed="false" and no .selected class while the app still called
+  // them the leader (user report).
+  await tester.group('Who crew: the leader is selected on EVERY render path', (t) => {
+    const i18n = minimalI18nDict();
+    const CREW = [
+      { memberId: 'alex', name: 'Alex', emoji: 'A', weight: 75 },
+      { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
+    ];
+    const mount = (opts) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      sb.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify(CREW));
+      if (opts && opts.persist) {
+        sb.sandbox.window.localStorage.setItem('td_designer_crew_selection', opts.persist);
+      }
+      runDesigner(sb);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      return sb;
+    };
+    const rowHtml = (sb, id) => {
+      const all = sb.canvas._innerHTML || '';
+      const at = all.indexOf('data-id="' + id + '"');
+      if (at === -1) return '';
+      return all.slice(all.lastIndexOf('<div class="crew-member', at), at);
+    };
+    const pressed = (sb, id) => /aria-pressed="true"/.test(rowHtml(sb, id));
+    const isSelected = (sb, id) => /class="crew-member selected"/.test(rowHtml(sb, id));
+
+    // (1) The reported path: a selection that already exists and does NOT
+    //     contain the leader. This is the row the user pasted.
+    const sbA = mount({ persist: 'sam' });
+    const stA = sbA.sandbox.window.__tripDesignerState;
+    t.assert(stA.crew && stA.crew.indexOf('alex') !== -1,
+      'a persisted selection lacking the leader gains them (got: ' + stA.crew + ')');
+    t.assert(pressed(sbA, 'alex'),
+      'the leader row renders aria-pressed="true", not "false" (the reported markup)');
+    t.assert(isSelected(sbA, 'alex'),
+      'and carries the .selected class, so the state is stated rather than implied');
+
+    // (2) The leader is the user's own placeholder id, which is the exact row
+    //     in the report: `data-id="__self__"`.
+    const sbB = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbB.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: '__self__', name: 'Alex', emoji: '🔥', weight: 75 },
+      { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
+    ]));
+    sbB.sandbox.window.localStorage.setItem('td_designer_crew_selection', 'sam');
+    runDesigner(sbB);
+    sbB.sandbox.window.globalMountTripDesignerView(sbB.canvas);
+    t.assert(/aria-pressed="true"/.test(rowHtml(sbB, '__self__')),
+      'the __self__ leader row is selected too, not just a real-id leader');
+
+    // (3) A plain first mount still comes up on the leader.
+    const sbC = mount();
+    t.assert(pressed(sbC, 'alex'), 'a first mount still auto-selects the leader');
+
+    // (4) The SOLO MODE is exempt. `crew === 'solo'` is a trip MODE, not a
+    //     member id, and HydrationTrackerWidget / trailTipsData / the
+    //     inspector all match that exact string — appending the leader
+    //     produced `solo,alex`, which matches none of them, so a solo trip
+    //     silently lost its own hydration factor and tips.
+    const sbD = mount();
+    const stD = sbD.sandbox.window.__tripDesignerState;
+    stD.crew = 'solo';
+    sbD.sandbox.tdRenderCrewMembers(sbD.canvas, {});
+    t.assert(stD.crew === 'solo',
+      'the solo mode is left alone — the leader is not appended to it (got: ' + stD.crew + ')');
+
+    // (5) The solo default the adventure-team toggle writes is likewise safe.
+    const sbE = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbE.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify(CREW));
+    runDesigner(sbE);
+    sbE.sandbox.window.globalMountTripDesignerView(sbE.canvas);
+    const stE = sbE.sandbox.window.__tripDesignerState;
+    stE.crew = 'solo';
+    sbE.sandbox.tdRenderCrewMembers(sbE.canvas, {});
+    t.assert(stE.crew === 'solo', 'a re-render never grows the solo mode (got: ' + stE.crew + ')');
+
+    // (6) The non-leaders are still freely selectable, so this is not a
+    //     blanket "everything is selected".
+    const sbF = mount({ persist: 'sam' });
+    const stF = sbF.sandbox.window.__tripDesignerState;
+    t.assert(stF.crew.split(',').indexOf('sam') !== -1 && stF.crew.split(',').length === 2,
+      'the restored non-leader is kept alongside the leader (got: ' + stF.crew + ')');
+  });
+
 
   // Group 26 — Trip Summary rows are the navigation hub: clicking a row
   // (or pressing Enter/Space) expands the target section, flashes it, and
@@ -16932,6 +17065,54 @@ async function runTests() {
         'name-only non-selected chip carries no badge');
     }
   });
+
+  await tester.group('the route icon\'s auto margin is scoped to the BAR, not the applied chip', (t) => {
+      // User report: in the applied-route chip the route name and the "— · —"
+      // meta were not at the left edge.
+      //
+      // The button already set `text-align: left` and is a flex line packed to
+      // the start, so the indent was not an alignment property at all. It was
+      // `.td-route-ico { margin-right: auto }` — ONE declaration shared by two
+      // rows where the icon sits in a DIFFERENT position:
+      //
+      //   .td-route-bar     the icon is the SECOND child (after the trigger),
+      //                      and the auto margin is what parks it and the
+      //                      lifecycle actions at the right end.
+      //   the applied chip  the icon is the FIRST child, and the same auto
+      //                      margin absorbed ALL the free space on its right, so
+      //                      the name and meta were pushed to the far end.
+      //
+      // Measured against the real rule set: the name sat 39.2px in from the
+      // button's left edge (it should be 21px = the icon's 14px + the 7px gap)
+      // and the meta 141.3px.
+      // The BASE rule must carry no auto margin at all.
+      const baseStart = htmlSrc.indexOf('  .td-route-ico {');
+      t.assert(baseStart !== -1, 'the base .td-route-ico rule exists');
+      const baseRule = htmlSrc.slice(baseStart, htmlSrc.indexOf('}', baseStart));
+      t.assert(!/margin-(left|right)\s*:\s*auto/.test(baseRule),
+        'the BASE .td-route-ico rule carries no auto margin — one shared auto margin'
+        + ' did two opposite jobs and pushed the chip\'s name to the far right');
+      // The bar-scoped rule is what keeps the bar's layout intact.
+      t.assert(/\.td-route-bar \.td-route-ico\s*\{[^}]*margin-right:\s*auto/.test(htmlSrc),
+        'the auto margin is scoped to .td-route-bar, where it positions the actions');
+      // An inline margin would defeat the scoping: the chip's icon is the SAME
+      // element, so a same-value inline declaration would win in both contexts.
+      t.assert(!/style="[^"]*margin-right:\s*auto[^"]*"[^>]*class="td-route-ico"|class="td-route-ico"[^>]*style="[^"]*margin-right:\s*auto/.test(mjsSrc),
+        'the icon carries no inline auto margin that would re-apply it inside the chip');
+      // The chip's own free space belongs to the state chip, which is what makes
+      // the name sit flush left beside the glyph.
+      const checkStart = htmlSrc.indexOf('  .td-route-check {');
+      t.assert(checkStart !== -1, 'the state chip rule exists');
+      const checkRule = htmlSrc.slice(checkStart, htmlSrc.indexOf('}', checkStart));
+      t.assert(/margin-left:\s*auto/.test(checkRule),
+        'the "Route" state chip still claims the free space with margin-left: auto');
+      // The icon still leads the chip (it is the first child of the button), so
+      // the fix did not reorder the markup to get its way.
+      const chipAt = mjsSrc.indexOf('id="td-route-applied-btn"');
+      t.assert(chipAt !== -1
+        && mjsSrc.indexOf('class="td-route-ico"', chipAt) < mjsSrc.indexOf('class="td-route-name"', chipAt),
+        'the icon is still the first child of the applied chip, ahead of the name');
+    });
 
   return tester.report();
 }

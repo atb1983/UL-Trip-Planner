@@ -23,7 +23,7 @@
   // The pack-sync mode (AUTO/MANUAL) is owned by the same module: the Gear
   // Pack READS it when deciding whether to render a derived row, so the chip
   // that writes it goes through the one owner rather than restating the key.
-  import { _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState } from '/js/widgets/GearPackCore.mjs';
+  import { _writeChecklist, _getPackedState, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState } from '/js/widgets/GearPackCore.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -371,13 +371,16 @@
   function _readPackMode() { return _readHydrationPackMode(); }
   function _writePackMode(mode) { _writeHydrationPackMode(mode); }
 
+  // Read through the OWNER, which heals the legacy array shape IN PLACE. This
+  // reader had its own `!Array.isArray` guard and turned the array into `{}` —
+  // but every caller of this map then hands the WHOLE map to `_writeChecklist`,
+  // so a device still carrying `["Tent","Stove","Filter"]` lost those three
+  // rows the moment the planner synced its derived water/food lines. The guard
+  // was reading "this shape is not an object" as "there is nothing here", when
+  // GearPackCore had already established that an array checklist is a
+  // SUPPORTED state with a canonical normalization.
   function _readGearChecklist() {
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-      if (!raw) return {};
-      var parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch (_) { return {}; }
+    try { return _getPackedState(); } catch (_) { return {}; }
   }
 
   // Persist the checklist through the ONE canonical seam. This used to write

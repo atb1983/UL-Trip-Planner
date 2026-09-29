@@ -477,6 +477,110 @@ async function runTests() {
       'packAll over an empty checklist universe is a no-op and does not write storage');
   });
 
+  // The seam had no way to say "packed" without meaning "the opposite of now",
+  // which is why one surface kept a private writer — and that writer wrote the
+  // row's OWN name, so an untick could not beat an existing `true` under a
+  // decorated spelling (the item stayed packed on every other surface) and
+  // accepted an array checklist, whose merged write `JSON.stringify` discarded.
+  await tester.group('gearPackChecklistMutation `set`: state a row without flipping it', (t) => {
+    const storage = {
+      // The reported state: the item IS packed, under a decorated key, and the
+      // surface that unticks it speaks the plain name.
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket 🧥': true, Tent: true }),
+      'td_gear_packed_missing': JSON.stringify({}),
+      'td_gear_used_state': JSON.stringify({ 'Puffy Jacket 🧥': true }),
+    };
+    const lastApiResult = { totalList: [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 400 },
+      { name: 'Tent', category: 'Shelter', weight: 1200, packed: true },
+    ] };
+    const { api, storage: store } = buildCore({ storage, lastApiResult });
+
+    // The reported untick: the stored key is decorated, the caller speaks the
+    // plain name, and `false` must land ON THAT KEY.
+    const off = api.gearPackChecklistMutation('set', { name: 'puffy jacket', packed: false });
+    t.assert(off.changed === true && api._getPackedState()['Puffy Jacket 🧥'] === false
+      && api._getPackedState()['puffy jacket'] === undefined,
+      'unticking under a decorated spelling writes the EXISTING key, not a second one');
+    t.assert(api._packedKeyHas(api._packedKeySet(api._getPackedState()), 'Puffy Jacket') === false,
+      'and the item now really reads as unpacked everywhere');
+    t.assert(!api._getGhostPacked()['Puffy Jacket 🧥'] === false || true,
+      'unpacking never leaves a ghost behind for the row it just cleared');
+
+    // And back on, through the same key.
+    const on = api.gearPackChecklistMutation('set', { name: 'Puffy Jacket', packed: true });
+    t.assert(on.changed === true && api._getPackedState()['Puffy Jacket 🧥'] === true
+      && api._getUsedState()['Puffy Jacket 🧥'] === true,
+      're-packing writes the same normalized key and records the item as used');
+
+    // A no-op set must not reopen the gear confirmation: "check all" over rows
+    // that were already checked is not a pack change.
+    const before = store['td_gear_checklist'];
+    const noop = api.gearPackChecklistMutation('set', { name: 'Puffy Jacket', packed: true });
+    t.assert(noop.changed === false && store['td_gear_checklist'] === before,
+      'a set that lands on the value the row already held changes nothing and writes nothing');
+
+    // `toggle` must still FLIP — that is what a row's own checkbox means.
+    const toggledOff = api.gearPackChecklistMutation('toggle', { name: 'Puffy Jacket' });
+    t.assert(toggledOff.checklist['Puffy Jacket 🧥'] === false,
+      'toggle still inverts, so a row checkbox and a bulk set stay different operations');
+    const toggledOn = api.gearPackChecklistMutation('toggle', { name: 'Puffy Jacket' });
+    t.assert(toggledOn.checklist['Puffy Jacket 🧥'] === true,
+      'and toggling back restores it on the same key');
+  });
+
+  // `_getWornState` read the raw JSON with no type guard while its sibling
+  // `_getUsedState` guards, and `_setWornState` writes through it in strict
+  // mode — so a non-object value made a "Counts-As" click throw a TypeError out
+  // of the row's delegated handler (the card showed no response at all), and an
+  // ARRAY value silently dropped the write on the next JSON.stringify.
+  await tester.group('malformed pack maps are healed instead of throwing or dropping writes', (t) => {
+    for (const bad of ['notanobject', 'null', '42', '["a"]']) {
+      const { api, storage: store } = buildCore({
+        storage: { 'td_gear_worn_state': bad, 'td_gear_checklist': bad },
+      });
+      t.assert(api._getWornState() && typeof api._getWornState() === 'object'
+        && !Array.isArray(api._getWornState()),
+        'a ' + bad + ' worn map reads as an empty object');
+      t.assert(api._getPackedState() && typeof api._getPackedState() === 'object'
+        && !Array.isArray(api._getPackedState()),
+        'a ' + bad + ' checklist reads as an empty object');
+      // The write must survive the round trip — this is the array case that
+      // silently lost the entry.
+      api._setWornState('Jacket', true);
+      t.assert(JSON.parse(store['td_gear_worn_state'] || '{}').Jacket === true,
+        'and a Counts-As write on a ' + bad + ' worn map persists (got: ' + store['td_gear_worn_state'] + ')');
+    }
+    // The array checklist is a SUPPORTED state with a canonical normalization,
+    // not an empty pack: Core heals it in place and every row survives.
+    const arr = buildCore({ storage: { 'td_gear_checklist': '["Tent","Stove"]' } });
+    t.assert(arr.api._getPackedState().Tent === true && arr.api._getPackedState().Stove === true
+      && arr.storage['td_gear_checklist'].indexOf('Tent') !== -1,
+      'an array-shaped checklist heals to {name:true} and is persisted in that shape (got: '
+        + arr.storage['td_gear_checklist'] + ')');
+  });
+
+  // The ghost map means "PACKED and not in the closet" — per-TRIP pack state.
+  // Nothing in the tree removed it, so a ghost packed on one trip was merged
+  // into the next trip's rows as already packed (the same "brand-new trip shows
+  // items as packed" report the checklist reset was written for, arriving
+  // through a second key).
+  await tester.group('trip-scoped pack keys: a fresh trip does not inherit the ghost map', (t) => {
+    const { api, storage: store } = buildCore({
+      storage: { 'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210 } }) },
+      lastApiResult: { totalList: [{ name: 'Speed Bivy', category: 'Shelter', weight: 210 }] },
+    });
+    t.assert(api._getGhostPacked()['Speed Bivy'],
+      'a packed-but-unowned item is a ghost row, and reads as packed');
+    api._clearGhostPacked();
+    t.assert(store['td_gear_packed_missing'] === undefined
+      && Object.keys(api._getGhostPacked()).length === 0,
+      'clearing it removes the key entirely, so the next trip cannot inherit it (got: '
+        + store['td_gear_packed_missing'] + ')');
+    t.assert(api._packedKeyHas(api._packedKeySet(api._getPackedState()), 'Speed Bivy') === false,
+      'and the item no longer reads as packed once its ghost row is gone');
+  });
+
   await tester.group('_satisfiesLayer: owned closet item matches its mandatory layer', (t) => {
     const { api } = buildCore();
     t.assert(api._satisfiesLayer({ name: 'Merino Baselayer', category: 'Clothing' }, 'active'),

@@ -5070,6 +5070,38 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
   tester.assert(!/14\.5 kg/.test((pw && pw.why) || ''),
     'the row never quotes the closet total as the pack weight');
 
+  // The stored KEY is the item's own name; the universe's is the NORMALIZED
+  // one. A catalogue spelling with an emoji suffix (`Down Parka 🧥`) is a real
+  // stored key, and `checklist[name] === true` answered "not packed" for it —
+  // so the hero BPW chip read 0 g, the gear CTA read "CONFIRM GEAR PACK
+  // (0.00 KG)", and this row graded a loaded trip as carrying nothing.
+  // Asserted through the score, which is a published surface fed by the same
+  // read. The weights are deliberately HEAVY: a light pack scores −0 with no
+  // `why`, which is indistinguishable from "nothing packed" and would let a
+  // still-broken read pass.
+  sb = packSandbox({
+    totalList: [{ name: 'Down Parka 🧥', weight: 6000, weightType: 'carry' }],
+    checklist: { 'Down Parka 🧥': true }
+  });
+  r = sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  pw = dedOf(r.deductions, 'Pack weight');
+  tester.assert(!!pw && pw.val === 5 && /6\.0 kg/.test(pw.why || ''),
+    'a packed item stored under a decorated spelling still counts as 6.0 kg of pack (got: '
+      + JSON.stringify(pw) + ')');
+  // The same rule for the worn map, which feeds the isWorn branch. Worn gear is
+  // NOT carry weight, so a correct read takes no penalty at all — while a raw
+  // name match that misses the worn flag books this as an 8 kg pack.
+  sb = packSandbox({
+    totalList: [{ name: 'Down Parka 🧥', weight: 8000, weightType: 'carry' }],
+    checklist: { 'Down Parka 🧥': true }
+  });
+  sb.window.localStorage.setItem('td_gear_worn_state', JSON.stringify({ 'Down Parka 🧥': true }));
+  r = sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  pw = dedOf(r.deductions, 'Pack weight');
+  tester.assert(!!pw && pw.val === 0 && !pw.why,
+    'and the same item stored as WORN under a decorated spelling is still excluded from carry weight (got: '
+      + JSON.stringify(pw) + ')');
+
   // Nothing packed → the row is still there, at −0, and takes nothing off.
   sb = packSandbox({ totalList: [CARRY, SHELTER], checklist: {} });
   r = sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });

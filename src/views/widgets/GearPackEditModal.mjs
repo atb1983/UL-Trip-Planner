@@ -50,6 +50,11 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-foot{display:flex;align-items:stretch;justify-content:stretch;gap:14px;padding:12px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
     '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;flex-direction:row;align-items:center;gap:16px;padding:10px 14px;} ' +
     '.gp-em-foot .gw-pp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:200px;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:nowrap;padding:11px 18px;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
+    // Dead weight tab: the progress card is gone, so the ack is the footer's
+    // only child and takes the row. `.gw-confirm-wrap` keeps its desktop
+    // min-width from the shared rule above, so it is reset here — the point of
+    // this footer is that it occupies what is left, not a 200px island.
+    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{justify-content:flex-end;} .gp-em-foot--ack .gw-confirm-wrap{flex:1 1 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:100%;} ' +
     '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
     '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} .gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
@@ -195,6 +200,50 @@ function renderGearPackEditFooter(footEl, context) {
     Object.keys(vars || {}).forEach(function (name) { value = value.split('{' + name + '}').join(String(vars[name])); });
     return value;
   };
+  // ── The DEAD WEIGHT tab is not the checklist, so it does not caption it. ──
+  // `progress`, the bar and Pack All / Unpack All / Summary all describe the
+  // checklist, and in this tab the list on screen is the deadweight review
+  // instead — so the footer was captioning one list while sitting under another,
+  // and its three bulk actions packed/unpacked rows the user was not looking at
+  // (user report: with Dead weight selected, the footer "should be hidden").
+  //
+  // So the tab owns its own footer: ONE control. The green confirm CTA stays,
+  // because it is a statement about the PACK (already confirmed / not yet), not
+  // about the list in the tab — and it is the only way out of a state the user
+  // can see. It is relabelled to a plain acknowledgement because its counts
+  // ("20 of 68 Packed") are the very numbers the rest of this footer just
+  // stopped claiming, and a button that explains itself with figures the tab
+  // no longer shows is the same contradiction one element smaller.
+  var isDeadWeightTab = String(context.mode || '').trim().toLowerCase() === 'deadweight';
+  if (isDeadWeightTab) {
+    var dwCtaLbl = t('widget.gearpack.modal.deadweight.ok', 'OK');
+    footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--ack">' +
+      '<div class="gw-confirm-wrap">' +
+        '<button type="button" class="gw-confirm-btn dialed" data-gw-confirm>' +
+          '<span class="gw-confirm-ico">' + '<span class="gp-em-foot-ico" aria-hidden="true">\u2714\uFE0F</span>' + '</span>' +
+          '<span class="gw-confirm-lbl">' + esc(dwCtaLbl) + '</span>' +
+        '</button>' +
+      '</div>' +
+    '</div>';
+    if (!footEl.querySelector) return true;
+    var dwConfirm = footEl.querySelector('[data-gw-confirm]');
+    if (dwConfirm && dwConfirm.addEventListener) {
+      dwConfirm.addEventListener('click', function (event) {
+        if (event && event.stopPropagation) event.stopPropagation();
+        // Same branch the full footer takes, so the ack is the SAME control —
+        // it just stops reporting the pack's counts.
+        if (packedCount <= 0) {
+          if (typeof context.onConfirmEmpty === 'function') context.onConfirmEmpty();
+          return;
+        }
+        if (typeof context.onConfirm === 'function') context.onConfirm();
+        if (typeof context.refresh === 'function') {
+          try { context.refresh(); } catch (_) {}
+        }
+      });
+    }
+    return true;
+  }
   // The footer's controls speak in EMOJI, not the UL_ICONS stroke set (user
   // request). The glyphs are named constants rather than inline literals so the
   // SET is one list, and the list is a set: each control names its own action
