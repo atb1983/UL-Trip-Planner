@@ -354,13 +354,27 @@ function makeFakeEl(tag) {
       // segment. Parse those row tags (and dead-weight toggles) into the
       // smallest nodes the delegated code reads, so the test exercises the
       // same visible-row seam as the browser instead of asserting source.
-      if (sel === '[data-gp-item]') {
+      // Both list-row shapes. The footer asks for '[data-gp-item],
+      // [data-gp-missing]' — a "not in closet" recommendation row is a list row
+      // and is packable by clicking its checkbox — so the mock answers that
+      // exact selector. It previously answered only the owned shape, which made
+      // the footer see an EMPTY list in this harness and fall back to the whole
+      // 67-item closet: the harness disagreeing with the app, which is exactly
+      // the failure the suite exists to catch.
+      if (sel === '[data-gp-item], [data-gp-missing]' || sel === '[data-gp-item]') {
         const out = [];
         const re = /<div[^>]*class="[^"]*\bgp-item\b[^"]*"[^>]*data-gp-item="([^"]*)"[^>]*>/g;
         let match;
         while ((match = re.exec(this._innerHTML)) !== null) {
           const row = makeFakeEl('div');
           row.setAttribute('data-gp-item', match[1]);
+          out.push(row);
+        }
+        if (sel === '[data-gp-item]') return out;
+        const missRe = /data-gp-missing="([^"]*)"/g;
+        while ((match = missRe.exec(this._innerHTML)) !== null) {
+          const row = makeFakeEl('div');
+          row.setAttribute('data-gp-missing', match[1]);
           out.push(row);
         }
         return out;
@@ -1954,6 +1968,88 @@ async function runTests() {
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(checklist.Tent === true && checklist['Puffy Jacket'] === true,
       'Pack All persists every row visible in the modal, not a private empty list');
+  });
+
+  // ── "Not in closet" rows are packable and unpackable like any other row ────
+  // (user request: "we should take into account the Not in closet. we can pack
+  // and unpack them as normal"). The Edit Pack list mixes OWNED rows
+  // (`data-gp-item`) with recommendation rows the user does not own
+  // (`data-gp-missing`), and both are rows with a checkbox.
+  //
+  // Two independent halves had to be true, and each shipped broken on its own:
+  //  1. the FOOTER must see both shapes. It read only `[data-gp-item]`, so the
+  //     fraction, the Pack All badge and the Pack All target all described a
+  //     list with rows visibly missing from it.
+  //  2. the CORE must register a GHOST for a name it does not own. Writing the
+  //     name to the checklist alone leaves nothing for the next render to read
+  //     the row back from — the user packs it, the list re-renders, the row is
+  //     gone. So `packAll` now registers ghosts the way a row's own checkbox
+  //     does, and persists the ghost map.
+  await tester.group('Edit Pack modal: "Not in closet" rows pack and unpack like any row', (t) => {
+    const closet = [
+      { name: 'Tent', category: 'Shelter', weight: 900 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+    ];
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_closet': JSON.stringify(closet),
+        'td_gear_checklist': '{}',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    const foot = ov.querySelector('.gp-em-foot');
+
+    const ownedRows = (mainEl._innerHTML.match(/data-gp-item="/g) || []).length;
+    const missingRows = (mainEl._innerHTML.match(/data-gp-missing="/g) || []).length;
+    t.assert(missingRows > 0,
+      'precondition: the modal really does show "not in closet" rows (' + missingRows + ')');
+    t.assert(ownedRows > 0,
+      'precondition: the modal really does show owned rows (' + ownedRows + ')');
+
+    // The footer must CAPTION both shapes, so its own fraction is over the
+    // whole visible list rather than the owned subset.
+    const frac = (foot.innerHTML.match(/(\d+) of (\d+) Packed/u) || []) ;
+    t.assert(frac.length === 3 && Number(frac[2]) === ownedRows + missingRows,
+      'the footer fraction covers the owned AND the "not in closet" rows ('
+        + frac[1] + ' of ' + frac[2] + ', rows on screen: ' + (ownedRows + missingRows) + ')');
+
+    // Pack All over the whole list.
+    foot.querySelector('[data-gw-pack-all]').fire('click', { stopPropagation() {} });
+    const packed = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(Object.keys(packed).length === ownedRows + missingRows,
+      'Pack All persists the owned rows and the "not in closet" rows alike ('
+        + Object.keys(packed).length + ' of ' + (ownedRows + missingRows) + ')');
+
+    // The half that was silently missing: a name the user does not own must be
+    // remembered as a GHOST, or the next render has no source for the row.
+    t.assert(Object.keys(ghosts).length > 0,
+      'Pack All registers a ghost for the unowned rows, so the row survives a re-render ('
+        + Object.keys(ghosts).length + ' ghost(s))');
+    const anyGhost = Object.keys(ghosts)[0];
+    t.assert(anyGhost && packed[anyGhost] === true,
+      'a ghosted row is packed under its OWN name, not a placeholder ('
+        + anyGhost + ' → ' + packed[anyGhost] + ')');
+
+    // Unpack All clears both maps, so the row comes back UNPACKED rather than
+    // stuck on.
+    foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
+    const cleared = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(Object.keys(cleared).length === 0,
+      'Unpack All clears the "not in closet" rows with the rest of the pack ('
+        + Object.keys(cleared).length + ' left)');
   });
 
   await tester.group('Edit Pack modal: active Dead Weight reads the canonical closet pack', (t) => {
