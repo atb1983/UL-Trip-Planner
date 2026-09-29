@@ -59,7 +59,21 @@ class SimpleTester {
 
 function buildCore(opts) {
   opts = opts || {};
+  // PR-GP-3: `td_gear_pack_strategy` now defaults to `manual`, whose list is
+  // presence-based (the user's own added rows). These groups test the pack
+  // UNIVERSE - the plan ∪ checklist ∪ ghosts the badge, Pack All and the list
+  // share - and that union is what `recommended` builds, so the fixture states
+  // the mode they mean. A case that wants manual passes its own key, which is
+  // left alone. The absent-key DEFAULT itself is pinned in the widget suite
+  // (PR-GP-3), where the mount is what resolves it.
+  //
+  // MUTATED IN PLACE, not merged into a copy: several groups hold the storage
+  // object they passed in and assert on it afterwards (the persistence helpers
+  // write `td_gear_worn_state` / `td_gear_used_state` and are read back off
+  // that same reference). A copy would leave those assertions reading a stale
+  // object.
   const storage = opts.storage || {};
+  if (!('td_gear_pack_strategy' in storage)) storage['td_gear_pack_strategy'] = 'recommended';
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },

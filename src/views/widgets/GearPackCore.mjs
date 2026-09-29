@@ -1487,8 +1487,20 @@
 
   // The pack's stored strategy mode ('balanced' is the legacy spelling of
   // 'recommended'), read through its own key.
+  // PR-GP-3: an ABSENT key now means `manual`, not `recommended`. Manual is the
+  // honest first-run state - the only mode that makes no claim about the trip,
+  // needs no forecast (and is already FORCED when there is none), and is the
+  // mode whose empty state the card already explains and offers a next step for.
+  // A user who never chose a mode was landing on a list the engine assembled
+  // from a forecast they had not looked at yet, with no record that they chose it.
+  //
+  // NO MIGRATION: the key is not renamed, no stored value's meaning changes and
+  // nothing is rewritten. Only the meaning of an ABSENT key changes, and an
+  // absent key is not user data - a user who has ever picked a mode is
+  // unaffected on every device. The legacy `'balanced'` spelling still resolves
+  // to `'recommended'`, because a STORED value is a choice whatever its spelling.
   function _gearMode() {
-    var mode = 'recommended';
+    var mode = 'manual';
     try {
       var stored = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || mode;
       mode = stored === 'balanced' ? 'recommended' : stored;

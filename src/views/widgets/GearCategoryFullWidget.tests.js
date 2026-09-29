@@ -80,7 +80,17 @@ function buildMockSlot() {
 
 function buildSandbox(opts) {
   opts = opts || {};
+  // PR-GP-3: `td_gear_pack_strategy` now reads `manual` when ABSENT, and
+  // manual's list is presence-based (the user's own added rows). These groups
+  // assert against the pack UNIVERSE the weight/badge surfaces share, which is
+  // the union `recommended` builds - so the fixture states the mode. A case that
+  // wants another mode passes its own key, which is left alone, and the
+  // absent-key default itself is pinned in GearPackWidget.tests.js (PR-GP-3).
+  //
+  // MUTATED IN PLACE, not merged into a copy: groups hold the storage object
+  // they passed in and read writes back off that same reference.
   const storage = opts.storage || {};
+  if (!('td_gear_pack_strategy' in storage)) storage['td_gear_pack_strategy'] = 'recommended';
   const win = {
     localStorage: {
       getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
