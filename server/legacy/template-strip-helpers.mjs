@@ -304,8 +304,44 @@ export function stripEsmKeywords(content) {
     if (/^\s*import\b/.test(line)) {
       continue;
     }
+    // `export default` is the one form that cannot simply lose its keyword.
+    //
+    // The old branch matched it (it is in the regex below) and stripped only
+    // `export `, which turned `export default gearClosetStore;` into
+    // `default gearClosetStore;` — not a valid statement in any context. The
+    // whole enclosing `<script>` then failed to parse, so every symbol that
+    // block was supposed to publish went missing at runtime. That is how
+    // `window.gearClosetStore` and `window.gearNameKey` (the ONE owner of "do
+    // I already own this gear name", PR-SEP-1) both silently stopped existing
+    // in the served app while their source and their own tests stayed green.
+    //
+    // So the two shapes are handled apart:
+    //   - a default-exported DECLARATION keeps its body, because the binding
+    //     is real and a classic script can hold it (`export default function
+    //     f() {}` → `function f() {}`);
+    //   - a default-exported EXPRESSION is dropped, because there is nothing
+    //     to keep: a default export names no local binding, so the classic
+    //     script has no use for the value. `export default gearClosetStore;`
+    //     must disappear, not become a bare `default` keyword.
+    const defDecl = /^\s*export\s+default\s+(async\s+function|function|class)\b/;
+    if (defDecl.test(line)) {
+      out.push(line.replace(/^\s*export\s+default\s+/, ''));
+      continue;
+    }
+    if (/^\s*export\s+default\b/.test(line)) {
+      continue;
+    }
+    // A named-export list is dropped for the same reason, and more sharply: it
+    // creates no local binding either, so keeping it leaves a bare `{ a, b };`
+    // — a BLOCK whose body is the comma expression `a, b`, which is valid
+    // syntax but evaluates those names at that point in the script. Nothing in
+    // the tree uses this form in a classic include today, so it is latent
+    // rather than live; dropping it costs one line and removes the trap.
+    if (/^\s*export\s*\{/.test(line)) {
+      continue;
+    }
     // Strip the `export ` prefix, keeping the declaration
-    if (/^\s*export\s+(default\s+|const\s+|var\s+|let\s+|function\s+|class\s+|async\s+|\{)/.test(line)) {
+    if (/^\s*export\s+(const\s+|var\s+|let\s+|function\s+|class\s+|async\s+|\{)/.test(line)) {
       out.push(line.replace(/^\s*export\s+/, ''));
       continue;
     }
