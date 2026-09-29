@@ -909,7 +909,31 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         } catch (error) {
           logger.warn(`[gear_items] deleteGearItemServer sheets removal failed for "${name}":`, error.message);
         }
-        return { success: true, persisted: true, name, deletedCount, sheetRemoved };
+        // A delete that removed NOTHING must say so.
+        //
+        // `persisted` used to be hardcoded `true` and the client never read
+        // `deletedCount`/`sheetRemoved` — so a name that matched no row in
+        // either store was indistinguishable from a real delete. The panel
+        // pruned its local copy, showed no error, logged nothing, and the item
+        // came back on the next server fetch: silent data loss wearing the
+        // costume of a successful write, and the one failure mode the client's
+        // own recovery path (restore + toast + queue, D10) could never catch,
+        // because the RPC resolved rather than rejecting.
+        //
+        // `persisted` is the answer, and it is now computed rather than
+        // asserted. It stays a RESOLVED call on purpose: throwing here would
+        // break the offline queue, whose replay of an already-deleted item
+        // would then reject forever, and it would change the cross-user
+        // isolation contract (a delete that matched no row of another user's
+        // is a legitimate `deletedCount: 0`, not a 404). The client verifies
+        // `persisted` instead of trusting that a resolved promise means done.
+        if (deletedCount === 0) {
+          logger.warn(
+            `[gear_items] deleteGearItemServer matched no row for "${name}" `
+            + `(userId=${userId || 'none'}) — reporting persisted:false`,
+          );
+        }
+        return { success: true, persisted: deletedCount > 0, name, deletedCount, sheetRemoved };
       }
 
       if (method === 'seedCategoryServer') {

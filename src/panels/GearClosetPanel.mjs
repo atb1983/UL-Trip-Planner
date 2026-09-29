@@ -2827,7 +2827,30 @@
           if (api && itemNames.length) {
             itemNames.forEach(function (nm) {
               var p = api.rpc('deleteGearItemServer', nm)
-                .then(function () { updateProgress(); })
+                .then(function (res) {
+                  // A RESOLVED promise is not a deleted item. The server now
+                  // computes `persisted` instead of asserting it, because a
+                  // delete that matched no row in either store used to look
+                  // exactly like a successful one: the panel pruned its local
+                  // copy, showed nothing, logged nothing, and the item came
+                  // back on the next fetch.
+                  //
+                  // D10's restore path could not catch that, because it only
+                  // ever ran on a REJECTION. This is the same refusal, found
+                  // one layer earlier — so it joins the same list and gets the
+                  // same restore, toast and queue.
+                  if (res && res.persisted === false) {
+                    if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+                      try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
+                    }
+                    var notFound = (refusedNames || (refusedNames = []));
+                    notFound.push(nm);
+                    if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+                      globalThis._Logger.warn('[GearCloset] delete matched no server row', { name: nm });
+                    }
+                  }
+                  updateProgress();
+                })
                 .catch(function (err) {
                   // PR-SEP-5 (D10): identical to the single path, reached
                   // independently. The enqueue keeps the user's intent; the
@@ -3796,7 +3819,25 @@
         var nm = _getItemName(item);
         if (api && nm) {
           api.rpc('deleteGearItemServer', nm)
-            .then(function () { finishDelete(); })
+            .then(function (res) {
+              // Same contract as the bulk path: a resolved call is not a
+              // deleted item. `persisted: false` means the server matched no
+              // row, so the item is still there and must go back on screen.
+              if (res && res.persisted === false) {
+                if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+                  try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
+                }
+                if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+                  globalThis._Logger.warn('[GearCloset] delete matched no server row', { name: nm });
+                }
+                _restoreRefusedDelete(
+                  window.GearClosetPanel && window.GearClosetPanel._slotEl, item, idx,
+                  'the server has no item named "' + nm + '"',
+                );
+                return;
+              }
+              finishDelete();
+            })
             .catch(function (err) {
               // PR-SEP-5 (D10): the enqueue is right — the user's intent is
               // preserved and will replay. Calling finishDelete() here is what

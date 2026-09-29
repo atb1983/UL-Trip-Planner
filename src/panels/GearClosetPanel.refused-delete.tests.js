@@ -93,7 +93,27 @@ test('a refused delete does NOT call finishDelete', () => {
     assert.match(c, /_restoreRefusedDelete\(/, 'a failed delete must put the item back');
   }
   // ...and the success path still finishes, or nothing would ever be removed.
-  assert.match(single, /\.then\(function \(\) \{ finishDelete\(\); \}\)/,
+  //
+  // Asserted as INTENT, not as a literal: the success path used to be exactly
+  // `.then(function () { finishDelete(); })`, and pinning that string meant any
+  // guard added to the success path broke this test rather than informing it.
+  // A `persisted: false` answer now routes to the same refusal machinery as a
+  // rejection (audit: a delete that removed nothing is not a delete), so the
+  // `.then` legitimately takes a parameter and branches — while the happy path
+  // must still finish, which is what this asks.
+  const thenBody = (() => {
+    const at = single.indexOf('.then(function (');
+    if (at === -1) return null;
+    const open = single.indexOf('{', at);
+    let depth = 0;
+    for (let i = open; i < single.length; i += 1) {
+      if (single[i] === '{') depth += 1;
+      else if (single[i] === '}') { depth -= 1; if (depth === 0) return single.slice(open + 1, i); }
+    }
+    return null;
+  })();
+  assert.ok(thenBody !== null, 'the success path is missing its .then');
+  assert.match(thenBody, /finishDelete\(\)/,
     'a successful delete must still finish — this test must not pass by neutering the happy path');
 });
 
