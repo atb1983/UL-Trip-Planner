@@ -425,8 +425,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), dash.sandbox);
     const dashSlot = buildMockSlot();
     dash.sandbox.window.mountMapWidget(dashSlot);
-    t.assert(/<span class="w-title" id="dash-map-title">My Location<\/span>/.test(dashSlot._innerHTML),
-      'dashboard mount titles the card "My Location"');
+    t.assert(/<span class="w-title" id="dash-map-title">Home base<\/span>/.test(dashSlot._innerHTML),
+      'dashboard mount titles the card "Home base" — the app\'s one name for the place the user set');
 
     // Active Trip mount → the trip's current location → "Current Location".
     const at = buildSandbox({
@@ -452,7 +452,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), fallback.sandbox);
     const fallbackSlot = buildMockSlot();
     fallback.sandbox.window.mountMapWidget(fallbackSlot, { activeTripSummary: true });
-    t.assert(/<span class="w-title" id="dash-map-title">My Location<\/span>/.test(fallbackSlot._innerHTML),
+    t.assert(/<span class="w-title" id="dash-map-title">Home base<\/span>/.test(fallbackSlot._innerHTML),
       'a trip with no route geometry falls back to the home base AND its title');
 
     const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');

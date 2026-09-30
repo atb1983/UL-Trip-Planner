@@ -2350,12 +2350,13 @@ async function runTests() {
   });
 
   // ─── 18b. Topbar location badge: coordinate-only home base reads
-  // "My Location" (user request: GPS-detected / raw-coordinate home, e.g.
-  // "38.9840, -3.9306", should show "My Location" or "Home base" instead
-  // of the raw pair in shell.topbar.location). The badge label logic lives
-  // in ChromeMounts helpers (_isCoordLikeName + _topbarT) — run them for
-  // real and pin the source routing so the runtime behavior cannot drift.
-  await tester.group('ChromeMounts: coordinate-only home shows My Location in the topbar badge', (t) => {
+  // "Home base" (user request: a GPS-detected / raw-coordinate home, e.g.
+  // "38.9840, -3.9306", must show the home's NAME when it has one and never
+  // the raw pair in shell.topbar.location). The badge label logic lives in
+  // ChromeMounts helpers (_isCoordLikeName + _topbarT + the store's
+  // homeLabel) — run them for real and pin the source routing so the runtime
+  // behavior cannot drift.
+  await tester.group('ChromeMounts: coordinate-only home shows the home label in the topbar badge', (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
     const sb = buildSandbox({
       window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
@@ -2373,27 +2374,29 @@ async function runTests() {
     t.assert(sb._isCoordLikeName('(no-server-geocoder) 38.9839, -3.9305') === true,
       'geocoder-fallback marker still detected as coordinate-like');
 
-    // (b) The label helper resolves the localized "My Location" via the
-    //     shell bridge (window.globalT → TD_ATTR_BRIDGE_DICT), falling back
-    //     to the English default.
+    // (b) The label helper resolves the localized "Home base" via the shell
+    //     bridge (window.globalT → TD_ATTR_BRIDGE_DICT), falling back to the
+    //     English default.
     t.assert(typeof sb._topbarT === 'function', 'ChromeMounts exposes _topbarT');
     sb.window.globalT = function (key) {
-      return key === 'shell.topbar.myLocation' ? 'My Location' : '';
+      return key === 'location.homeBase' ? 'Home base' : '';
     };
-    t.assert(sb._topbarT('shell.topbar.myLocation', 'My Location') === 'My Location',
-      '_topbarT resolves shell.topbar.myLocation through the shell bridge');
+    t.assert(sb._topbarT('location.homeBase', 'Home base') === 'Home base',
+      '_topbarT resolves location.homeBase through the shell bridge');
 
-    // (c) Source routing: the badge label falls to "My Location" when the
-    //     stored name is coordinate-like (both the store-change path and the
-    //     initial render path), and the i18n key exists in the EN + ES dicts.
+    // (c) Source routing: a real place name wins, a coordinate-like name falls
+    //     through to the home label (both the store-change path and the initial
+    //     render path), and there is exactly ONE key for that name.
     t.assert(/homedLoc\.name && !_isCoordLikeName\(homedLoc\.name\)/.test(chromeSrc),
-      'a real place name wins; a coordinate-like name falls through to the My Location label');
-    t.assert(/loc = _topbarT\('shell\.topbar\.myLocation', 'My Location'\)/.test(chromeSrc),
-      'the coordinate fallback reads the localized My Location label');
+      'a real place name wins; a coordinate-like name falls through to the home label');
+    t.assert(/loc = _topbarT\('location\.homeBase', 'Home base'\)/.test(chromeSrc),
+      'the coordinate fallback reads the localized Home base label');
     const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    t.assert(/['"]shell\.topbar\.myLocation['"]:\s*'My Location'/.test(i18nSrc)
-      && /['"]shell\.topbar\.myLocation['"]:\s*'Mi ubicación'/.test(i18nSrc),
-      'shell.topbar.myLocation exists in both EN and ES dict sections');
+    t.assert(/['"]location\.homeBase['"]:\s*'Home base'/.test(i18nSrc)
+      && /['"]location\.homeBase['"]:\s*'Base'/.test(i18nSrc),
+      'location.homeBase exists in both EN and ES dict sections');
+    t.assert(!/['"](?:shell\.topbar|widget\.title|widget\.activeTrip)\.myLocation['"]/.test(i18nSrc),
+      'the four duplicate "My Location" keys are GONE — one name, one key');
   });
 
   // ─── 18c. Topbar sun readouts follow the footer clock's 12h/24h toggle ───

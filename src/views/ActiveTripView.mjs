@@ -1776,7 +1776,7 @@ function atFormatLocation(value, fallback) {
     var lon = parseFloat(coordMatch[2]);
     if (!isNaN(lat) && !isNaN(lon)) {
       // User request: coordinates that ARE the user's stored home location
-      // display as "My location" — but ONLY when they actually match the
+      // display as its NAME (or the localized "Home base") — but ONLY when they actually match the
       // home coords (within the 2-decimal display precision). Never label a
       // foreign coordinate pair with the home name. tdResolveHomeLocation
       // is the designer's top-level resolver (same module-block scope in
@@ -1786,7 +1786,7 @@ function atFormatLocation(value, fallback) {
         var home = tdResolveHomeLocation();
         if (home && typeof home.lat === 'number' && typeof home.lon === 'number'
             && Math.abs(home.lat - lat) < 0.005 && Math.abs(home.lon - lon) < 0.005) {
-          return 'My location';
+          return atHomeBaseName() || _atT('location.homeBase', 'Home base');
         }
       }
       return lat.toFixed(2) + ', ' + lon.toFixed(2);
@@ -2040,7 +2040,7 @@ function atLocForOrigin(origin) {
         var home = window.globalLocationStore.getHomeLocationFlat();
         if (home && typeof home.lat === 'number' &&
             (home.name === name || (home.name || '').toLowerCase() === name.toLowerCase() ||
-             name.toLowerCase() === 'my location' || name.toLowerCase() === 'home base')) {
+             atIsHomeLabel(name))) {
           return { lat: home.lat, lon: home.lon || home.lng, name: name };
         }
       } catch (_) { /* best-effort */ }
@@ -2055,8 +2055,7 @@ function atLocForOrigin(origin) {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var homeName = String(window.localStorage.getItem('user_location_name') || '').trim();
-        if (name.toLowerCase() === 'my location' || name.toLowerCase() === 'home base' ||
-            (homeName && homeName.toLowerCase() === name.toLowerCase())) {
+        if (atIsHomeLabel(name) || (homeName && homeName.toLowerCase() === name.toLowerCase())) {
           var rawHome = window.localStorage.getItem('user_location_coords');
           var cHome = rawHome ? JSON.parse(rawHome) : null;
           if (cHome && typeof cHome.lat === 'number' && typeof cHome.lon === 'number' &&
@@ -2119,7 +2118,11 @@ function _atWeatherCoversOrigin(data, origin) {
 function _atNameIdentifiesPlace(s) {
   if (!s) return false;
   if (/^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(s)) return false; // '38.98, -3.93'
-  if (s === 'my location' || s === 'current location' || s === 'mock city') return false;
+  // The home sentinels (every label that has ever meant "your own home base",
+  // in any shipped locale — tdIsHomeLabel is the one list) and the mock city
+  // name a POSITION or a fixture, never a place that can disagree with the
+  // provider's city name.
+  if (atIsHomeLabel(s) || s === 'current location' || s === 'mock city') return false;
   return true;
 }
 
@@ -9936,7 +9939,7 @@ function atCurrentLocation(draft) {
 // the place: nobody reads "next: 38.9840, -3.9298" as "you are at home".
 // The band and the matching row-2 chip resolve through this ONE helper so
 // the two surfaces can never disagree, and the label reuses the shell's
-// existing key for exactly this case (shell.topbar.myLocation) rather than
+// existing key for exactly this case (location.homeBase) rather than
 // inventing a second phrase for it.
 //
 // "Is this label a coordinate or a name?" is NOT answered here. It is the
@@ -9949,6 +9952,21 @@ function atCurrentLocation(draft) {
 // Dialer read the very same label as a coordinate. A missing bridge leaves
 // the label untouched — the conservative reading, and this view never
 // invents a name for a place it cannot resolve.
+/** The home-label family, asked without depending on the designer's global
+ *  being loaded yet (this view also runs standalone in tests): the designer's
+ *  `tdIsHomeLabel` when present, else the same literals inline. */
+function atIsHomeLabel(value) {
+  try {
+    if (typeof tdIsHomeLabel === 'function') return !!tdIsHomeLabel(value);
+  } catch (_) { /* not loaded — fall through */ }
+  var v = String(value == null ? '' : value).trim().toLowerCase();
+  if (typeof v.normalize === 'function') {
+    try { v = v.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* keep raw */ }
+  }
+  return v === 'my location' || v === 'mylocation' || v === 'home base' || v === 'homebase'
+    || v === 'mi ubicacion' || v === 'base' || v === 'base de inicio';
+}
+
 function atPlaceSeams() {
   try {
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
@@ -9956,6 +9974,24 @@ function atPlaceSeams() {
   } catch (_) { return null; }
 }
 
+
+/** The home base's NAME, the way a user would say it — or '' when the
+ *  place was never resolved to one. `GlobalLocationStore.homeLabel()` is the
+ *  owner (AGENTS: the store owns the PREDICATE; this owns the LABEL, and every
+ *  surface asks the store rather than re-deriving "is this coordinate pair the
+ *  home?"). Asking with NO fallback is deliberate: the fallback is the caller's
+ *  localized word, and a store that answered "Home" here would put English in
+ *  a Spanish banner. */
+function atHomeBaseName() {
+  if (typeof window === 'undefined') return '';
+  try {
+    var store = window.globalLocationStore;
+    if (store && typeof store.homeLabel === 'function') {
+      return String(store.homeLabel() || '').trim();
+    }
+  } catch (_) { /* no store yet — the caller keeps its own word */ }
+  return '';
+}
 
 /** The saved home base as { lat, lon }, or null. Store first (the live
  *  value), then the persisted keys — after a restart the store may not be
@@ -10004,7 +10040,10 @@ function atPlaceDisplayName(name, lat, lon) {
   if (!RH || !RH.isCoordinateLabel(raw)) return raw;
   var home = atReadHomeBase();
   if (home && atSamePlace(lat, lon, home.lat, home.lon)) {
-    return _atT('shell.topbar.myLocation', 'My Location');
+    // The NAME first: the home object carries both a place name and coordinates,
+    // and the name is the part a user recognises. The localized "Home base" is
+    // the fallback for a home reverse-geocoding never named.
+    return atHomeBaseName() || _atT('location.homeBase', 'Home base');
   }
   return raw;
 }

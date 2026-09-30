@@ -1410,7 +1410,7 @@ function globalMountTopbar(container) {
               // coord entry): the badge reads "My Location" instead of the
               // raw pair (user request: "better to show just My Location or
               // Home base here").
-              loc = _topbarT('shell.topbar.myLocation', 'My Location');
+              loc = _topbarT('location.homeBase', 'Home base');
             }
           } catch (_) {}
           if (loc) {
@@ -1465,7 +1465,7 @@ function globalMountTopbar(container) {
             // No human-readable name → the badge reads "My Location" (user
             // request: GPS-detected / raw-coordinate home base should not
             // show the raw pair "38.9, -3.9").
-            loc = _topbarT('shell.topbar.myLocation', 'My Location');
+            loc = _topbarT('location.homeBase', 'Home base');
           }
         } catch (_) { /* best-effort */ }
 

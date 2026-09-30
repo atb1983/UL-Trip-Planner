@@ -8697,11 +8697,28 @@ async function runTests() {
     t.assert(fmt('38.9840, -3.9306') === 'Ciudad Real, ES',
       'coords within display precision of home render as the home name (got ' + fmt('38.9840, -3.9306') + ')');
 
+    // (c) The home LABEL FAMILY. A rename must WIDEN the match, never replace
+    //     it: a draft saved by an older build carries "My location" (or its
+    //     Spanish spelling) as the origin, and treating that as a geocodable
+    //     place is what made the Conditions card read "No forecast for this
+    //     location yet". tdIsHomeMatch is the one list every reader asks.
+    t.assert(typeof sb.sandbox.tdIsHomeLabel === 'function',
+      'the home-label family is one shared predicate (tdIsHomeLabel, published on globalThis like this module\'s other seams)');
+    for (const legacy of ['my location', 'My Location', 'MY LOCATION', 'mylocation',
+      'home base', 'Home base', 'homebase', 'mi ubicacion', 'Mi ubicación', 'Base', 'base de inicio']) {
+      t.assert(sb.sandbox.tdIsHomeLabel(legacy) === true,
+        'a persisted home label still resolves to home: "' + legacy + '"');
+    }
+    for (const place of ['Madrid', 'Cerro del Turrillo', '38.9840, -3.9298', '', 'basement']) {
+      t.assert(sb.sandbox.tdIsHomeLabel(place) === false,
+        'a real place is NOT a home label: "' + place + '"');
+    }
+
     // (b2) A home with NO resolved name keeps the designer's own copy — and
     //      never its coordinates. This is the reported state: the stored name
     //      is a coordinate pair, so the label must be the word, not the numbers.
     store.setHomeLocation({ lat: 38.9839, lon: -3.9306 }, '38.9839, -3.9306');
-    t.assert(fmt('38.9839, -3.9306') === 'My location',
+    t.assert(fmt('38.9839, -3.9306') === 'Home base',
       'a nameless home falls back to the designer copy, not its coordinates (got '
       + fmt('38.9839, -3.9306') + ')');
     t.assert(fmt('38.9839, -3.9306').indexOf('38.98') === -1,
