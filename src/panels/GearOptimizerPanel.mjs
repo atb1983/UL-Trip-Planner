@@ -3259,11 +3259,30 @@
       '</div>' +
     '</div>';
 
-    // Per-category coverage bars — weakest first, tappable to switch the
-    // active category (drives the insight + heatstrip below).
+    // Per-category coverage bars, in CANONICAL category order — the same
+    // `TAXONOMY.ORDER` that lays out the rail beneath and that
+    // `GearTaxonomy.ORDER` owns (Backpack first, then the taxonomy's own
+    // sequence). The bars used to sort by gap count and then ALPHABETICALLY,
+    // so the strip read `Companion, Cook & Hydration, Essentials, Other, …`
+    // while the rail it summarises read `Backpack, Clothing, Companion, …`: two
+    // orders for one list, and the bar you tap to switch category is not the
+    // category you were just reading (user: "should show the same order as canon
+    // categories").
+    //
+    // The bars were also sorted WEAKEST FIRST, which was a real intent and is
+    // not thrown away: every bar already carries its own `⚠ n gaps` marker, so
+    // urgency is stated per row rather than by row order. A category the
+    // taxonomy does not know keeps its alphabetical position at the end, so an
+    // unrecognised key is still rendered and still tappable.
+    var CAT_RANK = {};
+    for (var _ri = 0; _ri < TAXONOMY.ORDER.length; _ri++) CAT_RANK[TAXONOMY.ORDER[_ri]] = _ri;
     var bars = '';
     var sorted = digest.perCat.slice().sort(function (x, y) {
-      if (y.gap !== x.gap) return y.gap - x.gap;
+      var rx = CAT_RANK[x.key];
+      var ry = CAT_RANK[y.key];
+      if (rx == null && ry != null) return 1;
+      if (ry == null && rx != null) return -1;
+      if (rx != null && ry != null && rx !== ry) return rx - ry;
       if (x.key < y.key) return -1;
       return x.key > y.key ? 1 : 0;
     });
