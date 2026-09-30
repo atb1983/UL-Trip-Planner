@@ -1127,6 +1127,28 @@
     return { base: baseWeight, consumable: consumableWeight, worn: wornWeight };
   }
   window.globalCalculateWeightBreakdown = globalCalculateWeightBreakdown;
+  /* include-names: sanctioned-fallback — This file is included at
+     index-shell.html:514 and SystemController.html at :689, and each ships an
+     error-reporting system declaring the same 8 global names
+     (globalHandleGlobalError, globalShowErrorOverlay, friendlyErrorTitle,
+     globalCollectErrorContext, globalCollectErrorMessage,
+     globalCopyErrorContext, globalShowReportBugDialog, globalSubmitBugReport).
+     The pair is deliberate and OLDER than the gate that flags it: a reduced copy
+     here so an error raised during boot has a handler before SystemController has
+     been evaluated, and the full copy there which then replaces it (a later
+     `function` declaration wins — the two are in separate classic <script>
+     blocks sharing one global lexical environment).
+
+     So this is a fallback + override, not a duplicate owner, and deleting
+     either side would be a behaviour change: removing this copy leaves a boot
+     window with no error handler, removing SystemController's leaves the app
+     with the reduced rendering. `check-include-names` reads this marker and
+     stops counting these names as clashes, but only because it also requires a
+     REASON (this text) and a live override partner (SystemController.html).
+
+     One real loss came from the clobber and is fixed in SystemController's copy,
+     which is the one that actually runs: the `#loadout-mini-loader` hide, which
+     existed only here. */
   // Phase 8g — first `globalShowErrorOverlay` declaration below (the
   // "basic" form at the original line 1036) was removed in the DRY audit:
   // sloppy-mode shadowing already silenced it at runtime, and the

@@ -38,6 +38,20 @@
       const loader = document.getElementById('loader');
       if (loader) loader.classList.add('hidden');
     }
+    // The loadout's own mini-loader is NOT covered by `globalHideLoader`, and
+    // this line used to live only in GlobalCore.html's fallback copy of this
+    // function — which this one silently replaced, because a later `function`
+    // declaration wins and the two files each ship an error-reporting system.
+    // The element is live (DashboardController.html:1231 reads it), so the
+    // clobber was a real loss: a loadout failure left the mini-loader up.
+    // Carried here deliberately, next to the code it belongs to.
+    var miniLoader = document.getElementById('loadout-mini-loader');
+    if (miniLoader) miniLoader.classList.add('hidden');
+    // NOT carried over: GlobalCore's copy also re-enabled
+    // `#step-3 .nav-buttons button:last-child`. That id does not exist in the
+    // served app (the onboarding step it belonged to is gone), so the line was
+    // inert and copying it forward would only add a selector that can never
+    // match.
     var errMsg = (err && (err.error || err.message)) || '';
     var errCode = (err && err.code) || '';
     var isNet = errCode === 'NETWORK' || errCode === 'OFFLINE' || errCode === 'TIMEOUT' ||

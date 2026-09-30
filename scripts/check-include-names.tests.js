@@ -136,5 +136,48 @@ const names = (r) => (r.json && r.json.clash_detail ? r.json.clash_detail.map((c
     'a function-scoped name in two files is NOT a collision (scope is read, not guessed)');
 }
 
+// ── 5. the SANCTIONED FALLBACK marker, and both of its guards ────────────────
+// The live pair: `src/utils/GlobalCore.html` (index-shell.html:514) and
+// `src/controllers/SystemController.html` (:689) each declare the same 8 global
+// error-system names. That is a deliberate early-fallback + later-override, and
+// the marker exists so the gate reads the intent. A marker that could silence
+// ANY duplicate would be a hole, so each guard has a case of its own.
+{
+  const MARK = '/* include-names: sanctioned-fallback — because reasons */';
+  const shared = (extra) => Object.assign({
+    'src/views/index-shell.html': shellFor(['src/utils/GlobalCore', 'src/controllers/SystemController']),
+    'src/utils/GlobalCore.html': '<script>\n' + MARK + '\n  function sharedName() { return 1; }\n</script>\n',
+    'src/controllers/SystemController.html': '<script>\n  function sharedName() { return 2; }\n</script>\n',
+  }, extra || {});
+
+  // 5a. Honoured, because the override partner exists.
+  const honoured = runGate(shared());
+  ok(honoured.json && honoured.json.clashes === 0 && !honoured.threw,
+    'a sanctioned fallback with a real override partner is not a clash');
+  ok(honoured.json && honoured.json.sanctioned_fallbacks
+    && honoured.json.sanctioned_fallbacks.length === 1,
+    '…and the exemption is reported, not silently applied (found '
+      + (honoured.json ? JSON.stringify(honoured.json.sanctioned_fallbacks) : 'no json') + ')');
+
+  // 5b. NOT honoured without a reason — otherwise the marker is a mute button.
+  const mute = runGate({
+    'src/views/index-shell.html': shared()['src/views/index-shell.html'],
+    'src/utils/GlobalCore.html': '<script>\n/* include-names: sanctioned-fallback */\n  function sharedName() { return 1; }\n</script>\n',
+    'src/controllers/SystemController.html': shared()['src/controllers/SystemController.html'],
+  });
+  ok(mute.threw && mute.json && mute.json.marker_problems.length === 1,
+    'a marker with NO reason is refused (a mute button, not an exemption)');
+
+  // 5c. NOT honoured when there is no owner left — two fallbacks claiming one
+  //     name is a duplicate with both sides wearing an exemption.
+  const orphan = runGate({
+    'src/views/index-shell.html': shellFor(['src/utils/GlobalCore', 'src/controllers/SystemController']),
+    'src/utils/GlobalCore.html': '<script>\n' + MARK + '\n  function twinName() { return 1; }\n</script>\n',
+    'src/controllers/SystemController.html': '<script>\n' + MARK + '\n  function twinName() { return 2; }\n</script>\n',
+  });
+  ok(orphan.threw && orphan.json && orphan.json.fallback_orphans.length === 1,
+    'two fallbacks and no owner is an ORPHAN, not an accepted pair');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -1,13 +1,4 @@
 {
-  "names": [
-    "friendlyErrorTitle",
-    "globalCollectErrorContext",
-    "globalCollectErrorMessage",
-    "globalCopyErrorContext",
-    "globalHandleGlobalError",
-    "globalShowErrorOverlay",
-    "globalShowReportBugDialog",
-    "globalSubmitBugReport"
-  ],
+  "names": [],
   "note": "The ONE duplicate owner: src/utils/GlobalCore.html and src/controllers/SystemController.html each ship a full error-reporting system declaring the same 8 global function names. Which survives is decided by include order alone. Legal JavaScript, so nothing else in the toolchain notices it. Reducing this means deleting one of the two implementations — a behaviour change to the error overlay, deliberately not done inside a crash fix."
 }

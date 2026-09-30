@@ -125,6 +125,57 @@ const BASELINE = (() => {
   catch (_) { return { names: [] }; }
 })();
 
+/**
+ * A SANCTIONED FALLBACK is a file that declares a name another file also
+ * declares, on purpose, because the two are included at different points and the
+ * earlier one exists to cover the window before the later one is evaluated.
+ *
+ * `src/utils/GlobalCore.html` and `src/controllers/SystemController.html` are
+ * the real pair: each ships an error-reporting system declaring the same 8
+ * global names, GlobalCore is included at index-shell.html:514 and
+ * SystemController at :689, so the later declaration replaces the earlier one and
+ * the pair has been load-bearing long before this gate could see it.
+ *
+ * The marker is a comment, because that is where an intent belongs:
+ *
+ *     /* include-names: sanctioned-fallback — <the reason> *\/
+ *
+ * Two conditions, and both are load-bearing, because an annotation with neither
+ * would be a way to make any duplicate disappear:
+ *   1. A REASON is required. A bare marker is reported, not honoured.
+ *   2. An OVERRIDE PARTNER is required. Every name a fallback declares must also
+ *      be declared by a file that is NOT itself a fallback — otherwise there is
+ *      no override, the "fallback" is the only owner, and a duplicate partner
+ *      added later would be silently accepted.
+ * A fallback that loses its partner is reported as an ORPHAN, because at that
+ * point the file is a plain duplicate owner wearing an exemption.
+ */
+const FALLBACK_MARKER = /include-names:\s*sanctioned-fallback\s*(?:—|--|-|–)?\s*([^\n]*)/;
+
+/** File → the recorded reason, for files that opt in.
+ *
+ *  Scanned on the RAW source, deliberately: the marker is a comment, and
+ *  `stripComments` — which the declaration scan needs, so a documented
+ *  declaration is not measured as a binding — deletes exactly the comment the
+ *  marker lives in. Stripping first made the marker invisible in BOTH modes,
+ *  which is the quietest possible failure for an exemption: it looks like an
+ *  unannotated duplicate, and the honest fix (annotate the file) appears to do
+ *  nothing. */
+function sanctionedFallbacks(src) {
+  const m = FALLBACK_MARKER.exec(src);
+  if (!m) return null;
+  // The captured tail is the REST OF THE COMMENT, not the reason: for a
+  // one-line `/* … sanctioned-fallback */` that is literally `*/`, which is
+  // non-empty and therefore reads as a reason — so a bare marker was silently
+  // accepted while looking annotated. Strip the terminator and the block
+  // comment's leading `*` decorations, then judge what is left.
+  const reason = (m[1] || '')
+    .replace(/\*\/\s*$/, '')
+    .replace(/^\s*\*+/, '')
+    .trim();
+  return { reason };
+}
+
 /** Strip comments, so a documented declaration is not measured as a binding.
  *  Mirrors audit-global-ownership's pass. */
 function stripComments(src) {
@@ -277,16 +328,28 @@ function main() {
   let unresolved = [];
   const unparsed = [];
   const parserModes = new Set();
+  /** file -> { reason } for a file that declared itself a sanctioned fallback. */
+  const fallbacks = new Map();
+  const markerProblems = [];
 
-  const claim = (file, b) => {
+  const claim = (file, b, isFallback) => {
     if (!owners.has(b.name)) owners.set(b.name, []);
-    owners.get(b.name).push({ file, kind: b.kind, lexical: b.lexical });
+    owners.get(b.name).push({ file, kind: b.kind, lexical: b.lexical, fallback: !!isFallback });
   };
-  const measure = (label, src, sourceType) => {
+  const noteFallback = (file, src) => {
+    const fb = sanctionedFallbacks(src);
+    if (!fb) return;
+    fallbacks.set(file, fb);
+    if (!fb.reason) {
+      markerProblems.push({ file, problem: 'the sanctioned-fallback marker carries NO reason. An ' +
+        'exemption with no stated reason is indistinguishable from a way to silence this gate.' });
+    }
+  };
+  const measure = (label, src, sourceType, isFallback) => {
     const r = topLevelBindings(src, sourceType);
     parserModes.add(r.parser);
     if (r.unparsed) unparsed.push(label);
-    for (const b of r.bindings) claim(label, b);
+    for (const b of r.bindings) claim(label, b, !!isFallback);
     return r.bindings.length;
   };
 
@@ -303,9 +366,61 @@ function main() {
     // artifact and measured by acorn — look like ONE owner and pass. The first
     // version of this branch reported a clean tree on a document that crashes.
     const bodies = classicScriptBodies(shellSrc);
+
+    // The `sanctioned-fallback` marker is a SOURCE annotation, and the built
+    // document has no include directives left to resolve it from. The pipeline
+    // inlines each include's script bodies VERBATIM, so a block is attributed to
+    // a fallback file by finding the file whose own text appears inside it —
+    // which is why this is a content test and not an index count: the shell has
+    // literal <script> blocks of its own, so the Nth block is not the Nth include,
+    // and an index-based mapping would attribute the exemption to the wrong file
+    // (i.e. exempt the wrong names) without ever saying so.
+    const sourceShell = path.join(ROOT, 'src/views/index-shell.html');
+    const fallbackSources = [];
+    if (fs.existsSync(sourceShell)) {
+      const ssrc = fs.readFileSync(sourceShell, 'utf8');
+      const sMod = moduleContextSpecs(ssrc);
+      const sSpecs = [...ssrc.matchAll(/include\(\s*'([^']+)'\s*\)/g)].map((m) => m[1]);
+      sSpecs.forEach((spec, i) => {
+        const rel = resolveSpec(spec);
+        if (!rel || rel.endsWith('.mjs') || sMod.has(spec)) return;
+        let text;
+        try { text = fs.readFileSync(path.join(BASE, rel), 'utf8'); } catch (_) { return; }
+        const fb = sanctionedFallbacks(text);
+        if (!fb) return;
+        // The needle is the file's own CLASSIC SCRIPT BODIES, not its whole text:
+        // the pipeline inlines those bodies and never the HTML wrapper, so a
+        // whole-file needle is absent from the block it produced and the
+        // attribution silently finds nothing.
+        //
+        // A whole body is not a reliable needle: the pipeline (and the browser's
+        // raw-text rule with it) SPLITS one source `<script>` across several
+        // built blocks wherever the file contains a literal `</script>`, so
+        // GlobalCore.html's text is distributed over more than one block and no
+        // single block contains all of it. A 300-character PREFIX survives that
+        // split and is still specific enough to identify the file, so both are
+        // tried and a match on either counts.
+        const needles = [];
+        for (const b of classicScriptBodies(text)) {
+          const body = stripScriptlets(b).trim();
+          if (body.length > 200) needles.push(body);
+          if (body.length > 300) needles.push(body.slice(0, 300));
+        }
+        fallbackSources.push({ rel, fb, needles });
+      });
+    }
+
     bodies.forEach((body, i) => {
       htmlBodies++;
-      measure('public/index.html#script-block-' + (i + 1), body, 'script');
+      const label = 'public/index.html#script-block-' + (i + 1);
+      const hit = fallbackSources.find((f) => f.needles.some((nd) => body.indexOf(nd) !== -1));
+      if (hit) {
+        fallbacks.set(label, { ...hit.fb, source: hit.rel });
+        if (!hit.fb.reason) {
+          markerProblems.push({ file: hit.rel, problem: 'the sanctioned-fallback marker carries NO reason.' });
+        }
+      }
+      measure(label, body, 'script', !!hit);
     });
   } else {
     const moduleCtx = moduleContextSpecs(shellSrc);
@@ -324,9 +439,11 @@ function main() {
         measure(rel, src, 'module');
       } else {
         classicHtml++;
+        noteFallback(rel, src);
+        const isFb = fallbacks.has(rel);
         for (const body of classicScriptBodies(src)) {
           htmlBodies++;
-          measure(rel, body, 'script');
+          measure(rel, body, 'script', isFb);
         }
       }
     }
@@ -334,7 +451,16 @@ function main() {
 
   const found = [];
   for (const [name, list] of [...owners].sort()) {
-    const files = [...new Set(list.map((o) => o.file))];
+    // A sanctioned FALLBACK's claim is not an owner claim, so it cannot create a
+    // clash — that is the whole point of the marker. Two conditions keep the
+    // marker from being a loophole, and both are enforced here rather than
+    // trusted:
+    //   · a fallback name must still have a NON-fallback owner (the override it
+    //     exists to be replaced by). If it does not, the file is a duplicate
+    //     owner wearing an exemption, and that is reported as an ORPHAN.
+    //   · two NON-fallback owners are a clash, marker or no marker.
+    const real = list.filter((o) => !o.fallback);
+    const files = [...new Set(real.map((o) => o.file))];
     if (files.length > 1) {
       found.push({
         name,
@@ -346,6 +472,17 @@ function main() {
         owners: files,
       });
     }
+  }
+
+  // A fallback name claimed ONLY by fallback files is an orphan: two exempted
+  // files, no owner. A name the fallback file declares ALONE is not an orphan —
+  // it is the sole owner of that name, which is the normal case for a file this
+  // size, and the marker has nothing to do with it.
+  const orphans = [];
+  for (const [name, list] of [...owners].sort()) {
+    if (list.length < 2) continue;
+    if (!list.every((o) => o.fallback)) continue;
+    orphans.push({ name, files: [...new Set(list.map((o) => o.file))] });
   }
 
   // The crash class is never baselined. The silent one is, and only upward.
@@ -416,6 +553,9 @@ function main() {
       parser: parserLabel,
       unparsed_bodies: unparsed,
       top_level_names: scannedNames,
+      sanctioned_fallbacks: [...fallbacks.keys()],
+      fallback_orphans: orphans,
+      marker_problems: markerProblems,
       blocking_clashes: blocking.length,
       baselined_silent_clobbers: silent.length,
       silent_clobber_growth: clobberGrowth,
@@ -439,6 +579,18 @@ function main() {
       console.log('  note: no built shell at public/index.html — measured the source includes instead. '
         + 'Run `npm run build` for the shape the browser actually executes.');
     }
+    if (fallbacks.size) {
+      console.log('  ' + fallbacks.size + ' sanctioned-fallback file(s), declared not to own: '
+        + [...fallbacks.entries()].map(([f, v]) => f + (v.source ? ' (from ' + v.source + ')' : '')).join(', '));
+    }
+    if (orphans.length) {
+      console.log('  note: ' + orphans.length + ' fallback name(s) have NO override partner and so are '
+        + 'ordinary owners after all: ' + orphans.map((o) => o.name).join(', '));
+    }
+    if (markerProblems.length) {
+      console.log('  note: ' + markerProblems.length + ' marker problem(s): '
+        + markerProblems.map((m) => m.file + ' — ' + m.problem).join(' | '));
+    }
     if (silent.length) {
       console.log('  ' + silent.length + ' pre-existing duplicate OWNER (silent clobber, baselined'
         + (clobberGrowth ? ' — and it GREW' : ' — unchanged') + '): '
@@ -460,6 +612,21 @@ function main() {
         + 'behaviour change to the error overlay, deliberately not done inside a crash fix.',
     }, null, 2) + '\n');
     console.log('[check-include-names] baseline re-recorded: ' + silent.length + ' silent clobber(s).');
+  }
+
+  if (orphans.length || markerProblems.length) {
+    if (!asJson) {
+      for (const o of orphans) {
+        console.error('\n✗ check-include-names: "' + o.name + '" is marked a sanctioned fallback but NO '
+          + 'other file declares it (' + o.files.join(', ') + '). There is no override to be replaced by, '
+          + 'so the marker is hiding an ordinary duplicate owner — remove the marker or give the name a '
+          + 'single owner.');
+      }
+      for (const m of markerProblems) {
+        console.error('\n✗ check-include-names: ' + m.file + ' — ' + m.problem);
+      }
+    }
+    process.exit(1);
   }
 
   if (clobberGrowth) {
