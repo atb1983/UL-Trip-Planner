@@ -904,7 +904,10 @@ function run() {
   assert.equal(th.windKmh, fixtureTh.wind.advisoryMinKmh, 'the Windy badge reads the ADVISORY wind (where the ladder can change)');
   assert.equal(th.rainPct, fixtureTh.rain.advisoryMinPercent, 'the Rainy badge reads the ADVISORY rain (where the ladder can change)');
 
-  const keys = (r, o) => k.triggerBadges(r, Object.assign({ hasWeather: true }, o || {})).map((b) => b.key);
+  // `shapeKnown` defaults to true here: these cases all describe a trip that
+  // exists. The strip's own caller passes the real signal, and a case below
+  // pins the default-off behaviour.
+  const keys = (r, o) => k.triggerBadges(r, Object.assign({ hasWeather: true, shapeKnown: true }, o || {})).map((b) => b.key);
   assert.ok(keys({ tempLow: 29, tempHigh: 29, wind: 0, rain: 0 }).indexOf('gear.trigger.hot') === -1
     && keys({ tempLow: 29, tempHigh: 29, wind: 0, rain: 0 }).indexOf('gear.trigger.maxTemp') !== -1,
     '29°C is below the engine heat threshold — Max Temp, not Hot');
@@ -924,13 +927,56 @@ function run() {
   assert.ok(keys({ tempLow: 5, tempHigh: 15, wind: 0, rain: 0 }, { overnight: true, nightsText: '1 night' }).indexOf('gear.trigger.overnight') !== -1,
     'an overnight shape states the Overnight badge');
 
+  // ── The trip SHAPE is stated, never implied ─────────────────────────────
+  // A plain day trip used to print NOTHING here, so a reader could not tell
+  // whether overnight gear had been considered at all (the reported gap).
+  const CALM = { tempLow: 5, tempHigh: 15, wind: 0, rain: 0 };
+  assert.ok(keys(CALM).indexOf('gear.trigger.notOvernight') !== -1,
+    'a day trip states "Not overnight" instead of staying silent about the shape');
+  // It is DATA, not a weather trigger — in the same family as Min/Max Temp —
+  // so it must NOT consume the neutral pill the way a trigger would.
+  assert.ok(keys(CALM).indexOf('gear.trigger.nominal') !== -1
+    && keys(CALM).indexOf('gear.trigger.notOvernight') !== -1,
+    'a calm dry day trip keeps "Conditions Nominal" AND gains the shape statement');
+  assert.ok(keys(CALM, { hasWeather: false }).indexOf('gear.trigger.notOvernight') !== -1
+    && keys(CALM, { hasWeather: false }).indexOf('gear.trigger.nominal') === -1,
+    'no weather data still states the shape, and still no Nominal pill');
+  // The shape cannot be stated about a trip that does not exist: `shapeKnown`
+  // defaults to FALSE, so a caller that never said the shape was knowable gets
+  // silence rather than a claim about nothing.
+  const noShape = k.triggerBadges(CALM, { hasWeather: true }).map((b) => b.key);
+  assert.ok(noShape.indexOf('gear.trigger.notOvernight') === -1
+    && noShape.indexOf('gear.trigger.nominal') !== -1,
+    'an unstated shape is NOT assumed: no "Not overnight" without shapeKnown');
+  assert.ok(k.triggerBadges(CALM, { hasWeather: true, shapeKnown: false, overnight: true }).length > 0
+    && k.triggerBadges(CALM, { hasWeather: true, shapeKnown: false, overnight: true })
+      .map((b) => b.key).indexOf('gear.trigger.overnight') !== -1,
+    'a positive overnight shape is still stated when shapeKnown is false — it needs no inference');
+  assert.ok(keys(CALM, { overnight: true, nightsText: '1 night' }).indexOf('gear.trigger.notOvernight') === -1,
+    'an overnight trip states the positive shape, never both');
+
+  // Shape and length are DIFFERENT questions, so they are independent. They
+  // were one `else if`, which meant a 5 h day trip could only ever say one.
+  const quick = keys(CALM, { quickTrip: true });
+  assert.ok(quick.indexOf('gear.trigger.quickTrip') !== -1,
+    'a quick trip states the Quick Trip badge');
+  assert.ok(quick.indexOf('gear.trigger.notOvernight') !== -1,
+    'a quick trip ALSO states its shape — length and shape answer different questions');
+  assert.ok(keys({ tempLow: 29, tempHigh: 29, wind: 0, rain: 0 }, { quickTrip: true }).indexOf('gear.trigger.quickTrip') !== -1,
+    'Quick Trip still fires alongside a weather trigger, not instead of the strip');
+
   // One canonical ORDER, so the two strips are not merely equal in content.
   // Compared as a string: the badges are built inside this file's vm realm,
   // so a cross-realm Array prototype makes deepStrictEqual report a false
   // mismatch on two visibly identical lists.
+  // `notOvernight` trails the weather conditions and leads the neutral pill:
+  // the shape is a property of the trip, stated after what the weather said.
   assert.equal(JSON.stringify(keys({ tempLow: -12, tempHigh: 32, wind: 38, rain: 65 })),
-    JSON.stringify(['gear.trigger.minTemp', 'gear.trigger.veryCold', 'gear.trigger.hot', 'gear.trigger.uv', 'gear.trigger.windy', 'gear.trigger.rainy']),
-    'badge order is Min → conditions in the fixed trigger order');
+    JSON.stringify(['gear.trigger.minTemp', 'gear.trigger.veryCold', 'gear.trigger.hot', 'gear.trigger.uv', 'gear.trigger.windy', 'gear.trigger.rainy', 'gear.trigger.notOvernight']),
+    'badge order is Min → conditions in the fixed trigger order → shape');
+  assert.equal(JSON.stringify(keys({ tempLow: 5, tempHigh: 15, wind: 0, rain: 0 })),
+    JSON.stringify(['gear.trigger.minTemp', 'gear.trigger.maxTemp', 'gear.trigger.notOvernight', 'gear.trigger.nominal']),
+    'the shape precedes the neutral pill on a calm dry day trip');
 
   // The renderer takes a SURFACE PREFIX so no consumer copies another's CSS.
   // The optimizer's own copy is retired, so `gp-fc` is the live consumer —

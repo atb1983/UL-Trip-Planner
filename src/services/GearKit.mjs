@@ -319,8 +319,24 @@ function triggerBadges(r, opts) {
   if (!isNaN(tHigh) && tHigh >= TH.sunC) cond('&#128374;&#65039;', 'gear.trigger.uv', 'UV', t('gear.trigger.sunProtection', 'Sun protection'), '#fcd34d');
   if (!isNaN(wind) && wind >= TH.windKmh) cond('&#128168;', 'gear.trigger.windy', 'Windy', Math.round(wind) + ' km/h', _windBadgeColor(wind) || '#fcd34d');
   if (!isNaN(rain) && rain >= TH.rainPct) cond('&#127783;&#65039;', 'gear.trigger.rainy', 'Rainy', Math.round(rain) + '%', _rainBadgeColor(rain) || '#60a5fa');
+  // The trip SHAPE is stated, not implied: before, a plain day trip printed
+  // nothing here, so a reader could not tell whether overnight gear had been
+  // considered at all. Overnight and Quick Trip were one `else if` even though
+  // they answer different questions — shape (does the trip span a night?) and
+  // length (is it under 6 h?) — so a 5 h day trip could only say one of them.
+  // They are independent now, and a quick day trip states both.
   if (opts.overnight) cond('&#127769;', 'gear.trigger.overnight', 'Overnight', opts.nightsText || '', '#c4b5fd');
-  else if (opts.quickTrip) cond('&#9889;', 'gear.trigger.quickTrip', 'Quick Trip', '&le; 6 h', '#67e8f9');
+  // "Not overnight" is DATA, in the same family as Min/Max Temp: it states a
+  // property of the trip, it is not a weather trigger. It therefore uses
+  // `add` and not `cond`, so it does NOT suppress the neutral pill — a calm,
+  // dry 5–15 °C day trip still reads "Conditions Nominal" AND "Not overnight".
+  // (The POSITIVE `overnight` badge keeps its existing `cond` classification.)
+  //
+  // `shapeKnown` is required, and defaults to FALSE: the shape cannot be
+  // stated about a trip that does not exist, and a caller that did not say
+  // whether the shape is known has not earned the claim.
+  else if (opts.shapeKnown) add('&#9728;&#65039;', 'gear.trigger.notOvernight', 'Not overnight', '', '#fbbf24');
+  if (opts.quickTrip) cond('&#9889;', 'gear.trigger.quickTrip', 'Quick Trip', '&le; 6 h', '#67e8f9');
   if (opts.hasWeather && !condCount) add('&#127780;&#65039;', 'gear.trigger.nominal', 'Conditions Nominal', t('gear.trigger.noWeatherTriggers', 'No weather triggers'), '');
   return out;
 }
