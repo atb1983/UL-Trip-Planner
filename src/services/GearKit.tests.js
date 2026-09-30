@@ -1802,16 +1802,34 @@ function run() {
     // trigger, and a cell's "why" note has to be able to say "just in case".
     {
       const hot = k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'recommended', 'day');
-      assert.equal(hot.req.indexOf('shell') !== -1, true,
-        'a hot clear trip PLANS a shell layer — that is what gives the suggestion a renderable home');
-      assert.equal(hot.reasons.shell, 'optional', '…attributed to the just-in-case rule, not to temperature or weather');
-      assert.equal(hot.tiers.shell, k.TIER.OPTIONAL, '…at TIER OPTIONAL, so it never reads as a hard requirement');
+      // TWO LISTS, and that is the whole point. The layer is OFFERED (so the
+      // suggestion has a renderable home) and it is NOT REQUIRED (so nothing
+      // counts it). It used to be pushed onto `req` with reason 'optional',
+      // which is how a five-requirement trip reported "covered — 6/6 layers"
+      // and how the readiness gauge scored a just-in-case 180 g windbreaker as
+      // coverage the user was missing.
+      assert.equal(hot.req.indexOf('shell'), -1,
+        'a hot clear trip does NOT REQUIRE a shell — `req` is what the trip needs, and it needs five layers');
+      assert.equal(hot.optional.length === 1 && hot.optional[0] === 'shell', true,
+        'it is OFFERED instead, in its own list, which is what gives the suggestion a renderable home');
+      assert.equal(hot.optionalTiers.shell, k.TIER.OPTIONAL,
+        '…at TIER OPTIONAL in the engine\'s own projection, so no reader can invent a severity');
+      assert.equal(hot.reasons.shell, undefined,
+        '…and it carries no `reasons` entry, because nothing ASKED for it');
       const mild = k.requiredLayersForMode('Clothing', 'range12_15', 'clear', 'recommended', 'day');
-      assert.equal(mild.req.indexOf('shell'), -1,
+      assert.equal(mild.optional.indexOf('shell'), -1,
         'and it does not leak below the hot bands (12–15 °C still has the Rain Shell as its own answer)');
       const ultra = k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'ultralight', 'day');
-      assert.equal(ultra.req.indexOf('shell'), -1,
-        'ULTRALIGHT DOES NOT PLAN IT AT ALL — the policy is keyed on the mode, which is what keeps "ultralight is the floor" true');
+      assert.equal(ultra.optional.indexOf('shell'), -1,
+        'ULTRALIGHT IS NOT OFFERED IT AT ALL — the policy is keyed on the mode, which is what keeps "ultralight is the floor" true');
+      // A layer that IS required is never re-declared as an offer: a snowy
+      // 15 °C trip needs a shell, and it must be counted once, as a
+      // requirement, with the weather's own reason.
+      const snow = k.requiredLayersForMode('Clothing', 'range15_18', 'snow', 'recommended', 'day');
+      assert.equal(snow.req.indexOf('shell') !== -1, true, 'a snowy 15 °C trip REQUIRES a shell');
+      assert.equal(snow.optional.indexOf('shell'), -1,
+        '…and does not also offer it — one layer, one list, one count');
+      assert.equal(snow.reasons.shell, 'weather', '…keeping the weather as the reason it is there');
       // The band ladder itself is untouched: the same six roles as before, and the
       // ladder's own per-band spec has not moved.
       assert.equal(JSON.stringify(k.requiredLayers('Clothing', 'gt18').req),

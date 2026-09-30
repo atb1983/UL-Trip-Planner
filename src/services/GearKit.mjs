@@ -1483,7 +1483,14 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) 
     + shape + '|' + activity;
   var memoHit = _projMemo.req[memoKey];
   if (memoHit !== undefined) {
-    return { req: memoHit.req.slice(), anyOf: memoHit.anyOf, reasons: memoHit.reasons, tiers: memoHit.tiers };
+    return {
+      req: memoHit.req.slice(),
+      anyOf: memoHit.anyOf,
+      reasons: memoHit.reasons,
+      tiers: memoHit.tiers,
+      optional: (memoHit.optional || []).slice(),
+      optionalTiers: memoHit.optionalTiers || {}
+    };
   }
   var base = requiredLayersForBand(catKey, tempKey, weather);
   var m = String(mode || '').toLowerCase().trim();
@@ -1515,11 +1522,20 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) 
       }
     }
   }
-  // The MODE's just-in-case layers, band-gated. They run AFTER the shape adds and
-  // BEFORE the reason projection, for the same reason the others do in that order:
-  // a layer the mode declined (`excludeLayers`) or the shape trimmed must not come
-  // back through a later rule, and a layer that is already present is never
-  // re-declared (so a cold band's `shell` keeps its own reason).
+  // The MODE's just-in-case layers, band-gated — and DELIBERATELY NOT in `req`.
+  //
+  // They used to be pushed onto `req` with reason 'optional', which was wrong in
+  // a way no consumer could see: `req` means "this trip NEEDS this layer", and
+  // every reader of it counts, scores and reports — the matrix row badge said
+  // "covered — 6/6 layers" for five requirements, and the readiness gauge scored
+  // a just-in-case 180 g windbreaker as coverage. A tier is a PRESENTATION of a
+  // requirement, not a way to smuggle a non-requirement into the requirement set.
+  //
+  // So the plan answers in two lists: `req` (what the trip needs — the contract
+  // every existing consumer already reads) and `optional` (what the mode
+  // OFFERS), each with its own tier projection. A surface paints both and counts
+  // only the first, and the two can never be confused again.
+  var optional = [];
   if (policy && policy.addOptionalLayers && policy.addOptionalLayers.length) {
     var optBands = policy.addOptionalBands;
     // The shape trim is consulted HERE as well as above, so a just-in-case layer
@@ -1529,11 +1545,14 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) 
     var optTrim = shapeTrim;
     for (var oa = 0; oa < policy.addOptionalLayers.length; oa++) {
       var optLayer = policy.addOptionalLayers[oa];
+      // Already required (a cold band's `shell`, a rainy one) — then it is a
+      // REQUIREMENT and keeps its own reason. Offering it again as optional
+      // would double-count it in every score.
       if (req.indexOf(optLayer) !== -1) continue;
+      if (optional.indexOf(optLayer) !== -1) continue;
       if (optTrim.length && optTrim.indexOf(optLayer) !== -1) continue;
       if (optBands && optBands.length && optBands.indexOf(tempKey) === -1) continue;
-      req.push(optLayer);
-      reasons[optLayer] = 'optional';
+      optional.push(optLayer);
     }
   }
   // `reasons` describes what is REQUIRED, so it must not outlive a layer the
@@ -1542,12 +1561,28 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) 
   // tiers are the same projection of the same reasons.
   var outReasons = {};
   for (var i = 0; i < req.length; i++) if (reasons[req[i]] != null) outReasons[req[i]] = reasons[req[i]];
-  var projected = { req: req, anyOf: base.anyOf || [], reasons: outReasons, tiers: tiersFromReasons(outReasons) };
+  var optionalTiers = {};
+  for (var oi = 0; oi < optional.length; oi++) optionalTiers[optional[oi]] = 'optional';
+  var projected = {
+    req: req,
+    anyOf: base.anyOf || [],
+    reasons: outReasons,
+    tiers: tiersFromReasons(outReasons),
+    optional: optional,
+    optionalTiers: tiersFromReasons(optionalTiers)
+  };
   _projMemo.req[memoKey] = projected;
-  // The copy-out: `req` is a mutable array and callers filter and push into
-  // their own view of it, so the cache keeps the original and the caller gets
-  // a fresh one.
-  return { req: req.slice(), anyOf: projected.anyOf, reasons: projected.reasons, tiers: projected.tiers };
+  // The copy-out: `req` and `optional` are mutable arrays and callers filter and
+  // push into their own view of them, so the cache keeps the originals and the
+  // caller gets fresh ones.
+  return {
+    req: req.slice(),
+    anyOf: projected.anyOf,
+    reasons: projected.reasons,
+    tiers: projected.tiers,
+    optional: optional.slice(),
+    optionalTiers: projected.optionalTiers
+  };
 }
 
 // SUGGEST catalog entries matching a band × activity + strategy — the SAME
