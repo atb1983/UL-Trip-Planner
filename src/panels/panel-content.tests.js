@@ -4879,15 +4879,22 @@ async function runTests() {
     gcObj.mount(slotEl);
     const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
 
-    // Each sortable column header carries data-sort={<field>}.
+    // Each sortable column header carries data-sort={<field>} — read off the
+    // RENDERED row. The headers are assembled by `_thCol`, so a source grep for
+    // the literal `data-sort="name"` was asserting on a string the source has
+    // never contained (it is `' data-sort="' + _esc(opts.sort) + '"`), which is
+    // how three assertions here could fail against a table that renders and
+    // sorts perfectly.
+    const renderedTable = slotEl.innerHTML || '';
     const fields = ['name', 'brand', 'cat', 'weight', 'temp'];
-    t.assert(fields.every((f) => src.indexOf('data-sort="' + f + '"') !== -1),
-      'every column header carries a data-sort attr');
+    t.assert(fields.every((f) => renderedTable.indexOf('data-sort="' + f + '"') !== -1),
+      'every column header carries a data-sort attr (rendered, not grepped from source)');
     // Table rows expose every sortable column's value as a data-* attr, so
     // sorting reads data-brand / data-temp too (not just name/weight/cat).
-    t.assert(src.indexOf('data-brand="') !== -1 && src.indexOf('_esc(item.brand') !== -1
-      && src.indexOf('data-weight="') !== -1 && src.indexOf('data-temp="') !== -1
-      && src.indexOf('data-sort="temp"') !== -1,
+    t.assert(renderedTable.indexOf('data-brand="') !== -1
+      && renderedTable.indexOf('data-weight="') !== -1
+      && renderedTable.indexOf('data-temp="') !== -1
+      && renderedTable.indexOf('data-sort="temp"') !== -1,
       'rows carry data-brand/weight/temp attrs to sort by any field');
     // The removed Type column no longer renders a header or badge cell.
     t.assert(src.indexOf('data-sort="type"') === -1 && src.indexOf('gc-table-type-badge') === -1,
@@ -4938,7 +4945,11 @@ async function runTests() {
     // The header is wired to sort, and the comparator ranks by temperature
     // (coldest → warmest) via _tempRank rather than string order.
     const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
-    t.assert(src.indexOf('data-sort="temp"') !== -1 && src.indexOf('gc-td-temp') !== -1
+    // Same reason as the header block above: the header is rendered by `_thCol`,
+    // so the wiring is read off the markup the user clicks, and only the
+    // comparator stays a source pin (it is logic, not markup).
+    t.assert((slotEl.innerHTML || '').indexOf('data-sort="temp"') !== -1
+      && src.indexOf('gc-td-temp') !== -1
       && src.indexOf('TEMP_LABELS[tk]') !== -1,
       'Temp header is sortable and the cell renders canonical labels');
     t.assert(src.indexOf('function _tempRank') !== -1 && src.indexOf('_tempRank(va) - _tempRank(vb)') !== -1,
@@ -12985,17 +12996,51 @@ async function runTests() {
       getItem: (k) => (extra && extra[k] !== undefined ? extra[k] : (k === 'td_gop_view' ? 'table' : null)),
       setItem() {}, removeItem() {},
     });
+    // An any-temperature item in the HOST category (see WHY_NO_REQ). It has to
+    // route there: `_catKeyFor` sends anything that reads as a pack to the
+    // Backpack category, so an Osprey would never appear under Companion at all
+    // and the "your any-temperature item" sentence would have no item to name.
     const PACK_ANY = [
-      { id: 'p1', name: 'Osprey Atmos 65', weight: 1650, category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: 'p1', name: 'Dog Harness', weight: 320, category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Gear', bestForTemp: 'any', bestForActivity: 'any' },
     ];
-    const renderCat = (cat, items) => {
+    const renderCat = (cat, items, wrapEngine) => {
       const slot = createMockElement('div');
-      loadPanel('GearOptimizerPanel.mjs', {
+      const win = loadPanel('GearOptimizerPanel.mjs', {
         localStorage: noReqLs({ 'td_gop_view': 'table', 'td_gop_cat': cat, 'td_gop_act': 'hiking', 'td_gop_gaps': '1', 'td_gop_mode': 'manual' }),
         cachedGearItems: items || [],
         globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
-      }).GearOptimizerPanel.mount(slot, {});
+      });
+      // The panel captures `window.GearKit` at module scope, so a stub has to be
+      // installed on THAT object before the first render (the sibling group does
+      // the same). See WHY_NO_REQ below for what the stub stands in for.
+      if (wrapEngine) wrapEngine(win.GearKit);
+      win.GearOptimizerPanel.mount(slot, {});
       return slot.innerHTML;
+    };
+    // WHY THE RENDERING HALF RUNS AGAINST A STUBBED ENGINE NOW.
+    //
+    // This group exists because Backpack used to declare NO layer set — a pack is
+    // not a temperature-rated garment — so its coverage total was 0 and the panel
+    // painted that absence red ("no gear — 0/0 layers"). The fix made Backpack a
+    // PLANNED KIT category, which renders its own cards and never a matrix
+    // fraction at all, so the shipped trigger for `total === 0` is gone: measured
+    // across all eight bands × four weather tokens × every category, NO category
+    // declares zero requirements any more (the ladder categories always ask for
+    // something, the kit ones never render a fraction).
+    //
+    // The branch is still real code and still worth pinning — it is what stops a
+    // future category from being painted red — so it is exercised through a stub
+    // engine that answers "no requirement for this category" rather than by
+    // pretending the product still has one. `Companion` is the host: it is a
+    // ladder category (so it renders the matrix, the heatstrip and the row badge
+    // this group reads) and the stub is the only thing that makes its total zero.
+    const WHY_NO_REQ = (gk) => {
+      if (!gk || typeof gk.requiredLayersForMode !== 'function') return;
+      const real = gk.requiredLayersForMode;
+      gk.requiredLayersForMode = function (catKey, tempKey, weather, mode, shape, activity) {
+        if (catKey === 'Companion') return { req: [], anyOf: [], reasons: {}, tiers: {}, optional: [] };
+        return real.call(this, catKey, tempKey, weather, mode, shape, activity);
+      };
     };
     // The taxonomy key is 'Backpack' (its only subcategory is named 'Pack').
     // An earlier draft used 'Pack' as the key, which is not in
@@ -13007,9 +13052,9 @@ async function runTests() {
     // is that the KEY exists and is fed by that descriptor — not a literal
     // label in the panel.
     const panelSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
-    t.assert(/'Backpack':\s*\{[^}]*GK\.BACKPACK/.test(panelSrc),
-      'the Backpack category key this fixture uses still exists');
-    const packHtml = renderCat('Backpack', PACK_ANY);
+    t.assert(/window\.GearTaxonomy/.test(panelSrc) && /'Backpack':\s*\{[^}]*GTX_PACK\./.test(panelSrc),
+      'the Backpack entry reads its four facts from the taxonomy\'s BACKPACK descriptor, not local literals');
+    const packHtml = renderCat('Companion', PACK_ANY, WHY_NO_REQ);
 
     // 1. No red claim. The verbatim string the user pasted must be gone from
     //    the whole rendered category, not merely from one surface.
@@ -13046,7 +13091,7 @@ async function runTests() {
     // 4. An EMPTY any-less category must not borrow the "your any-temperature
     //    item" claim — that would describe gear the user does not own.
     {
-      const bare = renderCat('Backpack', []);
+      const bare = renderCat('Companion', [], WHY_NO_REQ);
       t.assert(bare.indexOf('your any-temperature item covers this band') === -1,
         'a category with no items at all does NOT claim an any-temperature item covers it');
       t.assert(/needs no gear for any band/.test(bare),
@@ -15468,28 +15513,39 @@ async function runTests() {
       t.assert(compactCategory !== null && (compactCategory.textContent || '').indexOf('Clothing') !== -1,
         'compact cards identify their gear category alongside the activity system');
 
-      // Backpack has no required system layers, but an any-temperature pack
-      // still has a real full-span coverage claim in compact view.
+      // An any-temperature item reports the FULL compact span instead of "no
+      // coverage". It runs on Clothing — a ladder category, so it renders the
+      // compact view this reads. It used to run on Backpack, which is where the
+      // shipped case was found, but Backpack is a PLANNED KIT category now: it
+      // renders its own cards and NO view switch at all, so this block could not
+      // even reach its own switch button (`querySelector('[data-view="compact"]')`
+      // returned null and CRASHED the suite, which silently truncated every group
+      // after this one — 30-odd assertions nobody was reading).
       {
         const anyWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
-          localStorage: ls({ 'td_gop_cat': 'Backpack' }),
+          localStorage: ls({ 'td_gop_cat': 'Clothing', 'td_gop_view': 'table' }),
           cachedGearItems: [{
-            name: 'my backpack', category: 'Backpack', subcategory: 'Backpack 🎒>Pack',
-            weight: 801, bestForTemp: 'any', bestForActivity: 'hiking',
+            name: 'Sun Hoody', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer',
+            weight: 180, bestForTemp: 'any', bestForActivity: 'hiking',
           }],
         }));
         const anySlot = mount(anyWin);
-        anySlot.querySelector('[data-view="compact"]').dispatchEvent(evt('click', { target: anySlot.querySelector('[data-view="compact"]') }));
-        const spanText = (el) => {
-          let s = el.textContent || '';
-          (el.children || []).forEach((child) => { s += ' ' + spanText(child); });
-          return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
-        };
-        const anySpan = anySlot.querySelector('.compact-span-badge');
-        t.assert(anySpan !== null && spanText(anySpan).indexOf('<0°C') !== -1
-          && spanText(anySpan).indexOf('>18°C') !== -1
-          && spanText(anySpan).indexOf('no coverage') === -1,
-          'an any-temperature Backpack item reports the full compact span instead of no coverage');
+        const viewBtn = anySlot.querySelector('[data-view="compact"]');
+        t.assert(viewBtn !== null,
+          'a ladder category still renders the view switch (the kit categories do not — preconditions)');
+        if (viewBtn) {
+          viewBtn.dispatchEvent(evt('click', { target: viewBtn }));
+          const spanText = (el) => {
+            let s = el.textContent || '';
+            (el.children || []).forEach((child) => { s += ' ' + spanText(child); });
+            return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+          };
+          const anySpan = anySlot.querySelector('.compact-span-badge');
+          t.assert(anySpan !== null && spanText(anySpan).indexOf('<0°C') !== -1
+            && spanText(anySpan).indexOf('>18°C') !== -1
+            && spanText(anySpan).indexOf('no coverage') === -1,
+            'an any-temperature item reports the full compact span instead of no coverage');
+        }
       }
     }
 
@@ -17870,9 +17926,17 @@ async function runTests() {
     const slotEl = gWin.document.createElement('div');
     gWin.document.body.appendChild(slotEl);
     gWin.GearClosetPanel.mount(slotEl);
+    // The header row is read out of the SLOT's own html, not out of
+    // `viewEl.innerHTML`. This mock DOM builds a queried element's children
+    // empty — the same limitation this file documents for `textContent` — so the
+    // nested `<thead>` is only ever present in the parent's markup. Reading
+    // `viewEl.innerHTML` returned '' and every header assertion below failed on
+    // an empty string while the table itself rendered perfectly.
     const viewEl = slotEl.querySelector('#gc-view-table');
-    const thHtml = viewEl ? viewEl.innerHTML : '';
-    console.error('DBG thHtml:', JSON.stringify(thHtml.slice(0, 600)), 'icons:', typeof gWin.UL_ICONS, gWin.UL_ICONS && typeof gWin.UL_ICONS.svgBox);
+    t.assert(viewEl !== null, 'the table view is in the closet (precondition)');
+    const slotHtml = slotEl.innerHTML || '';
+    const theadAt = slotHtml.indexOf('<thead>');
+    const thHtml = theadAt === -1 ? '' : slotHtml.slice(theadAt, slotHtml.indexOf('</thead>', theadAt) + 8);
 
     [['name', 'svgBox', 'Item / Model'], ['brand', 'svgTag', 'Brand'], ['cat', 'svgLayers', 'Category'],
       ['weight', 'svgScale', 'Weight'], ['temp', 'svgThermometer', 'Temp']].forEach((col) => {
@@ -17899,8 +17963,10 @@ async function runTests() {
     const bareSlot = bWin.document.createElement('div');
     bWin.document.body.appendChild(bareSlot);
     bWin.GearClosetPanel.mount(bareSlot);
-    const bareView = bareSlot.querySelector('#gc-view-table');
-    const bareHtml = bareView ? bareView.innerHTML : '';
+    // Read from the SLOT, not from the queried view element — same mock-DOM
+    // limitation as the icon block above (a queried element's children are
+    // built empty, so `bareView.innerHTML` was '' and this asserted on nothing).
+    const bareHtml = bareSlot.innerHTML || '';
     t.assert(bareHtml.indexOf('gc-th-ico') === -1 && bareHtml.indexOf('>Item / Model<') !== -1
       && bareHtml.indexOf('>Weight<') !== -1,
       'with no UL_ICONS the headers fall back to the plain word, not to nothing');
