@@ -346,10 +346,20 @@
   // filter sits FIRST, before Clothing (user request), mirroring the Gear
   // Closet's backpack-first category chips. _catKeyFor routes backpack items
   // here before the canonical checks.
+  // The pack's four facts are read from the taxonomy's own `BACKPACK` descriptor
+  // (GearTaxonomy, reached through the sanctioned window bridge) rather than
+  // restated here. The backpack is a PLANNED category whose key, label, icon,
+  // colour and storage id all have one owner, and this rail used to be a second
+  // copy of four of them — so a change to the descriptor could leave this rail
+  // painting a different glyph than the closet chip and the filter beside it.
+  // With no bridge (an early boot or an isolated test) the local literals stand
+  // in, which is the same degradation every other taxonomy read here allows.
+  var GTX = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+  var GTX_PACK = (GTX && GTX.BACKPACK) || { key: 'Backpack', label: 'Backpack', icon: '🎒', color: '#2dd4bf' };
   var TAXONOMY = {
-    ORDER: ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
+    ORDER: [GTX_PACK.key, 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
     CATEGORIES: {
-      'Backpack': { label: 'Backpack', icon: '🎒', color: '#2dd4bf',
+      'Backpack': { label: GTX_PACK.label, icon: GTX_PACK.icon, color: GTX_PACK.color,
         subs: ['Pack'] },
       'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
         subs: ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'] },
@@ -3527,9 +3537,19 @@
       var missing = [];
       var reuseHere = 0;
       var ri;
+      // `cov.ok` is TRUE for a GHOST (a catalog suggestion the user does not
+      // own) — the split `_layerCoverage` documents, where the STATE asks "does
+      // the engine answer this layer" and the SCORE asks "do I own it". The
+      // score was reading the state's answer, so a required layer with nothing
+      // but a suggestion behind it counted as covered: the dial read "100% ·
+      // Dialed · all required layers covered" while the cell beside it painted
+      // its own "required layer missing" warning, and the details modal listed
+      // no missing layer at all. `_coverageFraction` already excludes ghosts for
+      // exactly this reason (the reported symptom: the dial read 100% for a
+      // closet holding nothing) — the fix never reached this function.
       for (ri = 0; ri < spec.req.length; ri++) {
         var cov = _layerCoverage('Clothing', spec.req[ri], temp.key, actKey);
-        if (!cov.ok) {
+        if (!cov.ok || cov.ghost) {
           missing.push(_layerLabel('Clothing', spec.req[ri]));
         } else if (cov.reuse && _mode === 'recommended') {
           reuseHere++;
@@ -3540,7 +3560,7 @@
         var groupHasItem = false;
         for (var mi = 0; mi < group.length; mi++) {
           var gcov = _layerCoverage('Clothing', group[mi], temp.key, actKey);
-          if (gcov.ok) {
+          if (gcov.ok && !gcov.ghost) {
             groupHasItem = true;
             if (gcov.reuse && _mode === 'recommended') reuseHere++;
             break;
@@ -3557,7 +3577,12 @@
 
       model.total++;
       model.reuseLayers += reuseHere;
-      var state = missing.length ? (_coverageState('Clothing', temp.key, actKey) || 'gap') : 'covered';
+      // The verdict comes from the OWNERSHIP read above, not from
+      // `_coverageState` (which counts a ghost as an answer, by design). Two
+      // questions, one dial: the badge beside the matrix may say "the engine
+      // answers this", the dial must say "you own this".
+      var state = missing.length === 0 ? 'covered'
+        : (missing.length < layerTotal ? 'partial' : 'gap');
       if (state === 'covered') {
         model.covered++;
         // Reuse earns PARTIAL credit, so a pack built from off-band gear
