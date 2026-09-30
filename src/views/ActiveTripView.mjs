@@ -1050,7 +1050,16 @@ var AT_HERO_TEMPLATE = `
     </button>
   </div>
   <!-- Wrap Hub: Horizontal 4-card action strip for finished expedition -->
-  <div class="at-wrap-hub" id="at-wrap-hub" hidden aria-label="Expedition wrap actions" data-i18n="at.wrapHub.aria">
+  <!-- The ATTRIBUTE hook, never the text one. The i18n text walker sets
+       textContent on every [data-i18n] node, on the stated assumption that
+       "every data-i18n node wraps text-only content" — and this one is a
+       CONTAINER holding the header, the progress cluster, the checklist rows and
+       the footer. The walk therefore replaced the whole hub with the aria
+       string, leaving a bare "Expedition wrap actions" where the wrap-up
+       checklist should be (user: "the css here is broken" — it was not the CSS).
+       data-i18n-aria-label is the hook that sets the attribute and leaves the
+       subtree alone. -->
+  <div class="at-wrap-hub" id="at-wrap-hub" hidden aria-label="Expedition wrap actions" data-i18n-aria-label="at.wrapHub.aria">
     <div class="at-wrap-hub-header">
       <div class="at-wrap-header-info">
         <span class="at-wrap-trophy-icon" aria-hidden="true">🏆</span>

@@ -646,6 +646,38 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
 // day's trip so the 1/1 is not useful" — a one-day trip's "Day 1/1" is a
 // fraction that cannot change, so the chip stands down entirely (a sub-day
 // loop never had one). Only a trip that spans MORE than one day earns it.
+tester.group('Group 4-G4 — no [data-i18n] container: the text walker eats subtrees', function () {
+  // User: "the css here is broken" for `<div class="at-wrap-hub" …>Expedition wrap
+  // actions</div>`. It was not the CSS. The hub is a CONTAINER — header, progress
+  // cluster, checklist rows, footer — and it carried `data-i18n` for its aria
+  // LABEL. The i18n text walker sets textContent on every [data-i18n] node, on
+  // the stated assumption that "every data-i18n node wraps text-only content"
+  // (js/i18n-bridge.mjs). So the walk replaced the entire hub with the aria string
+  // and the user was left looking at a bare label where the wrap-up checklist
+  // should be. The fix is the ATTRIBUTE hook, data-i18n-aria-label, which sets the
+  // attribute and leaves the subtree alone.
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/id="at-wrap-hub"[^>]*data-i18n-aria-label="at\.wrapHub\.aria"/.test(src),
+    'the wrap hub uses the attribute hook, so the text walker cannot replace its children');
+  tester.assert(!/id="at-wrap-hub"[^>]*\sdata-i18n="/.test(src),
+    '…and carries no text hook at all');
+  // The CLASS, not this one instance: a data-i18n whose element has element
+  // children is a container the walker will flatten wherever it appears. Cheap to
+  // detect in the template — the next non-space character after the tag is a `<` —
+  // and the failure mode is silent on every locale walk.
+  const offenders = [];
+  const re = /data-i18n="([^"]+)"/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const openEnd = src.indexOf('>', m.index);
+    if (openEnd === -1) continue;
+    if (/^\s*</.test(src.slice(openEnd + 1, openEnd + 40))) offenders.push(m[1]);
+  }
+  tester.assert(offenders.length === 0,
+    'no [data-i18n] node in the AT template is a container — the walker would flatten its children '
+      + '(found: ' + (offenders.join(', ') || 'none') + ')');
+});
+
 tester.group('Group 4-G3 — the hero gear count has ONE owner, and a pack tick reaches it', function () {
   // User report: the `🧰 1/16 packed` row chip "is not updated when the gear
   // checklist packs or unpacks". The two hero chips that state that count were
@@ -14410,8 +14442,20 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
   const summaryDraft = sb.window.atResolveTripSummaryDraft();
   tester.assert(summaryDraft && summaryDraft.origin === 'Yosemite Valley' && summaryDraft.activity === 'Backpacking',
     'completed trip summary draft resolves from the archived missionParams');
-  const jfSrc = fs.readFileSync(__dirname + '/widgets/JournalFullWidget.mjs', 'utf8');
-  vm.runInContext(jfSrc.replace(/^\s*export\s+/gm, ''), sb);
+  // The journal widget is a real ESM module and imports the gear pack's seams,
+  // so BOTH forms of ESM syntax have to go before it can run in a script
+  // context. Stripping only `export` was enough until that import landed, and
+  // then the group threw "Cannot use import statement outside a module" and lost
+  // every assertion in it — the failure named neither the file nor the line.
+  //
+  // The imported seams are left UNDEFINED here on purpose: this group is about
+  // the archive→summary hand-off, and the widget reads the pack inside a
+  // try/catch. JournalFullWidget.tests.js is where the pack behaviour is
+  // actually exercised, and it stubs the seams there.
+  const jfSrc = fs.readFileSync(__dirname + '/widgets/JournalFullWidget.mjs', 'utf8')
+    .replace(/^\s*import\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+  vm.runInContext(jfSrc, sb);
   const detailsSlot = {
     _innerHTML: '',
     querySelector: function () { return null; },
