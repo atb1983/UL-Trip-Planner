@@ -16024,3 +16024,88 @@ cuts at the series itself: **the premise was right, the population was wrong.** 
 placeholders because that is the case that had been discussed; the user's pack was owned gear. The general
 lesson is the uncomfortable one: a passing test on a neighbouring population is not coverage, and when a
 fallback seam exists, *the test must exercise the fallback*.
+
+### 25.89 PR-SEP-89: Deleted sources left live files in `public/` forever, and nothing watched tracked source for the same drift
+
+**New** · high · series index: §17 · **spec: §25.89**.
+
+#### The defect, measured
+
+The repo could not answer "which files here are dead?" — and it had been paying for that inability for a long time.
+Two halves, one cause: **deletion is invisible in both trees.**
+
+**Half 1 — served output.** `vite.config.mjs` sets `emptyOutDir: false`, deliberately, because `public/` is also
+written by the legacy pipeline and the static plugin. The consequence is that a renamed or deleted source leaves its
+**built copy in `public/` permanently**: still served, still fetched by any URL that remembers it, and invisible to
+every audit, because every audit reads `src/`. `check:public-freshness` baselined **23 such files — 400 KB** of
+retired widgets, panels and trip-designer modules, and it could never drain them, because no build could reproduce
+them and no further source deletion could resolve them. Classifying all 23 against `js/`, `src/` and the repo root:
+**0 LIVE, 23 RESIDUE.**
+
+**Half 2 — tracked source.** Nothing swept `src/`/`js/` for files nothing loads. Every file that had been retired
+simply stayed: two superseded panel fragments, a dead icon registry, a dialog with no callers.
+
+#### What shipped
+
+1. **`scripts/prune-sourceless-served.mjs`** (`npm run prune:served`, wired into `postbuild`). Removes a served file
+   only once four refusals clear: a source exists at `js/`, `src/` or the root; something loads it by path; the build
+   record composed it; or it is a dotfile / younger than `--min-age-s`. It reuses `public-freshness-map.mjs`'s
+   inventory rather than keeping a second list that could drift. Applied: **23 removed, 399.8 KB reclaimed**, and the
+   baseline is now `orphans: []` — where an entry once meant "standing debt nobody will ever fix", it now means "the
+   prune declined and a human must look".
+
+   Two things it had to be taught, both measured: it first kept all 23 for the **wrong** reason (the freshness
+   baseline and manifest *name* every orphan, and the Capacitor shells' inlined bundle contains every path), so
+   `NOT_A_LOADER` exclusions now skip the freshness JSONs, `public/`, the two shell trees and the agent directories.
+   And `--apply` must exit **0** — a successful cleanup that fails the build is a cleanup people disable.
+
+2. **`scripts/detect-dead-source.mjs`** (`npm run audit:dead-source`, in `check:all`/`check:gates`) — the tracked
+   counterpart, which **deletes nothing**. It reuses `collectIncludeClosure`, `MIRROR_RULES`, `COMPOSED`,
+   `GENERATED_SOURCES` and `buildPairs` so its idea of "reached" cannot drift from the build's; treats `*.tests.*` and
+   `package.json`-named files as entry points; and trusts a bare basename only when that name is unique in the tree.
+
+3. **Removals: 31 files / ~516 KB** (23 served / 399.8 KB + 8 tracked / 115.9 KB). 4 tracked sources (108,843 B) — `src/components/CelestialOutlookPanel.html` and
+   `LunarForecastPanel.html` (60 KB + 30 KB, superseded: `index-shell.html` includes their `.mjs` + `.css` twins, and
+   the freshness manifest records only the twins), `src/shared/WeatherIcons.mjs` (17 KB, every consumer migrated to
+   `window.UL_ICONS` in `src/utils/UiKit.html`), `src/components/CustomItem.html` (1.6 KB, `window.openCustomItemDialog`
+   had no caller — its `openCustomItemDialog` allowlist entry was removed with it). Plus `src/components/Footer.html`
+   (46 B) and three agent scratch files that were **committed** (`debug-test.js` 3,886 B, `.freebuff-tmp-dbg2.mjs`
+   2,172 B, `.freebuff-tmp-dbg3.mjs` 3,707 B — hardcoded-path debug harnesses), now gitignored along with `.kilo/`.
+
+#### Three load-bearing properties, each because the obvious version was measured failing
+
+**A baseline is a record of findings, never a reference.** `scripts/` is part of the search corpus, so `--update`
+writing a candidate's path into `dead-source-baseline.json` made the **next** run read that JSON as an inbound
+reference. The candidate vanished, the sweep reported a clean tree, and the gate passed **having detected nothing** —
+precisely the "indistinguishable from a disabled check" failure `audit:global-ownership` was caught being fooled by.
+Baselines are now excluded from the corpus by suffix, which covers every sibling baseline too.
+
+**Zero candidates means two different things.** A sweep that finds nothing while the baselined files are **still on
+disk** has lost them — that is a broken sweep and must fail. But when they are genuinely **gone**, the debt was paid,
+and a growth-only gate that fails when the debt is paid punishes the fix. Only the first is a failure.
+
+**The `scanned` floor needs a band.** An exact floor fails on the very deletion it exists to enable — proven by
+mutation, not assumed. 10% catches a lost tree (722 → 0) and survives an ordinary removal.
+
+Mutation-proved **9/9** by `.freebuff/mutate-dead-source-gate.mjs`, including that a legitimate deletion does *not*
+trip either guard, and that a path planted inside a `*-baseline.json` does not count as a reference.
+
+#### Deliberately NOT removed
+
+- **`src/components/PackingDashboard.html`** — the one remaining candidate, **kept**. The detector is right that
+  nothing loads it, but `src/views/PackingView.html` (in the shell include closure) queries `gear-packing-dashboard`,
+  `ft-legend` and `globalToggleDashboardSticky`. Every access is null-guarded, so there is no crash — the
+  pinning/legend feature is **silently inert**. That is a live feature regression, not a dead file, and deleting the
+  markup would destroy the evidence. Open for a decision.
+- **The two Capacitor shells** (`mobile/ios/App/App/public/`, `mobile/android/app/src/main/assets/public/`, 125
+  files each) keep their own copies. Both are internally consistent and **older** than root `public/`; their
+  `index.html` still references modules this tree has since retired. Pruning files out of a stale snapshot would
+  corrupt it — they need `npx cap copy`, not a prune. Reported, untouched.
+- **`.freebuff/*.bak`** (7 files, ~1.8 MB) — out of scope for this pass.
+
+#### Rollback
+
+Delete `prune:served` from `postbuild` to stop pruning (restoring pruned files means a rebuild from a source that no
+longer exists — they are not recoverable from the repo, only from a build cache). Remove `audit:dead-source` from
+`check:all`/`check:gates` to stop gating. `git checkout` restores every removed tracked file; the gitignore lines are
+additive. No persisted state, no schema, and no user data is touched by any of this.

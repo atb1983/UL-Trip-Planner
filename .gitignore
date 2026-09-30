@@ -47,6 +47,13 @@ playwright-report/
 .freebuff/desktop-v2.db-wal
 .freebuff/desktop-v2.db
 
+# Agent worktrees. `.kilo/worktrees/<name>` is a REGISTERED git worktree of this
+# repository (`git worktree list`), created by another agent and holding 148 MB of
+# its own checkout. It is not this tree's source, it is a nested repository, and
+# without this line every `git status` walks all of it and offers to add another
+# agent's work to this one. Ignored, never deleted — it belongs to whoever made it.
+.kilo/
+
 # Desktop wrapper (desktop/ module — separate dependency tree, see AGENTS.md §1.1)
 desktop/node_modules/
 desktop/release/
@@ -56,3 +63,11 @@ desktop/dist/
 mobile/node_modules/
 mobile/dist/
 .aider*
+
+# Agent scratch that escaped to the repo root. Two of these were COMMITTED
+# (`.freebuff-tmp-dbg2.mjs`, `.freebuff-tmp-dbg3.mjs` — one-off debug harnesses
+# with hardcoded paths), so this line is not tidiness: it closes a path by which
+# scratch reaches the tracked tree. Scratch belongs in `.freebuff/`.
+.freebuff-tmp-*
+debug-test.js
+

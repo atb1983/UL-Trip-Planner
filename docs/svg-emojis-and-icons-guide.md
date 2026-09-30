@@ -63,26 +63,27 @@ Example template:
 
 ---
 
-### Step 2: Register in the Inlined Registry (`src/shared/WeatherIcons.mjs` or Widget Modules)
+### Step 2: Register in the Inlined Registry (`src/utils/UiKit.html`)
 
 For widgets requiring **instant, zero-HTTP, sandbox-safe** rendering (e.g., `ForecastWidget`, `ForecastFullWidget`, modals, offline mode):
 
-1. Open `src/shared/WeatherIcons.mjs`.
-2. Add your icon's inline SVG string to `_WEATHER_SVGS`:
+1. Open `src/utils/UiKit.html` and add your glyph to the central `window.UL_ICONS` map, grouped by domain (the map is deliberately the only place a raw glyph is written):
 ```javascript
-var _WEATHER_SVGS = {
+window.UL_ICONS = Object.assign({}, window.UL_ICONS, {
   // ...
   'myicon': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">...</svg>'
-};
+});
 ```
-3. Update the matching condition / keyword helper:
+2. Read it through the registry — never re-inline the markup at the call site:
 ```javascript
-function mapConditionNameToKey(cond) {
-  var c = String(cond).toLowerCase();
-  if (c.indexOf('tornado') !== -1) return 'tornado';
-  // ...
-}
+((window.UL_ICONS || {}).svgCloudRain || '')
 ```
+
+> **Superseded.** This step used to name `src/shared/WeatherIcons.mjs` and its
+> `_WEATHER_SVGS` / `mapConditionNameToKey` pair. That module was dead: nothing
+> imported it, and every consumer had migrated to `window.UL_ICONS`. It was
+> removed by `npm run audit:dead-source` (D116), which is why this section now
+> points at the real owner instead of a file that no longer exists.
 
 ---
 
