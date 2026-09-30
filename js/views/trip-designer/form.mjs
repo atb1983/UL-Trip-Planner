@@ -148,26 +148,31 @@ globalThis.tdFormatLocation = function tdFormatLocation(value, fallback) {
   if (!value) return fallback || '';
   var s = String(value).trim();
   if (!s) return fallback || '';
-  // Detect raw lat,lon — shorten to 2 decimal places for display.
-  var coordMatch = s.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
-  if (coordMatch) {
-    var lat = parseFloat(coordMatch[1]);
-    var lon = parseFloat(coordMatch[2]);
-    if (!isNaN(lat) && !isNaN(lon)) {
-      // User request: when the coordinates ARE the user's stored home
-      // location ("my location"), say so instead of printing raw coords
-      // (e.g. the Where peek / AT hero show "My location" for the home
-      // base, not "38.98, -3.93"). Match within ~half a hundredth of a
-      // degree (the 2-decimal display precision) so a picker-verified home
-      // (38.9839, -3.9306) still matches a raw "38.9840, -3.9306" trip
-      // origin. Never a foreign place name — only the home base.
-      var home = tdResolveHomeLocation();
-      if (home && typeof home.lat === 'number' && typeof home.lon === 'number'
-          && Math.abs(home.lat - lat) < 0.005 && Math.abs(home.lon - lon) < 0.005) {
-        return tdResolveBadgeText('designer.where.myLocation', 'My location');
-      }
-      return lat.toFixed(2) + ', ' + lon.toFixed(2);
+  // A raw lat,lon — shorten to 2 decimal places for display.
+  //
+  // The PARSE is the owner's (RouteUiHelpers.coordinatePair, AGENTS §4.1). This
+  // used to carry a private `/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/`,
+  // which capped LATITUDE at two digits — so a pair like "38.9839, -3.9306"
+  // parsed, but a legitimate three-digit latitude ("-123.45, 67.89") did not,
+  // and the same string could be read as a name by one surface and as
+  // coordinates by another. One parser, one answer.
+  var RU2 = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  var pair = RU2 && typeof RU2.coordinatePair === 'function'
+    ? RU2.coordinatePair(s) : null;
+  if (pair) {
+    // Is this point the user's own home base? Then NAME it — the shared seam
+    // answers name → "Home", so a trip leaving from home reads "Madrid" when
+    // the home has a name and never "38.98, -3.93". The home comparison is the
+    // store's too (isHomeCoords), so this surface and the badge agree on what
+    // counts as home rather than each carrying its own tolerance.
+    var store = (typeof window !== 'undefined') ? window.globalLocationStore : null;
+    if (store && typeof store.isHomeCoords === 'function' && store.isHomeCoords(pair.lat, pair.lon)) {
+      var homeText = typeof store.homeLabel === 'function'
+        ? store.homeLabel({ fallback: tdResolveBadgeText('designer.where.myLocation', 'My location') })
+        : '';
+      if (homeText) return homeText;
     }
+    return pair.lat.toFixed(2) + ', ' + pair.lon.toFixed(2);
   }
   // Named location — return as-is.
   return s;

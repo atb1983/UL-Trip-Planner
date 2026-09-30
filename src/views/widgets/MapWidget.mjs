@@ -306,7 +306,13 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   // on every AT mount (and the dashboard would then evict the AT one back) —
   // WikiService already TTL-caches the lookup, so skipping the write is free.
   function _fetchLocationData(locationName, persist) {
-    if (!locationName) return Promise.resolve(null);
+    // A label that is only its coordinates is not a place NAME, so there is no
+    // article to look up: skip the request entirely. The card already paints
+    // the coordinate pair as the honest label (_renderPopulated's
+    // `labelIsCoords`), so a summary would never have had anything to add.
+    // This is the caller-side half of the guard; WikiService enforces the same
+    // rule for every other caller.
+    if (!locationName || !_placeLabel(locationName)) return Promise.resolve(null);
     return _fetchWikipedia(locationName).then(function (wiki) {
       wiki = wiki || {};
       var cacheData = {
@@ -638,7 +644,13 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     var lat = coords.lat;
     var lon = coords.lon;
     var cache = usingActive ? null : _readCache();
-    var needsFetch = !cache || cache.locationName !== name;
+    // A coordinate-fallback label can never yield a summary, so it must not
+    // put the card into the loading state either — otherwise every render
+    // waits on a request that is never made. `_placeLabel` is the canonical
+    // predicate (GlobalLocationStore) this widget already uses to decide the
+    // name is not a real one.
+    var canSummarize = !!_placeLabel(name);
+    var needsFetch = canSummarize && (!cache || cache.locationName !== name);
 
     _renderPopulated(slotEl, name, lat, lon, cache, needsFetch && !cache, null, usingActive);
 

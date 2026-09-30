@@ -198,8 +198,14 @@ function buildSandbox(opts) {
         placeLabel: real.placeLabel
       };
     })()),
+    // Every getSummary title is RECORDED, so a test can prove a lookup was
+    // NOT requested — the coordinate-fallback contract is about the absence of
+    // a request, which a stub that always returns null cannot show.
     WikiService: {
-      getSummary: function() { return Promise.resolve(null); }
+      getSummary: function(title) {
+        win.__wikiCalls.push(title);
+        return Promise.resolve(null);
+      }
     },
     cachedRpc: function() { return Promise.resolve(''); },
     mapLeaflet: fakeMapLeaflet,
@@ -217,6 +223,7 @@ function buildSandbox(opts) {
     // "where am I" pointer and the inspector the card opens a panel on.
     atCurrentLocation: opts.atCurrentLocation || null,
     globalRightInspector: opts.rightInspector || null,
+    __wikiCalls: [],
   };
   const sb = {
     console: console,
@@ -812,6 +819,41 @@ async function runTests() {
       path.join(WIDGET_DIR, '..', '..', 'styles', 'Styles.html'), 'utf8');
     t.assert(/\.widget\[data-widget-state="mini"\] \.w-h \{[^}]*border-bottom: none;/m.test(stylesSrc),
       'the global mini rule the override defers to is still in place');
+  });
+
+  // A location whose stored NAME is still its coordinates has no Wikipedia
+  // article, so the card must not ask for one: the request could only ever
+  // 404 upstream, and the server maps that to a 502 PROVIDER_UNAVAILABLE —
+  // i.e. a healthy home base reported a provider outage. The card already
+  // paints the pair as the honest label, so nothing is lost by not asking.
+  await tester.group('a coordinate-fallback label never requests a Wikipedia summary', async (t) => {
+    for (const raw of ['40.4100, -3.7000', '(no-server-geocoder) 40.4100, -3.7000']) {
+      const sb = buildSandbox({ home: { lat: 40.41, lon: -3.70, name: raw } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountMapWidget(slot, {});
+      await new Promise((r) => setTimeout(r, 0));
+      t.assert(sb.sandbox.window.__wikiCalls.length === 0,
+        'no summary is requested for ' + JSON.stringify(raw)
+          + ' (got ' + JSON.stringify(sb.sandbox.window.__wikiCalls) + ')');
+      // Nothing will ever arrive, so the card must not sit in its loading
+      // state waiting for a request that is never made.
+      t.assert((slot._textByFingerprint['data-bind="map-summary"'] || '') === '',
+        'the card does not wait on a summary that can never arrive ('
+          + JSON.stringify(slot._textByFingerprint['data-bind="map-summary"']) + ')');
+    }
+
+    // The guard is a COORDINATE check, not a "contains a digit" check, and it
+    // is not a blanket refusal: a real place name is still looked up, and the
+    // title sent is the place name.
+    const okSb = buildSandbox({ home: { lat: 38.9838, lon: -3.9305, name: 'Route 66' } });
+    vm.runInContext(stripEsm(mjsSrc), okSb.sandbox);
+    const okSlot = buildMockSlot();
+    okSb.sandbox.window.mountMapWidget(okSlot, {});
+    await new Promise((r) => setTimeout(r, 0));
+    t.assert(okSb.sandbox.window.__wikiCalls.length === 1
+      && okSb.sandbox.window.__wikiCalls[0] === 'Route 66',
+      'a real place name is still summarized (digits are not coordinates)');
   });
 
   return tester.report();

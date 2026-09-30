@@ -74,6 +74,13 @@ function _topbarT(key, enVal) {
   return resolveText(key, enVal);
 }
 
+// The word a home base with no resolved place name is CALLED. Owned here so
+// the badge and the no-location banner say the same thing; the store holds no
+// copy, which is why the shared seam takes a fallback instead of returning one.
+function _locHomeText() {
+  return _topbarT('location.home.label', 'Home');
+}
+
 /**
  * D.1 PR-N — Compute sunrise/sunset from lat/lon using the NOAA
  * solar declination algorithm. Self-contained, no API needed.
@@ -734,25 +741,35 @@ if (typeof window !== 'undefined') {
     } catch (_) { return null; }
   };
 
+  // The home base is CALLED, not located: a real place name when one was
+  // resolved, otherwise the localized "Home". Never a coordinate string — this
+  // returned `loc.name` raw, so a home with no resolved name put its own
+  // coordinates in the topbar badge.
   const _resolveHomeCoordsName = function () {
     try {
-      var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
-        ? window.globalLocationStore.getHomeLocationFlat()
-        : null;
-      if (loc && loc.name) return String(loc.name);
+      var store = window.globalLocationStore;
+      if (store && typeof store.homeLabel === 'function') {
+        return store.homeLabel({ fallback: _locHomeText() });
+      }
     } catch (_) {}
     return '';
   };
 
   // Best-effort location hint for the no-location banner: the reverse-geocoded
   // name if available, otherwise a formatted "lat, lon" from cached coords.
+  // Same rule as the badge, and the same reason: the old second branch formatted
+  // "38.9839, -3.9305" as the hint for a location the user had ALREADY set — a
+  // hint is supposed to name the thing. `geocoded` still distinguishes a real
+  // name from the generic word, because the banner styles them differently.
   const _resolveLocationHint = function () {
     try {
-      var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
-        ? window.globalLocationStore.getHomeLocationFlat()
-        : null;
-      if (loc && loc.name) return { text: loc.name, geocoded: true };
-      if (loc && typeof loc.lat === 'number') return { text: loc.lat.toFixed(4) + ', ' + (loc.lon || 0).toFixed(4), geocoded: false };
+      var store = window.globalLocationStore;
+      if (store && typeof store.homeLabel === 'function' && typeof store.getHomeLocationFlat === 'function') {
+        if (!store.getHomeLocationFlat()) return null;
+        var text = store.homeLabel({ fallback: _locHomeText() });
+        if (!text) return null;
+        return { text: text, geocoded: !!store.placeLabel(store.getHomeLocationFlat().name) };
+      }
     } catch (_) {}
     return null;
   };
