@@ -288,7 +288,17 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         color: color
       });
     }
-    var totalText = items.length + (items.length === 1 ? ' item' : ' items');
+    // The head total says the SAME thing as the empty state, or neither. With
+    // nothing packed this read "0 items" directly above "No items in your
+    // checklist yet" — a card contradicting itself one line apart, and the
+    // total chip is the line the user's eye lands on. Measured on the served
+    // shape: after a full unpack the head read 0 items and the body read the
+    // empty state simultaneously.
+    //
+    // So when there is nothing to total, the chip states nothing and the empty
+    // state carries the sentence. A count is only worth printing when it counts
+    // something.
+    var totalText = items.length > 0 ? (items.length + (items.length === 1 ? ' item' : ' items')) : '';
     // A closet with nothing in the checklist is not "no gear" — it names what
     // is missing (same copy as the Weight card's empty progress row).
     var emptyText = catNames.length === 0
@@ -336,7 +346,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     var html = '<div class="gc-card">' +
       '<div class="gc-head">' +
         '<span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span>' +
-        '<span class="gc-total">' + totalText + '</span>' +
+        // Rendered only when it has something to state — an empty pill would
+        // still paint its background and border, which is worse than absent.
+        (totalText ? '<span class="gc-total">' + totalText + '</span>' : '') +
         cardToggleButtonHtml({
           ariaLabel: _tGc('widget.gearCategory.card.toggleAria', 'Collapse or expand the category distribution'),
           title: _tGc('widget.gearCategory.card.toggleTitle', 'Collapse/Expand')

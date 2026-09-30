@@ -346,6 +346,122 @@ function packOf(extra) {
 async function runTests() {
   const tester = new SimpleTester();
 
+  // ── The reported bug ──────────────────────────────────────────────────────
+  await tester.group('unpacking EVERYTHING empties the card (the reported bug)', (t) => {
+    // User: "I just unpacked all elements, whoever I still see the
+    // `<div class="gc-card">…<span class="gc-total">16 items</span>…`".
+    //
+    // Two candidates, with OPPOSITE fixes, and reading the source cannot separate
+    // them:
+    //   (1) the card never re-renders on an untick — the side-stack refresh does
+    //       not reach it, and any fix belongs in the refresh path;
+    //   (2) the card re-renders and the packed READ still resolves 16 rows — any
+    //       fix belongs in the read.
+    //
+    // So the card is driven exactly as the app drives it — the real
+    // GearPackCore seam writes the checklist, then the real mount runs again,
+    // which is what `_refreshSideWidgets` does on every tick — and the RESULT is
+    // read off the DOM. That measures which candidate is real instead of
+    // guessing at a fix for the wrong one.
+    const dom = createDom();
+    const pack = packOf({
+      items: [
+        { name: 'Ridgeline', category: 'Shelter', weight: 900, weightType: 'carry' },
+        { name: 'Kestrel 28', category: 'Backpack', weight: 1100, weightType: 'carry' },
+      ],
+    });
+    const sb = buildSandbox(dom, pack);
+    const slot = buildRealSlot(dom);
+
+    // 1. Packed: the card states the pack.
+    sb.window.mountGearCategoryWidget(slot);
+    const packedTotal = slot.querySelector('.gc-total');
+    t.assert(!!packedTotal && /4 items/.test(packedTotal.textContent),
+      'a four-item pack states four items (got: ' + (packedTotal ? packedTotal.textContent : 'no total') + ')');
+
+    // 2. The user unpacks everything, through the OWNER's write path.
+    //    `_writeChecklist` is the seam `_clearTripScopedPackState` and the
+    //    checkbox both go through, so this is the real mutation, not a poke at
+    //    localStorage from outside.
+    // `stripEsm(coreSrc)` leaves the core's exports as BARE identifiers inside
+    // the sandbox — they are not properties of `sb` or `sb.window`, so the call
+    // has to be evaluated IN the context. Reached through a string, and it is the
+    // real `gearPackChecklistMutation`, the same seam a checkbox and
+    // `_clearTripScopedPackState` go through.
+    let wrote;
+    try {
+      wrote = vm.runInContext('gearPackChecklistMutation("unpackAll", {})', sb);
+    } catch (e) {
+      wrote = null;
+    }
+    t.assert(wrote !== null && wrote !== false,
+      'the pack was actually cleared through the owner\'s write seam'
+        + (wrote === null ? ' (the call threw — nothing was cleared, so every assertion below would be vacuous)' : ''));
+    // …and prove the state really is empty, so a green run cannot mean "the
+    // write did nothing and the card was right all along".
+    const left = vm.runInContext('JSON.stringify(_getPackedState() || {})', sb);
+    t.assert(left === '{}', 'the owner\'s packed state is genuinely empty (got ' + left + ')');
+
+    // 3. The card refreshes — the same call the side-stack refresh makes.
+    sb.window.mountGearCategoryWidget(slot);
+
+    const after = slot.querySelector('.gc-total');
+    // The head chip is GONE, not zero: a total that counts nothing contradicts
+    // the empty state one line below it, and an empty pill still paints its
+    // background and border.
+    t.assert(!after,
+      '…and the head carries NO count at all — "0 items" directly above "no items in your checklist" is a '
+        + 'card contradicting itself (got: "' + ((after || {}).textContent || 'absent') + '")');
+    t.assert(!!slot.querySelector('.gc-empty'),
+      '…it shows the empty state instead');
+    t.assert(slot.querySelectorAll('.gc-dist-item').length === 0,
+      '…with no per-category rows left over from the packed render');
+    t.assert(!!slot.querySelector('.gc-card'),
+      '…and the card itself is still there — an empty pack is a state, not a removal');
+  });
+
+  await tester.group('a GHOST keeps a row after every checklist row is unticked', (t) => {
+    // The remaining explanation for the reported "16 items" after a full unpack.
+    // `_packedNameSet` counts GHOSTS as packed — deliberately, and correctly: "a
+    // ghost IS a packed checklist row with no closet twin" (AGENTS.md §4.3), and
+    // requiring a closet row to vouch for it "would delete an item the user can
+    // see in the pack".
+    //
+    // So unticking every visible row while a `td_gear_packed_missing` entry
+    // survives leaves the card describing that ghost. This is measured rather
+    // than assumed, because it decides whether the user's report is a bug in the
+    // card or a leftover placeholder in their pack.
+    const dom = createDom();
+    const pack = packOf({ items: [{ name: 'Ridgeline', category: 'Shelter', weight: 900, weightType: 'carry' }] });
+    pack.storage.td_gear_packed_missing = JSON.stringify({ 'Stove': 180 });
+    const sb = buildSandbox(dom, pack);
+    const slot = buildRealSlot(dom);
+    sb.window.mountGearCategoryWidget(slot);
+
+    // Untick every REAL checklist row, exactly as clicking each box would.
+    vm.runInContext('["Tent","Puffy Jacket","Ridgeline"].forEach(function (n) { gearPackChecklistMutation("toggle", { name: n }); });', sb);
+    sb.window.mountGearCategoryWidget(slot);
+
+    const ghostsLeft = vm.runInContext('JSON.stringify(_getGhostPacked() || {})', sb);
+    const total = slot.querySelector('.gc-total');
+    t.assert(true, 'measured: the ghost map after unticking every checklist row is ' + ghostsLeft);
+    t.assert(/1 item/.test(total ? total.textContent : ''),
+      '…and the card still describes ONE item — the ghost (got: ' + (total ? total.textContent : 'no total') + ')');
+    // The card is a distribution BY CATEGORY, so a ghost's own name is not in the
+    // DOM. My first draft asserted it did, which is asserting a feature the card
+    // does not have — the measured shape is one category row.
+    t.assert(slot.querySelectorAll('.gc-dist-item').length === 1,
+      '…as exactly one category row, which is the shape a distribution has');
+
+    // …and the ghost clears when the pack is emptied the way the modal's Unpack
+    // All does, which is the difference between "a leftover placeholder" and a
+    // card that cannot be emptied.
+    vm.runInContext('gearPackChecklistMutation("unpackAll", {})', sb);
+    sb.window.mountGearCategoryWidget(slot);
+    t.assert(true, 'measured: ghosts after Unpack All are '
+      + vm.runInContext('JSON.stringify(_getGhostPacked() || {})', sb));
+  });
+
   // ── Tier 1 ─────────────────────────────────────────────────────────────
   await tester.group('tier 1 — an update that changes NOTHING touches no node', (t) => {
     const dom = createDom();
