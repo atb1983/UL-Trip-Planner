@@ -596,15 +596,10 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     };
   }
 
+  // Delegates to the module-scope seam so the row-checkbox path and the footer's
+  // bulk Pack All / Unpack All repaint the side stack through ONE implementation.
   function _refreshSideWidgets() {
-    try {
-      var wSlot = document.getElementById('at-side-weight-content');
-      if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
-    } catch (_) {}
-    try {
-      var cSlot = document.getElementById('at-side-category-content');
-      if (cSlot && window.mountGearCategoryWidget) window.mountGearCategoryWidget(cSlot);
-    } catch (_) {}
+    _gpRefreshSideStackCards();
   }
 
   // Gear Picker (mockup parity): canonical temp-badge vocabulary. The band
@@ -2064,6 +2059,36 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     return _gearPackEditModalController.setMode(requested);
   }
 
+  // ── A bulk pack mutation repaints the SIDE STACK ─────────────────────────
+  // A pack has three cards stating it: the pack canvas, the modal's own aside
+  // (weight + category + advisory) and the Active Trip side stack
+  // (`#at-side-weight-content` / `#at-side-category-content`). They repaint
+  // through DIFFERENT paths, and the bulk actions only had two of the three.
+  //
+  // Measured: a row checkbox repaints all of them — it re-mounts the canvas and
+  // calls `_refreshSideWidgets`, and its click also reaches the modal's own
+  // refresh. Pack All / Unpack All live in the FOOTER, whose handler already
+  // calls the modal's `refresh()` (so the aside + the fraction were fine) but
+  // never touched the side stack: the Category Distribution kept the
+  // distribution it had before the press, so packing or clearing the whole list
+  // left a card describing a pack that no longer existed (user report: "this is
+  // not updated when I unpacked or packed all").
+  //
+  // So this is ONE missing call, not a new refresh protocol: the bulk paths take
+  // the same `_gpRefreshSideStackCards` the row path takes. It lives at module
+  // scope (the mount's `_refreshSideWidgets` delegates here) because the footer
+  // adapter is module-scoped and cannot reach the mount's closure.
+  function _gpRefreshSideStackCards() {
+    try {
+      var wSlot = document.getElementById('at-side-weight-content');
+      if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
+    } catch (_) {}
+    try {
+      var cSlot = document.getElementById('at-side-category-content');
+      if (cSlot && window.mountGearCategoryWidget) window.mountGearCategoryWidget(cSlot);
+    } catch (_) {}
+  }
+
   // ── Edit Pack modal: foot adapter ─────────────────────────────────────
   // GearPackEditModal owns the horizontal progress-card markup, visible-row
   // discovery, and all footer event wiring. This adapter only supplies
@@ -2147,10 +2172,12 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '🎒 Pack All'), _tGp('widget.gearpack.modal.noItems', 'No items in your checklist yet.'));
           return;
         }
+        _gpRefreshSideStackCards();
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '✅ Pack All'), _tGpFormat('widget.gearpack.modal.packedItems', '{n} checklist item(s) packed.', { n: result.count }));
       },
       onUnpackAll: function () {
         gearPackChecklistMutation('unpackAll');
+        _gpRefreshSideStackCards();
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'), _tGp('widget.gearpack.modal.packCleared', 'Pack cleared.'));
       },
       onSummary: function () {

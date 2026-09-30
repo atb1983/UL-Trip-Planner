@@ -2124,6 +2124,94 @@ async function runTests() {
         + Object.keys(cleared).length + ' left)');
   });
 
+  // The footer is a SIBLING of the modal body, and the modal's repaint listener
+  // is bound to `[data-gp-em-main]` only — so Pack All / Unpack All were the only
+  // pack mutations in the app that published NO repaint at all. The user packed
+  // or cleared the whole list and the category distribution kept the numbers it
+  // had before the press (user report: "this is not updated when I unpacked or
+  // packed all"), which is a card describing a pack that no longer exists.
+  //
+  // The assertion reads the NUMBER the card states, not "a mount was called": the
+  // fake derives its count from the persisted checklist, so a repaint that
+  // happened before the write, or with the wrong data, cannot pass.
+  await tester.group('Edit Pack modal: Pack All / Unpack All repaint the distribution cards', (t) => {
+    const closet = [
+      { name: 'Tent', category: 'Shelter', weight: 900 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+    ];
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_closet': JSON.stringify(closet),
+        'td_gear_checklist': '{}',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+    });
+    // The side stack's two hosts, so the id lookups the repaint performs resolve.
+    const sideCat = buildMockSlot();
+    const sideWt = buildMockSlot();
+    const md = buildModalDoc({
+      'at-side-category-content': sideCat,
+      'at-side-weight-content': sideWt,
+    });
+    sb.sandbox.document = md.document;
+    // A stand-in for the real card that states a number DERIVED from the pack,
+    // exactly as the shipped one states a count + total weight.
+    // It writes to the SLOT IT IS HANDED, like the real widget — the modal's aside
+    // card and the side stack's card are two different hosts of one mount seam.
+    const cardMount = () => function (target) {
+      let n = 0;
+      try { n = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length; } catch (_) { n = 0; }
+      if (target) target.innerHTML = '<div class="gc-card"><span class="gc-total">' + n + ' items</span></div>';
+    };
+    sb.sandbox.window.mountGearCategoryWidget = cardMount();
+    sb.sandbox.window.mountGearWeightWidget = cardMount();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const foot = ov.querySelector('.gp-em-foot');
+    const modalCat = ov.querySelector('[data-gp-em-category]');
+    const statedItems = (html) => {
+      const m = String(html || '').match(/class="gc-total">(\d+) items/u);
+      return m ? Number(m[1]) : null;
+    };
+    const packedCount = () => Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length;
+
+    t.assert(packedCount() === 0, 'precondition: nothing is packed yet');
+    t.assert(statedItems(modalCat.innerHTML) === 0,
+      'precondition: the modal\'s own card is painted and states 0 items ('
+        + JSON.stringify(modalCat.innerHTML) + ')');
+
+    foot.querySelector('[data-gw-pack-all]').fire('click', { stopPropagation() {} });
+
+    t.assert(packedCount() > 0, 'precondition: Pack All persisted the pack (' + packedCount() + ' row(s))');
+    // The modal's own aside was never the broken half — its footer handler calls
+    // the modal refresh — so this pins that it keeps working, while the two
+    // assertions below are the regression guard for the reported symptom.
+    t.assert(statedItems(modalCat.innerHTML) === packedCount(),
+      'the modal\'s own category card agrees with the pack (it is refreshed by the footer handler) — '
+        + statedItems(modalCat.innerHTML) + ' vs ' + packedCount());
+    t.assert(statedItems(sideCat.innerHTML) === packedCount(),
+      'and the SIDE STACK\'s category card with the same number ('
+        + statedItems(sideCat.innerHTML) + ' vs ' + packedCount() + ')');
+    t.assert(statedItems(sideWt.innerHTML) === packedCount(),
+      'the weight card shares the repaint — it is the same fact stated in grams');
+
+    foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
+
+    t.assert(packedCount() === 0, 'precondition: Unpack All cleared the pack');
+    t.assert(statedItems(modalCat.innerHTML) === 0 && statedItems(sideCat.innerHTML) === 0
+      && statedItems(sideWt.innerHTML) === 0,
+      'Unpack All repaints them back to 0 — a cleared pack is not described by the'
+        + ' numbers it had while full ('
+        + [statedItems(modalCat.innerHTML), statedItems(sideCat.innerHTML), statedItems(sideWt.innerHTML)].join('/') + ')');
+  });
+
   await tester.group('Edit Pack modal: active Dead Weight reads the canonical closet pack', (t) => {
     // Dead Weight is the default segment once a trip starts. It used to read
     // only lastApiResult.totalList, which the Active Trip deliberately clears,
@@ -2529,8 +2617,12 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const rec = rowsVsCount(sb, slot);
-    t.assert(rec.rows === 28,
-      'Recommended draws 28 rows — 3 owned + the gap-fill recommendations + the 3 derived hydration rows (got ' + rec.rows + ')');
+    // 29 since the hot bands' just-in-case windbreaker joined the plan: it is a
+    // RECOMMENDED plan layer at 15–18 °C and >18 °C, so it gap-fills a row here
+    // exactly as it does in the optimizer's matrix. The count is the sum of three
+    // published things, so it moves when a published thing moves.
+    t.assert(rec.rows === 29,
+      'Recommended draws 29 rows — 3 owned + the gap-fill recommendations (including the hot-band windbreaker) + the 3 derived hydration rows (got ' + rec.rows + ')');
     t.assert(rec.progress.total === rec.rows,
       'the counter states those same 28 rows (got ' + rec.progress.total + ' for ' + rec.rows + ' rows)');
     // The derived hydration rows are part of the list, so they are part of the
@@ -4098,8 +4190,18 @@ async function runTests() {
     t.assert(html.indexOf('data-gp-missing="Merino Base Layer"') === -1,
       'no duplicate baselayer recommendation when the user owns a suitable top');
     const clothHtml = groupHtml(html, 'Clothing');
-    t.assert(clothHtml.indexOf('NOT IN CLOSET') === -1,
-      'no false NOT IN CLOSET claim in the CLOTHING group when the user owns suitable clothing');
+    // The claim under test is FALSE-ness, not absence: the closet covers active /
+    // bottom / shoes / socks / acc, so none of THOSE may be flagged. The hot
+    // bands' just-in-case windbreaker is a different thing — the plan asks for it
+    // and this closet has none, so its NOT-IN-CLOSET row is TRUE, and dropping the
+    // assertion to "no chip at all" would be asserting that a real gap is hidden.
+    t.assert(clothHtml.indexOf('data-gp-missing="Merino Base Layer"') === -1
+      && clothHtml.indexOf('data-gp-missing="Softshell Pants"') === -1
+      && clothHtml.indexOf('data-gp-missing="Ankle Liner Socks"') === -1
+      && clothHtml.indexOf('data-gp-missing="Sun Hat / Cap"') === -1,
+      'no false NOT-IN-CLOSET claim for the layers this closet really covers');
+    t.assert(/Packable Windbreaker|Light Rain Shell/.test(clothHtml),
+      'and the one row the closet genuinely does not cover is stated, not hidden');
     t.assert(html.indexOf('data-gp-cb=""') !== -1,
       'real rows use the uniform pack checkbox (data-gp-cb)');
     t.assert(html.indexOf('data-gp-pack-closet="adidas t shirt blue"') === -1,
@@ -4194,7 +4296,11 @@ async function runTests() {
       'owned neck gaiter renders as a real pack row');
     t.assert(html.indexOf('data-gp-missing="Sun Hat / Cap"') === -1,
       'warm-band headwear requirement is satisfied by the owned neck gaiter (no NOT IN CLOSET row)');
-    t.assert(groupHtml(html, 'Clothing').indexOf('NOT IN CLOSET') === -1,
+    // Same re-scoping as the group above, for the same reason: this closet covers
+    // active / bottom / shoes / socks / acc, and the windbreaker row is a TRUE gap
+    // the 20–30 °C plan now states. What must not appear is a claim about a layer
+    // the closet answers — the sun hat is the one this group is about.
+    t.assert(groupHtml(html, 'Clothing').indexOf('data-gp-missing="Sun Hat / Cap"') === -1,
       'no false NOT IN CLOSET claim in the Clothing group (owned gear covers the bands)');
 
     // Contrast: without any headwear the warm-band rec still renders.
