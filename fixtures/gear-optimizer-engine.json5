@@ -294,9 +294,12 @@
   },
 
   // ── STRATEGY CATEGORY POLICY (Mode-specific coverage + suggestions) ───────
-  // Ultralight cooking is deliberately no-cook: drop stove + winter fuel from
-  // required coverage and replace the cookware suggestion with one lightweight
-  // cold-soak container. Recommended keeps the full cooking system.
+  // Two modes, two trades. Ultralight cooking is deliberately no-cook: drop stove
+  // + winter fuel from required coverage and replace the cookware suggestion with
+  // one lightweight cold-soak container. Recommended keeps the full cooking
+  // system AND adds one just-in-case layer of its own (below). The key ORDER here
+  // mirrors `STRATEGY_CATEGORY_POLICY` in GearKit.mjs, which the drift gate
+  // compares verbatim.
   strategyCategoryPolicy: {
     ultralight: {
       "Cook & Hydration": {
@@ -304,6 +307,21 @@
         suggestionPicks: {
           cookware: ["suggest-cold-soak-jar"],
         },
+      },
+    },
+    // Recommended's just-in-case layer: the hot-band windbreaker (user request
+    // "even in hot conditions I think we should suggest a windbreaker just in
+    // case"). It is a LADDER entry and not only a catalog row because both gear
+    // surfaces paint what the ladder requires — a suggestion with no renderable
+    // home is a recommendation nobody sees (measured: the row existed at 15–18 °C
+    // and >18 °C and appeared in neither the optimizer's matrix nor the Gear
+    // Pack's rows). `addOptionalBands` keeps it to the two hot bands; the tier is
+    // OPTIONAL, so it never reads as a hard requirement. Keyed on the mode, so
+    // Ultralight's plan does not contain the layer at all.
+    recommended: {
+      Clothing: {
+        addOptionalLayers: ["shell"],
+        addOptionalBands: ["range15_18", "gt18"],
       },
     },
   },
