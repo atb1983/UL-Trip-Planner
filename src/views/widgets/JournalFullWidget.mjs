@@ -25,6 +25,21 @@
 
 'use strict';
 
+// Gear pack state, read through GearPackCore's OWN seams. The journal used to
+// read nothing and print an empty card; the temptation is to read the
+// `td_gear_*` keys directly, which is the ownership violation
+// `audit:gear-storage-ownership` exists to catch — the checklist is keyed by the
+// item's OWN name while these helpers normalize, so a raw read reports a packed
+// item as unpacked.
+import {
+  _getPackedState as _gpGetPackedState,
+  _getGearItems as _gpGetGearItems,
+  _packedKeySet as _gpPackedKeySet,
+  _normGearName as _gpNormGearName,
+  gearRowWeight as _gpGearRowWeight,
+  _getUsedState as _gpGetUsedState,
+} from '/js/widgets/GearPackCore.mjs';
+
 var STORAGE_KEY = 'td_active_trip_journal';
 var CURRENT_SCHEMA_VERSION = 1;
 // Historical Trip Details tab (Briefing / Gear Packed / Journal) — session
@@ -1265,9 +1280,40 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
 function _jfBuildGearTab(trip, mp) {
   mp = mp || {};
   var list = mp.totalList || trip.totalList || null;
+  var fromArchive = Array.isArray(list) && list.length > 0;
+  if (!fromArchive) {
+    // THE ARCHIVE IS NOT THE ONLY RECORD OF WHAT WAS PACKED. `totalList` is a
+    // field of the mission PAYLOAD, and a trip whose record does not carry one
+    // printed "No gear list recorded for this trip" over a checklist the user
+    // had filled in (user: "this is not showing what we really pakced in the
+    // gear checklist"). For the CURRENT trip the pack's own state IS the record,
+    // so it is read through the canonical seams rather than invented here.
+    //
+    // LABELLED as the live checklist, because this tab also serves FINISHED
+    // trips: a historical trip's pack is whatever its record says, and silently
+    // substituting today's checklist for a past trip would be a worse lie than
+    // an empty card.
+    try {
+      var _livePacked = _gpGetPackedState() || {};
+      var _liveKeys = _gpPackedKeySet(_livePacked);
+      var _universe = _gpGetGearItems() || [];
+      var _rows = [];
+      for (var _li = 0; _li < _universe.length; _li++) {
+        var _it = _universe[_li] || {};
+        var _nm = _it.name || _it.item || '';
+        if (!_nm) continue;
+        var _key = _gpNormGearName(_nm);
+        if (!_key || _liveKeys[_key] !== true) continue;
+        _rows.push({ name: _nm, item: _it, weight: _gpGearRowWeight(_it), category: _it.category || '', subcategory: _it.subcategory || '' });
+      }
+      if (_rows.length) {
+        list = _rows;
+      }
+    } catch (_) { /* no pack state (historic trip, pre-boot) → the honest empty card */ }
+  }
   if (!Array.isArray(list) || !list.length) {
     return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎒 Gear Packed</span></div>'
-      + '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:4px 0;">No gear list recorded for this trip.</div></div>';
+      + '<div class="jfd-empty">No gear list recorded for this trip.</div></div>';
   }
   var checklist = mp.checklist || trip.checklist || null;
   var byCat = {};
@@ -1284,6 +1330,54 @@ function _jfBuildGearTab(trip, mp) {
   var cats = Object.keys(byCat);
   var html = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎒 Gear Packed</span>'
     + '<span class="jfd-chip">' + list.length + ' items' + (totalWt > 0 ? ' · ' + Math.round(totalWt) + ' g' : '') + '</span></div>';
+  //
+  // DEAD WEIGHT, on the card that already states the pack. The user marked items
+  // used/unused during the trip and the pack's own Dead Weight tab reports it, but
+  // the trip's own record of what it carried did not (user: "nor the deadweight").
+  // It is read from the pack's used-state — the same store the toggle writes — so
+  // the two surfaces cannot disagree, and it is shown ONLY when the state has
+  // something to say: an untouched audit is not a fact, it is an absence of one.
+  try {
+    // NORMALIZED, exactly as the pack's own Dead Weight tab reads it: the
+    // used-state is keyed by the normalized name, so `used['Down Parka']` is a
+    // miss and the item reads as used. That is the same class of bug
+    // `audit:gear-storage-ownership` exists to prevent — a raw read that reports
+    // a flagged item as unflagged — and it is why the first version of this line
+    // found no dead weight at all.
+    var _used = {};
+    var _usedRaw = _gpGetUsedState() || {};
+    for (var _uk in _usedRaw) {
+      if (Object.prototype.hasOwnProperty.call(_usedRaw, _uk)) {
+        var _nk = _gpNormGearName(_uk);
+        if (_nk) _used[_nk] = _usedRaw[_uk];
+      }
+    }
+    var _unusedNames = [];
+    var _deadG = 0;
+    for (var _ui = 0; _ui < list.length; _ui++) {
+      var _uItem = list[_ui] || {};
+      var _uName = _uItem._name || _uItem.name || _uItem.item || '';
+      if (!_uName) continue;
+      var _uKey = _gpNormGearName(_uName);
+      if (_uKey && Object.prototype.hasOwnProperty.call(_used, _uKey) && _used[_uKey] === false) {
+        _unusedNames.push(_uName);
+        var _uw = _formatNumber(_uItem.weight != null ? _uItem.weight : _gpGearRowWeight(_uItem));
+        if (_uw != null) _deadG += _uw;
+      }
+    }
+    if (_unusedNames.length) {
+      html += '<div class="jfd-gear-dw">'
+        + '<span class="jfd-gear-dw-ico" aria-hidden="true">⚖️</span>'
+        + '<span class="jfd-gear-dw-txt">Dead weight: ' + (_deadG > 0 ? Math.round(_deadG) + ' g' : '—') + '</span>'
+        + '<span class="jfd-gear-dw-names">' + _esc(_unusedNames.join(', ')) + '</span>'
+        + '</div>';
+    }
+  } catch (_) { /* no used-state (historic trip) → the pack states only what it carried */ }
+  if (!fromArchive) {
+    // Say where these rows came from. This tab serves finished trips too, and a
+    // live checklist must never read as a past trip's record.
+    html += '<div class="jfd-gear-src">From the current gear checklist.</div>';
+  }
   for (var c = 0; c < cats.length; c++) {
     var cn = cats[c];
     var items = byCat[cn];
