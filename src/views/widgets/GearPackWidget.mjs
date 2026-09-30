@@ -2196,6 +2196,16 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
           if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.gearPacked', '🔒 Gear packed'), _tGp('widget.gearpack.modal.readyToStart', 'All gear confirmed — ready to start!'));
         }
         try { _capturePackSnapshot(); } catch (_) {}
+        // Confirming ENDS the interaction: the user has answered the only
+        // question this modal asks, and leaving it open on top of a trip that
+        // just unlocked its Start button reads as "did it work?" (user: "IF THE
+        // USER CONFIRMS THE GEAR … WE SHOULD CLOSE THE MODAL VIEW"). The
+        // footer's post-confirm `refresh()` is guarded on `isOpen()`, so it
+        // becomes a no-op here rather than a repaint of a dismissed dialog.
+        //
+        // Focus goes back to the opener through the controller's own restore
+        // path, so closing does not strand keyboard focus on a removed node.
+        try { _closeEditPackModal(slotEl, props, null, { reason: 'confirmed' }); } catch (_) {}
       },
       refresh: function () {
         if (_gearPackEditModalController.isOpen()) _gearPackEditModalController.setMode(_gearPackEditModalController.mode());

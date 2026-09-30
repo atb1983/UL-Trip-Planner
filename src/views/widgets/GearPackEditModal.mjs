@@ -302,7 +302,7 @@ function renderGearPackEditFooter(footEl, context) {
   var ctaIco, ctaLbl, ctaCls;
   if (packedComplete && packedCount > 0) {
     ctaIco = ICO_LOCK;
-    ctaLbl = t('widget.gearpack.modal.confirmed', 'Gear Confirmed');
+    ctaLbl = t('widget.gearpack.modal.confirmed', 'Update gear');
     ctaCls = ' dialed';
   } else if (!hasChecklist) {
     ctaIco = ICO_WARN;
