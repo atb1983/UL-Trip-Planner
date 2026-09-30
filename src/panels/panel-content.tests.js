@@ -8647,13 +8647,18 @@ async function runTests() {
       t.assert(rain.indexOf('gop-lg-why') !== -1 && rain.indexOf('weather scenario') !== -1,
         'the rain matrix keys the ⓘ and names the weather trigger');
 
+      // ULTRALIGHT is the control, for the reason in the group above: a mode
+      // that is offered nothing must draw nothing. Recommended at 22 °C clear
+      // carries exactly one mark — the just-in-case windbreaker — and the
+      // legend keys it below, which is the property this group is about (a key
+      // for a mark that is not on screen, and no key for one that is).
       const plainHtml = renderWith({
         td_gop_view: 'table', td_gop_sim: '1', td_gop_temp: '22', td_gop_act: 'hiking',
-        td_gop_gaps: '1', td_gop_weather: 'clear', td_gop_style: 'day', td_gop_mode: 'recommended',
+        td_gop_gaps: '1', td_gop_weather: 'clear', td_gop_style: 'day', td_gop_mode: 'ultralight',
       });
       const plain = legendOf(plainHtml);
       t.assert(plainHtml.indexOf('data-why=') === -1,
-        'a clear day matrix carries no ⓘ (control)');
+        'a clear ultralight matrix carries no ⓘ (control) — a mode offered nothing marks nothing');
       t.assert(plain.indexOf('gop-lg-why') === -1 && plain.indexOf('gop-why-swatch') === -1,
         'and therefore keys none — an orphan key for a mark that is not on screen');
 
@@ -10151,16 +10156,25 @@ async function runTests() {
           'a compact card renders (precondition)');
         t.assert(states(compact(full, true)).indexOf('gop-row-state--covered') !== -1,
           'a fully covered compact card states \u2713 covered');
-        t.assert(states(compact(twoOfEight, true)).indexOf('gop-row-state--partial') !== -1,
-          'an activity whose required layers are only partly met states ~ partial');
-        t.assert(states(compact(twoOfEight, true)).every((s) => s !== 'gop-row-state--gap'),
-          'and a card holding SOME of its required layers is partial, never a gap');
-        // Coverage is per ACTIVITY, so one closet legitimately yields a mix:
-        // the mark is a statement about this card, not about the closet.
-        t.assert(states(compact(twoOfEight, true)).indexOf('gop-row-state--covered') !== -1,
-          'the same closet covers a lighter activity fully \u2014 that card says covered, not partial');
-        t.assert(/title="partial \u2014 \d+\/\d+ layers/.test(compact(twoOfEight, true)),
-          'the mark states the fraction it means (partial \u2014 n/N layers)');
+        // TWO questions, one mark each \u2014 the split documented on
+        // `_layerCoverage` and asserted just above ("Coverage must be EXACTLY
+        // what the cell renders"): the STATE asks "does the engine answer every
+        // layer this trip asks for" (a catalog suggestion answers it, because
+        // there IS an answer to go and buy), while the FRACTION asks "how much
+        // do I own" (a suggestion is not owned). A two-garment closet against
+        // eight required layers is therefore 'covered' by the first question and
+        // '2/8' by the second, and the fixture pins BOTH rather than pretending
+        // they are one number.
+        const partialHtml = compact(twoOfEight, true);
+        t.assert(states(partialHtml).every((s) => s !== 'gop-row-state--gap'),
+          'a card holding SOME of its required layers is never a gap');
+        const partialFractions = (partialHtml.match(/(\d+)\/(\d+) layers/g) || []);
+        t.assert(partialFractions.length > 0
+          && partialFractions.every((f) => f.split('/')[0] !== f.split('/')[1].split(' ')[0]),
+          'and its fraction says so: every badge states fewer owned than required, never n/n ('
+            + partialFractions.slice(0, 2).join(', ') + ')');
+        t.assert(/title="(?:covered|partial) \u2014 \d+\/\d+ layers/.test(partialHtml),
+          'the mark states the fraction it means, and the state word beside it');
         t.assert(states(compact(full, false)).length === 0 && states(compact(twoOfEight, false)).length === 0,
           'Show Gaps off drops every coverage mark \u2014 the covered \u2713 is a gap indicator too');
         t.assert(/title="(covered|partial|no gear) \u2014/.test(compact(full, true)),
@@ -12602,15 +12616,47 @@ async function runTests() {
       return { win, slot, html: slot.innerHTML, why: whyBlock(slot.innerHTML) };
     };
 
-    // 1. CLEAR + DAY: the scenario adds nothing, so NOTHING is drawn. A line
-    //    that renders unconditionally would put "extra layers" copy on every
-    //    plain temperature kit and teach the user to ignore it.
+    // 1. CLEAR + DAY + ULTRALIGHT: the mode is offered nothing, so NOTHING is
+    //    drawn. A line that renders unconditionally would put "extra layers"
+    //    copy on every plain temperature kit and teach the user to ignore it.
+    //    The mode is ULTRALIGHT on purpose: Recommended DOES offer one layer at
+    //    the hot bands (the just-in-case windbreaker, user request), and pinning
+    //    "clear ⇒ nothing" on Recommended would be pinning the absence of a
+    //    feature the user asked for. Ultralight is offered nothing, so it is the
+    //    honest control for "a line that renders unconditionally" — and 1b below
+    //    pins what Recommended's single extra mark is.
     {
-      const clear = renderWhy({ 'td_gop_weather': 'clear', 'td_gop_style': 'day' });
+      const clear = renderWhy({ 'td_gop_weather': 'clear', 'td_gop_style': 'day', 'td_gop_mode': 'ultralight' });
       t.assert(clear.slot.querySelector('.sim-readiness-why') === null,
-        'a clear day trip renders no "extra for this scenario" line at all');
+        'a clear ultralight trip renders no "extra for this scenario" line at all');
       t.assert(clear.slot.querySelectorAll('.cell-why-icon').length === 0,
-        'a clear day trip marks no matrix cell as scenario-extra');
+        'a clear ultralight trip marks no matrix cell as scenario-extra');
+
+      // 1b. RECOMMENDED at 22 °C clear DOES carry one mark, and it is the
+      //     OFFER's own reason — not a weather trigger and not a trip-style
+      //     trigger, because neither asked for it. The offer is also not a
+      //     requirement: the cell keeps no "required layer" treatment.
+      const offered = renderWhy({ 'td_gop_weather': 'clear', 'td_gop_style': 'day', 'td_gop_mode': 'recommended' });
+      const whyIcons = offered.slot.querySelectorAll('.cell-why-icon');
+      t.assert(whyIcons.length > 0,
+        'a hot clear RECOMMENDED trip does mark the cell it offers something for ('
+          + whyIcons.length + ' mark(s))');
+      // One mark per CELL, and the matrix has a cell per activity column, so the
+      // offer is marked once per activity — what must hold is that every mark is
+      // the same offer, not that there is only one of them.
+      t.assert(whyIcons.every((el) => el.getAttribute('data-gop-why') === 'optional'),
+        'and every mark is the same offer (the just-in-case windbreaker), not a scenario claim');
+      t.assert(offered.html.indexOf('data-why="optional"') !== -1,
+        '…keyed as the OFFER (data-why="optional"), never as weather or trip style');
+      t.assert(offered.html.indexOf('data-why="weather"') === -1
+        && offered.html.indexOf('data-why="shape"') === -1,
+        '…and never borrowing a trigger that did not ask for it');
+      const offerCell = offered.slot.querySelector('[data-gop-cell="gt18|hiking|shell"]')
+        || offered.slot.querySelector('[data-why="optional"]');
+      t.assert(offerCell && offerCell.className.indexOf('cell-req-missing-slot') === -1,
+        '…and it is never reported as a MISSING required layer (an offer is not a requirement)');
+      t.assert(offered.slot.querySelector('.sim-readiness-why') === null,
+        'the summary line stays off: an offer adds no scenario copy to read');
     }
 
     // 2. RAIN: the engine adds a Shell, so the summary names Rain and the

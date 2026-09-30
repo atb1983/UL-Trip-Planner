@@ -1831,6 +1831,12 @@
     if (spec && spec.req && spec.req.indexOf(layerKey) !== -1) {
       return (spec.tiers && spec.tiers[layerKey] === OPT) ? OPT : REC;
     }
+    // A layer the mode OFFERS but does not require: the engine says so in its
+    // own tier projection, so the row is badged OPTIONAL — the same word the
+    // optimizer's cell and the plan's reason use.
+    if (spec && Array.isArray(spec.optional) && spec.optional.indexOf(layerKey) !== -1) {
+      return OPT;
+    }
     return REC;
   }
 
@@ -3296,7 +3302,18 @@
     if (plan) {
       var rankOf = gk && gk.TEMP_IDX;
       rank = (rankOf && rankOf[plan.bandKey] != null) ? rankOf[plan.bandKey] : 7;
+      // The row SET is what the trip SHOULD CARRY, so it is the requirements
+      // PLUS what the mode offers (Recommended's just-in-case windbreaker).
+      // The two are separate lists in the engine precisely so this can be a
+      // union here while everything that COUNTS stays on `req` alone — a
+      // "missing mandatory" scan that chased an offered layer was reporting a
+      // gap nobody is missing.
       reqSet = plan.required.req.slice();
+      if (Array.isArray(plan.required.optional) && plan.required.optional.length) {
+        for (var oi = 0; oi < plan.required.optional.length; oi++) {
+          if (reqSet.indexOf(plan.required.optional[oi]) === -1) reqSet.push(plan.required.optional[oi]);
+        }
+      }
     } else {
       // Degrade (no GearKit — early boot / exotic test): old always-on base
       // + wet shell, so the pack still flags the essentials it always did.

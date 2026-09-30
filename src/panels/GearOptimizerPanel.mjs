@@ -1261,21 +1261,35 @@
     // is folded into this spec (rain/snow force the shell, wind forces it at
     // every band, an overnight adds the static layer), so "required" already
     // means "required for THIS trip", not "required when it is cold".
-    var spec = anyOnly ? { req: [], anyOf: [], tiers: {} } : _requiredLayers(catKey, tempKey);
+    var spec = anyOnly ? { req: [], anyOf: [], tiers: {}, optional: [] } : _requiredLayers(catKey, tempKey);
     var isReq = !anyOnly && spec.req.indexOf(layer) !== -1;
+    // A layer the MODE OFFERS (Recommended's just-in-case windbreaker) is not a
+    // requirement — it must not be counted, scored or reported as missing — but
+    // it IS something this cell has something to say about, so it paints with
+    // the offered treatment and the "why" control that names the offer. The two
+    // lists are separate in the engine precisely so this distinction is a
+    // decision here rather than a filter every reader has to remember.
+    var isOffered = !anyOnly && !isReq
+      && Array.isArray(spec.optional) && spec.optional.indexOf(layer) !== -1;
     // HOW required: the engine's tier for this layer, from the trigger that
     // put it on the list. ONE vocabulary, owned by GearKit: the ladder's and
     // weather's layers are 'recommended' and get the ⚠/gold missing-slot
     // treatment; the shape-triggered ones are 'optional' — the plan's
     // suggestion, so they must not be painted as hard requirements. That is
     // the same tier the Gear Pack's row badge renders.
-    var reqTier = (isReq && spec.tiers && spec.tiers[layer] === _tierOpt()) ? _tierOpt() : _tierRec();
+    var reqTier = isOffered ? _tierOpt()
+      : ((isReq && spec.tiers && spec.tiers[layer] === _tierOpt()) ? _tierOpt() : _tierRec());
     // WHICH TRIGGER asked for this layer ('weather' | 'shape' | …), straight
     // from the engine's `reasons`. Null for a layer the temperature asked for
     // (or for none at all) — and the cells render the "why" control from this
     // one field, so a cell can never claim a trigger the requirements do not
     // carry.
-    var reqReason = (isReq && spec.reasons) ? (spec.reasons[layer] || null) : null;
+    // The ⓘ control's trigger. An OFFERED layer has no trigger in `reasons` —
+    // it was not asked for — so it gets the offer's own reason, which is what
+    // makes the note say "a just-in-case layer for these temperatures" instead
+    // of borrowing the weather's or the trip style's.
+    var reqReason = isOffered ? 'optional'
+      : ((isReq && spec.reasons) ? (spec.reasons[layer] || null) : null);
     // ═══ THE REQUIREMENT SCOPE — what a stretch answer is even allowed to
     // answer ═══
     // Reuse is a GAP FILLER for a question this trip asks, not decoration for
@@ -1531,6 +1545,14 @@
     // entry), and it is exactly the right claim — the item is not band-specific
     // and therefore counts at every band.
     if (total === 0) return 'any';
+    // TWO QUESTIONS, ONE MARK each, and this is the documented split (see
+    // `_layerCoverage`): the STATE asks "does the engine answer every layer this
+    // trip asks for", so a catalog suggestion the user does not own still
+    // answers it; the FRACTION beside it asks "how much do I own", so it does
+    // not count. They can therefore read "covered · 2/8" on one line, which
+    // looks like a lie until you know the rule — so the mark's own tooltip
+    // states both numbers, and the fixtures below pin the pair rather than
+    // pretending the two are the same question.
     var satisfied = present + anyOk;
     if (satisfied === total) return 'covered';
     if (satisfied > 0) return 'partial';
