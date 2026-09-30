@@ -297,9 +297,6 @@
       "globalOpenCrewQuickEditor",
       "globalSaveCrewQuickEditor"
     ],
-    "src/components/CustomItem.html": [
-      "openCustomItemDialog"
-    ],
     "src/components/DemoDataDialog.mjs": [
       "DemoDataDialog"
     ],
