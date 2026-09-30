@@ -64,6 +64,20 @@ const {
   stripEsmKeywords
 } = require('./server/build-legacy-pipeline.js');
 
+// The build stamp: a content hash over every source the build serves, injected
+// into each HTML bundle so a running tab can report which build it loaded
+// (scripts/build-stamp.mjs for the rationale — the short version is that an ES
+// module is never re-fetched in an open page, so a stale tab is invisible
+// without it). `require` of an ESM module works here because the module has no
+// top-level await, and the whole thing is wrapped: a config that cannot load
+// the stamp still builds, it just does not stamp.
+let buildStampModule = null;
+try {
+  buildStampModule = require('./scripts/build-stamp.mjs');
+} catch (_) {
+  buildStampModule = null;
+}
+
 // 5 entry HTMLs. Each is read at build start, run through
 // resolveBundleFromString, and emitted as an asset with the desired
 // output filename. The `output` field here MUST match the legacy
@@ -135,6 +149,35 @@ const htmlEmitPlugin = (() => {
       // Dev-server renders (via server/legacy/render-template.mjs)
       // intentionally have no stamp.
       const APP_MODE_STAMP = `<script>window.__APP_MODE=${JSON.stringify(appMode)};</script>`;
+      // WHICH BUILD IS THIS TAB? A content hash over every source the build
+      // serves (scripts/build-stamp.mjs, reading the same pair inventory the
+      // freshness gate verifies). Injected here, before the output is written,
+      // so it describes the build being produced rather than the previous one.
+      //
+      // It exists because an ES module is never re-fetched in an open page: a
+      // tab open across a build keeps the code it started with, and NOTHING in
+      // the running app could say so. The stamp makes "are you on the latest
+      // build?" answerable from the tab, which is the question a stale-module
+      // report turns on.
+      //
+      // Two guards, both deliberate: the id is a HASH OF SOURCES, not a clock
+      // and not the commit (the commit does not change while a tab keeps
+      // running the previous build, and an mtime rule fires on every checkout);
+      // and the whole computation is wrapped, because a build that cannot hash
+      // its inputs must still produce a build. Degraded, the stamp is simply
+      // absent — and `__buildReport()` says so rather than guessing.
+      let BUILD_STAMP_SCRIPTS = '';
+      try {
+        if (buildStampModule) {
+          const stamp = buildStampModule.computeBuildStamp({ gitRoot: projectRoot, mode: appMode });
+          if (stamp && stamp.id) {
+            BUILD_STAMP_SCRIPTS = buildStampModule.buildStampMeta(stamp)
+              + buildStampModule.buildStampScript(stamp);
+          }
+        }
+      } catch (_) {
+        BUILD_STAMP_SCRIPTS = ''; // a stamp is never worth a failed build
+      }
       for (const bundle of HTML_BUNDLES) {
         const inputPath = path.resolve(projectRoot, bundle.input);
         let content = resolveBundleFromString(
@@ -146,6 +189,16 @@ const htmlEmitPlugin = (() => {
         }
         if (content.includes('</head>') && !content.includes('<script>window.__APP_MODE=')) {
           content = content.replace('</head>', `${APP_MODE_STAMP}\n</head>`);
+        }
+        // The guard matches the EMITTED form (`<script>window.__BUILD_STAMP=`),
+        // never the bare identifier. A bare `content.includes('window.__BUILD_STAMP')`
+        // is defeated by the shell's own documentation — the inline mirror's
+        // comment explains that the build injects `window.__BUILD_STAMP`, and
+        // that sentence alone made the build skip the injection on every
+        // document, silently, with no error anywhere.
+        if (BUILD_STAMP_SCRIPTS && content.includes('</head>')
+            && !content.includes('<script>window.__BUILD_STAMP=')) {
+          content = content.replace('</head>', `${BUILD_STAMP_SCRIPTS}\n</head>`);
         }
         resolvedHtmls[bundle.output] = content;
       }
