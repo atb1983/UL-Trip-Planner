@@ -514,6 +514,30 @@
     // canvas / sandboxed DOM resolves it too.
     var mapCard = rootEl.querySelector('#td-canvas-map-card');
     if (!mapCard) return;
+    // A FINISHED trip has no map to plan. The card is a planning surface — where
+    // the trip goes, what it costs, what to download — and once the trip is done
+    // it is a picture of a decision already taken, taking the space where the
+    // wrap-up belongs (user: "don't show the id=td-canvas-map-card if the trip
+    // has finished").
+    //
+    // It is the trip's own STEP, not the global lifecycle flag, and that
+    // distinction is load-bearing: `TripLifecycle.state() === 'completed'` is
+    // app-wide, so gating on it would also hide the map while the user plans
+    // their NEXT trip after finishing the first — the card belongs to the trip
+    // being planned, not to a fact about some earlier one. `atResolveActiveStep`
+    // is the AT's published step resolver, and it answers 'summary' only for the
+    // trip that finished.
+    //
+    // No bridge → the card shows, which is the behaviour that predates this gate:
+    // an unreadable environment must not hide a surface the user is using.
+    var tripFinished = false;
+    try {
+      tripFinished = (typeof window !== 'undefined'
+        && typeof window.atResolveActiveStep === 'function'
+        && window.atResolveActiveStep() === 'summary');
+    } catch (_) {}
+    mapCard.hidden = tripFinished;
+    if (tripFinished) return;
     var pin = mapCard.querySelector('[data-bind="canvas-map-pin"]');
     var hint = mapCard.querySelector('[data-bind="canvas-map-hint"]');
     var coords = mapCard.querySelector('[data-bind="canvas-map-coords"]');

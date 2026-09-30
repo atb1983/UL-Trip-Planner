@@ -334,6 +334,51 @@ tester.group('action bar — summary describes what the preview draws', (t) => {
     'no drawable points → no action bar');
 });
 
+tester.group('refresh — a FINISHED trip shows no map card', (t) => {
+  // User: "don't show the id=td-canvas-map-card if the trip has finished".
+  //
+  // The gate reads the trip's own STEP through the AT's published
+  // `atResolveActiveStep`, deliberately NOT `TripLifecycle.state()`: that flag is
+  // app-wide, so gating on it would also hide the map while planning the NEXT
+  // trip after finishing the first — the card belongs to the trip being planned,
+  // not to a fact about some earlier one.
+  //
+  // Every direction is asserted, including the two "unreadable environment"
+  // ones, because "the card vanished" is a worse failure than "the card is still
+  // there": an absent bridge must never hide a surface the user is using.
+  const state = { origin: 'Sierra', destination: 'Estes Park', activity: 'hiking' };
+  const cardHiddenWith = (overrides) => {
+    const { win } = runModule(overrides);
+    const { canvas, card } = buildCardTree();
+    win.TripMapPreviewCard.refresh(canvas, state, null);
+    return card.hidden;
+  };
+  t.assert(cardHiddenWith({ atResolveActiveStep: function () { return 'summary'; } }) === true,
+    'a finished trip hides the map card');
+  t.assert(cardHiddenWith({ atResolveActiveStep: function () { return 'weather'; } }) === false,
+    'a trip still being planned shows the map card');
+  t.assert(cardHiddenWith({ atResolveActiveStep: function () { return 'ontrail'; } }) === false,
+    'a trip UNDER WAY still shows the map card — only finishing retires it');
+  t.assert(cardHiddenWith({}) === false,
+    'with no step bridge at all the card still shows (early boot / isolated host)');
+  t.assert(cardHiddenWith({ atResolveActiveStep: function () { throw new Error('boom'); } }) === false,
+    'a step resolver that throws leaves the card visible');
+
+  // `hidden` is the authoritative mechanism (AGENTS.md §5.1), so the designer\'s
+  // plugin gate writing `style.display` on the same card cannot win against it.
+  const src = fs.readFileSync(path.join(__dirname, 'TripMapPreviewCard.mjs'), 'utf8');
+  t.assert(/mapCard\.hidden = tripFinished/.test(src),
+    'the card is hidden with `hidden`, not an inline display — one authoritative mechanism');
+  // Both comment forms are stripped, the way `check-include-names` and
+  // `audit-global-ownership` do it: the reference this assertion forbids is
+  // inside a `//` explanation of WHY not to use it, so a block-comment-only strip
+  // would read the comment as code and fail a correct implementation.
+  const srcNoComments = src.replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  t.assert(!/TripLifecycle/.test(srcNoComments),
+    'the gate does NOT read TripLifecycle: that flag is app-wide and would hide the NEXT trip\'s map too');
+});
+
 tester.group('refresh — empty-state guidance until an origin is set', (t) => {
   const { win } = runModule();
   const { canvas, bySel } = buildCardTree();
