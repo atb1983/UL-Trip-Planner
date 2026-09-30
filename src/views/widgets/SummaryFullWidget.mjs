@@ -32,7 +32,7 @@
   // reported a ticked item as unpacked whenever the stored key differed from
   // the item's own name. Real ESM: index-shell.html loads this widget in the
   // same import block as GearCategoryFullWidget (which already imports Core).
-  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName } from '/js/widgets/GearPackCore.mjs';
+  import { _getPackedState, _getUsedState, _packedKeySet, _packedKeyHas, _normGearName, _getGearItems, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -184,6 +184,30 @@
       }
     } catch (_) {}
     return true;
+  }
+
+  // The trip's PACK as rows: the packed checklist plus ghosts, resolved to real
+  // items so a row carries a category, a layer and a weight. Membership goes
+  // through `_packedKeySet` / `_packedKeyHas` — the normalized lookups — because
+  // a raw `checklist[name]` read reports a packed item as unpacked whenever the
+  // stored key differs from the item's own name, which is the bug class
+  // `audit:gear-storage-ownership` exists to catch. Weights come from
+  // `gearRowWeight`, the same estimator the Gear Pack and the weight card use,
+  // so this card cannot state a different weight for the same item.
+  function _sfPackedRows() {
+    var rows = [];
+    try {
+      var packedKeys = _packedKeySet(_getPackedState() || {});
+      var items = _getGearItems() || [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i] || {};
+        var name = it.name || it.item || it._name || '';
+        if (!name) continue;
+        if (!_packedKeyHas(packedKeys, name)) continue;
+        rows.push(it);
+      }
+    } catch (_) {}
+    return rows;
   }
 
   function _getGearList() {
@@ -931,10 +955,33 @@
       var archivedTrip = _getArchivedTrip();
       if (archivedTrip) draft = _archivedTripToDraft(archivedTrip);
     }
-    // Real per-trip gear: the trip's own packed list (totalList) when the
-    // draft carries it, else the user's full gear closet.
-    var gearList = (draft && Array.isArray(draft.totalList) && draft.totalList.length)
-      ? draft.totalList : _getGearList();
+    // Real per-trip gear, and the subject is the PACK.
+    //
+    // It was `draft.totalList` when the draft carried one and the user's full
+    // gear CLOSET otherwise — and `totalList` is a field of the mission payload,
+    // so a trip whose record does not carry one fell through to the closet and,
+    // with a sparse closet, to nothing at all: the card rendered "0 items · No
+    // gear items loaded" on a trip whose pack was full (user: "this empty").
+    //
+    // The order is deliberate:
+    //   1. THE PACK, read through GearPackCore's seams (packed checklist ∪
+    //      ghosts, resolved to real items so each row has a category and a
+    //      weight). This is what the trip carried, and the card's own used /
+    //      unused verdict reads the used-state beside it.
+    //   2. The trip's recorded `totalList`, which is the only record a FINISHED
+    //      trip has.
+    //   3. The closet, unchanged and still last — a card about this trip that
+    //      can describe gear the trip never carried is a bad fallback, but
+    //      removing it outright would blank the card for a trip with no pack
+    //      record at all, which is a worse regression than an over-broad list.
+    var gearList = _sfPackedRows();
+    if (!gearList.length && draft && Array.isArray(draft.totalList) && draft.totalList.length) {
+      gearList = draft.totalList;
+    }
+    if (!gearList.length) {
+      var _closet = _getGearList();
+      gearList = Array.isArray(_closet) ? _closet : [];
+    }
 
     // Plugin-owned cards are gated (user request): the Gear Performance
     // card needs the gearManager plugin (no gear data without it). Trip
