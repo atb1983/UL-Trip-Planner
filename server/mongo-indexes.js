@@ -34,17 +34,26 @@ const INDEX_DEFINITIONS = [
     options: { unique: true },
     purpose: 'logic-rule key uniqueness per user+section (addLogicRule already relies on 11000)',
   },
+  // ONE favourite-places store. Both RPC spellings read/write this collection
+  // (the repository was consolidated onto it; see
+  // `scripts/migrate-favourite-places.mjs`). `(userId, name)` is the unique key
+  // for the name-keyed methods; `(userId, id)` backs the id-keyed
+  // save/delete lookups (`saveFavouritePlace`/`deleteFavouritePlace`).
+  //
+  // The American-spelled twin (`favorite_places`) is GONE: its rows were
+  // merged in and the collection dropped (`npm run migrate:favourite-places --
+  // --drop-legacy`, after a clean `--verify`), so it has no index here.
   {
     collection: 'favourite_places',
     spec: { userId: 1, name: 1 },
     options: { unique: true },
-    purpose: 'favourite place name uniqueness per user (RPC save path)',
+    purpose: 'favourite place name uniqueness per user (both RPC paths)',
   },
   {
-    collection: 'favorite_places',
-    spec: { userId: 1, name: 1 },
-    options: { unique: true },
-    purpose: 'favourite place name uniqueness per user (repository path)',
+    collection: 'favourite_places',
+    spec: { userId: 1, id: 1 },
+    options: {},
+    purpose: 'favourite place id lookup (id-keyed save/delete RPCs)',
   },
   {
     collection: 'trip_drafts',

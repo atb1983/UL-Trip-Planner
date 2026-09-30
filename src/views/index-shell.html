@@ -576,6 +576,16 @@
        Loaded BEFORE FavouritesPanel.mjs so window.appDataStore is available when the panel's
        _readPlaces() calls getFavourites(). Pattern mirrors userPreferencesStore above. -->
   <script><?!= include('src/stores/appDataStore.mjs'); ?></script>
+  <!-- The ONE pending-delete record — "a delete the next read must not undo"
+       (PR-SEP-70). The gear closet's tombstones and Discovery's dismissed
+       landmarks are the same record: a keyed set with a prune-on-read rule and
+       a clear-on-confirmation rule. This module owns the algorithm; each
+       surface still owns its key, its key shape and whether the record ages.
+       Loaded BEFORE its consumers, because both are CLASSIC includes that reach
+       it through the sanctioned window.PendingDeletes bridge — the same pattern
+       as gearClosetStore below (GearClosetPanel.mjs and DiscoveryPanel.mjs are
+       IIFEs whose headers forbid ESM imports). -->
+  <script><?!= include('src/stores/pendingDeletes.mjs'); ?></script>
   <!-- The ONE owner of the gear closet (read policy + the storage pair + the
        change announcement). Loaded here, before any closet consumer, because
        GearClosetPanel.mjs is a CLASSIC IIFE that reaches it through the

@@ -2261,9 +2261,15 @@
   // below are untouched hardcoded English (retire them one at a time, with
   // their own dictionary entries, rather than half-migrating a list).
   function _t(key, fallback) {
+    // The shell's `globalT` echoes the KEY itself when neither locale carries
+    // it (the contract audit D80 documents), so `globalT(key) || fallback` was
+    // satisfied by the key and a missing dictionary entry rendered on screen
+    // as `widget.gearpack.recBottom` — the label in the user's own row tooltip.
+    // A key is not a translation: only a real resolution may win.
     try {
       if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-        return window.globalT(key) || fallback;
+        var resolved = window.globalT(key);
+        if (resolved && resolved !== key) return resolved;
       }
     } catch (_) { /* partial boot — fall back to English */ }
     return fallback;
@@ -3473,6 +3479,22 @@
         var oit = owned[oi];
         var oname = (oit.name || oit.item || '');
         if (!oname || inTrip[oname]) continue;
+        // The stand-in must be for THIS trip's ACTIVITY, never for a different
+        // one. `_satisfiesLayer` below tests layer/name only (band is
+        // consulted for headwear, activity never), so a cold-band,
+        // cycling-rated bottom was offered as the answer to a walking day
+        // trip's bottom layer — displayed and PACKED as "Cycling Tights" while
+        // the row's own `data-gp-missing` still said Trail Pants / Shorts and
+        // the optimizer named the catalog pick (user report). The BAND is
+        // deliberately not part of this test: an off-band item of the right
+        // activity IS the user's own risky reuse, the optimizer lists it as
+        // that layer's answer, and the parity sweep's sibling half compares the
+        // two surfaces on exactly those rows. Items with no rating read 'any'
+        // on both axes, so an ordinary owned t-shirt is unaffected. No plan (no
+        // GearKit / no trip context) keeps the historical match rather than
+        // claiming the closet is empty.
+        if (plan && gk && typeof gk.matchForActivity === 'function'
+            && !gk.matchForActivity(oit, plan.actKey)) continue;
         // Band-aware accessory match: the same band rank that decided the
         // acc requirement (warm hat vs any headwear) decides what satisfies it.
         if (_satisfiesLayer(oit, mm._layer.cls, rank, mm.category)

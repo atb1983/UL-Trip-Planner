@@ -1620,10 +1620,16 @@
     // Keep the two in sync. If the shell's TripDialedStorage is ever
     // available here, we delegate to it instead.
     const LOGIN_RESET_OWNED_KEYS = [
-      // gear closet + gear cache
-      'td_gear_closet', 'trip_dialed_master_gear_cache',
-      // favourites / saved places / routes
-      'td_favourite_places', 'saved_favorite_places', 'td_saved_routes',
+      // gear closet + gear cache (plus the closet's outstanding-delete
+      // record — a tombstone left behind would hide a same-named item from the
+      // next account's first fetch) + the gear/trip offline mutation queue
+      // (a leftover queued delete/edit replays against the next account)
+      'td_gear_closet', 'trip_dialed_master_gear_cache', 'td_gear_closet_tombstones',
+      'offline_mutations_v1',
+      // favourites / saved places / routes (incl. the favourites panel's
+      // outstanding save/delete record — a pending save would be pushed into
+      // the next account's list)
+      'td_favourite_places', 'td_fav_pending_sync', 'saved_favorite_places', 'td_saved_routes',
       'td_fav_view_mode', 'td_fav_sort_order', 'td_fav_group_by',
       // home / destination / location
       'td_home_location', 'td_dest_location', 'dest_location_coords',
@@ -1651,7 +1657,7 @@
       // manifest comment; wiped at account boundaries so a fresh signup
       // never inherits the previous account km)
       'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips',
-      'td_discovery_places',
+      'td_discovery_places', 'td_discovery_dismissed',
       // My Notes list (base plugin) — user data that survives trip changes
       // but must be wiped on logout / account reset.
       'td_notes',

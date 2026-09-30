@@ -921,6 +921,20 @@ Still open, and deliberately so:
   not close the reported count by teaching the pack the engine's pick policy:
   the detector's rule is the pack's own subject, and the pack's rows being
   owned-first is what the parity half now protects.
+- **The pack's projections take the trip's SHAPE and the trip's ACTIVITY, and
+  nothing wider.** `selectStrategyItems` accepts `shape` and skips a role the
+  trip's shape removes (`shapeTrimmedLayers`), so a day trip's owned stove and
+  cookware are not re-selected as recommendations the ladder (`requiredLayersForMode`)
+  and the catalog (`suggestFor`) both dropped; an ABSENT shape stays NO TRIP,
+  not a day trip, so a caller with nothing to project is unchanged. The stand-in
+  a missing row attaches to an owned item is gated by the ACTIVITY axis alone
+  (`matchForActivity`, new beside `matchForBandActivity`): an item rated for
+  another activity is never this trip's answer (a cold, cycling-rated bottom was
+  offered as a walking day trip's bottom layer — user report), while an off-BAND
+  item of the right activity is the optimizer's own risky reuse and stays the
+  stand-in — the owned half above compares the two surfaces on exactly those
+  rows, so widening this gate to band × activity shrinks the sweep's sample
+  (72 → 24 owned rows) and fails its anti-no-op floor.
 - **`_shapeOk` still has a no-GearKit mirror** (the `shapes` field on a
   suggestion), for the same structural reason and deliberately left alone: it
   mirrors a FIELD the catalog already carries rather than re-deriving a policy

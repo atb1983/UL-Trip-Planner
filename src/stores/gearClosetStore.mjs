@@ -161,6 +161,115 @@ function announce(count) {
 function count() { return read().length; }
 
 /**
+ * THE DELETE TOMBSTONES — "this name is deleted; do not let a read put it back".
+ * (The ALGORITHM lives in the shared record — `src/stores/pendingDeletes.mjs`,
+ * include-loaded just above this file; this store keeps what is its own: the
+ * key, the TTL, the local-closet void rule and the mutation epoch.)
+ *
+ * Reported as: "we delete items locally but not on the server … if I restart,
+ * the app fetches again and I see a few remaining items." The local prune is
+ * immediate and persisted; the server delete is a request that can be queued,
+ * in flight, or aborted by the app being closed mid-write. For as long as the
+ * delete is OWED, the server still answers `getGearLibraryFull` with rows the
+ * user has already thrown away — and the boot fetch applies them, which is the
+ * resurrection half of that report.
+ *
+ * Two records, one intent, written together:
+ *   - `OfflineQueueService` is the DELIVERY record: it retries until the server
+ *     confirms (drained on boot, on handler registration and on the online
+ *     transition), so the delete lands eventually;
+ *   - this is the READ record: a filter over server-derived lists, so nothing
+ *     paints a name whose delete is still owed.
+ * They are written at the same site and cleared on the same answer, which is
+ * what keeps them from disagreeing about what is owed.
+ *
+ * THREE ways a tombstone ends — all bounded, so no name can stay hidden
+ * forever:
+ *   1. the server confirms the row is gone (the delete's own response, or the
+ *      replay's) — the normal path;
+ *   2. the name is written back into the closet by the user (an add, an edit to
+ *      that name, an import, or the refusal restore that puts a refused item
+ *      back on screen). "Back in the local closet" IS the statement that it is
+ *      not deleted, and it is what makes a missed clear site impossible to
+ *      turn into an item the user can never see again;
+ *   3. it ages past `TOMBSTONE_TTL_MS` — the safety valve for a delete that can
+ *      never be confirmed (the queue drops an intent after 3 failed attempts).
+ *
+ * SHAPE. Its own key, one flat `{ [key]: epochMs }` object: NOT part of the
+ * closet's pair. `td_gear_closet` and `trip_dialed_master_gear_cache` are the
+ * closet itself and must stay byte-identical to each other; this is bookkeeping
+ * ABOUT the closet, and folding it in would make "an empty closet" and "an
+ * unreadable closet" indistinguishable.
+ *
+ * KEYS ARE THE CALLER'S. The store never re-normalizes: the closet panel
+ * already has the canonical key (`_normItemName` → `GearNameKey.normGearName`),
+ * and a SECOND normalizer here is exactly how two readers of one record start
+ * disagreeing — the failure mode this file exists to remove. Callers pass
+ * normalized keys and get them back unchanged.
+ */
+const TOMBSTONE_KEY = 'td_gear_closet_tombstones';
+// 7 days. Long enough that a delete queued on a flight without signal still
+// lands when the device comes back; short enough that a name whose delete can
+// never be confirmed stops hiding.
+const TOMBSTONE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The shared record, built LAZILY rather than at module load: the
+ * `window.PendingDeletes` bridge is guaranteed to exist before this file runs
+ * (index-shell.html includes `src/stores/pendingDeletes.mjs` immediately above
+ * this include), and a lazy build keeps the store loadable in consumers that
+ * never touch a tombstone.
+ *
+ * Storage is passed as the getter, not the value: this module is created before
+ * a test — or a privacy mode — has decided whether localStorage exists.
+ */
+let _tombstoneRecord = null;
+function _tombstones() {
+  if (_tombstoneRecord) return _tombstoneRecord;
+  const pd = (typeof window !== 'undefined' && window.PendingDeletes) || null;
+  if (!pd || typeof pd.create !== 'function') {
+    throw new Error('gearClosetStore: window.PendingDeletes is not loaded — include ' +
+      'src/stores/pendingDeletes.mjs before this file (index-shell.html)');
+  }
+  _tombstoneRecord = pd.create({ key: TOMBSTONE_KEY, ttlMs: TOMBSTONE_TTL_MS, storage: _ls });
+  return _tombstoneRecord;
+}
+
+/** The live tombstones, pruned by age. Pruning is part of the read. */
+function readTombstones() {
+  return _tombstones().read();
+}
+
+/** Record `names` (already normalized) as deleted-but-not-confirmed. */
+function addTombstones(names) {
+  const map = _tombstones().record(names);
+  // A tombstone change alters what a fetched list is ALLOWED to paint, so a
+  // read already in flight must be re-asked rather than applied — the same
+  // reason `write()` bumps this. This matters most on the CLEAR side: the
+  // delete is confirmed by a replay, the fetch in flight was read before that
+  // delete committed and still carries the row, and applying it would put a
+  // deleted item back on screen for the rest of the session.
+  epoch += 1;
+  return map;
+}
+
+/** The delete is done (server-confirmed) or void (back in the local closet). */
+function clearTombstones(names) {
+  const res = _tombstones().release(names);
+  // See `addTombstones`: the in-flight fetch that already carries this row is
+  // stale from here on, and discarding it is what keeps a confirmed delete from
+  // being repainted by the answer that was already on its way. A clear that
+  // released nothing is a no-op and must not invalidate anything.
+  if (res.changed) epoch += 1;
+  return res.map;
+}
+
+/** True when this key is still owed a hiding. */
+function hasTombstone(name) {
+  return _tombstones().has(name);
+}
+
+/**
  * THE MUTATION EPOCH — a read cannot land on top of a write that overtook it.
  *
  * Reported as: "the deleted gear closet shows 0 after restarting for a few
@@ -198,15 +307,28 @@ function mutationToken() { return epoch; }
 /** False once anything has been written since the token was taken. */
 function isTokenCurrent(token) { return token === epoch; }
 
+export const gearClosetStore = {
+  read, write, readPersisted, count, announce,
+  mutationToken, isTokenCurrent,
+  readTombstones, addTombstones, clearTombstones, hasTombstone,
+  KEY, MIRROR_KEY, GLOBAL, TOMBSTONE_KEY, TOMBSTONE_TTL_MS,
+};
+export default gearClosetStore;
+
 // The sanctioned `window` bridge, matching `appDataStore`. `GearClosetPanel.mjs`
 // is a CLASSIC IIFE with no ESM imports (its header forbids them), so this is
 // how it reaches the store - the same shape the panel already uses for
 // `window.appDataStore`. Recorded in scripts/window-namespace-repo-baseline.json.
+//
+// IT MUST COME AFTER THE DECLARATION. It used to sit directly above it, one
+// statement before the `const` it reads; a `const` is hoisted but uninitialised,
+// so the assignment threw `Cannot access 'gearClosetStore' before
+// initialization` and the `catch` swallowed it. The consequence was invisible
+// and total: `window.gearClosetStore` was never assigned in the shipped app, so
+// every caller's `_closetStore()` guard answered null and the closet fell back
+// to raw per-site writes - including the code that reads the MUTATION EPOCH, so
+// a fetch that resolved over a delete was applied instead of discarded (the
+// "0 for a few seconds, then the deleted items come back" report the epoch
+// exists for). Measured on the served app: the global is undefined before this
+// move and the store object after it.
 try { if (typeof window !== 'undefined') window.gearClosetStore = gearClosetStore; } catch (_) { /* noop */ }
-
-export const gearClosetStore = {
-  read, write, readPersisted, count, announce,
-  mutationToken, isTokenCurrent,
-  KEY, MIRROR_KEY, GLOBAL,
-};
-export default gearClosetStore;

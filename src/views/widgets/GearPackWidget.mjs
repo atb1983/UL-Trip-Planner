@@ -36,7 +36,7 @@ function _tierWord(which) {
   return which === 'OPTIONAL' ? 'optional' : 'recommended';
 }
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setWeightOverrides, _setWornState, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackSurfaceDriftToasts, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html } from '/js/widgets/GearPackRender.mjs';
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
@@ -2198,10 +2198,13 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
   // behind other elements / is not fully opaque" — the clip made the lower
   // half render through the shell's translucent background); the classes are
   // dropped as soon as all close.
-  function _gpPopShells(cardEl) {
+  // `fromEl` is wherever the walk should start: the card (the widget's own
+  // chrome) or an OPEN POPOVER (its own containers). Both are needed — see
+  // _syncGpPopCardClass for why the card's ancestors are only half the answer.
+  function _gpPopShells(fromEl) {
     var shells = [];
-    if (!cardEl || !cardEl.classList) return shells;
-    var node = cardEl;
+    if (!fromEl || !fromEl.classList) return shells;
+    var node = fromEl;
     var guard = 0;
     while (node && guard < 12) {
       guard++;
@@ -2230,10 +2233,34 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // the check that drives it. A new popover must be added HERE or it will
     // silently not be lifted.
     var pops = card.querySelectorAll ? card.querySelectorAll('.gp-detail-pop, .gp-strat-pop') : [];
-    for (var p = 0; p < pops.length; p++) {
-      if (pops[p] && !pops[p].hidden) { anyOpen = true; break; }
-    }
+    // The card's ANCESTORS are only half the shells. A shell can also be a
+    // DESCENDANT of the card and an ancestor of the menu — `.gp-pack-context`
+    // is exactly that: the strategy chip's own container lives INSIDE the card
+    // (`.gp-card > .gp-pack-context > .gp-pc-row1 > .gp-pc-strat >
+    // .gp-strat-pop`), so the walk up from the card NEVER visits it. Its
+    // `overflow:hidden` therefore stayed on for the whole time the menu was
+    // open and clipped the menu against the panel's rounded edge, with the
+    // rows below painting in the gap — which is the report ("shows behind
+    // other elements"). Measured on the served app: 203px of a 295px menu cut
+    // off, and 24 of 36 points sampled inside the menu rect owned by the
+    // quick-add input / filter bar / group header underneath. Listing the
+    // class in _gpIsPopShell and in the CSS rule is not enough on its own: the
+    // class has to be APPLIED to each popover's own containers.
+    //
+    // Collected from EVERY popover, not only the open ones, because the same
+    // list drives the REMOVAL: the close path walks the card's ancestors (no
+    // open popover left to walk), so a container found only while open would
+    // keep `gp-pop-open` — and the panel would stay `overflow:visible;
+    // position:relative; z-index:60` for the rest of the session.
     var shells = _gpPopShells(card);
+    for (var p = 0; p < pops.length; p++) {
+      if (!pops[p]) continue;
+      if (!pops[p].hidden) anyOpen = true;
+      var extra = _gpPopShells(pops[p]);
+      for (var ex = 0; ex < extra.length; ex++) {
+        if (shells.indexOf(extra[ex]) === -1) shells.push(extra[ex]);
+      }
+    }
     for (var s = 0; s < shells.length; s++) {
       if (!shells[s] || !shells[s].classList) continue;
       try {
@@ -2346,6 +2373,13 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     }
     els.pop.hidden = false;
     if (els.trigger && els.trigger.setAttribute) els.trigger.setAttribute('aria-expanded', 'true');
+    // Lift the shells BEFORE measuring, so nothing between the row and the
+    // viewport clips or stacks over the menu (same `gp-pop-open` contract the
+    // row popovers use) — and so the measurement reads the state the user
+    // actually gets: `_gpPopClipBox` skips the lifted shells, so applying the
+    // lift afterwards would let the flip reason about a box that is no longer
+    // clipping by the time it paints.
+    _syncGpPopCardClass(slotEl);
     // Place it, then reveal it. The row detail popovers have done this since
     // PR-GP-1: measure the popover against the box that ACTUALLY clips it and
     // flip it above the trigger when it does not fit below. The strategy
@@ -2382,11 +2416,6 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         }
       } catch (_) { try { els.pop.style.visibility = ''; } catch (_e) {} }
     }
-    // Lift the shells so nothing between this row and the viewport clips or
-    // stacks over the menu. Driven by the same `gp-pop-open` contract the row
-    // popovers use, and `.gp-strat-pop` is already in that helper's scan — this
-    // is the call that actually applies it on this path.
-    _syncGpPopCardClass(slotEl);
     // Focus the checked radio, not the dialog: it is the element a keyboard
     // user is choosing between.
     var checked = els.pop.querySelector ? els.pop.querySelector('.gp-strat-radio[aria-checked="true"]') : null;
@@ -2759,6 +2788,11 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
             mode: currentStrategy,
             tempKey: _sharedBand,
             actKey: _tripActivityKey(),
+            // The trip's SHAPE goes with the band + activity: the engine removes
+            // whole ROLES a day trip does not carry (kitchen, headlamp), and
+            // without it this projection re-selected the owned stove/cookware
+            // the optimizer's plan drops (user report).
+            shape: _tripShape(draft),
             closetItems: _autoCandidates
           });
           for (var spi = 0; spi < _sharedPicks.length; spi++) {
@@ -2853,6 +2887,9 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
               mode: currentStrategy,
               tempKey: _sharedBand,
               actKey: _tripActivityKey(),
+              // Same shape as the owned-row projection above — one trip, one
+              // role set for both halves.
+              shape: _tripShape(draft),
               closetItems: _missingCandidates
             });
             var _missingSelected = {};

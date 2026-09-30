@@ -98,18 +98,35 @@ test('a delete that matched nothing is recorded, not swallowed', () => {
 });
 
 test('BOTH client delete paths verify `persisted` before believing the delete', () => {
-  // The single path and the bulk path are separate code; the sibling suite
-  // proved they can drift, and this bug is exactly what one of them missing
-  // costs. Count the call sites, then require the check at each.
+  // The two PER-ITEM call sites (single-selection and the offline replay
+  // handler) are separate code; the sibling suite proved they can drift, and
+  // this bug is exactly what one of them missing costs. Count the call sites,
+  // then require the check at each.
+  //
+  // A multi-item selection no longer reaches this RPC at all — it goes through
+  // ONE `bulkModifyGearLibraryCsvServer(names, 'delete')` call, whose per-name
+  // answer is `missing`. That contract is pinned by
+  // GearClosetPanel.bulk-delete-batch.tests.js and end-to-end by
+  // e2e/gear-delete-all.spec.mjs.
   const sites = [...PANEL_CODE.matchAll(/api\.rpc\('deleteGearItemServer'/g)];
   assert.equal(sites.length, 3,
-    'expected 3 delete call sites (single + bulk + the offline replay handler); found '
-    + sites.length + ' — a new UI path needs the same check, or this assertion measures nothing');
+    'expected 3 per-item delete call sites (the detail-view delete + the single-selection branch '
+    + '+ the offline replay handler); found ' + sites.length + ' — a new UI path needs the same '
+    + 'check, or this assertion measures nothing');
+  // The REPLAY handler is excluded by name, the same exclusions the sibling
+  // test below states: on replay a `persisted: false` is SUCCESS (the item is
+  // already gone, which is what the queued delete wanted), so demanding a
+  // refusal branch there would demand a bug. It now has a `.then` of its own —
+  // to release the closet's delete tombstone — and that `.then` deliberately
+  // does not branch on `persisted` for exactly this reason.
+  const replayAt = PANEL_CODE.indexOf("registerHandler('gear_item_delete'");
+  assert.ok(replayAt > -1, 'the gear_item_delete replay handler is gone');
 
   for (const [i, m] of sites.entries()) {
+    if (m.index > replayAt) continue;
     const window = PANEL_CODE.slice(m.index, m.index + 1400);
     const thenAt = window.indexOf('.then(');
-    if (thenAt === -1) continue; // the replay handler returns the promise directly
+    if (thenAt === -1) continue;
     const thenBlock = window.slice(thenAt, thenAt + 900);
     assert.match(thenBlock, /res\.persisted\s*===\s*false/,
       'delete call site #' + i + ' does not check `persisted` — a resolved promise is not a '
@@ -147,11 +164,17 @@ test('a `persisted: false` delete is routed into the D10 recovery machinery', ()
   // `refused-delete` pin a literal `.then(function () {…})` shape.
   const sites = [...PANEL_CODE.matchAll(/api\.rpc\('deleteGearItemServer'/g)];
   assert.equal(sites.length, 3,
-    'expected 3 delete call sites (single + bulk + the replay handler); found ' + sites.length);
+    'expected 3 per-item delete call sites (the detail-view delete + the single-selection branch '
+    + '+ the replay handler); found ' + sites.length);
+  // Same exclusion as above, same reason: the replay's own `.then` releases the
+  // tombstone and must not gain a refusal branch.
+  const replayAt = PANEL_CODE.indexOf("registerHandler('gear_item_delete'");
+  assert.ok(replayAt > -1, 'the gear_item_delete replay handler is gone');
   for (const [i, m] of sites.entries()) {
+    if (m.index > replayAt) continue;
     const window = PANEL_CODE.slice(m.index, m.index + 1400);
     const thenAt = window.indexOf('.then(');
-    if (thenAt === -1) continue; // the replay handler returns the promise directly
+    if (thenAt === -1) continue;
     // Wide enough to clear the write-ahead comment block that now precedes the
     // success branch — a window sized to the old shape would report correct
     // code as missing its recovery, which is worse than no assertion.

@@ -23,8 +23,43 @@
  * does `new FavoritePlacesRepository(globalThis.db)`, so we need to
  * keep the class on globalThis at request-dispatch time (which server.js
  * does for the un-migrated AppGlobals.js path).
+ *
+ * ONE STORE (consolidation). This repository used to own a second MongoDB
+ * collection, `favorite_places` — an American-spelled twin of the canonical
+ * `favourite_places` the RPC handler writes. Two collections meant two
+ * answers to "what are my favourite places": a place added through the
+ * `addFavoritePlaceEnriched` / `saveMultipleFavoritePlaces` path was
+ * invisible to FavouritesPanel, and a place saved there was invisible to the
+ * dialogs — exactly the split-brain the audit recorded as a data-boundary
+ * note. Both paths now read and write the SAME canonical collection;
+ * `scripts/migrate-favourite-places.mjs` merged the legacy rows in without
+ * deleting either side, then dropped the legacy collection in its gated
+ * `--drop-legacy` contract step (`--verify` must be clean first). Nothing
+ * names `favorite_places` any more — no index, no account-deletion/export
+ * entry — so this repository and the RPC handler are the only two readers of
+ * one store.
+ *
+ * The model is the handler's, extended so both families can address every
+ * row: the unique key is `(userId, name)` (the canonical index), and every
+ * document also carries an `id` so the id-keyed RPC methods
+ * (`saveFavoritePlace`/`deleteFavouritePlace`) can address rows this
+ * repository created. Timestamps are Date objects on both paths.
  */
 import { getCurrentUser, getCurrentUserId } from '../../Utils/UserContext.mjs';
+
+/** The ONE favourite-places collection. Exported for the migration + tests. */
+export const COLLECTION = 'favourite_places';
+
+/**
+ * A unique, opaque id for a place that arrived without one (the name-keyed
+ * repository paths: add/addMany, and migrated legacy rows). The id-keyed RPC
+ * methods cannot address a row that has no id, so every stored document gets
+ * one. Dependency-free on purpose — this module is also read by the browser-
+ * safe legacy path, so no `mongodb`/`crypto` import here.
+ */
+export function generatePlaceId() {
+  return 'fav-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
 export class FavoritePlacesRepository {
   constructor(dbClient) {
     this.db = dbClient;
@@ -48,7 +83,7 @@ export class FavoritePlacesRepository {
   async _assertUnique(name) {
     if (!getCurrentUserId()) return; // bypass during admin seeding
     if (!name) throw new Error('FavoritePlacesRepository: name is required for uniqueness check');
-    const existing = await this.db.collection('favorite_places').findOne(
+    const existing = await this.db.collection(COLLECTION).findOne(
       this._scopeFilter({ name: name })
     );
     if (existing) {
@@ -68,7 +103,7 @@ export class FavoritePlacesRepository {
       // PR-R1.8: bounded read — stable sort + a generous default limit so
       // a large account can never produce an unbounded result set.
       const documents = await this.db
-        .collection('favorite_places')
+        .collection(COLLECTION)
         .find(this._scopeFilter())
         .sort({ createdAt: -1 })
         .limit(1000)
@@ -99,13 +134,18 @@ export class FavoritePlacesRepository {
         throw new Error('FavoritePlacesRepository.add: requires an authenticated user');
       }
 
+      // One document model across both paths: name-keyed writes still carry an
+      // `id`, because the id-keyed RPC methods (delete/save) must be able to
+      // address every row in the one collection. An explicit client id wins.
+      const now = new Date();
       const doc = {
         ...place,
         userId,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        id: place.id || generatePlaceId(),
+        createdAt: now,
+        updatedAt: now
       };
-      const result = await this.db.collection('favorite_places').insertOne(doc);
+      const result = await this.db.collection(COLLECTION).insertOne(doc);
       return result.insertedId.toString();
     } catch (e) {
       console.error(`> [FAV_REPO] Add to Atlas Failed: ${e.message}`);
@@ -123,8 +163,8 @@ export class FavoritePlacesRepository {
     try {
       if (!this.db) throw new Error('MongoDB client not initialized in FavoritePlacesRepository.');
       const filter = this._scopeFilter({ name });
-      const updateDoc = { $set: { ...updates, updatedAt: new Date().toISOString() } };
-      const result = await this.db.collection('favorite_places').updateOne(filter, updateDoc);
+      const updateDoc = { $set: { ...updates, updatedAt: new Date() } };
+      const result = await this.db.collection(COLLECTION).updateOne(filter, updateDoc);
       return result.modifiedCount > 0;
     } catch (e) {
       console.error(`> [FAV_REPO] Update by name to Atlas Failed: ${e.message}`);
@@ -139,7 +179,7 @@ export class FavoritePlacesRepository {
     try {
       if (!this.db) throw new Error('MongoDB client not initialized in FavoritePlacesRepository.');
       const result = await this.db
-        .collection('favorite_places')
+        .collection(COLLECTION)
         .deleteOne(this._scopeFilter({ name }));
       return result.deletedCount > 0;
     } catch (e) {
@@ -164,7 +204,7 @@ export class FavoritePlacesRepository {
       const incomingNames = places.map(p => (p && p.name) || '').filter(Boolean);
       if (incomingNames.length > 0) {
         const existing = await this.db
-          .collection('favorite_places')
+          .collection(COLLECTION)
           .find(this._scopeFilter({ name: { $in: incomingNames } }))
           .project({ name: 1, _id: 0 })
           .toArray();
@@ -177,16 +217,17 @@ export class FavoritePlacesRepository {
         }
       }
 
-      const now = new Date().toISOString();
+      const now = new Date();
       const userId = getCurrentUserId();
       const documents = places.map(place => ({
         ...place,
         userId,
+        id: (place && place.id) || generatePlaceId(),
         createdAt: now,
         updatedAt: now
       }));
 
-      const result = await this.db.collection('favorite_places').insertMany(documents);
+      const result = await this.db.collection(COLLECTION).insertMany(documents);
       return { insertedCount: result.insertedCount || 0 };
     } catch (e) {
       console.error(`> [FAV_REPO] Add many to Atlas Failed: ${e.message}`);

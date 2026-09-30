@@ -63,8 +63,24 @@
     // gear closet + gear cache
     'td_gear_closet',
     'trip_dialed_master_gear_cache',
+    // the closet's outstanding-delete record (the read half of a delete):
+    // user-owned by derivation, and NOT safe to carry across an account
+    // boundary — a leftover tombstone would filter a name out of the NEXT
+    // user's closet at boot, which reads to them as an item that never
+    // arrived.
+    'td_gear_closet_tombstones',
+    // the gear/trip offline mutation queue (the DELIVERY record for a queued
+    // edit or delete). Its handlers run against whoever is signed in when it
+    // flushes, so a leftover entry is the previous account's intent replayed
+    // on the next account's rows — a queued delete removes their same-named
+    // item, a queued edit overwrites it.
+    'offline_mutations_v1',
     // favourites / saved places / routes
     'td_favourite_places',
+    // the favourites panel's outstanding save/delete record — replaying a
+    // pending save into the next account pushes the previous user's places
+    // into their list, and a pending delete targets an id they may own.
+    'td_fav_pending_sync',
     'saved_favorite_places',
     'td_saved_routes',
     'td_fav_view_mode',
@@ -122,6 +138,10 @@
     'td_trip_logs',
     'td_past_trips',
     'td_discovery_places',
+    // the discovery feed's own delete record (approx cells the user threw
+    // away — see DiscoveryPanel DISMISSED_KEY): a leftover cell would filter
+    // a spot out of the NEXT account's first search.
+    'td_discovery_dismissed',
     // My Notes list (base plugin) — user data that survives trip changes
     // but must be wiped on logout / account reset.
     'td_notes',

@@ -359,6 +359,13 @@ async function runTests() {
     mockLocalStorage.setItem('some_user_pref', 'value-A');
     mockLocalStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'pack' }]));
     mockLocalStorage.setItem('td_favourite_places', JSON.stringify([{ id: 1 }]));
+    // Outstanding-change records whose handlers replay against the next
+    // signed-in account (a queued gear delete removes their same-named item;
+    // a pending favourite save pushes the previous user's places into their
+    // list). Mirrors USER_OWNED_KEYS in js/trip-dialed-storage.mjs.
+    mockLocalStorage.setItem('td_fav_pending_sync', JSON.stringify([{ type: 'delete', data: 'fav-1' }]));
+    mockLocalStorage.setItem('offline_mutations_v1', JSON.stringify([{ id: 'mut_1', type: 'gear_item_delete' }]));
+    mockLocalStorage.setItem('td_discovery_dismissed', JSON.stringify({ '40.010,-3.010': 1750000000000 }));
     mockLocalStorage.setItem('__app_cache', JSON.stringify({ x: 1 }));
     mockLocalStorage.setItem('show_dashboard_on_load', 'true');
     // Local-only widget collapse/expand layout — user request 2026-08: a
@@ -387,6 +394,12 @@ async function runTests() {
       'user-owned gear data is wiped');
     t.assert(mockLocalStorage.getItem('td_favourite_places') === null,
       'user-owned favourites are wiped');
+    t.assert(mockLocalStorage.getItem('td_fav_pending_sync') === null,
+      'favourites pending queue is wiped (no cross-account replay)');
+    t.assert(mockLocalStorage.getItem('offline_mutations_v1') === null,
+      'gear/trip offline mutation queue is wiped (no cross-account replay)');
+    t.assert(mockLocalStorage.getItem('td_discovery_dismissed') === null,
+      'discovery dismissal record is wiped (no cross-account leak)');
     t.assert(mockLocalStorage.getItem('__app_cache') === null,
       'shared API cache is wiped');
     t.assert(mockLocalStorage.getItem('show_dashboard_on_load') === null,

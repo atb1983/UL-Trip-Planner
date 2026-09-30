@@ -1777,6 +1777,15 @@ async function runTests() {
       'popover has connection-speed / database / last-error value slots');
     t.assert(/data-net-failed-sync/.test(chromeSrc) && /attempts > 0/.test(chromeSrc),
       'popover exposes failed queued-sync items for retry visibility');
+    // The row is the ONE durable surface for work the app gave up on: the
+    // trip outbox's retried items AND the mutation queue's abandoned intents
+    // (offline_mutations_v1). Without the second count a gear delete the queue
+    // dropped after three attempts was invisible everywhere — the panel may
+    // never mount again, and its tombstone aged out silently.
+    t.assert(/getFailedCount/.test(chromeSrc),
+      'the failed-sync row counts the mutation queue\'s abandoned items too');
+    t.assert(/data-net-failed-label/.test(chromeSrc) && /failedLabelEl\.hidden/.test(chromeSrc),
+      'the failed-sync row un-hides its label: it shipped hidden and nothing ever showed it');
     t.assert(/data-net-save/.test(chromeSrc) === false && /data-net-app-save/.test(chromeSrc) === false,
       'popover no longer shows the redundant browser/app data-saver rows');
     t.assert(/data-net-mode/.test(chromeSrc) && /NetworkMonitor\.setMode/.test(chromeSrc),

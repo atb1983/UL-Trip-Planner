@@ -82,6 +82,140 @@
     } catch (_) { /* best-effort - never break the write */ }
   }
 
+  // ── The delete TOMBSTONES: the read half of a delete ─────────────────────
+  //
+  // Reported as: "we delete items locally but not on the server … if I restart,
+  // the app fetches again and I see a few remaining items." The local prune is
+  // immediate; the server delete is a request that can still be queued, in
+  // flight, or aborted by the app closing mid-write. While it is owed, the
+  // server keeps answering `getGearLibraryFull` with the rows the user has
+  // already thrown away — and the boot fetch applied them, which is the
+  // resurrection half of the report.
+  //
+  // A tombstone is that record: this name is DELETED and still owed, so a
+  // server-derived list must not repaint it. It is written in the same
+  // synchronous block as the local prune (a fetch can never land between the
+  // removal and the record that keeps it removed) and cleared the moment the
+  // server confirms the row is gone — or the moment the name is written back
+  // into the closet, which is the same statement.
+  //
+  // The owner is the closet store (`src/stores/gearClosetStore.mjs`): the key,
+  // the shape (`{ [normalizedName]: epochMs }`) and the TTL prune all live
+  // there. The raw fallbacks below are the SAME load-order exception as
+  // `_persistCloset`'s — if the panel mounts before the store, a delete must
+  // still record what it owes rather than silently drop the record — and they
+  // mirror the store's key, shape and TTL deliberately.
+  var GC_TOMBSTONE_KEY = 'td_gear_closet_tombstones';
+  var GC_TOMBSTONE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+  /** Normalize items (or bare names) to the canonical tombstone keys. */
+  function _tombstoneKeys(names) {
+    var out = [];
+    var list = Array.isArray(names) ? names : [names];
+    for (var i = 0; i < list.length; i++) {
+      var key = _normItemName(_getItemName(list[i]) || list[i]);
+      if (key) out.push(key);
+    }
+    return out;
+  }
+
+  function _writeDeleteTombstonesRaw(map) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(GC_TOMBSTONE_KEY, JSON.stringify(map || {}));
+    } catch (_) { /* best-effort */ }
+    return map || {};
+  }
+
+  /** The live tombstones, pruned by age. The store owns this; see above. */
+  function _readDeleteTombstones() {
+    var store = _closetStore();
+    if (store && typeof store.readTombstones === 'function') {
+      try { return store.readTombstones() || {}; } catch (_) { /* fall through */ }
+    }
+    var map = {};
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(GC_TOMBSTONE_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) map = parsed;
+    } catch (_) { map = {}; }
+    var now = Date.now();
+    var live = {};
+    var aged = false;
+    for (var k in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+      var at = Number(map[k]) || 0;
+      if (at > 0 && now - at > GC_TOMBSTONE_TTL_MS) { aged = true; continue; }
+      live[k] = at;
+    }
+    if (aged) _writeDeleteTombstonesRaw(live);
+    return live;
+  }
+
+  /** Record names as deleted-but-unconfirmed. Called WITH the local prune. */
+  function _addDeleteTombstones(names) {
+    var keys = _tombstoneKeys(names);
+    if (!keys.length) return;
+    var store = _closetStore();
+    if (store && typeof store.addTombstones === 'function') {
+      try { store.addTombstones(keys); return; } catch (_) { /* fall through */ }
+    }
+    var map = _readDeleteTombstones();
+    var now = Date.now();
+    for (var i = 0; i < keys.length; i++) map[keys[i]] = now;
+    _writeDeleteTombstonesRaw(map);
+  }
+
+  /** The delete is confirmed (or void because the name is back on screen). */
+  function _clearDeleteTombstones(names) {
+    var keys = _tombstoneKeys(names);
+    if (!keys.length) return;
+    var store = _closetStore();
+    if (store && typeof store.clearTombstones === 'function') {
+      try { store.clearTombstones(keys); return; } catch (_) { /* fall through */ }
+    }
+    var map = _readDeleteTombstones();
+    var changed = false;
+    for (var i = 0; i < keys.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(map, keys[i])) { delete map[keys[i]]; changed = true; }
+    }
+    if (changed) _writeDeleteTombstonesRaw(map);
+  }
+
+  /**
+   * Filter a SERVER-derived list through the tombstones — the whole point of
+   * the record. A tombstoned name that is ALSO in the local closet is not
+   * deleted any more: whichever writer put it back (an add, an edit to that
+   * name, an import, or the refusal restore that shows a refused item again) has
+   * said so, and its tombstone is void. That is what keeps a missed clear site
+   * from becoming an item the user can never see again, so it is applied here
+   * rather than depending on every writer remembering this record exists.
+   */
+  function _applyDeleteTombstones(items) {
+    if (!Array.isArray(items) || !items.length) return items;
+    var tomb = _readDeleteTombstones();
+    if (!Object.keys(tomb).length) return items;
+    var localKeys = {};
+    var local = _readItems();
+    for (var li = 0; li < local.length; li++) {
+      var lk = _normItemName(_getItemName(local[li]));
+      if (lk) localKeys[lk] = true;
+    }
+    var kept = [];
+    var voided = [];
+    var dropped = 0;
+    for (var i = 0; i < items.length; i++) {
+      var key = _normItemName(_getItemName(items[i]));
+      if (!key || !tomb[key]) { kept.push(items[i]); continue; }
+      if (localKeys[key]) { voided.push(key); kept.push(items[i]); continue; }
+      dropped += 1;
+    }
+    if (voided.length) _clearDeleteTombstones(voided);
+    if (dropped && globalThis._Logger && typeof globalThis._Logger.debug === 'function') {
+      globalThis._Logger.debug('[GearCloset] kept ' + dropped + ' tombstoned item(s) out of a fetch');
+    }
+    return kept;
+  }
+
   // One-time heal on load (user request): legacy cached items that still
   // carry duplicated / ';'-joined / category-label tags show the old blob
   // everywhere until edited. Delegates to the canonical store heal
@@ -2233,6 +2367,11 @@
     // lingered until the next local mutation).
     var updateWithItems = function (items) {
       if (!Array.isArray(items)) return;
+      // A fetch can still contain rows whose delete the user has already made:
+      // the local prune is immediate, the server call is a request. Filter the
+      // tombstones out BEFORE anything is painted or persisted, so no boot
+      // fetch can repaint what is still owed to be deleted.
+      items = _applyDeleteTombstones(items);
       window.cachedGearItems = items;
       // BOTH keys, via the one writer - a single-key write here is what let a
       // background resolve undo a confirmed delete on the next boot.
@@ -2802,6 +2941,13 @@
 
           // 1. Remove from in-memory cache & localStorage
           var remaining = items.filter(function (it, idx) { return toDeleteIndices.indexOf(idx) === -1; });
+          // TOMBSTONES, in the same synchronous block as the prune: the record
+          // that these names must not come back is written with the removal it
+          // describes, so a fetch that resolves later (a boot fetch, or one
+          // already in flight) is filtered through it. Covers every branch of
+          // this delete — batch, per-item and "no transport" — because they all
+          // run after this point.
+          _addDeleteTombstones(targetItems);
           window.cachedGearItems = remaining;
           try {
             // PR-SEP-6 (audit D7): through the ONE writer. Every hand-written copy
@@ -2848,8 +2994,8 @@
           var completed = 0;
           var total = itemNames.length || 1;
 
-          function updateProgress() {
-            completed++;
+          function updateProgress(n) {
+            completed += (n || 1);
             var pct = Math.min(100, Math.round((completed / total) * 100));
             var txt = progressEl.querySelector('.gc-progress-text');
             var bar = progressEl.querySelector('.gc-progress-bar');
@@ -2867,7 +3013,89 @@
 
 
           var promises = [];
-          if (api && itemNames.length) {
+          if (api && itemNames.length > 1) {
+            // ── ONE batch call for a multi-item delete ──────────────────
+            //
+            // This path used to fire one `deleteGearItemServer` per selected
+            // item, all in parallel. Both stores then raced: `gear_items` is
+            // per-document (safe), but the Gear Closet reads the ONE Master
+            // Gear sheet document, whose removal is a read-modify-write — so
+            // every call overwrote the previous one's result. Measured: 67
+            // parallel calls left 66 of 67 rows in the sheet while every call
+            // reported `persisted: true`; the items reappeared on the next
+            // fetch (the user report this fixes).
+            //
+            // `bulkModifyGearLibraryCsvServer(names, 'delete')` already
+            // existed, is allowlisted, and removes the rows in ONE guarded
+            // write — so the race is gone by construction, and one request
+            // replaces N. The server answers with `missing`: names that
+            // matched no row (a name mismatch), which stay owed.
+            //
+            // Write-ahead intents are still recorded BEFORE the request, one
+            // per name, so an app closed mid-flight still replays every owed
+            // delete. Intents are cleared only for names the server did not
+            // report missing.
+            //
+            // Selection is capped by the RPC's schema (5000 names). A larger
+            // closet falls into the catch below: every name stays queued and
+            // replays per item, so the delete is late rather than lost.
+            var batchIntents = [];
+            itemNames.forEach(function (nm) {
+              var intentId = null;
+              try {
+                if (window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
+                  intentId = window.OfflineQueueService.enqueue('gear_item_delete', { name: nm });
+                }
+              } catch (_) {}
+              batchIntents.push({ name: nm, id: intentId });
+            });
+            var batchDeletePromise = api.rpc('bulkModifyGearLibraryCsvServer', itemNames, 'delete')
+              .then(function (res) {
+                var missing = (res && Array.isArray(res.missing)) ? res.missing : [];
+                var missingKeys = {};
+                var confirmedNames = [];
+                for (var mi = 0; mi < missing.length; mi++) {
+                  missingKeys[String(missing[mi] == null ? '' : missing[mi]).toLowerCase().trim()] = true;
+                }
+                for (var bi = 0; bi < batchIntents.length; bi++) {
+                  var entry = batchIntents[bi];
+                  var key = String(entry.name == null ? '' : entry.name).toLowerCase().trim();
+                  if (missingKeys[key]) {
+                    // The server removed nothing for this name, so the delete
+                    // is still owed: keep the queued intent and route the
+                    // name into the same restore + toast + re-read machinery
+                    // a rejected request reaches.
+                    var stillOwed = (refusedNames || (refusedNames = []));
+                    stillOwed.push(entry.name);
+                    if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+                      globalThis._Logger.warn('[GearCloset] batch delete matched no server row', { name: entry.name });
+                    }
+                  } else {
+                    // The server removed this row: the delete is CONFIRMED, so
+                    // the name stops being owed a hiding. Collected (not
+                    // written per name) so a 67-item delete is one write, and
+                    // unconditional on the queue being available — a tombstone
+                    // must clear even when no intent was ever recorded.
+                    confirmedNames.push(entry.name);
+                    if (entry.id && window.OfflineQueueService && typeof window.OfflineQueueService.remove === 'function') {
+                      try { window.OfflineQueueService.remove(entry.id); } catch (_) {}
+                    }
+                  }
+                }
+                if (confirmedNames.length) _clearDeleteTombstones(confirmedNames);
+                updateProgress(itemNames.length);
+              })
+              .catch(function () {
+                // Transport failure: nothing was deleted server-side, so every
+                // name stays owed and the panel re-reads the truth below.
+                for (var ci = 0; ci < batchIntents.length; ci++) {
+                  var refusedBatch = (refusedNames || (refusedNames = []));
+                  refusedBatch.push(batchIntents[ci].name);
+                }
+                updateProgress(itemNames.length);
+              });
+            promises.push(batchDeletePromise);
+          } else if (api && itemNames.length) {
             itemNames.forEach(function (nm) {
               // WRITE AHEAD, then send.
               //
@@ -3892,6 +4120,10 @@
 
         var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
         var nm = _getItemName(item);
+        // The reading half of the same write-ahead pairing the bulk path uses:
+        // recorded with the intent, BEFORE the request, so an app closed
+        // mid-flight cannot have the item repainted by the next boot fetch.
+        if (nm) _addDeleteTombstones([nm]);
         if (api && nm) {
           // WRITE AHEAD (D17-era lesson, applied here too): the single-item
           // path had the same durability hole as the bulk one — the intent was
@@ -3910,6 +4142,10 @@
                   && window.OfflineQueueService && typeof window.OfflineQueueService.remove === 'function') {
                 try { window.OfflineQueueService.remove(intentId); } catch (_) {}
               }
+              // …and the reading half of the same answer: once the server has
+              // no row by this name, the tombstone has done its job and must
+              // stop filtering this name out of fetches.
+              if (!(res && res.persisted === false)) _clearDeleteTombstones([nm]);
               // Same contract as the bulk path: a resolved call is not a
               // deleted item. `persisted: false` means the server matched no
               // row, so the item is still there and must go back on screen.
@@ -4884,9 +5120,57 @@
       window.OfflineQueueService.registerHandler('gear_item_delete', function (payload) {
         var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
         if (api && payload && payload.name) {
-          return api.rpc('deleteGearItemServer', payload.name);
+          return api.rpc('deleteGearItemServer', payload.name).then(function (res) {
+            // The replay is the delete's last chance to be confirmed. Whatever
+            // the call answered, this name is no longer owed a hiding: the
+            // server removed the row, or it had no such row by that name. A
+            // TRANSPORT failure rejects and never reaches here, so the tombstone
+            // survives for the next replay — which is why this is a `then` and
+            // not a fire-and-forget clear. Deliberately not branching on
+            // `persisted`: on REPLAY a no-match is success (the sibling suite
+            // pins that asymmetry).
+            _clearDeleteTombstones([payload.name]);
+            return res;
+          });
         }
         return Promise.resolve();
+      });
+    }
+
+    // A queued delete the queue has GIVEN UP ON is reported, never dropped.
+    //
+    // `OfflineQueueService` retries each item up to three attempts and then
+    // abandons it. Before this handler existed, abandonment meant two silent
+    // statements at once: the queue dropped the item, and the tombstone kept
+    // hiding the row until its 7-day TTL aged out — so the item reappeared days
+    // later out of nowhere (user report: "it comes back on its own") while the
+    // user believed the delete had happened. The two records must end together:
+    // the moment the queue stops retrying, the hiding stops, and the user is
+    // told why.
+    if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.registerFailureHandler === 'function') {
+      window.OfflineQueueService.registerFailureHandler('gear_item_delete', function (item) {
+        var name = item && item.payload ? item.payload.name : '';
+        if (!name) return;
+        // Release the hiding FIRST, so the item is visible again even if the
+        // repaint or the toast below cannot run.
+        _clearDeleteTombstones([name]);
+        // The panel is usually mounted when this fires (the queue drains while
+        // the user watches) — re-read the server's truth so the row is actually
+        // back on screen, not merely un-hidden in storage. `_refreshAfterAdd`
+        // is the panel's existing "force a re-read" seam (clear the mount's
+        // fetch flag, re-mount), so the pattern has one owner.
+        try { _refreshAfterAdd(); } catch (_) { /* best-effort repaint */ }
+        if (typeof window.globalShowToast === 'function') {
+          // Escaped: an item name is user input and the toast renders markup.
+          window.globalShowToast(_t('panel.gearCloset.deleteGaveUpTitle', 'Could not delete')
+            + ' "' + _esc(name) + '". '
+            + _t('panel.gearCloset.deleteGaveUpBody',
+              'It is still in your closet and will be retried when you are back online.'), 'error');
+        }
+        if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+          globalThis._Logger.warn('[GearCloset] queued delete abandoned after repeated failures',
+            { attempts: (item && item.attempts) || 0 });
+        }
       });
     }
   } catch (_) {}

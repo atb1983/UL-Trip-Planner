@@ -179,6 +179,13 @@ async function runTests() {
     // user-owned flat keys + prefixes + shared cache + namespaced key
     ls.setItem('td_gear_closet', JSON.stringify([{ name: 'pack' }]));
     ls.setItem('td_favourite_places', JSON.stringify([{ id: 1 }]));
+    // Outstanding-change records for deletes/edits that have not landed yet:
+    // their handlers run against whoever is signed in when they flush, so a
+    // leftover entry is the previous account's intent replayed on the next
+    // account's rows.
+    ls.setItem('td_fav_pending_sync', JSON.stringify([{ type: 'delete', data: 'fav-1' }]));
+    ls.setItem('offline_mutations_v1', JSON.stringify([{ id: 'mut_1', type: 'gear_item_delete', payload: { name: 'Tent' } }]));
+    ls.setItem('td_discovery_dismissed', JSON.stringify({ '40.010,-3.010': 1750000000000 }));
     ls.setItem('journal-section-2026-08-02', JSON.stringify('note'));
     ls.setItem('insp_cache_favorites', JSON.stringify([]));
     ls.setItem('__app_cache', JSON.stringify({ x: 1 }));
@@ -221,6 +228,9 @@ async function runTests() {
 
     t.assert(ls._has('td_gear_closet') === false, 'gear closet wiped');
     t.assert(ls._has('td_favourite_places') === false, 'favourites wiped');
+    t.assert(ls._has('td_fav_pending_sync') === false, 'favourites pending queue wiped (cross-account replay)');
+    t.assert(ls._has('offline_mutations_v1') === false, 'gear/trip offline queue wiped (cross-account replay)');
+    t.assert(ls._has('td_discovery_dismissed') === false, 'discovery dismissal record wiped (cross-account leak)');
     t.assert(ls._has('journal-section-2026-08-02') === false, 'journal-section-* wiped');
     t.assert(ls._has('insp_cache_favorites') === false, 'insp_cache_* wiped');
     t.assert(ls._has('__app_cache') === false, 'shared API cache wiped');

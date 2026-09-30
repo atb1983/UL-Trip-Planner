@@ -2984,11 +2984,14 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
       _doBulkDelete(names) {
         // Optimistic UI: drop the items from local state immediately so
         // the list shrinks the moment the user confirms, then fire the
-        // server deletes in parallel. Failed deletes are re-inserted at
-        // the top of the list with a toast.
-        const deletedNow = new Set();
+        // server deletes serially. The snapshot below is what makes the
+        // comment true: a failed delete is RE-INSERTED from it, because the
+        // optimistic prune has already persisted the loss to storage and the
+        // next server fetch would silently put the row back (a delete that
+        // looked complete locally and was not).
+        const removedItems = [];
         this.state.items = this.state.items.filter(p => {
-          if (names.includes(p.name)) { deletedNow.add(p.name); return false; }
+          if (names.includes(p.name)) { removedItems.push(p); return false; }
           return true;
         });
         this._saveToStorage(this.state.items);
@@ -3008,7 +3011,19 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
             this._saveToStorage(this.state.items);
             this.globalRender();
             if (failed.length > 0) {
-              this.globalShowToast(`⚠️ ${failed.length} of ${names.length} deletes failed.`, 'error');
+              // Restore the rows the server still has (the snapshot keeps the
+              // original list order). Without this the failure was local and
+              // permanent: storage had already dropped them, and only a
+              // later refetch — which may be a different modal, or none —
+              // brought them back.
+              const failedSet = new Set(failed);
+              const restore = removedItems.filter(p => failedSet.has(p.name));
+              if (restore.length > 0) {
+                this.state.items = restore.concat(this.state.items);
+                this._saveToStorage(this.state.items);
+                this.globalRender();
+              }
+              this.globalShowToast(`⚠️ ${failed.length} of ${names.length} deletes failed — those favourites were restored.`, 'error');
             } else {
               this.globalShowToast(`✅ Removed ${names.length} favourite${names.length === 1 ? '' : 's'}.`);
             }
