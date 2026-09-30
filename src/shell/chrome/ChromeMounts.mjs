@@ -3015,6 +3015,11 @@ function globalMountKeyboardShortcuts() {
  */
 var _canvasEnterCleanup = null;
 var _canvasEnterTimer = null;
+// Module scope, not a local of globalAnimateCanvasEnter: the teardown above
+// needs the PREVIOUS run's listener to remove it, and a `var` declared inside
+// the function would be undefined there on every call (hoisted fresh each time),
+// so each navigation would leak one listener.
+var _canvasEnterOnEnd = null;
 function globalAnimateCanvasEnter(dir) {
   if (typeof document === 'undefined') return;
   var canvas = document.getElementById('shell-canvas');
@@ -3035,8 +3040,11 @@ function globalAnimateCanvasEnter(dir) {
   // quick re-mount can never have a STALE timer fire the NEW cleanup and
   // cut the new animation short (reviewer catch: the timer closure reads
   // the module-scope _canvasEnterCleanup var, not a snapshot).
+  if (_canvasEnterOnEnd) {
+    try { canvas.removeEventListener('animationend', _canvasEnterOnEnd); } catch (_) {}
+    _canvasEnterOnEnd = null;
+  }
   if (_canvasEnterCleanup) {
-    try { canvas.removeEventListener('animationend', _canvasEnterCleanup); } catch (_) {}
     _canvasEnterCleanup = null;
   }
   if (_canvasEnterTimer !== null) {
@@ -3048,18 +3056,34 @@ function globalAnimateCanvasEnter(dir) {
       canvas.classList.remove('td-canvas-enter-fwd', 'td-canvas-enter-back');
     } catch (_) {}
     _canvasEnterCleanup = null;
+    if (_canvasEnterOnEnd) {
+      try { canvas.removeEventListener('animationend', _canvasEnterOnEnd); } catch (_) {}
+      _canvasEnterOnEnd = null;
+    }
     if (_canvasEnterTimer !== null) {
       try { clearTimeout(_canvasEnterTimer); } catch (_) {}
       _canvasEnterTimer = null;
     }
   };
-  try { canvas.addEventListener('animationend', _canvasEnterCleanup); } catch (_) {}
+  // `animationend` BUBBLES. The entrance now also animates the view's own
+  // blocks (the cascade in Shell.html), so the first block to finish — the one
+  // with no delay — would fire this event on the CANVAS listener and strip the
+  // class, cutting every later block off mid-flight. Listen, but only act on the
+  // canvas's OWN animation; the cascade's own end is covered by the timer.
+  _canvasEnterOnEnd = function (e) {
+    if (e && e.target && e.target !== canvas) return;
+    if (_canvasEnterCleanup) _canvasEnterCleanup();
+  };
+  try { canvas.addEventListener('animationend', _canvasEnterOnEnd); } catch (_) {}
   // Fallback: ensure the class is removed even if animationend never fires.
+  // Raised from 500ms to 1000ms: the longest cascade block finishes at
+  // 0.33s (stagger cap) + 0.5s (duration) = 0.83s, so the old timer removed the
+  // class while the last blocks were still animating.
   try {
     _canvasEnterTimer = setTimeout(function () {
       _canvasEnterTimer = null;
       if (_canvasEnterCleanup) _canvasEnterCleanup();
-    }, 500);
+    }, 1000);
   } catch (_) {}
 }
 

@@ -209,24 +209,75 @@
   /* View-entrance navigation animation — the shell canvas slides in
      when a view mounts (globalAnimateCanvasEnter in ChromeMounts.mjs
      toggles these classes; direction derived from the mode transition:
-     forward = from the right, back = from the left). */
+     forward = from the right, back = from the left).
+
+     WHY IT LOOKED LIKE NOTHING (user report: "when we go from the dashboard to
+     the trip designer there is not a nice animation"). Measured in Chromium
+     against the shipped rules (.freebuff/canvas-enter-harness.html): the
+     animation DID run — 40px of travel, scale 0.98, opacity 0.2→1, 0.4s, ~31
+     moving frames. It just did not read as a transition, for two reasons that
+     are visible in those numbers rather than a matter of taste:
+
+       • 40px is small relative to a full-bleed canvas, so the motion reads as
+         a twitch at the very start and is over before the eye locks on.
+       • Only the INCOMING view moved. Nothing said where it came from or what
+         it replaced, so there was no handoff — just a new page.
+
+     So the travel is wider (64px), the easing settles rather than stops, and
+     the view's own blocks CASCADE in behind the canvas. One rhythm for every
+     view transition: the direction carries the meaning, the cascade says the
+     content is arriving rather than blinking into existence. */
   @keyframes td-canvas-enter-fwd {
-    from { opacity: 0.2; transform: translateX(40px) scale(0.98); }
+    from { opacity: 0; transform: translateX(64px) scale(0.985); }
     to   { opacity: 1; transform: translateX(0) scale(1); }
   }
   @keyframes td-canvas-enter-back {
-    from { opacity: 0.2; transform: translateX(-40px) scale(0.98); }
+    from { opacity: 0; transform: translateX(-64px) scale(0.985); }
     to   { opacity: 1; transform: translateX(0) scale(1); }
   }
+  /* The cascade: one level into the view root, so it lands on the structural
+     blocks of whichever view mounted (the designer's forms column + side panel,
+     the dashboard's hero + grid, the active trip's hero + grid) without any
+     view needing to opt in or be edited. Deliberately ONE level: deeper
+     selectors would animate the designer's sticky deploy bar, and a transformed
+     ancestor makes `position: sticky` resolve against that ancestor instead of
+     the scrollport — the bar would visibly un-pin for the length of its own
+     entrance. */
+  @keyframes td-canvas-cascade {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
   #shell-canvas.td-canvas-enter-fwd {
-    animation: td-canvas-enter-fwd 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: td-canvas-enter-fwd 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   #shell-canvas.td-canvas-enter-back {
-    animation: td-canvas-enter-back 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: td-canvas-enter-back 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  #shell-canvas.td-canvas-enter-fwd > * > *,
+  #shell-canvas.td-canvas-enter-back > * > * {
+    animation: td-canvas-cascade 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  /* Stagger: each block starts ~55ms after the one before it, capped at eight
+     so a long view never ends on a multi-second wait. The delay is what makes
+     it read as a sequence rather than one flat fade — the blocks are 100-200px
+     apart on screen, so a small stagger is what the eye reads as order. */
+  #shell-canvas.td-canvas-enter-fwd > * > *:nth-child(1),
+  #shell-canvas.td-canvas-enter-back > * > *:nth-child(1) { animation-delay: 0.06s; }
+  #shell-canvas.td-canvas-enter-fwd > * > *:nth-child(2),
+  #shell-canvas.td-canvas-enter-back > * > *:nth-child(2) { animation-delay: 0.115s; }
+  #shell-canvas.td-canvas-enter-fwd > * > *:nth-child(3),
+  #shell-canvas.td-canvas-enter-back > * > *:nth-child(3) { animation-delay: 0.17s; }
+  #shell-canvas.td-canvas-enter-fwd > * > *:nth-child(4),
+  #shell-canvas.td-canvas-enter-back > * > *:nth-child(4) { animation-delay: 0.225s; }
+  #shell-canvas.td-canvas-enter-fwd > * > *:nth-child(5),
+  #shell-canvas.td-canvas-enter-back > * > *:nth-child(5) { animation-delay: 0.28s; }
+  #shell-canvas.td-canvas-enter-fwd > * > *:nth-child(n+6),
+  #shell-canvas.td-canvas-enter-back > * > *:nth-child(n+6) { animation-delay: 0.33s; }
   @media (prefers-reduced-motion: reduce) {
     #shell-canvas.td-canvas-enter-fwd,
-    #shell-canvas.td-canvas-enter-back {
+    #shell-canvas.td-canvas-enter-back,
+    #shell-canvas.td-canvas-enter-fwd > * > *,
+    #shell-canvas.td-canvas-enter-back > * > * {
       animation: none;
     }
   }
