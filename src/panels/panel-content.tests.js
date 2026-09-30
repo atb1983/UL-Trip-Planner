@@ -12984,14 +12984,23 @@ async function runTests() {
         'and it names nothing the trip still plans — a list of every category would be noise');
     }
 
-    // 1b. The kitchen trim is ACTIVITY-shaped, so the line follows the activity
-    //     picker: a day HIKER boils water at the trailhead and keeps the stove
-    //     (the `cookActivities` exception in STRATEGY_SHAPE_POLICY). Same seam
-    //     answers both, so a panel-side trim list cannot pass this.
+    // 1b. The kitchen trim is NOT activity-shaped, and this used to assert the
+    //     opposite: that a day HIKER keeps the stove (the old `cookActivities`
+    //     exception in STRATEGY_SHAPE_POLICY). That exception was removed on
+    //     purpose — "narrowing a day trip's activity made the answer HEAVIER
+    //     than leaving it unnarrowed, which is backwards", and the trip you cook
+    //     on is an overnight one. So the line names the kitchen for every day
+    //     trip, and the property worth pinning is that it follows the ENGINE's
+    //     (non-activity-conditional) verdict rather than a panel-side list that
+    //     could re-introduce the exception on one activity and not another.
     {
       const hike = renderHide({ td_gop_style: 'day', td_gop_act: 'hiking' });
-      t.assert(/Sleep/.test(pills(hike)) && /Shelter/.test(pills(hike)) && !/Stove/.test(pills(hike)),
-        'a HIKING day trip keeps its stove, so the kitchen pill is gone (got ' + pills(hike).replace(/\s+/g, ' ').trim() + ')');
+      t.assert(/Sleep/.test(pills(hike)) && /Shelter/.test(pills(hike)) && /Stove/.test(pills(hike)),
+        'a HIKING day trip names the kitchen too — the trim is the trip\'s length, not its activity (got '
+          + pills(hike).replace(/\s+/g, ' ').trim() + ')');
+      const run = renderHide({ td_gop_style: 'day', td_gop_act: 'running' });
+      t.assert(pills(hike).replace(/\s+/g, ' ').trim() === pills(run).replace(/\s+/g, ' ').trim(),
+        '…and the line is identical whichever activity the trip names (one verdict, not two)');
     }
 
     // 2. A STYLE THAT PLANS EVERYTHING draws no line at all — not an empty one
