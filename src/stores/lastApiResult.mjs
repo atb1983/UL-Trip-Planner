@@ -237,10 +237,23 @@ export function createLastApiResult(options) {
  */
 const apiResultsStore = createLastApiResult();
 
-// A bare `export { … }` is DROPPED by the include pipeline's stripEsmKeywords
-// (keeping it would leave an evaluated `{ … };` block naming a binding in a scope
-// where it may not exist), so this line costs a classic <script> nothing.
-export { apiResultsStore as lastApiResult };
+// NO export clause, and that is a measured decision rather than tidiness. The
+// build's own `stripEsmKeywords` drops a bare `export { … }`, so the clause
+// costs a classic <script> nothing — but at least one SUITE re-implements the
+// strip locally, and this one only removes the `export ` PREFIX. So
+// `export { apiResultsStore as lastApiResult }` arrived in its sandbox as
+// `{ apiResultsStore as lastApiResult };`, which is not valid JavaScript: the
+// whole block failed to parse and ActiveTripView.tests.js reported 190 failures
+// of `group threw: Unexpected identifier 'as'` — a failure whose only symptom
+// names neither the file nor the line, in a suite that had nothing to do with
+// this module.
+//
+// That is the same family as the `export default` hazard below, one keyword
+// over, and the lesson is the one AGENTS.md §8 records for this exact module: a
+// module inlined into a classic block must survive BOTH strips, and the cheapest
+// way to guarantee that is to carry no export clause at all. Nothing imports the
+// named export — the sanctioned seams are `window.ApiResults` (the store) and
+// `window.lastApiResult` (the mirror), and both are published just below.
 
 // NOTE: deliberately NO `export default`. This module is inlined into a
 // CLASSIC <script> block by the include pipeline, and `export default x;` → `default
