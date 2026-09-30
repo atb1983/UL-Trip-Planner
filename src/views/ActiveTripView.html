@@ -5629,6 +5629,17 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
+    /* The ROWS are centred as a block, never stretched to fill the 34px chip.
+       A grid's default `align-content: normal` behaves as `stretch`, so `auto`
+       rows grow to fill the box — and the icon's `grid-row: 1 / span 2` creates
+       row 2 even when the chip has NO status line (the Journal chip states one
+       thing, so its `.ha-tool-status` is absent). The result was the name
+       centred inside the stretched TOP row while the icon, spanning both, sat
+       centred across the pair: the icon visibly low against its own label
+       (user: "both should be vertically centered"). Centring the rows puts both
+       children on the same optical centre for a one-line chip AND keeps a
+       two-line chip's name/status block centred as a unit. */
+    align-content: center;
     column-gap: 5px;
     row-gap: 1px;
   }

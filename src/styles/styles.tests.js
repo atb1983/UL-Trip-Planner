@@ -391,6 +391,49 @@ if (primitives) {
 assert(/\.br-card-toggle\s*\{/.test(composedClean),
   'composed Styles.html carries the shared .br-card-toggle rule (run: npm run sync:styles)');
 
+// ── A trip chip's icon and its label share ONE optical centre ────────────────
+// User report: the hero's Journal tool chip and the `1/16 packed` gear chip are
+// "both should be vertically centered". Two different causes, two different
+// owners, and both are invisible to a cascade check that only looks for
+// duplicates — so they are pinned here by the property that fixes them.
+{
+  // (a) `.ha-tool-chip` is a TWO-row grid whose second row exists only because
+  //     the icon spans it. A chip that states one thing (Journal) has no
+  //     `.ha-tool-status`, so row 2 is empty — and a grid's default
+  //     `align-content: normal` behaves as `stretch`, growing row 1 to the top
+  //     half of the 34px chip while the icon, spanning both, centres across the
+  //     pair. `align-content: center` is what puts the name back on the icon's
+  //     centre, and it also keeps a two-line chip's block centred as a unit.
+  const atv = fs.readFileSync(path.join(__dirname, '..', 'views', 'ActiveTripView.html'), 'utf8');
+  const toolChip = (atv.match(/\.ha-tool-chip\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
+  assert(/align-content:\s*center/.test(toolChip),
+    '.ha-tool-chip centres its ROWS — a one-line chip has a phantom second row, and stretched rows '
+      + 'put the label in the top half while the icon spans both');
+  assert(/grid-row:\s*1\s*\/\s*span 2/.test(toolChip.replace(/[\s\S]*?grid-template-columns[\s\S]*?;/, '')),
+    '.ha-tool-chip still spans the icon across both rows (the two-row gear chip depends on it)');
+
+  // (b) The shared `.trip-chip` icon is a text-default pictograph. In a
+  //     `line-height: 1` box its ink overflows (~1.2em) and NOT symmetrically, so
+  //     the glyph reads low next to the label even though `align-items: center`
+  //     has centred both boxes. The icon therefore gets a real box matching the
+  //     row's line box, with the glyph centred inside it — owned ONCE here, for
+  //     every chip in the app, rather than overridden per hero.
+  const shared = partials.find((p) => p.name === '_shared-ui.css');
+  const sharedCss = shared ? shared.css : '';
+  const icoRule = (sharedCss.match(/\.trip-chip \.trip-chip-ico\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
+  assert(/display:\s*flex/.test(icoRule) && /align-items:\s*center/.test(icoRule),
+    'the shared .trip-chip icon centres its glyph in a real box (emoji ink overflows a line-height:1 box '
+      + 'unevenly, so the label and the pictograph land on different optical centres)');
+  assert(/height:\s*1\.2em/.test(icoRule),
+    '…and that box is sized to the row (1.2em), not left to the glyph font-size');
+  // One owner: no surface may re-declare the shared icon.
+  const reDeclarers = partials.filter((p) => p.name !== '_shared-ui.css'
+    && /\.trip-chip \.trip-chip-ico\s*\{/.test(p.css.replace(/\/\*[\s\S]*?\*\//g, '')));
+  assert(reDeclarers.length === 0,
+    'no partial re-declares .trip-chip .trip-chip-ico (found: '
+      + reDeclarers.map((p) => p.name).join(', ') + ') — one owner, one rule set');
+}
+
 console.log(`\nstyles (cascade guards): ${pass} passed, ${fail} failed`);
 for (const f of failures) console.log('  ✗ ' + f);
 process.exitCode = fail ? 1 : 0;
