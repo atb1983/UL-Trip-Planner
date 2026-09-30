@@ -2300,9 +2300,20 @@ async function runTests() {
     t.assert(/function deepLinkPreferences\(section\)/.test(pickerSrc)
       && /globalOpenPreferencesModal\(section\)/.test(pickerSrc),
       'badge deep-links through the canonical globalOpenPreferencesModal seam');
-    t.assert(/data-revgeo-target', isPlugin \? 'plugins' : 'apikeys'/.test(pickerSrc)
-      && /section === 'plugins' \? 'sec-plugins' : 'sec-apikeys'/.test(pickerSrc),
+    // The picker passes the NAV ID ('plugins' | 'apikeys') and
+    // `globalOpenPreferencesModal` translates it to the section name
+    // ('sec-plugins' | 'sec-apikeys') itself — the callee documents that it
+    // accepts either form. The picker's own copy of that mapping is gone, which
+    // is the right place for it to be: two translators is one more thing to keep
+    // in step, and this assertion used to pin the second one.
+    t.assert(/data-revgeo-target', isPlugin \? 'plugins' : 'apikeys'/.test(pickerSrc),
       'deep-link routes to Extensions when the plugin is off, API keys when a key is missing');
+    {
+      const prefSrc = readSrc(path.join(__dirname, '..', '..', 'src', 'components', 'PreferencesPanel.html'), 'utf8');
+      t.assert(/indexOf\('sec-'\) === 0/.test(prefSrc) && /PREFERENCES_NAV\.find\(n => n\.id === initialSection\)/.test(prefSrc)
+        && /id: 'plugins'[^}]*section: 'sec-plugins'/.test(prefSrc) && /id: 'apikeys'[^}]*section: 'sec-apikeys'/.test(prefSrc),
+        '…and the preferences seam it calls accepts that un-prefixed id (both nav entries map to their section)');
+    }
     t.assert(/revgeoBadgeLink\.addEventListener\('click'/.test(pickerSrc),
       'badge button is wired to the deep-link handler');
     t.assert(/renderReverseLookupBadge\(\);/.test(pickerSrc),
@@ -16818,8 +16829,22 @@ async function runTests() {
       const night = mountPanel('Sleep', { td_gop_sim: '1', td_gop_style: 'overnight', td_gop_temp: '5', td_gop_mode: 'recommended' });
       const daySugs = sugNames(day.slot);
       const nightSugs = sugNames(night.slot);
-      t.assert(daySugs.length === 0,
-        'a DAY simulation offers no Sleep picks at all (got ' + daySugs.join(', ') + ')');
+      // A day trip does not merely show an EMPTY Sleep card — the panel refuses
+      // to offer the category at all (`_ensureCatInShape`: a tab for a column
+      // whose requirement path has emptied is a tab to nothing), so the mount
+      // falls through to the first category the style DOES carry. The old
+      // assertion asked the empty card for zero suggestions and read the
+      // FALLBACK category's clothing picks as if they were sleep picks, which
+      // is how "a DAY simulation offers no Sleep picks" could fail while the
+      // panel was behaving exactly as documented.
+      const railCats = (html) => (String(html).match(/data-gop-cat="[^"]+"/g) || [])
+        .map((m) => m.slice(13, -1));
+      t.assert(railCats(day.slot.innerHTML).indexOf('Sleep') === -1
+        && !/Light Sleeping Pad|Quilt|Insulated Bag/.test(day.slot.innerHTML),
+        'a DAY simulation does not OFFER the Sleep category at all — neither a tab nor a sleep pick (got rail: '
+          + railCats(day.slot.innerHTML).join(', ') + ')');
+      t.assert(night.slot.innerHTML.indexOf('Light Sleeping Pad') !== -1 || nightSugs.length > 0,
+        '…while the same simulation at Overnight offers the sleep system');
       t.assert(nightSugs.length > 0,
         '...while the same simulation at Overnight offers the sleep system');
       // …and the picks are the PLAN's own entries, name for name — the same
