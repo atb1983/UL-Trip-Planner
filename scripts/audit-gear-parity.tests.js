@@ -304,8 +304,28 @@ class SimpleTester {
     });
 
     const shelter = kitProjectionFor(GK, plan, 'Shelter');
-    t.assert(shelter.has('Groundsheet\u0000ground') && shelter.has('Tent Footprint\u0000foot'),
-      'the overnight shelter projection selects the Groundsheet + Tent Footprint pair (a footprint is never a REQUIRED layer, so the ladder could not admit it)');
+    // A floor item is a KIT pick, never a required layer — which is the point of
+    // this half: the ladder admits no groundsheet or footprint, so if the
+    // projection did not name one, the shelter floor would be unrecommendable.
+    //
+    // The assertion used to name a `foot` layer and expect the Groundsheet AND
+    // the Tent Footprint together. Neither is true of this vocabulary: there is
+    // no `foot` token (both rows classify to the single `ground` layer), and
+    // `LAYER_SELECTION_POLICY` sets `ground: maxPerLayer 1` — a trip gets ONE
+    // floor, which is the product decision the pack's own row count relies on.
+    // What is worth pinning is therefore: the floor IS covered, exactly one row
+    // fills it, and BOTH catalog rows are offered (neither is a dead row — the
+    // invariant that every catalog row must be renderable by SOME scenario).
+    const floor = Array.from(shelter).filter((k) => k.split('\u0000')[1] === 'ground');
+    t.assert(floor.length === 1,
+      'the overnight shelter projection fills the ground layer exactly once — one floor per trip (got '
+        + floor.length + ': ' + floor.join(', ') + ')');
+    t.assert(/^(Groundsheet|Tent Footprint)/.test(floor[0] || ''),
+      '…with a real floor item, which no REQUIRED layer could have supplied: ' + (floor[0] || 'nothing'));
+    const offered = (plan.categories.Shelter.suggestions || []).map((s) => s.name);
+    t.assert(offered.indexOf('Groundsheet') !== -1 && offered.indexOf('Tent Footprint') !== -1,
+      'and BOTH floor rows are offered, so neither is an unreachable catalog row (offered: '
+        + offered.join(', ') + ')');
     t.assert(!shelter.has('Groundsheet\u0000tent'),
       'a kit chip that lies about its layer is refused even though the name is in the plan');
 
