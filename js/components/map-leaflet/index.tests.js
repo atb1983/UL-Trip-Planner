@@ -187,4 +187,77 @@ check(/catch\s*\(err\)\s*\{[\s\S]*?globalThis\._Logger\?\.warn\(\s*'\[mapLeaflet
   fs.readFileSync(path.join(SEAM_DIR, 'preview.mjs'), 'utf8')),
   'renderMiniRouteMap reports a failed render instead of swallowing it');
 
+// ── switchBaseLayer: raising a layer group ──────────────────────────────────
+// The reported crash: `mi._mpStepMarkers.bringToFront is not a function`, thrown
+// from `switchBaseLayer` via the tile popover's base-layer switch. Leaflet
+// splits this API — `bringToFront` is on L.Path and on FeatureGroup, NOT on a
+// plain `L.layerGroup()`. The route polyline is a Path; the step and distance
+// markers are layer groups. So the direct call was wrong for two of the three
+// layers it made, and the dist group would have thrown on the very next line.
+//
+// The fake `L` below reproduces exactly that split: `layerGroup()` has NO
+// `bringToFront` and only `eachLayer`, while `polyline()` has both. A stub that
+// gave every layer a `bringToFront` would have passed a broken fix.
+{
+  const raised = [];
+  const mkChild = (name) => ({ name, bringToFront() { raised.push(name); } });
+  const mkGroup = (name) => {
+    const kids = [mkChild(name + ':a'), mkChild(name + ':b')];
+    const g = {
+      kids,
+      addLayer() {}, removeLayer() {},
+      // deliberately NO bringToFront — that is the whole point
+      eachLayer(fn) { kids.forEach(fn); },
+    };
+    return g;
+  };
+  const fakeL = {
+    tileLayer() { return { addTo() {} }; },
+    polyline() { const p = mkChild('route'); p.addTo = function () {}; return p; },
+    layerGroup: mkGroup,
+    control: { attribution: () => ({ addTo() {} }) },
+  };
+  // The classic HOST (src/components/mapLeaflet.js) is what owns
+  // `switchBaseLayer`, so the sandbox has to run it — `coreWindow()` only hands
+  // back a bare surface object, which is the seam-facing contract, not the core.
+  const hostSrc = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', 'src', 'components', 'mapLeaflet.js'), 'utf8');
+  const win = { L: fakeL, console, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, navigator: {} };
+  const ctx = { window: win, document: { getElementById: () => null, createElement: () => ({ style: {} }) },
+    navigator: win.navigator, localStorage: win.localStorage, console };
+  vm.createContext(ctx);
+  vm.runInContext(hostSrc, ctx, { filename: 'mapLeaflet.js' });
+  win.L = fakeL;
+  const mi = {
+    _baseLayer: null,
+    // The route polyline IS an L.Path, so it has bringToFront and is raised
+    // directly — the other two are groups. Leaving this null made the assertion
+    // below pass for the wrong reason (nothing to raise).
+    _mpRoute: fakeL.polyline(),
+    _mpStepMarkers: mkGroup('steps'),
+    _mpDistMarkers: mkGroup('dist'),
+    _addLayer() {}, _removeLayer() {},
+    hasLayer(l) { return !!l; },
+    addLayer() {},
+    removeLayer() {},
+  };
+  win.mapLeaflet.mapInstance = mi;
+  win.mapLeaflet.createBaseLayer = function () { return { addTo() {} }; };
+  if (typeof win.mapLeaflet.switchBaseLayer === 'function') {
+    let threw = null;
+    try { win.mapLeaflet.switchBaseLayer('topo'); } catch (e) { threw = e; }
+    check(!threw, 'switchBaseLayer does not throw on a layer group with no bringToFront'
+      + (threw ? ' (threw: ' + threw.message + ')' : ''));
+    check(raised.indexOf('steps:a') !== -1 && raised.indexOf('steps:b') !== -1,
+      '…and it brings each CHILD of the step group forward, which is the only spelling a layer group has'
+        + ' (raised: ' + JSON.stringify(raised) + ')');
+    check(raised.indexOf('dist:a') !== -1,
+      '…for the distance group too, which has the same shape and would have thrown next');
+    check(raised.indexOf('route') !== -1,
+      '…and the polyline is still raised directly, since an L.Path does have bringToFront');
+  } else {
+    check(false, 'the stack exposes switchBaseLayer at all (else this group asserts nothing)');
+  }
+}
+
 report('map-leaflet/index');
