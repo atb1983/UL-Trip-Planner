@@ -1028,6 +1028,78 @@
     return out;
   }
 
+  // ONE descriptor per trip style — icon, label and the sentence that says what
+  // the style plans. TWO readers: the style picker renders the descriptor, and
+  // so does the "not planned for a {style}" line, so the card cannot explain a
+  // style differently from the control that chooses it. It is a FUNCTION (not a
+  // module-level literal) because the two readers live in different render
+  // functions and the dictionary must be read per render, not frozen at load.
+  function _styleMeta() {
+    return {
+      overnight: {
+        ico: '⛺',
+        label: _t('panel.gearOptimizer.styleOvernight', 'Overnight'),
+        desc: _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep & shelter included')
+      },
+      day: {
+        ico: '🎒',
+        label: _t('panel.gearOptimizer.styleDay', 'Day Fastpack'),
+        desc: _t('panel.gearOptimizer.styleDescDay', 'No sleep/shelter or kitchen — water kit included')
+      },
+      multi: {
+        ico: '🏔️',
+        label: _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek'),
+        desc: _t('panel.gearOptimizer.styleDescMulti', 'Extra food & fuel for longer routes')
+      }
+    };
+  }
+
+  // WHAT THE TRIP STYLE LEAVES OUT — the mirror of `_scenarioExtraTriggers`.
+  //
+  // That resolver answers "what does this scenario ADD"; this one answers "what
+  // does the trip STYLE take away", which the card used to be silent about: a
+  // Day Fastpack read "All required layers covered" directly above a rail that
+  // had quietly dropped Sleep and Shelter, and a user could not tell the
+  // difference between a category the app does not plan and one it forgot.
+  //
+  // THE ENGINE OWNS THE LIST, both halves of it:
+  //   · WHICH categories are gone is `categoryInShape` — the same call
+  //     `_catInShape` hides a rail tab with, so a category can never be offered
+  //     in one place and reported as hidden in another;
+  //   · WHICH roles a KEPT category loses is `shapeTrimmedLayers` — the day
+  //     kitchen keeps its tab and drops its stove, so no tab can ever state it.
+  // A panel-side "day = no sleep/shelter" table would ignore both and pass
+  // every assertion that follows.
+  function _styleHiddenList(shape) {
+    if (!GK || !shape) return [];
+    var out = [];
+    var order = TAXONOMY.ORDER;
+    for (var c = 0; c < order.length; c++) {
+      var catKey = order[c];
+      var inShape = false;
+      try {
+        inShape = typeof GK.categoryInShape === 'function' ? !!GK.categoryInShape(catKey, shape) : true;
+      } catch (_) { inShape = true; }
+      if (!inShape) {
+        var cat = CATS[catKey];
+        out.push({ kind: 'category', key: catKey, label: (cat && cat.label) || catKey, ico: (cat && cat.icon) || '📦' });
+        continue;
+      }
+      // A category the style KEEPS can still lose roles, and those are the half
+      // no tab can show.
+      var trimmed = [];
+      try {
+        trimmed = typeof GK.shapeTrimmedLayers === 'function' ? (GK.shapeTrimmedLayers(shape, catKey) || []) : [];
+      } catch (_) { trimmed = []; }
+      for (var t = 0; t < trimmed.length; t++) {
+        var token = trimmed[t];
+        var roleLabel = (GK && typeof GK.layerLabel === 'function') ? GK.layerLabel(token, catKey) : token;
+        out.push({ kind: 'role', key: catKey + '/' + token, cat: catKey, label: roleLabel, ico: '🚫' });
+      }
+    }
+    return out;
+  }
+
   // The cell-local half of the same answer: one small control that names the
   // trigger responsible for THIS layer, so the user never has to widen the
   // search from a matrix cell back up to the summary to learn why a shell is
@@ -3794,6 +3866,40 @@
         '</div>';
     }
 
+    // WHAT THIS TRIP STYLE LEAVES OUT, under the "what this scenario adds" line
+    // — the two halves of the same sentence about one plan. It is a STATEMENT,
+    // not a control (nothing to open, nothing to dismiss): the list is short, it
+    // is a fact about the style rather than an action, and the reason is already
+    // on screen in the style picker.
+    //
+    // Gated on the simulator, because with it off there is no trip to project —
+    // that view is a whole-catalogue checklist and no style is in force, so
+    // claiming anything is hidden there would be inventing a fact.
+    // Read here because the readiness line below is its FIRST reader in this
+    // function; the labels further down read the same table.
+    var styleMeta = _styleMeta();
+    var hideHtml = '';
+    if (_simEnabled) {
+      var hidden = _styleHiddenList(_simTripStyle);
+      if (hidden.length) {
+        var style = styleMeta[_simTripStyle] || styleMeta.overnight;
+        var hidePills = '';
+        for (var h = 0; h < hidden.length; h++) {
+          hidePills += '<span class="sim-hide-pill"><span class="sim-hide-ico" aria-hidden="true">' + hidden[h].ico + '</span>'
+            + _esc(hidden[h].label) + '</span>';
+        }
+        var hideLead = _t('panel.gearOptimizer.hideLead', 'Not planned for a {style}:')
+          .replace('{style}', style.label);
+        hideHtml = '<div class="sim-readiness-hide">' +
+          '<span class="sim-readiness-hide-lead">' + _esc(hideLead) + '</span>' +
+          hidePills +
+          // The WHY is the style picker's own sentence — one descriptor, two
+          // readers, so the card cannot explain a style the control does not.
+          '<span class="sim-readiness-hide-why">' + _esc(style.desc) + '</span>' +
+          '</div>';
+      }
+    }
+
     var totalClosetWt = 0;
     for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
       var cat = CATS[TAXONOMY.ORDER[k]];
@@ -3810,11 +3916,11 @@
       snow: _t('panel.gearOptimizer.wxSnow', 'Freezing Snow'),
       storm: _t('panel.gearOptimizer.wxStorm', 'Storm (rain + gale)')
     };
-    var styleIcons = { overnight: '⛺', day: '🎒', multi: '🏔️' };
+    var styleIcons = { overnight: styleMeta.overnight.ico, day: styleMeta.day.ico, multi: styleMeta.multi.ico };
     var styleLabels = {
-      overnight: _t('panel.gearOptimizer.styleOvernight', 'Overnight'),
-      day: _t('panel.gearOptimizer.styleDay', 'Day Fastpack'),
-      multi: _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek')
+      overnight: styleMeta.overnight.label,
+      day: styleMeta.day.label,
+      multi: styleMeta.multi.label
     };
     // The pill states the TRIP STYLE, always (user report: it used to show the
     // selected backpack's name under a "Trip Style:" label — one control, two
@@ -4014,7 +4120,7 @@
               // — so the copy names all three. "No cook" reads as "no water" to
               // anyone who has not read the engine spec, and the filter and
               // bottle are exactly the roles a fastpacker keeps.
-              _simOptHtml('data-style-opt="day" data-style-ico="🎒" data-style-label="Day Fastpack"', '🎒', _t('panel.gearOptimizer.styleDay', 'Day Fastpack'), _t('panel.gearOptimizer.styleDescDay', 'No sleep/shelter or kitchen — water kit included'), _simTripStyle === 'day') +
+              _simOptHtml('data-style-opt="day" data-style-ico="' + styleMeta.day.ico + '" data-style-label="' + _esc(styleMeta.day.label) + '"', styleMeta.day.ico, styleMeta.day.label, styleMeta.day.desc, _simTripStyle === 'day') +
               _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', _t('panel.gearOptimizer.styleOvernight', 'Overnight'), _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep & shelter included'), _simTripStyle === 'overnight') +
               _simOptHtml('data-style-opt="multi" data-style-ico="🏔️" data-style-label="Multi-Day Trek"', '🏔️', _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek'), _t('panel.gearOptimizer.styleDescMulti', 'Extra food & fuel for longer routes'), _simTripStyle === 'multi') +
             '</div>' +
@@ -4063,7 +4169,7 @@
                 + ' title="' + _escAttr(_t('panel.gearOptimizer.extraSummaryHint', 'See what the weather and trip style add')) + '">' + _esc(readinessMessage) + '</button>'
               : '<span class="sim-readiness-summary-text">' + _esc(readinessMessage) + '</span>') +
             '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.simReadinessHint', 'Change the scenario above to explore other conditions.') + '</span>' +
-            extraWhyHtml +
+            extraWhyHtml + hideHtml +
           '</div>' +
         '</div>' +
         '<div class="sim-hud-card sim-hud-pack">' +

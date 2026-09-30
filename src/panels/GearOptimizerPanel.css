@@ -1316,6 +1316,19 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    still carry a shell the temperature never asked for. Renders ONLY when the
    engine attributes a layer to a weather/shape trigger — there is no
    "nothing extra" state to draw. */
+/* What the trip STYLE leaves out — the mirror of `.sim-readiness-why`, and
+   deliberately quieter: this is a STATEMENT about the plan (nothing to open,
+   nothing to dismiss), where that one is a control. Same pill language so the
+   two read as two halves of one sentence about one trip. */
+.sim-readiness-hide { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.sim-readiness-hide-lead { font-size: 10px; font-weight: 700; color: #94a3b8; }
+.sim-hide-pill {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 800;
+  line-height: 1; padding: 4px 7px; border-radius: 99px; white-space: nowrap;
+  color: #cbd5e1; background: rgba(148, 163, 184, 0.10); border: 1px solid rgba(148, 163, 184, 0.28);
+}
+.sim-hide-pill .sim-hide-ico { font-size: 10px; line-height: 1; }
+.sim-readiness-hide-why { font-size: 9.5px; font-weight: 600; color: #64748b; }
 .sim-readiness-why { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
 .sim-readiness-why-lead { font-size: 10px; font-weight: 700; color: #cbd5e1; }
 .sim-why-pill {

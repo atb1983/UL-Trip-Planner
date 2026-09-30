@@ -3369,6 +3369,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // What the selected trip STYLE leaves out, beside the line that says what
     // the scenario adds. The reason that follows is the style's own
     // description (`styleDescDay` …) — the words the picker already shows.
+    // The mirror of extraWhyLead: what the trip STYLE takes away. The style name
+    // is interpolated, never concatenated, so the sentence survives a word order
+    // that is not English. (An earlier partial attempt declared this key twice
+    // per locale with different copy; there is ONE per locale now.)
     'panel.gearOptimizer.hideLead': 'Not planned for a {style}:',
     'panel.gearOptimizer.extraSummaryAria': '{message}. See what this scenario adds beyond the temperature',
     'panel.gearOptimizer.extraSummaryHint': 'See what the weather and trip style add',
@@ -3377,6 +3381,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.extraModalBody': 'These layers are added by the weather and trip style in the scenario above — not by the temperature. Drop the layer, keep it as a suggestion, or close this to go back to the matrix.',
     'panel.gearOptimizer.extraModalFooter': 'The list follows the scenario above: change the weather or trip style and it changes with them.',
     'panel.gearOptimizer.extraWhyLead': 'Extra for this scenario:',
+    // The mirror of extraWhyLead: what the trip STYLE takes away. The style name
+    // is interpolated, never concatenated, so the sentence survives a word order
+    // that is not English.
     'panel.gearOptimizer.extraWhyAria': 'Why are these extra layers here?',
     'panel.gearOptimizer.extraWhyEach': '{trigger} adds {layers}.',
     'panel.gearOptimizer.extraWhyBody': '{list} These come from the weather and trip style in the scenario above, not from the temperature.',
@@ -9311,7 +9318,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.simReadinessCovered': 'Todas las capas obligatorias están cubiertas',
     'panel.gearOptimizer.simReadinessReview': 'Revisa abajo las capas que faltan',
     'panel.gearOptimizer.simReadinessHint': 'Cambia el escenario para explorar otras condiciones.',
-    'panel.gearOptimizer.hideLead': 'No incluido en {style}:',
+    'panel.gearOptimizer.hideLead': 'No planeado para {style}:',
     'panel.gearOptimizer.extraSummaryAria': '{message}. Ver qué añade este escenario aparte de la temperatura',
     'panel.gearOptimizer.extraSummaryHint': 'Ver qué añaden el tiempo y el estilo de viaje',
     'panel.gearOptimizer.extraModalEyebrow': 'Preparación del equipo',
