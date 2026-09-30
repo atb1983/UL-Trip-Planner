@@ -646,6 +646,92 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
 // day's trip so the 1/1 is not useful" — a one-day trip's "Day 1/1" is a
 // fraction that cannot change, so the chip stands down entirely (a sub-day
 // loop never had one). Only a trip that spans MORE than one day earns it.
+tester.group('Group 4-G5 — no forecast fabricates NO weather advisory', function () {
+  // User: the hero showed fallback data and "I'm not sure why it is showing high
+  // winds". Both symptoms are one bug.
+  //
+  // With no live weather the hero pushed a SEVERE "High winds — gust risk on
+  // exposed ridges" chip whenever `intensity === 'high'` — and `intensity` is
+  // `effortGradeOf(draft)`, the trip's EFFORT GRADE, which AGENTS.md derives from
+  // the ACTIVITY (walk → low, hike → mod, run/cycle → high). So the advisory was a
+  // statement about the WEATHER taken from the user's choice of sport: plan a run
+  // or a ride, have the forecast fail, and the app reports a gust risk.
+  //
+  // A `high` chip is not a placeholder to the rest of the app — it becomes the red
+  // bell, the stepper's severe badge, the Review-Warnings count and the Trip
+  // Score's hazard penalties. The hero's own numbers already refuse to do this
+  // ("a made-up low is not a fallback, it is a different number than the one the
+  // forecast would have given"); a made-up gale is the same mistake with a worse
+  // consequence.
+  //
+  // Each activity is driven separately, because a single fixture would not catch a
+  // fix that keyed on anything but the grade.
+  const grades = [
+    { activity: 'run', grade: 'high' },
+    { activity: 'cycle', grade: 'high' },
+    { activity: 'hike', grade: 'mod' },
+    { activity: 'walk', grade: 'low' },
+  ];
+  grades.forEach(function (g) {
+    const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+    const canvas = buildHeroCanvas();
+    // No weather service payload at all → the no-live branch.
+    sb.window.atHydrateHeroWeather(canvas.canvas, { origin: 'Sierra', activity: g.activity, intensity: g.grade });
+    const warnHtml = canvas.bySel['#at-hero-wx-warn'] ? canvas.bySel['#at-hero-wx-warn'].innerHTML : '';
+    tester.assert(warnHtml.indexOf('gust risk') === -1 && warnHtml.indexOf('High winds') === -1,
+      'a ' + g.activity + ' trip (grade ' + g.grade + ') with NO forecast states no wind advisory'
+        + ' (got: "' + String(warnHtml).slice(0, 80) + '")');
+    tester.assert(warnHtml.indexOf('at-wx-warn-bell high') === -1,
+      '…and never raises the red bell, whatever the effort grade (got: "' + String(warnHtml).slice(0, 80) + '")');
+  });
+
+  // The unknown reading stays unknown: the block says what it knows.
+  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const canvas2 = buildHeroCanvas();
+  sb2.window.atHydrateHeroWeather(canvas2.canvas, { origin: 'Sierra', activity: 'run', intensity: 'high' });
+  // The property is "not a number", not "exactly --°": this minimal canvas does
+  // not wire the node the way the weather group's builder does, so asserting the
+  // exact placeholder string would be asserting the harness.
+  const hilo = canvas2.bySel['[data-bind="at-header-wx-hi"]'];
+  const hiloText = hilo ? String(hilo.textContent || '') + String(hilo.innerHTML || '') : '';
+  tester.assert(!/\d+\s*°/.test(hiloText),
+    'the hi/lo reading is left unknown rather than completed with a fabricated number'
+      + ' (got: "' + hiloText + '")');
+});
+
+// The hero-weather canvas builder, lifted to file scope so more than one group
+// can drive `atHydrateHeroWeather`. It was declared inside the demo-badge group,
+// and the group that had to follow — the no-forecast advisory one — reached for a
+// MINIMAL stand-in whose nodes had no `classList`. The hydration touches
+// `classList` before it writes the bell, so that stand-in THREW mid-hydration,
+// the bell stayed empty, and every assertion read "" and passed. A test that
+// cannot fail is worse than no test, and the two would have looked identical.
+function buildHeroCanvas() {
+    const writesByBinding = {};
+    const bySel = {};
+    function stub(sel) {
+      if (!bySel[sel]) {
+        bySel[sel] = {
+          _sel: sel,
+          set textContent(v) { writesByBinding[sel] = v; },
+          get textContent() { return writesByBinding[sel] || ''; },
+          innerHTML: '', value: '', disabled: false,
+          style: { display: '' },
+          classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+          addEventListener: function () {},
+          querySelectorAll: function () { return []; },
+        };
+      }
+      return bySel[sel];
+    }
+    const canvas = {
+      querySelector: stub,
+      querySelectorAll: function () { return []; },
+    };
+    return { canvas: canvas, bySel: bySel };
+  }
+
+
 tester.group('Group 4-G4 — no [data-i18n] container: the text walker eats subtrees', function () {
   // User: "the css here is broken" for `<div class="at-wrap-hub" …>Expedition wrap
   // actions</div>`. It was not the CSS. The hub is a CONTAINER — header, progress
@@ -1699,31 +1785,6 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
   tester.assert(/\.ha-telemetry-capsule #at-hero-wx-demo \.plugin-demo-badge \{[^}]*?background: #[0-9a-fA-F]{6};/.test(atCss),
     'hero wx-demo badge is solid (hex fill, not a translucent rgba wash)');
 
-  function buildCanvas() {
-    const writesByBinding = {};
-    const bySel = {};
-    function stub(sel) {
-      if (!bySel[sel]) {
-        bySel[sel] = {
-          _sel: sel,
-          set textContent(v) { writesByBinding[sel] = v; },
-          get textContent() { return writesByBinding[sel] || ''; },
-          innerHTML: '', value: '', disabled: false,
-          style: { display: '' },
-          classList: { add: function () {}, remove: function () {}, toggle: function () {} },
-          addEventListener: function () {},
-          querySelectorAll: function () { return []; },
-        };
-      }
-      return bySel[sel];
-    }
-    const canvas = {
-      querySelector: stub,
-      querySelectorAll: function () { return []; },
-    };
-    return { canvas: canvas, bySel: bySel };
-  }
-
   // 1) Key missing (plugin ON) → gold Demo data badge + key-config deep-link.
   const w1 = makeDefaultSandboxWindow();
   w1.PluginKeyAvailability = {
@@ -1731,7 +1792,7 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
   };
   w1.globalOpenWeatherApiKeyConfig = function () {};
   const s1 = runOrchestratorInSandbox(w1);
-  const c1 = buildCanvas();
+  const c1 = buildHeroCanvas();
   s1.window.atHydrateHeroWeather(c1.canvas, { origin: 'Sierra', intensity: 'mod' });
   const demoHtml1 = c1.bySel['#at-hero-wx-demo'] ? c1.bySel['#at-hero-wx-demo'].innerHTML : '';
   tester.assert(demoHtml1.indexOf('plugin-demo-badge') !== -1 && demoHtml1.indexOf('Demo data') !== -1,
@@ -1747,7 +1808,7 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
     computeStatus: function () { return { available: true, demo: false, keyName: 'openweather' }; },
   };
   const s2 = runOrchestratorInSandbox(w2);
-  const c2 = buildCanvas();
+  const c2 = buildHeroCanvas();
   s2.window.atHydrateHeroWeather(c2.canvas, { origin: 'Sierra', intensity: 'mod' });
   tester.assertEq(c2.bySel['#at-hero-wx-demo'] ? c2.bySel['#at-hero-wx-demo'].innerHTML : '', '',
     'key configured → no demo badge');
@@ -1756,7 +1817,7 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
   const w3 = makeDefaultSandboxWindow();
   w3.localStorage.setItem('plugin_weather', 'false');
   const s3 = runOrchestratorInSandbox(w3);
-  const c3 = buildCanvas();
+  const c3 = buildHeroCanvas();
   s3.window.atHydrateHeroWeather(c3.canvas, { origin: 'Sierra', intensity: 'mod' });
   tester.assertEq(c3.bySel['#at-hero-wx-demo'] ? c3.bySel['#at-hero-wx-demo'].innerHTML : '', '',
     'plugin off → no demo badge (block is hidden entirely)');
