@@ -6962,6 +6962,29 @@ async function runTests() {
       // empty state, so the seeded home above has to be supplied the way the
       // panel actually consumes it.
       globalLocationStore: { getHomeLocationFlat: () => ({ name: 'Trailhead', lat: 40, lon: -3 }) },
+      // The panel's dismissed-places record is the SHARED pending-delete store
+      // (src/stores/pendingDeletes.mjs, included by index-shell.html before this
+      // panel), and it fails LOUDLY when the bridge is absent — by design, since
+      // silently answering "nothing owed" would re-add every dismissed landmark
+      // on the next merge. This suite is about the MERGE, not about the record
+      // (DiscoveryPanel.dismissed.tests.js is that suite's home, and it loads
+      // the real module), so a minimal record with the same contract stands in.
+      PendingDeletes: {
+        create: function (opts) {
+          const key = (opts && opts.key) || 'td_test_pending';
+          // The record's own surface (src/stores/pendingDeletes.mjs):
+          // read / record / release / has / clear.
+          return {
+            key: key,
+            ttlMs: (opts && opts.ttlMs) || null,
+            read: function () { return {}; },
+            record: function () { return { changed: false, map: {} }; },
+            release: function () { return { changed: false, map: {} }; },
+            has: function () { return false; },
+            clear: function () { return { changed: false, map: {} }; }
+          };
+        }
+      },
       API: {
         rpc: () => Promise.resolve([
           { name: 'North Peak Dupe', lat: 40.01, lon: -3.01, category: 'nature' },  // duplicate coords of peak-1
@@ -7033,6 +7056,22 @@ async function runTests() {
       // Home base via the canonical location store (see the Search Near By
       // group above) — the overflow Refresh button only renders with a home.
       globalLocationStore: { getHomeLocationFlat: () => ({ name: 'Trailhead', lat: 40, lon: -3 }) },
+      // The shared pending-delete record, same stand-in as the Search group
+      // above and for the same reason: the panel fails loudly without it, and
+      // that store's own contract is DiscoveryPanel.dismissed.tests.js's subject.
+      PendingDeletes: {
+        create: function (opts) {
+          return {
+            key: (opts && opts.key) || 'td_test_pending',
+            ttlMs: (opts && opts.ttlMs) || null,
+            read: function () { return {}; },
+            record: function () { return { changed: false, map: {} }; },
+            release: function () { return { changed: false, map: {} }; },
+            has: function () { return false; },
+            clear: function () { return { changed: false, map: {} }; }
+          };
+        }
+      },
       API: {
         rpc: () => Promise.resolve([
           { name: 'North Peak Dupe', lat: 40.01, lon: -3.01, category: 'nature' },  // duplicate coords of peak-1
@@ -11602,9 +11641,17 @@ async function runTests() {
     }
   });
 
+  // The column badge counts what the column SHOWS. It runs on Clothing — a
+  // ladder category, so it still renders matrix column headers. It used to run on
+  // Backpack, where the shipped case lived, but Backpack is a PLANNED KIT
+  // category now and renders its own cards with no matrix column header at all,
+  // so the assertion was looking for a `<th>` the panel no longer writes.
+  // The claim is unchanged and just as load-bearing on a ladder column: an item
+  // the filters hide must not inflate the badge, and the badge must agree with
+  // the cells beneath it.
   await tester.group('GearOptimizerPanel: matrix column badge counts visible items only', (t) => {
     const state = {
-      'td_gop_cat': 'Backpack',
+      'td_gop_cat': 'Clothing',
       'td_gop_view': 'table',
       'td_gop_mode': 'recommended',
       'td_gop_sim': '1',
@@ -11617,8 +11664,10 @@ async function runTests() {
         setItem() {}, removeItem() {},
       },
       cachedGearItems: [
-        { id: '1', name: 'Cold Pack', category: 'Backpack 🎒', bestForTemp: 'range5_8', bestForActivity: 'hiking' },
-        { id: '2', name: 'my backpack', category: 'Backpack 🎒', bestForTemp: 'any', bestForActivity: 'any' },
+        // Two Active Layer items, one rated for a band this 25 °C trip is not:
+        // the hidden one must not be counted.
+        { id: '1', name: 'Cold Hoody', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'lt5', bestForActivity: 'cycling' },
+        { id: '2', name: 'Sun Hoody', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'any', bestForActivity: 'any' },
       ],
       globalShowToast() {}, globalShowConfirmDialogV2() {},
       globalShowAddGearModalWithPrefilledItem() {}, API: null,
@@ -11629,11 +11678,12 @@ async function runTests() {
     const matrixStart = html.indexOf('<table class="gop-matrix"');
     const matrixEnd = html.indexOf('</table>', matrixStart);
     const matrix = html.slice(matrixStart, matrixEnd);
-    const packHeader = html.match(/<th[^>]*>.*?Pack.*?<span class="gop-col-count">(\d+)<\/span><\/th>/);
-    t.assert(!!packHeader && packHeader[1] === '1',
-      'a hidden-temperature second backpack does not inflate the Pack column badge');
-    t.assert(matrix.indexOf('Cold Pack') === -1 && matrix.indexOf('my backpack') !== -1,
-      'the Pack column badge and visible cell agree on the active backpack');
+    const colHeader = html.match(/<th[^>]*>.*?Active.*?<span class="gop-col-count">(\d+)<\/span><\/th>/);
+    t.assert(!!colHeader && colHeader[1] === '1',
+      'a hidden-temperature second item does not inflate its column badge (got '
+        + (colHeader ? colHeader[1] : 'no header') + ')');
+    t.assert(matrix.indexOf('Cold Hoody') === -1 && matrix.indexOf('Sun Hoody') !== -1,
+      'the column badge and the visible cells agree on which item is shown');
   });
 
   // ── Gear Optimizer v2 — dynamic interaction flows ───────────────────────
