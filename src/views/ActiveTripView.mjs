@@ -10635,9 +10635,31 @@ function atHydrateHeroWeather(canvas, draft) {
     // small intensity advisory so the block never renders empty — but the
     // hi/lo stay unknown (`--°`). A made-up low is not a fallback, it is a
     // different number than the one the forecast would have given.
-    if (intensity === 'high') {
-      chips.push({ icon: '🚩', label: 'Wind', severity: 'high', title: 'High winds — gust risk on exposed ridges' });
-    }
+    // …and it pushes NO ADVISORY, which is the correction here.
+    //
+    // This branch used to fabricate one: `intensity === 'high'` produced a
+    // SEVERE "High winds — gust risk on exposed ridges" chip. But `intensity` is
+    // `effortGradeOf(draft)` — the trip's EFFORT GRADE, which per AGENTS.md is
+    // derived from the ACTIVITY (walk → low, hike → mod, run/cycle → high). So
+    // the advisory was a claim about the WEATHER derived from the user's choice
+    // of sport: plan a run or a ride, have the forecast fail to load, and the app
+    // tells you there is a gust risk on your ridges (user: "this is showing but
+    // it is a fallback or dummy data … I'm not sure why it is showing high
+    // winds").
+    //
+    // It is not a cosmetic placeholder, because a `high` chip is not read as one.
+    // It becomes the red 🚨 bell, the stepper's "🚩 severe" badge, the
+    // Review-Warnings count and the Trip Score's hazard penalties — a fabricated
+    // safety warning that reaches the decision "are you fit to leave". The same
+    // reasoning already governs the numbers directly above it: "a made-up low is
+    // not a fallback, it is a different number than the one the forecast would
+    // have given." A made-up gale is not a fallback either; it is a hazard that
+    // was never observed.
+    //
+    // The honest state for "no forecast" is the one the block already shows: the
+    // intensity-derived preview temperature, the neutral icon, and an unknown
+    // hi/lo reading `--°`. That says what it knows. The demo badge on the
+    // Conditions card is where a demo payload declares itself.
   }
 
   var wxPluginOn = atIsPluginEnabled('weather');
