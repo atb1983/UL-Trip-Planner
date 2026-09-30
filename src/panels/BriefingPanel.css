@@ -287,6 +287,40 @@
   padding: 6px 9px;
   margin-bottom: 8px;
 }
+/* A blocker that NAMES ITS REMEDY is a control, not a sentence. It carries the
+   pill's own colours (so it still reads as the same blocker) and adds only what
+   makes it a control: full-width, left-aligned like the line it replaces, a
+   pointer, a hover/focus ring, and a visible affordance arrow. Scoped to the
+   modifier, so the plain blocker line is untouched and there is still one owner
+   for the pill's look. */
+.br-tp-blocker--action {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.br-tp-blocker--action:hover {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+.br-tp-blocker--action:focus-visible {
+  outline: 2px solid var(--accent, #22d3ee);
+  outline-offset: 1px;
+}
+.br-tp-blocker-cta {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.75;
+}
+/* The line is 24px tall on the desktop rail; a tap target is 44px (AGENTS.md
+   §5.2). Padding rather than height, so the pill's own padding stays the owner
+   of the box and only the hit area grows. */
+@media (max-width: 720px), (pointer: coarse) {
+  .br-tp-blocker--action { padding-top: 11px; padding-bottom: 11px; }
+}
 .br-tp-blocker.ok {
   color: var(--text-success, #34d399);
   background: rgba(16, 185, 129, 0.09);

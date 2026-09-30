@@ -3971,6 +3971,14 @@ function mountActiveTripFull(slotEl, props) {
     };
     if (typeof window !== 'undefined') {
       window.runEmergencySosAction = _runSosAction;
+    // …and the EDIT half on its own seam, because "my emergency contact is
+    // missing" and "dial my emergency contact" are different questions and only
+    // the second one is an SOS. The briefing's readiness blocker names the first
+    // (user: "if tapping here … Set an emergency contact it should open the
+    // emergency contact edit"), and re-implementing `mountPanel('profile',
+    // { section: 'emergency' })` there would be a second answer to where the
+    // editor lives — including its toast fallback.
+    window.atOpenEmergencySetup = _openEmergencySetup;
     }
 
   var sosBtn = slotEl.querySelector('#atf-sos-btn');
