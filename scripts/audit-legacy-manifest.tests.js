@@ -61,10 +61,25 @@ async function loadValidator() {
   assert.ok(wrongExistingMappingErrors.some(error => error.includes('output does not match the bundle build configuration')),
     'existing but incorrect outputs must fail against build configuration');
 
+  // The one fragment the builders still declare is MapView (the retired
+  // logic-tuner and all-gear-manager pairs were removed from the manifest, so
+  // there is no second fragment left to confuse the check with). It therefore
+  // needs a fragment output that is wrong AND is not its own, and the bundle
+  // list supplies the honest way to write that test: map the fragment at a
+  // BUNDLE output. Pointing it at another fragment would now be a no-op, which
+  // is the same false-green this file exists to prevent — the assertion below
+  // counts, so an empty fragment list cannot make it pass.
+  const fragmentMappings = manifest.generatedMappings.filter(mapping => mapping.kind === 'fragment');
+  assert.equal(fragmentMappings.length, 1,
+    'exactly one fragment pair is declared — a retired pair must not be re-added (MapView is the only one the builders emit)');
   const wrongExistingFragmentOutput = cloneManifest(manifest);
-  wrongExistingFragmentOutput.generatedMappings.find(mapping => mapping.kind === 'fragment').output = 'public/fragments/map-view.html';
+  // Through the CLONE's own mapping, not through the reference held above:
+  // `fragmentMappings` holds references into `manifest`, so writing through it
+  // would corrupt the fixture the next assertion validates.
+  wrongExistingFragmentOutput.generatedMappings
+    .find(mapping => mapping.kind === 'fragment').output = 'public/index.html';
   const wrongExistingFragmentErrors = validateManifest(wrongExistingFragmentOutput);
-  assert.ok(wrongExistingFragmentErrors.some(error => error.includes('output does not match the fragment build configuration')),
+  assert.ok(wrongExistingFragmentErrors.some(error => error.includes('does not match the fragment build configuration')),
     'existing but incorrect fragment outputs must fail against build configuration');
 
   const equivalentPathDuplicate = cloneManifest(manifest);

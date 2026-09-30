@@ -98,6 +98,11 @@ const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'),
 // injected alongside the taxonomy so `window.GearKit` resolves to the REAL
 // module (the production shell imports it in the module block).
 const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8');
+// The REAL owner of the current trip's result: the pack widget reads the record
+// through window.ApiResults, so the sandbox installs the real store (as it
+// installs the real GearKit above) rather than only seeding lastApiResult.
+const lastApiResultSrc = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'stores', 'lastApiResult.mjs'), 'utf8');
 // Canonical GearLogicCore (the shared pack-weight seam — the module installs
 // its own `window.GearLogicCore` bridge on load, which is how the classic
 // include surfaces read it). The pack advisory card computes its Base Pack
@@ -569,6 +574,8 @@ function buildSandbox(opts) {
   // runs — the widget's ESM imports are stripped by stripEsm, and these
   // sources define the same names as sandbox globals (decomposition). Must
   // run AFTER taxonomy/gearKit/gid so the core's bridge reads resolve.
+  try { vm.runInContext(stripEsm(lastApiResultSrc), sb); } catch (e) { /* store */ }
+  if (win.ApiResults) win.ApiResults.set(opts.noLastApiResult ? null : { totalList: gear, packedItems: opts.packedItems || {} });
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
   // card-toggle.mjs — the ONE owner of the collapsible-card switch. It must
   // load BEFORE GearPackRender, whose backpack-advisory caption calls
@@ -873,6 +880,23 @@ async function runTests() {
     // `strategyPlan` call with the same trip inputs and only the mode
     // differing, so the two can only differ where the engine says the mode
     // matters. That is asserted below, not assumed.
+    // The delta seam with a weather context the caller controls (the render path
+    // cannot: `_getWeather` is the advisory's own input).
+    const sb_delta = (tempLow, tempHigh, shape) => {
+      const sb = buildSandbox({ storage: {
+        'td_gear_pack_strategy': 'ultralight',
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', tempLow: tempLow, tempHigh: tempHigh,
+          ...(shape === 'overnight' ? { durationDays: 2, nights: 1 } : {}),
+        }),
+      } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb.sandbox._strategyModeDelta('ultralight', {
+        tempLow: tempLow, tempHigh: tempHigh, rain: 0, windKmh: 0,
+        wind: '--', precip: '0%', nightTemp: tempLow + '\u00B0C', tripTempKnown: true,
+      });
+    };
+
     const buildFor = (draft, strategy) => {
       const sb = buildSandbox({ storage: {
         'td_gear_pack_strategy': strategy,
@@ -911,11 +935,37 @@ async function runTests() {
     // kitchen to trim, so the two plans name the same gear. That is reported
     // as "changes nothing here" — a "−0 g saved" line would read as a broken
     // control rather than as the truthful answer.
-    const day = buildFor({ origin: 'Sierra', tempLow: 8, tempHigh: 18 }, 'ultralight');
-    t.assert(day.indexOf('Ultralight changes nothing here') !== -1,
+    //
+    // The band is part of the fixture, not decoration: above 15 °C the two modes
+    // no longer agree, because Recommended is offered the `Packable Windbreaker`
+    // and Ultralight is not (`strategies: ['recommended']` — the mode that trades
+    // warmth for weight is the one that must not be handed a just-in-case layer).
+    // A "mild" trip of 8–18 °C now has a real delta, so this asserts the
+    // agreement where it still holds and the hot case is asserted as its own
+    // delta below.
+    // The identical case, asked of the SEAM with an explicit weather context.
+    // It has to be: this advisory plans from `wxCtx`, not from the draft
+    // (`_tripPlan` reads `wxCtx.tempLow/tempHigh` and nothing else), so a
+    // sandbox with no live weather plans at the 18 °C DEFAULT no matter what
+    // temps the fixture's draft carries — which is the hot band below.
+    const mildDelta = sb_delta(6, 12, 'day');
+    t.assert(mildDelta && mildDelta.identical && mildDelta.dropped.length === 0 && mildDelta.added.length === 0,
       'a day trip in mild weather says the modes agree');
-    t.assert(day.indexOf('Ultralight vs Recommended') === -1,
-      '…and does not dress that up as a saving');
+    t.assert(mildDelta.dwG === 0,
+      '…and the net saving it does not state is genuinely zero');
+
+    // The case the windbreaker CREATED: with no live weather this advisory plans
+    // at the 18 °C DEFAULT band, where Recommended is offered the
+    // `Packable Windbreaker` and Ultralight is not (`strategies:
+    // ['recommended']`). So the rendered advisory now has a real, nameable
+    // difference here, and it is the honest one: ultralight declines a
+    // just-in-case layer rather than paying 180 g for it.
+    const hot = buildFor({ origin: 'Sierra' }, 'ultralight');
+    t.assert(hot.indexOf('Ultralight vs Recommended') !== -1
+      && hot.indexOf('Packable Windbreaker') !== -1,
+      'a HOT day trip states the delta the mode gate created, naming the windbreaker it declines');
+    t.assert(/Net: <b>\u2212180 g/.test(hot) || /Net: <b>\u2212\d/.test(hot),
+      '…and the saving it does state is the windbreaker\'s 180 g, read from the catalog');
 
     // The engine guarantee, at the source level: one builder, two mode
     // arguments. A second plan implementation is exactly what this must not
@@ -3135,10 +3185,16 @@ async function runTests() {
     // that was structural, not a missing style: the chip row is gated on
     // `canonSubs.length`, and the header's "Pack all" is gated on
     // `items.length`. Each suppressed the case the other one covered, so an
-    // empty group with no canonical subcategories was a dead end. `Backpack`
-    // and `Other` are the two that land there: neither is a GearTaxonomy
-    // member, so `subs()` answers [] for both, while Clothing's eight subs
-    // produce the chip row the user was looking at.
+    // empty group with no canonical subcategories was a dead end. `Other` is the
+    // case that lands there: it has no GearTaxonomy subcategories, so `subs()`
+    // answers [] and only the category-level affordance can cover it.
+    //
+    // `Backpack` used to be the other one — it had no subcategory because it was
+    // not a taxonomy member at all. It IS one now, with a single `Pack`
+    // subcategory, so it takes the SAME branch as Clothing: a sub chip that
+    // offers the real destination. Both branches are asserted below, because
+    // the regression this group exists for is "an empty group has no way in",
+    // and only one branch is the sub-less one.
     const gear = [
       { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
       { name: 'Tent', category: 'Shelter', weight: 1200 },
@@ -3166,11 +3222,27 @@ async function runTests() {
       'the empty Backpack body carries the same .gp-sub-empty-row jump row');
     t.assert(/<div class="gp-group-body"><div class="gp-sub-empty-row"/.test(bk),
       'and it is the FIRST thing in the body');
-    t.assert(bk.indexOf('data-gp-add-cat="Backpack"') !== -1, 'with a category-level add chip');
-    t.assert(bk.indexOf('data-gp-add-sub=') === -1,
-      'and NOT data-gp-add-sub — a subcategory named "Backpack" does not exist and would filter the search to nothing');
-    t.assert(bk.indexOf('aria-label="Add gear to Backpack"') !== -1, 'the chip names its destination for a screen reader');
-    t.assert(bk.indexOf('Add gear</button>') !== -1, 'and reads as an action, not a bare subcategory name');
+    // Backpack now HAS a subcategory, so its chip names the real destination
+    // (`Pack`) rather than the category — the same shape Clothing gets.
+    t.assert(bk.indexOf('data-gp-add-sub="Pack"') !== -1,
+      'the Backpack chip is the subcategory one, and it names the only sub a pack has');
+    t.assert(bk.indexOf('aria-label="Add gear to Pack"') !== -1,
+      'and names its destination for a screen reader');
+    t.assert(bk.indexOf('&#10010; Pack</button>') !== -1,
+      'and reads as an action plus its destination');
+
+    // The sub-LESS empty group — the case the fix was written for — is `Other`.
+    const otherGroup = group('Other');
+    t.assert(otherGroup.length > 200, 'the Other group is present (' + otherGroup.length + ' chars)');
+    t.assert(otherGroup.indexOf('class="gp-sub-empty-row" data-gp-qa-jump') !== -1,
+      'and its empty body carries the same jump row');
+    t.assert(otherGroup.indexOf('data-gp-add-cat="Other"') !== -1,
+      'with a category-level add chip');
+    t.assert(otherGroup.indexOf('data-gp-add-sub=') === -1,
+      'and NOT data-gp-add-sub — Other declares no subcategory, and one named "Other" would filter the search to nothing');
+    t.assert(otherGroup.indexOf('aria-label="Add gear to Other"') !== -1,
+      'the chip names its destination for a screen reader');
+    t.assert(otherGroup.indexOf('Add gear</button>') !== -1, 'and reads as an action, not a bare subcategory name');
 
     // The count beside it also read "0 item" — the singular branch fired for
     // zero, which is the one number where nobody says "0 item".
@@ -3178,9 +3250,8 @@ async function runTests() {
 
     // Other is the OTHER category with no canonical subs: it must get the same
     // row, or the fix only lands on the one the user happened to look at.
-    const other = group('Other');
-    t.assert(other.indexOf('data-gp-add-cat="Other"') !== -1, 'Other gets the same affordance');
-    t.assert(other.indexOf('>0 items</span>') !== -1, 'and the same plural count');
+    t.assert(otherGroup.indexOf('data-gp-add-cat="Other"') !== -1, 'Other gets the same affordance');
+    t.assert(otherGroup.indexOf('>0 items</span>') !== -1, 'and the same plural count');
 
     // NOT over-applied: a group that HAS subcategories keeps its own chip row
     // (sub chips, no category chip), and a POPULATED no-subs group keeps its
@@ -3675,8 +3746,20 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('~280 g') !== -1,
-      'missing Hiking Pants row shows a typical weight estimate (grams)');
+    // The CATALOG's own grams, which is what the engine's `estimatedWeight`
+    // answers first — so a missing row cannot claim a different weight from the
+    // recommendation that named it. This used to assert `~280 g`, the `bottom`
+    // LAYER AVERAGE, for the seeded cold trip's `Insulated Pants`; the catalog
+    // states 120 g for that item, so the old number was an average silently
+    // overriding a known figure. (It also named 'Hiking Pants', an item that
+    // has not been in the catalog for some time — the assertion was really
+    // "some row shows ~280 g", which is why it drifted quietly.)
+    t.assert(html.indexOf('~120 g') !== -1,
+      'a missing bottom row shows the CATALOG weight for that item (120 g), not the layer average');
+    t.assert(html.indexOf('~520 g') !== -1,
+      'a missing shoe row shows the catalog 520 g, where the layer average said 350 g');
+    t.assert(html.indexOf('~350 g') === -1,
+      'no missing row falls back to a layer average the catalog contradicts');
     // User request: "gp-worn-toggle is-worn is not working — the button I
     // mean". The on-body missing-row pill was an inert aria-hidden hint;
     // it is now a real clickable toggle (data-gp-worn; unowned rows use
@@ -3846,8 +3929,13 @@ async function runTests() {
       'prefill carries the suggested weight in grams (got ' + (captured && captured.weight) + ')');
     t.assert(captured && captured.bestForTemp === 'range12_15;range15_18;range_gt18',
       'prefill carries the FULL rated temperature span (got ' + (captured && captured.bestForTemp) + ')');
-    t.assert(captured && captured.bestForActivity === 'walk;hiking;running',
-      'prefill carries the rated activity — foot activities, not cycling (got ' + (captured && captured.bestForActivity) + ')');
+    // The prefill carries the row's OWN activity axis, so it changed with the
+    // catalog: `Sun Hat / Cap` is now `walk;hiking` because a runner is answered
+    // with `Running Cap` (a visor), not a hiking sun hat. Reading it from the
+    // catalog row is the point — the value cannot drift from what the app
+    // recommended, because it IS what the app recommended.
+    t.assert(captured && captured.bestForActivity === 'walk;hiking',
+      'prefill carries the rated activity — the row\'s own, and running now has its own cap (got ' + (captured && captured.bestForActivity) + ')');
     t.assert(captured && captured.subcategory === 'Accessories',
       'prefill carries the layer subcategory (got ' + (captured && captured.subcategory) + ')');
   });

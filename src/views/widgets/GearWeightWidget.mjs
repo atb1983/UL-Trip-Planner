@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, _isCarryItem, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostWeight, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, _isCarryItem, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -131,7 +131,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         if (!gKey || seen[gKey]) continue;
         seen[gKey] = 1;
         var gd = ghostMap[gk];
-        items.push({ name: gk, item: gk, weight: (gd && Number(gd.wt)) || 0, _ghost: true });
+        // The shared seam, for the same reason as the Category card: a 0 g
+        // placeholder must not read as 0 g here while the other card knows better.
+        items.push({ name: gk, item: gk, weight: _ghostWeight(gd, gk), _ghost: true });
       }
       return items;
     } catch (_) {}

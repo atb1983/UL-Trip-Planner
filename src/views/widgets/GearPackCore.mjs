@@ -903,16 +903,26 @@
   //
   // A persisted ghost keeps its name and subcategory and nothing else, so the
   // layer is resolved from the NAME through the same classifier the owned rows
-  // go through, and the same `TYPICAL_LAYER_WEIGHTS` table answers it — so a
-  // placeholder and the real item it stands in for cannot disagree. This is
-  // also what makes an ALREADY-PERSISTED zero recover with no migration: the
-  // readers ask this seam, they do not trust the stored number blindly.
-  function _ghostWeight(entry, name) {
+  // go through, and the gear ENGINE answers the estimate — so a placeholder and
+  // the real item it stands in for cannot disagree. This is also what makes an
+  // ALREADY-PERSISTED zero recover with no migration: the readers ask this
+  // seam, they do not trust the stored number blindly.
+  //
+  // `sub` is the SUBCATEGORY, and it is not optional in practice: plenty of gear
+  // is classified by its sub alone ('Clothing > Static' is an insulation layer;
+  // a name like 'R1 Hoody' says nothing), so a caller that knows the
+  // subcategory must pass it or the row silently drops to the `accessory`
+  // default. Measured on the served app: dropping it put a 350 g insulated
+  // layer at 60 g. The ghost payload's own `sub` is the fallback, so the two
+  // existing call sites keep working unchanged.
+  function _ghostWeight(entry, name, sub) {
     var own = Number(entry && entry.wt);
     if (own > 0) return own;
+    var subcategory = sub || (entry && entry.sub) || '';
     return _typicalWeight({
       name: name,
-      _layer: _layer({ name: name, subcategory: (entry && entry.sub) || '' })
+      subcategory: subcategory,
+      _layer: _layer({ name: name, subcategory: subcategory })
     });
   }
 
@@ -928,29 +938,24 @@
   // was meant to end: every share 0%, the bar a flat neutral placeholder.
   //
   // A recorded weight always wins; only a weightless row falls back to the
-  // typical weight for its name. This is deliberately scoped to the
-  // DISTRIBUTION card, which states RELATIVE shares — a share needs a weight to
-  // share. The Weight Breakdown card is a measurement surface and keeps its
-  // strict read: substituting a typical there would have it claim a total
-  // weight the user never entered.
+  // estimate for its name. This is deliberately scoped to the DISTRIBUTION
+  // card, which states RELATIVE shares — a share needs a weight to share. The
+  // Weight Breakdown card is a measurement surface and keeps its strict read:
+  // substituting an estimate there would have it claim a total weight the user
+  // never entered.
   function gearRowWeight(item) {
     if (!item) return 0;
     var own = Number(item.weight);
     if (own > 0) return own;
     // THE ENGINE OWNS ESTIMATION (user request: "estimations should be done by
     // the gear engine — a recommendation should state the estimated weight").
-    // GearKit already carries a per-item weight for every catalog suggestion,
-    // so the estimate is ASKED of the engine first and is then the SAME number a
-    // recommendation row shows. This module's own layer table stays as the
-    // offline / bridge-absent fallback only — one answer when the engine is
-    // loaded, and never a second opinion that disagrees with it.
-    var gk = _gk();
-    if (gk && typeof gk.estimatedWeight === 'function') {
-      var layer = _layer(item);
-      var est = gk.estimatedWeight(item.name || item.item || '', layer && layer.cls);
-      if (est > 0) return est;
-    }
-    return _ghostWeight(null, item.name || item.item || '');
+    // GearKit carries a per-item weight for every catalog suggestion, so the
+    // estimate asked of the engine IS the number a recommendation row shows.
+    // This module's own layer table is GONE, so there is no second opinion
+    // left to disagree with it — and a weightless row and a placeholder row
+    // now go through the identical seam rather than two orderings of the same
+    // question.
+    return _ghostWeight(null, item.name || item.item || '', item.subcategory || item.subCategory || item.sub_category);
   }
 
   function _setGhostPacked(map) {
@@ -2202,28 +2207,38 @@
   // honest "~N g" estimate and whether the layer is worn or carried so the
   // missing row reads like a real pack row (user report: missing rows showed
   // neither grams nor worn/carry).
-  var TYPICAL_LAYER_WEIGHTS = {
-    active: 150, bottom: 280, shoes: 350, socks: 45, gloves: 55,
-    insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60,
-    // Kit-category layers (typical grams for NOT-IN-CLOSET recommendations).
-    'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
-    ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
-    filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
-    light: 60, repair: 45, sun: 50, other: 100
-  };
-  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, socks: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 };
+  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 };
 
+  // THE ESTIMATE IS ASKED OF THE ENGINE. This module used to carry its own
+  // `TYPICAL_LAYER_WEIGHTS` — a 31-key duplicate of `GearKit`'s
+  // `TYPICAL_LAYER_ESTIMATE` that had already drifted (the engine's carry
+  // entry was a dead `pack` key, and a surface reading either table gets a
+  // different answer for the same layer). Estimation is the engine's job
+  // ("estimations should be done by the gear engine"), so the table is
+  // DELETED rather than kept as a "fallback": a fallback nobody can reach is
+  // a second copy with extra steps, and the engine is a hard ordering
+  // guarantee in the shell (index-shell imports `/js/services/GearKit.mjs`
+  // ~180 lines before the first gear widget, and every mount runs long after
+  // boot).
+  //
+  // Order is the ENGINE's order, not this module's: the catalog's own
+  // per-item weight first (so a 'Down Parka' is the catalog's 450 g, not the
+  // insulation layer's 350 g), then the layer's typical. Only then does the
+  // weight the CALLER declared on the row apply — which is how a carry row
+  // knows whether it is a 450 g daypack or a 1100 g overnight pack, and how
+  // an unrecognised pack ('Kestrel 28') still gets the carry entry instead
+  // of 0 g.
+  //
+  // No engine means no estimate (0), deliberately: an honest 0 is a visible
+  // missing weight, where a private table would quietly answer a question
+  // nobody asked.
   function _typicalWeight(item) {
     var cls = (item && item._layer && item._layer.cls) || '';
-    var table = TYPICAL_LAYER_WEIGHTS[cls];
-    if (table != null) return table;
-    // No table entry for this layer → fall back to the weight the CATALOG
-    // declares on the row itself, which is how a `carry` row knows whether it
-    // is a 450 g daypack or a 1100 g overnight pack: those two answers cannot
-    // share one table value, and `carry` was the one layer with no entry at
-    // all — so a recommended pack rendered at 0 g. The table stays
-    // authoritative everywhere it has an entry, so this changes exactly the
-    // layer it is meant to.
+    var gk = _gk();
+    if (gk && typeof gk.estimatedWeight === 'function') {
+      var est = gk.estimatedWeight((item && (item.name || item.item)) || '', cls);
+      if (est > 0) return est;
+    }
     var own = Number(item && item.wt);
     return own > 0 ? own : 0;
   }
@@ -2469,6 +2484,11 @@
     bottom: 'Bottoms', socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves',
     acc: 'Accessories', accessory: 'Accessories',
     pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy',
+    // The pack's own role → the Backpack category's ONE subcategory. Without
+    // this the carry row bucketed to nothing, the `Pack` sub read as empty and
+    // the group grew an "+ Add gear" chip row under a recommendation it already
+    // had — the row was painted and the group still read as a dead end.
+    carry: 'Pack',
     // Kit-category layers → canonical subcategory sections (Companion /
     // Sleep extras / Shelter / Cook & Hydration / Essentials).
     'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
@@ -2670,11 +2690,25 @@
   // tab can never lead while its group sorts last). Backpack is seeded first;
   // every other key keeps the canonical GearTaxonomy ORDER, and a legacy
   // category key that carries items (Footwear, Carry, …) still sorts last.
+  //
+  // The seed is written AFTER the ORDER walk on purpose: Backpack is now the
+  // FIRST entry of that order, so a seed written first was overwritten with the
+  // loop's own index — and the pack, which must lead everything, sorted equal to
+  // Clothing. The rank map is the one place that says "the pack leads", so it is
+  // the one place allowed to say it. The counter therefore runs over the order
+  // WITH the pack removed, which keeps every other category's rank exactly the
+  // canonical index it always had (Clothing 0, …) instead of shifting them all
+  // by one because a new category was added at the front.
   function _catOrder() {
-    var m = { 'Backpack': -1 };
+    var m = {};
     var tx = _tax();
     var ord = (tx && tx.ORDER) ? tx.ORDER : [];
-    for (var oi = 0; oi < ord.length; oi++) m[ord[oi]] = oi;
+    var rank = 0;
+    for (var oi = 0; oi < ord.length; oi++) {
+      if (ord[oi] === 'Backpack') continue;
+      m[ord[oi]] = rank++;
+    }
+    m['Backpack'] = -1;
     return m;
   }
 
@@ -3549,7 +3583,20 @@
     if (gk && typeof gk.suggestFor === 'function') {
       var kitAct = sugAct; // already normalized (hiking fallback)
       var kitBand = plan && plan.bandKey ? plan.bandKey : (gk.bandForTemp ? gk.bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 18)) : 'range5_8');
-      var kitPlan = ['Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+      // The non-Clothing categories are the PLAN'S OWN key set, minus the
+      // Clothing block above — not a hand-written list. That list was a sixth
+      // copy of the category enum and it was already stale: it had no
+      // `Backpack`, so the moment the carry rows moved out of `Essentials` the
+      // pack silently stopped recommending a bag at all (the tests caught it:
+      // "a day trip recommended no pack" / "an overnight trip recommended no
+      // carry layer"). One source, and a category cannot be added to the
+      // engine and forgotten here.
+      var kitCats = (plan && plan.categories && Object.keys(plan.categories))
+        || (gk.LAYER_SETS ? Object.keys(gk.LAYER_SETS) : []);
+      var kitPlan = [];
+      for (var kfi = 0; kfi < kitCats.length; kfi++) {
+        if (kitCats[kfi] !== 'Clothing') kitPlan.push(kitCats[kfi]);
+      }
       for (var kci = 0; kci < kitPlan.length; kci++) {
         var kcCat = kitPlan[kci];
         var kcPlan = plan && plan.categories ? plan.categories[kcCat] : null;
@@ -3602,8 +3649,9 @@
             _name: pick.name,
             name: pick.name,
             // The catalog's OWN grams, so a row reads its real weight rather
-            // than a per-layer estimate. Only consulted where the estimate
-            // table has no entry (the carry layer) — see `_typicalWeight`.
+            // than a per-layer estimate. The engine now reads the catalog
+            // first too (`estimatedWeight`), so this and the estimate agree by
+            // construction instead of by the table happening to agree.
             wt: _parseGrams(pick.wt),
             category: rowCat,
             _reason: _kitRecReason(kcCat, kl, pick, wxCtx, draft, kitTier),
@@ -4001,12 +4049,21 @@
   // invalidation and the same-tab announcement cannot be bypassed by a UI path.
   function _planListForMutation(seedItems) {
     if (typeof window === 'undefined') return Array.isArray(seedItems) ? seedItems.slice() : [];
-    if (!window.lastApiResult) window.lastApiResult = {};
-    if (!Array.isArray(window.lastApiResult.totalList)) {
-      window.lastApiResult.totalList = Array.isArray(seedItems) && seedItems.length
-        ? seedItems.slice() : [];
+    // The current trip's result is owned by src/stores/lastApiResult.mjs. The
+    // line this replaces was `if (!window.lastApiResult) window.lastApiResult = {}`
+    // — a LOCAL null-guard that published an EMPTY OBJECT into the shared
+    // record for every other reader, turning "no trip" into a truthy empty
+    // trip. ensureObject() states the same intent ("I need an object to read
+    // fields off") without pretending that is a result.
+    const apiResults = globalThis.ApiResults || window.ApiResults;
+    const res = apiResults.ensureObject();
+    if (!Array.isArray(res.totalList)) {
+      apiResults.update((r) => {
+        r.totalList = Array.isArray(seedItems) && seedItems.length
+          ? seedItems.slice() : [];
+      });
     }
-    return window.lastApiResult.totalList;
+    return res.totalList;
   }
 
   function _setPlanPacked(list, name, packed) {
@@ -4443,4 +4500,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
+export { _esc, _safeUrl, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };

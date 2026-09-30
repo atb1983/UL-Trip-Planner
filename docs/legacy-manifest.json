@@ -1,7 +1,7 @@
 {
   "$schema": "./legacy-manifest.schema.json",
   "generated": "2026-08-03",
-  "description": "Machine-readable inventory of every legacy file, pattern, and bridge in the repository. Each entry has an owner, runtime callers, replacement target, risk level, and removal condition. This manifest is consumed by CI to detect new legacy growth (undocumented files matching legacy patterns).",
+  "description": "Machine-readable inventory of every legacy file, pattern, and bridge in the repository. Each entry has an owner, runtime callers, replacement target, risk level, and removal condition. This manifest is Two retired fragment pairs (logic-tuner, all-gear-manager) were removed from `generatedMappings` because no builder emits them any more — a declared pair nothing produces is a blind spot, not a pass. This manifest is consumed by CI to detect new legacy growth (undocumented files matching legacy patterns).",
   "dispositions": {
     "retain": "Active compatibility infrastructure — freeze new behavior, wrap behind adapters, measure usage.",
     "migrate": "Transitional god file or active legacy surface — split by responsibility, extract one seam at a time.",
@@ -327,20 +327,6 @@
       "phase": "R3.4"
     },
     {
-      "path": "src/components/logicTuner/logicTuner.html",
-      "disposition": "migrate",
-      "owner": "Gear Logic Manager domain",
-      "description": "~1,900-line Gear Logic Manager (Pack Optimizer) markup.",
-      "callers": [
-        "Shell include",
-        "ModalsController (globalOpenGearConfigurationDirect)"
-      ],
-      "replacement": "Extract logic/rules from markup; rule cells are display-only (the Logic Tuner modal was retired).",
-      "risk": "medium",
-      "removalCondition": "Logic extracted; stale overlay compatibility removed.",
-      "phase": "R3.4"
-    },
-    {
       "path": "fixtures/loader-tips-content.mjs",
       "disposition": "canonical",
       "owner": "Content domain",
@@ -389,20 +375,6 @@
       "kind": "bundle",
       "owner": "Build system",
       "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
-    },
-    {
-      "source": "src/components/logicTuner/logicTuner.html",
-      "output": "public/fragments/logic-tuner.html",
-      "kind": "fragment",
-      "owner": "Build system",
-      "verification": "FRAGMENTS entry in server/build-legacy-pipeline.js and vite.config.mjs."
-    },
-    {
-      "source": "src/components/AllGearManager.html",
-      "output": "public/fragments/all-gear-manager.html",
-      "kind": "fragment",
-      "owner": "Build system",
-      "verification": "FRAGMENTS entry in server/build-legacy-pipeline.js and vite.config.mjs."
     },
     {
       "source": "src/components/MapView.html",
@@ -519,6 +491,12 @@
       "disposition": "migrate",
       "removedIn": "map-preview-consistency-2026-09",
       "note": "Retired as its own surface: `globalThis.QuickMapPanel` had no live caller and it duplicated the map/tile/overlay vocabulary (its own TILE_IDS/TILE_LABELS/_createTileLayer, a private L.map instance, no mp_activeTile persistence). Every capability it offered already exists canonically — read-only single-place/route viewing via openReadOnlyLocationsMap + the MapPanel viewer, click-to-place a point via the MapPanel editor's draft pin and SetLocationPicker, and the basemap picker via createBaseLayer/activeTileId. Companion QuickMapPanel.css, the two index-shell.html includes, its `quickmap.*` i18n keys (EN+ES) and its window-namespace baseline row were removed with it. See docs/map-preview-consistency-audit-2026-09.md 6.5."
+    },
+    {
+      "path": "src/components/logicTuner/logicTuner.html",
+      "disposition": "decomposed",
+      "removedIn": "PR-SEP-85",
+      "note": "The Logic Tuner fragment was retired (the modal was removed; rule cells are served by the Gear Edit dialog), its source was deleted and the builders no longer declare the public/fragments/logic-tuner.html pair. The entry is recorded here rather than left in `entries`, because a declared legacy path that no longer exists is not an inventory. Its bulk-delete defect class stays covered by src/views/DialogSavedLocation.bulk-delete.tests.js and the retirement is pinned by js/api.service.tests.js."
     }
   ]
 }

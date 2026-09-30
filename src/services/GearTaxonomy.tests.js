@@ -65,8 +65,13 @@ function run() {
   assert.equal(t.storageId('Cook & Hydration'), 'Cook & Hydration 🍳', 'storage id carries the icon');
 
   // ── order ───────────────────────────────────────────────────────────
-  assert.deepEqual(norm(t.ORDER.slice()), ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
-    'canonical display order');
+  // The pack LEADS. It is the primary carry, so its closet chip row, its pack
+  // tab and the optimizer's rail entry come before every other category — and
+  // it is in the planned set because the engine publishes a carry
+  // recommendation for every trip, which a category outside `ORDER` cannot
+  // render (the optimizer builds its columns from `subs`).
+  assert.deepEqual(norm(t.ORDER.slice()), ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
+    'canonical display order, pack first');
 
   // Clothing subcategories follow the body-part progression (user request) —
   // this is the SINGLE source of truth that GearOptimizerPanel, the Gear
@@ -101,8 +106,29 @@ function run() {
   assert.equal(t.BACKPACK.storageId, 'Backpack 🎒', 'and carries the stored (emoji-suffixed) form');
   assert.equal(t.BACKPACK.icon, '🎒', 'one owner for its icon…');
   assert.equal(t.BACKPACK.color, '#2dd4bf', '…and its colour');
-  assert.equal(t.ORDER.indexOf('Backpack'), -1,
-    'and it stays OUT of the engine-planned ORDER (the engine does not plan which bag you carry)');
+  assert.equal(t.ORDER.indexOf('Backpack'), 0,
+    'and it LEADS the engine-planned ORDER — a category outside ORDER cannot be planned for, and the pack is planned for every trip');
+  assert.equal(t.ORDER.indexOf('Backpack'), t.BACKPACK.key === 'Backpack' ? 0 : -1,
+    'the descriptor key and the ORDER entry are the same name');
+  // The category entry READS the descriptor rather than restating it, so the
+  // four facts have one owner — and the stored (emoji-suffixed) id resolves
+  // through the enum instead of falling back to its own raw label, which is
+  // what makes `label/icon/color/subs` reachable for a real closet row.
+  assert.deepEqual(norm(t.subs('Backpack')), ['Pack'],
+    'the category declares the ONE subcategory a stored backpack carries (Pack), which is the optimizer\'s carry column');
+  assert.equal(t.icon('Backpack'), t.BACKPACK.icon, 'the category icon is the descriptor icon');
+  assert.equal(t.color('Backpack'), t.BACKPACK.color, '…the colour likewise');
+  assert.equal(t.label('Backpack 🎒'), 'Backpack', 'the stored emoji-suffixed id resolves to the canonical label');
+  assert.equal(t.icon('Backpack 🎒'), t.BACKPACK.icon, '…and its icon');
+  assert.equal(t.color('Backpack 🎒'), t.BACKPACK.color, '…and its colour');
+  assert.deepEqual(norm(t.subs('Backpack 🎒')), ['Pack'], '…and its subs');
+  assert.equal(t.storageId('Backpack'), t.BACKPACK.storageId,
+    'and the storage id the descriptor publishes is the one the enum computes');
+  assert.equal(t.normalizeCategory('Backpack 🎒'), 'Backpack',
+    'the stored category label normalizes onto the key (so the enum, not the raw string, answers)');
+  // Still a category, not an Essentials sub — and the neighbours are untouched.
+  assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack Liner' }), 'Essentials',
+    'a Pack Liner is not a backpack, so it stays Essentials');
   assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack' }), 'Backpack',
     'a legacy Essentials>Pack item resolves to the Backpack category');
   assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Navigation' }), 'Essentials',

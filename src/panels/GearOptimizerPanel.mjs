@@ -372,7 +372,12 @@
   };
 
   var LAYER_COLS = {
-    'Pack':             { key: 'pack', ico: '🎒', label: 'Pack' },
+    // The Backpack category's only column. Its KEY is the engine's `carry`
+    // layer — the token `SUGGEST.Backpack` publishes, `layerFor` answers for
+    // every Backpack item, and `GearKit.estimatedWeight` weights. It used to
+    // read 'pack', a second name for one role that no other surface used, so
+    // nothing could meet the catalog on it.
+    'Pack':             { key: 'carry', ico: '🎒', label: 'Pack' },
     'Active Layer':     { key: 'active', ico: '👕', label: 'Active' },
     // The Clothing static role's DISPLAY label comes from the engine
     // (GearKit.layerLabel → 'Static'), so the matrix header and the Gear
@@ -1146,12 +1151,12 @@
   // be decorated with a stretch answer the trip did not ask for.
   function _reuseInfo(item, tempKey, actKey, anyOnly) {
     if (!item || !item.layer) return null;
-    // The PACK layer is deliberately excluded. A backpack is one physical
+    // The CARRY layer is deliberately excluded. A backpack is one physical
     // object chosen by capacity, not a temperature-rated garment, and the
     // panel's own contract is that the visible cell agrees with the Pack
     // column badge — surfacing an off-band pack as a reuse chip made the
     // >18 degC cell show "Cold Pack" beside a badge counting the any-temp one.
-    if (item.layer === 'pack') return null;
+    if (item.layer === 'carry') return null;
     var actOf = item.act || [];
     var tempOf = item.temp || [];
     var hasAny = tempOf.indexOf('any') !== -1;
@@ -2296,12 +2301,25 @@
   }
 
   // A hidden category must not stay SELECTED: the matrix would keep showing a
-  // Sleep column with no tab left to switch away from. Falls back to the first
-  // category the trip actually has, so the selection is always reachable.
+  // Sleep column with no tab left to switch away from. Falls back to a category
+  // the trip actually has, so the selection is always reachable.
+  //
+  // NOT simply "the first in-shape category in ORDER". Backpack leads that
+  // order for DISPLAY precedence — the pack is the primary carry, so its rail
+  // entry comes first — and inheriting that as a LANDING priority meant a stale
+  // selection (a persisted Shelter tab on a day trip, which plans no shelter)
+  // opened the panel on the narrowest card in the app instead of the widest one
+  // the trip certainly has. The pack is skipped as a fallback, not demoted in
+  // the rail: the two orders answer different questions.
   function _ensureCatInShape() {
     if (_catInShape(_activeCat)) return;
     for (var i = 0; i < TAXONOMY.ORDER.length; i++) {
-      if (_catInShape(TAXONOMY.ORDER[i])) { _activeCat = TAXONOMY.ORDER[i]; return; }
+      var key = TAXONOMY.ORDER[i];
+      if (key === 'Backpack') continue;
+      if (_catInShape(key)) { _activeCat = key; return; }
+    }
+    for (var j = 0; j < TAXONOMY.ORDER.length; j++) {
+      if (_catInShape(TAXONOMY.ORDER[j])) { _activeCat = TAXONOMY.ORDER[j]; return; }
     }
     _activeCat = 'Clothing';
   }

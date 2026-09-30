@@ -259,10 +259,19 @@ export const SURFACES = [
     read: [
       { file: 'src/components/logicTuner/logicTuner.html', marker: 'if (successKeys.indexOf(key) === -1) return;' },
     ],
-    tests: ['src/components/logicTuner/logicTuner.bulk-delete.tests.js'],
+    // NO `tests` entry, and that is the correction rather than a gap. The suite
+    // that exercised this fragment went when the fragment did: the gate refuses a
+    // DECLARED test file that is absent (markerProblems), so keeping the
+    // declaration green meant keeping a dead file alive. The class it proved is
+    // still covered by the SURVIVING suite for the same defect — a resolve is not
+    // a delete, so only server-confirmed keys may lose their row
+    // (src/views/DialogSavedLocation.bulk-delete.tests.js) — and the retirement
+    // itself is pinned by js/api.service.tests.js.
+    tests: [],
     note: 'The fragment is RETIRED (no built artifact contains it; js/api.service.tests.js pins its ' +
-      'deletion). Registered because the defect class was found here: a resolve is not a delete, so ' +
-      'only server-confirmed keys may lose their row. The suite skips itself when the file is gone.',
+      'deletion), and its suite was retired with it. Registered because the defect class was found ' +
+      'here: a resolve is not a delete, so only server-confirmed keys may lose their row — the class ' +
+      'stays covered by the surviving dialog suite (see `tests`).',
   },
   {
     id: 'all-gear-manager-bulk-action',

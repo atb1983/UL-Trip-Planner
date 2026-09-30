@@ -157,6 +157,21 @@
 
   // ── COVERAGE MODEL (Essential Layers per Category × Band) ──────────────────
   coverageModel: {
+    // The pack is a required role at EVERY band and EVERY shape: the size
+    // follows the trip (a daypack at a day shape, a 45–65 L pack on a night
+    // out), but the fact that you carry something never depends on the
+    // temperature — which is why this is the one category with no tiers.
+    // It is the FIRST category because it leads the taxonomy order (the gear
+    // closet's chip row, the pack's tab and the optimizer's rail all agree).
+    //
+    // §12a's old decision — a day trip needs no pack — is deliberately
+    // overturned: a day trip still has to put its water, shell and lunch
+    // somewhere, and recommending the BAG does not change the gear.
+    Backpack: {
+      baseRequiredLayers: ["carry"],
+      temperatureTiers: [],
+      anyOfRule: [],
+    },
     Clothing: {
       // Footwear + socks are ALWAYS required (sandals/liner socks when hot,
       // boots/merino when cold — see fallbackGapFillCatalog). Headwear (acc)
@@ -168,6 +183,13 @@
       temperatureTiers: [
         { atBandIndex: 4, maxTempBand: "range8_12", addRequiredLayers: ["gloves"] },
         { atBandIndex: 1, maxTempBand: "range0_2", addRequiredLayers: ["shell", "static"] },
+      ],
+      anyOfRule: [],
+    },
+    Companion: {
+      baseRequiredLayers: ["dog"],
+      temperatureTiers: [
+        { atBandIndex: 1, maxTempBand: "range0_2", addRequiredLayers: ["dog-sleep"] },
       ],
       anyOfRule: [],
     },
@@ -204,13 +226,6 @@
       temperatureTiers: [],
       anyOfRule: [],
     },
-    Companion: {
-      baseRequiredLayers: ["dog"],
-      temperatureTiers: [
-        { atBandIndex: 1, maxTempBand: "range0_2", addRequiredLayers: ["dog-sleep"] },
-      ],
-      anyOfRule: [],
-    },
     Other: {
       baseRequiredLayers: ["Other"],
       temperatureTiers: [],
@@ -220,6 +235,14 @@
 
   // ── LAYER CLASSIFIER (Canonical Subcategory Keyword Matching) ─────────────
   layerClassifier: {
+    // Vocabulary only, and deliberately so: `layerFor` answers every
+    // Backpack-category item with `carry` in one branch (a pack is chosen by
+    // capacity, so there is nothing for a keyword to disambiguate), and this
+    // entry is the documented token list that branch stands for. The drift
+    // gate compares it with the runtime mirror, so the two cannot drift.
+    Backpack: {
+      carry: ["backpack", "daypack", "pack", "rucksack", "day pack", "framed pack", "hydration pack"],
+    },
     Clothing: {
       active: ["active", "base", "t-shirt", "shirt", "jersey", "hoodie", "hoody", "sunhoodie", "sun hoodie", "tank"],
       static: ["static", "camp", "insulation", "puffy", "puff", "down", "parka", "fleece", "midlayer", "vest", "sweater"],

@@ -30,7 +30,7 @@
 // the same neutral grey as Other. One rule, shared: this card and the pack
 // now agree on the KEY, the ORDER and the colour by construction.
 import {
-  _getGhostPacked, _packedKeySet, _packedKeyHas, _normGearName,
+  _getGhostPacked, _ghostWeight, gearRowWeight, _packedKeySet, _packedKeyHas, _normGearName,
   _catOfItem, _catOrder, _catKey, _catColor, _catLabel
 } from '/js/widgets/GearPackCore.mjs';
 
@@ -126,7 +126,13 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           if (seen[gk]) continue;
           seen[gk] = 1;
           var gd = ghostMap[gk];
-          items.push({ name: gk, item: gk, weight: (gd && Number(gd.wt)) || 0, category: (gd && gd.cat) || undefined, _ghost: true });
+          // Asked of the shared seam, not read straight off the stored row: a
+          // placeholder persisted at 0 g (the quick-add writer had no fallback)
+          // otherwise makes this card DEGENERATE — every share rounds to 0%
+          // and the bar falls into its neutral zero-weight placeholder, which
+          // is what the user was looking at. Nothing to migrate: the weight is
+          // resolved at read time, so rows already on disk recover immediately.
+          items.push({ name: gk, item: gk, weight: _ghostWeight(gd, gk), category: (gd && gd.cat) || undefined, _ghost: true });
         }
       }
     } catch (_) {}
@@ -219,7 +225,12 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       var name = item.name || item.item || '';
       if (!name) continue;
       var cat = _catOfItem(item);
-      var wt = item.weight != null ? Number(item.weight) : 0;
+      // Every row — owned or placeholder — through the one seam. This was a bare
+      // `Number(item.weight) || 0`, which is 0 for every closet item the user has
+      // not weighed, and ONE zero-weight row set is enough to take the total to
+      // 0 and erase the whole distribution (the reported card: 9 rows across four
+      // categories, every one 0g 0%, one flat segment).
+      var wt = gearRowWeight(item);
       if (!cats[cat]) cats[cat] = { count: 0, weight: 0 };
       cats[cat].count++;
       cats[cat].weight += wt;
@@ -245,13 +256,87 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       return (listOrder[ak] != null ? listOrder[ak] : 99) - (listOrder[bk] != null ? listOrder[bk] : 99);
     });
 
-    // Mockup anatomy: head with item-count total, multi-segment color bar
-    // (each slice = that category's share of total weight), then the list
-    // rows (dot / name / count / weight / pct).
+    // ── THE MODEL ────────────────────────────────────────────────────────
+    // One computation with three consumers: the SIGNATURE (did anything this
+    // card actually shows change?), the HTML for a first paint, and the
+    // in-place patch. Computing it once is what stops those three from
+    // drifting apart, which is the whole failure mode below.
+    var segs = [];
+    for (var si = 0; si < catNames.length; si++) {
+      var sc = cats[catNames[si]];
+      var spct = totalWeight > 0 ? Math.round((sc.weight / totalWeight) * 100) : 0;
+      if (spct <= 0) continue;
+      segs.push({ pct: spct, color: _catColor(catNames[si]) });
+    }
+    // The neutral full-width bar is the ZERO-WEIGHT case specifically, NOT
+    // "no segments came out": a pack whose categories all round to 0% still
+    // renders an EMPTY bar, as it always has.
+    if (totalWeight <= 0) segs.push({ pct: 100, color: 'rgba(255,255,255,0.08)' });
+
+    var rows = [];
+    for (var ci = 0; ci < catNames.length; ci++) {
+      var cn = catNames[ci];
+      var c = cats[cn];
+      var sharePct = totalWeight > 0 ? Math.round((c.weight / totalWeight) * 100) : 0;
+      var color = _catColor(cn);
+      rows.push({
+        cat: cn,
+        label: _catLabel(cn),
+        count: String(c.count),
+        wt: Math.round(c.weight).toLocaleString() + 'g',
+        pct: sharePct + '%',
+        color: color
+      });
+    }
+    var totalText = items.length + (items.length === 1 ? ' item' : ' items');
+    // A closet with nothing in the checklist is not "no gear" — it names what
+    // is missing (same copy as the Weight card's empty progress row).
+    var emptyText = catNames.length === 0
+      ? (candidateCount > 0 ? 'No items in your checklist yet' : 'No gear data')
+      : '';
+    var sig = _gcSignature(totalText, segs, rows, emptyText);
+
+    // ── WHY THIS IS NOT A BLIND `slotEl.innerHTML = html` ANYMORE ─────────
+    // User report: "this blinkers everytime there is an update". This widget
+    // is re-mounted from ~20 call sites in GearPackWidget._refreshSideWidgets
+    // plus GearWeightWidget._refreshSideAndPack — every pack tick, weight edit,
+    // worn toggle and confirm — and each one used to destroy `.gc-card` and
+    // build a brand-new one. That is not a visually neutral rewrite for THIS
+    // card specifically, because `.gc-card` is the only surface here that
+    // carries motion on the element itself: a `::after` sheen that sweeps
+    // `translateX(-110%) → translateX(110%)` over 0.9s, a transform/box-shadow
+    // lift on hover, and width/all transitions on the bar segments and the
+    // total chip. A fresh element restarts every one of those from its
+    // initial state, and while the pointer is anywhere near the card the
+    // :hover rules re-apply on top — so each update replays the sheen sweep
+    // and re-pops the chip. That is the flash, and no amount of tuning the
+    // durations hides it, because the animation is not the bug: repeatedly
+    // re-creating the animated node is.
+    //
+    // So there are three paths, cheapest first, and only the last one writes
+    // markup:
+    //   1. SAME MODEL, LIVE CARD → return. Most updates (a weight edit, a
+    //      worn toggle, a confirm) never move this card's numbers, and they
+    //      used to repaint it anyway.
+    //   2. SAME SHAPE, NEW NUMBERS → patch the numbers into the live nodes.
+    //      The card element, its `::after`, its transitions and the user's
+    //      collapsed state all survive, so only the digits move.
+    //   3. SHAPE CHANGED (a category appeared, vanished or reordered, or the
+    //      empty state came and went) → build, because the node set is
+    //      genuinely different.
+    if (slotEl._gcSig === sig && _gcCard(slotEl)) return;
+    if (_gcPatch(slotEl, segs, rows, totalText)) {
+      slotEl._gcSig = sig;
+      return;
+    }
+
+    // ── 3. Build (mockup anatomy: head with item-count total, multi-segment
+    // color bar where each slice is that category's share of total weight,
+    // then the list rows: dot / name / count / weight / pct).
     var html = '<div class="gc-card">' +
       '<div class="gc-head">' +
         '<span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span>' +
-        '<span class="gc-total">' + items.length + (items.length === 1 ? ' item' : ' items') + '</span>' +
+        '<span class="gc-total">' + totalText + '</span>' +
         cardToggleButtonHtml({
           ariaLabel: _tGc('widget.gearCategory.card.toggleAria', 'Collapse or expand the category distribution'),
           title: _tGc('widget.gearCategory.card.toggleTitle', 'Collapse/Expand')
@@ -259,54 +344,123 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '</div>' +
       '<div class="gc-segbar">';
 
-    for (var si = 0; si < catNames.length; si++) {
-      var sc = cats[catNames[si]];
-      var spct = totalWeight > 0 ? Math.round((sc.weight / totalWeight) * 100) : 0;
-      if (spct <= 0) continue;
-      var scolor = _catColor(catNames[si]);
-      html += '<div class="gc-seg" style="width:' + spct + '%;background:' + scolor + ';"></div>';
-    }
-    if (totalWeight <= 0) {
-      html += '<div class="gc-seg" style="width:100%;background:rgba(255,255,255,0.08);"></div>';
+    for (var hi = 0; hi < segs.length; hi++) {
+      html += '<div class="gc-seg" style="width:' + segs[hi].pct + '%;background:' + segs[hi].color + ';"></div>';
     }
     html += '</div>';
 
     html += '<div class="gc-dist-list">';
 
-    for (var ci = 0; ci < catNames.length; ci++) {
-      var cn = catNames[ci];
-      var c = cats[cn];
-      var sharePct = totalWeight > 0 ? Math.round((c.weight / totalWeight) * 100) : 0;
-      var color = _catColor(cn);
-
-      html += '<div class="gc-dist-item" data-gc-cat="' + _esc(cn) + '" style="--gc-c:' + color + ';">' +
-        '<span class="gcd-dot" style="background:' + color + ';"></span>' +
-        '<span class="gcd-name">' + _esc(_catLabel(cn)) + '</span>' +
-        '<span class="gcd-count">' + c.count + '</span>' +
-        '<span class="gcd-wt">' + Math.round(c.weight).toLocaleString() + 'g</span>' +
-        '<span class="gcd-pct">' + sharePct + '%</span>' +
+    for (var hj = 0; hj < rows.length; hj++) {
+      html += '<div class="gc-dist-item" data-gc-cat="' + _esc(rows[hj].cat) + '" style="--gc-c:' + rows[hj].color + ';">' +
+        '<span class="gcd-dot" style="background:' + rows[hj].color + ';"></span>' +
+        '<span class="gcd-name">' + _esc(rows[hj].label) + '</span>' +
+        '<span class="gcd-count">' + rows[hj].count + '</span>' +
+        '<span class="gcd-wt">' + rows[hj].wt + '</span>' +
+        '<span class="gcd-pct">' + rows[hj].pct + '</span>' +
       '</div>';
     }
 
-    if (catNames.length === 0) {
-      // A closet with nothing in the checklist is not "no gear" — it names
-      // what is missing (same copy as the Weight card's empty progress row).
-      html += '<div class="gc-empty">' + (candidateCount > 0
-        ? 'No items in your checklist yet'
-        : 'No gear data') + '</div>';
-    }
+    if (emptyText) html += '<div class="gc-empty">' + emptyText + '</div>';
 
     html += '</div></div>';
 
     slotEl.innerHTML = html;
+    slotEl._gcSig = sig;
+    _gcWire(slotEl);
+  }
 
-    // The head's ▾/▸ switch, wired on EVERY repaint (not once at mount): this
-    // card is rebuilt from innerHTML on every gear change, so a toggle bound to
-    // the previous markup is gone and a collapsed card would spring open on
-    // the next tick. `wireCardToggle` re-reads the key and re-applies, so a
-    // collapsed card STAYS collapsed while its numbers keep updating. Its own
+  // The card element, or null. The no-op guard must never skip a render just
+  // because the SIGNATURE matches while the markup is gone (an unmount wipes
+  // the slot but not the expando's timing), so the guard always asks the DOM.
+  function _gcCard(slotEl) {
+    try {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return null;
+      return slotEl.querySelector('.gc-card');
+    } catch (_) { return null; }
+  }
+
+  // Everything the card would paint, as one comparable string. Includes the
+  // total, EVERY segment (width + colour), EVERY row (key, label, count,
+  // weight, pct, hue) and the empty-state copy, so a change in any of them —
+  // and only one of them — produces a different signature.
+  function _gcSignature(totalText, segs, rows, emptyText) {
+    var parts = [totalText, emptyText];
+    for (var i = 0; i < segs.length; i++) parts.push(segs[i].pct + '/' + segs[i].color);
+    for (var j = 0; j < rows.length; j++) {
+      var r = rows[j];
+      parts.push(r.cat + '/' + r.label + '/' + r.count + '/' + r.wt + '/' + r.pct + '/' + r.color);
+    }
+    return parts.join('|');
+  }
+
+  // Path 2: write the new numbers into the LIVE nodes, returning true only if
+  // the existing DOM was the shape this model expects.
+  //
+  // The whole shape is validated BEFORE a single value is written, so a card
+  // is either fully patched or left completely untouched; there is no third
+  // outcome in which it is left half-describing a distribution it is not.
+  // `style.display` is never touched, so a card collapsed by its toggle stays
+  // collapsed across the patch and springs open on nothing.
+  function _gcPatch(slotEl, segs, rows, totalText) {
+    var card = _gcCard(slotEl);
+    if (!card) return false;
+    var totalEl = card.querySelector('.gc-total');
+    var segbar = card.querySelector('.gc-segbar');
+    var list = card.querySelector('.gc-dist-list');
+    if (!totalEl || !segbar || !list) return false;
+    if (typeof segbar.querySelectorAll !== 'function' ||
+        typeof list.querySelectorAll !== 'function') return false;
+
+    var liveSegs = segbar.querySelectorAll('.gc-seg');
+    var liveRows = list.querySelectorAll('.gc-dist-item');
+    if (liveSegs.length !== segs.length) return false;
+    if (liveRows.length !== rows.length) return false;
+    var hasEmpty = !!list.querySelector('.gc-empty');
+    if (hasEmpty !== (rows.length === 0)) return false;
+    for (var i = 0; i < liveSegs.length; i++) {
+      if (!liveSegs[i].style) return false;
+    }
+    for (var j = 0; j < liveRows.length; j++) {
+      // Identity: the row must be the same category, in the same slot. A
+      // reorder or a new category is a different node set, not new numbers.
+      if (liveRows[j].getAttribute('data-gc-cat') !== rows[j].cat) return false;
+      if (!liveRows[j].querySelector('.gcd-count') ||
+          !liveRows[j].querySelector('.gcd-wt') ||
+          !liveRows[j].querySelector('.gcd-pct')) return false;
+    }
+
+    for (var s = 0; s < segs.length; s++) {
+      liveSegs[s].style.width = segs[s].pct + '%';
+      liveSegs[s].style.background = segs[s].color;
+    }
+    for (var r = 0; r < rows.length; r++) {
+      var row = liveRows[r];
+      row.querySelector('.gcd-count').textContent = rows[r].count;
+      row.querySelector('.gcd-wt').textContent = rows[r].wt;
+      row.querySelector('.gcd-pct').textContent = rows[r].pct;
+      // The hue is part of the model, so a re-tint lands here too; the dot is
+      // the one that actually reads at this size.
+      if (row.style && typeof row.style.setProperty === 'function') {
+        row.style.setProperty('--gc-c', rows[r].color);
+      }
+      var dot = row.querySelector('.gcd-dot');
+      if (dot && dot.style) dot.style.background = rows[r].color;
+    }
+    totalEl.textContent = totalText;
+    return true;
+  }
+
+  // Everything that must be BOUND rather than painted, run only on path 3 —
+  // the one path that produces new nodes. Paths 1 and 2 keep the nodes they
+  // already bound, which is what makes them free of both the flash and a
+  // second listener on the same row.
+  function _gcWire(slotEl) {
+    // The head's ▾/▸ switch. Wired per BUILD, not per update: on the patch
+    // paths the button is the very same element, so re-wiring it would stack
+    // a second click listener and toggle the card twice per click. Its own
     // storage key (`td_gc_category_card_expanded`), so it never shares state
-    // with the Weight card's toggle on the same side stack; and a MISSING key
+    // with the Weight card's toggle on the same side stack; a MISSING key
     // means EXPANDED, so a first-time visitor never opens onto a collapsed
     // card. `keep` spares the head itself — the title and the item total stay
     // readable while collapsed, which is the fact the row is reporting.
@@ -318,21 +472,27 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       });
     } catch (_) { /* a stub slot without a DOM never breaks the card */ }
 
-    // Click row to scroll to category group in canvas
-    var rows = slotEl.querySelectorAll('.gc-dist-item');
-    for (var ri = 0; ri < rows.length; ri++) {
-      rows[ri].addEventListener('click', function () {
-        var catName = this.getAttribute('data-gc-cat');
-        if (!catName) return;
-        var targetGrp = document.querySelector('.gp-group[data-gp-cat="' + catName + '"]') ||
-                        document.querySelector('.gp-group[data-gp-cat^="' + catName.split(' ')[0] + '"]');
-        if (targetGrp) {
-          targetGrp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          targetGrp.classList.add('gp-group-highlight');
-          setTimeout(function () { targetGrp.classList.remove('gp-group-highlight'); }, 1200);
-        }
-      });
-    }
+    // Click row to scroll to category group in canvas. DELEGATED to the card
+    // and bound once, because rows now SURVIVE updates: binding per row on
+    // every render would put a second listener on every reused row and scroll
+    // twice per click.
+    var card = _gcCard(slotEl);
+    if (!card || typeof card.addEventListener !== 'function') return;
+    card.addEventListener('click', function (ev) {
+      var row = ev && ev.target && typeof ev.target.closest === 'function'
+        ? ev.target.closest('.gc-dist-item')
+        : null;
+      if (!row || typeof row.getAttribute !== 'function') return;
+      var catName = row.getAttribute('data-gc-cat');
+      if (!catName) return;
+      var targetGrp = document.querySelector('.gp-group[data-gp-cat="' + catName + '"]') ||
+                      document.querySelector('.gp-group[data-gp-cat^="' + catName.split(' ')[0] + '"]');
+      if (targetGrp) {
+        targetGrp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetGrp.classList.add('gp-group-highlight');
+        setTimeout(function () { targetGrp.classList.remove('gp-group-highlight'); }, 1200);
+      }
+    });
   }
 
   function _esc(s) {
@@ -356,7 +516,13 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   }
 
   function unmountGearCategoryWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (!slotEl) return;
+    // The rendered-model memo goes with the markup. It is only a cache of
+    // "this slot currently shows X", and keeping it across an unmount would let
+    // a remount into a wiped slot skip its first paint (the guard also asks
+    // the DOM, so it recovers — but the cache should not outlive its content).
+    slotEl._gcSig = null;
+    slotEl.innerHTML = '';
   }
 
   if (typeof document !== 'undefined' && !document.getElementById('gc-styles')) {
