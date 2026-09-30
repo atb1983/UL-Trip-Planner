@@ -87,12 +87,17 @@ function run() {
 
   // ── layerFor: the subcategory → layer classifier both surfaces use ──
   // Clothing body-wear maps to its layer; the Backpack main category (the
-  // optimizer's rail leads with the pack) always maps to the single 'pack'
-  // carry column.
+  // taxonomy's LEADING category — the pack is the primary carry) always maps to
+  // the single `carry` column. `carry`, not `pack`: it is the token
+  // `SUGGEST.Backpack` publishes, `estimatedWeight` weights and the gear pack's
+  // own layer class uses, so the column, the catalog and the weight table meet
+  // on one name. It answered 'pack' while nothing else in the app used that
+  // token, which is how the pack recommendation ended up with a layer no
+  // surface could render.
   assert.equal(k.layerFor({ subcategory: 'Clothing 🧥>Active Layer' }, 'Clothing'), 'active', 'clothing active layer');
   assert.equal(k.layerFor({ subcategory: 'Clothing 🧥>Camp Layer' }, 'Clothing'), 'static', 'clothing static/carry layer');
-  assert.equal(k.layerFor({ subcategory: 'Essentials>Pack' }, 'Backpack'), 'pack', 'Backpack category → pack column');
-  assert.equal(k.layerFor({ category: 'Backpack 🎒', subcategory: 'Pack 🎒' }, 'Backpack'), 'pack', 'legacy Backpack category → pack column');
+  assert.equal(k.layerFor({ subcategory: 'Essentials>Pack' }, 'Backpack'), 'carry', 'Backpack category → carry column');
+  assert.equal(k.layerFor({ category: 'Backpack 🎒', subcategory: 'Pack 🎒' }, 'Backpack'), 'carry', 'legacy Backpack category → carry column');
   assert.equal(k.layerFor({ name: 'Winter Gas Mix', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Stove' }, 'Cook & Hydration'),
     'winter-fuel', 'legacy Stove rows with recognized fuel names classify as fuel, not a second stove');
   assert.equal(k.layerFor({ name: 'Four-Season Isobutane Fuel Mix', category: 'Cook & Hydration' }, 'Cook & Hydration'),
@@ -898,6 +903,30 @@ function run() {
     'GearKit layerClassifier matches the canonical fixture');
   assert.equal(JSON.stringify(k.STRATEGY_CATEGORY_POLICY), JSON.stringify(ENGINE_FIXTURE.strategyCategoryPolicy),
     'GearKit strategyCategoryPolicy matches the canonical fixture');
+  // THE PLANNED SET, pinned to the taxonomy from both directions. It used to be
+  // a third hand-written list inside `strategyPlan`, and that list was the one
+  // that went stale: it had no `Backpack`, so a category the engine published
+  // was a category no plan could name — and a plan that cannot name it is a
+  // recommendation no surface has a reason to render (measured: the pack was
+  // recommended by `suggestFor` and painted by nothing, in every mode/shape).
+  // `strategyPlan` now walks `Object.keys(LAYER_SETS)`, so these two pins make
+  // "the ladder, the plan and the taxonomy" one set that cannot drift.
+  {
+    const txSource = fs.readFileSync(path.join(__dirname, 'GearTaxonomy.mjs'), 'utf8')
+      .replace(/^\s*export\s+[^;]+;\s*$/gm, '');
+    const txWindow = { window: null, console };
+    txWindow.window = txWindow;
+    const txSandbox = { window: txWindow, console };
+    vm.createContext(txSandbox);
+    vm.runInContext(txSource, txSandbox, { filename: 'GearTaxonomy.mjs' });
+    const order = txWindow.GearTaxonomy.ORDER.slice();
+    assert.equal(JSON.stringify(Object.keys(k.LAYER_SETS)), JSON.stringify(order),
+      'the ladder plans exactly the taxonomy ORDER (Backpack leads) — no third list');
+    assert.equal(JSON.stringify(Object.keys(ENGINE_FIXTURE.coverageModel)), JSON.stringify(order),
+      'and the documented coverage model covers exactly that set');
+    assert.equal(order[0], 'Backpack',
+      'the pack LEADS the order — the pack is the primary carry, so its group, tab and rail entry come first');
+  }
   for (const category of Object.keys(ENGINE_FIXTURE.coverageModel)) {
     const documented = ENGINE_FIXTURE.coverageModel[category];
     for (let bandIndex = 0; bandIndex < k.TEMPS.length; bandIndex++) {
@@ -1394,9 +1423,13 @@ function run() {
   // gate is now a SIZE gate with an answer for each shape (engine doc §12a is
   // deliberately overturned and records why).
   {
-    // (The carry entries are catalogued under Essentials, beside the kit roles.)
-    const daySuggest = k.suggestFor('Essentials', 'range8_12', 'hiking', 'recommended', 'day', 'clear');
-    const nightSuggest = k.suggestFor('Essentials', 'range8_12', 'hiking', 'recommended', 'overnight', 'clear');
+    // The carry entries are catalogued in their OWN `Backpack` category, which
+    // is the taxonomy's leading category — so the engine plans them and the
+    // optimizer has a column to paint them in. They used to sit under
+    // `Essentials` on a `carry` layer that no category declared, so the panel
+    // asked for no such column and the recommendation was unreachable.
+    const daySuggest = k.suggestFor('Backpack', 'range8_12', 'hiking', 'recommended', 'day', 'clear');
+    const nightSuggest = k.suggestFor('Backpack', 'range8_12', 'hiking', 'recommended', 'overnight', 'clear');
     const dayCarry = daySuggest.filter((s) => s.layer === 'carry');
     const nightCarry = nightSuggest.filter((s) => s.layer === 'carry');
     assert.equal(dayCarry.length, 1, 'a day trip IS offered a pack — the small one');
@@ -1409,11 +1442,23 @@ function run() {
     assert.equal(dayCarry[0] && dayCarry[0].wt, '450 g', 'the daypack declares 450 g');
     assert.equal(nightCarry[0] && nightCarry[0].wt, '1100 g', 'the full pack declares 1100 g');
     const plan = k.strategyPlan('recommended', { tempKey: 'range8_12', activity: 'hiking', shape: 'overnight' });
-    assert.equal(plan.categories.Essentials.suggestions.filter((s) => s.layer === 'carry').length, 1,
+    assert.equal(plan.categories.Backpack.suggestions.filter((s) => s.layer === 'carry').length, 1,
       'and the plan (the one thing both surfaces read) carries it too');
     const dayPlan = k.strategyPlan('recommended', { tempKey: 'range8_12', activity: 'hiking', shape: 'day' });
-    assert.equal(dayPlan.categories.Essentials.suggestions.filter((s) => s.layer === 'carry').length, 1,
+    assert.equal(dayPlan.categories.Backpack.suggestions.filter((s) => s.layer === 'carry').length, 1,
       '…at the day shape as well, with the small pack');
+    // The category is PLANNED, not merely catalogued: a trip's own requirement
+    // spec names the carry role, which is what a surface asks to learn what the
+    // trip asks for. Without it the row existed and no surface had a reason to
+    // show it — the state this whole change exists to end. (JSON.stringify,
+    // not deepEqual: the kit is evaluated in a `vm` context, so its arrays are
+    // a different realm's and `assert/strict` compares their prototypes.)
+    assert.equal(JSON.stringify(k.requiredLayers('Backpack', 'gt18').req), JSON.stringify(['carry']),
+      'the pack is a required role at EVERY band (it is chosen by capacity, not temperature)');
+    assert.equal(JSON.stringify(k.requiredLayersForMode('Backpack', 'lt0', 'snow', 'ultralight', 'day').req), JSON.stringify(['carry']),
+      '…and in every mode at every shape, weather notwithstanding');
+    assert.equal(k.categoryInShape('Backpack', 'day'), true,
+      'a day trip is not a shape that excludes the pack');
   }
 
   // ── ONE LAYER VOCABULARY ──────────────────────────────────
@@ -1620,6 +1665,235 @@ function run() {
     'an unmatched name on an unknown layer is 0 (honest), never invented');
   assert.equal(est('', ''), 0, 'an empty name resolves to nothing');
   assert.equal(est(null, undefined), 0, 'null/undefined are safe');
+
+  // The user's OWN backpack, named for its model. The catalog can only rescue
+  // it by exact name ('Daypack 20–25 L'), which a pack the user bought never
+  // is — so this row is answered by the carry LAYER entry alone. The entry was
+  // a dead `pack` key (not a layer token anywhere), so the branch never ran
+  // and an unweighed backpack estimated 0 g. The carry entry is the daypack's
+  // figure, the smaller of the two carry answers.
+  assert.equal(est('Kestrel 28', 'carry'), 450,
+    'an OWNED unweighed backpack estimates the carry layer, not 0 g (the dead `pack` key)');
+  assert.equal(est('Osprey Atmos 65', 'carry'), 450,
+    'the same for any other pack the catalog cannot name');
+
+  // ── The estimate table's VOCABULARY is pinned to the layer classes ─────
+  // This table is now the ONLY one in the tree (GearPackCore's duplicate was
+  // deleted), so a key that is not a live layer class is dead weight that no
+  // assertion would otherwise catch — which is exactly how `pack` shipped
+  // beside `carry`.
+  //
+  // The vocabulary is read from the PACK's own classifier (`LAYERS` in
+  // GearPackCore, whose `cls` token is what `_typicalWeight` passes here), not
+  // from this module's `LAYER_LABELS`: the two are deliberately different
+  // vocabularies (labels carry `acc`/`static`, classes carry
+  // `insulation`/`accessory`/`other`), so asking the labels would report three
+  // live classes as dead and the check would be noise. Comments are stripped
+  // first, or a commented-out class would count as vocabulary.
+  const corePath = path.join(__dirname, '..', 'views', 'widgets', 'GearPackCore.mjs');
+  const coreCode = fs.readFileSync(corePath, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const layersBlock = (coreCode.match(/var LAYERS = \{[\s\S]*?\n  \};/) || [''])[0];
+  const LAYER_CLASSES = Array.from(new Set(
+    (layersBlock.match(/cls: '([^']+)'/g) || []).map((m) => m.slice(6, -1))
+  ));
+  assert.ok(LAYER_CLASSES.length >= 30,
+    'the layer vocabulary was read from the pack classifier (' + LAYER_CLASSES.length + ' classes), not an empty list');
+  const table = k.TYPICAL_LAYER_ESTIMATE;
+  assert.ok(table && typeof table === 'object', 'the estimate table is exported for this drift check');
+  const dead = Object.keys(table).filter((key) => LAYER_CLASSES.indexOf(key) === -1);
+  assert.deepEqual(dead, [],
+    'every estimate key is a LIVE layer class (no dead aliases like the old `pack`)');
+  const uncovered = LAYER_CLASSES.filter((cls) => !(cls in table));
+  assert.deepEqual(uncovered, [],
+    'every layer class has a typical estimate, so no class can estimate 0 g');
+  for (const cls of LAYER_CLASSES) {
+    assert.ok(est('', cls) > 0, 'layer `' + cls + '` estimates above 0 g on its own');
+  }
+
+  // ── THE CATALOG IS ACTIVITY-AWARE, AND ULTRALIGHT IS ITS FLOOR ────────
+  // User report: "we shouldn't recommend a trail sandal for running or cycling
+  // activities … we could recommend specific activity clothing (cycling jersey,
+  // cycling shorts, running shirt etc.) … also even in hot conditions I think we
+  // should suggest a windbreaker just in case (in recommended) … in ultralight we
+  // could almost leave things as they are as the priority is ultralight and as
+  // fewer items as possible, with certain risk".
+  //
+  // All four asks are CATALOG facts, not engine work: a row carries `temp`, `act`
+  // and `strategies` axes and `suggestFor` filters on all three. Cycling already
+  // had a complete set of its own, which is what made the missing running rows a
+  // defect rather than a feature: every sport except running inherited the hiking
+  // set verbatim. These assertions read the ANSWER (what `suggestFor` returns for
+  // a trip), not the row's fields, because the row's fields are the input and the
+  // answer is what a user is told.
+  {
+    const names = (cat, band, act, mode, shape, weather) => k.suggestFor(cat, band, act, mode, shape || 'day', weather || 'clear')
+      .map((r) => r.name);
+
+    // 1. Sandals are a walking/hiking choice. Cycling never had them (its own
+    //    shoes row at every band); running did, which is the report.
+    for (const act of ['running', 'cycling']) {
+      for (const band of ['range15_18', 'gt18']) {
+        assert.ok(!names('Clothing', band, act, 'recommended').includes('Trail Sandals'),
+          `no trail sandals for a ${act} trip at ${band} (the user report)`);
+      }
+    }
+    assert.ok(names('Clothing', 'gt18', 'hiking', 'recommended').includes('Trail Sandals'),
+      '…and a hiker is still offered them — the split is per activity, not a removal');
+    assert.ok(names('Clothing', 'gt18', 'walking' in {} ? 'walking' : 'walk', 'recommended').includes('Trail Sandals'),
+      '…as is a walker');
+
+    // 2. Each sport names its own garment, and does not inherit another sport's.
+    assert.ok(names('Clothing', 'gt18', 'running', 'recommended').includes('Running Tee')
+      && names('Clothing', 'gt18', 'running', 'recommended').includes('Running Shorts')
+      && names('Clothing', 'gt18', 'running', 'recommended').includes('Running Cap'),
+      'a hot run is answered with running clothes (tee, shorts, cap)');
+    assert.ok(!names('Clothing', 'gt18', 'running', 'recommended').includes('Sun Hoody'),
+      '…and not with the hiking sun hoody it used to inherit');
+    assert.ok(!names('Clothing', 'gt18', 'walk', 'recommended').includes('Running Tee')
+      && !names('Clothing', 'gt18', 'hiking', 'recommended').includes('Running Shorts'),
+      'the running rows do not leak back into walking or hiking');
+    assert.ok(names('Clothing', 'gt18', 'cycling', 'recommended').includes('Cycling Jersey')
+      && names('Clothing', 'gt18', 'cycling', 'recommended').includes('Padded Cycling Shorts'),
+      'cycling keeps its own set at the hot bands too');
+    assert.ok(names('Clothing', 'range5_8', 'running', 'recommended').includes('Running Tights')
+      && !names('Clothing', 'range5_8', 'running', 'recommended').includes('Running Shorts'),
+      'a cool run is answered with tights, not shorts — the temp axis still grades');
+
+    // 3. The hot windbreaker: offered in Recommended, in every weather, and
+    //    ABOVE 15 °C only (below that the Rain Shell is the shell).
+    for (const act of ['walk', 'hiking', 'running']) {
+      for (const band of ['range15_18', 'gt18']) {
+        assert.ok(names('Clothing', band, act, 'recommended').includes('Packable Windbreaker'),
+          `a ${band} ${act} trip is offered a windbreaker "just in case" (Recommended)`);
+      }
+    }
+    assert.ok(!names('Clothing', 'range12_15', 'hiking', 'recommended').includes('Packable Windbreaker'),
+      '…and NOT at 12–15 °C, where the Rain Shell is already the shell layer\'s answer');
+    assert.ok(!names('Clothing', 'gt18', 'cycling', 'recommended').includes('Packable Windbreaker'),
+      'cycling is not offered the foot row — it has its own windbreaker, which now reaches the hot bands');
+    assert.ok(names('Clothing', 'gt18', 'cycling', 'recommended').includes('Cycling Windbreaker'),
+      '…and does get the cycling one');
+
+    // It is a SUGGESTION, never a requirement: the ladder is untouched, so no
+    // readiness score grows a layer for a 180 g just-in-case item.
+    assert.equal(JSON.stringify(k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'recommended', 'day').req),
+      JSON.stringify(k.requiredLayers('Clothing', 'gt18').req),
+      'a hot clear trip requires exactly the band ladder — the windbreaker adds no requirement');
+    assert.ok(k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'recommended', 'day').req.indexOf('shell') === -1,
+      '…and in particular no shell in 30 °C clear weather');
+
+    // 4. ULTRALIGHT IS THE FLOOR, in TWO halves, and the second is the one the
+    //    first cannot see.
+    //
+    //    (a) SUBSET: Ultralight never offers something Recommended does not.
+    //        This is the "fewer items as possible" half.
+    //
+    //    (b) NO GATED ROW LEAKS: a row whose `strategies` name Recommended and
+    //        not Ultralight is not offered in Ultralight. The subset half
+    //        CANNOT see this: an un-gated row is in BOTH sets, so deleting its
+    //        `strategies` leaves `ultra ⊆ rec` true while handing the ultralight
+    //        pack a layer the mode was asked to decline. Measured: the mutant
+    //        below (the `strategies` key removed from the windbreaker) passes the
+    //        subset assertion and fails this one.
+    const rowByName = {};
+    for (const cat of Object.keys(k.SUGGEST)) {
+      for (const row of k.SUGGEST[cat]) rowByName[row.name] = row;
+    }
+    const gatedToRecommended = Object.keys(rowByName).filter((name) => {
+      const st = rowByName[name].strategies;
+      return Array.isArray(st) && st.length && st.indexOf('ultralight') === -1;
+    });
+    assert.ok(gatedToRecommended.indexOf('Packable Windbreaker') !== -1,
+      'the windbreaker IS declared Recommended-only in the catalog (the gate under test)');
+    let subsetChecked = 0;
+    let leakChecked = 0;
+    // The canonical activity ids, read from the engine rather than listed here:
+    // `ACT_ID_LABELS` is the vocabulary, and a hand-typed list would quietly
+    // sweep an id that does not exist (`climbing` normalizes but is not an
+    // activity the app offers) while missing one that does.
+    const activityIds = Object.keys(k.ACT_ID_LABELS || {});
+    for (const act of activityIds) {
+      for (const band of k.TEMPS.map((t) => t.key)) {
+        for (const weather of ['clear', 'rain', 'wind', 'snow']) {
+          const rec = new Set(names('Clothing', band, act, 'recommended', 'day', weather));
+          const ultra = names('Clothing', band, act, 'ultralight', 'day', weather);
+          subsetChecked++;
+          const extra = ultra.filter((n) => !rec.has(n));
+          assert.equal(extra.length, 0,
+            `ultralight adds nothing recommended does not offer (${act} ${band} ${weather}: ${JSON.stringify(extra)})`);
+          const leaked = ultra.filter((n) => gatedToRecommended.indexOf(n) !== -1);
+          leakChecked++;
+          assert.equal(leaked.length, 0,
+            `a Recommended-only row is never offered in ultralight (${act} ${band} ${weather}: ${JSON.stringify(leaked)})`);
+        }
+      }
+    }
+    assert.equal(subsetChecked, activityIds.length * k.TEMPS.length * 4,
+      `the ultralight floor was measured across ${subsetChecked} activity × band × weather combinations`);
+    assert.equal(leakChecked, subsetChecked,
+      '…and the gate half was measured on the same grid, not on one case');
+    assert.equal(activityIds.length, 4,
+      '…over the four activities the engine labels (walk, hike, run, cycle)');
+
+    // …and the two mode-specific rows are the whole of the difference, so the
+    // subset is not passing because the modes are identical.
+    const gatedBands = k.TEMPS.map((t) => t.key).filter((b) =>
+      names('Clothing', b, 'hiking', 'recommended').includes('Packable Windbreaker')
+      && !names('Clothing', b, 'hiking', 'ultralight').includes('Packable Windbreaker'));
+    assert.equal(JSON.stringify(gatedBands), JSON.stringify(['range15_18', 'gt18']),
+      'the windbreaker is the Recommended-only row, gated at exactly the two bands it was asked for');
+
+    // 5. NO ROW IS DEAD. Every catalog row must be renderable by SOME input: a
+    //    typo in an `act` token (`runing`) or a `temp` band that does not exist
+    //    is otherwise a recommendation the app publishes and never shows — the
+    //    exact class of defect the carry rows lived in, and the reason this
+    //    check is here rather than in the parity gate's absence half (that half
+    //    asks about REQUIRED layers; this asks about every row).
+    // The activity vocabulary is `ACT_ID_LABELS` (there is no `ACTS` array on the
+    // engine — reading one would make every row look dead, which is precisely the
+    // false green this check must not have).
+    const acts = Object.keys(k.ACT_ID_LABELS || {});
+    const weathers = ['clear', 'rain', 'wind', 'snow', { rainPercent: 70 }, { windKmh: 45 }];
+    const dead = [];
+    let rowCount = 0;
+    for (const cat of Object.keys(k.SUGGEST)) {
+      for (const row of k.SUGGEST[cat]) {
+        rowCount++;
+        let reachable = false;
+        for (const mode of ['recommended', 'ultralight']) {
+          if (reachable) break;
+          for (const band of k.TEMPS.map((t) => t.key)) {
+            for (const act of acts) {
+              for (const shape of ['day', 'overnight', 'multi']) {
+                for (const weather of weathers) {
+                  if (k.suggestFor(cat, band, act, mode, shape, weather).some((r) => r.name === row.name)) {
+                    reachable = true; break;
+                  }
+                }
+                if (reachable) break;
+              }
+              if (reachable) break;
+            }
+            if (reachable) break;
+          }
+        }
+        if (!reachable) dead.push(cat + ' :: ' + row.name);
+      }
+    }
+    assert.equal(dead.length, 0,
+      `every one of the ${rowCount} catalog rows is renderable by some mode × band × activity × shape × weather (dead: ${JSON.stringify(dead)})`);
+
+    // 6. Cycling's rain hole is closed: rain forces `shell` at every band, so a
+    //    wet 10 °C ride needed a pick its own set could not fill.
+    assert.ok(names('Clothing', 'range8_12', 'cycling', 'recommended', 'day', 'rain').includes('Cycling Rain Shell'),
+      'a wet 10 °C ride is answered with a cycling rain shell (the required shell it had no pick for)');
+    const wetRideShell = k.requiredLayersForMode('Clothing', 'range8_12', 'rain', 'recommended', 'day').req;
+    assert.ok(wetRideShell.indexOf('shell') !== -1
+      && names('Clothing', 'range8_12', 'cycling', 'recommended', 'day', 'rain').some((n) => /Shell|Windbreaker/.test(n)),
+      '…and the required role now has a cycling answer at that band');
+  }
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);
 }

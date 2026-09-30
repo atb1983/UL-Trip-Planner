@@ -65,6 +65,14 @@ const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8
 // pass-through and the ORDER assertions would measure nothing (AGENTS §8:
 // install the module, not just the reader).
 const taxonomySrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'GearTaxonomy.mjs'), 'utf8');
+// GearKit.mjs is the gear ENGINE, and since the private `TYPICAL_LAYER_WEIGHTS`
+// was deleted from GearPackCore it is the ONLY owner of a weight estimate
+// (`estimatedWeight`: the catalog's own grams, then the layer's typical). This
+// sandbox therefore has to install the real module — a stub or an absent
+// bridge makes every packed row 0 g and the whole distribution collapses, which
+// is the defect the estimate-ownership migration exists to prevent. Loading the
+// real engine is also what makes the numbers below the production ones.
+const gearKitSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'GearKit.mjs'), 'utf8');
 // js/card-toggle.mjs owns the ONE collapsible-card switch (markup + wiring).
 // The sandbox loads the real module rather than a stub, so this card's
 // toggle is measured through the same code path as the Weight card's.
@@ -141,6 +149,7 @@ function buildSandbox(opts) {
   // Inject the canonical GearPackCore source before the widget so the
   // widget's `import { _getGhostPacked }` resolves in the sandbox.
   try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* taxonomy is best-effort in tests */ }
+  try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (e) { /* gear engine is best-effort in tests */ }
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort in tests */ }
   try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* toggle owner, best-effort */ }
   return { sandbox: sb };
@@ -653,18 +662,22 @@ async function runTests() {
       + JSON.stringify(label && label[1]) + ')');
     t.assert(/key: 'td_gc_category_card_expanded'/.test(mjsSrc) && /keep: '\.gc-head'/.test(mjsSrc),
       'its OWN storage key, and the head is the element spared while collapsed');
-    // Wired on EVERY repaint: the card is rebuilt from innerHTML on every gear
-    // change, so a once-only wiring would spring open on the next tick.
+    // Wired on every BUILD, and the build is now the RARE path: the card is
+    // patched in place when only the numbers moved (see the
+    // 'no re-render on update' suite), and skipped entirely when nothing
+    // moved. So the toggle is bound once per real rebuild — re-wiring a
+    // surviving button would stack a second click listener and toggle twice
+    // per click, which is a NEW bug the old assertion would have enshrined.
     t.assert(/wireCardToggle\(slotEl/.test(mjsSrc),
-      'the wiring runs against the slot on every render, not once at mount');
-    // Behavioural, and the ONLY way to tell a once-only wiring from a
-    // per-render one: mount again and watch the real owner bind a second time.
+      'the wiring runs against the slot from the build path');
     t.assert(slot._toggleHandlers === 1,
-      'the mount wires the toggle exactly once (got ' + slot._toggleHandlers + ')');
+      'the first build wires the toggle exactly once (got ' + slot._toggleHandlers + ')');
+    // A second mount with the SAME data changes nothing about the card, so it
+    // must not touch the toggle at all.
     sb.sandbox.window.mountGearCategoryWidget(slot);
-    t.assert(slot._toggleHandlers === 2,
-      'a SECOND mount re-wires it — the card is rebuilt from innerHTML on every '
-      + 'gear change, so a once-only wiring would spring open (got ' + slot._toggleHandlers + ')');
+    t.assert(slot._toggleHandlers === 1,
+      'a SECOND mount with unchanged data does NOT re-wire — the surviving button '
+      + 'would otherwise get a second listener (got ' + slot._toggleHandlers + ')');
 
     // Behavioural, through the REAL owner (the harness has no DOM, so the card
     // is hand-built the way the Weight card's own suite builds its).
@@ -723,6 +736,118 @@ async function runTests() {
   });
 
 
+
+  // A placeholder the user never added to their closet is still a packed
+  // item, and the user is right to expect it counted like one — but the
+  // quick-add writer recorded no weight for it, so total weight landed on 0 and
+  // the WHOLE card degenerated: every share 0%, every row 0g, and the bar fell
+  // into its neutral zero-weight placeholder (the reported card: Cook &
+  // Hydration 3 / Essentials 4 / Other 1, all 0g 0%, one flat segment). A
+  // distribution that cannot state a share is not a distribution.
+  //
+  // This asserts the READ, because that is what has to repair the rows already
+  // on disk: no migration, the weight is resolved through the shared seam.
+  await tester.group('a packed placeholder carries a real weight (not 0 g)', (t) => {
+    const sb = buildSandbox({
+      lastApiResult: { totalList: [] },
+      storage: {
+        // Deliberately weightless — the shape the quick-add path wrote.
+        'td_gear_checklist': JSON.stringify({ 'Trail Stove': true, 'Water Filter': true, 'First Aid Kit': true }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Trail Stove': { cat: 'Cook & Hydration', wt: 0 },
+          'Water Filter': { cat: 'Cook & Hydration', wt: 0 },
+          'First Aid Kit': { cat: 'Essentials', wt: 0 }
+        })
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    const html = slot._innerHTML;
+
+    // Both ends are stripped explicitly: a capture that keeps a trailing tag
+    // character compares as '0g<' and silently never equals '0g', which is
+    // exactly the kind of assertion that passes on the bug it was written for.
+    const weights = (html.match(/class="gcd-wt">[^<]*</g) || [])
+      .map(function (m) {
+        return String(m).replace(/^class="gcd-wt">/, '').replace(/<\s*$/, '').trim();
+      });
+    t.assert(weights.length === 2, 'both categories render a row (got ' + JSON.stringify(weights) + ')');
+    t.assert(weights.every(function (w) { return w !== '0g'; }),
+      'no packed placeholder renders at 0 g (got ' + JSON.stringify(weights) + ')');
+    t.assert(/class="gc-seg" style="width:\d+%;background:(?!rgba\()/.test(html),
+      'the bar paints a real category segment, not the neutral zero-weight placeholder');
+    const pcts = (html.match(/class="gcd-pct">([^<]*)</g) || [])
+      .map(function (m) { return parseInt(m.replace(/.*>(\d+)%.*/, '$1'), 10); });
+    t.assert(pcts.length > 0 && pcts.some(function (p) { return p > 0; }),
+      'at least one category states a non-zero share (got ' + JSON.stringify(pcts) + ')');
+
+    // A placeholder whose stored weight IS present still wins: the seam is a
+    // fallback, not an override of a real recorded number.
+    const sb2 = buildSandbox({
+      lastApiResult: { totalList: [] },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Down Parka': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Down Parka': { cat: 'Clothing', wt: 450 } })
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearCategoryWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('450g') !== -1,
+      'a recorded weight is preserved, not re-derived from the name');
+  });
+
+  // THE GAP THIS SUITE HAD. `_ghostWeight` fixed PLACEHOLDER rows, so a ghost
+  // test went green while the rows the user actually packs — owned closet items,
+  // whose `weight` is 0 until someone types one — still read
+  // `Number(item.weight) || 0`. Reported card: 9 packed rows across four
+  // categories, every one `0g 0%`, one flat neutral segment. The card's total IS
+  // the denominator, so one class of weightless rows erases the distribution.
+  await tester.group('an OWNED row with no recorded weight still counts', (t) => {
+    const sb = buildSandbox({
+      // A real closet the user has never weighed: no `weight` field anywhere.
+      lastApiResult: {
+        totalList: [
+          { name: 'Down Parka', category: 'Clothing' },
+          { name: 'Trail Stove', category: 'Cook & Hydration' },
+          { name: 'Water Filter', category: 'Cook & Hydration' },
+          { name: 'First Aid Kit', category: 'Essentials' }
+        ]
+      },
+      storage: {
+        'td_gear_checklist': JSON.stringify({
+          'Down Parka': true, 'Trail Stove': true, 'Water Filter': true, 'First Aid Kit': true
+        })
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    const html = slot._innerHTML;
+
+    const weights = (html.match(/class="gcd-wt">[^<]*</g) || [])
+      .map(function (m) {
+        return String(m).replace(/^class="gcd-wt">/, '').replace(/<\s*$/, '').trim();
+      });
+    t.assert(weights.length === 3, 'three categories render (got ' + JSON.stringify(weights) + ')');
+    t.assert(weights.every(function (w) { return w !== '0g'; }),
+      'no OWNED row renders at 0 g (got ' + JSON.stringify(weights) + ')');
+    t.assert(/class="gc-seg" style="width:\d+%;background:(?!rgba\()/.test(html),
+      'the bar paints real category segments, not the neutral zero-weight placeholder');
+
+    // A recorded weight still wins — the seam estimates only what is missing, so
+    // the card never overrules a number the user entered.
+    const sb2 = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Down Parka', category: 'Clothing', weight: 640 }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Down Parka': true }) }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearCategoryWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('640g') !== -1,
+      'a recorded 640 g is preserved, not replaced by the typical weight');
+  });
 
   return tester.report();
 }

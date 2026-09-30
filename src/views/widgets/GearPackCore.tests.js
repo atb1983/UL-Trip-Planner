@@ -25,6 +25,8 @@ const vm = require('vm');
 const TAXONOMY_DIR = path.join(__dirname, '..', '..', 'services');
 const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'), 'utf8');
 const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8');
+const lastApiResultSrc = fs.readFileSync(
+  path.join(TAXONOMY_DIR, '..', 'stores', 'lastApiResult.mjs'), 'utf8');
 const coreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
 // Canonical weight service (same directory tree as the taxonomy/GearKit
 // modules above): injected so the packed-name key rules can be compared.
@@ -33,6 +35,11 @@ const gearLogicSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearLogicCore.mjs'
 function stripEsm(src) {
   return src
     .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    // `export default x;` → `default x;` is not a statement, so a suite that
+    // strips only `export ` silently fails to parse the WHOLE block. The build's
+    // stripEsmKeywords drops the form; this local copy must too, or a module that
+    // uses it vanishes with no error.
+    .replace(/^\s*export\s+default\s+[^;]*;\s*$/gm, '')
     .replace(/^\s*export\s+/gm, '');
 }
 
@@ -106,6 +113,19 @@ function buildCore(opts) {
   vm.createContext(sb);
   try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (_) {}
   try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (_) {}
+  // The REAL owner of the current trip's result (src/stores/lastApiResult.mjs).
+  // The pack reads the record through `window.ApiResults`, so the sandbox must
+  // install the real store rather than only seeding `lastApiResult` as a bare
+  // fixture — exactly as it installs the real GearKit above. Loading it BEFORE
+  // Core matters: the store publishes `window.lastApiResult = null` at load, so
+  // the test's own fixture has to be applied through it afterwards.
+  try { vm.runInContext(stripEsm(lastApiResultSrc), sb); } catch (_) {}
+  if (win.ApiResults) win.ApiResults.set(opts.lastApiResult || null);
+  // A stub engine, for the one question a real engine cannot answer in a test:
+  // "is this number coming from the ENGINE, or from a private table that
+  // happens to agree?" A sentinel the table could never produce is the only
+  // way to tell a delegation from a coincidence.
+  if ('gearKit' in opts) win.GearKit = opts.gearKit || null;
   // GearLogicCore service (canonical pack-weight aggregation) — the weight
   // surfaces read it off window.GearLogicCore, so the sandbox injects the REAL
   // source. The packed-name key rule must agree with the checklist's
@@ -216,6 +236,112 @@ async function runTests() {
     storage['td_gear_packed_missing'] = '{not json';
     t.assert(JSON.stringify(api._getGhostPacked()) === '{}',
       'corrupt ghost JSON degrades to empty map');
+  });
+
+  // A packed PLACEHOLDER has a weight. Three of the four ghost writers already
+  // fell back to `_typicalWeight`; the quick-add path wrote a bare 0, and a 0-weight
+  // row is not cosmetic — it drags the Category Distribution card's total to 0,
+  // so every share rounds to 0% and the bar paints its neutral placeholder (the
+  // reported card: 3 / 4 / 1 across three categories, all 0g 0%). The seam is
+  // one owner for that number, and it is a FALLBACK: a recorded weight still wins.
+  await tester.group('a placeholder weighs something (ghost weight seam)', (t) => {
+    const { api } = buildCore();
+
+    t.assert(typeof api._ghostWeight === 'function', 'the seam is exported');
+    t.assert(api._ghostWeight({ wt: 450 }, 'Down Parka') === 450,
+      'a recorded weight is never overridden (450 stays 450)');
+    t.assert(api._ghostWeight({ wt: 0 }, 'Bivy') > 0,
+      'a 0-weight placeholder resolves a real typical weight from its name');
+    t.assert(api._ghostWeight(null, 'Bivy') > 0,
+      'a payload-less placeholder still resolves (the reader may only have the name)');
+    t.assert(api._ghostWeight({ wt: 0 }, 'Something Nobody Classified') > 0,
+      'an unclassifiable name still resolves — it must never be 0 again');
+
+    // The writer that was missing the fallback now routes through the seam.
+    const quick = api.gearPackChecklistMutation('add', {
+      name: 'Bivy', ghost: true, missing: true, inCloset: false, category: 'Shelter',
+    });
+    t.assert(quick.ghosts.Bivy && quick.ghosts.Bivy.wt > 0,
+      'quick-adding a weightless placeholder records a real weight (got '
+      + JSON.stringify(quick.ghosts.Bivy) + ')');
+
+    // And a quick-add that DOES know a weight still uses it.
+    const known = api.gearPackChecklistMutation('add', {
+      name: 'Bivy 2', ghost: true, missing: true, inCloset: false, category: 'Shelter', weight: 310,
+    });
+    t.assert(known.ghosts['Bivy 2'].wt === 310,
+      'an explicit weight is still honoured, not replaced by the typical one');
+  });
+
+  // ── Estimation is the ENGINE's job, and this module holds no table ────
+  // This module used to carry `TYPICAL_LAYER_WEIGHTS`, a 31-key duplicate of
+  // the engine's own `TYPICAL_LAYER_ESTIMATE`, and the two had already drifted
+  // (the engine's carry entry was a dead `pack` key, so a surface reading
+  // either table got a different answer for the same layer). Estimation is the
+  // engine's job — "estimations should be done by the gear engine" — so the
+  // duplicate is deleted and every estimate is ASKED.
+  await tester.group('every weight estimate is asked of the gear engine', (t) => {
+    // 1. The private table is gone from the source AND from the public API.
+    // A source read, not a behaviour probe: a table that is merely unused
+    // would pass every behavioural assertion while still being a second
+    // opinion waiting to be read.
+    t.assert(!/var\s+TYPICAL_LAYER_WEIGHTS\s*=/.test(coreSrc),
+      'the private TYPICAL_LAYER_WEIGHTS table is deleted, not merely unused');
+    t.assert(!/TYPICAL_LAYER_WEIGHTS/.test((coreSrc.match(/^export \{[\s\S]*?\};/m) || [''])[0]),
+      'and it is no longer part of the module\'s exported surface');
+    t.assert(/TYPICAL_LAYER_ESTIMATE/.test(gearKitSrc),
+      'the engine still owns the table (GearKit keeps it)');
+
+    // 2. The delegation is PROVEN with a sentinel no private table could
+    // produce. Restoring the old table fails this assertion, which is the
+    // point: a passing suite must mean the engine is asked, not that two
+    // copies currently agree.
+    const asked = [];
+    const sentinel = 1234;
+    const stub = buildCore({
+      gearKit: {
+        estimatedWeight: function (name, layer) { asked.push(name + '/' + layer); return sentinel; },
+      },
+    });
+    t.assert(stub.api._typicalWeight({ name: 'Kestrel 28', _layer: { cls: 'carry' } }) === sentinel,
+      '_typicalWeight returns the ENGINE\'s answer verbatim (a sentinel, not a table value)');
+    t.assert(asked.indexOf('Kestrel 28/carry') !== -1,
+      'and it asked with the item name and its LAYER CLASS (asked: ' + JSON.stringify(asked) + ')');
+
+    // 3. Both public seams route through it, so a placeholder and an owned
+    // row cannot be estimated by two different rules.
+    const seam = buildCore({
+      gearKit: { estimatedWeight: function () { return sentinel; } },
+    });
+    t.assert(seam.api._ghostWeight({ wt: 0 }, 'Anything') === sentinel,
+      '_ghostWeight asks the engine for a weightless placeholder');
+    t.assert(seam.api.gearRowWeight({ name: 'Anything' }) === sentinel,
+      'gearRowWeight asks the engine for a weightless OWNED row');
+    t.assert(seam.api.gearRowWeight({ name: 'Anything', weight: 77 }) === 77,
+      'a recorded weight still wins over any estimate');
+
+    // 2b. The subcategory reaches the classifier. Plenty of gear is classified
+    // by its sub alone — 'Clothing > Static' IS the insulation layer, and a
+    // name like 'R1 Hoody' says nothing — so a row estimated from its name
+    // alone drops to the `accessory` default. Measured on the served app: a
+    // 350 g insulated layer rendered at 60 g. The SENTINEL cannot catch this
+    // (it ignores its arguments), so this asserts the real engine's answer.
+    const real = buildCore();
+    t.assert(real.api.gearRowWeight({ name: 'R1 Hoody', subcategory: 'Clothing>Static' }) === 350,
+      'a row classified by its SUBCATEGORY estimates that layer (350 g insulation), not the 60 g default');
+    t.assert(real.api._ghostWeight({ wt: 0, sub: 'Clothing>Static' }, 'R1 Hoody') === 350,
+      'and the ghost payload\'s own sub does the same');
+    t.assert(real.api.gearRowWeight({ name: 'Cerro del Turrillo', subcategory: 'Clothing>Bottoms' }) === 280,
+      'another sub-only role lands on its own layer typical (280 g bottom)');
+
+    // 4. No engine, no estimate — an honest 0 rather than a private table
+    // quietly answering a question nobody asked. The shell imports GearKit
+    // before any gear widget, so this is the degraded path, not the normal one.
+    const bare = buildCore({ gearKit: null });
+    t.assert(bare.api._typicalWeight({ name: 'Cerro del Turrillo', _layer: { cls: 'insulation' } }) === 0,
+      'without the engine an unknown item estimates 0 (honest), not a private table\'s 350');
+    t.assert(bare.api._typicalWeight({ name: 'Pack', wt: 1100, _layer: { cls: 'carry' } }) === 1100,
+      "but the weight the CALLER declared on the row still applies");
   });
 
   await tester.group('_getPackedState: live checklist beats plan snapshot; legacy arrays heal', (t) => {
@@ -1023,7 +1149,7 @@ async function runTests() {
       'SUG_LAYER_MAP maps winter-fuel to its dedicated pack layer');
   });
 
-  await tester.group('backpack-as-gear: carry row is overnight-gated + SUGGEST carry mapping', (t) => {
+  await tester.group('backpack-as-gear: carry row is shape-SIZED + SUGGEST carry mapping', (t) => {
     const { api: win } = buildCore();
     const items = [
       { name: 'Merino Baselayer', category: 'Clothing' },
@@ -1031,16 +1157,38 @@ async function runTests() {
       { name: 'Trail Shoes', category: 'Clothing' },
       { name: 'Wool Socks', category: 'Clothing' },
     ];
-    // Day trip → no carry recommendation (a daypack isn't required).
+    // A DAY trip now recommends a pack too — a SMALL one. The catalog used to
+    // answer with nothing at all here (`shapes: ['overnight']`), which left
+    // the Backpack group as an empty "0 items / Add gear" dead end with no
+    // reason why (user: "we should have a backpack recommended, at the very
+    // least a small one"). The gate stays in the catalog, where it always
+    // lived; what changed is that it is a SIZE gate with a day answer, not an
+    // all-or-nothing one. Engine doc §12a is deliberately overturned and says
+    // why: its argument — that a 30 L and a 65 L pack must not change your
+    // gear — was never in dispute, but it was answered by removing the bag
+    // from a day trip entirely, and a day trip still needs somewhere to put
+    // its water, shell and lunch. Recommending the BAG changes no gear.
     const day = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' }, { dogComing: true });
-    t.assert(!day.some((m) => m._layer.cls === 'carry'),
-      'day trip does NOT recommend a backpack (carry row gated)');
+    const dayCarry = day.find((m) => m._layer.cls === 'carry');
+    t.assert(!!dayCarry, 'a day trip recommends a pack too (the small one)');
+    t.assert(dayCarry && (dayCarry.name === 'Daypack 20–25 L' || dayCarry._name === 'Daypack 20–25 L'),
+      '…and the day answer is the daypack entry, not the full pack (got "'
+      + ((dayCarry && (dayCarry.name || dayCarry._name)) || 'none') + '")');
+    t.assert(dayCarry && dayCarry.wt === 450,
+      'the daypack carries its catalog weight (450 g), not a per-layer estimate (got '
+      + ((dayCarry && dayCarry.wt) || 'none') + ')');
+    // Exactly ONE carry row per shape — the pack's one-row-per-layer dedupe,
+    // so the two catalog entries can never both surface.
+    t.assert(day.filter((m) => m._layer.cls === 'carry').length === 1,
+      'a day trip draws exactly one pack row');
     // Overnight trip → the SUGGEST Backpack entry surfaces as a carry row.
     const over = win._detectMissingMandatory(items, { tempHigh: 20, tempLow: 12, rain: 0, precip: '0%' }, { dogComing: true, isOvernight: true });
     const overCarry = over.find((m) => m._layer.cls === 'carry');
     t.assert(!!overCarry, 'overnight trip recommends a backpack (carry row)');
-    t.assert(overCarry && (overCarry.name === 'Backpack' || overCarry._name === 'Backpack'),
+    t.assert(overCarry && (overCarry.name === 'Backpack 45–65 L' || overCarry._name === 'Backpack 45–65 L'),
       'carry row uses the shared SUGGEST Backpack entry name');
+    t.assert(overCarry && overCarry.wt === 1100,
+      'the full pack carries its catalog weight (1100 g, got ' + ((overCarry && overCarry.wt) || 'none') + ')');
     t.assert(overCarry && overCarry._thumb === '🎒', 'carry row uses the SUGGEST backpack icon');
     // Polish: the capacity hint is trip-style aware — a 1-night overnighter
     // suggests 20–40 L, a week-long trip 40–70 L (the reason carries it).
@@ -1697,8 +1845,19 @@ async function runTests() {
     const order = a.api._catOrder();
     t.assert(order['Backpack'] === -1,
       'the shared rank map puts Backpack FIRST (before every canonical category)');
-    t.assert(order['Clothing'] === 0 && order['Essentials'] === 5,
-      'every other key keeps the canonical GearTaxonomy ORDER');
+    // Every other key keeps the taxonomy ORDER. Read through the taxonomy rather
+    // than as two literals: the pack now LEADS that order, so a pinned index
+    // pair would have to be re-pinned by every future insertion, and the whole
+    // point of this map is that it never disagrees with the taxonomy.
+    const txOrder = (a.api.window && a.api.window.GearTaxonomy && a.api.window.GearTaxonomy.ORDER)
+      ? Array.prototype.slice.call(a.api.window.GearTaxonomy.ORDER) : null;
+    if (txOrder) {
+      txOrder.filter((c) => c !== 'Backpack').forEach((cat, i) => {
+        t.assert(order[cat] === i, 'rank ' + i + ' is ' + cat + ' (the canonical GearTaxonomy ORDER)');
+      });
+      t.assert(Object.keys(order).length === txOrder.length,
+        'and the map holds exactly the taxonomy set — no second inventory');
+    }
     t.assert(a.api._catIcon('Backpack') === '🎒',
       'the local category carries the pack icon (the taxonomy has no entry)');
     t.assert(a.api._catLabel('Backpack') === 'Backpack',
@@ -1887,16 +2046,20 @@ async function runTests() {
       const label = [c.mode, c.shape, c.weather.name, c.band.name].join('/');
       const seenLayers = {};
       rows.forEach((row) => {
-        // The carry/backpack row is the ONE row whose own category is not a
-        // planned one: the engine deliberately does not plan which bag you
-        // carry (docs/gear-optimizer-engine.md §12a), and the catalog files its
-        // 'Backpack' entry under Essentials. It is filed under its own Backpack
-        // category (GearTaxonomy.BACKPACK — user request: no
-        // 'Essentials > Backpack') and verified against that Essentials entry,
-        // so the relocation documents itself instead of becoming a hole.
+        // The carry row is verified against ITS OWN category, with no
+        // relocation to explain: the pack is a planned category (GearTaxonomy
+        // leads with it, and the engine's ladder requires `carry` at every
+        // band), so its catalog entry is a plan entry of that category. It used
+        // to need this block at all because the row was filed under Backpack
+        // while the entry sat under Essentials — the hole this change closed,
+        // and a special case that would have hidden the hole's return.
         const carryRow = !!(row._layer && row._layer.cls === 'carry');
         const cat = row.category;
-        const planCat = carryRow ? 'Essentials' : cat;
+        if (carryRow && cat !== 'Backpack') {
+          failures.push(label + ': the carry row is filed under ' + cat + ', not its own Backpack category');
+          return;
+        }
+        const planCat = cat;
         if (carryRow && cat !== 'Backpack') {
           failures.push(label + ': the carry row is filed under ' + cat + ', not its own Backpack category');
           return;
@@ -1931,7 +2094,10 @@ async function runTests() {
       });
       // Every required layer of the plan has a row when the closet is empty —
       // that is the "nothing to cover it" gap the optimizer's cells report.
-      ['Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Companion', 'Other'].forEach((cat) => {
+      // The categories are the PLAN'S OWN key set: a hand-written list here is
+      // how the pack went on planning six categories while the engine planned
+      // seven, and the missing one (the pack) went unrecommended and unpinned.
+      Object.keys(plan.categories || {}).forEach((cat) => {
         const catPlan = plan.categories[cat];
         if (!catPlan || catPlan.inShape === false) return;
         (catPlan.required.req || []).forEach((layer) => {
@@ -1941,10 +2107,22 @@ async function runTests() {
           }
         });
       });
-      // Shape: a day plan has no Sleep/Shelter plan and no carry layer row.
-      const hasCarry = rows.some((r) => engineKeyOf(r._layer && r._layer.cls) === 'carry');
+      // Shape: a day plan has no Sleep/Shelter plan, and its pack is the
+      // SMALL one. The carry row itself is no longer shape-absent — the
+      // catalog answers at every shape with the pack sized to the trip — so
+      // what this asserts is the thing that still matters: the pack is
+      // recommended EXACTLY ONCE and its NAME agrees with the shape. A day
+      // trip reaching for the 45–65 L pack would be the regression now.
+      const carryRows = rows.filter((r) => engineKeyOf(r._layer && r._layer.cls) === 'carry');
+      const hasCarry = carryRows.length > 0;
+      if (carryRows.length > 1) {
+        failures.push(label + ': ' + carryRows.length + ' carry rows (the one-row-per-layer dedupe failed)');
+      }
       if (c.shape === 'day') {
-        if (hasCarry) failures.push(label + ': a day trip recommended the carry layer');
+        if (!hasCarry) failures.push(label + ': a day trip recommended no pack');
+        if (hasCarry && /Backpack 45–65 L/.test(String(carryRows[0]._name || carryRows[0].name || ''))) {
+          failures.push(label + ': a day trip was given the OVERNIGHT pack instead of the daypack');
+        }
         if (rows.some((r) => r.category === 'Sleep' || r.category === 'Shelter')) {
           failures.push(label + ': a day trip recommended Sleep/Shelter gear');
         }

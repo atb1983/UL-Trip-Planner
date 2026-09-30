@@ -160,8 +160,12 @@ export const WEATHERS = [
 export const ACTIVITY = 'hiking';
 /** The engine plans these; GearTaxonomy.ORDER is the contract's category list,
  *  and a category the plan does not know is reported as OUT OF CONTRACT rather
- *  than compared (an unplanned category has no right answer to compare to). */
-export const MIN_PLANNED_CATEGORIES = 7;
+ *  than compared (an unplanned category has no right answer to compare to).
+ *  Eight since the pack was promoted into the planned set — `Backpack` is one
+ *  of them, and it is the count that has to notice if it ever stops being
+ *  planned again (a category the plan drops is a category whose recommendation
+ *  no surface has a reason to render). */
+export const MIN_PLANNED_CATEGORIES = 8;
 /** How many OWNED pack rows the sibling half must actually COMPARE before it may
  *  report agreement. A floor larger than zero because "the pack agrees with the
  *  optimizer" is trivially true of no rows: a `_recChecklistName` that came back
@@ -320,7 +324,20 @@ export function kitProjectionFor(GK, plan, cat) {
 export function compareScenario(input) {
   const planNames = input.planNames || [];
   const packPlanNames = input.packPlanNames || [];
-  const panelNames = input.panelNames || [];
+  // An OUT-OF-SHAPE category (a day trip plans no Shelter/Sleep) is not
+  // something the panel can be asked about: the rail does not offer the tab at
+  // all ("a category the selected style does not carry is not offered at all"),
+  // so the panel answers with whatever category it FELL BACK to, and those names
+  // belong to that other category. Comparing them here compared the fallback's
+  // view against a plan that does not exist — which is how promoting the pack
+  // into the taxonomy order reported 'Shelter · day: the panel named a Daypack
+  // outside its own plan', when the panel had in fact been showing the PACK's
+  // card. The panel half is therefore SKIPPED here, and `shapeLeak` keeps the
+  // half that is still meaningful: the PACK is asked about every category, so a
+  // row for a category the trip does not plan is a real finding.
+  const inShape = input.inShape !== false;
+  const panelNames = inShape ? (input.panelNames || []) : [];
+  const panelChipsIn = input.panelChips || [];
   const packNames = input.packNames || [];
   const panelExtra = panelNames.filter((n) => planNames.indexOf(n) === -1);
   const packExtra = packNames.filter((n) => packPlanNames.indexOf(n) === -1);
@@ -357,11 +374,65 @@ export function compareScenario(input) {
     : [];
   const packPickDiffs = exempt ? [] : packPacked.filter((n) =>
     packOwned.indexOf(n) === -1 && panelAnswerNames.indexOf(n) === -1);
-  const shapeLeak = input.inShape === false && (panelNames.length > 0 || packNames.length > 0);
+  const shapeLeak = !inShape && packNames.length > 0;
+  // ═══ THE ABSENCE HALF ═══
+  // Every other half of this gate asks "is what a surface showed correct?",
+  // which is why a recommendation the engine published and NO surface painted
+  // passed it: the pack carried two `carry` rows on a layer no category
+  // declared, `suggestFor` answered with them, and the optimizer's Backpack
+  // column read `pack` while the catalog said `carry` — so the user was told a
+  // pack is recommended and no surface ever showed one (measured: 0 pack chips
+  // across mode × shape). Absence is the one failure mode a name comparison
+  // cannot see, so it is asked directly: every REQUIRED layer the plan names
+  // must have SOMETHING in the panel's own answer for it.
+  //
+  // Scoped to required layers only. An OPTIONAL column is honestly allowed to
+  // be empty (the panel's own rule: "Optional columns are therefore left
+  // honestly empty when the closet has nothing for them"), and an `anyOf`
+  // group is satisfied by any ONE of its members, so a group is only invisible
+  // when no member answered.
+  const invisible = [];
+  const unanswered = [];
+  if (inShape && input.requiredLayers) {
+    const rendered = new Set();
+    for (const c of panelChipsIn) rendered.add(c.layer);
+    for (const l of (input.renderedLayers || [])) rendered.add(l);
+    const planLayers = input.planLayers || null;
+    // Documented exemption, with its reason: ULTRALIGHT answers a Sleep cell the
+    // documented way — "clothes you sleep in beat a purchase suggestion" — by
+    // lending the cell a CLOTHING item, so the chip it draws carries the
+    // BORROWED layer (`static`) rather than the sleep role it is answering. The
+    // requirement IS met; only its layer attribute is a different name. Judged
+    // from the mode and category the panel itself switched on, not from a list
+    // of layers that would rot.
+    const reuseExempt = input.crossCategoryReuse === true;
+    for (const req of input.requiredLayers) {
+      // A requirement is EITHER one layer or an alternative GROUP, and a group
+      // is satisfied by ONE of its members: the tent answering Shelter's
+      // [tent, tarp, bivy] is the requirement met, so demanding a chip for the
+      // tarp as well would fail a correct surface on a correct plan.
+      const layers = Array.isArray(req) ? req : [req];
+      let answeredHere = false;
+      for (const l of layers) if (rendered.has(l)) { answeredHere = true; break; }
+      if (answeredHere || reuseExempt) continue;
+      const label = layers.join(' | ');
+      // …and the half that is about RECOMMENDATIONS, not about coverage: only a
+      // layer the engine's own plan has a catalog row for can be "a
+      // recommendation nothing rendered". A required role the CATALOG cannot
+      // answer at this band is a different defect (the engine demanding gear it
+      // has no pick for — e.g. a `shell` at 22 °C in rain, where the catalog's
+      // technical shell is band-limited) and is REPORTED below rather than
+      // failed here, because answering it is a gear-policy decision, not a
+      // surface fix.
+      if (!planLayers || layers.some((l) => planLayers.has(l))) invisible.push(label);
+      else unanswered.push(label);
+    }
+  }
   // The layer half. Only chips that carry both halves of their identity are
   // looked at, and only when the sweep supplied the spec — an unknown layer is
-  // a finding, not a skip.
-  const panelChips = input.panelChips || [];
+  // a finding, not a skip. Skipped for an out-of-shape category for the reason
+  // above: those chips are the fallback view's, not this category's.
+  const panelChips = inShape ? panelChipsIn : [];
   const layerExtra = input.panelSpec
     ? panelChips.filter((c) => !layerAdmitted(input.panelSpec, c.layer))
       .map((c) => c.name + ' [' + c.layer + ']')
@@ -377,13 +448,15 @@ export function compareScenario(input) {
     : [];
   return {
     drift: panelExtra.length > 0 || packExtra.length > 0 || layerExtra.length > 0
-      || kitExtra.length > 0 || shapeLeak
+      || kitExtra.length > 0 || shapeLeak || invisible.length > 0
       || packNotAnswered.length > 0 || packNotInSummary.length > 0,
     panelExtra,
     packExtra,
     layerExtra,
     kitExtra,
     shapeLeak,
+    invisible,
+    unanswered,
     packNotAnswered,
     packNotInSummary,
     packPickDiffs,
@@ -578,7 +651,14 @@ export function panelAnswersFor(H, scenario, panelFile = PANEL_BASENAME) {
   for (const c of chips) if (catalogNames.indexOf(c.name) === -1) catalogNames.push(c.name);
   const answerNames = catalogNames.slice();
   for (const n of ownedNames) if (answerNames.indexOf(n) === -1) answerNames.push(n);
-  return { chips: chips, catalogNames: catalogNames, ownedNames: ownedNames, answerNames: answerNames, summaryNames: readSummaryNames(html) };
+  return {
+    chips: chips,
+    catalogNames: catalogNames,
+    ownedNames: ownedNames,
+    answerNames: answerNames,
+    summaryNames: readSummaryNames(html),
+    renderedLayers: readRenderedLayers(html, scenario.cat),
+  };
 }
 
 /** The catalog NAMES the optimizer's chips carry (one per chip). */
@@ -588,6 +668,26 @@ export function panelNamesFor(H, scenario, panelFile = PANEL_BASENAME) {
     if (names.indexOf(c.name) === -1) names.push(c.name);
   }
   return names;
+}
+
+/** EVERY layer the mount drew a chip on — catalog AND owned. The absence half
+ *  asks "did anything answer this required layer?", and an owned chip is as
+ *  much an answer as a catalog one: a closet that owns the layer means the panel
+ *  has nothing to suggest there, which is the CORRECT render. Read with the
+ *  same both-halves discipline as `readCatalogChips`, and it throws rather than
+ *  reporting a partial list — an absence check fed a shrinking reader invents
+ *  findings, which is the one direction this half must never err in. */
+export function readRenderedLayers(html, label) {
+  const layers = new Set();
+  for (const m of html.matchAll(/data-chip-(?:sug|id)="[^"]*"\s+data-chip-layer="([^"]*)"/g)) {
+    layers.add(decodeAttr(m[1]));
+  }
+  const occurrences = (html.match(/data-chip-layer="/g) || []).length;
+  if (layers.size === 0 && occurrences > 0) {
+    throw new Error('[audit:gear-parity] read 0 layers of ' + occurrences + ' chips for ' + label
+      + ' — the chip markup changed shape and the absence half cannot be trusted.');
+  }
+  return layers;
 }
 
 /** The pack's advisory rows for one scenario, through its own resolver. `packs`
@@ -669,14 +769,23 @@ export async function runGearParityAudit() {
   const pack = loadPackSurface();
 
   const allCategories = GearTaxonomy.ORDER.slice();
-  // Which categories does the ENGINE plan at all? (Backpack is deliberately not
-  // one — docs/gear-optimizer-engine.md §12a — so it has no right answer to
-  // compare against and is reported, not swept.)
+  // Which categories does the ENGINE plan at all? The taxonomy's order is the
+  // contract; a category the plan does not know is reported as OUT OF CONTRACT
+  // rather than compared (an unplanned category has no right answer to compare
+  // against). `Backpack` used to be exactly that — a category the surfaces
+  // displayed and the engine never planned, which is why its carry
+  // recommendation had nowhere to go.
   const probePlan = GK.strategyPlan('recommended', {
     tempKey: GK.bandForTemp(16), activity: ACTIVITY, shape: 'overnight', weather: 'clear',
   });
   const categories = allCategories.filter((c) => !!probePlan.categories[c]);
   const unplanned = allCategories.filter((c) => !probePlan.categories[c]);
+  if (categories.length !== allCategories.length) {
+    throw new Error('[audit:gear-parity] the taxonomy lists ' + allCategories.length
+      + ' categories and the engine plans ' + categories.length + ' (unplanned: ' + unplanned.join(', ')
+      + ') — every taxonomy category must be a PLANNED one; a category the plan '
+      + 'does not answer for is a category whose recommendations no surface can render.');
+  }
   if (categories.length < MIN_PLANNED_CATEGORIES) {
     throw new Error('[audit:gear-parity] the engine plans only ' + categories.length
       + ' categor' + (categories.length === 1 ? 'y' : 'ies') + ' (expected ≥ ' + MIN_PLANNED_CATEGORIES
@@ -689,6 +798,12 @@ export async function runGearParityAudit() {
   const kitCategories = categories.filter((c) => GK.isKit && GK.isKit(c));
   const scenarios = buildScenarios(categories);
   const notes = [];
+  // The absence half's own counters, floored like every other half below: a
+  // sweep that checked nothing would report "nothing invisible" forever.
+  let invisibleDrift = 0;
+  let absenceChecked = 0;
+  const invisibleExamples = [];
+  const unansweredRoles = new Set();
   const severitySplits = [];
   const answered = {};
   let panelNamed = 0;
@@ -756,6 +871,35 @@ export async function runGearParityAudit() {
     const kitPairs = isKitCat ? kitProjectionFor(GK, planPanel, scenario.cat) : null;
     if (kitPairs) kitChecked++;
 
+    // The ABSENCE half's input: the layers this category's plan REQUIRES for
+    // this exact input, from the same requirement spec the ladder half uses (and
+    // the kit projection's ladder for a kit category, since `panelSpec` is null
+    // there). `anyOf` groups are expanded to their members: the group is
+    // satisfied by ONE member, so every member being unrendered is the finding,
+    // while one member answering is enough.
+    const absenceSpec = panelSpec
+      || GK.requiredLayersForMode(scenario.cat, band, panelLadderToken, scenario.mode, scenario.shape);
+    // One entry per REQUIREMENT: a plain layer, or an `anyOf` group kept whole
+    // (the group is satisfied by one member, so it is checked as one).
+    const requiredLayers = (absenceSpec.req || []).map((l) => [l].concat());
+    for (const group of (absenceSpec.anyOf || [])) requiredLayers.push(group.slice());
+    // `Other`'s single role is a presentation bucket, not a layer the panel can
+    // draw a chip on (its own `Other` key is the catalog's layer name, and the
+    // kit view drops it), and `Companion` is plugin-gated: with the Adventure
+    // Team plugin off the panel does not offer the category at all, so demanding
+    // a chip there would be demanding a control the user cannot have.
+    const absenceLayers = requiredLayers
+      .filter((req) => !(req.length === 1 && req[0] === 'Other'))
+      .filter(() => scenario.cat !== 'Other' && scenario.cat !== 'Companion');
+    if (absenceLayers.length) absenceChecked++;
+    // The layers the plan HAS a catalog row for, so the absence half can tell a
+    // recommendation nothing rendered from a role the catalog cannot fill.
+    const planLayers = new Set(((planPanel.categories || {})[scenario.cat] || {}).suggestions || []
+      .map((e) => e.layer));
+    // Ultralight's documented Sleep → Clothing reuse: the cell answers with a
+    // borrowed garment, so the chip's layer is the borrower's.
+    const crossCategoryReuse = scenario.cat === 'Sleep' && scenario.mode === 'ultralight';
+
     panelNamed += panelNames.length;
     packNamed += packNames.length;
     if (panelNames.length || packNames.length) answered[scenario.cat] = (answered[scenario.cat] || 0) + 1;
@@ -763,6 +907,10 @@ export async function runGearParityAudit() {
     const verdict = compareScenario({
       planNames, packPlanNames, panelNames, packNames,
       panelChips, panelSpec, kitPairs,
+      requiredLayers: absenceLayers,
+      renderedLayers: answers.renderedLayers,
+      planLayers,
+      crossCategoryReuse,
       // The sibling half: what the pack would pack, against what the optimizer
       // ANSWERS (chips) and what its Pack Summary LISTS. The summary is a gear
       // list, so it drops intake BY CONTRACT (§12b/§12c) — that exemption is
@@ -780,6 +928,14 @@ export async function runGearParityAudit() {
       + scenario.weather.key + ' · ' + scenario.mode;
     layerDrift += verdict.layerExtra.length;
     kitDrift += verdict.kitExtra.length;
+    for (const l of verdict.invisible) {
+      invisibleDrift++;
+      const line = scenario.cat + '::' + l;
+      if (invisibleExamples.indexOf(line) === -1 && invisibleExamples.length < 12) invisibleExamples.push(line);
+    }
+    for (const l of verdict.unanswered) {
+      unansweredRoles.add(scenario.cat + '::' + l);
+    }
     siblingDrift += verdict.packNotAnswered.length;
     summaryDrift += verdict.packNotInSummary.length;
     // Count only what was actually COMPARED: an exempt scenario's owned rows
@@ -799,7 +955,8 @@ export async function runGearParityAudit() {
         + (verdict.packExtra.length ? '\n    pack names an item outside its own input\'s plan: ' + JSON.stringify(verdict.packExtra) : '')
         + (verdict.packNotAnswered.length ? '\n    the pack would PACK an item the optimizer never answers this weather with: ' + JSON.stringify(verdict.packNotAnswered) : '')
         + (verdict.packNotInSummary.length ? '\n    ...and the simulated Pack Summary does not list it: ' + JSON.stringify(verdict.packNotInSummary) : '')
-        + (verdict.shapeLeak ? '\n    OUT-OF-SHAPE LEAK: panel=' + panelNames.length + ' named, pack=' + packNames.length + ' rows' : ''));
+        + (verdict.invisible.length ? '\n    NOTHING RENDERS this required layer: ' + JSON.stringify(verdict.invisible) + ' (the plan requires it; no chip answered)' : '')
+        + (verdict.shapeLeak ? '\n    OUT-OF-SHAPE LEAK: the pack named ' + packNames.length + ' row(s) for a category the trip does not plan' : ''));
     } else if (verdict.severitySplit && !scenario.weather.structured) {
       // Scoped to the CLASSIC picks on purpose: they are the ones whose input
       // is a bare token (no magnitude to compare), so the report keeps its
@@ -827,6 +984,10 @@ export async function runGearParityAudit() {
     panelNamed,
     packNamed,
     layerDrift,
+    invisibleDrift,
+    absenceChecked,
+    invisibleExamples,
+    unansweredRoles: [...unansweredRoles],
     siblingDrift,
     summaryDrift,
     packedCompared,
@@ -859,6 +1020,15 @@ export function auditFloorProblems(result) {
   // closet answers nothing the pack asks about, would make "the pack agrees with
   // the optimizer" true of ZERO rows — the same green-forever failure mode as a
   // silent reader, one half over.
+  // …and so must the ABSENCE half. It is the half with no floor of its own in
+  // the readers above: a sweep that stopped computing `requiredLayers` (a
+  // renamed spec, a filter that emptied the list) would report "nothing
+  // invisible" for ever, which is exactly the false green this gate exists to
+  // prevent. Every planned category but the two documented exemptions must
+  // contribute at least one required layer to check.
+  if (!(result.absenceChecked > 0)) {
+    problems.push('the absence half never checked a required layer — nothing invisible is not the same as nothing missing');
+  }
   if (!(result.packedCompared >= MIN_OWNED_ROWS)) {
     problems.push('the sibling half compared ' + result.packedCompared + ' OWNED pack row item(s) against'
       + ' the optimizer (expected at least ' + MIN_OWNED_ROWS + ') — a sweep that stopped asking for an'
@@ -889,6 +1059,13 @@ async function main() {
     + ' (kit half covers ' + result.kitChecked + ' scenario(s) across '
     + (result.kitCategories || []).length + ' categor'
     + ((result.kitCategories || []).length === 1 ? 'y' : 'ies') + ': ' + (result.kitCategories || []).join(', ') + ')');
+  console.log('[audit:gear-parity] required layers NOTHING rendered (the absence half): ' + result.invisibleDrift
+    + ' — checked ' + result.absenceChecked + ' scenario(s) with at least one required layer'
+    + (result.invisibleExamples.length ? ' · e.g. ' + result.invisibleExamples.slice(0, 6).join(', ') : ''));
+  if ((result.unansweredRoles || []).length) {
+    console.log('[audit:gear-parity] required roles the CATALOG cannot answer at some bands (reported, never failed — a gear-policy question, not a surface fix): '
+      + result.unansweredRoles.length + ' · ' + result.unansweredRoles.slice(0, 8).join(', '));
+  }
   console.log('[audit:gear-parity] sibling answers compared: ' + result.packedCompared
     + ' OWNED pack row item(s) against the optimizer for the SAME weather — the pack named '
     + result.siblingDrift + ' it never answers with, and ' + result.summaryDrift

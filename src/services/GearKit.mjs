@@ -499,7 +499,13 @@ function fmtWt(g) {
 }
 
 // ═══ Kit categories (no temperature matrix — binary checklists) ══════════
-var KIT_CATS = ['Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+// A category belongs here when its roles are not graded by temperature, so a
+// per-band matrix would either repeat one answer eight times or invent a
+// grading that does not exist. `Backpack` is the newest member for exactly
+// that reason: its single `carry` role is chosen by capacity, its catalog rows
+// are `temp: ['any']`, and painting it as a matrix printed the same daypack
+// recommendation in every band × activity cell. A checklist states it once.
+var KIT_CATS = ['Backpack', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
 function isKit(catKey) { return KIT_CATS.indexOf(catKey) !== -1; }
 
 // ═══ Layer labels — ONE vocabulary for naming a layer to the user ═════════
@@ -582,6 +588,12 @@ function layerLabel(key, catKey, fallback) {
 // these lists with the canonical JSON5 so a spec edit cannot silently drift
 // from the browser recommendation engine.
 var LAYER_CLASSIFIER = {
+  // Vocabulary only — see the fixture's note. `layerFor` answers every
+  // Backpack-category item with `carry` in one branch, so this list is the
+  // documented token set that branch stands for, drift-pinned beside it.
+  'Backpack': {
+    carry: ['backpack', 'daypack', 'pack', 'rucksack', 'day pack', 'framed pack', 'hydration pack']
+  },
   'Clothing': {
     active: ['active', 'base', 't-shirt', 'shirt', 'jersey', 'hoodie', 'hoody', 'sunhoodie', 'sun hoodie', 'tank'],
     static: ['static', 'camp', 'insulation', 'puffy', 'puff', 'down', 'parka', 'fleece', 'midlayer', 'vest', 'sweater'],
@@ -717,12 +729,29 @@ function estimatedWeight(name, layer) {
   return typical != null ? typical : 0;
 }
 
-// Layer-level typical grams, the fallback when no catalog item matches. The
-// engine's copy: a widget must not keep a second table of its own.
+// Layer-level typical grams, the fallback when no catalog item matches. THE
+// ENGINE'S COPY, and now the ONLY one: `GearPackCore`'s private
+// `TYPICAL_LAYER_WEIGHTS` was deleted rather than kept as a fallback, so there
+// is no second opinion to drift (AGENTS §8, "the engine owns every estimate").
+// Every key here is a layer CLASS — the token `_layer()`/`layerFor()` return —
+// and the vocabulary is pinned by the drift test in GearKit.tests.js, which
+// fails on a key that is not a live class AND on a live class with no entry.
+// It is EXPORTED for that check: the table is the engine's public answer to
+// "how heavy is this layer", and a contract nobody can read is a contract
+// nobody can keep honest.
+//
+// The carry entry was the one hole, and it was a typo: the key read `pack`,
+// which is not a layer token anywhere (`LAYER_LABELS` and every `_layer()` rule
+// say `carry`), so the branch was dead and a user's OWN unweighed backpack
+// estimated 0 g — the catalog only rescues it by exact name ('Daypack 20–25 L'),
+// which a pack named for its model ('Kestrel 28') never is. It is the
+// daypack's figure, the smaller of the two carry answers, because a named
+// catalog pack resolves to its own `wt` first (450 g daypack / 1100 g
+// overnight) and this entry is what an unrecognised pack falls back to.
 var TYPICAL_LAYER_ESTIMATE = {
   active: 150, bottom: 280, shoes: 350, socks: 45, gloves: 55,
   insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60,
-  pack: 450, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
+  carry: 450, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
   ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
   filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
   light: 60, repair: 45, sun: 50, other: 100
@@ -742,10 +771,14 @@ function _grams(v) {
 function layerFor(item, catKey) {
   var sub = String(item.subcategory || '').toLowerCase();
   var token = sub;
-  // Backpack main category (Gear Optimizer rail leads with the pack): every
-  // item bucketed there maps to the single 'pack' carry column. Additive —
-  // no other consumer passes this catKey today.
-  if (catKey === 'Backpack') return 'pack';
+  // Backpack main category (the taxonomy's LEADING category, since the pack is
+  // the primary carry): every item bucketed there maps to the single `carry`
+  // column. `carry` — not `pack` — is the token, because it is the one the
+  // catalog publishes, the one `TYPICAL_LAYER_WEIGHTS`/`estimatedWeight` answer
+  // and the one the gear pack's own layer class uses; the panel's column map
+  // points its 'Pack' SUBCATEGORY at it. Additive — no other consumer passes
+  // this catKey today.
+  if (catKey === 'Backpack') return 'carry';
   var name = String(item.name || item.item || '').toLowerCase();
   var gt = token.indexOf('>');
   if (gt >= 0) token = token.slice(gt + 1);
@@ -830,7 +863,24 @@ function layerFor(item, catKey) {
 // The optimizer's matrix and the pack's missing-mandatory list both derive
 // from this: base layers are always required; tiers add more as it gets
 // colder. Weather overrides (rain/wind) are surface concerns applied on top.
+//
+// THE KEY ORDER IS THE TAXONOMY ORDER (Backpack first), and it is load-bearing
+// rather than cosmetic: `strategyPlan` walks `Object.keys(LAYER_SETS)`, so this
+// literal IS the planned set and its order is the order a surface iterating the
+// plan sees. GearKit.tests.js pins the three (ladder / plan / taxonomy) together
+// so a category can never again be added to one and missed by another.
 var LAYER_SETS = {
+  // The pack is a REQUIRED role at EVERY band and EVERY shape (user request:
+  // a daypack on a day trip, a 45–65 L pack on a night out — the size changes,
+  // the fact that you carry something does not). It is the only category whose
+  // requirement is band-independent, which is also why it declares no tiers:
+  // a carry item is chosen by capacity, never by temperature.
+  //
+  // It was absent here while the catalog published two `carry` rows, and that
+  // absence is what made the recommendation invisible: the requirement ladder is
+  // what a surface asks to know what the trip asks for, so a layer with no
+  // entry here is a layer no surface has a reason to render.
+  'Backpack': { anyOf: [], base: ['carry'], tiers: [] },
   'Clothing': {
     anyOf: [],
     // Footwear + socks are ALWAYS required (sandals/liner socks when hot,
@@ -843,6 +893,7 @@ var LAYER_SETS = {
       { at: 1, add: ['shell', 'static'] }
     ]
   },
+  'Companion': { anyOf: [], base: ['dog'], tiers: [{ at: 1, add: ['dog-sleep'] }] },
   'Sleep': {
     anyOf: [],
     base: ['pad', 'bag'],
@@ -874,7 +925,6 @@ var LAYER_SETS = {
   // projection's SUGGESTIONS naming one — the leak the Backpack row is gated
   // against.
   'Essentials': { anyOf: [], base: ['nav', 'first', 'light', 'sun', 'repair'], tiers: [] },
-  'Companion': { anyOf: [], base: ['dog'], tiers: [{ at: 1, add: ['dog-sleep'] }] },
   'Other': { anyOf: [], base: ['Other'], tiers: [] }
 };
 
@@ -1580,7 +1630,13 @@ function strategyPlan(mode, opts) {
   var rawWeather = opts.weather != null ? opts.weather : (opts.rain != null ? opts.rain : '');
   var weather = normWeather(rawWeather, tempLow);
   var categories = {};
-  var categoryKeys = ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+  // The PLANNED set is the ladder's own key set — a category a surface shows
+  // is a category the plan answers for, so a hardcoded list here was a THIRD
+  // copy of the category enum (the taxonomy's `ORDER` and `LAYER_SETS` were the
+  // other two) and it was the copy that went stale: it did not contain
+  // `Backpack`, which is why the plan could not name a pack a surface was
+  // entitled to render. Adding a category to `LAYER_SETS` is now the whole job.
+  var categoryKeys = Object.keys(LAYER_SETS);
   for (var ci = 0; ci < categoryKeys.length; ci++) {
     var category = categoryKeys[ci];
     categories[category] = {
@@ -1875,7 +1931,13 @@ var SUGGEST = {
     // activities); cycling jersey when hot, merino base when cold (cycling)
     { name: 'Merino Base Layer',    icon: '👕', layer: 'active', wt: '150 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },
     { name: 'Windshirt',            icon: '👕', layer: 'active', wt: '56 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Sun Hoody',            icon: '👕', layer: 'active', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Sun Hoody',            icon: '👕', layer: 'active', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'] },
+    // Running's own active layer. It used to be handed the hiking `Sun Hoody`
+    // — a long-sleeved hiking shirt — because running had NO row of its own on
+    // this axis (user: "we shouldn't recommend a trail sandal for running …
+    // running shirt etc."). A hoody is the wrong garment for running even where
+    // the temperature is right, so the row is named for the sport.
+    { name: 'Running Tee',          icon: '👕', layer: 'active', wt: '110 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['running'] },
     { name: 'Cycling Jersey',       icon: '🚴', layer: 'active', wt: '150 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
     { name: 'Merino Cycling Base',  icon: '👕', layer: 'active', wt: '180 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], recommended: true },
     // bottom — insulated deep cold, softshell mild, trail pants warm (foot
@@ -1883,21 +1945,37 @@ var SUGGEST = {
     // (cycling)
     { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true },
     { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'] },
+    // Running's own bottoms. The hiking `Trail Pants / Shorts` row covers two
+    // garments and names neither, so a runner was handed hiking shorts; these
+    // are the sport's two answers (tights when it is cold, shorts when it is
+    // not) and they are what `shoes`/`socks` below are matched against.
+    { name: 'Running Tights',       icon: '👖', layer: 'bottom', wt: '190 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['running'] },
+    { name: 'Running Shorts',       icon: '🩳', layer: 'bottom', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['running'] },
     { name: 'Padded Cycling Shorts', icon: '🩳', layer: 'bottom', wt: '230 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
     { name: 'Cycling Tights',       icon: '👖', layer: 'bottom', wt: '320 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], recommended: true },
     // shoes — ALWAYS required: boots/trail runners for the cold/mild bands,
-    // sandals for the hot bands (foot activities). Cycling needs stiff-soled
-    // shoes, NOT sandals (user report) — the cycling rows get their own pick
-    // at every band.
+    // sandals for the hot bands. Cycling needs stiff-soled shoes, NOT sandals
+    // (user report) — the cycling rows get their own pick at every band.
     { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], recommended: true },
-    { name: 'Trail Sandals',        icon: '🩴', layer: 'shoes',  wt: '420 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    // Sandals are a WALKING/HIKING choice and are NOT offered to a runner:
+    // nothing else in the row was activity-split, so a 30 °C run was handed
+    // trail sandals (the user report). The axis already carried every other
+    // sport's own answer, so this is the one token that makes the row say what
+    // it means. `shoes` is still REQUIRED at every band, so a runner is not left
+    // with an empty column — `Trail Running Shoes` answers it.
+    { name: 'Trail Sandals',        icon: '🩴', layer: 'shoes',  wt: '420 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking'] },
     { name: 'Cycling Shoes',        icon: '👟', layer: 'shoes',  wt: '750 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], recommended: true },
     // socks — ALWAYS required: merino for the cold/mild bands, liner socks
     // for the hot bands (foot activities); cycling socks at every band
     // (cycling)
     { name: 'Merino Wool Hiking Socks', icon: '🧦', layer: 'socks', wt: '60 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'], recommended: true },
-    { name: 'Ankle Liner Socks',        icon: '🧦', layer: 'socks', wt: '30 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Ankle Liner Socks',        icon: '🧦', layer: 'socks', wt: '30 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'] },
+    // Running's own socks. A liner sock is a hiking answer: thin, low-cut, and
+    // it is the sock that makes a boot tolerable over distance. A run wants a
+    // technical sock with a cuff, so the sport gets its own row rather than
+    // inheriting the generic one.
+    { name: 'Running Socks',            icon: '🧦', layer: 'socks', wt: '45 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['running'] },
     { name: 'Cycling Socks',            icon: '🧦', layer: 'socks', wt: '40 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], recommended: true },
     // shell — softshell deep cold, rain shell mild/wet (foot activities);
     // cycling windbreaker mild-hot, softshell deep cold (cycling)
@@ -1912,8 +1990,42 @@ var SUGGEST = {
     // weather-blind lookup — scoping it to wind deleted it from the
     // optimizer's clear-weather rail projection. `weather` means "only in
     // this weather"; `preferWind` means "this is the answer in wind".
-    { name: 'Cycling Windbreaker',  icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['cycling'], preferWind: true },
+    { name: 'Cycling Windbreaker',  icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], preferWind: true },
+    // Cycling's RAIN answer, and the one hole the cycling set had: its
+    // windbreaker is a wind layer and its softshell is a cold one, so a wet
+    // 10 °C ride had a required `shell` (rain forces it at every band) that no
+    // cycling row could fill. `preferWind` because in a gale this IS the
+    // wind-preferred answer — the same rule the foot rows' windbreaker obeys.
+    { name: 'Cycling Rain Shell',   icon: '🧥', layer: 'shell',  wt: '280 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], preferWind: true, replaceOnSevere: true },
     { name: 'Cycling Softshell',    icon: '🧥', layer: 'shell',  wt: '300 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'], recommended: true },
+    // The HOT-CONDITION windbreaker, and the user's "even in hot conditions I
+    // think we should suggest a windbreaker just in case". Above 15 °C the only
+    // shell rows were the wind-gated `Windbreaker` (so: nothing at all in clear
+    // weather) and the `Rain Shell`, which stops at 15 °C — which also left a
+    // REQUIRED role unfillable: rain forces `shell` at every band, so a 22 °C
+    // shower asked for a shell the catalog could not answer. This row answers
+    // every condition at the two hot bands, so the role is answered and the
+    // clear-weather ridge/shelter case gets its 180 g layer.
+    //
+    // `strategies: ['recommended']` and nothing else: a SUGGESTION the mode can
+    // decline. Ultralight's whole promise is fewer items with a stated risk
+    // (the panel already warns when a pick is off-band), so the mode that
+    // trades warmth for weight is the one that must not be handed a
+    // just-in-case layer. The requirement ladder is deliberately NOT touched: a
+    // windbreaker is not required in 30 °C, it is offered, and `tiers`/`reasons`
+    // stay the engine's answer to "what does this trip need".
+    { name: 'Packable Windbreaker', icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], strategies: ['recommended'] },
+    // The RAIN answer for the two hot bands, in EVERY mode. The parity gate
+    // reported `Clothing::shell` as a required role the catalog cannot answer,
+    // and this is the hole it was reporting: rain forces `shell` at every band,
+    // but the `Rain Shell` stops at 15 °C, so a 22 °C shower asked for a layer
+    // nothing could fill — and gating the windbreaker behind Recommended (as the
+    // user's brief asks) turned that into an ULTRALIGHT hole, which is the one
+    // place a missing rain layer is not an acceptable trade. A light rain shell
+    // is a real garment at 30 °C; it is simply not the same object as the
+    // packable windbreaker, which is why this is a row rather than a widened
+    // band list on `Rain Shell`.
+    { name: 'Light Rain Shell',    icon: '🧥', layer: 'shell',  wt: '200 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },
     // static — down parka deep cold, fleece mild (activity-agnostic). The
     // mild/warm bands have NO static entry of their own: a day hike needs
     // none, and a column the ladder never asked for should stay empty. The
@@ -1931,9 +2043,13 @@ var SUGGEST = {
     // acc — ALWAYS required (headwear): sun hat when hot, buff/gaiter mid,
     // warm beanie deep cold (beanie is the only must); cycling cap when hot
     // (cycling)
-    { name: 'Sun Hat / Cap',        icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Sun Hat / Cap',        icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'] },
     { name: 'Buff / Neck Gaiter',   icon: '🧣', layer: 'acc',    wt: '35 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
     { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },
+    // A run's sun answer is a visor, not a wide-brim hat: a brim flaps on foot
+    // and a cap is what the sport actually wears. Same layer, same requirement,
+    // the sport's own row.
+    { name: 'Running Cap',          icon: '🧢', layer: 'acc',    wt: '30 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['running'] },
     { name: 'Cycling Cap',          icon: '🧢', layer: 'acc',    wt: '30 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
     { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
   ],
@@ -1997,11 +2113,11 @@ var SUGGEST = {
     { name: 'Tent Footprint',   icon: '🪢', layer: 'ground', wt: '150 g', temp: ['any'], act: ['any'] },
     { name: 'Titanium Stakes',  icon: '📌', layer: 'stakes', wt: '60 g', temp: ['any'], act: ['any'] }
   ],
-  'Essentials': [
-    // The carry layer answers at EVERY shape now, with the pack sized to the
-    // trip. It used to be one entry gated `shapes: ['overnight']`, so a day
-    // trip's Backpack group rendered empty — "0 items / ✚ Add gear" with no
-    // pack in it and no reason why (user report: "we should have a backpack
+  'Backpack': [
+    // The carry layer answers at EVERY shape, with the pack sized to the trip.
+    // It used to be one entry gated `shapes: ['overnight']`, so a day trip's
+    // Backpack group rendered empty — "0 items / ✚ Add gear" with no pack in
+    // it and no reason why (user report: "we should have a backpack
     // recommended, at the very least a small one"). The gate lived HERE, in the
     // catalog entry, which was the right PLACE for it; the mistake was making
     // it an ALL-OR-NOTHING gate on a question that is really about SIZE.
@@ -2019,13 +2135,22 @@ var SUGGEST = {
     // never in dispute — but it was answered by removing the pack from a day
     // trip's list entirely, and a day trip still needs somewhere to put its
     // water, shell and lunch. Recommending the BAG does not change the gear.
+    //
+    // They live in their OWN category now, which is what finally made them
+    // reachable: these rows sat in `Essentials` on a `carry` layer, and the
+    // optimizer builds its columns from `GearTaxonomy` SUBS, so `carry` had no
+    // column anywhere and the pack was recommended by the engine and painted by
+    // nothing (measured: 0 pack chips in every mode and shape).
     { name: 'Daypack 20–25 L', icon: '🎒', layer: 'carry', wt: '450 g',  temp: ['any'], act: ['any'], shapes: ['day'] },
-    { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
+    { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] }
+  ],
+  'Essentials': [
     { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], recommended: true },
     { name: 'First Aid Kit',    icon: '⛑️', layer: 'first', wt: '120 g', temp: ['any'], act: ['any'], recommended: true },
-    // Night-out only, for the same reason as the Backpack row above: a day
-    // trip's plan does not ask for one, so the catalog must not answer with one
-    // (the ladder and the catalog read one shape policy — see LAYER_SETS).
+    // Night-out only, because a day trip's plan does not ask for one, so the
+    // catalog must not answer with one (the ladder and the catalog read one
+    // shape policy — see LAYER_SETS). This row is the pack's old neighbour and
+    // kept its gate when the pack moved to its own category.
     { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
     { name: 'Repair Kit / Tape', icon: '🩹', layer: 'repair', wt: '45 g', temp: ['any'], act: ['any'] },
     { name: 'Sunscreen',        icon: '🕶️', layer: 'sun', wt: '50 g', temp: ['any'], act: ['any'] }
@@ -2100,6 +2225,7 @@ var GearKit = {
   isKit: isKit,
   layerFor: layerFor,
   estimatedWeight: estimatedWeight,
+  TYPICAL_LAYER_ESTIMATE: TYPICAL_LAYER_ESTIMATE,
   LAYER_CLASSIFIER: LAYER_CLASSIFIER,
   LAYER_SETS: LAYER_SETS,
   LAYER_SELECTION_POLICY: LAYER_SELECTION_POLICY,

@@ -61,6 +61,7 @@ class SimpleTester {
     buildScenarios, compareScenario, decodeAttr, stripEsm, diffNames, layerAdmitted,
     kitProjectionFor,
     auditFloorProblems, loadPanelHarness, loadPackSurface, panelNamesFor, packNamesFor,
+    readRenderedLayers, readCatalogChips,
     runGearParityAudit,
   } = audit;
   const { GearKit: GK } = await import(pathToFileURL(path.join(ROOT, 'src', 'services', 'GearKit.mjs')).href);
@@ -193,11 +194,25 @@ class SimpleTester {
       && diffNames(['Full Technical Shell'], ['Rain Shell']).join() === 'Full Technical Shell',
       'diffNames states what changed in each direction, not two full plans');
 
-    const leak = compareScenario({
-      planNames: [], packPlanNames: [], panelNames: ['Sleeping Pad'], packNames: [], inShape: false,
+    // The out-of-shape LEAK, after the panel half stopped being asked: an
+    // out-of-shape category has no plan, so what the PANEL renders there belongs
+    // to whatever category it fell back to (the rail does not even offer the tab),
+    // and comparing it to this category's plan compared the fallback's view to a
+    // plan that does not exist. The pack IS asked about every category, so a row
+    // for a category the trip does not plan is still a finding.
+    const packLeak = compareScenario({
+      planNames: [], packPlanNames: [], panelNames: [], packNames: ['Sleeping Pad'], inShape: false,
     });
-    t.assert(leak.drift && leak.shapeLeak,
-      'an out-of-shape category names a sleeping pad → leak, even though no plan contains anything');
+    t.assert(packLeak.drift && packLeak.shapeLeak,
+      'the PACK naming a sleeping pad for a category the trip does not plan → leak, even though no plan contains anything');
+    t.assert(packLeak.panelExtra.length === 0,
+      '…and the panel half is not attributed to a category it was never asked about');
+
+    const panelFallback = compareScenario({
+      planNames: [], packPlanNames: [], panelNames: ['Sun Hoody'], packNames: [], inShape: false,
+    });
+    t.assert(!panelFallback.drift && panelFallback.panelExtra.length === 0,
+      'a fallback view naming its own gear is not a finding against the hidden category');
 
     const quiet = compareScenario({ planNames: [], packPlanNames: [], panelNames: [], packNames: [], inShape: false });
     t.assert(!quiet.drift, 'and out of shape with nothing named is honest, not a leak');
@@ -336,6 +351,99 @@ class SimpleTester {
       'without a supplied projection the half stays off — it cannot invent the comparison');
   });
 
+  // ── the ABSENCE half: a recommendation nothing renders ─────────────────
+  // Every other half of this gate asks whether what a surface SHOWED is right.
+  // None of them can see a recommendation the engine published and no surface
+  // painted — which is exactly how the carry rows lived on a `carry` layer with
+  // no matching column for a whole release: `suggestFor` answered with a
+  // daypack, the user was told a pack was recommended, and zero pack chips were
+  // drawn in any mode or shape.
+  await tester.group('a required layer nothing renders is a finding, not a green sweep', (t) => {
+    const base = { planNames: [], packPlanNames: [], panelNames: [], packNames: [], inShape: true };
+
+    // The shipped defect, as a fixture: the plan recommends a pack on `carry`
+    // and the mount answers with no chip on that layer at all.
+    const packLost = compareScenario(Object.assign({}, base, {
+      requiredLayers: [['carry']], renderedLayers: new Set(), planLayers: new Set(['carry']),
+      panelChips: [],
+    }));
+    t.assert(packLost.drift && packLost.invisible.join() === 'carry',
+      'a required layer the plan recommends and nothing renders is invisible, and it FAILS');
+
+    // Answered by an owned chip: the closet holds the layer, so there is nothing
+    // to suggest — that is the correct render, not a hole.
+    const owned = compareScenario(Object.assign({}, base, {
+      requiredLayers: [['carry']], renderedLayers: new Set(['carry']), planLayers: new Set(['carry']),
+      panelChips: [{ name: 'Osprey Aether 60', layer: 'carry' }],
+    }));
+    t.assert(!owned.drift && owned.invisible.length === 0,
+      'an owned chip answers the layer, so the absence half stays quiet');
+
+    // An alternative GROUP is satisfied by ONE member. Shelter's
+    // [tent, tarp, bivy] answered by the tent is the requirement met; demanding
+    // a chip for the tarp too would fail a correct surface on a correct plan.
+    const group = compareScenario(Object.assign({}, base, {
+      requiredLayers: [['tent', 'tarp', 'bivy']], renderedLayers: new Set(['tent', 'stakes']),
+      planLayers: new Set(['tent', 'stakes']), panelChips: [],
+    }));
+    t.assert(!group.drift && group.invisible.length === 0,
+      'one member of an anyOf group answers the whole group');
+    const noMember = compareScenario(Object.assign({}, base, {
+      requiredLayers: [['tent', 'tarp', 'bivy']], renderedLayers: new Set(['stakes']),
+      planLayers: new Set(['tent', 'stakes']), panelChips: [],
+    }));
+    t.assert(noMember.drift && noMember.invisible.join() === 'tent | tarp | bivy',
+      '…and with NO member answered the group is the finding, named as the group');
+
+    // The documented Ultralight Sleep → Clothing reuse: the cell answers with a
+    // borrowed garment, so the chip carries the borrower's layer, not the sleep
+    // role. Judged from the mode/category the panel switched on.
+    const reused = compareScenario(Object.assign({}, base, {
+      requiredLayers: [['top']], renderedLayers: new Set(['static']), planLayers: new Set(['top']),
+      panelChips: [], crossCategoryReuse: true,
+    }));
+    t.assert(!reused.drift && reused.invisible.length === 0,
+      'a cross-category reuse answers the sleep layer (its chip wears the borrowed layer)');
+
+    // A required role the CATALOG cannot fill at this band is a gear-policy
+    // question, reported rather than failed — the same split the severity
+    // magnitudes use, and for the same reason: it is not a surface fix.
+    const noPick = compareScenario(Object.assign({}, base, {
+      requiredLayers: [['shell']], renderedLayers: new Set(['active']), planLayers: new Set(['active']),
+      panelChips: [],
+    }));
+    t.assert(!noPick.drift && noPick.unanswered.join() === 'shell',
+      'a required role with no catalog row at this band is reported, never failed');
+
+    // Out of shape the half is off entirely: the panel has no tab for the
+    // category, so there is nothing it could have rendered.
+    const hidden = compareScenario(Object.assign({}, base, {
+      requiredLayers: [['pad']], renderedLayers: new Set(), planLayers: new Set(['pad']),
+      panelChips: [], inShape: false,
+    }));
+    t.assert(!hidden.drift && hidden.invisible.length === 0,
+      'an out-of-shape category is not asked what it did not render');
+
+    // Without the required-layer input the half is off — it cannot invent the
+    // question. (A sweep that stopped supplying it is caught by the FLOOR.)
+    const noSpec = compareScenario(Object.assign({}, base, { panelChips: [] }));
+    t.assert(!noSpec.drift && noSpec.invisible.length === 0,
+      'with no requirement spec supplied the absence half stays off');
+  });
+
+  await tester.group('the absence reader refuses to under-read', (t) => {
+    const both = '<span data-chip-sug="Daypack 20\u201325 L" data-chip-layer="carry"></span>'
+      + '<span data-chip-id="7" data-chip-layer="dog"></span>';
+    const layers = readRenderedLayers(both, 'fixture');
+    t.assert(layers.has('carry') && layers.has('dog'),
+      'it reads catalog AND owned chips — an owned chip is as much an answer as a suggested one');
+    let threw = false;
+    try { readRenderedLayers('<span data-chip-layer="carry"></span>', 'fixture'); } catch (_) { threw = true; }
+    t.assert(threw, 'a chip that lost its attributes throws instead of reporting every layer missing');
+    t.assert(readRenderedLayers('<div>no chips at all</div>', 'fixture').size === 0,
+      'genuinely empty markup is empty, not an error');
+  });
+
   // ── what the chip attribute carries back to the plan's spelling ────────
   await tester.group('a chip name decodes to the plan spelling', (t) => {
     t.assert(decodeAttr('Fleece &amp; Grid Jacket') === 'Fleece & Grid Jacket', '&amp; decodes');
@@ -358,8 +466,20 @@ class SimpleTester {
 
   // ── the anti-no-op floor is driven with a SILENT surface ───────────────
   await tester.group('a surface that renders nothing cannot pass the floor', (t) => {
-    const ok = { categories: ['A', 'B'], scenarios: 12, panelNamed: 9, packNamed: 4, answered: { A: 3, B: 1 }, kitChecked: 4, packedCompared: MIN_OWNED_ROWS };
+    // `absenceChecked` is the ABSENCE half's own counter: a sweep that stopped
+    // computing required layers would report "nothing invisible" for ever, which
+    // is the same green-forever failure this floor exists to prevent — so the
+    // healthy fixture has to carry it, and a silent one has to lose it.
+    const ok = {
+      categories: ['A', 'B'], scenarios: 12, panelNamed: 9, packNamed: 4,
+      answered: { A: 3, B: 1 }, kitChecked: 4, packedCompared: MIN_OWNED_ROWS,
+      absenceChecked: 5,
+    };
     t.assert(auditFloorProblems(ok).length === 0, 'a sweep that read every category has no floor problem');
+
+    const silentAbsence = auditFloorProblems(Object.assign({}, ok, { absenceChecked: 0 }));
+    t.assert(silentAbsence.length === 1 && /absence half/.test(silentAbsence[0]),
+      'a sweep whose absence half checked nothing is refused, not rewarded');
 
     const silentPanel = auditFloorProblems(Object.assign({}, ok, { panelNamed: 0 }));
     t.assert(silentPanel.length === 1 && /optimizer/.test(silentPanel[0]),

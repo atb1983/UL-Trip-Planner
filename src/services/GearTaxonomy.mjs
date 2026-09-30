@@ -47,14 +47,61 @@
  * `/js/services/GearTaxonomy.mjs` URL.
  */
 
+// ═══ Backpack — a CATEGORY, not an Essentials subcategory ════════════════
+// docs/backpack-gear-feature.md §3.1a made an owned backpack a first-class,
+// capacity-aware item. It was stored as `Essentials 🧭>Pack`, and every surface
+// then routed it back out into its own Backpack group — so the stored value and
+// the displayed category said two different things (the user's report: a
+// "Backpack" row still arriving under Essentials). It is a category now, with
+// ONE owner for its four facts: the pack's groups/tabs, the optimizer's rail
+// and the edit dialog all read these instead of keeping private copies.
+//
+// It LEADS `ORDER` (user request: the pack is the primary carry, so its group,
+// tab and rail entry come before every other category — the same precedence the
+// gear closet's chip row and the pack's own `_catOrder` already give it).
+//
+// It is IN the planned set, and that is a correction rather than a feature: the
+// engine publishes a carry recommendation for every trip (`SUGGEST.Backpack` —
+// a daypack at a day shape, a pack at an overnight one) on layer `carry`, and a
+// category the engine plans but no surface renders is a recommendation with no
+// renderable home — the optimizer's columns come from `subs`, so `carry` had no
+// column and the pack was invisible in the simulator in EVERY mode and shape
+// (measured: 0 pack chips across mode × shape, while `suggestFor` answered with
+// the row). Keeping it out of `ORDER` is what made that possible; the old
+// rationale ("the engine does not plan which bag you carry", §12a) is exactly
+// the thing that has to be false for the recommendation to exist at all.
+// `storageId` is the value a gear item STORES ('Backpack 🎒', the emoji-suffixed
+// form every category uses).
+const BACKPACK = Object.freeze({
+  key: 'Backpack',
+  label: 'Backpack',
+  icon: '🎒',
+  color: '#2dd4bf',
+  storageId: 'Backpack 🎒',
+});
+
 const ORDER = Object.freeze([
-  'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other',
+  'Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other',
 ]);
 
 // Canonical category → { label, icon, color, subs }. `subs` is the display
 // taxonomy the gear edit dialog uses; it is intentionally a plain array (the
 // dialog maps id → label itself for its localized pill rows).
+//
+// `subs` is ALSO the optimizer's column list (GearOptimizerPanel builds
+// `CATS[key].cols` from it), which is why a category's subcategories are not
+// decoration: a layer with no subcategory here has no column to render into.
 const CATEGORIES = Object.freeze({
+  // The pack's four facts are read from the `BACKPACK` descriptor above rather
+  // than restated, so the category entry and the closet/rail/dialog owner can
+  // never disagree about the key, icon or colour. `Pack` is the subcategory a
+  // stored backpack already carries (`Essentials 🧭>Pack` before the split,
+  // `Backpack 🎒>Pack` after), so owned packs classify into the `carry` column
+  // with no second migration.
+  'Backpack': {
+    label: BACKPACK.label, icon: BACKPACK.icon, color: BACKPACK.color,
+    subs: Object.freeze(['Pack']),
+  },
   'Clothing': {
     label: 'Clothing', icon: '🧥', color: '#38bdf8',
     // Clothing subcategory ORDER is the body-part progression (user request):
@@ -85,7 +132,7 @@ const CATEGORIES = Object.freeze({
   },
   'Essentials': {
     label: 'Essentials', icon: '🧭', color: '#f59e0b',
-    // NO 'Pack' sub: a backpack is its own CATEGORY (`BACKPACK` below), not an
+    // NO 'Pack' sub: a backpack is its own CATEGORY (`BACKPACK` above), not an
     // Essentials subcategory (user request: "Backpack has its own category
     // called Backpack … remove the Essentials > Backpack subcategory"). Items
     // saved before that split carry `Essentials 🧭>Pack`; they are relocated to
@@ -97,28 +144,6 @@ const CATEGORIES = Object.freeze({
     label: 'Other', icon: '📦', color: '#94a3b8',
     subs: Object.freeze([]),
   },
-});
-
-// ═══ Backpack — a CATEGORY, not an Essentials subcategory ════════════════
-// docs/backpack-gear-feature.md §3.1a made an owned backpack a first-class,
-// capacity-aware item. It was stored as `Essentials 🧭>Pack`, and every surface
-// then routed it back out into its own Backpack group — so the stored value and
-// the displayed category said two different things (the user's report: a
-// "Backpack" row still arriving under Essentials). It is a category now, with
-// ONE owner for its four facts: the pack's groups/tabs, the optimizer's rail
-// and the edit dialog all read these instead of keeping private copies.
-//
-// Deliberately NOT in `ORDER`: the engine plans seven categories and does not
-// plan which bag you carry (docs/gear-optimizer-engine.md §12a), so adding it to
-// the planned set would give `strategyPlan` a category it must answer for.
-// `storageId` is the value a gear item STORES ('Backpack 🎒', the emoji-suffixed
-// form every category uses).
-const BACKPACK = Object.freeze({
-  key: 'Backpack',
-  label: 'Backpack',
-  icon: '🎒',
-  color: '#2dd4bf',
-  storageId: 'Backpack 🎒',
 });
 
 // The legacy subcategory token that means "this is the backpack" — the sub half
@@ -190,6 +215,11 @@ const SHELTER_NAME_RE = /tent|tarp|bivy|bivvy|shelter|groundsheet|ground sheet|f
 // ones. `_normalize` strips a leading number/separator (the weight-estimate
 // fixture's '01. Clothing - …' style keys) before matching.
 const ALIASES = [
+  // Before the broader prefixes: a stored category is the emoji-suffixed
+  // 'Backpack 🎒', and `Backpack` is now a canonical key, so `label/icon/color/
+  // subs` must resolve it instead of falling back to the raw label (which is
+  // what made the new category's own descriptor unreachable by its own id).
+  { re: /^backpack/i, key: 'Backpack' },
   { re: /^cloth/i, key: 'Clothing' },
   { re: /^comp/i, key: 'Companion' },
   { re: /^dog/i, key: 'Companion' },
