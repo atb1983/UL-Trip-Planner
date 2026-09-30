@@ -29,7 +29,7 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-import { _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast } from '/js/widgets/ForecastWidget.mjs';
+import { _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, FORECAST_DAYS_SHOWN } from '/js/widgets/ForecastWidget.mjs';
 import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 // Shared hazard ACTION CARD kit (user request): markup + styles + Remind /
 // Add-to-calendar wiring live in one module consumed by BOTH forecast
@@ -564,7 +564,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // ── 5-Day tab strip (with trip-range tint; no backpack chips) ──
   function _buildDayTabs(wx, tripAware) {
     if (!wx || !Array.isArray(wx.days) || !wx.days.length) return '';
-    var days = wx.days.slice(0, 5), tripWin = _tripWindowFor(wx, tripAware);
+    var days = wx.days.slice(0, FORECAST_DAYS_SHOWN), tripWin = _tripWindowFor(wx, tripAware);
     var legend = (tripWin && tripWin.hasTrip)
       ? '<span class="fcf-sec-meta">' + _esc(_t('widget.forecastFull.tripLegend', 'Green = Trip Days')) + '</span>'
       : '';
@@ -939,7 +939,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // ── Selected-day detail assembly ──────────────────────────────
   function _buildDayDetails(wx, tripAware) {
     if (!wx || !Array.isArray(wx.days) || !wx.days.length) return '';
-    var days = wx.days.slice(0, 5), html = '<div class="fcf-selected-detail">';
+    var days = wx.days.slice(0, FORECAST_DAYS_SHOWN), html = '<div class="fcf-selected-detail">';
     for (var i = 0; i < days.length; i++) {
       var day = days[i];
       if (!day) continue;

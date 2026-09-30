@@ -23,6 +23,29 @@
  */
 
 import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
+
+/**
+ * How many forecast days the widgets RENDER.
+ *
+ * This used to be a bare `5` in three places, and it was not a limit anyone had
+ * measured — it was a display cap sitting under data the app had already paid
+ * for. `OpenWeatherMapProvider` asks the provider for SIXTEEN daily days
+ * (`data/2.5/forecast/daily?cnt=16`) and the service hands all sixteen through,
+ * so eleven fetched days were being discarded at the render and nothing on screen
+ * said so (user: "instead of throwing away those weather forecast days, let's add
+ * it to our forecast widgets").
+ *
+ * Sixteen is the provider's own ceiling, not a preference: OpenWeatherMap's
+ * `data/2.5/forecast/daily` caps at 16, so this cannot usefully go higher without
+ * changing provider. The HOURLY horizon is the separate and much smaller limit —
+ * the 3-hourly endpoint returns 5 days on the free tier — which is why the
+ * per-day hourly strip simply renders nothing for days 6–16. That is already
+ * guarded (`Array.isArray(day.hourly)` + a `length > 0` check at every reader), so
+ * a long-range day is a day card without an hourly strip rather than a broken one.
+ *
+ * Exported so the full panel cannot drift back to a private copy of the number.
+ */
+export var FORECAST_DAYS_SHOWN = 16;
 // Shared hazard ACTION CARD kit (user request): the Today hazard area is the
 // same fcf-haz-card list as Forecast Detail — same markup, styles and
 // Remind / Add-to-calendar actions, all from one shared module.
@@ -759,7 +782,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       return;
     }
 
-    var days = weather.days.slice(0, 5);
+    var days = weather.days.slice(0, FORECAST_DAYS_SHOWN);
 
     // Trip day-range (user request): resolve once so the day-card loop and
     // the note share one truth. A mount that did not declare a trip context
