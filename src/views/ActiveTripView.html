@@ -3745,13 +3745,25 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    /* 28px, not the 22px it shipped at: this is a CONTROL now (a real
+       <button> with its own destination), and 22px was never a target anyone
+       could hit on purpose. 44px on coarse pointers is the coarse-pointer block
+       below, the same treatment .ha-tool-chip already gets. */
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    padding: 0;
+    margin: 0;
     border-radius: 999px;
-    font-size: 12px;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 14px;
     line-height: 1;
     cursor: pointer;
-    transition: transform 0.15s ease;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .at-wx-warn-bell:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   .at-wx-warn-bell.high {
@@ -3766,27 +3778,6 @@
 
   .at-wx-warn-bell:hover {
     transform: translateY(-1px);
-  }
-
-  .at-wx-warn-bell .at-wx-warn-count {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    min-width: 15px;
-    height: 15px;
-    padding: 0 3px;
-    border-radius: 999px;
-    background: #ef4444;
-    color: #fff;
-    font-size: 9px;
-    font-weight: 900;
-    line-height: 15px;
-    text-align: center;
-    box-shadow: 0 0 0 2px rgba(10, 14, 24, 0.9);
-  }
-
-  .at-wx-warn-bell.med .at-wx-warn-count {
-    background: #f59e0b;
   }
 
   /* ── Trip header: ⋯ more menu ───────────────────────────────────── */
@@ -5140,11 +5131,22 @@
     padding: 6px 12px;
     white-space: normal;
   }
+  /* The weather cell's first LINE is the reading plus the advisory bell. The
+     bell is a sibling of the reading, not a child (see the template note), and
+     this row is what puts them side by side without making the bell a third
+     line — the capsule is two lines tall by contract (reading, then hi/lo). */
+  .ha-telemetry-capsule .ha-wx-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
   .ha-telemetry-capsule .ha-wx {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
+    flex: 1 1 auto;
   }
   .ha-telemetry-capsule .ha-wx .wx-ico {
     font-size: var(--ha-wx-ico, 22px);
@@ -5281,7 +5283,7 @@
     transition: color 0.3s ease;
   }
   /* Hero hazards */
-  .ha-telemetry-capsule .ha-wx .wx-warn {
+  .ha-telemetry-capsule .ha-wx-row .wx-warn {
     display: inline-flex;
     align-items: center;
     gap: 3px;
@@ -5337,7 +5339,7 @@
     white-space: nowrap;
   }
 
-  .ha-wx .wx-warn { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+  .ha-wx-row .wx-warn { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
   /* No adjacent title inside the overlay — neutralize the global badge's
      title-adjacent margin so it hugs the capsule corner cleanly. The
      default .plugin-demo-badge is a translucent gold wash; over the
@@ -5694,10 +5696,21 @@
   }
   .ha-tool-name { font-weight: 800; }
   .ha-tool-status { color: inherit; font-size: 8.5px; font-weight: 700; }
-  /* Keep the mockup-scale compact chip on desktop while restoring the full
-     touch target on coarse-pointer devices. */
+  /* Touch targets: the hero is a dense desktop banner, and on a coarse pointer
+     the mockup-scale controls fell BELOW the 44x44 floor — measured on a 390px
+     iPhone: the primary CTA 884x36, the weather reading 135x27, the ⋯ menu
+     34x34, "Review Warnings" 151x29, and the advisory bell 22x22. The two tool
+     chips already had this treatment; these are the rest of the hero's
+     controls, in ONE block so the next control added to the banner is measured
+     against the same line. min-height (not height) so a two-line label still
+     grows downward instead of clipping. */
   @media (pointer: coarse) {
     .ha-tool-chip { min-height: 44px; }
+    .hero-footer .btn-step-action { min-height: 44px; }
+    .at-trip-more-btn { min-width: 44px; min-height: 44px; }
+    .ha-telemetry-capsule .ha-wx { min-height: 44px; }
+    .at-wx-warn-bell { width: 44px; height: 44px; min-width: 44px; }
+    .hero-footer .hint-warn-btn { min-height: 44px; }
   }
   /* Journal nudge + legacy dead-weight audit moved into the Wrap hub
      (post-finish checklist) — their hero CSS was removed with the blocks. */

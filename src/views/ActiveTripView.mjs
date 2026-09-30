@@ -874,13 +874,24 @@ var AT_HERO_TEMPLATE = `
            Line 1: current temperature (big).
            Line 2: daily hi/lo with canonical color grading. -->
       <div class="ha-tel-cell ha-tel-wx">
-        <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria">
-          <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
-           <div class="wx-main">
+        <div class="ha-wx-row">
+          <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria">
+            <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
+            <div class="wx-main">
               <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag" data-i18n="at.hero.wx.now">Now</span> <span class="wx-temp-val">--°C</span></div>
-             <div class="wx-warn" id="at-hero-wx-warn"></div>
-      </div>
-    </div>
+            </div>
+          </div>
+          <!-- The advisory bell is a SIBLING of the weather cell, never a child
+               of it. It used to be a role=button / tabindex=0 span INSIDE the
+               weather cell's own role=button — a control inside a control: a
+               second tab stop announcing an action the parent already offers, in
+               a 22px box, and one the bell itself never handled (it only worked
+               by bubbling). Worse, the two offered DIFFERENT destinations: the
+               cell opens the Forecast briefing, the bell means "show me the
+               advisories". One affordance, one destination — the cell is the
+               forecast, the bell is the advisories review. -->
+          <div class="wx-warn" id="at-hero-wx-warn"></div>
+        </div><!-- /.ha-wx-row -->
         <div class="wx-hilo">
           <span class="wx-hi" data-bind="at-header-wx-hi">--°</span>
           <span class="wx-lo" data-bind="at-header-wx-lo">--°</span>
@@ -905,6 +916,15 @@ var AT_HERO_TEMPLATE = `
   <!-- Mission score + ⋯ menu (far-right, centered against the combined
        title/chip block). -->
   <div class="ha-row1-end">
+    <!-- Emergency SOS chip: the contact set in the User Profile full panel
+         (td_user_profile → emergencyName/emergencyPhone). Red SOS pill,
+         hidden when no contact is configured. Hydrated by atHydrateHeroSos.
+         It used to sit in the chip row, which is HOVER-REVEALED on pointer
+         devices — an emergency contact one hover away is the wrong thing to
+         hide, and it was the only chip whose absence nobody would notice until
+         it mattered. It lives here instead, beside the score and the ⋯ menu,
+         which are always on screen. -->
+    <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
     <!-- Mission score: canonical circular HeroRing (same ring as the Trip
          Designer hero — shared SVG + dashoffset). Score-driven color is
          applied inline by atHydrateOverview. -->
@@ -984,10 +1004,6 @@ var AT_HERO_TEMPLATE = `
          to the BPW chip; the row never shares a glyph). Hidden when the
          gearManager plugin is off. Hydrated by atHydrateHeroGearPacked. -->
     <span class="trip-chip ha-stat" data-stat="gear" hidden><span class="trip-chip-ico" aria-hidden="true">🧰</span><span class="trip-chip-txt" data-bind="at-hero-gear-packed"></span></span>
-    <!-- Emergency SOS chip: the contact set in the User Profile full panel
-         (td_user_profile → emergencyName/emergencyPhone). Red SOS pill,
-         hidden when no contact is configured. Hydrated by atHydrateHeroSos. -->
-    <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
   </div>
   </div><!-- /.ha-chips-slot -->
   </div><!-- /.ha-top-grid -->
@@ -998,7 +1014,7 @@ var AT_HERO_TEMPLATE = `
        tools through the existing rail/panel surfaces; they are deliberately
        not represented as mandatory nodes here. The explicit rails keep the
        connectors centered against the milestone buttons at every width. -->
-  <div class="ha-roadmap" id="at-rm-stepper" role="group" aria-label="Trip roadmap">
+  <div class="ha-roadmap" id="at-rm-stepper" role="group" aria-label="Trip roadmap" data-i18n-aria-label="at.roadmap.aria">
     <button type="button" class="ha-step" id="rm-step-weather" data-rm-step="weather">
       <span class="ha-node" aria-hidden="true">
         <span class="ha-si" data-bind="rm-step-icon-weather">${(window.UL_ICONS || {}).svgCloudSun || ''}️</span>
@@ -1008,7 +1024,7 @@ var AT_HERO_TEMPLATE = `
         <span class="ha-sl">Brief</span>
         <span class="ha-ss" data-bind="rm-step-state-weather">Pending</span>
       </span>
-      <span class="rm-weather-badge" id="rm-weather-badge" hidden aria-label="Weather warnings"></span>
+      <span class="rm-weather-badge" id="rm-weather-badge" hidden aria-label="Weather advisories" data-i18n-aria-label="at.bell.aria"></span>
     </button>
     <span class="ha-road-track" id="track-1" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
     <button type="button" class="ha-step" id="rm-step-ontrail" data-rm-step="ontrail">
@@ -1034,7 +1050,7 @@ var AT_HERO_TEMPLATE = `
     </button>
   </div>
   <!-- Wrap Hub: Horizontal 4-card action strip for finished expedition -->
-  <div class="at-wrap-hub" id="at-wrap-hub" hidden aria-label="Expedition wrap actions">
+  <div class="at-wrap-hub" id="at-wrap-hub" hidden aria-label="Expedition wrap actions" data-i18n="at.wrapHub.aria">
     <div class="at-wrap-hub-header">
       <div class="at-wrap-header-info">
         <span class="at-wrap-trophy-icon" aria-hidden="true">🏆</span>
@@ -1218,7 +1234,7 @@ var AT_HERO_TEMPLATE = `
            every waypoint is checked in, and while a Review Warnings /
            Review gear pack action is still owed (atFooterReviewPending). -->
       <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
-           aria-label="Current location — open waypoint check-in">
+           aria-label="Current location — open waypoint check-in" data-i18n-aria-label="at.currentLoc.aria">
         <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
         <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
         <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
@@ -1232,7 +1248,7 @@ var AT_HERO_TEMPLATE = `
            Warnings widget, flashing it for a few seconds. Wired by
            atWireFooterWarnBtn (click/keyboard), shown/hidden by
            atHydrateDeployBtn. -->
-       <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings">
+       <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
          <span aria-hidden="true">🚩</span> <span class="warn-btn-label">Review Warnings</span>
       </button>
        <!-- Gear-pack caution (user request): shown while the gearManager
@@ -1242,7 +1258,7 @@ var AT_HERO_TEMPLATE = `
             gear-checklist full panel where the pack gets packed + confirmed
             (Confirm Gear Packed → globalFinishPacking). Shown/hidden by
             atHydrateDeployBtn, wired by atWireFooterGearBtn. -->
-       <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)">
+       <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)" data-i18n-aria-label="at.footer.gearAria">
          <span aria-hidden="true">🎒</span> <span class="gear-btn-label">Review gear pack (optional)</span>
       </button>
     </div>
@@ -1265,36 +1281,36 @@ var AT_HERO_TEMPLATE = `
     </div>
     <span class="hf-tool-sep" aria-hidden="true"></span>
     <div class="hf-btn-group">
-      <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup">
+      <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
         <span class="deploy-icon" aria-hidden="true">🚀</span>
-        <span class="deploy-label">START TRIP (DEPART ON TRAIL)</span>
+        <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
       </button>
       <!-- User request: the CONFIRM WEATHER BRIEFING CTA matches the hero
            CTA color (amber, same .btn-step-action.amber as #at-deploy-btn)
            instead of the old cyan — the step reads as one continuous CTA.
            warn-red/warn-amber still override on advisories. -->
-      <button type="button" class="btn-step-action amber confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm conditions briefing">
+      <button type="button" class="btn-step-action amber confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm conditions briefing" data-i18n-aria-label="at.cta.confirmBriefingAria">
         <span class="cta-ico" aria-hidden="true">✅</span>
-        <span class="cta-label">CONFIRM CONDITIONS BRIEFING</span>
+        <span class="cta-label" data-i18n="at.cta.confirmBriefing">CONFIRM CONDITIONS BRIEFING</span>
       </button>
-      <button type="button" class="btn-step-action emerald confirm-cta confirm-gear" id="at-confirm-gear-cta" style="display:none;" title="Confirm gear packing" aria-label="Confirm gear packing">
+      <button type="button" class="btn-step-action emerald confirm-cta confirm-gear" id="at-confirm-gear-cta" style="display:none;" title="Confirm gear packing" aria-label="Confirm gear packing" data-i18n-aria-label="at.cta.reviewGearAria" data-i18n-title="at.cta.reviewGearTitle">
         <span class="cta-ico" aria-hidden="true">🎒</span>
-        <span class="cta-label">CONFIRM GEAR PACK</span>
+        <span class="cta-label" data-i18n="at.cta.reviewGear">CONFIRM GEAR PACK</span>
       </button>
       <!-- User request: once the trip is LIVE the trail step's deploy row
            shows this CTA instead of the deploy button — LOG MY TRIP is what
            moves the user to the Journal (deploy itself keeps them on the
            trail step). Shown/hidden by atHydrateDeployBtn. -->
-      <button type="button" class="btn-step-action purple confirm-cta confirm-log" id="at-log-trip-cta" style="display:none;" title="Log your trip in the Journal" aria-label="Log my trip">
+      <button type="button" class="btn-step-action purple confirm-cta confirm-log" id="at-log-trip-cta" style="display:none;" title="Log your trip in the Journal" aria-label="Log my trip" data-i18n-aria-label="at.cta.logTripAria" data-i18n-title="at.cta.logTripTitle">
         <span class="cta-ico" aria-hidden="true">📓</span>
-        <span class="cta-label">LOG MY TRIP IN JOURNAL</span>
+        <span class="cta-label" data-i18n="at.cta.logTrip">LOG MY TRIP IN JOURNAL</span>
       </button>
       <!-- User request: once LOG MY TRIP marks the trail step done, this CTA
            replaces it (the final action of a live trip). Shown/hidden by
            atHydrateDeployBtn. -->
-      <button type="button" class="btn-step-action emerald confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip">
+      <button type="button" class="btn-step-action emerald confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip" data-i18n-aria-label="at.cta.finishTripAria" data-i18n-title="at.cta.finishTripTitle">
         <span class="cta-ico" aria-hidden="true">🏁</span>
-        <span class="cta-label">FINISH TRIP &amp; VIEW SUMMARY</span>
+        <span class="cta-label" data-i18n="at.cta.finishTrip">FINISH TRIP &amp; VIEW SUMMARY</span>
       </button>
     </div>
   </div>
@@ -6420,7 +6436,9 @@ function atHydrateStepper(canvas) {
   // User request: with only caution (MED) advisories pending, the Brief
   // step state line names them instead of claiming "Ready to start" (the
   // deploy CTA is the green confirm+start action for that case).
-  var cautionLabel = warnCounts.med === 1 ? '1 Advisory' : (warnCounts.med || 0) + ' Advisories';
+  var cautionLabel = warnCounts.med === 1
+    ? _atT('at.roadmap.cautionOne', '1 caution advisory')
+    : _atT('at.roadmap.cautionMany', '{n} caution advisories', { n: warnCounts.med || 0 });
   // Wrap node (user request 2026-09): name the finish line. The roadmap's last
   // node is where the trip ENDS, so when the draft carries a destination the
   // node reads "Ends at <place>" instead of the bare "Locked" placeholder — the
@@ -6428,7 +6446,7 @@ function atHydrateStepper(canvas) {
   // the accessible name keeps it too. A real state message outranks it: once the
   // trip is complete this node is the ACTIVE step, and its "Ready to review"
   // call to action keeps the line.
-  var summaryState = state === 'complete' ? 'Ready to review' : 'Locked';
+  var summaryState = state === 'complete' ? _atT('at.roadmap.readyToReview', 'Ready to review') : _atT('at.roadmap.locked', 'Locked');
   var summaryDest = '';
   if (state !== 'complete') {
     try {
@@ -6439,14 +6457,19 @@ function atHydrateStepper(canvas) {
   var summaryLine = (state !== 'complete' && summaryDest)
     ? _atT('at.roadmap.endsAt', 'Ends at {name}', { name: summaryDest })
     : summaryState;
+  // The step titles name their destination in the app's OWN words, once. They
+  // used to say "hazards" here, "Warnings" on the footer button, "advisories" in
+  // the hint and "Insights & Warnings" in its aria-label — four words for one
+  // destination in one banner, so nothing told the user whether the step, the
+  // button and the panel were one thing or three. `at.roadmap.*` carries them.
   var phaseDefs = [
-    { key: 'weather', label: 'Brief', icon: '🌤️', title: 'Brief — review conditions, hazards, and forecast',
-      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? cautionLabel : 'Confirm forecast') : (gearStepActive ? 'Review gear pack' : 'Ready to start'))) : 'Brief complete ✓',
+    { key: 'weather', label: 'Brief', icon: '🌤️', title: _atT('at.roadmap.briefTitle', 'Brief — review the weather advisories'),
+      state: state === 'pre-deploy' ? (redPending ? _atT('at.roadmap.reviewAdvisories', 'Review advisories') : (forecastPending ? (yellowOnly ? cautionLabel : _atT('at.roadmap.confirmForecast', 'Confirm forecast')) : (gearStepActive ? _atT('at.roadmap.reviewGear', 'Review gear pack') : _atT('at.roadmap.readyToStart', 'Ready to start')))) : _atT('at.roadmap.briefComplete', 'Brief complete ✓'),
       cls: state === 'pre-deploy' ? 'active' : 'done' },
-    { key: 'ontrail', label: 'On Trail', icon: '🥾', title: 'On Trail — monitor the live trip and record notes',
-      state: state === 'active' ? 'In progress' : (state === 'complete' ? 'Trip complete ✓' : 'Locked'),
+    { key: 'ontrail', label: 'On Trail', icon: '🥾', title: _atT('at.roadmap.onTrailTitle', 'On Trail — monitor the live trip and record notes'),
+      state: state === 'active' ? _atT('at.roadmap.inProgress', 'In progress') : (state === 'complete' ? _atT('at.roadmap.tripComplete', 'Trip complete ✓') : _atT('at.roadmap.locked', 'Locked')),
       cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
-    { key: 'summary', label: 'Wrap', icon: '🏁', title: 'Wrap — review the trip, journal, and gear audit',
+    { key: 'summary', label: 'Wrap', icon: '🏁', title: _atT('at.roadmap.wrapTitle', 'Wrap — review the trip, journal, and gear audit'),
       state: summaryLine,
       // The visible line may say where the trip ends; the accessible name keeps
       // the real roadmap state (and appends the destination when the two differ).
@@ -6518,12 +6541,18 @@ function atHydrateStepper(canvas) {
         weatherBadge.hidden = false;
         weatherBadge.className = 'rm-weather-badge ' + (warnCounts.high > 0 && warnCounts.med > 0 ? 'warn-mixed' : (warnCounts.high > 0 ? 'warn-high' : 'warn-caution'));
         var badgeParts = [];
-        if (warnCounts.high > 0) badgeParts.push('🚩 ' + warnCounts.high);
-        if (warnCounts.med > 0) badgeParts.push('⚠️ ' + warnCounts.med);
+        var splitParts = [];
+        if (warnCounts.high > 0) { badgeParts.push('\uD83C\uDEA9 ' + warnCounts.high); splitParts.push(_atT('at.bell.severe', '{n} severe', { n: warnCounts.high })); }
+        if (warnCounts.med > 0) { badgeParts.push('\u26A0\uFE0F ' + warnCounts.med); splitParts.push(_atT('at.bell.caution', '{n} caution', { n: warnCounts.med })); }
+        var badgeSplit = splitParts.join(_atT('at.bell.and', ' and '));
         weatherBadge.textContent = badgeParts.join(' · ');
         // Red warnings are SEVERE; yellow ones are CAUTION/advice (user
         // request: never call them "medium").
-        weatherBadge.setAttribute('aria-label', (warnCounts.high > 0 ? warnCounts.high + ' severe' : '') + (warnCounts.high > 0 && warnCounts.med > 0 ? ' and ' : '') + (warnCounts.med > 0 ? warnCounts.med + ' caution' : '') + ' weather advisories');
+        // Same words as the bell and the hint — and it NAMES the destination,
+        // because this badge is the numeric owner and a number with no
+        // destination is the least actionable thing in the banner.
+        weatherBadge.setAttribute('aria-label', _atT('at.roadmap.badgeLabel',
+          '{split} weather advisories on this trip. Review them in Trip Insights & Warnings.', { split: badgeSplit }));
       } else {
         weatherBadge.hidden = true;
         weatherBadge.className = 'rm-weather-badge';
@@ -6872,7 +6901,11 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
     if (curIdx !== -1 && clickIdx !== -1 && clickIdx > curIdx) {
       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('🔒 Step locked', 'Complete the current step first.'); } catch (_) {}
+        try {
+          window.globalShowToast(
+            '\uD83D\uDD12 ' + _atT('at.step.lockedTitle', 'Step locked'),
+            _atT('at.step.lockedBody', 'Complete the current step first.'));
+        } catch (_) {}
       }
       return;
     }
@@ -6884,7 +6917,11 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
       try { if (atOpenLockedStepModal(step)) return; } catch (_) {}
       if (typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('🔒 Phase locked', 'The trip only moves forward. Use Gear or Journal tools to review details.'); } catch (_) {}
+        try {
+          window.globalShowToast(
+            '\uD83D\uDD12 ' + _atT('at.step.phaseLockedTitle', 'Phase locked'),
+            _atT('at.step.phaseLockedBody', 'The trip only moves forward. Use Gear or Journal tools to review details.'));
+        } catch (_) {}
       }
       return;
     }
@@ -7062,9 +7099,13 @@ function atHydrateDeployBtn(canvas) {
   var icon = btn.querySelector('.deploy-icon');
   if (state === 'complete') {
     btn.classList.add('complete', 'emerald');
-    if (label) label.textContent = atCompleteCtaMorphed ? 'RETURN TO DASHBOARD' : 'EXPEDITION COMPLETED ✓';
+    if (label) label.textContent = atCompleteCtaMorphed
+      ? _atT('at.cta.returnToDashboardUpper', 'RETURN TO DASHBOARD')
+      : _atT('at.cta.expeditionCompleteUpper', 'EXPEDITION COMPLETED ✓');
     if (icon) icon.textContent = atCompleteCtaMorphed ? '🏠' : '✅';
-    btn.setAttribute('aria-label', atCompleteCtaMorphed ? 'Return to Dashboard' : 'Expedition complete — return to Dashboard');
+    btn.setAttribute('aria-label', atCompleteCtaMorphed
+      ? _atT('at.cta.returnToDashboard', 'Return to Dashboard')
+      : _atT('at.cta.expeditionComplete', 'Expedition complete — return to Dashboard'));
     if (!atCompleteCtaMorphed && !atCompleteCtaTimer && canvas.ownerDocument) {
       var morphCanvas = canvas;
       atCompleteCtaTimer = setTimeout(function () {
@@ -7075,15 +7116,15 @@ function atHydrateDeployBtn(canvas) {
     }
   } else if (state === 'pre-deploy') {
     btn.classList.add('pre-deploy', 'ready', 'emerald');
-    if (label) label.textContent = 'START TRIP (DEPART ON TRAIL)';
-    if (icon) icon.textContent = '🚀';
-    btn.setAttribute('aria-label', 'Start the trip');
-    btn.setAttribute('title', 'Start the trip');
+    if (label) label.textContent = _atT('at.cta.startTrip', 'START TRIP (DEPART ON TRAIL)');
+    if (icon) icon.textContent = '\uD83D\uDE80';
+    btn.setAttribute('aria-label', _atT('at.cta.startTripAria', 'Start the trip'));
+    btn.setAttribute('title', _atT('at.cta.startTripAria', 'Start the trip'));
   } else {
     btn.classList.add('active', 'emerald');
-    if (label) label.textContent = 'FINISH TRIP & VIEW WRAP';
-    if (icon) icon.textContent = '🏁';
-    btn.setAttribute('aria-label', 'Finish trip and view wrap');
+    if (label) label.textContent = _atT('at.cta.finishTripWrap', 'FINISH TRIP & VIEW WRAP');
+    if (icon) icon.textContent = '\uD83C\uDFC1';
+    btn.setAttribute('aria-label', _atT('at.cta.finishTripWrapAria', 'Finish trip and view wrap'));
   }
   if (wxCta && typeof wxCta.querySelector === 'function') {
     var counts = atWeatherWarningCounts();
@@ -10156,8 +10197,10 @@ function atJournalCompletionPct() {
 // helper so the initial hydration and the live badge sync never diverge.
 function atJournalStatusText() {
   var count = atJournalEntryCount();
-  if (!count) return 'No trail notes yet';
-  var base = count + (count === 1 ? ' moment' : ' moments');
+  if (!count) return _atT('at.journalChip.noNotes', 'No trail notes yet');
+  var base = count === 1
+    ? _atT('at.journalChip.oneMoment', '1 moment')
+    : _atT('at.journalChip.moments', '{n} moments', { n: count });
   var pct = atJournalCompletionPct();
   return (pct == null) ? base : base + ' · ' + pct + '%';
 }
@@ -10186,10 +10229,15 @@ function atGearToolStatus() {
   // required-item detail stays in the aria-label (and the amber tool-warn
   // tint carries the missing state), so the compact chip keeps the nudge.
   var checklistTotal = counts.packed + counts.unpacked;
+  // "Review gear (optional)", not "Review gear first": the qualifier is the
+  // point. The footer's pill says "Review gear pack (optional)" and the pack is
+  // never a hard gate (AGENTS: gear is a CAUTION — START stays reachable), so a
+  // chip that dropped the word told the user the product was stricter than it
+  // is. One seam, one wording, both surfaces.
   var text = counts.packed === 0
-    ? 'Review gear first'
-    : counts.packed + '/' + (checklistTotal || counts.packed) + ' packed';
-  if (missing > 0 && counts.packed > 0) text += ' · ' + missing + ' required';
+    ? _atT('at.gearChip.reviewOptional', 'Review gear (optional)')
+    : counts.packed + '/' + (checklistTotal || counts.packed) + ' ' + _atT('at.gearChip.packed', 'packed');
+  if (missing > 0 && counts.packed > 0) text += ' · ' + missing + ' ' + _atT('at.gearChip.required', 'required');
   return { text: text, missing: missing, packed: counts.packed, total: checklistTotal || counts.packed };
 }
 
@@ -10239,8 +10287,12 @@ function atHydrateHeroTools(canvas) {
     gear.classList.toggle('tool-ready', gearState.missing === 0 && gearState.packed > 0);
     gear.classList.toggle('tool-open', atHeroToolPanelOpen('at-side-gear-panel'));
     gear.setAttribute('aria-label', gearState.missing > 0
-      ? 'Open Gear Pack. ' + gearState.missing + ' required item' + (gearState.missing === 1 ? '' : 's') + ' missing. ' + gearState.text
-      : 'Open Gear Pack. ' + gearState.text);
+      ? _atT('at.gearChip.aria', 'Open Gear Pack.') + ' '
+        + (gearState.missing === 1
+          ? _atT('at.gearChip.missingOne', '{n} required item missing.', { n: gearState.missing })
+          : _atT('at.gearChip.missingMany', '{n} required items missing.', { n: gearState.missing }))
+        + ' ' + gearState.text
+      : _atT('at.gearChip.aria', 'Open Gear Pack.') + ' ' + gearState.text);
     gear.title = gear.getAttribute('aria-label');
     gear.setAttribute('aria-expanded', atHeroToolPanelOpen('at-side-gear-panel') ? 'true' : 'false');
   }
@@ -10254,7 +10306,7 @@ function atHydrateHeroTools(canvas) {
     // reaches the user at all: entry count · completion %, or the empty nudge.
     // It is still derived from the same `atJournalStatusText()` the wrap-up
     // count reads, so the two surfaces can never state different journeys.
-    journal.setAttribute('aria-label', 'Open Journal. ' + atJournalStatusText() + '.');
+    journal.setAttribute('aria-label', _atT('at.journalChip.aria', 'Open Journal.') + ' ' + atJournalStatusText() + '.');
     journal.title = journal.getAttribute('aria-label');
     journal.setAttribute('aria-expanded', atHeroToolPanelOpen('at-side-journal-panel') ? 'true' : 'false');
   }
@@ -10680,16 +10732,30 @@ function atHydrateHeroWeather(canvas, draft) {
         for (var ci = 0; ci < chips.length; ci++) {
           if (chips[ci].severity === 'high') hiCnt++;
         }
-        var bellIco = hiCnt > 0 ? '🚨' : '⚠️';
+        var bellIco = hiCnt > 0 ? '\uD83D\uDEA8' : '\u26A0\uFE0F';
         var bellCls = hiCnt > 0 ? 'high' : 'med';
         var advTitles = chips.map(function (c) { return c.title; }).join(' · ');
-        warnMarkup = '<span class="at-wx-warn-bell ' + bellCls + '" title="' + advTitles + '" role="button" tabindex="0" data-wx-warn-bell>' +
-          bellIco + '<b class="at-wx-warn-count">' + chips.length + '</b></span>';
+        // A REAL button, sibling of the weather cell, with its OWN destination:
+        // the advisories review (atReviewHazards — the same seam the footer's
+        // "Review Warnings" opens), not the Forecast briefing the cell opens.
+        //
+        // NO count badge, and that is the point: the numeric statement of "how
+        // many advisories" belongs to ONE owner, the Brief step's own badge
+        // (🚩 severe · ⚠️ caution). The bell said "2" in the same 250px banner
+        // while the step said "🚩 1 · ⚠️ 1" — the same fact counted twice, in two
+        // different vocabularies, one hover apart. The bell now says only THAT
+        // there is something to review; the step says how much.
+        //
+        // The accessible name still carries the count and the severity split
+        // (nothing is lost to a screen reader), and the tooltip names every
+        // advisory. Markup is hard-coded + advisory titles only — no user input.
+        warnMarkup = '<button type="button" class="at-wx-warn-bell ' + bellCls + '" title="' + escapeHtml(advTitles)
+          + '" aria-label="' + escapeHtml(atAdvisoryBellLabel(hiCnt, chips.length - hiCnt)) + '" data-wx-warn-bell>'
+          + bellIco + '</button>';
       }
-      // Bell-only (user request 2026-09): the compact 🚨/⚠️ bell + count
-      // conveys the advisories; the per-advisory chip spans are dropped
-      // from the hero capsule (the bell tooltip still names them all).
-      // Markup is hard-coded + advisory titles only — no user input.
+      // Bell-only (user request 2026-09): the compact 🚨/⚠️ bell conveys that
+      // advisories are pending; the per-advisory chip spans are dropped from
+      // the hero capsule (the bell's tooltip and accessible name carry them).
       warnEl.innerHTML = warnMarkup;
     }
   }
@@ -10831,6 +10897,25 @@ function atWireHeroWeather(canvas) {
         openBriefing();
       }
     });
+    // The advisory bell is wired HERE rather than by the parent cell's handler,
+    // because it is no longer inside it: it opens the advisories review, and the
+    // cell opens the Forecast briefing. Two affordances, two destinations — and
+    // the bell is a real <button>, so it needs no synthetic role/keyboard shim.
+    var bell = (typeof canvas.querySelector === 'function') ? canvas.querySelector('[data-wx-warn-bell]') : null;
+    if (bell && bell.addEventListener && !bell.__atWxBellWired) {
+      bell.__atWxBellWired = true;
+      var openAdvisories = function (ev) {
+        try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+        try { atReviewHazards(); } catch (_) { /* the hint + step line still carry the counts */ }
+      };
+      bell.addEventListener('click', openAdvisories);
+      bell.addEventListener('keydown', function (ev) {
+        if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+          try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
+          openAdvisories(ev);
+        }
+      });
+    }
     var chips = (typeof wx.querySelectorAll === 'function') ? wx.querySelectorAll('.at-trip-wx-chip') : [];
     for (var i = 0; i < chips.length; i++) {
       (function (chip) {
@@ -11237,16 +11322,26 @@ function atHydrateHeroGearPacked(canvas) {
   if (atIsPluginEnabled('gearManager')) {
     try {
       var st = atGearToolStatus();
-      // The hero row is a row of STATS, and with nothing packed this chip has
-      // no stat to state — atGearToolStatus() returns the "Review gear first"
-      // NUDGE instead of a count (the same prompt the #sc-gear tool chip and
-      // the pre-deploy footer pill already carry, and which atHydrateHeroTools
-      // already stands this chip down for so two identical nudges never share
-      // a screen). A second copy in the hero is duplication, not information,
-      // so the chip stays hidden until there is a count to report
-      // (user request). Keyed on packed, never on the English nudge string, so
-      // a translation cannot change when the chip appears.
-      text = st && st.packed > 0 ? st.text : '';
+      // ONE fact, ONE place. This chip and the #sc-gear tool chip are painted
+      // from the SAME string (atGearToolStatus().text, verbatim), so whenever
+      // the tool chip is on screen the row chip is a second copy of it in the
+      // same banner — measured live: "🧰 3/8 packed" in the chip row beside
+      // "🎒 Gear 3/8 packed · 2 required". The stand-down is the INVERSE of the
+      // one atHydrateHeroTools already applies for the footer pill: the row
+      // chip yields to whichever surface is already stating the count, and it
+      // only paints when nothing else is (the pill's case, where the pill
+      // carries the nudge and the row carries the number).
+      //
+      // The two predicates are read from the same helpers the surfaces read
+      // (atFooterGearPillShown / atIsPluginEnabled), never re-derived, so
+      // hydration order cannot make them disagree.
+      var toolOwnsIt = atIsPluginEnabled('gearManager') && !atFooterGearPillShown();
+      // With nothing packed the row chip stays hidden anyway: the tool chip
+      // and the pill already carry the prompt (user request), and a chip with
+      // no stat to state is duplication, not information. Keyed on packed,
+      // never on the English nudge string, so a translation cannot change when
+      // the chip appears.
+      text = (st && st.packed > 0 && !toolOwnsIt) ? st.text : '';
     } catch (_) {}
   }
   atHydrateHeroStat(canvas, 'gear', text);
@@ -11314,6 +11409,20 @@ function atGetLocale() {
     const saved = window.localStorage && window.localStorage.getItem('td_locale');
     return (saved === 'es' || saved === 'en') ? saved : 'en';
   } catch (_) { return 'en'; }
+}
+
+// The advisory bell's accessible name — ONE sentence that names the severity
+// split, the count, and the destination, because the bell itself no longer
+// carries a numeric badge (the Brief step's badge owns the count; see the
+// writer). Uses the app's own severity words — "severe" for red, "caution" for
+// yellow — so the bell, the step state line and the footer hint cannot describe
+// the same advisories in three vocabularies.
+function atAdvisoryBellLabel(hiCnt, medCnt) {
+  var parts = [];
+  if (hiCnt > 0) parts.push(_atT('at.bell.severe', '{n} severe', { n: hiCnt }));
+  if (medCnt > 0) parts.push(_atT('at.bell.caution', '{n} caution', { n: medCnt }));
+  var split = parts.join(_atT('at.bell.and', ' and '));
+  return _atT('at.bell.label', '{split} weather advisories. Review Trip Insights & Warnings.', { split: split });
 }
 
 // Hazard/advisory copy helper (user request: hazards were untranslated).

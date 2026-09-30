@@ -1216,7 +1216,27 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   // count conveys the advisories — the per-advisory chip spans are dropped
   // from the hero capsule (the bell tooltip names them all).
   tester.assertContains(warnHtml, 'at-wx-warn-bell high', 'warning icon badge shows the high-severity bell');
-  tester.assertContains(warnHtml, '>2<', 'counter badge shows the total advisory count (wind + uv)');
+  // The bell is a REAL button now, and a SIBLING of the weather cell: it was a
+  // role=button span INSIDE the cell's own role=button — a control inside a
+  // control, in 22px, with no handler of its own, offering a DIFFERENT
+  // destination (advisories) than the cell (forecast). One affordance, one
+  // destination.
+  tester.assert(/<button[^>]*class="at-wx-warn-bell high"/.test(warnHtml),
+    'the advisory bell is a real <button>, not a span with a synthetic role');
+  tester.assert(!/role="button"/.test(warnHtml) && !/tabindex="0"/.test(warnHtml),
+    'and carries no synthetic role/tabindex shim — a real button needs neither');
+  // The numeric statement of "how many advisories" has ONE owner: the Brief
+  // step's own badge. The bell said "2" in the same banner while the step said
+  // "🚩 1 · ⚠️ 1" — one fact, two counts, two vocabularies.
+  tester.assert(!/at-wx-warn-count/.test(warnHtml),
+    'the bell no longer counts — the Brief step badge owns the number');
+  // The fixture is one severe (wind) + one caution (UV), so the name states the
+  // SPLIT — the same words the step badge and the footer hint use. Removing the
+  // visible count must not remove the information from the accessibility tree.
+  tester.assert(/aria-label="1 severe and 1 caution weather advisories\./.test(warnHtml)
+    && /Review Trip Insights/.test(warnHtml),
+    'and its accessible name states the severity split + names the destination, so a screen reader loses nothing ('
+      + ((warnHtml.match(/aria-label="([^"]*)"/) || [])[1] || '') + ')');
   tester.assertContains(warnHtml, 'title="High winds — gusts to 42 km/h · High UV at altitude — use SPF 50+"',
     'warning icon tooltip names the advisories with the real km/h value');
   tester.assert(!/at-trip-wx-chip/.test(warnHtml), 'hero shows the bell only — no per-advisory chip spans');
@@ -1295,6 +1315,7 @@ tester.group('Group 4-Bb — confirming the weather step removes the hero warnin
 
 tester.group('Group 4-C — hero weather block + score ring CSS contract', function () {
   const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
   // The block mirrors the mockup .trip-weather styles (gradient surface,
   // icon + main column, big Sora temp, lo sub-temp, summary, chip row).
   tester.assert(/\.ha-wx \{/.test(cssSrc) && /border-radius: 14px;/.test(cssSrc),
@@ -1355,8 +1376,13 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'no capsule .wx-desc rules survive (the hover-reveal was retired)');
   tester.assert(!/@keyframes fadeIn\b/.test(cssSrc),
     'the fadeIn keyframes went with their only user (the retired reveal)');
-  tester.assert(/\.ha-wx \.wx-warn \{[\s\S]*?display: flex;/.test(cssSrc),
-    'warning chips render in a flex row');
+  tester.assert(/\.ha-wx-row \.wx-warn \{[\s\S]*?display: flex;/.test(cssSrc),
+    'the advisory bell renders in a flex row beside the reading (.ha-wx-row, its new parent)');
+  // The row exists so the bell is a SIBLING of the reading rather than a third
+  // line of the weather cell: the capsule is two lines tall by contract.
+  tester.assert(/\.ha-telemetry-capsule \.ha-wx-row \{[\s\S]*?display: flex;/.test(cssSrc)
+    && /\.ha-telemetry-capsule \.ha-wx \{[\s\S]*?flex: 1 1 auto;/.test(cssSrc),
+    '.ha-wx-row holds the reading + the bell on ONE line (the reading flexes, the bell does not)');
   // User request: the CURRENT stepper step must be unmistakable — the
   // active chip carries a saturated border + outer glow AND a solid
   // "you are here" accent bar along its bottom edge (::after), so the
@@ -1436,8 +1462,8 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   tester.assert(/\.ha-telemetry-capsule \{[\s\S]*?display: grid;/.test(cssSrc)
     && /\.ha-tel-cell \{[\s\S]*?display: flex;[\s\S]*?flex-direction: column;/.test(cssSrc),
     'telemetry capsule uses a 2-column grid with stacked cells');
-  tester.assert(/\.ha-telemetry-capsule \.ha-wx \.wx-warn \{[\s\S]*?display: inline-flex;/.test(cssSrc),
-    'hazard chips are always visible in the telemetry row');
+  tester.assert(/\.ha-telemetry-capsule \.ha-wx-row \.wx-warn \{[\s\S]*?display: inline-flex;/.test(cssSrc),
+    'the advisory bell is always visible in the telemetry row');
   tester.assert(!/\.ha-wx:(hover|focus-visible)[^{]*\.wx-desc/.test(cssSrc),
     'the retired hover-reveal stays retired (no hover rule can resurrect it)');
   tester.assert(/\.wx-hilo \{[\s\S]*?display: flex;/.test(cssSrc)
@@ -10827,20 +10853,23 @@ tester.group('Group 33-B2 — Brief step state line names caution advisories', f
 
   // 3 caution advisories, forecast unconfirmed → the line names them.
   let s = makeSandbox({ high: 0, med: 3 });
-  tester.assert(run(s) === '3 Advisories',
-    '3 caution advisories → state line reads 3 Advisories (got "' + run(s) + '")');
+  tester.assert(run(s) === '3 caution advisories',
+    '3 caution advisories → the line names them in the app\'s severity words, not a bare "Advisories" (got "' + run(s) + '")');
   // Singular.
   s = makeSandbox({ high: 0, med: 1 });
-  tester.assert(run(s) === '1 Advisory',
-    '1 caution advisory → state line reads 1 Advisory (got "' + run(s) + '")');
+  tester.assert(run(s) === '1 caution advisory',
+    'singular: 1 caution advisory (got "' + run(s) + '")');
   // Forecast CONFIRMED + advisories → ready to start (reviewed already).
   s = makeSandbox({ high: 0, med: 3 }, { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
   tester.assert(run(s) === 'Ready to start',
     'confirmed forecast + advisories → state line stays Ready to start (got "' + run(s) + '")');
   // Red (serious) advisories keep the review call-to-action.
   s = makeSandbox({ high: 1, med: 0 });
-  tester.assert(run(s) === 'Review hazards',
-    'serious advisory → state line stays Review hazards (got "' + run(s) + '")');
+  // "Review advisories", not "Review hazards": the step, the bell, the badge
+  // and the hint all name the same thing in the same words, so a user can tell
+  // the step and the button are one action (AGENTS: copy must not disagree).
+  tester.assert(run(s) === 'Review advisories',
+    'serious advisory → state line reads Review advisories (got "' + run(s) + '")');
 });
 
 // ─── Group 33-D: Gear Pack right panel — wrapped cards + rail-tab routing ──
@@ -11670,10 +11699,16 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
   tester.assert(!/function atAlignDeployToStep/.test(atSrc),
     'atAlignDeployToStep removed (footer anatomy is the mockup flex row)');
   // The deploy button itself still gets the mockup state labels/colors.
+  // The label is still the mockup's, but it now resolves through _atT so a
+  // Spanish user is not reading an English CTA beside a translated hint. The
+  // ENGLISH STRING is the fallback argument, which is why it is still here.
   tester.assert(atSrc.indexOf("'START TRIP (DEPART ON TRAIL)'") !== -1,
     'deploy button uses the mockup START TRIP (DEPART ON TRAIL) label');
   tester.assert(atSrc.indexOf("'EXPEDITION COMPLETED ✓'") !== -1,
     'deploy button uses the mockup EXPEDITION COMPLETED label');
+  tester.assert(/_atT\('at\.cta\.startTrip'/.test(atSrc) && /_atT\('at\.cta\.expeditionCompleteUpper'/.test(atSrc)
+    && /_atT\('at\.cta\.returnToDashboardUpper'/.test(atSrc) && /_atT\('at\.cta\.finishTripWrap'/.test(atSrc),
+    'and every runtime-written CTA label goes through _atT (no English literal left on the journey\'s primary button)');
   // User request: the "Active Trip" canvas title is left-aligned.
   tester.assert(/\.at-canvas-title \{[\s\S]*?text-align: left;/.test(cssSrc),
     '.at-canvas-title is left-aligned');
@@ -13861,8 +13896,11 @@ tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is
     { name: 'Puffy Jacket', _must: true, weight: 400 },
   ] };
   sb1.window.atHydrateHeroTools(makeToolCanvas(cap1));
-  tester.assert(cap1.gearStatus === 'Review gear first',
-    'empty pack: chip status reads Review gear first (got: ' + cap1.gearStatus + ')');
+  // The nudge keeps the "(optional)" the footer pill already carries: gear is a
+  // CAUTION, never a hard gate (AGENTS: START stays reachable), so a chip that
+  // read as a requirement made the product sound stricter than it is.
+  tester.assert(cap1.gearStatus === 'Review gear (optional)',
+    'empty pack: chip status nudges AND says it is optional (got: ' + cap1.gearStatus + ')');
   tester.assert(String(cap1.gearAria || '').indexOf('required') !== -1 && String(cap1.gearAria || '').indexOf('missing') !== -1,
     'empty pack: aria-label still carries the missing required-item detail (got: ' + cap1.gearAria + ')');
 
@@ -13939,7 +13977,7 @@ tester.group('Group 41-F — hero Gear chip stands down while the footer Review 
   tester.assert(cap1.gear.style.display === 'none',
     'pending pack pre-deploy: hero Gear chip stands down for the footer pill (got display "' +
       cap1.gear.style.display + '")');
-  tester.assert(cap1.gearStatus === 'Review gear first',
+  tester.assert(cap1.gearStatus === 'Review gear (optional)',
     'the chip status line still hydrates while hidden (got: ' + cap1.gearStatus + ')');
   tester.assert(cap1.cluster.style.display === '',
     'tool cluster stays up for the Journal chip while the Gear chip stands down');
@@ -14085,6 +14123,71 @@ tester.group('Group 41-E — hero Journal chip: one line, state in the accessibl
     'and it carries NO status node — one line, "Journal" only (the Gear chip keeps its own)');
   tester.assert(journalChip.indexOf('>Journal</span>') !== -1,
     'and it still says Journal, so the one-line chip is still named');
+});
+
+// ─── Group 41-G: hero clarity contracts (touch, one-fact-one-place) ──
+// The hero is the densest surface in the app and three of its contracts are
+// invisible to a behavioural test: the COARSE-POINTER target sizes (CSS), the
+// SOS chip's placement (markup), and the gear chip-row/tool-chip stand-down
+// (two hydrators that must agree). Each is pinned here so a later edit cannot
+// quietly undo one of them.
+tester.group('Group 41-G — hero touch targets, SOS placement, one gear fact', function () {
+  const viewSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+
+  // ── Touch targets ──────────────────────────────────────────────────
+  // Measured on a 390px iPhone before this block existed: the primary CTA
+  // 884x36, the weather reading 135x27, the ⋯ menu 34x34, "Review Warnings"
+  // 151x29, the advisory bell 22x22. Only the two tool chips had a floor.
+  const coarse = (cssSrc.match(/@media \(pointer: coarse\) \{[\s\S]*?\n  \}/g) || []).join('\n');
+  tester.assert(coarse.length > 0, 'the hero has a coarse-pointer block (the measured harness)');
+  for (const [sel, why] of [
+    ['.hero-footer .btn-step-action', 'the primary CTA'],
+    ['.at-trip-more-btn', 'the ⋯ options menu'],
+    ['.ha-telemetry-capsule .ha-wx', 'the weather reading'],
+    ['.at-wx-warn-bell', 'the advisory bell'],
+    ['.hero-footer .hint-warn-btn', 'Review Warnings / Review gear pack'],
+    ['.ha-tool-chip', 'the Gear + Journal chips (the original case)'],
+  ]) {
+    const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    tester.assert(new RegExp(esc + ' \\{[^}]*min-(height|width): 44px').test(coarse),
+      'coarse pointer: ' + sel + ' reaches the 44px floor (' + why + ')');
+  }
+
+  // ── The SOS chip is not behind the hover ──────────────────────────
+  // The chip row is hover-revealed on pointer devices (the compact glance
+  // state), so an emergency contact living there was one hover away.
+  const chipRow = (viewSrc.match(/<div class="ha-row2" id="at-hero-chips">[\s\S]*?<\/div>\s*<\/div><!-- \/\.ha-chips-slot -->/) || [''])[0];
+  tester.assert(chipRow !== '' && chipRow.indexOf('data-stat="sos"') === -1,
+    'the SOS chip is no longer inside the hover-revealed chip row');
+  const rowEnd = (viewSrc.match(/<div class="ha-row1-end">([\s\S]*?)at-trip-more-btn/) || ['', ''])[1];
+  tester.assert(rowEnd.indexOf('data-stat="sos"') !== -1,
+    'it sits in .ha-row1-end instead — always on screen, beside the score and the ⋯ menu');
+
+  // ── One gear fact, one place ──────────────────────────────────────
+  // The row chip and the #sc-gear tool chip are painted from the SAME string
+  // (atGearToolStatus().text), so live with a partly packed pack both showed
+  // "3/8 packed" in one banner. The row yields while the tool chip is up.
+  tester.assert(/var toolOwnsIt = atIsPluginEnabled\('gearManager'\) && !atFooterGearPillShown\(\);/.test(viewSrc)
+    && /text = \(st && st\.packed > 0 && !toolOwnsIt\) \? st\.text : '';/.test(viewSrc),
+    'the chip-row gear stat stands down while the tool chip states the same string');
+  tester.assert(viewSrc.indexOf("'Review gear (optional)'") !== -1,
+    'the gear nudge keeps the "(optional)" the footer pill already carries (gear is never a hard gate)');
+
+  // ── The hero is translated, not half-translated ───────────────────
+  for (const key of [
+    'at.roadmap.briefTitle', 'at.roadmap.reviewAdvisories', 'at.roadmap.cautionMany', 'at.roadmap.badgeLabel',
+    'at.bell.severe', 'at.bell.caution', 'at.bell.label',
+    'at.gearChip.reviewOptional', 'at.journalChip.noNotes',
+    'at.step.lockedBody', 'at.step.phaseLockedBody',
+    'at.currentLoc.aria', 'at.footer.warnAria', 'at.cta.continueSetup', 'at.cta.logTrip',
+  ]) {
+    // /g so this COUNTS the declarations: one per locale, and a key that
+    // shipped in only one of them is exactly the bug this counts for.
+    const locales = (dictSrc.match(new RegExp("'" + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "':", 'g')) || []).length;
+    tester.assert(locales === 2, 'key ' + key + ' exists in BOTH locales (found ' + locales + ' declaration(s))');
+  }
 });
 
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →
@@ -16076,8 +16179,8 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
   tester.assert(toolsCap.gear.style.display !== 'none',
     'the hero Gear chip comes BACK for the gear review the pill stood down for (got display "'
       + toolsCap.gear.style.display + '")');
-  tester.assert(toolsCap.gearStatus === 'Review gear first',
-    'and carries its own "Review gear first" status (got: ' + toolsCap.gearStatus + ')');
+  tester.assert(toolsCap.gearStatus === 'Review gear (optional)',
+    'and carries its own nudge (got: ' + toolsCap.gearStatus + ')');
 
   // Control: the pill is NOT hidden merely because weather warnings exist. A
   // MED-only caution is the "Review Warnings" pill's business and the gear pill
