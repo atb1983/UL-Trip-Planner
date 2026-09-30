@@ -596,7 +596,7 @@ export class InspectorSlot {
         // WeatherTimeline full panel (opened via the dashboard widget's
         // expand) — matches the widget title, not the raw registry name.
         'WeatherTimelineFull': 'Timeline',
-        // Read-only place panel (opened by the Active Trip's My Location
+        // Read-only place panel (opened by the Active Trip's home-base
         // card) — the raw id would read "Place details".
         'place-details': 'Location Details',
         // Trip Route full panel (opened by the Active Trip card's whole-card

@@ -217,11 +217,19 @@ export function formatLocation(value, fallback) {
     var lat = parseFloat(coordMatch[1]);
     var lon = parseFloat(coordMatch[2]);
     if (!isNaN(lat) && !isNaN(lon)) {
+      // The home base answers with its NAME, then with the localized
+      // "Home base" — never with coordinates, and never with a bare English
+      // literal in a Spanish card. `homeNameFor` is this module's own name
+      // reader (the same one `placeLabel` uses), so the two agree by
+      // construction; the word is the fallback for a home that was never
+      // reverse-geocoded.
+      var homeName = homeNameFor(lat, lon);
+      if (homeName) return homeName;
       if (typeof resolveHomeLocation === 'function') {
         var home = resolveHomeLocation();
         if (home && typeof home.lat === 'number' && typeof home.lon === 'number'
             && Math.abs(home.lat - lat) < 0.005 && Math.abs(home.lon - lon) < 0.005) {
-          return 'My location';
+          return atHomeBaseWord();
         }
       }
       return lat.toFixed(2) + ', ' + lon.toFixed(2);
@@ -239,6 +247,22 @@ function resolveHomeLocation() {
     if (c && typeof c.lat === 'number' && typeof c.lon === 'number') return c;
   } catch (_) {}
   return null;
+}
+
+/** The localized word for the saved home base. Mirrors `_atT` in
+ *  ActiveTripView.mjs (window.i18nDict + td_locale) rather than importing it:
+ *  this module is inlined into a classic script and must not gain an import.
+ *  Falls back to English when no dict is loaded yet. */
+function atHomeBaseWord() {
+  try {
+    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict['location.homeBase']) {
+      var entry = window.i18nDict['location.homeBase'];
+      var loc = 'en';
+      try { loc = (window.localStorage && window.localStorage.getItem('td_locale')) || 'en'; } catch (_) { loc = 'en'; }
+      return entry[loc] || entry.en || 'Home base';
+    }
+  } catch (_) { /* no dict yet */ }
+  return 'Home base';
 }
 
 export function placeLabel(mp) {

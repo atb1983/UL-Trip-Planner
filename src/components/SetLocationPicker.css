@@ -501,7 +501,7 @@
 }
 
 /* ── Reverse-lookup availability badge ──────────────────────────── */
-/* Shown ABOVE the input card (user request) when 📍 My location / 🌍 Pick
+/* Shown ABOVE the input card (user request) when 📍 Current location / 🌍 Pick
    on map cannot resolve place names (IP Geolocation extension off, or the
    reverse-lookup API key missing). Warns + deep-links to Preferences. */
 .sl-revgeo-badge {

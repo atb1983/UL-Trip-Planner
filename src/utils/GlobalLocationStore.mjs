@@ -126,7 +126,8 @@ function placeLabel(name) {
 // badge and its banner hint returned `loc.name` raw, the dashboard returned
 // `loc.name` and otherwise a ROUNDED COORDINATE STRING as if it were a label
 // ("38.9, -3.9"), and the trip designer matched a home by coordinate proximity
-// and printed "My location". A home base whose name was never resolved is a
+// and printed "My location" (now "Home base"). A home base whose name was never
+// resolved is a
 // legitimate stored state (§ isCoordLikeName), so the shared answer is a
 // three-step rule every surface now asks for:
 //

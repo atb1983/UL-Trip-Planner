@@ -136,7 +136,7 @@
 
   /**
    * The trip's start point as a NAME — never a bare coordinate pair. The shared
-   * `tdFormatLocation` rule says "My location" for the home base and shortens a
+   * `tdFormatLocation` rule says the home base's NAME (else "Home base") and shortens a
    * coordinate string to 2 dp; a named place stays its own name. Falls back to
    * the raw value when the designer isn't loaded (pre-boot / tests).
    */
