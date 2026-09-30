@@ -1922,7 +1922,63 @@ function run() {
         'the sweep covered every activity × band × weather × mode × shape, not a sample');
     }
 
-    // 6. Cycling's rain hole is closed: rain forces `shell` at every band, so a
+    // 6. THE ACTIVITY AXIS IS TOTAL. `act: [...]` is an equality filter, so a
+    //    token the engine cannot resolve reaches the catalog as itself and
+    //    matches only the `act: ['any']` rows. Measured before the fix: a
+    //    `fastpacking` trip — the app's OWN documented alias for running, and the
+    //    word the user report used — got ONE clothing row against a six-layer
+    //    ladder, with no error anywhere. Two things make that impossible now: the
+    //    alias table is complete against the fixture, and the catalog seam is
+    //    total by construction.
+    {
+      // (a) every alias the FIXTURE declares resolves to its activity. The
+      // fixture is the vocabulary's source of truth; a table that is a subset of
+      //     it is a table with missing catalogs.
+      const declared = [];
+      for (const a of ENGINE_FIXTURE.activities) {
+        declared.push(a.id);
+        for (const alias of a.aliases || []) declared.push(alias);
+      }
+      // The property is COMPLETENESS OF THE TABLE, not "every activity has rows":
+      // an unmapped token passes through `normActivityId` as itself, which is
+      // the defect. A mapped token lands on an id the engine KNOWS — the four it
+      // has catalog rows for, plus the two it deliberately answers as the foot
+      // family (camping, climbing).
+      const KNOWN = new Set([...Object.keys(k.ACT_ID_LABELS || {}), 'camping', 'climbing']);
+      const unresolved = declared.filter((token) => !KNOWN.has(k.normActivityId(token)));
+      assert.deepEqual(unresolved, [],
+        `every declared activity + alias maps to a KNOWN activity id — an unmapped token reaches the catalog as itself (unresolved: ${JSON.stringify(unresolved)})`);
+      assert.equal(declared.length >= 24, true,
+        `…and the fixture's vocabulary really is that wide (${declared.length} tokens), so the table is measured against the full set`);
+
+      // (b) the mapping is TOTAL: no input at all produces an empty clothing
+      //     column. This is the half a table cannot assert — it is about what
+      //     happens to a value nobody wrote down.
+      const junk = ['fastpacking', 'bogus', '', '   ', 'zzz9', 'hiking,cycling', 'trail running',
+        'FASTPACKING', 'Camping', 'Climbing', 'unknown-activity', '0', 'null', 'undefined'];
+      const collapsed = [];
+      for (const token of junk) {
+        for (const band of ['lt0', 'range8_12', 'gt18']) {
+          if (k.suggestFor('Clothing', band, token, 'recommended', 'day', 'clear').length < 4) {
+            collapsed.push(JSON.stringify(token) + '@' + band);
+          }
+        }
+      }
+      assert.deepEqual(collapsed, [],
+        `no activity token — declared, legacy, garbled or empty — can collapse the clothing catalog (collapsed: ${JSON.stringify(collapsed)})`);
+
+      // The LABEL is still the user's word: the fallback lives on the catalog seam
+      // only, so a picker or a card that says "Fastpacking" keeps saying it.
+      assert.equal(k.actDisplay('fastpacking'), 'Running',
+        'the label seam still names the activity the user asked for');
+      assert.equal(k.actForCatalog('fastpacking'), 'running',
+        'while the catalog answers for the activity that HAS rows');
+      assert.equal(k.actForCatalog('climbing'), 'hiking',
+        'an activity with no rows of its own answers as the foot family, not as nothing');
+      assert.equal(k.actForCatalog('cycling'), 'cycling', 'a catalog-answering activity is itself');
+    }
+
+    // 7. Cycling's rain hole is closed: rain forces `shell` at every band, so a
     //    wet 10 °C ride needed a pick its own set could not fill.
     assert.ok(names('Clothing', 'range8_12', 'cycling', 'recommended', 'day', 'rain').includes('Cycling Rain Shell'),
       'a wet 10 °C ride is answered with a cycling rain shell (the required shell it had no pick for)');

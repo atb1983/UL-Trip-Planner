@@ -168,6 +168,23 @@ export const ACTIVITY = 'hiking';
 /** The engine-side activity sweep: EVERY activity the engine labels, not one. */
 export const ACTIVITY_IDS = ['walk', 'hiking', 'running', 'cycling'];
 
+/** Activity tokens the surfaces can actually be handed — the declared ALIASES
+ *  plus values nobody wrote down (a legacy draft, a typo, an empty field).
+ *
+ *  They are in this sweep for the same reason the aliases are: `act: [...]` is an
+ *  equality filter, so a token the engine cannot resolve reduces the catalog to
+ *  its `act: ['any']` rows. Measured before the fix: a `fastpacking` trip got ONE
+ *  clothing row against a six-layer ladder — the app's own documented alias for
+ *  running, and the word the user's own report used. A sweep over canonical ids
+ *  only can never see that class, because every canonical id answers.
+ */
+export const ACTIVITY_TOKENS = [
+  ...ACTIVITY_IDS, 'any', '', 'hiking,cycling', 'trail running', 'FASTPACKING',
+  'thru-hiking', 'alpine', 'day-hike', 'nature-walk', 'trekking', 'bikepacking',
+  'gravel', 'bivouac', 'wild-camping', 'mountaineering', 'scrambling', 'via-ferrata',
+  'camping', 'climbing', 'fastpacking', 'bogus-activity', 'zzz9', 'unknown',
+];
+
 /** Required layers the CATALOG cannot answer, per activity — the whole grid, no
  *  panel mounts.
  *
@@ -197,7 +214,7 @@ export function activityCoverageHoles(GK) {
   let checked = 0;
   const bands = (GK.TEMPS || []).map((t) => t.key);
   const weathers = ['clear', 'rain', 'wind', 'snow'];
-  for (const act of ACTIVITY_IDS) {
+  for (const act of ACTIVITY_TOKENS) {
     for (const band of bands) {
       for (const weather of weathers) {
         for (const mode of ['recommended', 'ultralight']) {
