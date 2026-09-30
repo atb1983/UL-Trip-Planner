@@ -61,7 +61,7 @@ class SimpleTester {
     buildScenarios, compareScenario, decodeAttr, stripEsm, diffNames, layerAdmitted,
     kitProjectionFor,
     auditFloorProblems, loadPanelHarness, loadPackSurface, panelNamesFor, packNamesFor,
-    readRenderedLayers, readCatalogChips,
+    readRenderedLayers, readCatalogChips, activityCoverageHoles, ACTIVITY_IDS,
     runGearParityAudit,
   } = audit;
   const { GearKit: GK } = await import(pathToFileURL(path.join(ROOT, 'src', 'services', 'GearKit.mjs')).href);
@@ -444,6 +444,45 @@ class SimpleTester {
       'genuinely empty markup is empty, not an error');
   });
 
+  // ── the ACTIVITY sweep: the panel mounts one sport, the catalog answers four ──
+  await tester.group('a required role the catalog cannot answer is a hole, for EVERY sport', (t) => {
+    const live = activityCoverageHoles(GK);
+    t.assert(live.checked > 0,
+      `the sweep inspected ${live.checked} plans (an empty sweep would report "no holes" for ever)`);
+    t.assert(live.holes.length === 0,
+      'every required layer has a catalog answer for every activity × band × weather × mode × shape'
+      + (live.holes.length ? ' — holes: ' + JSON.stringify(live.holes.slice(0, 8)) : ''));
+    t.assert(ACTIVITY_IDS.length > 1 && ACTIVITY_IDS.indexOf('hiking') !== -1,
+      '…across more than the one activity the panel sweep mounts (' + ACTIVITY_IDS.join(', ') + ')');
+
+    // The sweep must SEE a hole when there is one, on the axis the panel half
+    // cannot reach — and the honest way to prove that is to mutate the REAL
+    // engine, not to stub `suggestFor` (a hand-written stand-in filters
+    // differently from the function it replaces, so a stub that "passes" proves
+    // nothing about the sweep). The mutation is the shipped defect: the cycling
+    // headwear rows deleted from the source.
+    const vm = require('vm');
+    const fs = require('fs');
+    const engineSrc = fs.readFileSync(path.join(ROOT, 'src', 'services', 'GearKit.mjs'), 'utf8');
+    const mutatedSrc = engineSrc
+      .replace(/\{ name: 'Cycling Beanie'[^\n]*\n/g, '')
+      .replace(/\{ name: 'Cycling Buff'[^\n]*\n/g, '');
+    t.assert(mutatedSrc !== engineSrc && mutatedSrc.length < engineSrc.length,
+      'the mutation really removed the cycling headwear rows from the source');
+    const win = { console };
+    win.window = win;
+    const sb = { window: win, console };
+    vm.createContext(sb);
+    vm.runInContext(stripEsm(mutatedSrc), sb, { filename: 'GearKit.mjs (mutant)' });
+    const holed = activityCoverageHoles(sb.window.GearKit);
+    t.assert(holed.holes.length > 0
+      && holed.holes.every((h) => h.indexOf('Clothing/cycling/acc') === 0),
+      '…and the sweep reports exactly that hole (' + holed.holes.length
+      + ' reported, all Clothing/cycling/acc — the panel sweep mounts hiking and would have seen none)');
+    t.assert(holed.checked === live.checked,
+      '…over the same number of plans, so the mutation cannot make the sweep smaller and quieter');
+  });
+
   // ── what the chip attribute carries back to the plan's spelling ────────
   await tester.group('a chip name decodes to the plan spelling', (t) => {
     t.assert(decodeAttr('Fleece &amp; Grid Jacket') === 'Fleece & Grid Jacket', '&amp; decodes');
@@ -474,12 +513,21 @@ class SimpleTester {
       categories: ['A', 'B'], scenarios: 12, panelNamed: 9, packNamed: 4,
       answered: { A: 3, B: 1 }, kitChecked: 4, packedCompared: MIN_OWNED_ROWS,
       absenceChecked: 5,
+      // The activity sweep's own counter: the panel mounts ONE activity, so this
+      // is the only half that asks about a run or a ride, and a sweep that
+      // stopped iterating activities would report "no unanswerable role" for
+      // ever — which is exactly how cycling lost its headwear.
+      activityCoverage: { holes: [], checked: 768 },
     };
     t.assert(auditFloorProblems(ok).length === 0, 'a sweep that read every category has no floor problem');
 
     const silentAbsence = auditFloorProblems(Object.assign({}, ok, { absenceChecked: 0 }));
     t.assert(silentAbsence.length === 1 && /absence half/.test(silentAbsence[0]),
       'a sweep whose absence half checked nothing is refused, not rewarded');
+
+    const silentActivities = auditFloorProblems(Object.assign({}, ok, { activityCoverage: { holes: [], checked: 0 } }));
+    t.assert(silentActivities.length === 1 && /activity coverage sweep/.test(silentActivities[0]),
+      'a sweep that inspected no activity is refused, not rewarded');
 
     const silentPanel = auditFloorProblems(Object.assign({}, ok, { panelNamed: 0 }));
     t.assert(silentPanel.length === 1 && /optimizer/.test(silentPanel[0]),
