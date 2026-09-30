@@ -81,23 +81,84 @@
   }
 
   // ── Self-hosted SVG assets for common astronomy event types ─────────
-  // These are tiny inline SVGs (all < 1 KB). They make the Near Events
-  // widget and Celestial Outlook panel work offline for the most common
-  // event categories, and remove the Wikipedia/Unsplash dependency for
-  // types that don't need a photograph.
+  // These are tiny inline SVGs. They make the Near Events widget and
+  // Celestial Outlook panel work offline for the most common event
+  // categories, and remove the Wikipedia/Unsplash dependency for types that
+  // don't need a photograph.
+  //
+  // The `celestial/` set is the richer one (lunar vs solar eclipse, the three
+  // moon phases, golden hour, the Starlink train, the year wheel) and was
+  // SHIPPED but never referenced: the map below matched only the four root
+  // files, so every other category fell through the whole chain —
+  // Wikipedia `getSummary("Golden Hour (evening)")` is a guaranteed 404, and
+  // Unsplash answers '' without an `UNSPLASH_KEY` — and landed on the
+  // "No image available" placeholder.
   var _LOCAL_SVG_MAP = {
     eclipse:  '/assets/svg/eclipse.svg',
     meteor:   '/assets/svg/meteor.svg',
     planet:   '/assets/svg/planet.svg',
-    neo:      '/assets/svg/neo.svg'
+    neo:      '/assets/svg/neo.svg',
+    // celestial/ — the shipped-but-unwired set, plus golden-hour / satellite /
+    // season, which had no asset at all and are the three the placeholder was
+    // actually being shown for.
+    goldenHour:  '/assets/svg/celestial/golden-hour.svg',
+    satellite:   '/assets/svg/celestial/satellite.svg',
+    season:      '/assets/svg/celestial/season.svg',
+    aurora:      '/assets/svg/celestial/aurora.svg',
+    constellation: '/assets/svg/celestial/constellation.svg',
+    milkyWay:    '/assets/svg/celestial/milky-way.svg',
+    telescope:   '/assets/svg/celestial/telescope.svg',
+    newMoon:     '/assets/svg/celestial/new-moon.svg',
+    crescentMoon:'/assets/svg/celestial/crescent-moon.svg',
+    fullMoon:    '/assets/svg/celestial/full-moon.svg',
+    solarEclipse:'/assets/svg/celestial/solar-eclipse.svg',
+    lunarEclipse:'/assets/svg/celestial/lunar-eclipse.svg',
+    sunrise:     '/assets/svg/celestial/sunrise.svg',
+    sunset:      '/assets/svg/celestial/sunset.svg'
   };
+
+  // ORDER IS THE CONTRACT. The first four entries are the app's original,
+  // pinned resolutions and keep their existing precedence. After them the
+  // matchers run most-specific-first, because several of these categories
+  // overlap in an event's own text:
+  //   • "Golden Hour (evening)" names a time of day, and the widget pushes a
+  //     real `Sunset` event in the same list — golden must win, or the golden
+  //     window's detail shows the sunset art and the sunset's own detail shows
+  //     something else.
+  //   • "New Moon" / "Crescent Moon" / "Full Moon" must be matched by their
+  //     phase before any generic moon reading.
+  //   • A lunar/solar eclipse still resolves to the pinned generic `eclipse`
+  //     asset, because that mapping is established behaviour with tests behind
+  //     it; the two specific assets are matched only by their own full names.
+  var _LOCAL_SVG_RULES = [
+    // The original four, unchanged and in their original order.
+    ['eclipse',  /eclipse/],
+    ['meteor',   /meteor|shower|perseid|leonid|quadrantid|lyrid|gemini|ursid|orionid|aquariid/],
+    ['planet',   /planet|alignment|opposition|conjunction|jupiter|saturn|mars|venus|mercury/],
+    ['neo',      /neo|near.earth|asteroid|flyby|2020|2021|2022|2023|2024|2025/],
+    // Most specific first.
+    ['lunarEclipse', /lunar[ -]?eclipse/],
+    ['solarEclipse', /solar[ -]?eclipse/],
+    ['goldenHour',   /golden[ -]?hour|\bmagic hour\b/],
+    ['newMoon',      /new[ -]?moon|dark moon/],
+    ['crescentMoon', /crescent[ -]?moon/],
+    ['fullMoon',     /full[ -]?moon/],
+    ['milkyWay',     /milky way|galactic core/],
+    ['constellation',/constellation/],
+    ['aurora',       /aurora|northern lights|southern lights| boreal/],
+    ['satellite',    /starlink|satellite|re-?entry|\bpass(es)?\b/],
+    ['season',       /solstice|equinox|\bseason(s)?\b/],
+    ['sunrise',      /sunrise|dawn/],
+    ['sunset',       /sunset|dusk/],
+    ['telescope',    /telescope|deep[ -]?sky|nebula|galaxy|cluster/]
+  ];
 
   function _resolveLocalAsset(name, query) {
     var q = String(query || name || '').toLowerCase();
-    if (_LOCAL_SVG_MAP.eclipse && /eclipse/.test(q))  return _LOCAL_SVG_MAP.eclipse;
-    if (_LOCAL_SVG_MAP.meteor && /meteor|shower|perseid|leonid|quadrantid|lyrid|gemini/.test(q)) return _LOCAL_SVG_MAP.meteor;
-    if (_LOCAL_SVG_MAP.planet && /planet|alignment|opposition|conjunction|jupiter|saturn|mars|venus|mercury/.test(q)) return _LOCAL_SVG_MAP.planet;
-    if (_LOCAL_SVG_MAP.neo && /neo|near.earth|asteroid|flyby|2020|2021|2022|2023|2024|2025/.test(q)) return _LOCAL_SVG_MAP.neo;
+    for (var i = 0; i < _LOCAL_SVG_RULES.length; i++) {
+      var key = _LOCAL_SVG_RULES[i][0];
+      if (_LOCAL_SVG_MAP[key] && _LOCAL_SVG_RULES[i][1].test(q)) return _LOCAL_SVG_MAP[key];
+    }
     return null;
   }
 

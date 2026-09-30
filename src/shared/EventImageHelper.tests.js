@@ -43,7 +43,11 @@ function loadHelper(options) {
 }
 
 function isLocalAsset(url) {
-  return typeof url === 'string' && /^\/assets\/svg\/(eclipse|meteor|planet|neo)\.svg$/.test(url);
+  // Any self-hosted SVG the map may return: the four original root assets and
+  // the `celestial/` set. Kept as a shape check, not a name list, so a new
+  // category can be wired without editing this helper.
+  return typeof url === 'string'
+    && /^\/assets\/svg\/(?:[a-z]+\.svg|(?:celestial|constellations|activities)\/[a-z-]+\.svg)$/.test(url);
 }
 
 async function run() {
@@ -78,6 +82,68 @@ async function run() {
     assert.strictEqual(ctx.unsplashCalls.length, 0, 'NEO local SVG does not call Unsplash');
   }
 
+  // ── The categories that were reaching the "No image available" placeholder ──
+  // Reported: Golden Hour (evening) and Starlink showed the placeholder, and
+  // "we are missing others". Cause: the map matched only eclipse / meteor /
+  // planet / neo, so every other category walked the WHOLE chain —
+  // Wikipedia `getSummary("Golden Hour (evening)")` is a guaranteed 404, and
+  // Unsplash answers '' without an `UNSPLASH_KEY` — landing on the fallback.
+  // The `celestial/` assets were already SHIPPED for exactly these and were
+  // referenced nowhere; golden hour, satellite and season had no asset at all.
+  {
+    const cases = [
+      ['Golden Hour (evening)', '/assets/svg/celestial/golden-hour.svg'],
+      ['Golden Hour (morning)', '/assets/svg/celestial/golden-hour.svg'],
+      ['Starlink pass', '/assets/svg/celestial/satellite.svg'],
+      ['Starlink re-entry fireball', '/assets/svg/celestial/satellite.svg'],
+      ['Spring Equinox', '/assets/svg/celestial/season.svg'],
+      ['Summer Solstice', '/assets/svg/celestial/season.svg'],
+      ['Aurora forecast', '/assets/svg/celestial/aurora.svg'],
+      ['New Moon', '/assets/svg/celestial/new-moon.svg'],
+      ['Full Moon', '/assets/svg/celestial/full-moon.svg'],
+      ['Crescent Moon', '/assets/svg/celestial/crescent-moon.svg'],
+      ['Milky Way core', '/assets/svg/celestial/milky-way.svg'],
+      ['Sunrise', '/assets/svg/celestial/sunrise.svg'],
+      ['Sunset', '/assets/svg/celestial/sunset.svg'],
+      ['Orion Nebula', '/assets/svg/celestial/telescope.svg'],
+      // Meteor showers the app can produce but the original list omitted:
+      // the regex named 5 of the 9, so the other 4 hit the placeholder too.
+      ['Ursids', '/assets/svg/meteor.svg'],
+      ['Eta Aquariids', '/assets/svg/meteor.svg'],
+      ['Delta Aquariids', '/assets/svg/meteor.svg'],
+      ['Orionids', '/assets/svg/meteor.svg']
+    ];
+    for (const [name, expected] of cases) {
+      const ctx = loadHelper({});
+      const url = await ctx.helper.resolveEventImage(name, name + ' astronomy');
+      assert.strictEqual(url, expected, name + ' resolves to ' + expected + ' (got ' + url + ')');
+      assert.strictEqual(ctx.wikiCalls.length, 0, name + ' does not call Wikipedia');
+      assert.strictEqual(ctx.unsplashCalls.length, 0, name + ' does not call Unsplash');
+    }
+  }
+
+  // ORDER IS THE CONTRACT: the golden window and the sunset it sits on are two
+  // separate events in the SAME list, so if the sunset matcher ran first the
+  // golden window's detail would show the sunset's art.
+  {
+    const ctx = loadHelper({});
+    assert.strictEqual(
+      await ctx.helper.resolveEventImage('Golden Hour (evening)', 'Golden Hour (evening) astronomy'),
+      '/assets/svg/celestial/golden-hour.svg',
+      'golden hour wins over sunset for the evening golden window');
+    assert.strictEqual(
+      await ctx.helper.resolveEventImage('Sunset', 'Sunset astronomy'),
+      '/assets/svg/celestial/sunset.svg',
+      'a real Sunset event still resolves to the sunset art');
+    // The four ORIGINAL mappings are established behaviour with tests behind
+    // them; widening the map must not repoint them.
+    const ctx2 = loadHelper({});
+    assert.strictEqual(
+      await ctx2.helper.resolveEventImage('Solar Eclipse of 2024', 'Solar Eclipse of 2024 astronomy'),
+      '/assets/svg/eclipse.svg',
+      'the pinned generic eclipse asset is unchanged');
+  }
+
   // Four consumers asking for the same local asset should share the same promise.
   {
     const ctx = loadHelper();
@@ -89,10 +155,14 @@ async function run() {
   }
 
   // Coordinate-only sky events skip Wikipedia and use the image-search fallback.
+  // The subject here is the WIKIPEDIA SKIP (a null name is not an article
+  // title), so the query deliberately avoids every wired local category: the
+  // named sky events DO now resolve to self-hosted art, and that is asserted
+  // separately below.
   {
-    const ctx = loadHelper({ unsplashUrl: 'https://img.example/sunrise.jpg' });
-    const image = await ctx.helper.resolveEventImage(null, 'sunrise landscape');
-    assert.strictEqual(image, 'https://img.example/sunrise.jpg', 'coordinate-only event uses image search');
+    const ctx = loadHelper({ unsplashUrl: 'https://img.example/meadow.jpg' });
+    const image = await ctx.helper.resolveEventImage(null, 'alpine meadow landscape');
+    assert.strictEqual(image, 'https://img.example/meadow.jpg', 'coordinate-only event uses image search');
     assert.strictEqual(ctx.wikiCalls.length, 0, 'coordinate-only event never calls Wikipedia');
     assert.strictEqual(ctx.unsplashCalls.length, 1, 'coordinate-only event calls Unsplash once');
   }

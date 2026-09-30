@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="c-gh-sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="45%" stop-color="#c026d3"/>
+      <stop offset="80%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+    <radialGradient id="c-gh-sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="55%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </radialGradient>
+    <linearGradient id="c-gh-haze" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="c-gh-sh" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g id="celestial-golden-hour" filter="url(#c-gh-sh)">
+    <rect x="40" y="60" width="432" height="300" rx="18" fill="url(#c-gh-sky)"/>
+
+    <!-- The low sun, sitting just above the horizon -->
+    <circle cx="256" cy="322" r="72" fill="url(#c-gh-sun)"/>
+
+    <!-- Long, raking light rays — the hour's defining feature -->
+    <g stroke="#fde68a" stroke-width="9" stroke-linecap="round" opacity="0.75">
+      <line x1="150" y1="300" x2="104" y2="268"/>
+      <line x1="362" y1="300" x2="408" y2="268"/>
+      <line x1="186" y1="248" x2="140" y2="196"/>
+      <line x1="326" y1="248" x2="372" y2="196"/>
+    </g>
+
+    <!-- Warm haze pooling on the horizon line -->
+    <rect x="40" y="286" width="432" height="74" fill="url(#c-gh-haze)"/>
+
+    <!-- Horizon -->
+    <line x1="40" y1="360" x2="472" y2="360" stroke="#7c2d12" stroke-width="12" stroke-linecap="round"/>
+
+    <!-- Ground catching the low light -->
+    <line x1="96" y1="398" x2="416" y2="398" stroke="#c2410c" stroke-width="9" stroke-linecap="round" opacity="0.75"/>
+    <line x1="152" y1="430" x2="360" y2="430" stroke="#9a3412" stroke-width="9" stroke-linecap="round" opacity="0.55"/>
+  </g>
+</svg>
