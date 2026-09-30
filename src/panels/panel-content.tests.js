@@ -9494,6 +9494,33 @@ async function runTests() {
         'condensed digest renders one coverage bar per category (got ' + (html.match(/gop-cond-bar/g) || []).length + ')');
       t.assert((html.match(/data-gop-cat=/g) || []).length >= 7,
         'coverage bars stay tappable category switchers (data-gop-cat)');
+      // The bars are in CANONICAL category order — the same TAXONOMY.ORDER the
+      // rail beneath uses. They used to sort by gap count then ALPHABETICALLY,
+      // so the strip read "Companion, Cook & Hydration, …" while the rail it
+      // summarises read "Backpack, Clothing, …": two orders for one list, and
+      // the bar you tap to switch category was not the category you had just
+      // read (user: "should show the same order as canon categories").
+      {
+        // The attribute is HTML-escaped on the way out (`Cook &amp; Hydration`),
+        // so it is unescaped before it is compared with a category key — reading
+        // the escaped form made a correct order look wrong.
+        const barCats = (html.match(/class="gop-cond-bar[^"]*" data-gop-cat="([^"]+)"/g) || [])
+          .map((m) => /data-gop-cat="([^"]+)"/.exec(m)[1])
+          .map((k) => k.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
+        const ORDER = ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter',
+          'Cook & Hydration', 'Essentials', 'Other'];
+        const rankOf = (k) => { const i = ORDER.indexOf(k); return i === -1 ? 99 : i; };
+        const ranks = barCats.map(rankOf);
+        t.assert(barCats.length >= 7, 'the bar strip parsed for an order check (got ' + barCats.length + ')');
+        t.assert(ranks.every((r, i) => i === 0 || ranks[i - 1] <= r),
+          'the coverage bars follow canonical category order — got [' + barCats.join(', ') + ']');
+        // The order must come from the taxonomy the rail uses, not a second
+        // hand-written list: the panel reads `TAXONOMY.ORDER` for both.
+        const gopSrc = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+        const barBlock = (gopSrc.match(/var CAT_RANK = \{\}[\s\S]*?\}\);/) || [''])[0];
+        t.assert(/TAXONOMY\.ORDER/.test(barBlock),
+          'the bar order is read from TAXONOMY.ORDER (one owner), not a private copy of the sequence');
+      }
       t.assert(html.indexOf('gop-cond-next') !== -1 && html.indexOf('gop-heat-seg') !== -1,
         'condensed view carries the live coverage insight + heatstrip');
       t.assert(html.indexOf('Clothing items') === -1 && html.indexOf('Sleep items') === -1,
