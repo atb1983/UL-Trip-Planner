@@ -120,6 +120,50 @@ function placeLabel(name) {
   return isCoordLikeName(s) ? '' : s;
 }
 
+// The name the home base is CALLED, as opposed to where it is.
+//
+// Four surfaces were answering this independently and disagreeing: the topbar
+// badge and its banner hint returned `loc.name` raw, the dashboard returned
+// `loc.name` and otherwise a ROUNDED COORDINATE STRING as if it were a label
+// ("38.9, -3.9"), and the trip designer matched a home by coordinate proximity
+// and printed "My location". A home base whose name was never resolved is a
+// legitimate stored state (§ isCoordLikeName), so the shared answer is a
+// three-step rule every surface now asks for:
+//
+//   1. NO home base at all → '' — the caller shows its "Set location" CTA.
+//      Saying "Home" here would be a claim about nothing; this distinction is
+//      load-bearing, because a surface uses an empty label to decide between
+//      "you have a home, it is called Home" and "you have not set one".
+//   2. a home with a resolved place name → that name.
+//   3. a home WITHOUT a name (its stored name is a coordinate pair) → the
+//      caller's own localized fallback, e.g. "Home" / "Casa". The store holds
+//      no copy, so the word is the surface's to pass.
+//   4. never a coordinate string, in any branch.
+//
+// The i18n key is the caller's to pass, so a surface that wants "Base camp"
+// says so rather than inheriting one hardcoded English word.
+function homeLabel(opts) {
+  opts = opts || {};
+  var loc = getHomeLocationFlat();
+  if (!loc) return '';
+  var name = placeLabel(loc.name);
+  if (name) return name;
+  return String(opts.fallback || '');
+}
+
+// Is this point the home base? The trip designer asked this with its own
+// tolerance, and a surface holding a raw coordinate string needs it to label
+// that string as the home instead of printing numbers. The tolerance is the
+// 2-decimal DISPLAY precision, so a picker-verified home (38.9839, -3.9306)
+// still matches a raw "38.9840, -3.9306". One home base, so one comparison.
+function isHomeCoords(lat, lon) {
+  var loc = getHomeLocationFlat();
+  if (!loc || typeof loc.lat !== 'number' || typeof loc.lon !== 'number') return false;
+  if (typeof lat !== 'number' || typeof lon !== 'number') return false;
+  if (!isFinite(lat) || !isFinite(lon)) return false;
+  return Math.abs(loc.lat - lat) < 0.005 && Math.abs(loc.lon - lon) < 0.005;
+}
+
 function setHomeLocation(coords, name) {
   if (!coords || typeof coords.lat !== 'number' || typeof coords.lon !== 'number') return;
   try {
@@ -204,6 +248,8 @@ export const globalLocationStore = {
   stripGeocoderFallbackName,
   isCoordLikeName,
   placeLabel,
+  homeLabel,
+  isHomeCoords,
   setHomeLocation,
   onChange
 };

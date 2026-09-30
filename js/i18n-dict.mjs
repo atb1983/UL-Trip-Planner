@@ -1238,6 +1238,15 @@ const TD_ATTR_BRIDGE_DICT = {
     // entries are the disabled segments' own reason, carried as a tooltip.
     // The icon lives in the VALUE: the label is resolved as one string.
     'widget.gearpack.seg.aria': 'Pack view',
+    // The recommendation ROW's reason (GearPackCore._kitRecReason). The tier
+    // word was hardcoded English, which no locale could reach — and the carry
+    // reason is now the most-seen one on the pack, because a pack is
+    // recommended at EVERY shape (GearKit SUGGEST 'carry' entries) and
+    // Backpack LEADS the category order.
+    'widget.gearpack.recReason.essential': 'Essential',
+    'widget.gearpack.recReason.recommended': 'Recommended',
+    'widget.gearpack.recReason.packDay': 'Day {tier} · Carry your kit — suggest a 20–25 L daypack for this trip',
+    'widget.gearpack.recReason.packNight': 'Overnight {tier} · Carry your kit — suggest {cap} for this trip',
     'widget.gearpack.seg.edit': 'Edit Pack',
     'widget.gearpack.seg.deadweight': 'Dead Weight',
     'widget.gearpack.seg.summary': 'Summary',
@@ -2830,6 +2839,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.crew.toast.nowStatus': '{name} is now {status}',
     'panel.crew.toast.cannotRemoveSelf': 'You cannot remove yourself from the crew.',
     'panel.crew.toast.deleteUnavailable': 'Delete confirmation unavailable.',
+    // PR-SEP-12 / audit D19 — a crew write the server refused is QUEUED, not
+    // reported as saved. One key per writer (save / delete / order / toggle),
+    // because each one is a different promise to the user.
+    'panel.crew.toast.saveQueued': '{name} is saved on this device only — it will be sent when you are back online.',
+    'panel.crew.toast.removeQueued': '{name} was not removed — the change is saved on this device and will be sent when you are back online.',
+    'panel.crew.toast.orderQueued': 'The new order is saved on this device only — it will be sent when you are back online.',
+    'panel.crew.toast.toggleQueued': 'That change is saved on this device only — it will be sent when you are back online.',
     'panel.crew.editMemberTitle': 'Edit {name}',
     'panel.crew.defaultName': 'Member {n}',
     'panel.crew.imageHint': 'Paste an image URL or click 🎲 for a random photo',
@@ -4697,6 +4713,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'setlocation.clearConfirm': 'Clear location',
     'setlocation.cancel': 'Cancel',
     'setlocation.clearedToast': 'Location cleared',
+    // What the HOME BASE is called when reverse-geocoding never resolved a name
+    // (a legitimate stored state). Every surface that shows the home base asks
+    // GlobalLocationStore.homeLabel and supplies this as its own fallback, so
+    // one word answers on the topbar badge, the dashboard and the trip designer
+    // instead of each printing a coordinate pair.
+    'location.home.label': 'Home',
     'setlocation.title': 'Set Location',
     'setlocation.sub': 'Home base configuration',
     'setlocation.update': 'Update Location',
@@ -5833,6 +5855,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.journal.emptyTitle': 'No notes yet.',
     'at.journal.emptyBody': 'Add your first observation from the field above or use the Journal panel later.',
     'at.journal.today': 'Today',
+    // The gear reminder sits in the SAME footer row as the warning pill above
+    // and already carries its own "(optional)" — the gear CTA never did, so a
+    // soft reminder read as an obligation. Translated here for the same reason.
+    'at.cta.reviewGearOptional': 'Review gear pack (optional)',
+    'at.cta.reviewPackProgressOptional': 'Review pack ({p}/{t}) (optional)',
+    'at.gearCaution.optionalSuffix': ' — optional',
     'at.cta.reviewWarnings': 'Review {n} Warning{s} (optional)',
     'at.cta.gearBtnLabel': 'Review gear pack before starting',
     'at.cta.gearBtnAria': 'Review the gear pack before starting',
@@ -6249,6 +6277,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'setlocation.clearConfirm': 'Borrar ubicación',
     'setlocation.cancel': 'Cancelar',
     'setlocation.clearedToast': 'Ubicación borrada',
+    'location.home.label': 'Inicio',
     'setlocation.title': 'Establecer ubicación',
     'setlocation.sub': 'Configuración de la ubicación base',
     'setlocation.update': 'Actualizar ubicación',
@@ -7288,6 +7317,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.ultralight': 'Ultraliviana',
     'widget.gearpack.strategy.ultralightHint': 'La opción más ligera por capa, sin importar la banda.',
     'widget.gearpack.strategy.needsForecast': 'Necesita un pronóstico',
+    'widget.gearpack.recReason.essential': 'Esencial',
+    'widget.gearpack.recReason.recommended': 'Recomendado',
+    'widget.gearpack.recReason.packDay': 'Día {tier} · Lleva tu equipo — sugiere una mochila de 20–25 L para este viaje',
+    'widget.gearpack.recReason.packNight': 'Noche {tier} · Lleva tu equipo — sugiere una mochila de {cap} para este viaje',
 
     'widget.gearpack.strategy.apply': 'Añadir a mi lista',
     'widget.gearpack.strategy.applyHint': 'Añade los {n} elementos que le faltan a este viaje. Entran sin preparar — márcalos según los metas en la mochila.',
@@ -8720,6 +8753,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.crew.toast.nowStatus': '{name} ahora está {status}',
     'panel.crew.toast.cannotRemoveSelf': 'No puedes eliminarte de la tripulación.',
     'panel.crew.toast.deleteUnavailable': 'Confirmación de eliminación no disponible.',
+    // PR-SEP-12 / audit D19 — una escritura de la tripulación que el servidor
+    // rechazó queda EN COLA, nunca se anuncia como guardada.
+    'panel.crew.toast.saveQueued': '{name} está guardado solo en este dispositivo — se enviará cuando vuelvas a estar en línea.',
+    'panel.crew.toast.removeQueued': '{name} no se eliminó: el cambio está guardado en este dispositivo y se enviará cuando vuelvas a estar en línea.',
+    'panel.crew.toast.orderQueued': 'El nuevo orden está guardado solo en este dispositivo — se enviará cuando vuelvas a estar en línea.',
+    'panel.crew.toast.toggleQueued': 'Ese cambio está guardado solo en este dispositivo — se enviará cuando vuelvas a estar en línea.',
     'panel.crew.editMemberTitle': 'Editar {name}',
     'panel.crew.defaultName': 'Miembro {n}',
     'panel.crew.imageHint': 'Pega una URL de imagen o haz clic en 🎲 para una foto aleatoria',
@@ -11355,6 +11394,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.journal.emptyTitle': 'Sin notas aún.',
     'at.journal.emptyBody': 'Añade tu primera observación del campo arriba o usa el panel de Diario más tarde.',
     'at.journal.today': 'Hoy',
+    'at.cta.reviewGearOptional': 'Revisar equipo (opcional)',
+    'at.cta.reviewPackProgressOptional': 'Revisar equipo ({p}/{t}) (opcional)',
+    'at.gearCaution.optionalSuffix': ' — opcional',
     'at.cta.reviewWarnings': 'Revisar {n} advertencia{s} (opcional)',
     'at.cta.gearBtnLabel': 'Revisar equipo antes de iniciar',
     'at.cta.gearBtnAria': 'Revisar el equipo antes de iniciar',

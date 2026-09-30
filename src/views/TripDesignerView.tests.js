@@ -736,6 +736,12 @@ function buildSandbox(opts) {
   return { sandbox: sb, canvas: canvas, win: win, localStorage: localStorageMock };
 }
 
+// The REAL GlobalLocationStore source, injected into the sandbox: the home-label
+// seams under test are read off the shipped module, so a stub cannot be made to
+// agree with whatever the formatter happens to do.
+const locationStoreSrc = fs.readFileSync(
+  path.join(__dirname, '..', 'utils', 'GlobalLocationStore.mjs'), 'utf8');
+
 function minimalI18nDict() {
   return {
     'designer.header.title':    { en: 'YOUR NEXT ADVENTURE', es: 'TU PRÓXIMA AVENTURA' },
@@ -8653,29 +8659,54 @@ async function runTests() {
     });
   });
 
-  // Group 19a — tdFormatLocation: coordinates matching the user's stored
-  // home location display as "My location" (user request) instead of raw
-  // coords; foreign coordinates still print the 2-decimal label; named
-  // locations pass through untouched. This is the canonical formatter every
-  // surface (designer Where peek, Active Trip hero, plan/briefing panels)
-  // delegates to, so one group locks the whole display contract.
-  await tester.group('tdFormatLocation: home coordinates render as My location', (t) => {
+  // Group 19a — tdFormatLocation: coordinates that ARE the user's home base
+  // are NAMED, not printed; foreign coordinates still print the 2-decimal
+  // label; named locations pass through untouched. This is the canonical
+  // formatter every surface (designer Where peek, Active Trip hero,
+  // plan/briefing panels) delegates to, so one group locks the whole display
+  // contract.
+  //
+  // THE CONTRACT MOVED (user request): this used to pin "My location" for any
+  // coordinate pair near the home. The home base is now CALLED by the one
+  // shared answer — `GlobalLocationStore.homeLabel` — so a home with a real
+  // place name reads as that name, and only a home whose name was never
+  // resolved (its stored name IS a coordinate pair) falls back to the
+  // designer's existing "My location" copy. The home test and the label are
+  // both the store's (isHomeCoords / homeLabel), so the designer, the topbar
+  // badge and the dashboard cannot answer this three different ways.
+  await tester.group('tdFormatLocation: home coordinates render as the home NAME', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    sb.sandbox.window.globalLocationStore = {
-      getHomeLocationFlat: function () { return { lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES' }; },
-    };
+    // The REAL store, so this measures the shipped seam rather than a stub
+    // that can be made to agree with whatever the code does. Injected the way
+    // the other real modules are (its module-load _readStorage is window-guarded).
+    vm.runInContext(stripEsm(locationStoreSrc), sb.sandbox);
+    const store = sb.sandbox.window.globalLocationStore;
+    t.assert(!!store && typeof store.homeLabel === 'function' && typeof store.isHomeCoords === 'function',
+      'the shared home seams are on the injected store');
+    store.setHomeLocation({ lat: 38.9839, lon: -3.9306 }, 'Ciudad Real, ES');
     const fmt = sb.sandbox.window.tdFormatLocation;
 
-    // (a) Exact home coords → "My location" (i18n-resolved).
-    t.assert(fmt('38.9839, -3.9306') === 'My location',
-      'exact home coords render as My location (got ' + fmt('38.9839, -3.9306') + ')');
+    // (a) Exact home coords → the home's real place NAME.
+    t.assert(fmt('38.9839, -3.9306') === 'Ciudad Real, ES',
+      'exact home coords render as the home name (got ' + fmt('38.9839, -3.9306') + ')');
     // (b) Within the 2-decimal display precision (38.9840 vs stored
     //     38.9839) still counts as home — the case from the user report.
-    t.assert(fmt('38.9840, -3.9306') === 'My location',
-      'coords within display precision of home render as My location (got ' + fmt('38.9840, -3.9306') + ')');
+    t.assert(fmt('38.9840, -3.9306') === 'Ciudad Real, ES',
+      'coords within display precision of home render as the home name (got ' + fmt('38.9840, -3.9306') + ')');
+
+    // (b2) A home with NO resolved name keeps the designer's own copy — and
+    //      never its coordinates. This is the reported state: the stored name
+    //      is a coordinate pair, so the label must be the word, not the numbers.
+    store.setHomeLocation({ lat: 38.9839, lon: -3.9306 }, '38.9839, -3.9306');
+    t.assert(fmt('38.9839, -3.9306') === 'My location',
+      'a nameless home falls back to the designer copy, not its coordinates (got '
+      + fmt('38.9839, -3.9306') + ')');
+    t.assert(fmt('38.9839, -3.9306').indexOf('38.98') === -1,
+      'the fallback never echoes the coordinate pair back');
+    store.setHomeLocation({ lat: 38.9839, lon: -3.9306 }, 'Ciudad Real, ES');
     // (c) Foreign coordinates keep the 2-decimal label.
     t.assert(fmt('41.3874, 2.1686') === '41.39, 2.17',
       'foreign coords keep the 2-decimal label (got ' + fmt('41.3874, 2.1686') + ')');
@@ -8683,10 +8714,13 @@ async function runTests() {
     t.assert(fmt('Barcelona') === 'Barcelona', 'named location passes through');
     // (e) Empty/undefined → fallback.
     t.assert(fmt('', '—') === '—', 'empty value uses the fallback');
-    // (f) No home location set → coords keep the 2-decimal label.
-    sb.sandbox.window.globalLocationStore = {
-      getHomeLocationFlat: function () { return null; },
-    };
+    // (f) No home location set → coords keep the 2-decimal label. Clearing the
+    //     store's keys is the real "not set" state for the injected store.
+    try { sb.sandbox.window.localStorage.removeItem('user_location_coords'); } catch (_) {}
+    try { sb.sandbox.window.localStorage.removeItem('user_location_name'); } catch (_) {}
+    try { sb.sandbox.window.localStorage.removeItem('td_home_location'); } catch (_) {}
+    sb.sandbox.window.globalLocationStore = Object.create(null);
+    sb.sandbox.window.globalLocationStore.getHomeLocationFlat = function () { return null; };
     t.assert(fmt('38.9840, -3.9306') === '38.98, -3.93',
       'no home set: coords keep the 2-decimal label (got ' + fmt('38.9840, -3.9306') + ')');
   });

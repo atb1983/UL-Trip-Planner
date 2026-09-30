@@ -167,7 +167,20 @@ export const EXPECTED = Object.freeze({
     // Same reasoning as every prior raise: the bound exists to catch a runaway
     // insertion or an accidental dict reset, not to cap localization.
     // Headroom kept at ~4K.
-      charcountMax:   755_000, // raised 715K → 720K (2026-09, twenty-seventh pass):
+    //
+    // Raised again for the two audit fixes that added honest labels the app
+    // could not fake: `location.home.label` (the home base is CALLED, and a
+    // nameless home falls back to this word rather than printing coordinates)
+    // and the three gear-caution strings behind
+    // `atGearPackPending` — `at.cta.reviewGearOptional` /
+    // `at.cta.reviewPackProgressOptional` / `at.gearCaution.optionalSuffix`,
+    // which replaced copy that demanded a pack "before starting" for a step
+    // the app never gates. All EN+ES.
+    // Measured 755,198 at this raise, so the 755K cap was tripped by ~0.2K.
+    // Same reasoning as every prior raise: the bound exists to catch a runaway
+    // insertion or an accidental dict reset, not to cap localization.
+    // Headroom kept at ~4.8K.
+      charcountMax:   760_000, // raised 755K → 760K (2026-09, D104/D105 copy):
     // the Trip Dialer panel's LOGIC RULES box copy (dashboard.widget.tripDialerFull.rules*:
     // the three honest states — loading, unavailable, count — plus the INACTIVE chip and the
     // RULES tab label) and the Gear Pack card's MINI preview readings

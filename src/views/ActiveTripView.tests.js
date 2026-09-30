@@ -112,6 +112,13 @@ function runOrchestratorInSandbox(customWindow) {
   // Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the view in
   // index-shell.html — atResolveRouteWaypoints delegates the trip-route
   // resolution rule to this bridge, so the harness must mirror the order.
+  // The REAL owner of the current trip's result (src/stores/lastApiResult.mjs).
+  // The view's finish/discard/new-trip teardowns now clear the record THROUGH
+  // window.ApiResults instead of assigning window.lastApiResult directly, so the
+  // harness must install the real store — the same way index-shell.html does.
+  // Loading it BEFORE the view mirrors the shell's include order.
+  const lastApiResultSrc = fs.readFileSync(__dirname + '/../stores/lastApiResult.mjs', 'utf8');
+  vm.runInContext(stripEsm(lastApiResultSrc), sandbox);
   const routeHelpersSrc = fs.readFileSync(__dirname + '/../../js/route-ui-helpers.mjs', 'utf8');
   vm.runInContext(stripEsm(routeHelpersSrc), sandbox);
   // Shared Trip Map Preview card MUST load BEFORE ActiveTripView.mjs:
@@ -15884,10 +15891,33 @@ tester.group('Group 43 — gear-pack caution: hero footer/CTA amber until the pa
   tester.assert(s1.wxCta._classes['warn-amber'] === true && s1.wxCta._classes['emerald'] !== true && s1.wxCta._classes['warn-red'] !== true,
     'scenario 1: CTA tinted warn-amber (never emerald/red) until the pack is confirmed');
   tester.assert(s1.hintIco.textContent === '🎒', 'scenario 1: footer hint icon = 🎒');
-  tester.assert(s1.hintTxt.textContent.indexOf('review and confirm the pack') !== -1,
-    'scenario 1: footer hint warns about the unconfirmed pack (got "' + s1.hintTxt.textContent + '")');
+  // THE COPY MOVED (user request: "this is optional, we need to mention it"). The
+  // old assertion pinned "review and confirm the pack BEFORE STARTING" —
+  // obligation language for a step this view never gates: its own header note
+  // says gear "is never a hard gate — START remains reachable through the
+  // soft-caution review dialog", and the warning pill in this same row already
+  // reads "Review N Warnings (optional)". The hint must still RAISE the
+  // unconfirmed pack — it just must not imply the trip cannot start without it.
+  tester.assert(s1.hintTxt.textContent.indexOf('No gear packed yet') !== -1
+    && /optional|opcional/.test(s1.hintTxt.textContent),
+    'scenario 1: footer hint raises the unconfirmed pack AND says it is optional (got "'
+    + s1.hintTxt.textContent + '")');
+  tester.assert(s1.hintTxt.textContent.indexOf('before starting') === -1,
+    'the hint no longer implies the pack must be confirmed before starting');
   tester.assert(s1.gearBtn.style.display === '' && !s1.gearBtn._hidden && s1.gearBtn._attrs['aria-label'].indexOf('gear checklist') !== -1,
     'scenario 1: footer Review gear pack button is visible + labeled');
+  // The gear reminder is a soft nudge beside a pill that already says
+  // "(optional)", so it carries the same word — in the LABEL, the aria and the
+  // title. An accessible name that omits it announces an obligation the code
+  // never enforces.
+  const _gearLabel = s1.gearBtn.querySelector && s1.gearBtn.querySelector('.gear-btn-label');
+  tester.assert(_gearLabel && /optional|opcional/.test(_gearLabel.textContent),
+    'the gear button LABEL states it is optional (got "'
+    + (_gearLabel && _gearLabel.textContent) + '")');
+  tester.assert(/optional|opcional/.test(s1.gearBtn._attrs['aria-label'] || '')
+    && /optional|opcional/.test(s1.gearBtn._attrs['title'] || ''),
+    'the gear button aria-label AND title both state it is optional (got "'
+    + (s1.gearBtn._attrs['aria-label'] || '') + '")');
 
   // Scenario 2: the pack IS confirmed (packedComplete) → the gear caution
   // clears: CTA hidden, green emerald START button, hint back to neutral.

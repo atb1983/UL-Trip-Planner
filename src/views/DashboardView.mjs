@@ -272,16 +272,22 @@ function _dialogT(key, fallback) {
   return fallback;
 }
 
-// Resolve the human-readable home location name from localStorage,
-// mirroring the topbar-loc-badge pattern. Falls back to coordinates
-// formatted as "lat, lon" when no name is stored.
+// What the home base is CALLED — the real place name when reverse-geocoding
+// resolved one, otherwise the localized word "Home".
+//
+// It used to be this file's own answer, and it had two faults: `loc.name` is
+// returned RAW, so a home whose name was never resolved ("38.9839, -3.9305", a
+// legitimate stored state) printed as its own coordinates; and its second
+// fallback was a coordinate pair TO ONE DECIMAL used as a label, which is the
+// same problem wearing a hat. The shared seam owns the rule now, and the word
+// stays here because the store holds no copy — this surface passes its own
+// localized fallback.
 function _resolveHomeLocationName() {
   try {
-    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
-      ? window.globalLocationStore.getHomeLocationFlat()
-      : null;
-    if (loc && loc.name) return String(loc.name);
-    if (loc && typeof loc.lat === 'number') return loc.lat.toFixed(1) + ', ' + (loc.lon || 0).toFixed(1);
+    var store = window.globalLocationStore;
+    if (store && typeof store.homeLabel === 'function') {
+      return store.homeLabel({ fallback: _dialogT('location.home.label', 'Home') });
+    }
   } catch (_) {}
   return '';
 }
@@ -2889,7 +2895,7 @@ function globalMountDashboardView(canvasEl, props) {
           // were populated before ActiveTripView became available.
           try { window.isMissionCompleted = false; } catch (_) {}
           try { window.isMissionLocked = false; } catch (_) {}
-          try { window.lastApiResult = null; } catch (_) {}
+          try { (globalThis.ApiResults || window.ApiResults).clear(); } catch (_) {}
         }
       }
     } catch (_) { /* best-effort */ }

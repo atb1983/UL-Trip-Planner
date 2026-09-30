@@ -1242,8 +1242,8 @@ var AT_HERO_TEMPLATE = `
             gear-checklist full panel where the pack gets packed + confirmed
             (Confirm Gear Packed → globalFinishPacking). Shown/hidden by
             atHydrateDeployBtn, wired by atWireFooterGearBtn. -->
-       <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack before starting">
-         <span aria-hidden="true">🎒</span> <span class="gear-btn-label">Review gear pack</span>
+       <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)">
+         <span aria-hidden="true">🎒</span> <span class="gear-btn-label">Review gear pack (optional)</span>
       </button>
     </div>
     <!-- Cross-phase hero tools (Gear / Journal): compact shortcuts that sit
@@ -2992,7 +2992,7 @@ function atDeriveTripState() {
         // (user report: "the active trip still shows the previous trip").
         window.localStorage.removeItem('lastApiResult');
       }
-      window.lastApiResult = null;
+      (globalThis.ApiResults || window.ApiResults).clear();
       // The Storage.mission proxy cache mirrors the same completed-trip
       // result; clear it too so no consumer can resurrect the old trip.
       if (typeof window.Storage === 'object' && window.Storage.mission &&
@@ -4510,7 +4510,14 @@ function atGearPackCautionText() {
       text: text,
       packed: packed,
       total: total,
-      detail: text + ' — review and confirm the pack before starting',
+      // "review and confirm the pack BEFORE STARTING" was obligation language
+      // for a step this view never gates: its own header note says gear "is
+      // never a hard gate — START remains reachable through the soft-caution
+      // review dialog", and the warning pill beside this button already reads
+      // "Review N Warnings (optional)". So the pill now says what the code
+      // does. `text` is unchanged, so the start-dialog's "Gear pack not
+      // confirmed" row keeps its count wording.
+      detail: text + _atT('at.gearCaution.optionalSuffix', ' — optional'),
     };
   } catch (_) { return null; }
 }
@@ -7296,9 +7303,12 @@ function atHydrateDeployBtn(canvas) {
       if (typeof gearBtn.removeAttribute === 'function') gearBtn.removeAttribute('hidden');
       var gearLabel = (typeof gearBtn.querySelector === 'function' ? gearBtn.querySelector('.gear-btn-label') : null) || gearBtn;
       if (typeof gearLabel.textContent !== 'undefined') {
+        // "(optional)" for the same reason as `detail`, and worded like the
+        // sibling pill in this row rather than inventing a second convention.
         gearLabel.textContent = gearCaution.packed === 0
-          ? 'Review gear pack'
-          : 'Review pack (' + gearCaution.packed + '/' + gearCaution.total + ')';
+          ? _atT('at.cta.reviewGearOptional', 'Review gear pack (optional)')
+          : _atT('at.cta.reviewPackProgressOptional', 'Review pack ({p}/{t}) (optional)',
+              { p: gearCaution.packed, t: gearCaution.total });
       }
       if (typeof gearBtn.setAttribute === 'function') {
         var gearAria = 'Open the gear checklist. ' + gearCaution.detail;
@@ -13004,7 +13014,7 @@ function atClearActiveTripState(keepConfirmState) {
     try { window.localStorage.removeItem(AT_PITCH_SHOWN_KEY); } catch (_) {}
     // Null the in-memory legacy cache so HydrationService / lastApiResult
     // consumers can't resurrect the previous trip after a teardown.
-    try { window.lastApiResult = null; } catch (_) {}
+    try { (globalThis.ApiResults || window.ApiResults).clear(); } catch (_) {}
   } catch (_) {}
 }
 
