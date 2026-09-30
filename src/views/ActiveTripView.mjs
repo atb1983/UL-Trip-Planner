@@ -14496,6 +14496,20 @@ if (typeof window !== 'undefined') {
   // Closet-drift toasts — exposed for tests + the AT mount hook.
   window.atRunClosetDriftCheck = atRunClosetDriftCheck;
   window.atComputeWeatherScore = atComputeWeatherScore;
+  // The trip's SHAPE, as ONE answer: does this trip CAMP? `ScoreFullWidget` needs
+  // it to decide whether a campsite/pitch score describes anything this trip
+  // does, and a length test in that file would be a second answer to a question
+  // the designer answers in a non-obvious way — an overnight plan is stored as a
+  // FRACTIONAL `durationDays` (the distance to the next sunrise), so "longer than
+  // a day?" is false for exactly the trips that camp. Published rather than
+  // re-derived, for the same reason `atComputeWeatherScore` is.
+  //
+  // It is `_atIsOvernightTrip` and NOT `atIsOvernightPlan` beside it: the latter
+  // answers a narrower question (is this an overnight *PLAN*, i.e. the fractional
+  // sunrise shape) and returns false for a plain 3-day trip, which camps every
+  // night. Two predicates with one name-ish and different meanings is the trap
+  // this seam exists to close, so the shape predicate is the one published.
+  window.atIsOvernightTrip = _atIsOvernightTrip;
   window.atComputeTripScore = atComputeTripScore;
   window.atComputeRoutePenalty = atComputeRoutePenalty;
   window.atComputeSafetyPenalty = atComputeSafetyPenalty;

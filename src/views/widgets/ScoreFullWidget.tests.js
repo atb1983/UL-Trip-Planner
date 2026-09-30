@@ -102,6 +102,29 @@ function buildSandbox(opts) {
     console: console,
     atReadTripDraft: opts.atReadTripDraft || function() { return null; },
     atComputeWeatherScore: opts.atComputeWeatherScore || function() { return 75; },
+    // The trip's SHAPE seam. The panel asks the AT's own predicate rather than
+    // re-deriving a length test, so the sandbox has to answer it — and it
+    // answers it the way the REAL predicate does, including the trap that makes
+    // the question worth a seam: an overnight plan is stored as a FRACTIONAL
+    // `durationDays` (the distance to the next sunrise), so "longer than a day?"
+    // is false for exactly the trips that camp. `camps: false` is the explicit
+    // way to say "this trip does not sleep outside", which is the case the
+    // campsite rows must not appear for.
+    atIsOvernightTrip: opts.atIsOvernightTrip || function(draft) {
+      // `camps` is the explicit override: `true` for a group whose subject is
+      // another gate and whose draft carries no shape of its own, `false` for
+      // the day trip that must NOT get campsite rows.
+      if (opts.camps === true) return true;
+      if (opts.camps === false) return false;
+      var d = draft || {};
+      if (d.isOvernight || d.stayOvernight || d.overnight) return true;
+      if (d.tripType === 'overnight' || d.duration === 'overnight') return true;
+      if (d.durationSource === 'overnight') return true;
+      if (typeof d.nights === 'number' && d.nights > 0) return true;
+      if (typeof d.durationDays === 'number' && d.durationDays > 1) return true;
+      if (typeof d.durationHours === 'number' && d.durationHours >= 18) return true;
+      return false;
+    },
     atComputeTripScore: opts.atComputeTripScore || function() { return { score: 75, deductions: [] }; },
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
     __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
@@ -388,6 +411,7 @@ async function runTests() {
   await tester.group('plugin gates: Campsite quality + pitch blend hidden when the Pitch Guide is disabled', (t) => {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
+      camps: true,   // this group exercises the pitch rows, so the trip must camp
       atReadTripDraft: function() { return draft; },
       atComputeWeatherScore: function() { return 80; },
       atComputeTripScore: function() {
@@ -837,6 +861,7 @@ async function runTests() {
         return { score: 80, hasLiveWeather: true, deductions: [] };
       },
       localStorage: { plugin_pitch: 'true' },
+      camps: true,   // this group gates on the PLUGIN, so the trip must camp
       weatherService: { getWeatherData: function() { return { current: { temp: 12, wind: 10, rain: 0, uvi: 2 } }; } },
       computePitchScore: function() { return 80; },
       // Celestial off in this sandbox — pitch runs with moonIllum null.
@@ -892,6 +917,7 @@ async function runTests() {
 
     // Empty state (no draft) also localizes.
     const sb2 = buildSandbox({});
+      camps: true,   // this group exercises the pitch rows, so the trip must camp
     sb2.sandbox.window.globalT = function (key) { return esDict[key] || null; };
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
@@ -905,9 +931,49 @@ async function runTests() {
   // numbers could disagree with the ring (which the canonical computed
   // from a different payload). The canonical now reports the exact blend
   // inputs (pitchBlend) — the panel must reuse them and not re-fetch.
+  await tester.group('shape gate: a trip that does not camp gets no campsite rows', (t) => {
+    // User: "dont show … [the pitch blend] or [Campsite quality] if there we are
+    // not camping (overnight)". Both rows describe sleeping outside, so on a trip
+    // that never sleeps outside they are scoring something the trip does not do
+    // — a 7-hour walk carried a "Campsite quality 95/100" row.
+    //
+    // The Pitch Guide is ON and the weather is live in this fixture, so the ONLY
+    // thing withholding the rows is the trip's shape. That is the point: the
+    // plugin gate and the shape gate are independent, and a group that only ever
+    // turns the plugin off cannot tell them apart.
+    const dayDraft = { origin: 'Yosemite', durationDays: 0.4, durationHours: 7 };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return dayDraft; },
+      atComputeWeatherScore: function() { return 80; },
+      atComputeTripScore: function() { return { score: 80, hasLiveWeather: true, deductions: [] }; },
+      localStorage: { plugin_pitch: 'true' },
+      weatherService: { getWeatherData: function() { return { current: { temp: 21, wind: 8, rain: 0, uvi: 4 } }; } },
+      computePitchScore: function() { return 92; },
+      camps: false,   // a 7-hour day trip: the plugin is on, the trip does not camp
+      atIsPluginEnabled: function() { return false; },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    const pitchWrap = slot.querySelector('#at-insp-score-pitch');
+    const s6Row = slot.querySelector('#at-insp-score-s6');
+    t.assert(pitchWrap && pitchWrap.hidden === true,
+      'a day trip shows no Pitch quality blend, even with the Pitch Guide enabled and live weather');
+    t.assert(s6Row && s6Row.hidden === true,
+      '…and no Campsite quality subrow beside it');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s6'] === undefined
+      || slot._textByFingerprint['data-bind="at-insp-score-s6"'] === '--',
+      '…and the campsite cell keeps its empty reading rather than a score for a camp that is not happening');
+    // The TRIP score is untouched: this gate removes two sub-scores, not the
+    // ring. A day trip still has a safety score worth stating.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '80',
+      'the trip score itself is unaffected — only the campsite sub-scores are withheld');
+  });
+
   await tester.group('canonical pitchBlend drives the blend section (no second fetch)', (t) => {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
+      camps: true,   // this group exercises the pitch rows, so the trip must camp
       atReadTripDraft: function() { return draft; },
       atComputeWeatherScore: function() { return 82; },
       atComputeTripScore: function() {
@@ -934,8 +1000,20 @@ async function runTests() {
     const detail = slot._textByFingerprint['#at-insp-score-pitch-detail'] || '';
     t.assert(detail.indexOf('Weather safety 80/100') !== -1 && detail.indexOf('Campsite quality 92/100') !== -1,
       'blend detail uses the CANONICAL numbers (80 weather · 92 campsite), no re-derivation (got: ' + detail + ')');
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-pitch-total"'] === '82/100',
-      'pitch blend row total matches the ring');
+    //
+    // This row is the PITCH component at 15% weight, so it states the PITCH
+    // score — the same 92 the subrow below it and the blend detail line both
+    // state. It used to assert '82/100', which is the trip's TOTAL: two
+    // different numbers under two labels describing the same thing, with
+    // "Campsite quality 92/100" sitting directly under "Pitch quality blend
+    // (15%) 82/100" (user: "both scores should be the same right ? one is
+    // 95/100 and the other is 80/100"). The total is not lost — it is on the
+    // ring, which is where a total belongs.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-pitch-total"'] === '92/100',
+      'the pitch blend row states the PITCH score, not the trip total — one fact, one number');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-pitch-total"']
+      === slot._textByFingerprint['data-bind="at-insp-score-s6"'],
+      '…so the blend row and the Campsite subrow can never disagree');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-s6"'] === '92/100',
       'Campsite quality subrow shows the canonical pitch (92/100)');
   });
@@ -948,6 +1026,7 @@ async function runTests() {
     const captured = [];
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
+      camps: true,   // this group exercises the pitch rows, so the trip must camp
       atReadTripDraft: function() { return draft; },
       atComputeWeatherScore: function() { return 80; },
       atComputeTripScore: function() {

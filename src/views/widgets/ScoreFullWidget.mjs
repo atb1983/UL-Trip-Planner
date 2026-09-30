@@ -562,10 +562,27 @@
 
     var pitchPluginOn = _pluginEnabled('pitch');
 
+    // Does this trip CAMP? The pitch blend and the Campsite subrow describe
+    // sleeping outside, so on a trip that never sleeps outside they are scoring
+    // something the trip does not do — a 7-hour walk carried a "Campsite
+    // quality 95/100" row and a "Pitch quality blend" block (user: "dont show …
+    // if there we are not camping (overnight)"). The gate is the trip's SHAPE,
+    // read through the one predicate the rest of the AT uses for this question
+    // (`_atIsOvernightTrip`), never a re-derived length test: the designer stores
+    // an overnight plan as a FRACTIONAL durationDays — the distance to the next
+    // sunrise — so a length check cannot answer it.
+    var tripCamps = false;
+    try {
+      tripCamps = (typeof window !== 'undefined'
+        && typeof window.atIsOvernightTrip === 'function')
+        ? !!window.atIsOvernightTrip(draft) : false;
+    } catch (_) {}
+
     // ── Pitch blend detail (when live weather + pitch available) ────
     // Campsite quality is pitch-owned: with the Pitch Guide plugin disabled
-    // the blend section AND the Campsite subrow stay hidden entirely.
-    if (pitchPluginOn && hasRealWeather && canonicalInfo && typeof canonicalInfo.score === 'number') {
+    // the blend section AND the Campsite subrow stay hidden entirely — and so
+    // do they for a trip that does not camp.
+    if (pitchPluginOn && tripCamps && hasRealWeather && canonicalInfo && typeof canonicalInfo.score === 'number') {
       // Blend inputs: the canonical reports the EXACT weather + pitch it
       // blended (same payload, same _computePitchScore call) — reuse them
       // so this panel can never disagree with the ring by re-deriving
@@ -602,7 +619,16 @@
           if (pitchEl && pitchWrap) {
             pitchEl.textContent = pitchDetail;
             if (pitchTotalEl) {
-              pitchTotalEl.textContent = sc + '/100';
+              // The row is the PITCH component at 15% weight, so it states the
+              // PITCH score. It used to print `sc` — the trip's TOTAL score —
+              // which put two different numbers under two labels describing the
+              // same thing: "Campsite quality 95/100" directly above "Pitch
+              // quality blend (15%) 80/100", and the total is already on the ring
+              // where it belongs (user: "both scores should be the same right ?
+              // one is 95/100 and the other is 80/100"). The blend DETAIL line
+              // below already spelled out both inputs with their weights, so the
+              // row's number was the only thing contradicting it.
+              pitchTotalEl.textContent = pitchScore + '/100';
               try { pitchTotalEl.style.color = 'var(--accent, #06b6d4)'; } catch (_) {}
             }
             pitchWrap.hidden = false;
