@@ -239,6 +239,35 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     console: console,
   };
+  // The home label comes from `GlobalLocationStore.homeLabel()` (AGENTS.md §8),
+  // so the sandbox has to carry the bridge — the widget used to read the raw
+  // `user_location_name` key itself, which is why no fixture needed it.
+  //
+  // The stub answers with a SENTINEL that is in no storage key, so an assertion
+  // can only pass by asking the store: a fixture that also seeded
+  // `user_location_name` would let a private read satisfy it, and the migration
+  // would be untested. The `''` branch is the store's "no home set" answer and
+  // is what keeps the card's "Not Set" copy truthful.
+  //
+  // The three branches are the store's, and the stub models all three because
+  // the difference is load-bearing: a `fallback` word is the answer for a home
+  // that is SET but NAMELESS, never for a home that is not set at all. A stub
+  // that returned the fallback unconditionally made an unconfigured trip look
+  // configured, and the readiness count moved 1/5 → 2/5 — the widget was right
+  // and the double was wrong.
+  //   no home set      → ''            (so the card's "Not Set" copy stays true)
+  //   home set, named  → the name
+  //   home set, no name→ the caller's fallback word
+  win.globalLocationStore = (opts.overrides && opts.overrides.globalLocationStore) || {
+    homeLabel(o) {
+      var fb = (o && o.fallback) || '';
+      var ov = opts.overrides || {};
+      // No `homeName` means NO HOME SET, which is `''` — not the fallback.
+      if (ov.homeName != null) return String(ov.homeName);
+      if (ov.homeNameless === true) return fb;
+      return '';
+    },
+  };
   if (opts.overrides && opts.overrides.window) {
     Object.assign(win, opts.overrides.window);
   }
@@ -578,7 +607,7 @@ async function runTests() {
       td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
       crew_explorers_list: JSON.stringify([{ id: 'c1', name: 'Sam' }]),
     }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
-    const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsA } });
+    const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsA, homeName: 'Boulder, CO' } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
     sbA.sandbox.window.mountTripDialerFull(slotA, { surface: 'dashboard' });
@@ -592,6 +621,30 @@ async function runTests() {
     t.assert(slotA._innerHTML.includes('>6 / 6<') && slotA._innerHTML.includes('>6/6<'),
       'fully configured → readiness meta and tab badge read 6 / 6');
     t.assert(slotA._innerHTML.includes('Boulder, CO · base coordinates ready'), 'home row desc reflects the real home location');
+    //
+    // The migration itself, as an assertion: the store's answer is what paints,
+    // not the raw key. The two are set to DIFFERENT values on purpose, because a
+    // fixture that seeded both identically would let a private `user_location_name`
+    // read satisfy the assertion and the whole change would be untested. This is
+    // the defect the user reported — a home with no resolved name stored a
+    // coordinate pair, and this card printed it under a "📍 Home Base" label.
+    const lsStore = { _store: { user_location_name: '38.9838, -3.9305' },
+      getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbStore = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsStore, homeName: 'Almadén, Spain' } });
+    vm.runInContext(stripEsm(mjsSrc), sbStore.sandbox);
+    const slotStore = buildMockSlot();
+    sbStore.sandbox.window.mountTripDialerFull(slotStore, { surface: 'dashboard' });
+    t.assert(slotStore._innerHTML.includes('Almadén, Spain'),
+      'the home label comes from GlobalLocationStore.homeLabel(), not the raw user_location_name key');
+    t.assert(!slotStore._innerHTML.includes('38.9838, -3.9305'),
+      '…so a coordinate pair stored as the home name is never printed as one (the reported defect)');
+    // And the nameless-but-set branch keeps the card truthful rather than blank.
+    const sbNameless = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsStore, homeNameless: true } });
+    vm.runInContext(stripEsm(mjsSrc), sbNameless.sandbox);
+    const slotNameless = buildMockSlot();
+    sbNameless.sandbox.window.mountTripDialerFull(slotNameless, { surface: 'dashboard' });
+    t.assert(!slotNameless._innerHTML.includes('38.9838, -3.9305') && !slotNameless._innerHTML.includes('>Not Set<'),
+      'a home that is set but nameless reads as the caller\'s word (Home), never as coordinates and never as unset');
     t.assert(slotA._innerHTML.includes('1 catalog items'), 'gear row desc reflects the real item count');
     // Knowledge & Achievements box renders in the same tab (no repository in
     // this sandbox → the empty-state copy, never a fabricated badge).
@@ -1130,7 +1183,7 @@ async function runTests() {
       td_user_profile: JSON.stringify({ emergencyName: 'Alex', emergencyPhone: '555-0100' }),
       crew_explorers_list: JSON.stringify([{ name: 'Sam', type: 'human' }]),
     }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
-    const sbB = buildSandbox({ overrides: { localStorage: lsB } });
+    const sbB = buildSandbox({ overrides: { localStorage: lsB, homeName: 'Boulder, CO' } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountTripDialerDashboard(slotB, { surface: 'dashboard' });

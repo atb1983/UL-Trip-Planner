@@ -1791,8 +1791,23 @@ function mountTripDialerDashboard(slotEl, props) {
   var locale = props.locale || detectLocale();
   var state = _dashboardState();
   var draft = state.draft;
+  // The home label is the store's answer, not this file's. It used to read the
+  // raw `user_location_name` key, which is one of the four private copies
+  // AGENTS.md §8 retired: with reverse-geocoding unresolved the key holds a
+  // coordinate pair, so this card printed `38.9838, -3.9305` under a "📍 Home
+  // Base" label (user: this "shoudl match" the radar block, which reads the
+  // store). `homeLabel()` has the three branches this needs — `''` when no home
+  // is set (so the "Not Set" copy below stays truthful), the resolved name, and
+  // the caller's localized word for a nameless home, because the store holds no
+  // copy of its own. Fails OPEN to `''` without the bridge: this is telemetry,
+  // and a missing store must not print a raw key.
   var home = '';
-  try { home = window.localStorage && (window.localStorage.getItem('user_location_name') || ''); } catch (_) {}
+  try {
+    var _homeStore = window.globalLocationStore;
+    if (_homeStore && typeof _homeStore.homeLabel === 'function') {
+      home = String(_homeStore.homeLabel({ fallback: _t(locale, 'location.home.label', 'Home') }) || '').trim();
+    }
+  } catch (_) {}
   var gearEnabled = _isPluginEnabled('gearManager');
   var routesEnabled = _isPluginEnabled('map');
   var favouritesEnabled = _isPluginEnabled('locations');
