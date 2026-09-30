@@ -1287,7 +1287,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.breakdown': 'Pack breakdown',
     'widget.gearpack.modal.loadError': 'The gear checklist could not be loaded. Close this dialog and try again.',
     'widget.gearpack.modal.progress': '{packed} of {total} Packed ({pct}%)',
-    'widget.gearpack.modal.confirmed': 'Gear Confirmed',
+    // The confirm CTA in its ALREADY-CONFIRMED state is an ACTION, not an
+    // acknowledgement: the pack can still be opened and changed, and a button
+    // that only says "Gear Confirmed" offers no way back in (user: "if the gear
+    // was confirmed the CTA should only say Update gear or something like
+    // that"). The lock icon is deliberately kept — the state it marks is still
+    // true — and the label now says what pressing it does.
+    'widget.gearpack.modal.confirmed': 'Update gear',
     'widget.gearpack.modal.confirmCount': 'Confirm gear packed ({packed}/{total})',
     'widget.gearpack.modal.confirmHint': 'Locks in your checklist and unlocks Start Trip.',
     'widget.gearpack.modal.packAll': 'Pack All',
@@ -7412,7 +7418,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.breakdown': 'Desglose de la mochila',
     'widget.gearpack.modal.loadError': 'No se pudo cargar la lista de equipo. Cierra este diálogo e inténtalo de nuevo.',
     'widget.gearpack.modal.progress': '{packed} de {total} preparados ({pct}%)',
-    'widget.gearpack.modal.confirmed': 'Equipo confirmado',
+    'widget.gearpack.modal.confirmed': 'Actualizar equipo',
     'widget.gearpack.modal.confirmCount': 'Confirmar equipo preparado ({packed}/{total})',
     'widget.gearpack.modal.confirmHint': 'Fija tu lista y desbloquea Iniciar viaje.',
     'widget.gearpack.modal.packAll': 'Preparar todo',

@@ -12721,6 +12721,54 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
   // a daypack for `day`, a full pack for `overnight` — and the pack's existing
   // one-row-per-layer dedupe admits exactly one, so there is no new gating
   // code and no possibility of two pack rows.
+  await tester.group('confirming the pack CLOSES the modal, and the confirmed CTA is an action', (t) => {
+    // User: "IF THE USER CONFIRMS THE GEAR … WE SHOULD CLOSE THE MODAL VIEW. if
+    // the gear was confirmed the CTA should only say Update gear or something
+    // like that."
+    const src = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    // Anchored on `globalFinishPacking`, which only the pack-modal adapter
+    // calls. A bare /onConfirm: function \(\) \{[\s\S]*?\n {6}\},/ matched
+    // 308 lines and the WRONG block — the first `onConfirm` in the file is the
+    // duplicate-name dialog's — which is a test that passes against code it
+    // never read.
+    const anchor = src.indexOf('if (window.globalFinishPacking');
+    const adapterStart = src.lastIndexOf('onConfirm: function () {', anchor);
+    const adapterEnd = src.indexOf('\n      },', anchor);
+    const adapter = src.slice(adapterStart, adapterEnd);
+    t.assert(adapterStart > 0 && adapterEnd > adapterStart && adapter.indexOf('_closeEditPackModal') !== -1,
+      'the pack-modal onConfirm block was located at all (a silent miss here would assert nothing)');
+
+    // (1) Confirming ends the interaction. The footer's post-confirm `refresh()`
+    // is guarded on `isOpen()`, so it becomes a no-op rather than a repaint of a
+    // dismissed dialog.
+    t.assert(/_closeEditPackModal\(/.test(adapter),
+      'onConfirm closes the pack modal — the user answered its only question');
+    t.assert(adapter.indexOf('_closeEditPackModal') > adapter.indexOf('_capturePackSnapshot'),
+      '…and it closes AFTER the confirmation is persisted and the snapshot taken, not before');
+
+    // (2) The confirmed CTA is an ACTION, not an acknowledgement: the pack can
+    // still be opened and changed, and "Gear Confirmed" offered no way back in.
+    // The label is ONE key, and BOTH surfaces that render this state read it —
+    // the pack modal and the Weight card, which carried its own hardcoded,
+    // un-i18n'd 'Gear Confirmed ✓'.
+    const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const en = /'widget\.gearpack\.modal\.confirmed': '([^']+)'/.exec(dict);
+    t.assert(!!en && /update/i.test(en[1]),
+      'the confirmed CTA says the action it performs (got: ' + (en ? en[1] : 'no key') + ')');
+    const modal = fs.readFileSync(path.join(__dirname, 'GearPackEditModal.mjs'), 'utf8');
+    const weight = fs.readFileSync(path.join(__dirname, 'GearWeightWidget.mjs'), 'utf8');
+    t.assert(/widget\.gearpack\.modal\.confirmed/.test(modal) && /widget\.gearpack\.modal\.confirmed/.test(weight),
+      'both surfaces read that one key — no second, hardcoded copy of the label');
+    t.assert(!/Gear Confirmed/.test(modal.replace(/\/\*[\s\S]*?\*\//g, ' ')) && !/Gear Confirmed/.test(weight),
+      'and the string itself is gone from both renderers');
+    // The inline English fallback must equal the dict value, or the two
+    // languages disagree about the same button (the repo's i18n rule).
+    const fb = /widget\.gearpack\.modal\.confirmed', '([^']+)'/.exec(modal);
+    t.assert(!!fb && fb[1] === en[1],
+      'the modal\'s inline EN fallback is byte-identical to the dict value (got: '
+        + (fb ? fb[1] : 'none') + ')');
+  });
+
   await tester.group('a pack is recommended at every shape, sized to the trip', (t) => {
     const packOf = (draft, mode, gear) => {
       const sb = buildSandbox({

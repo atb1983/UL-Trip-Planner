@@ -434,7 +434,14 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     var packedComplete = !!(confirmState && confirmState.packedComplete);
     var ctaIco, ctaLbl, ctaCls;
     if (packedComplete && packedCount > 0) {
-      ctaIco = '&#128274;'; ctaLbl = 'Gear Confirmed &#10003;'; ctaCls = ' dialed';
+      // The SAME label the pack modal's confirmed CTA uses, and for the same
+      // reason: this button is an ACTION (the pack can still be opened and
+      // changed), not an acknowledgement. It was a hardcoded, un-i18n'd second
+      // copy of the state, so a Spanish user saw English here and a translated
+      // string in the other modal.
+      ctaIco = '&#128274;';
+      ctaLbl = _tGw('widget.gearpack.modal.confirmed', 'Update gear');
+      ctaCls = ' dialed';
     } else if (!hasChecklist) {
       // Nothing to confirm yet: state the ACTION without a vacant pair.
       ctaIco = '&#9888;&#65039;'; ctaLbl = _tGw('widget.gearWeight.confirmBare', 'Confirm gear packed'); ctaCls = ' warning';
