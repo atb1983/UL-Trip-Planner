@@ -7,9 +7,18 @@
        `type="module"`) so it executes SYNCHRONOUSLY before any deferred
        module + before any subsequent classic script. Defines
        `window.__bootLog(stage, msg, level)` for client-side boot
-       reporting. The body is identical to src/utils/BootLog.mjs; if
-       the icon legend changes, both must change in lockstep.
-       See src/utils/BootLog.mjs JSDoc for the full icon legend. -->
+       reporting, plus `window.__buildReport()` — WHICH BUILD IS THIS TAB?
+       The bodies are identical to src/utils/BootLog.mjs; if the icon
+       legend changes, both must change in lockstep.
+       See src/utils/BootLog.mjs JSDoc for the full icon legend.
+
+       ORDERING, and why nothing here caches the stamp: this mirror runs in
+       <head>, but the build injects `window.__BUILD_STAMP` just before
+       </head> — i.e. AFTER this script. So every read below goes to the
+       global at CALL time; a module-scope capture would be `undefined`
+       forever, and the report would claim "no build stamp" on a perfectly
+       good build. That is why the stamp is read lazily and why the absence
+       is reported as its own state rather than as an empty field. -->
   <script>
     (function () {
       var PREFIX = '🚀';
@@ -21,6 +30,51 @@
         else console.log(line); // console-seam: boot-log mirror runs before Logger.mjs loads (BootLog contract)
       }
       window.__bootLog = bootLog;
+
+      // ── The build stamp ────────────────────────────────────────────────
+      function readBuildStamp() {
+        try {
+          var s = (typeof window !== 'undefined') ? window.__BUILD_STAMP : null;
+          if (!s || typeof s !== 'object' || !s.id) return null;
+          return s;
+        } catch (_) { return null; }
+      }
+
+      function isDevDocument() {
+        try {
+          if (typeof document === 'undefined' || !document.querySelector) return false;
+          return !!document.querySelector('script[src*="@vite/client"]');
+        } catch (_) { return false; }
+      }
+
+      function buildReport() {
+        var stamp = readBuildStamp();
+        if (stamp) {
+          return 'build  ' + stamp.id
+            + (stamp.commit ? '  (commit ' + stamp.commit + ')' : '  (commit unknown)')
+            + '  mode ' + (stamp.mode || '?')
+            + '\nserved ' + (typeof location !== 'undefined' ? location.href : '?')
+            + '\nIs this the current build? Run  node scripts/build-stamp.mjs  in the repo and compare the id.'
+            + '\nA tab open across a rebuild keeps the modules it already evaluated — reload to pick up a new build.';
+        }
+        return 'build  UNKNOWN — this document carries no build stamp.'
+          + (isDevDocument() ? ' This is a development render, which is not stamped.' : '')
+          + '\nEither it predates the build stamp, or it was served without one. Reload after a rebuild.';
+      }
+
+      function buildReportLog() {
+        var text = buildReport();
+        // One boot line per physical line, so the report stays greppable with the
+        // rest of the boot log instead of arriving as one opaque blob.
+        var lines = String(text).split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          bootLog('BUILD', lines[i]);
+        }
+        return text;
+      }
+
+      window.__buildReport = buildReport;
+      window.__logBuildReport = buildReportLog;
     })();
   </script>
   <meta charset="UTF-8">
@@ -586,6 +640,16 @@
        as gearClosetStore below (GearClosetPanel.mjs and DiscoveryPanel.mjs are
        IIFEs whose headers forbid ESM imports). -->
   <script><?!= include('src/stores/pendingDeletes.mjs'); ?></script>
+  <!-- The ONE owner of the current trip's result (the `window.lastApiResult`
+       record). Loaded here — after GlobalCore.html DECLARES the binding (its
+       top-level `var lastApiResult = null` creates the window property, and
+       Onboarding_Shell reads the bare identifier before this point) and before
+       every writer that now publishes through it. The six former writers
+       (DashboardController ×5, HydrationService, DashboardView, JournalView,
+       ActiveTripView ×2, GearPackCore) call the sanctioned window.ApiResults
+       bridge AT CALL TIME, so this include is not an order dependency: see
+       src/stores/lastApiResult.mjs and npm run audit:include-order. -->
+  <script><?!= include('src/stores/lastApiResult.mjs'); ?></script>
   <!-- The ONE owner of the gear closet (read policy + the storage pair + the
        change announcement). Loaded here, before any closet consumer, because
        GearClosetPanel.mjs is a CLASSIC IIFE that reaches it through the
@@ -676,6 +740,16 @@
           // mirror is defined in <head> so it's available synchronously.
           if (typeof window.__bootLog === 'function') {
             window.__bootLog('BOOT', 'DOMContentLoaded — all includes parsed, starting staged init');
+            // WHICH BUILD IS THIS TAB? One block here, because the failure it
+            // prevents is silent: a tab open across a rebuild keeps every
+            // module it already evaluated, so a report of old behaviour can be
+            // a stale tab rather than a live bug, and nothing else in the app
+            // can tell the two apart. `__logBuildReport` (not `__buildReport`)
+            // because the two have different jobs: this LOGS the report once at
+            // boot, while `__buildReport()` is a pure getter you can paste as
+            // often as you like. A diagnostic that logs every time it is read
+            // is a diagnostic people stop running.
+            if (typeof window.__logBuildReport === 'function') window.__logBuildReport();
           }
         }
         if (typeof globalApplyPlugins === 'function') {
