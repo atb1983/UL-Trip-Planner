@@ -4730,6 +4730,14 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-69** → §25.69 | The Logic Tuner's bulk delete keeps the rules the server refused to delete | D96 (C2, C3) | medium | — |
 | **PR-SEP-70** → §25.70 | One shared pending-delete record, and a gate that fails when a delete path has no read half | D97 (C2, C7) | medium | PR-SEP-67, PR-SEP-69 |
 | **PR-SEP-71** → §25.71 | A queued gear delete that fails repeatedly reports itself instead of vanishing | D98 (C2, C3, C7) | medium | PR-SEP-67, PR-SEP-70 |
+| **PR-SEP-72** → §25.72 | The Category Distribution card is patched, not rebuilt, so it stops blinking on every update | D99 (C5, C9) | medium | PR-SEP-64 |
+| **PR-SEP-73** → §25.73 | The pack strategy popover's own controls were unreachable: the outside-click dismissal stood above them | D100 (C5, C7) | high | PR-SEP-64 |
+| **PR-SEP-74** → §25.74 | A pack is recommended at every trip shape, sized to the trip — and an owned pack is recognised as one | D101 (C5, C9) | medium | PR-SEP-64 |
+| **PR-SEP-75** → §25.75 | A location whose name is only its coordinates asked Wikipedia for an article, and the server reported a provider outage | D102 (C3, C4) | high | PR-SEP-64 |
+| **PR-SEP-76** → §25.76 | A packed placeholder was stored at 0 g, which zeroed the whole Category Distribution card | D103 (C5, C9) | medium | PR-SEP-64 |
+| **PR-SEP-77** → §25.77 | Seven surfaces named the home base seven different ways, two of them with raw coordinates | D104 (C4, C5) | medium | PR-SEP-64 |
+| **PR-SEP-78** → §25.78 | The gear reminder demanded a pack "before starting" for a step the app never gates | D105 (C6) | medium | PR-SEP-64 |
+| **PR-SEP-79** → §25.79 | D103 fixed only placeholders, and one caller emptied the slot, defeating D99 | D106 (C1, C5) | high | PR-SEP-64 |
 
 What each PR must carry, per `AGENTS.md`:
 
@@ -5319,6 +5327,358 @@ disagree can be fixed deliberately.
     path is bounded by the shared record's TTL by design and is a different record from this one; if it
     recurs it belongs to the tombstone's own expiry rather than to the queue.
 
+29. **The Category Distribution card was destroyed and rebuilt on EVERY gear update, and it is the one
+    surface in the side stack with motion ON THE ELEMENT (D99).** User report: *"this blinkers everytime
+    there is an update"*, with the card's rendered HTML pasted beside it. `GearCategoryWidget.mjs` ended in
+    an unconditional `slotEl.innerHTML = html`, and it is re-mounted from ~20 call sites in
+    `GearPackWidget._refreshSideWidgets` plus `GearWeightWidget._refreshSideAndPack` — every pack tick,
+    weight edit, worn toggle and confirm. So the card was thrown away and rebuilt constantly.
+
+    The rebuild is only *visible* here, and that is the part worth recording: `.gc-card` is the only card
+    in that stack that animates ITSELF. It carries a `::after` sheen that sweeps
+    `translateX(-110%) → translateX(110%)` over 0.9s, a transform/box-shadow hover lift, and width/all
+    transitions on the bar segments and the total chip. A node created fresh restarts all of that from its
+    initial state, and with the pointer anywhere near the card the `:hover` rules re-apply on top of the new
+    node. Every update therefore replayed the sheen and re-popped the chip. The animations are not the bug
+    and are untouched; repeatedly re-creating the animated node was. No amount of shortening the durations
+    hides it, because the animation is the *symptom* — the flash is the card being torn down.
+
+    **The card now has one model and three render paths, cheapest first, and only the last writes markup.**
+    The segments, the rows, the head total and the empty copy are computed ONCE into a model, which yields
+    (a) a signature covering every painted value, (b) the HTML for a first paint, and (c) the in-place
+    patch. Computing it once is what stops those three from drifting — the classic failure mode of a
+    render that grew a fast path. The paths:
+      1. **same model, live card → return.** Not one property is written. Most updates (a weight edit, a
+         worn toggle, a confirm) never move this card's numbers and used to repaint it anyway.
+      2. **same shape, new numbers → patch the live nodes.** Counts, weights, percentages, segment widths,
+         the row hue and the head chip are written into the existing elements, so the card, its `::after`,
+         its transitions and the user's COLLAPSED state all survive. The whole shape is validated before a
+         single value is written, so a card is either fully patched or left completely untouched — never
+         half-describing a distribution it is not. `style.display` is never touched, so collapse survives
+         the patch and springs open on nothing.
+      3. **different shape → build.** A category that appears, vanishes or reorders, or the empty state
+         coming and going, is genuinely a different node set. Tier 2 must not swallow it, and the suite
+         proves it does not.
+
+    **Two consequences of reusing nodes, both handled.** The toggle and the row click are now bound on the
+    BUILD path only: rows survive updates, so binding per row per render would put a second listener on
+    every reused row (and a second on a surviving toggle button, toggling twice per click). The row click
+    is DELEGATED to the card and bound once. And `unmountGearCategoryWidget` clears the rendered-model memo
+    with the markup, so a remount into a wiped slot repaints instead of short-circuiting on a stale cache.
+
+    **Evidence — and why this needed a different kind of test than every other claim about this widget.**
+    The existing suite for this file stores `innerHTML` as a string and answers `querySelectorAll()` with
+    `[]`. It CANNOT see this bug, and never could: the two renders produce byte-identical markup. The damage
+    is not in the string, it is that the string was assigned again — identical text, different objects. So
+    the new suite (`GearCategoryWidget.norerefresh.tests.js`) drives a MINIMAL REAL DOM (real elements, real
+    parent/child wiring, real `querySelector`, real `style.setProperty`) and asserts on OBJECT IDENTITY and
+    a write count, which is the only level at which "the card blinked" is expressible. It is
+    mutation-proved: removing the no-op guard alone reports 9 failures, removing the in-place patch alone
+    reports 5, and re-wiring on the no-op path reports the two stacked-listener failures.
+
+    **Recorded, deliberately not changed.** `GearWeightWidget.mjs` — the card directly above this one,
+    rebuilt by the same two refresh helpers — has the identical `slotEl.innerHTML = html` shape and is
+    rebuilt on the same events. It blinks the same way and is not fixed here: this change is scoped to the
+    card the user reported, and the weight card is a larger render whose numbers touch more surfaces. It    is the obvious next item in this series, not an oversight.
+
+30. **The pack strategy popover's own controls were unreachable — the outside-click dismissal stood ABOVE
+    them (D100).** User report, on the `✨ Recommended` strategy chip: *"it doesn't let me select manual or
+    ultralight."* The popover opened and closed and did nothing else.
+
+    `handleCardClick` is one long if-chain, and in it the outside-click dismissal `_closeStrategyPop()` sat
+    between the trigger's open branch and the three handlers for the popover's own contents. Every control
+    inside the popover is, by definition, inside `.gp-strat-pop`, so the dismissal claimed all of them:
+    - a **mode radio** fell through the "inside but not a mode choice" exemption that was supposed to let it
+      through, hit the dismissal, found the popover open, closed it and returned — so choosing a mode just
+      shut the menu. That is the reported symptom, verbatim, for all three modes including Manual (which
+      the no-forecast guard exempts, so weather was never the explanation).
+    - **Apply** and **Undo** were caught by that exemption outright, so they never reached their handlers at
+      all. The user had not reported these, and the reason is worth recording: the PR-GP-2 suite exercises
+      them and passes.
+
+    **The controls were never wrong; their ORDER was.** Nothing about a radio, Apply or Undo needed to
+    change. The fix moves the dismissal BELOW them and states the one rule that makes the order correct: a
+    click INSIDE the popover is never an outside click, so the handlers are the single owner of what each
+    control does. A trailing containment guard then absorbs clicks on the popover's own chrome (the header,
+    the gaps between radios) so those do not read as outside clicks either — the dismissal still fires for a
+    genuine outside click, which is what it is for.
+
+    **Why the existing tests could not see it, which is the part that matters.** Every test in
+    `GearPackWidget.tests.js` that clicks a strategy control hands `handleCardClick` a hand-rolled
+    `target.closest` that answers EXACTLY ONE selector — the one under test — and returns `null` for
+    everything else, `.gp-strat-pop` included. The mock card's own `closest()` likewise returns `null`
+    unconditionally. So under test every control sat on bare canvas, and the handler's containment guards
+    were never exercised. A one-selector `closest` cannot see an ordering bug: the guards are only reachable
+    when the real ancestor chain is present. That is why the PR-GP-2 Apply/Undo suite was green against a
+    popover where Apply could not fire.
+
+    The new group therefore builds a REAL chain — node → parent → grandparent, one shared `closest` that
+    walks it as a browser would, the trigger as a SIBLING of the popover (the shape the markup has) — and
+    drives the trigger, both modes, Apply, a genuine outside click, and a non-control click inside.
+    **Mutation-proved** against the true original ordering: the three assertions that describe the reported
+    symptom fail (Ultralight not written, Manual not written, Apply not fired) while every pre-existing
+    strategy test still passes — which is the coverage gap, demonstrated rather than asserted. The trailing
+    containment guard is separately load-bearing: removing it alone fails the "non-control click inside the
+    popover leaves it open" assertion.
+
+    **Recorded, deliberately not changed.** The no-forecast guard (`!hasWeather && key !== 'manual'`) stays
+    a silent `return`. It is not the reported bug — Manual is exempt from it, so it cannot explain a dead
+    Manual — and the two affected radios already render `aria-disabled` with a "Needs a forecast" note, so
+    the state is stated in the UI. A toast on a disabled control would be new behaviour, not a fix.
+
+31. **A day trip's Backpack group rendered `0 items` with no reason why — the carry layer was gated out of
+    the catalog entirely (D101).** User report, on the empty Backpack group: *"it is not showing a
+    recommended backpack"*, then, on being told the gate is deliberate: *"we should have a backpack
+    recommended, at the very least a small one."* The last word is the spec.
+
+    The single SUGGEST carry entry was gated `shapes: ['overnight']`, so a day trip drew no carry
+    recommendation at all and the group fell back to the empty-row affordance. Engine doc §12a recorded
+    this as a decision — and the gate was in the right PLACE (the catalog, beside the other shape gate),
+    but it answered the wrong question. Its argument was that a 30 L and a 65 L pack must not change your
+    *gear* recommendations, which is true and was never in dispute; it answered that by removing the *bag*
+    from a day trip, and a day trip still needs somewhere to put its water, shell and lunch. **The
+    decision is overturned deliberately**, and the doc keeps the original reasoning because the part that
+    was right is still load-bearing: the pack's size still changes no gear.
+
+    The gate is now a **size** gate with an answer per shape — two entries on the same `carry` layer, a
+    `Daypack 20–25 L` (450 g) for `day` and a `Backpack 45–65 L` (1100 g) for `overnight` (`multi` inherits
+    it). The pack's existing one-row-per-layer dedupe admits exactly one, so this needed no new gating code
+    and cannot produce two pack rows. The reason copy is shape-aware too, because it was hardcoded
+    `Overnight …` and a daypack row labelled "Overnight" is copy contradicting the row it describes.
+
+    **Two seams the change exposed, both of which would have shipped a visible lie.** (1) `carry` was the
+    ONE layer with no `TYPICAL_LAYER_WEIGHTS` entry, so a recommended pack rendered at **0 g** — reachable
+    before only on an overnight trip, and on every day trip once the row existed. Recommendation rows now
+    carry the catalog's own grams, with that table as the fallback only where it has no entry, so the
+    daypack reads 450 g and the overnight pack 1100 g. (2) `_isCarryItem` did not recognise a pack stored
+    under the canonical Backpack category: such an item stores `category: 'Backpack 🎒'` and is named for
+    its model (`Kestrel 28`), matching neither the name heuristic (`pack`/`backpack`) nor a sub heuristic —
+    so it was not a carry item at all. The capacity advisory ignored the pack the user owns and the
+    missing-scan claimed NOT-IN-CLOSET for it, which became routine the moment a pack was recommended at
+    every shape (a user with a backpack was told to buy one). It now asks the TAXONOMY, the one owner of
+    the Backpack key, so a `Dog Pack` and a `Pack Liner` are still not stolen.
+
+    **The reason's tier word had to become translatable, and the fixture had to model the real dictionary.**
+    `_kitRecReason` hardcoded `Essential`/`Recommended`, and the reason is appended to the badge tooltip —
+    whose label was already localized. A Spanish row therefore read *"Recomendado · Kit Recommended · …"*,
+    which the suite had been pinning. That was survivable while a recommendation row was rare; it was not
+    once a pack is recommended at every shape and **Backpack leads the category order**, putting the
+    untranslated word on the very first row of the pack. `GearPackCore` is deliberately import-free, so its
+    `_t` now follows the second step of the chain `js/i18n-bridge.mjs`'s `resolveText` already documents
+    (`window.i18nDict[key]` by persisted locale) — one string must not be half-translated, and the bridge's
+    own doc comment is the contract rather than a second opinion about it.
+
+    **Four existing assertions pinned the old contract and were updated deliberately**, each with the
+    reason recorded at the assertion: the two packed-count denominators (22→23, 20→21) because the badge
+    counts the rows the list actually draws and the row set legitimately grew by one; `GearKit.tests.js`'s
+    "a day trip is offered no backpack recommendation"; `GearPackCore.tests.js`'s carry-name assertion; and
+    the cross-surface parity sweep's "a day trip recommended the carry layer", which now asserts the thing
+    that still matters — exactly one carry row, and a day trip never handed the 45–65 L pack. The blocking
+    `audit:gear-parity` gate passes: 1386 scenarios, 0 surfaces naming an item outside their own input's
+    plan, 0 chips on a layer the trip does not require.
+
+32. **A location whose NAME is only its coordinates asked Wikipedia for an article, and the server
+    reported a provider outage (D102).** User report, from the network panel:
+    `GET /api/providers/wikipedia/summary?title=38.9840, -3.9298&lang=en` → **502 Bad Gateway**, and the
+    words: *"System we never will find wikipedia summary using coordinates, we need a location name,
+    otherwise it is better that we don't call this url like that."* The diagnosis is right and the
+    request is not merely useless — it is mislabelled, and it repeats.
+
+    **The label is a coordinate pair because no name was ever resolved.** `GlobalLocationStore` stores the
+    internal marker `(no-server-geocoder) 38.9839, -3.9305` when reverse-geocoding fails, and
+    `stripGeocoderFallbackName` leaves the bare pair behind — a legitimate, already-classified state. The
+    card's RENDER path knew it (`_renderPopulated`'s `labelIsCoords` paints the pair as the honest label
+    and announces it once), but its FETCH path did not: `mountMapWidget` passed `home.name` verbatim to
+    `WikiService.getSummary`, so every dashboard render asked for an article titled `38.9840, -3.9298`.
+    There is no such article, so Wikimedia 404s — and `providerError` maps a 404 to
+    **502 `PROVIDER_UNAVAILABLE`**. A healthy home base was therefore reported as an outage, once per
+    render, with a rate-limit token spent and a red `[PROVIDER]` log line for a request that could never
+    succeed. `LocationCoordinator._fetchWikiSummary` feeds the same label from its own reverse geocode, so
+    the second consumer could produce it too.
+
+    **The guard belongs in the funnel, not in the one caller that was caught.** `WikiService.getSummary` is
+    the single seam MapWidget, SetLocationPicker, LocationCoordinator, EventImageHelper, Discovery and
+    Favourites all reach, so it now fails closed there: a coordinate label returns `null` and issues **no
+    request at all**. The predicate is NOT re-implemented — "is this label coordinates?" has one
+    canonical answer, `GlobalLocationStore.isCoordLikeName` (the C4 class, `AGENTS.md` §4.1), reached
+    through the sanctioned `window.globalLocationStore` bridge that the topbar badge, the picker and
+    MapPanel already consult, so this cannot become a second copy that disagrees with them. The widget
+    keeps its own caller-side guard through the `_placeLabel` it already had, which also removes a second
+    defect the request was hiding: such a label put the card into its **loading** state waiting on a
+    summary that never arrives, so it read "Loading location info…" indefinitely.
+
+    **The server route is the enforced boundary, and it states the requirement instead of the shape.** The
+    zod schema validated length and emptiness but accepted any characters, so a hand-crafted or
+    still-unmigrated client put a coordinate pair straight onto the wire. It now requires the title to
+    contain **one Unicode letter** — a title names a page. That rejects the whole numeric class (a bare
+    pair, the internal marker form, a timestamp) before any upstream call, with a stable
+    `PROVIDER_VALIDATION_ERROR` rather than a 502 that says the provider is down. It is deliberately NOT
+    a coordinate regex: a second parser for that shape would fail `audit:coordinate-pair-ownership`, and
+    "contains a letter" is the stronger, more honest rule — `\p{L}` keeps Greek/Cyrillic/CJK/Arabic
+    titles valid, and real articles that begin with a digit (`1990s in Spain`, `4K television`) still pass.
+    The internal marker token is stripped before that check, because it is plumbing and never a page title.
+
+    **All three guards are mutation-proved.** Removing the `WikiService` check lets the coordinate title
+    resolve to a summary; removing the widget's check makes the card issue the request AND sit at
+    "Loading location info…"; neutering the route's refine turns the 400 back into the 200 the test
+    rejects.
+33. **A packed placeholder was stored at 0 g, and that zeroed the whole Category Distribution card
+    (D103).** User report, with the rendered card: three rows — `Cook & Hydration 3 0g 0%`,
+    `Essentials 4 0g 0%`, `Other 1 0g 0%` — one flat 100% segment in the bar, and the words *"i should
+    only show items that are packed."*
+
+    **The card was already packed-only, and the diagnosis was half right.** It has scoped itself to the
+    PACKED checklist since the earlier finding (user: *"this should be based on the gear checklist, not
+    in the gear closet total catalog. and only on the 'packed' elements"*), and that filter was correct
+    here. What the user was looking at were **placeholders** — `td_gear_packed_missing` rows, packed items
+    that are not in the closet yet. They are packed, and the card is right to count them, which the user
+    confirmed (*"treat it as normal items. it is up to the user"*). The defect is that each one was
+    rendered at **0 g**.
+
+    **A 0 g row is not cosmetic on this card, because the card IS a weight distribution.** `totalWeight`
+    is the denominator for every share, so one class of 0-weight rows takes it to 0: every row rounds to
+    `0%`, and the bar's own `if (totalWeight <= 0)` branch replaces the segments with the neutral
+    zero-weight placeholder. The card then says nothing — it looks broken rather than empty, which is why
+    the report read as *"it is not showing the right items"* rather than *"the weights are wrong"*.
+
+    **One writer out of four had no fallback.** The ghost map is written by four paths; `toggle`, `set`
+    and the bulk-recommendation path all record `Number(weight) || _typicalWeight(...)`, and the
+    **quick-add** path recorded a bare `Number(opts.weight) || 0`. A quick-added placeholder therefore
+    persisted at 0 g forever, and — the part that made it durable — every READER read the stored number
+    straight off the row, so fixing only the writer would have left everything already on disk broken.
+
+    **The number now has one owner.** `GearPackCore._ghostWeight(entry, name)` returns the recorded
+    weight when there is one and otherwise resolves the layer from the NAME through the same classifier
+    (`_layer`) and the same `TYPICAL_LAYER_WEIGHTS` table the owned rows use, so a placeholder and the
+    real item it stands in for cannot disagree. The writer calls it, and so do BOTH readers
+    (`GearCategoryWidget` and `GearWeightWidget`, which carried the identical `|| 0`) — which is why
+    there is **no migration**: the weight is resolved at read time, so rows already persisted at 0 g
+    recover the moment the card is painted. An unclassifiable name still resolves, because `_layer`
+    falls back to `accessory`; the seam must never return 0 again, or the card degenerates silently.
+
+    **Both halves are mutation-proved.** Reverting the reader reproduces the reported card exactly
+    (`got ["0g","0g"]`, 0% shares, the neutral segment); reverting the writer reproduces the persisted
+    row (`got {"cat":"Shelter","wt":0}`). One assertion in the new group was **itself** vacuous on the
+    first run — its capture kept a trailing tag character, so the text compared as `0g<` and never
+    equalled `0g`; it is fixed and both mutants now fail it.
+34. **Seven surfaces named the home base seven different ways, and two of them named it with its own
+    coordinates (D104).** User request: *"anywhere in the app we need to show the set location, instead of
+    showing just the coordinates, let's try to show the location name, in this case it reads as home. i.e.
+    trip designer, dashboard etc. can we have that? create a method that can be shared."*
+
+    **The premise is right and the mechanism was missing.** The store already owned the *predicates* —
+    `placeLabel`, `isCoordLikeName`, `stripGeocoderFallbackName` — so "is this a name?" had one answer. What
+    had no answer was "what is the home base CALLED?", and every surface improvised it:
+
+    | Surface | What it did | What the user saw |
+    |---|---|---|
+    | `DashboardView` | `loc.name`, else a coordinate pair to ONE decimal used as a label | `38.9, -3.9` |
+    | `ChromeMounts` badge + banner hint | `loc.name` raw, else a 4-decimal pair as a hint | `38.9840, -3.9306` |
+    | `LunarForecastPanel` | `loc.name`, else **formatted coordinates** in the hero | `38.98, -3.93` |
+    | `ProfilePanel` / `FavouritesPanel` / `DiscoveryPanel` | `loc.name` raw | `38.9839, -3.9305` |
+    | `tdFormatLocation` (trip designer) | its own coordinate regex + its own ±0.005 home test → "My location" | `My location` |
+
+    Five different answers for one fact, and the two most visible — the dashboard and the lunar hero — were
+    the ones that printed numbers. A home base whose name was never resolved is a **legitimate stored
+    state** (D102's `isCoordLikeName` says so), so the surfaces that returned `loc.name` raw were echoing a
+    coordinate pair as though it named a place.
+
+    **`GlobalLocationStore.homeLabel({ fallback })` is now the one method**, and the rule is three steps: no
+    home at all → `''` (the caller shows its "Set location" CTA, and claiming "Home" about nothing would be
+    a lie); a resolved place name → that name; a home with no name → the **caller's** localized word. The
+    store holds no copy, so the word belongs to the surface — the shared key is `location.home.label`
+    ("Home" / "Inicio"), and Discovery keeps its established "Home Base" phrasing. A companion seam,
+    `isHomeCoords(lat, lon)`, owns the ±0.005 home test the trip designer had open-coded.
+
+    **The trip designer's formatter was the worst copy, and dropping it paid down the ownership gate.** Its
+    regex was `/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/` — latitude capped at two digits, so
+    `-123.45, 67.89` was a NAME on one surface and coordinates on another (the C4 class, `AGENTS.md` §4.1).
+    It now parses through `RouteUiHelpers.coordinatePair` and asks the store for the label, so a trip leaving
+    from home reads **"Ciudad Real, ES"** rather than "My location". `audit:coordinate-pair-ownership` drops
+    from **28 regexes / 23 files to 27 / 22** — a deliberate reduction, and the gate still passes (it fails
+    on growth only).
+
+    **A test caught a design error in the seam before any surface used it.** `homeLabel` was first written
+    to return the fallback whenever no NAME was found, which meant it said "Home" for a user who had never
+    set a home base at all — erasing the distinction a surface needs to decide between "your home is called
+    Home" and "set your home". The suite failed on it and the empty branch was corrected. The same run
+    exposed that the store keeps its in-memory coords after a key is removed, so the "no home" case is
+    asserted on a FRESH module instance rather than the obvious in-process way; that behaviour is existing
+    and unchanged, and the reason is recorded at the assertion.
+
+    **Mutation-proved both ways.** Returning the raw stored name (the original bug) fails with
+    `a coordinate-only home is CALLED "Home", never its coordinates`; claiming "Home" with no home set
+    fails with `'Home' !== ''`.
+35. **The gear reminder demanded a pack "before starting" for a step the app never gates (D105).** User report, with
+    the rendered control: `aria-label="Open the gear checklist. No gear packed yet — review and confirm the pack
+    before starting"`, a visible label of "Review gear pack", and the words *"this is optional, we need to
+    mention it."*
+
+    **The code already disagreed with its own copy, in writing.** The helper's own header note says gear "stays
+    a pure tool when there is no gear context (nothing to pack) and is **never a hard gate** — START remains
+    reachable through the soft-caution review dialog", and `atGearPackPending` returns a *caution*, not a
+    gate. The C6 shape with the polarity inverted: a label that makes the product sound stricter than it is.
+
+    **The convention to follow was ten characters away, in the same row.** The warning pill beside this button
+    already reads **"Review {n} Warning{s} (optional)"** (`at.cta.reviewWarnings`) — the app had already
+    decided how to mark a soft reminder. The gear pill just never adopted it, so the one control that is
+    *purely* optional was the only one in the footer phrased as an obligation.
+
+    **Three places carried the obligation, and all three now state the real contract.** `detail`
+    (`'… — review and confirm the pack before starting'`) feeds the footer hint, the continue-CTA tooltip and
+    the button's `aria-label` **and** `title`; the visible label said "Review gear pack" with no qualifier;
+    and the static markup's default `aria-label` said "before starting" before hydration even ran. The
+    wording now follows the sibling pill — "Review gear pack (optional)" / "Review pack (3/8) (optional)"
+    — and `detail` appends " — optional" instead of the demand.
+
+    **`text` is deliberately UNCHANGED** (`"No gear packed yet"`), because the start dialog's "Gear pack not
+    confirmed" row and `ModalsController`'s test both read it, and that row is legitimately a confirmation
+    list. Only the *reminder* changed its claim.
+
+    **The new copy is translated, not hardcoded.** `at.cta.reviewGearOptional`,
+    `at.cta.reviewPackProgressOptional` and `at.gearCaution.optionalSuffix` carry en + es, following
+    `AGENTS.md` §5.5 — the gear label was a bare English literal before this and now resolves through
+    `_atT`, the same resolver the warning pill beside it uses.
+
+    **Both halves are mutation-proved.** Dropping "(optional)" from the label fails exactly the label
+    assertion (`got "Review gear pack"`); restoring the old `detail` fails three (the hint, the "before
+    starting" check, and the aria/title pair).
+36. **D103 fixed only placeholders, and one caller emptied the slot, defeating D99 (D106).** The user posted the
+    same card a third time — 9 rows now (Clothing 1, Cook & Hydration 3, Essentials 4, Other 1), **every row
+    still `0g 0%`**, one flat neutral segment — and *"this blinkers everytime there is an update"*. Two
+    independent defects, and the first one is a **gap in the fix that shipped twenty minutes earlier**.
+
+    **(1) The 0 g survived because I fixed the wrong population.** D103's `_ghostWeight` covers *placeholders*
+    (`td_gear_packed_missing`). The rows a user actually packs are **owned closet items**, and their read was
+    still the bare `Number(item.weight) || 0` I had been staring past. A closet item carries `weight` only
+    once someone types one, so an untouched pack is a pack of weightless rows — and because this card's
+    total IS the denominator, that reproduces the identical degenerate card the placeholder fix was meant to
+    end. **The green ghost test was true and the bug was still there**, which is the honest shape of this:
+    the suite proved the half I had built and the user was living in the half I had not.
+
+    `GearPackCore.gearRowWeight(item)` is now the ONE seam for any row — recorded weight wins, a weightless
+    row falls back to the same typical-weight resolution `_ghostWeight` uses. Deliberately scoped to this
+    card: it states RELATIVE shares, and a share needs a weight to share. The **Weight Breakdown card keeps
+    its strict read** — substituting a typical there would have a *measurement* surface claim a total weight
+    the user never entered, which is a different kind of lie and a product decision, not a bug fix.
+
+    **(2) The blink was never D99's bug — a caller was destroying the card.** `GearPackWidget`'s
+    `_refreshEditModalCompanion` did `cEl.innerHTML = ''; window.mountGearCategoryWidget(cEl)`. Emptying
+    the slot **destroys the live `.gc-card` node**, so the card's two cheap paths ("same model → return",
+    "same shape → patch") can never fire and every modal interaction rebuilt the animated node from
+    scratch. A card cannot defend against a caller handing it an empty slot, and D99's three-path design was
+    correct in isolation and defeated at one call site — which is why it looked unfixed. Both pre-clears (the
+    weight sibling had the same shape) are gone; the widget owns its slot content outright.
+
+    **The pre-clear was, until this moment, untested — and a spy could not have caught it.** Restoring the
+    statement left `GearPackWidget.tests.js` at 1635/0. That suite's mock element cannot represent an
+    `innerHTML` wipe (its children survive a setter that only rewrites a string), so a behavioural assertion
+    would have cleared children *in name only* and passed on the bug — worse than no test. The contract is
+    "the caller must not do something", so the instrument is a **source assertion on the absence of the
+    statement**, with that reasoning recorded at it. Now mutation-proved (1638/0 → 1637/1).
+
+    **Both halves mutation-proved.** Reverting the owned-row read fails with `got ["0g","0g","0g"]` plus
+    the neutral-bar assertion; restoring the pre-clear fails the slot-contract assertion.
 ## 19. How to re-run this audit
 
 Every number in this document is reproducible from the repository. The procedure, in order:
@@ -7075,7 +7435,7 @@ forever), and §24.11.2 #6 (the two remaining declared baseline writers).
 
 ---
 
-## 25. Appendix C — the PR specs (PR-SEP-1 … PR-SEP-71)
+## 25. Appendix C — the PR specs (PR-SEP-1 … PR-SEP-79)
 
 > **Provenance.** Absorbed verbatim from `docs/pr-sep-1.md` … `docs/pr-sep-8.md` on 2026-09-29; those
 > paths were deleted on the same day (§18 item 16). Spec *k* is §25.*k* here, and §17's index orders them.
@@ -14861,3 +15221,806 @@ surfaces report their own failures inline); the tombstone's own TTL expiry path 
 The ending of the record PR-SEP-67 and PR-SEP-70 created: PR-SEP-67 gave a delete a read half, PR-SEP-70
 made both read halves one implementation and gated them, and this one makes the WRITE half's failure visible
 instead of silent.
+
+### 25.72 PR-SEP-72: The Category Distribution card is patched, not rebuilt, so it stops blinking on every update
+
+**Fixes** audit §18 **D99** (C5, C9) · medium · no dependencies · series index: §17 · **spec: §25.72**.
+
+#### Scope
+
+`src/views/widgets/GearCategoryWidget.mjs` — the render path only. No stylesheet edit, no caller change,
+no new storage key, no server surface.
+
+#### Why
+
+User report, verbatim: *"this blinkers everytime there is an update"*, with the card's rendered HTML
+pasted beside it.
+
+The mount ended in an unconditional `slotEl.innerHTML = html`, and the widget is re-mounted from ~20 call
+sites in `GearPackWidget._refreshSideWidgets` plus `GearWeightWidget._refreshSideAndPack` — every pack
+tick, weight edit, worn toggle and confirm. The card was therefore destroyed and rebuilt constantly.
+
+That is unremarkable until you notice what this particular card is: `.gc-card` is the only surface in the
+side stack that carries motion ON THE ELEMENT ITSELF. It has a `::after` sheen that sweeps
+`translateX(-110%) → translateX(110%)` over 0.9s, a `transform`/`box-shadow` hover lift, and
+`width`/`all` transitions on the bar segments and the total chip. A freshly created node restarts every one
+of those from its initial state, and while the pointer is anywhere near the card the `:hover` rules
+re-apply on top of the new node — so each update replayed the sheen sweep across the card and re-popped the
+total chip.
+
+The animations are not the bug, and they are deliberately untouched. Re-creating the animated node was.
+Shortening the durations cannot fix it, because the flash is not the animation running long — it is the
+card being torn down and re-created, which is a *destroy*, not a repaint.
+
+#### Decided shape
+
+- **One model, three consumers.** The segments, the rows, the head total and the empty copy are computed
+  once into a model that yields (a) a signature covering every painted value, (b) the HTML for a first
+  paint, and (c) the in-place patch. Computing it once is what stops those three from drifting apart, which
+  is the standard way a "fast path" turns into a second, disagreeing renderer.
+- **Tier 1 — same model, live card → return.** Not one property is written. Most updates (a weight edit, a
+  worn toggle, a confirm) never move this card's numbers and used to repaint it anyway. The guard always
+  asks the DOM for the card, so a matching signature over absent markup cannot skip a first paint.
+- **Tier 2 — same shape, new numbers → patch the live nodes.** Counts, weights, percentages, segment
+  widths, the row hue (`--gc-c`) and the head chip are written into the existing elements, so the card, its
+  `::after`, its transitions and the user's collapsed state all survive an update. The entire shape is
+  validated BEFORE any value is written, so a card is either fully patched or left completely untouched —
+  there is no third outcome in which it half-describes a distribution it is not. `style.display` is never
+  touched, so a card collapsed by its toggle stays collapsed across the patch and springs open on nothing.
+- **Tier 3 — different shape → build.** A category that appears, vanishes or reorders, or the empty state
+  arriving and leaving, is genuinely a different node set. Tier 2 must not swallow it.
+- **Binding follows building.** The toggle and the row click are wired on the BUILD path only. Rows now
+  survive updates, so re-binding per row per render would stack a second listener on every reused row — and
+  a second listener on a surviving toggle button, which would toggle the card twice per click. The row
+  click is DELEGATED to the card and bound once, so reused and newly added rows behave identically.
+- **The memo dies with the markup.** `unmountGearCategoryWidget` clears the rendered-model signature along
+  with the slot's contents, so a remount into a wiped slot repaints instead of short-circuiting on a stale
+  cache.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/views/widgets/GearCategoryWidget.mjs` | the model (`segs` / `rows` / `totalText` / `emptyText`), `_gcSignature`, `_gcCard`, the three-tier render, `_gcPatch` (validate-then-write), `_gcWire` (build-path binding + delegated row click), `unmount` clears the memo |
+| `src/views/widgets/GearCategoryWidget.norerefresh.tests.js` | **new** — the identity/write-count regression suite on a minimal real DOM |
+| `src/views/widgets/GearCategoryWidget.tests.js` | the one assertion that pinned the old "rebuilt on every gear change, so re-wire every mount" contract now pins "unchanged data does not re-wire" |
+
+#### Tests — and why this one needed a different kind of test
+
+Every other claim about this widget is a string claim, and for years they were: the existing mock slot
+stores `innerHTML` as a string and answers `querySelectorAll()` with `[]`. **That harness cannot see this
+bug and never could** — the two renders produce byte-identical markup. The damage is not in the string; it
+is that the string was assigned again. Identical text, different objects: a string comparison is blind to it
+by construction.
+
+So `GearCategoryWidget.norerefresh.tests.js` drives a minimal real DOM — real elements, real
+parent/child wiring, real `querySelector`/`closest`/`matches`, real `style.setProperty`, a real
+`innerHTML` setter that wipes and reparses — and asserts on **object identity** and a **write count**:
+
+- tier 1: three mounts with unchanged data write zero markup, and the card, the rows and the segments are
+  the same objects afterwards;
+- tier 2: a weight change with an unchanged row set writes zero markup, reuses the same card and row
+  objects, and the new weight and head chip are readable off the reused nodes;
+- tier 3: a genuinely new category rebuilds, and its row appears under the canonical key;
+- the empty state round-trips in both directions (a signature that ignored the empty copy would strand it);
+- listener counts are asserted, not assumed — one toggle listener and one delegated handler before and
+  after repeated updates, and exactly one after a real rebuild;
+- `unmount` clears the memo, and a remount into the wiped slot repaints.
+
+**Mutation-proved**, because a detector that silently stops matching is indistinguishable from a clean
+tree: removing the no-op guard alone reports 9 failures; removing the in-place patch alone reports 5 (so
+neither tier is carried by the other); re-wiring on the no-op path reports exactly the two
+stacked-listener failures. The suite also carries a floor asserting the three paths still exist in code.
+
+#### i18n keys
+
+None. No new copy: the card's strings are the existing `widget.gearCategory.card.*` toggle keys, read on
+the build path exactly as before, plus the two hardcoded empty-state strings it already shipped.
+
+#### Data, storage and migration
+
+None. No new or renamed storage key. The rendered-model signature lives on the slot element as `_gcSig`, a
+per-mount memo in the same idiom as the other widget slots (`_storeUnsub`, `_gearFetched`), and is cleared
+by `unmount`. Nothing is persisted and nothing server-side is touched.
+
+#### Deployment
+
+Client-only; no server contract changes. A build is required (`npx vite build`) so `public/index.html`
+carries the new render path; `npm run check:public-freshness` confirms it.
+
+#### Validation
+
+`node src/views/widgets/GearCategoryWidget.norerefresh.tests.js` (36/0) ·
+`node src/views/widgets/GearCategoryWidget.tests.js` (110/0) · `GearCategoryFullWidget.tests.js` (24/0) ·
+`GearPackWidget.tests.js` (1612/0) · `GearWeightWidget.tests.js` (179/0) · `src/styles/styles.tests.js`
+(36/0) · `npx eslint` on all three files · `npm run audit:dashboard-ux` · `npm run audit:uikit` ·
+`npm run audit:attr-escaping` · `npm run audit:console` (no finding in these files) · `npx vite build` +
+`npm run check:public-freshness` · `npm test` (766/751/15 — the failing set is unchanged and identical to
+the pre-existing baseline).
+
+#### Rollback
+
+Revert. The widget returns to a full rebuild per mount; the animations were never touched, so there is
+nothing to unwind beyond the render path itself. No migration in either direction.
+
+#### Non-goals
+
+`GearWeightWidget.mjs` — the card directly above this one, rebuilt by the same two refresh helpers — has the
+identical `slotEl.innerHTML = html` shape and is rebuilt on the same events, so it blinks the same way. It
+is not fixed here: this change is scoped to the card the user reported, and the weight card is a larger
+render whose numbers feed more surfaces. It is the obvious next item, not an oversight. Also excluded:
+touching the animation durations (they are correct — the flash came from the node being re-created, not
+from how long the sheen runs), and a general no-op guard for every widget in the side stack, which would be
+a different and much larger change than the one reported.
+
+#### Series
+
+Follows the same discipline as PR-SEP-64's family of ownership fixes: the defect was one surface answering
+a question it should not have been re-deriving on every call. Here the card re-derived and re-painted its
+whole body on every event, and the fix is to compute once and write only what changed.
+
+### 25.73 PR-SEP-73: The pack strategy popover's own controls were unreachable — the outside-click dismissal stood above them
+
+**Fixes** audit §18 **D100** (C5, C7) · high · no dependencies · series index: §17 · **spec: §25.73**.
+
+#### Scope
+
+One if-chain in `src/views/widgets/GearPackWidget.mjs` — `handleCardClick`'s strategy-popover block. No
+markup, no styles, no engine, no i18n, no storage, nothing server-side.
+
+#### Why
+
+User report on the `✨ Recommended` strategy chip: *"it doesn't let me select manual or ultralight."*
+
+`handleCardClick` is one long if-chain in which the outside-click dismissal `_closeStrategyPop()` sat
+BETWEEN the trigger's open branch and the three handlers for the popover's own contents. Every control
+inside the popover is inside `.gp-strat-pop` by definition, so the dismissal claimed all of them:
+
+- a **mode radio** fell through the "inside but not a mode choice" exemption meant to let it through, hit
+  the dismissal, found the popover open, closed it and returned — choosing a mode just shut the menu. This
+  is the reported symptom exactly, for all three modes, including **Manual**, which the no-forecast guard
+  exempts — so missing weather was never the explanation;
+- **Apply** and **Undo** were caught by that exemption outright and never reached their handlers at all. The
+  user had not reported these, and the reason is part of the finding: the PR-GP-2 suite exercises them
+  against this code and passes.
+
+The controls were never wrong. Their **order** was.
+
+#### Decided shape
+
+- **The rule that makes the order correct: a click INSIDE the popover is never an outside click.** So the
+  popover's own controls are handled FIRST — the mode radios, then Apply, then Undo — and the dismissal
+  moves BELOW them. Each handler is then the single owner of what its control does, which is what the
+  original comment claimed and the original order contradicted.
+- **A trailing containment guard** absorbs clicks on the popover's own chrome (the header, the gaps between
+  radios) so those do not read as outside clicks either. The dismissal still fires for a genuine outside
+  click, which is the only thing it is for.
+- **The radios are not children of the trigger.** The popover is a SIBLING of the trigger button in
+  `.gp-pc-strat`, so `closest('[data-gp-strat-menu]')` from a control cannot reach the trigger. That is why
+  this cannot be fixed by reordering against the trigger branch alone, and it is stated at the seam.
+- **The no-forecast guard is unchanged.** `!hasWeather && key !== 'manual'` stays a silent `return`; the two
+  affected radios already render `aria-disabled` plus a "Needs a forecast" note, so the state is stated in
+  the UI. Manual is exempt from it, which is what ruled it out as the cause.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/views/widgets/GearPackWidget.mjs` | `handleCardClick`: the strategy controls (radios, Apply, Undo) move above the dismissal; the trailing containment guard replaces the old "inside but not a mode choice" exemption |
+| `src/views/widgets/GearPackWidget.tests.js` | new group: the strategy popover driven with a REAL ancestor chain |
+
+#### Tests — and why the existing ones could not see it
+
+Every pre-existing test in this file that clicks a strategy control hands `handleCardClick` a hand-rolled
+`target.closest` that answers **exactly one selector** — the one under test — and returns `null` for
+everything else, `.gp-strat-pop` included. The mock card's own `closest()` returns `null`
+unconditionally. Under test, therefore, every control sat on bare canvas and the handler's containment
+guards were never exercised. **A one-selector `closest` cannot see an ordering bug**, because the guards
+are only reachable when the real ancestor chain is present. That is precisely why the PR-GP-2 Apply/Undo
+suite was green against a popover where Apply could not fire.
+
+The new group builds the chain for real — node → parent → grandparent, one shared `closest` that walks it
+as a browser would, the trigger as a **sibling** of the popover (the shape the markup has) — and drives:
+the trigger opening the menu; **Ultralight**; **Manual**; **Apply** changing the checklist; a genuine
+**outside** click still closing it; and a **non-control click inside** leaving it open. A floor asserts
+the containment guard still exists.
+
+**Mutation-proved against the true original ordering.** Restoring the dismissal above the handlers fails
+exactly the three assertions that describe the reported symptom — *choosing Ultralight WRITES the strategy*,
+*choosing Manual writes it too*, *Apply inside the popover reaches its handler* — **while every
+pre-existing strategy test still passes**. That is the coverage gap demonstrated rather than asserted. The
+trailing containment guard is separately load-bearing: removing it alone fails the "non-control click inside
+the popover leaves it open" assertion.
+
+#### i18n keys
+
+None. No copy changed.
+
+#### Data, storage and migration
+
+None. The mode already persists under `td_gear_pack_strategy`; this only makes the existing writer reachable
+again. No new or renamed key, nothing server-side.
+
+#### Deployment
+
+Client-only. A build is required (`npx vite build`) so `public/index.html` carries the reordered handler;
+`npm run check:public-freshness` confirms it.
+
+#### Validation
+
+`node src/views/widgets/GearPackWidget.tests.js` (1620/0, +8 from the new group) · the mutation run above ·
+`GearCategoryWidget.tests.js` (110/0) · `GearCategoryWidget.norerefresh.tests.js` (36/0) ·
+`GearWeightWidget.tests.js` (179/0) · `npx eslint` on both files · `npx vite build` +
+`npm run check:public-freshness` · `npm test` (766/751/15 — the failing set is unchanged and identical to
+the pre-existing baseline).
+
+#### Rollback
+
+Revert. The popover returns to opening and closing while its controls do nothing. No migration.
+
+#### Non-goals
+
+Adding a toast to the no-forecast refusal (the radios already state it in place with `aria-disabled` and a
+"Needs a forecast" note). Keyboard handling for the radiogroup — the roving tabindex and `role="radio"`
+already ship, and nothing in this finding is about focus. Touching the other popover family (the row detail
+popovers), which has its own dismissal and is a separate handler.
+
+#### Series
+
+Same shape as PR-SEP-72 and the reason it is worth naming: **a guard that is only reachable through a real
+ancestor chain is a guard no unit test with a one-selector `closest` is exercising.** Both findings were
+invisible to a suite that looked comprehensive — one because two renders are byte-identical, this one
+because a fabricated `closest` made every control look isolated. The durable lesson for this repo's mocks:
+a delegated handler's containment and ordering logic needs a mock whose `closest` actually walks a tree.
+
+### 25.74 PR-SEP-74: A pack is recommended at every trip shape, sized to the trip — and an owned pack is recognised as one
+
+**Fixes** audit §18 **D101** (C5, C9) · medium · no dependencies · series index: §17 · **spec: §25.74**.
+
+#### Scope
+
+The carry layer's catalog entries, the recommendation row's weight, the carry
+reason copy, and the carry-item test. The catalog, `GearPackCore` and the i18n
+dictionary. No server surface, no new storage key, no schema change.
+
+#### Why
+
+User report on the empty Backpack group — *"it is not showing a recommended
+backpack"* — and, on being told the omission is deliberate: *"we should have a
+backpack recommended, at the very least a small one."* The last clause is the
+spec, and it is more precise than the original decision it overturns.
+
+The single SUGGEST carry entry was gated `shapes: ['overnight']`, so a day trip
+drew no carry recommendation and the group fell back to `0 items` + a bare
+`✚ Add gear` with no explanation. Engine doc §12a recorded that as a decision.
+
+#### Decided shape
+
+- **The gate moves from all-or-nothing to SIZE, and stays in the catalog** — the
+  place the codebase deliberately put it, beside the other shape gates. Two
+  entries on the same `carry` layer: `Daypack 20–25 L` (450 g) for `day`, and
+  `Backpack 45–65 L` (1100 g) for `overnight` (`multi` inherits it).
+- **The pack's existing one-row-per-layer dedupe admits exactly one.** So the
+  change needs no new gating code, and two pack rows are structurally
+  impossible rather than merely unlikely.
+- **§12a is overturned deliberately, and its original reasoning is kept.** The
+  part that was right is still load-bearing — the pack's size still changes no
+  *gear* recommendation. What was wrong was answering "should a day trip's gear
+  change with its pack?" by declining to answer "does a day trip need a bag?".
+- **The reason copy is shape-aware.** It was hardcoded `Overnight … 20–40 L`;
+  a daypack row labelled "Overnight" is copy contradicting the row it describes.
+  The capacity band still follows trip length (20–40 L a night, 40–70 L a week).
+- **The row carries the catalog's own grams.** `carry` was the one layer absent
+  from `TYPICAL_LAYER_WEIGHTS`, so a recommended pack rendered at **0 g** —
+  reachable before only overnight, and on every day trip once the row existed.
+  The table stays authoritative where it has an entry, so exactly one layer moves.
+- **`_isCarryItem` asks the taxonomy.** A pack stored under the canonical
+  `Backpack 🎒` category and named for its model (`Kestrel 28`) matched neither
+  the name nor the sub heuristic, so it was not a carry item at all: the
+  capacity advisory ignored the pack the user owns and the missing-scan claimed
+  NOT-IN-CLOSET for it. The taxonomy is the one owner of the Backpack key, so
+  this asks it rather than the name — `Dog Pack` and `Pack Liner` stay un stolen.
+- **The reason is translated, and the suite's dictionary fixture models the real
+  one.** `_kitRecReason` hardcoded the tier word and the reason is appended to an
+  already-localized badge label, so a Spanish row read *"Recomendado · Kit
+  Recommended · …"*. Untranslatable while a recommendation row was rare; not now
+  that Backpack leads the pack. `GearPackCore` is import-free, so its `_t` now
+  follows the second step of the chain `js/i18n-bridge.mjs` already documents.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/services/GearKit.mjs` | the SUGGEST carry entries: a shape-sized daypack + full pack, replacing the one overnight-gated entry |
+| `src/views/widgets/GearPackCore.mjs` | the row's catalog `wt`; `_typicalWeight`'s documented fallback; the shape-aware carry reason + `_tWith`; `_t`'s `i18nDict` step; `_isCarryItem`'s taxonomy check |
+| `js/i18n-dict.mjs` | `widget.gearpack.recReason.essential` / `.recommended` / `.packDay` / `.packNight` (en + es) |
+| `src/services/GearKit.tests.js`, `src/views/widgets/GearPackCore.tests.js`, `src/views/widgets/GearPackWidget.tests.js` | the four contract assertions the change moves, plus the new per-shape suite |
+| `docs/gear-optimizer-engine.md` | §12a rewritten as an overturning, original reasoning kept; §4.1's Backpack row corrected |
+
+#### Tests
+
+New group in `GearPackWidget.tests.js` ("a pack is recommended at every shape, sized to the trip", 9
+assertions): a day trip recommends the 20–25 L daypack at **450 g** and the group is no longer the empty
+dead end; an overnight trip still gets the full pack at 1.10 kg and never both; a week trip states the
+40–70 L band; **exactly one** pack row per shape; Ultralight reaches the same answer; **Manual stays the
+user's own list** with no recommendation; an owned pack shows as its own row and the recommendation does not
+compete with it; the reason is shape-correct on both; and no carry row renders 0 g.
+
+`GearPackCore.tests.js` asserts the day/overnight names, weights and single-row dedupe directly on
+`_detectMissingMandatory`. `GearKit.tests.js` pins the catalog answer per shape, with the two declared
+weights — the part that matters is that a day trip is never handed the 45–65 L pack.
+
+Four pre-existing assertions were **deliberately moved**, each with the reason recorded at the assertion:
+the two packed-count denominators (the badge counts the rows the list draws, and the row set grew by one),
+`GearKit`'s "a day trip is offered no backpack recommendation", `GearPackCore`'s carry-name assertion, and
+the parity sweep's "a day trip recommended the carry layer" — which now asserts exactly one carry row and
+that a day trip is never given the overnight pack.
+
+#### Validation
+
+`GearPackWidget.tests.js` (1635/0) · `GearPackCore.tests.js` (366/0) · `GearKit.tests.js` (68 exports) ·
+**`npm run audit:gear-parity` (exit 0 — 1386 scenarios, 0 surfaces naming an item outside their own
+input's plan, 0 chips on a layer the trip does not require)** · `GearCategoryWidget` 110/0 ·
+`norerefresh` 36/0 · `GearWeightWidget` 179/0 · `js/i18n-dict` 12/0 · `js/i18n-bridge` 19/0 ·
+`npx eslint` on all six files · `npx vite build` + `npm run check:public-freshness` · `npm test`
+(766/751/15 — the failing set is unchanged and identical to the pre-existing baseline).
+
+#### Rollback
+
+Revert. The pack returns to being recommended on overnight trips only. No migration in either direction;
+the four dictionary keys are additive and unused once reverted.
+
+#### Non-goals
+
+The **headlamp** is still `shapes: ['overnight']` — a day trip comes home before dark, so it has no night
+to light, and that argument is untouched by this change. `Manual` mode still recommends nothing: it is the
+user's own list, and sweeping it along would be a different product decision. Not changed: the capacity
+advisory's own sizing policy, and the `Dog Pack` / `Pack Liner` exclusions in
+`GearTaxonomy.isBackpackSubcategory`, which the taxonomy-based check deliberately respects.
+
+#### Series
+
+The third of this session's "the mechanism was right, the premise was wrong" findings — alongside
+PR-SEP-72 (the card was re-created rather than reused) and PR-SEP-73 (the popover's controls were ordered
+behind a guard). Two of the three were invisible to a suite that looked comprehensive, which is the
+durable note: a contract pinned by a test can be *correctly* pinned long after the decision behind it
+stops being right.
+
+
+### 25.75 PR-SEP-75: A location whose name is only its coordinates asked Wikipedia for an article, and the server reported a provider outage
+
+**Fixes** audit §18 **D102** (C3, C4) · high · no dependencies · series index: §17 · **spec: §25.75**.
+
+#### Scope
+
+The summary request seam and its one route. `WikiService`, `MapWidget`, the `wikipediaSummarySchema`
+validation, and their three suites. No new storage key, no schema change, no new dependency, no
+behaviour change for a titled location.
+
+#### Why
+
+User report from the network panel: `GET /api/providers/wikipedia/summary?title=38.9840, -3.9298&lang=en`
+→ 502, and *"System we never will find wikipedia summary using coordinates, we need a location name,
+otherwise it is better that we don't call this url like that."*
+
+The label is a coordinate pair because no name was ever resolved — a legitimate state
+`GlobalLocationStore` represents explicitly. The card's render path classified it; its fetch path did
+not, so a request that could never succeed was made on every render, and the 404 it earned was mapped
+to a 502 `PROVIDER_UNAVAILABLE`. The error named the wrong thing: the provider was fine, the input was
+not.
+
+#### Decided shape
+
+- **The guard is in the funnel, not in the caller that was caught.** `WikiService.getSummary` is the one
+  seam all six summary callers share, so it fails closed there and returns `null` with no request. Fixing
+  only `MapWidget` would leave `LocationCoordinator`'s reverse-geocoded label able to reproduce it.
+- **The predicate is asked, not reimplemented** (C4 / `AGENTS.md` §4.1). `isCoordLikeName` on
+  `window.globalLocationStore` is the canonical answer, so this adds no coordinate-pair regex and
+  `audit:coordinate-pair-ownership` is unchanged at 28 regexes / 23 files.
+- **Fail-open without the bridge, deliberately.** Node has no `window`: the overpass enricher runs there
+  and feeds OSM `name` tags and parsed wiki titles, never coordinates. It is also why the answer is not
+  cached — a local string check costs nothing, and no cache purge is needed if the label later gains a
+  real name.
+- **The route enforces it, in terms of the requirement rather than the shape.** One Unicode letter: a
+  title names a page. Stronger than coordinate detection, so it also catches `1990`; `\p{L}` keeps
+  non-Latin titles valid and digit-leading real articles (`1990s in Spain`) pass. The internal
+  `(no-server-geocoder)` marker is stripped first — it is plumbing.
+- **The widget keeps a caller-side guard and loses its stuck spinner.** `_fetchLocationData` skips a
+  label with no place name, and `needsFetch` is gated on the same predicate, because otherwise the card
+  entered its loading state for a request that is never made and read "Loading location info…" forever —
+  a second defect the 502 was masking.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/services/WikiService.mjs` | `_isCoordinateTitle` (delegates to the canonical predicate) + the fail-closed early return in `getSummary` |
+| `src/views/widgets/MapWidget.mjs` | `_fetchLocationData` skips a non-place label; `needsFetch` gated on `_placeLabel` |
+| `server/api/providers.routes.mjs` | `WIKIPEDIA_INTERNAL_MARKER` + the letter `.refine()` on `wikipediaSummarySchema.title` |
+| `src/services/WikiService.tests.js` | a coordinate title resolves `null` and issues zero requests; a digit-bearing real name still does; the bridge-less path does not break |
+| `src/views/widgets/MapWidget.tests.js` | the sandbox records every `getSummary` title; a new group proves no request and no stuck loading state |
+| `server/api/providers.routes.tests.js` | five non-name titles are 400 `PROVIDER_VALIDATION_ERROR` with no upstream call; four real titles still 200 |
+
+#### Tests
+
+Three suites, all three guards **mutation-proved**: dropping the `WikiService` check lets the coordinate
+title resolve to a summary; dropping the widget's check makes the card issue the request *and* park at
+"Loading location info…" (4 assertions); neutering the route's refine restores the 200 the test rejects.
+The WikiService test loads the **real** `GlobalLocationStore` — a stub returning `true` would prove only
+that the guard can be switched on, not that the shipped predicate classifies the label that arrives. Both
+sides also pin the negative direction: `Route 66` / `1990s in Spain` / `4K television` / `Peña de Francia`
+are still requested and served, so the rule can never grow into a silent refusal of real titles.
+
+#### Validation
+
+`src/services/WikiService.tests.js` · `src/views/widgets/MapWidget.tests.js` (97/0) ·
+`server/api/providers.routes.tests.js` · `src/utils/GlobalLocationStore.tests.js` ·
+`src/shared/EventImageHelper.tests.js` · `src/panels/CelestialOutlookPanel.tests.js` ·
+`node scripts/audit-coordinate-pair-ownership.mjs` (28 regexes / 23 files, baseline holds — unchanged) ·
+`npx eslint` on all six files · `npx vite build` + `npm run check:public-freshness` · `npm test`
+(766/751/15 — the failing set is unchanged and identical to the pre-existing baseline).
+
+#### Rollback
+
+Revert. A location with no resolvable name goes back to requesting an article and reporting a 502. No
+migration in either direction; nothing persisted changed.
+
+#### Non-goals
+
+A **hand-typed** nonsense title that happens to contain a letter (`N/A`, `--`) is still proxied and still
+surfaces as a 502. Catching it needs a blocklist, which is a different rule with a different maintenance
+cost, and it is not what was reported. Not changed: the reverse-geocoding fallback that produces a
+coordinate-only label in the first place (the card presents it honestly today), and
+`providerError`'s 404 → 502 mapping, which is correct for a genuine upstream failure.
+
+#### Series
+
+The fourth of this session's "the mechanism was right, the premise was wrong" findings, and the first
+one about a **request that should never have been made** rather than a value that should never have been
+shown. The shared lesson sharpens here: `MapWidget` already knew the label was coordinates — it had the
+canonical predicate, it used it to render, and the request sat on the other side of a function boundary
+that nobody re-read. The boundary is now inside the service every caller shares, and the server states
+the requirement in words it can enforce.
+
+
+### 25.76 PR-SEP-76: A packed placeholder was stored at 0 g, which zeroed the whole Category Distribution card
+
+**Fixes** audit §18 **D103** (C5, C9) · medium · no dependencies · series index: §17 · **spec: §25.76**.
+
+#### Scope
+
+The grams a packed placeholder counts as: one seam in `GearPackCore`, the quick-add writer, and the two
+readers that shared the `|| 0`. No schema change, no new storage key, **no migration**. The card's
+packed-only scope is unchanged — the user confirmed placeholders stay counted as normal packed items.
+
+#### Why
+
+The rendered card showed `Cook & Hydration 3 0g 0%`, `Essentials 4 0g 0%`, `Other 1 0g 0%` and one flat
+neutral segment. The card was already packed-only; those were placeholders, which are packed. What was
+wrong is that each rendered at 0 g.
+
+#### Decided shape
+
+- **The card's scope does not change.** Placeholders stay in, unmarked, as normal packed items — the
+  user's call, and it matches the recorded decision that requiring a closet row to vouch for a ghost
+  *"would delete an item the user can see in the pack."*
+- **The bug is a denominator.** `totalWeight` drives every share and the bar's own zero branch, so 0-weight
+  rows do not render as zeros — they erase the distribution. The fix had to make the number non-zero, not
+  make the rendering tolerant of zero.
+- **One owner: `GearPackCore._ghostWeight(entry, name)`.** Recorded weight wins; otherwise the layer is
+  resolved from the NAME via `_layer` and answered by the same `TYPICAL_LAYER_WEIGHTS` table the owned
+  rows use. `_layer` falls back to `accessory`, so an unclassifiable name still resolves — the seam must
+  never return 0 again.
+- **Both readers ask it, which is what removes the migration.** `GearCategoryWidget` and
+  `GearWeightWidget` carried the same `|| 0`; fixing the writer alone would have left every row already on
+  disk reading 0. Resolving at read time repairs them on the next paint. The Weight card is changed
+  because two cards answering the same row differently is the class this repo already treats as a bug.
+- **The quick-add writer was the one path without a fallback** — an oversight, not a decision: its three
+  siblings all record `_typicalWeight(...)`. The plan row it adds alongside is routed through the seam too,
+  so the canvas and the card cannot disagree.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/views/widgets/GearPackCore.mjs` | `_ghostWeight` seam (exported); the quick-add ghost writer and its plan row |
+| `src/views/widgets/GearCategoryWidget.mjs` | the ghost row injection asks the seam |
+| `src/views/widgets/GearWeightWidget.mjs` | the same reader, so the two cards cannot disagree |
+| `src/views/widgets/GearPackCore.tests.js` | the seam's contract + both writer paths |
+| `src/views/widgets/GearCategoryWidget.tests.js` | the card-level regression, asserted on the rendered numbers |
+
+#### Tests
+
+`GearCore.tests.js` (373/0, +8) pins the seam directly: a recorded weight is never overridden (450 stays
+450), a 0-weight or payload-less placeholder resolves from its name, an unclassifiable name still
+resolves, quick-adding a weightless placeholder records a real one, and an explicit 310 is still
+honoured. `GearCategoryWidget.tests.js` (115/0, +5) renders the reported card — three weightless
+placeholders across two categories — and asserts on the OUTPUT: no row at `0g`, a real coloured segment
+rather than the neutral placeholder, and at least one non-zero share; plus a recorded 450 surviving.
+
+**Mutation-proved both ways.** Reverting the reader fails 3 assertions with `got ["0g","0g"]` and
+`got [0,0]` — the reported card exactly. Reverting the writer fails with `got {"cat":"Shelter","wt":0}`.
+One of the new assertions was **itself vacuous on the first run**: the capture kept a trailing tag
+character, so the rendered text compared as `0g<` and never equalled `0g`. It now strips both ends, and
+both mutants fail it. Recorded because an assertion that passes on the bug it was written for is worse
+than no assertion — it looks like coverage.
+
+#### Validation
+
+`GearCategoryWidget` 115/0 · `norerefresh` 36/0 · `GearPackCore` 373/0 · `GearPackWidget` 1635/0 ·
+`GearWeightWidget` 179/0 · `GearKit` 68 exports · **`npm run audit:gear-parity` (exit 0)** ·
+`npm run audit:gear-storage-ownership` (baseline holds) · `npx eslint` on all five files ·
+`npx vite build` + `npm run check:public-freshness` · `npm test` (766/751/15 — the failing set is
+unchanged and identical to the pre-existing baseline).
+
+#### Rollback
+
+Revert. The placeholders go back to rendering at 0 g. Nothing persisted changed, so there is nothing to
+un-migrate — the fix never wrote to storage in the first place.
+
+#### Non-goals
+
+Not changed: the card's packed-only scope, the rule that a ghost counts as packed, and the closet
+weight model for owned items (which always carried a real `weight`). The blind-`innerHTML` rebuild in
+`GearWeightWidget` is still the known next item for D99 — untouched here, since a patch-in-place rewrite
+and a weight-seam change are two different changes.
+
+#### Series
+
+Fifth of this session's *"the mechanism was right, the premise was wrong"* findings, and the closest
+cousin of D99 (the blink): both are about a surface that was re-asked to redraw something it had
+already been told. Here the card was handed a row whose weight was 0 and asked for a share of the total —
+and answered correctly, from a total that was itself 0. **A correct renderer does not rescue a wrong
+input**, which is why the fix is one seam at the source rather than a guard in the card.
+
+
+### 25.77 PR-SEP-77: Seven surfaces named the home base seven different ways, and two of them named it with its own coordinates
+
+**Fixes** audit §18 **D104** (C4, C5) · medium · no dependencies · series index: §17 · **spec: §25.77**.
+
+#### Scope
+
+The home base's DISPLAY label. One new seam pair in `GlobalLocationStore`, one i18n key, and the seven
+surfaces that improvised their own. No storage key, no schema change, no data migration — nothing persisted
+changes; the stored name is read exactly as before and only the LABEL derived from it changes.
+
+#### Why
+
+User request: show the place name for Set Location (the home base) anywhere in the app — trip designer,
+dashboard, etc. — reading as "Home" — and make it one shared method.
+
+#### Decided shape
+
+- **The seam lives in the store that already owns the predicates.** `placeLabel` / `isCoordLikeName`
+  answered "is this a name?"; nothing answered "what is the home called?". Same owner, so a surface has
+  exactly one place to look and cannot grow a second rule.
+- **Three branches, and the empty one is load-bearing.** No home → `''` (the caller keeps its "Set
+  location" CTA); a name → the name; a nameless home → the caller's word. Claiming "Home" for a user who
+  set nothing was a bug the new test caught before any surface shipped on it.
+- **The word is the SURFACE's, not the store's.** The store holds no copy, so `homeLabel({ fallback })`
+  takes it; `location.home.label` is "Home" / "Inicio" and Discovery keeps its "Home Base". A surface
+  that wants "Base camp" says so.
+- **`isHomeCoords(lat, lon)` owns the ±0.005 home test**, so the designer, the badge and the dashboard
+  agree on what counts as home instead of each carrying a tolerance.
+- **The trip designer's private coordinate regex is retired**, not copied. It capped latitude at two
+  digits, so a three-digit latitude was a name here and coordinates there. It now parses through the
+  canonical `RouteUiHelpers.coordinatePair`, which takes the ownership gate from 28/23 to 27/22.
+- **The one contract assertion that moved is recorded, not quietly edited.** The designer group pinned
+  "My location" for any pair near the home; it now pins the home's real NAME, and keeps "My location" for
+  the nameless-home case. It injects the **real** `GlobalLocationStore` into its sandbox so a stub cannot
+  be made to agree with whatever the formatter does.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/utils/GlobalLocationStore.mjs` | `homeLabel({ fallback })` + `isHomeCoords(lat, lon)`, exported |
+| `js/i18n-dict.mjs` | `location.home.label` (en "Home" / es "Inicio") |
+| `src/views/DashboardView.mjs` | asks the seam; the coordinate-pair-as-a-label fallback is gone |
+| `src/shell/chrome/ChromeMounts.mjs` | badge + no-location banner hint ask the seam (`_locHomeText`) |
+| `js/views/trip-designer/form.mjs` | `tdFormatLocation` parses via `coordinatePair`, labels via the seam |
+| `src/panels/ProfilePanel.mjs`, `FavouritesPanel.mjs`, `DiscoveryPanel.mjs`, `LunarForecastPanel.mjs` | the home label is the shared one; Lunar's coordinate fallback removed |
+| `src/utils/GlobalLocationStore.tests.js` | the seam's contract, both branches, both mutants |
+| `src/views/TripDesignerView.tests.js` | the designer group pins the home NAME, with the real store injected |
+
+#### Tests
+
+`GlobalLocationStore.tests.js` gained a `window` + `localStorage` stub installed BEFORE the module import —
+without one the suite could only reach the pure predicates, which is precisely how a read-side seam could
+have shipped untested while every surface depended on it. It pins: a named home returns the name and never
+consults the fallback; a coordinate-only home returns the caller's word ("Home", and "Casa" for a surface
+that asks for it) and never contains a `,`; the internal marker form is the same state; **no home returns
+`''`**, measured on a fresh instance; and `isHomeCoords` answers for the exact point, one within display
+precision, a foreign place, a string latitude and `NaN`.
+
+**Mutation-proved both ways.** Raw-name mutant fails on the coordinate-only case; the claim-Home-with-no-home
+mutant fails on `'Home' !== ''`.
+
+#### Validation
+
+`GlobalLocationStore` all-pass · `shell.tests.js` 1141/0 · `TripDesignerView` tdFormatLocation group 0
+failures · `ActiveTripView` 1977/0 · `PitchFullWidget` 93/0 · `PitchWidget` 64/0 · `DashboardView` 304/10
+(**identical with and without this change** — verified by reverting the dashboard and re-running) ·
+`js/i18n-dict` 12/0 · `js/i18n-bridge` 19/0 · **`audit:coordinate-pair-ownership` 28/23 → 27/22** ·
+`npx eslint` on all changed files · `sync-esm-mirrors` + `npx vite build` + `check:public-freshness` ·
+`npm test` (766/751/15 — the failing set is unchanged and identical to the pre-existing baseline).
+
+#### Rollback
+
+Revert. Each surface's own answer returns, including the two coordinate fallbacks. Nothing persisted
+changed, so there is nothing to un-migrate.
+
+#### Non-goals
+
+**Not changed: how a home base gets its name.** Nothing resolves one in the background yet — a home whose
+reverse-geocode failed is still called "Home" forever, which is honest but not helpful, and is the natural
+next step. The "My location" designer copy is **kept** for the nameless-home case rather than replaced:
+it is established, translated in both locales, and pinned by four suites. The Lunar panel's dedicated
+`lunar.homeBase` heading is untouched. `getHomeLocationFlat()` is unchanged, so no consumer that wants the
+RAW name is affected.
+
+#### Series
+
+Sixth of this session's *"the mechanism was right, the premise was wrong"* findings, and the cleanest
+instance of the pattern the store itself was created for: the PREDICATE had one owner, the LABEL had none,
+and five surfaces each re-derived it. The lesson worth keeping is narrow and actionable — **when a seam
+answers a half-question, the other half will be reinvented per call site.** `isCoordLikeName` existed;
+nobody had written down what to DO with its `true`.
+
+
+### 25.78 PR-SEP-78: The gear reminder demanded a pack "before starting" for a step the app never gates
+
+**Fixes** audit §18 **D105** (C6) · medium · no dependencies · series index: §17 · **spec: §25.78**.
+
+#### Scope
+
+One footer control's copy in the Active Trip: the gear caution's `detail`, the button label, and the static
+markup's default `aria-label`. Three new i18n keys. **No behaviour change** — the pill was already a
+reminder, not a gate, and still is; nothing about START, the deploy dialog or `atGearPackPending` moves.
+
+#### Why
+
+The rendered button announced *"Open the gear checklist. No gear packed yet — review and confirm the pack
+before starting"* and was labelled "Review gear pack". User: *"this is optional, we need to mention it."*
+
+#### Decided shape
+
+- **The product behaviour was already right; only the claim was wrong.** The helper's header note and
+  `atGearPackPending` both treat gear as a soft caution. So the change is to the copy, and the copy now
+  matches the behaviour instead of contradicting it.
+- **The convention already existed in the same row.** `at.cta.reviewWarnings` reads "Review N Warnings
+  (optional)". The gear pill now uses the same word rather than inventing a second phrasing.
+- **All three carriers fixed, not just the visible one.** `detail` feeds the hint, the CTA tooltip and the
+  button's `aria-label` + `title`; the label is the visible text; the static markup's default is what an
+  assistive tech sees before hydration. Missing the last two would have left the copy still demanding
+  things for screen-reader users and pre-hydration.
+- **Translated.** `at.cta.reviewGearOptional`, `at.cta.reviewPackProgressOptional`,
+  `at.gearCaution.optionalSuffix` (en + es), resolved through `_atT` like the pill beside them.
+- **`text` unchanged on purpose** — `"No gear packed yet"` is also the start dialog's confirmation-list
+  row, where "not confirmed" is accurate.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/views/ActiveTripView.mjs` | `atGearPackCautionText.detail`, the footer gear label, the static `aria-label` + label |
+| `js/i18n-dict.mjs` | `at.cta.reviewGearOptional`, `at.cta.reviewPackProgressOptional`, `at.gearCaution.optionalSuffix` (en + es) |
+| `src/views/ActiveTripView.tests.js` | the moved assertion, plus label / aria / title optionality checks |
+
+#### Tests
+
+`ActiveTripView.tests.js` 1977 → **1980 / 0**. One pre-existing assertion pinned the old obligation copy
+(`'review and confirm the pack'`); it was **moved deliberately**, with the reason recorded at the assertion,
+and it now asserts the hint still raises the unconfirmed pack AND says optional — plus that "before
+starting" is gone, because a test that only checks the new wording would pass on a hint that stopped
+mentioning the pack at all. Three new assertions cover the label, the `aria-label` and the `title`.
+
+**Mutation-proved both ways.** Reverting the label fails exactly one (`got "Review gear pack"`); reverting
+`detail` fails three.
+
+#### Validation
+
+`ActiveTripView.tests.js` 1980/0 · `js/i18n-dict` 12/0 · `ModalsController` (its "No gear packed yet" row is
+untouched) · `npx eslint` on both files · `sync-esm-mirrors` + `npx vite build` + `check:public-freshness` ·
+`npm test` (766/751/15 — the failing set is unchanged and identical to the pre-existing baseline).
+
+#### Rollback
+
+Revert. The obligation wording returns. Nothing persisted changed.
+
+#### Non-goals
+
+The pill keeps its `warn-amber` tint — it is a *reminder* tone, not an error, and demoting it would lose the
+visual cue that something is unconfirmed. The start dialog's gear confirmation row is untouched (it is a
+checklist, not a claim). Nothing about whether the pack SHOULD be optional was re-litigated: the code
+already decided that, in its own comment.
+
+#### Series
+
+Seventh of this session's *"the mechanism was right, the premise was wrong"* findings, and the first where
+**the code was right and the copy was wrong** — the inverse of every previous one. The lesson is the
+mirror of D104's: a seam answers a half-question and the rest is reinvented per call site; here the seam
+answered "is a caution owed?" correctly and four call sites each invented their own phrasing for what it
+meant, and one of them drifted into claiming a gate that does not exist.
+
+
+### 25.79 PR-SEP-79: D103 fixed only placeholders, and one caller emptied the slot, defeating D99
+
+**Fixes** audit §18 **D106** (C1, C5) · high · no dependencies · series index: §17 · **spec: §25.79**.
+
+#### Scope
+
+(1) The weight a packed row counts as, generalised from placeholders to **every** row. (2) The one caller
+that emptied the category/weight companion slots before mounting. No storage change, **no migration** —
+still resolved at read time. **No behaviour change to the Weight Breakdown card**, on purpose.
+
+#### Why
+
+The same card, a third report: 9 rows, every one `0g 0%`, one flat segment, plus *"this blinkers
+everytime there is an update"*. Two independent defects, the first of them a gap in D103 that shipped
+minutes earlier.
+
+#### Decided shape
+
+- **`gearRowWeight(item)` is the one seam for any packed row.** Recorded weight wins; a weightless row
+  falls back to `_ghostWeight`'s name-resolved typical. The card calls it for every row.
+- **Scoped to the distribution card deliberately.** It states RELATIVE shares; the Weight Breakdown card
+  states a measurement, and substituting a typical there would have it claim a total the user never entered.
+  That is a product decision and is recorded as a non-goal rather than taken.
+- **The pre-clear is gone from both companion slots.** The widget owns its slot content; a caller handing it
+  an empty slot makes the card's no-rebuild paths unreachable by construction.
+- **A source assertion, and the reason is the interesting part.** The suite's mock cannot represent an
+  `innerHTML` wipe, so the obvious behavioural test would have passed on the bug. Asserting the *absence* of
+  the statement is what actually measures the contract; the card's internal paths stay covered by
+  `norerefresh.tests.js`.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/views/widgets/GearPackCore.mjs` | `gearRowWeight(item)` seam (exported) |
+| `src/views/widgets/GearCategoryWidget.mjs` | every row asks the seam, not `Number(item.weight)` |
+| `src/views/widgets/GearPackWidget.mjs` | `_refreshEditModalCompanion` no longer empties the category or weight slot |
+| `src/views/widgets/GearCategoryWidget.tests.js` | the owned-row regression (the population D103 missed) |
+| `src/views/widgets/GearPackWidget.tests.js` | the no-pre-clear contract, 1635 → 1638 |
+
+#### Tests
+
+`GearCategoryWidget.tests.js` 115 → **119/0**: a closet with **no `weight` field anywhere**, four items
+packed across three categories, asserting no row renders `0g` and the bar paints real segments — plus a
+recorded `640g` surviving, so the seam estimates only what is missing and never overrules the user.
+
+**Mutation-proved both ways.** Reverting the owned-row read: `got ["0g","0g","0g"]` + the neutral-bar
+assertion (2 failures). Restoring the pre-clear: the slot-contract assertion (1 failure, out of 1638).
+
+**The lesson, recorded because I made it:** D103's suite went green on a **placeholder** fixture and the
+user's data was **owned items**. A green test on one population says nothing about the adjacent one. When a
+fix has a fallback seam, the test must use a row that has no recorded value at all.
+
+#### Validation
+
+`GearCategoryWidget` 119/0 · `norerefresh` 36/0 · `GearPackCore` 373/0 · `GearPackWidget` 1638/0 ·
+`GearWeightWidget` 179/0 · **`npm run audit:gear-parity` (exit 0)** · `npx eslint` on all five files ·
+`sync-esm-mirrors` + `npx vite build` + `check:public-freshness` · `npm test` (766/751/15 — the failing set is
+unchanged and identical to the pre-existing baseline).
+
+#### Rollback
+
+Revert. Rows without a recorded weight read 0 again and the card degenerates; the companion refresh no longer
+rebuilds per interaction. Nothing persisted changed.
+
+#### Non-goals
+
+**The Weight Breakdown card still reads weights strictly**, so an untouched pack may still state 0 g there.
+That is correct for a measurement surface and is a separate decision. The side-stack callers
+(`GearPackWidget:606`, `GearWeightWidget:618`, `ActiveTripView:13510`) already mounted without clearing and
+are unchanged; the defect was confined to `_refreshEditModalCompanion`. The edit-modal companion card's
+own layout when an overlay is re-entered is untouched.
+
+#### Series
+
+Eighth of this session's *"the mechanism was right, the premise was wrong"* findings — and the one that
+cuts at the series itself: **the premise was right, the population was wrong.** D103 assumed the rows were
+placeholders because that is the case that had been discussed; the user's pack was owned gear. The general
+lesson is the uncomfortable one: a passing test on a neighbouring population is not coverage, and when a
+fallback seam exists, *the test must exercise the fallback*.

@@ -681,6 +681,64 @@ function isWeatherproofByName(name) {
   return false;
 }
 
+/**
+ * estimatedWeight(name, layer) — the engine's answer to "how heavy is this?"
+ * for an item the user has NOT weighed.
+ *
+ * Estimation is the ENGINE's job, not a widget's: the catalog already states a
+ * per-item weight for every suggestion ('150 g', '450 g'), so a surface that
+ * invents its own fallback is answering a question the engine can answer. This
+ * is that answer, and it is the same number a RECOMMENDATION row states — so a
+ * pack made of recommendations and a pack of the user's own unweighed gear
+ * cannot disagree.
+ *
+ * Order: the catalog's own per-item weight (most specific, and already what a
+ * recommendation shows), then the layer's typical weight, then 0. A name that
+ * matches nothing on a layer nothing claims is genuinely unknown — 0 is honest
+ * there, and callers decide what an unknown row means.
+ */
+function estimatedWeight(name, layer) {
+  var want = String(name == null ? '' : name).toLowerCase().trim();
+  if (want) {
+    for (var layerKey in SUGGEST) {
+      if (!Object.prototype.hasOwnProperty.call(SUGGEST, layerKey)) continue;
+      var bucket = SUGGEST[layerKey];
+      if (!Array.isArray(bucket)) continue;
+      for (var i = 0; i < bucket.length; i++) {
+        var entry = bucket[i];
+        if (!entry || String(entry.name || '').toLowerCase().trim() !== want) continue;
+        var grams = _grams(entry.wt);
+        if (grams > 0) return grams;
+      }
+    }
+  }
+  var cls = String(layer == null ? '' : layer);
+  var typical = TYPICAL_LAYER_ESTIMATE[cls];
+  return typical != null ? typical : 0;
+}
+
+// Layer-level typical grams, the fallback when no catalog item matches. The
+// engine's copy: a widget must not keep a second table of its own.
+var TYPICAL_LAYER_ESTIMATE = {
+  active: 150, bottom: 280, shoes: 350, socks: 45, gloves: 55,
+  insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60,
+  pack: 450, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
+  ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
+  filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
+  light: 60, repair: 45, sun: 50, other: 100
+};
+
+// '150 g' / '1.1 kg' → grams. Same rule the pack's _parseGrams applies, so a
+// recommendation row and this seam parse the same string the same way.
+function _grams(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  var m = /^\s*(\d+(?:\.\d+)?)\s*(kg|g)?/i.exec(String(v == null ? '' : v));
+  if (!m) return 0;
+  var n = Number(m[1]);
+  if (!isFinite(n)) return 0;
+  return String(m[2] || '').toLowerCase() === 'kg' ? n * 1000 : n;
+}
+
 function layerFor(item, catKey) {
   var sub = String(item.subcategory || '').toLowerCase();
   var token = sub;
@@ -1940,12 +1998,29 @@ var SUGGEST = {
     { name: 'Titanium Stakes',  icon: '📌', layer: 'stakes', wt: '60 g', temp: ['any'], act: ['any'] }
   ],
   'Essentials': [
-    // `shapes: ['overnight']` — the carry layer is a night-out answer (a day
-    // trip needs no pack recommendation). The gate lives HERE, in the catalog
-    // entry, because that is where the other shape gate already lives
-    // (Light Fleece / Grid Layer); the Gear Pack used to re-decide it by hand
-    // while the optimizer decided nothing and showed a day trip no pack at all.
-    { name: 'Backpack',        icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
+    // The carry layer answers at EVERY shape now, with the pack sized to the
+    // trip. It used to be one entry gated `shapes: ['overnight']`, so a day
+    // trip's Backpack group rendered empty — "0 items / ✚ Add gear" with no
+    // pack in it and no reason why (user report: "we should have a backpack
+    // recommended, at the very least a small one"). The gate lived HERE, in the
+    // catalog entry, which was the right PLACE for it; the mistake was making
+    // it an ALL-OR-NOTHING gate on a question that is really about SIZE.
+    //
+    // Two entries, one per shape, both on `layer: 'carry'`: the pack's
+    // one-row-per-layer dedupe then admits exactly one, so this needs no new
+    // gating code and cannot produce two pack rows. `multi` inherits
+    // `overnight` through STRATEGY_SHAPE_POLICY, so a week trip still gets the
+    // full pack — the size follows the trip length, which was always the
+    // question ("20–40 L" for a night, "40–70 L" for a week).
+    //
+    // §12a of docs/gear-optimizer-engine.md recorded the old decision and is
+    // deliberately OVERTURNED here: its argument was that a 30 L and a 65 L
+    // pack should not change your gear recommendations, which is true and was
+    // never in dispute — but it was answered by removing the pack from a day
+    // trip's list entirely, and a day trip still needs somewhere to put its
+    // water, shell and lunch. Recommending the BAG does not change the gear.
+    { name: 'Daypack 20–25 L', icon: '🎒', layer: 'carry', wt: '450 g',  temp: ['any'], act: ['any'], shapes: ['day'] },
+    { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
     { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], recommended: true },
     { name: 'First Aid Kit',    icon: '⛑️', layer: 'first', wt: '120 g', temp: ['any'], act: ['any'], recommended: true },
     // Night-out only, for the same reason as the Backpack row above: a day
@@ -2024,6 +2099,7 @@ var GearKit = {
   KIT_CATS: KIT_CATS,
   isKit: isKit,
   layerFor: layerFor,
+  estimatedWeight: estimatedWeight,
   LAYER_CLASSIFIER: LAYER_CLASSIFIER,
   LAYER_SETS: LAYER_SETS,
   LAYER_SELECTION_POLICY: LAYER_SELECTION_POLICY,

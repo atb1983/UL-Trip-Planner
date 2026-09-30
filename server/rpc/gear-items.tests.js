@@ -87,18 +87,21 @@ async function run() {
         },
         find(filter) {
           calls.push(['find', filter]);
+          // The handler uses BOTH shapes: getGearItems chains .limit().toArray()
+          // while addGearItemServer's duplicate guard calls .toArray() directly.
+          // A fake offering only the chained form made this suite throw at the
+          // duplicate-guard assertion, which skipped every later assertion
+          // (pre-existing test/fake drift, unrelated to the delete-race fix).
+          const toArray = async () => {
+            const out = [];
+            for (const [key, doc] of docs.entries()) {
+              if (key.startsWith(filter.userId + ':')) out.push({ ...doc });
+            }
+            return out;
+          };
           return {
-            limit() {
-              return {
-                async toArray() {
-                  const out = [];
-                  for (const [key, doc] of docs.entries()) {
-                    if (key.startsWith(filter.userId + ':')) out.push({ ...doc });
-                  }
-                  return out;
-                },
-              };
-            },
+            toArray,
+            limit() { return { toArray }; },
           };
         },
       };

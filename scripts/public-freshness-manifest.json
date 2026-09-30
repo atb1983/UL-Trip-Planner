@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "4aa1c2980e0f41de",
+      "dest": "13177e9be9df33af",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -162,7 +162,7 @@
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
         "src/shell/InspectorSlot.mjs": "3419c2c537438f4f",
         "src/shell/TripDialedBridge.mjs": "9537692637e35637",
-        "src/shell/chrome/ChromeMounts.mjs": "771d671b8751d367",
+        "src/shell/chrome/ChromeMounts.mjs": "c28266667dc8a011",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
         "src/shell/chrome/Footer.html": "25ee75032993186a",
         "src/shell/chrome/OfflineBlockedModal.mjs": "9a2bab935fe534b3",
@@ -228,10 +228,10 @@
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
         "src/utils/ver.html": "eb07c7cdd1247f99",
         "src/views/ActiveTripView.html": "656ed35fb0c4948c",
-        "src/views/ActiveTripView.mjs": "fdf0e038b805b971",
+        "src/views/ActiveTripView.mjs": "e74e27d69f988d62",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "e78c1012ee41b225",
-        "src/views/DashboardView.mjs": "daf43c1626412f1a",
+        "src/views/DashboardView.mjs": "57fc5da8c1590b8f",
         "src/views/EnvironmentView.html": "ee471406643407be",
         "src/views/JournalView.html": "bbb422a435fb909f",
         "src/views/PackingView.html": "441112ead5402d17",
@@ -319,7 +319,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "96ee3db2c3bd3a77",
+      "dest": "a6a460785dde2841",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

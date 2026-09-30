@@ -1764,11 +1764,18 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     if (!ov) return;
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
     if (wEl && typeof window.mountGearWeightWidget === 'function') {
-      try { wEl.innerHTML = ''; window.mountGearWeightWidget(wEl); } catch (_) {}
+      try { window.mountGearWeightWidget(wEl); } catch (_) {}
     }
     var cEl = ov.querySelector ? ov.querySelector('[data-gp-em-category]') : null;
     if (cEl && typeof window.mountGearCategoryWidget === 'function') {
-      try { cEl.innerHTML = ''; window.mountGearCategoryWidget(cEl); } catch (_) {}
+      // NO pre-clear. The widget owns its slot's content outright (it writes
+      // the card or the empty state, and its unmount is the documented teardown),
+      // and emptying the slot here DESTROYS the live `.gc-card` node — so the
+      // card's own "same model, live card → return" and "same shape → patch"
+      // paths can never fire and every refresh rebuilt the animated node from
+      // scratch, which is the blink. The weight sibling above has the same
+      // shape and the same reason to lose it.
+      try { window.mountGearCategoryWidget(cEl); } catch (_) {}
     }
     // Backpack advisory: own gc-card sibling (user request). Empty slot
     // stays :empty-hidden so no phantom gap between weight + category.
@@ -3688,31 +3695,60 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // The `⋯` opens the mode popover (PR-GP-1). It is CARD-LOCAL and uses the
       // trigger's own open/close discipline, mirroring the row detail popover:
       // ESC closes and returns focus to the trigger, and an outside click
-      // closes. `data-gp-strategy` now lives on the popover's radios, so the
-      // ONE switch handler below still owns the change.
+      // closes.
       var stratTrigger = e.target.closest('[data-gp-strat-menu]');
       if (stratTrigger) {
         _toggleStrategyPop(slotEl);
         return;
       }
-      // A click INSIDE the popover that is not a mode choice (the Apply row in
-      // PR-GP-2 lives here) must not read as an outside click and close it.
-      if (slotEl.querySelector && e.target.closest && e.target.closest('.gp-strat-pop')
-          && !e.target.closest('[data-gp-strategy]')) {
+
+      // ── THE POPOVER'S OWN CONTROLS, BEFORE THE OUTSIDE-CLICK DISMISSAL ──
+      // Order is the whole contract here, and getting it wrong made the entire
+      // popover inert (user report: "it doesn't let me select manual or
+      // ultralight"). The outside-click dismissal used to sit ABOVE all three
+      // of these handlers, so it claimed every one of them:
+      //   • a mode radio fell through the "inside but not a mode choice"
+      //     exemption and hit `_closeStrategyPop`, which found the popover
+      //     open, closed it and returned — so picking a mode just shut the
+      //     menu;
+      //   • Apply and Undo were caught by that same exemption outright, so
+      //     they never reached their handlers at all.
+      // Nothing was wrong with the controls, only with where the dismissal
+      // stood. A click INSIDE the popover is never an outside click, so the
+      // handlers below are the single owner of what each control does, and the
+      // dismissal moves BELOW them. Note the radios are not a child of the
+      // trigger button (the popover is a SIBLING of it), so this is not
+      // reachable from the trigger branch above.
+      //
+      // Strategy mode chosen — the popover's radios mirror the Gear
+      // Optimizer's Optimization Mode (manual / recommended / ultralight) and
+      // apply the SAME selection logic the optimizer shows for this trip's
+      // band × activity (the pack is the optimizer filtered by weather,
+      // duration and activity). The legacy Strategy dropdown menu was removed
+      // (user request) and the segment bar gave way to this radiogroup.
+      var stratItem = e.target.closest('[data-gp-strategy]');
+      if (stratItem) {
+        var stratKey = stratItem.getAttribute('data-gp-strategy') || 'recommended';
+        // Without a forecast the two engine-driven modes are already rendered
+        // `aria-disabled` with a "Needs a forecast" note, so this only
+        // re-states that guard for a click that arrives some other way.
+        if (!hasWeather && stratKey !== 'manual') {
+          if (e.stopPropagation) e.stopPropagation();
+          return;
+        }
+        if (e.stopPropagation) e.stopPropagation();
+        try { _setGearMode(stratKey); } catch (_) {}
+        _applyPackStrategy(slotEl, props, stratKey, strategySource, strategySource, strategyMissing, wxCtx);
         return;
       }
-      if (_closeStrategyPop(slotEl)) return;
 
       // Apply / Undo (PR-GP-2). Both are USER-PRESSED writers, which is the
       // whole distinction from a mode switch: Apply adds the engine's missing
       // set UNPACKED, Undo restores the checklist captured before it.
       var stratApplyBtn = e.target.closest('[data-gp-strat-apply]');
       if (stratApplyBtn) {
-        if (stratApplyBtn.getAttribute('aria-disabled') === 'true') {
-          if (e.stopPropagation) e.stopPropagation();
-          return;
-        }
         if (e.stopPropagation) e.stopPropagation();
+        if (stratApplyBtn.getAttribute('aria-disabled') === 'true') return;
         _applyStrategyToChecklist(slotEl, props, currentStrategy, strategyMissing);
         return;
       }
@@ -3723,23 +3759,12 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
         return;
       }
 
-      // Strategy mode chosen — the popover's radios mirror the Gear
-      // Optimizer's Optimization Mode (manual / recommended / ultralight) and
-      // apply the SAME selection logic the optimizer shows for this trip's
-      // band × activity (the pack is the optimizer filtered by weather,
-      // duration and activity). The legacy Strategy dropdown menu was removed
-      // (user request) and the segment bar gave way to this radiogroup.
-      var stratItem = e.target.closest('[data-gp-strategy]');
-      if (stratItem) {
-        var stratKey = stratItem.getAttribute('data-gp-strategy') || 'recommended';
-        if (!hasWeather && stratKey !== 'manual') {
-          if (e.stopPropagation) e.stopPropagation();
-          return;
-        }
-        try { _setGearMode(stratKey); } catch (_) {}
-        _applyPackStrategy(slotEl, props, stratKey, strategySource, strategySource, strategyMissing, wxCtx);
-        return;
-      }
+      // A click inside the popover that is not one of the controls above is
+      // still not an outside click — the header, the gap between radios.
+      if (e.target.closest && e.target.closest('.gp-strat-pop')) return;
+
+      // Outside click: closes it. Only now, with every control handled.
+      if (_closeStrategyPop(slotEl)) return;
 
       // Weather shortcut actions: Enable Weather Plugin / Add API Key / Weather Settings
       var enableWxBtn = e.target.closest('[data-gp-action="enable-weather-plugin"]');
