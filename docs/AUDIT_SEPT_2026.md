@@ -16025,6 +16025,122 @@ placeholders because that is the case that had been discussed; the user's pack w
 lesson is the uncomfortable one: a passing test on a neighbouring population is not coverage, and when a
 fallback seam exists, *the test must exercise the fallback*.
 
+
+### 25.88 PR-SEP-88: The freshness suite asks a moving tree a yes/no question, and its cleanup could revert a colleague's save
+
+**Fixes** audit §18 **D115** (C5) · high · depends on PR-SEP-81 · series index: §17 · **spec: §25.88**.
+
+#### The defect, measured
+
+Two suites assert on the BUILT `public/` tree: `scripts/check-public-freshness.tests.js` and
+`scripts/build-stamp.tests.js`. In a checkout that other agents build in, they fail for reasons unrelated to the code
+under test. Reproduced deliberately — a 30-iteration `npx vite build` loop running beside the suites, three rounds:
+
+```
+✗ the gate exits 1 when a mirror and its served copy disagree
+✗ the gate exits 1 when public/ itself changed after the build
+✗ the shell bundle is not stale from timestamps alone
+✗ no NEW sourceless file is served: ["public/_noop.js"]
+```
+
+**4–7 failures per round, and the count ESCALATED across rounds** — that escalation is the whole diagnosis: a plain
+observation race fails this round and passes the next, it does not accumulate. Two hazards, and conflating them is
+how this gets "fixed" by making a suite stop asserting anything.
+
+#### Hazard 1 — observation races (this run's noise)
+
+A build rewrites `public/` and re-stamps `scripts/public-freshness-manifest.json` **while the suite is reading them**,
+so a question with a boolean answer ("is the served tree current?") is answered from a partially-written tree. The
+evidence is inside the findings themselves: `public/_noop.js` exists only while a build is running, and was reported as
+an unclaimed served file; the "inputs changed" rows named source files a peer had just saved.
+
+#### Hazard 2 — the tests mutate shared state (this is the dangerous one)
+
+The suite appends to a **real** app source (`src/components/ImportDialog.html`), rewrites a real source's line endings,
+**removes the real `scripts/public-freshness-manifest.json`**, restamps ~150 real mtimes, and edits files under
+`public/`. Every one of those used a `finally` that restored the snapshot **unconditionally**. So when a peer saved a
+file inside the probe's window, the restore silently reverted their work — and `git status` showed a clean tree
+*because the suite had put it back*. Nothing to notice, nothing to report, a colleague's change simply gone. **A test
+that can discard a peer's edit is worse than a flaky test.**
+
+#### The committed leak, found while reproducing it
+
+The 3a probe's marker, `// freshness probe`, was present in **`HEAD:src/vendor/leaflet/LICENSE`**. A build had copied
+the probe's edit into `public/vendor/leaflet/LICENSE`, after which the mirrored pair was byte-identical *and poisoned*
+— so the gate correctly reported **no drift** while every drift assertion in the suite failed. This is the failure
+mode that makes the gate's own correctness unprovable from inside: two files agreeing on wrong content. Cleaned with
+`.freebuff/clean-freshness-probe-leak.mjs`, reading **HEAD as the poisoned authority** (not the working tree), then
+re-mirrored and rebuilt. `git status` still shows `M src/vendor/leaflet/LICENSE` — deliberate; that modification *is*
+the leak removal.
+
+#### The fix: `scripts/live-tree-stability.mjs`
+
+One module for "how a test looks at a tree someone else is building". The policy it implements, which is the repo's own
+(the currency note in `build-stamp.tests.js` — *"a test that fires on a colleague's keystroke is a test people learn to
+ignore, and the fix for that is never to make it louder"*):
+
+| export | what it answers |
+|---|---|
+| `fingerprintDir(dir)` | did anything move while I looked? (path+size+mtime stat, not content — milliseconds for 475 files, and a byte-identical rewrite is not a tree that invalidated the observation) |
+| `readStable(file)` | a single-file read that cannot catch a partial write (`missing` ≠ `unstable`, or a not-yet-created artifact looks like an absent one forever) |
+| `withCasRestore(paths, mutate, run)` | a mutation whose **undo never clobbers a peer** — per-file conditional restore, handling created/deleted/vanished, returning `{restored[], peerTouched[], unrestorable[]}` |
+| `withBuildInputProbe({input, output, marker}, …)` | undoes an artifact the build **re-emitted from** the probe's edit, and only while that artifact still carries the marker |
+| `withStableObservation(dir, fn)` | retry-then-**report**: settle, retry, and hand the caller a `moved` verdict instead of a wrong boolean |
+
+Three properties carry the weight:
+
+- **An assertion about a currently-moving tree is not a finding.** It is reported as a measurement, in words, and the
+  caller skips it (`~ skipped` / a `·` line). Never as a pass, never as a fail.
+- **An assertion that is decidable regardless of who is writing stays hard, always.** The gate's *machinery* — its
+  hashing, its `DIVERGED` reporting, its `unverified` bookkeeping — is asserted against a probe the suite owns, in a
+  temp tree, with no peer involved. Only the *live tree's verdict* is `report`ed; that is owned by
+  `npm run check:public-freshness`, which is where a human reads it.
+- **A test's undo is conditional.** Restoring only when the bytes are still the ones the probe wrote is the entire
+  difference between undoing a probe and reverting a colleague.
+
+#### Serialization, and a typo that would have disabled it
+
+`scripts/run-all-tests.mjs` gained a `TREE_MUTATING` list ("a suite belongs here if it **WRITES** to a path outside its
+own temp directory; writing only to `os.tmpdir()` does not qualify") and a **second sequential phase** after the
+parallel batch — which runs even when the first phase failed, so a tree-mutating suite is never skipped because an
+unrelated suite failed. A name on `TREE_MUTATING` that is not on disk is a **hard error**, not a warning: a typo there
+silently disables the serialization it was meant to buy, and silent no-ops are the failure mode this repo keeps
+measuring.
+
+#### A pre-existing bug in the tolerance path, found by the storm
+
+`foreignFindings()` — the helper that tolerates findings a peer caused — inspected only `stale`. The gate reports mirror
+drift as **`diverged`**, so the tolerance was blind to the *commonest* concurrent finding, and the suite's green result
+was partly luck. Now reads `diverged` / `missing` as well as `stale`.
+
+#### Evidence
+
+`scripts/live-tree-stability.tests.js` **49/0** in 6 groups, hermetic · `.freebuff/mutate-live-tree-stability.mjs`
+**7/7** with a pristine tree, including **M7** (every tolerance path disabled in the module *and* in its consumer),
+which proves the freshness suite fails again under a real build storm — the tolerance is falsifiable, not merely
+present · `.freebuff/mutate-freshness-suite.mjs` **3/3** (the gate stops hashing content / never says `DIVERGED` /
+never records `unverified`), tree pristine · storm verification: **45× `vite build`, 5 rounds, 0 failures every round**
+(was 4–7, escalating) · `check-public-freshness.tests.js` **117/0, 9 reported** with a peer's unbuilt edit in the tree
+— i.e. green *because* it tolerates honestly, not because it stopped looking · `build-stamp.tests.js` **30/0**, its
+9.4 MB bundle read via `readStable()` and a moving file reported `~ skipped`, never failed · `run-all-tests.mjs --list`
+unchanged at 344 files · lint clean on all touched files.
+
+#### Non-goals
+
+**Not every flake in `npm test` is this.** The suite still reports 13 failures, all of them other writers' areas
+(`js/gear-exporter`, `js/storage`, `scripts/audit-font-contract`, `scripts/audit-gear-parity`,
+`src/onboarding/Onboarding_Welcome`, `src/panels/panel-content` (28 pre-existing), `src/services/WindowNetworkMonitorService`,
+`src/views/DashboardView` (10 pre-existing), the three elevation/weather widgets) — this work did not touch those and
+does not claim them. **`build-stamp.tests.js` was not made tree-mutating**: its assertions are decidable given a stable
+read, so it needs the tolerance, not the serialization. **`public/` is still never hand-edited** (§1.2) — the leak
+removal was done in the source and re-mirrored, and the 3a/3b/3f probes still write only into probes the suite owns.
+
+#### Rollback
+
+Revert the two suites and `run-all-tests.mjs`. Nothing shipped changes: the probes' real side effects were already
+restored, the manifest is regenerated by any build, and `live-tree-stability.mjs` is imported by tests only. Rolling
+back re-opens two known hazards — a suite that can discard a peer's save, and a suite whose green is timing-dependent.
+
 ### 25.89 PR-SEP-89: Deleted sources left live files in `public/` forever, and nothing watched tracked source for the same drift
 
 **New** · high · series index: §17 · **spec: §25.89**.

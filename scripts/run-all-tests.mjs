@@ -25,6 +25,12 @@
  *   - TD_TEST_CONCURRENCY=<n> forwards `--test-concurrency=<n>` to the
  *     runner (isolation cap for port/state-sensitive suites). When
  *     unset, node's default scheduling applies.
+ *   - Suites that deliberately MUTATE shared state (TREE_MUTATING below) run in
+ *     a SECOND, sequential phase after the parallel batch, one file at a time.
+ *     A suite that edits a real source to prove a gate notices cannot also be
+ *     watched by twenty read-only suites while it does, and `node --test` has no
+ *     per-file serialization of its own. Discovery is unchanged — `--list`
+ *     still prints every file, because audits diff that list against the tree.
  *   - TD_TEST_HEAP_MB=<n> (default 6144) raises the V8 old-space ceiling for
  *     the runner AND every test process it spawns, via NODE_OPTIONS. A file's
  *     heap need is its own harness's, not a leak signal: the big view suites
@@ -50,6 +56,30 @@ import { spawnSync } from 'node:child_process';
 const ROOTS = ['fixtures', 'js', 'scripts', 'server', 'src', 'Utils'];
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist']);
 const TEST_FILE = /\.tests\.(js|mjs)$/;
+
+/**
+ * Suites that MUTATE shared state, and therefore must not overlap anything.
+ *
+ * `node --test` runs files concurrently, and one of these deliberately edits real
+ * files to prove a gate notices: `check-public-freshness.tests.js` appends to a
+ * real source, restamps ~150 real mtimes, removes the real build record, and
+ * edits served copies under `public/`. Every other suite in this list is
+ * read-only, so during a normal run this file's probes were being observed by
+ * ~20 other suites at once — and in a checkout where other agents are also
+ * building, the two races compound.
+ *
+ * Serializing is the deterministic half of the fix and it needs no tolerance
+ * clauses: the mutating suite simply runs on its own, after the parallel batch.
+ * The cross-writer half (a `vite build` started by someone else) cannot be
+ * serialized from here, and is handled inside the suite by the observation and
+ * compare-and-swap guards in `scripts/live-tree-stability.mjs`.
+ *
+ * A suite belongs on this list if it WRITES to a path outside its own temp
+ * directory. Writing only to `os.tmpdir()` does not qualify.
+ */
+const TREE_MUTATING = [
+  'scripts/check-public-freshness.tests.js',
+];
 
 function collectTestFiles(dir, out) {
   let entries;
@@ -87,9 +117,6 @@ const concurrency = Number.parseInt(process.env.TD_TEST_CONCURRENCY ?? '', 10);
 if (Number.isInteger(concurrency) && concurrency >= 1) {
   args.push(`--test-concurrency=${concurrency}`);
 }
-args.push(...files);
-
-console.error(`[run-all-tests] discovered ${files.length} test files -> node --test`);
 
 // Heap headroom for the large view suites (see the header contract). The
 // ceiling is inherited by node --test's per-file processes through
@@ -101,9 +128,41 @@ const env = Object.assign({}, process.env, {
   NODE_OPTIONS: [process.env.NODE_OPTIONS, heapFlag].filter(Boolean).join(' '),
 });
 
-const result = spawnSync(process.execPath, args, { stdio: 'inherit', env });
-if (result.error) {
-  console.error(`[run-all-tests] failed to spawn node --test: ${result.error.message}`);
+const parallel = files.filter((f) => !TREE_MUTATING.includes(f));
+const serial = files.filter((f) => TREE_MUTATING.includes(f));
+// A name on TREE_MUTATING that was never discovered is a typo, and a typo here
+// silently DISABLES the serialization it was meant to buy — so it is an error,
+// not a warning. Silent no-ops are the failure mode this repo keeps measuring.
+const missingFromDisk = TREE_MUTATING.filter((f) => !files.includes(f));
+
+console.error(`[run-all-tests] discovered ${files.length} test files -> node --test`
+  + (serial.length ? ` (${parallel.length} parallel, ${serial.length} serialized: tree-mutating)` : ''));
+if (missingFromDisk.length) {
+  console.error('[run-all-tests] TREE_MUTATING lists file(s) that do not exist: '
+    + missingFromDisk.join(', '));
   process.exit(1);
 }
-process.exit(result.status ?? 1);
+
+let status = 0;
+if (parallel.length) {
+  const result = spawnSync(process.execPath, [...args, ...parallel], { stdio: 'inherit', env });
+  if (result.error) {
+    console.error(`[run-all-tests] failed to spawn node --test: ${result.error.message}`);
+    process.exit(1);
+  }
+  status = result.status ?? 1;
+}
+
+// The second phase, one file at a time. It runs even when the parallel phase
+// failed: a tree-mutating suite that never runs is a suite nobody is testing,
+// and its own value (that the guards around shared state work) is exactly what
+// a broken run most needs to report.
+for (const file of serial) {
+  const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', file], { stdio: 'inherit', env });
+  if (result.error) {
+    console.error(`[run-all-tests] failed to spawn node --test for ${file}: ${result.error.message}`);
+    process.exit(1);
+  }
+  if ((result.status ?? 1) !== 0) status = result.status ?? 1;
+}
+process.exit(status);
