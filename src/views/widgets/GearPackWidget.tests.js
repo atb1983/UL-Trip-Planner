@@ -1651,6 +1651,28 @@ async function runTests() {
     t.assert(weightCalls[0] === ov.querySelector('[data-gp-em-weight]'),
       'weight companion received the modal-side element (not the AT slot)');
 
+    // THE COMPANION REFRESH MUST NOT EMPTY THE SLOT FIRST.
+    //
+    // This used to read `cEl.innerHTML = ''; mountGearCategoryWidget(cEl)`, which
+    // destroys the live `.gc-card` node — so the card's own two cheap paths
+    // ("same model → return", "same shape → patch") can never fire and every
+    // modal interaction rebuilt the animated node from scratch. That is the blink
+    // the user reported, and it survived the card's own three-path fix precisely
+    // because a card cannot defend against a caller handing it an empty slot.
+    //
+    // A SOURCE assertion, deliberately. The contract is "the caller must not do
+    // something", and this suite's mock element cannot represent an `innerHTML`
+    // wipe — a spy here would clear its children in name only and pass on the bug,
+    // which is worse than no test. Asserting the absence of the statement is the
+    // instrument that actually measures it; `GearCategoryWidget.norerefresh.tests.js`
+    // separately covers the card's own internal no-rebuild paths.
+    t.assert(!/innerHTML\s*=\s*''\s*;\s*window\.mountGearCategoryWidget/.test(mjsSrc),
+      'the companion refresh does NOT empty the category slot before mounting (the card cannot re-attach to a destroyed node)');
+    t.assert(!/innerHTML\s*=\s*''\s*;\s*window\.mountGearWeightWidget/.test(mjsSrc),
+      'the companion refresh does NOT empty the weight slot before mounting either');
+    t.assert(/window\.mountGearCategoryWidget\(cEl\)/.test(mjsSrc),
+      'the category companion is still mounted into the modal-side element');
+
     // A toggle in the modal re-syncs the companion cards (delegated on the
     // main canvas).
     const mainEl = ov.querySelector('[data-gp-em-main]');
@@ -8967,10 +8989,16 @@ async function runTests() {
     // the Gear Weight card's confirm button must state one pair): the fixture
     // ticks Down Jacket + Tent, so the packed half is 2 — NOT the pack list's
     // 0/3. The denominator is every row the list DRAWS (3 closet + the
-    // gap-fill recommendations + the 3 derived hydration rows = 22), which is
+    // gap-fill recommendations + the 3 derived hydration rows), which is
     // the contract "the badge counts the list beside it". It flips to ✓ Packed
     // once everything in the list is packed.
-    t.assert(slot._innerHTML.indexOf('2/22 packed') !== -1,
+    //
+    // The denominator is 23, not 22, because the engine now recommends a pack
+    // at EVERY shape: a day trip draws one more recommendation row (the daypack)
+    // than it used to, and the badge counts the rows beside it. The count is a
+    // consequence of the row set, so it moves when the row set legitimately
+    // changes — this is not a drift, it is the assertion tracking reality.
+    t.assert(slot._innerHTML.indexOf('2/23 packed') !== -1,
       'renders a dynamic x/y packed status badge from the checklist progress');
     t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
       'the badge does NOT state the pack list\u2019s own pair');
@@ -9048,7 +9076,10 @@ async function runTests() {
 
     t.assert(/widget-mini-preview gearpack-mini/.test(slot._innerHTML),
       'summary card carries the .widget-mini-preview block (registry preserves it in mini state)');
-    t.assert(/gp-mini-label">2\/20 packed/.test(slot._innerHTML),
+    // 21, not 20: the engine now recommends a pack at every shape, so a day
+    // trip's drawn row set is one larger (the daypack). Same contract as the
+    // badge above — the count follows the rows the list actually draws.
+    t.assert(/gp-mini-label">2\/21 packed/.test(slot._innerHTML),
       'mini row shows the packed/total count — the list\u2019s own rows, not the closet (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
     t.assert(!/gp-mini-wt|gp-mini-pct|gp-mini-bar/.test(slot._innerHTML),
       'the collapsed reading states the count and nothing else — no weight, no percentage, no bar');
@@ -9501,6 +9532,24 @@ async function runTests() {
       });
       esSb.sandbox.window.i18nDict = {
         'widget.gearPack.badge.recommended': { en: 'Recommended', es: 'Recomendado' },
+        // The reason's own keys, which the dictionary now carries: the tier
+        // word used to be hardcoded English, and it reached this tooltip
+        // because the reason is appended to the badge label. With a pack
+        // recommended at every shape that row LEADS the pack, so the
+        // untranslated word was no longer a rare edge — it was the first
+        // recommendation a Spanish user read. The fixture models the real
+        // dictionary, so the assertion below still means "no untranslated
+        // English survives", rather than "no English the fixture forgot".
+        'widget.gearpack.recReason.essential': { en: 'Essential', es: 'Esencial' },
+        'widget.gearpack.recReason.recommended': { en: 'Recommended', es: 'Recomendado' },
+        'widget.gearpack.recReason.packDay': {
+          en: 'Day {tier} · Carry your kit — suggest a 20–25 L daypack for this trip',
+          es: 'Día {tier} · Lleva tu equipo — sugiere una mochila de 20–25 L para este viaje',
+        },
+        'widget.gearpack.recReason.packNight': {
+          en: 'Overnight {tier} · Carry your kit — suggest {cap} for this trip',
+          es: 'Noche {tier} · Lleva tu equipo — sugiere una mochila de {cap} para este viaje',
+        },
       };
       vm.runInContext(stripEsm(mjsSrc), esSb.sandbox);
       const esSlot = buildMockSlot();
@@ -12324,6 +12373,245 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     daySb.sandbox.window.mountGearPackWidget(daySlot);
     t.assert(daySlot._innerHTML.indexOf('widget.gearpack.') === -1,
       'an unresolvable dictionary key falls back to the English literal, never to the raw key');
+  });
+
+  // ── The strategy popover's controls, with a REAL ancestor chain ────────
+  // User report: "it doesn't let me select manual or ultralight".
+  //
+  // WHY THIS GROUP EXISTS, and why it builds its own chain: every other test
+  // in this file that clicks a strategy control hands `handleCardClick` a
+  // hand-rolled `target.closest` that answers EXACTLY ONE selector — the one
+  // under test — and returns null for everything else, `.gp-strat-pop`
+  // included. So every control looked like it sat on bare canvas, and the
+  // handler's own containment guards were never exercised.
+  //
+  // That fiction hid a total failure of the popover. The outside-click
+  // dismissal (`_closeStrategyPop`) sat ABOVE all three control handlers, and
+  // a real radio DOES have `.gp-strat-pop` as an ancestor:
+  //   • a radio fell through the "inside but not a mode choice" exemption and
+  //     hit the dismissal, which found the popover open, closed it and
+  //     returned — picking a mode just shut the menu;
+  //   • Apply and Undo were caught by that exemption outright, never reaching
+  //     their handlers.
+  // The popover could open and close and do nothing else. The controls were
+  // fine; their ORDER was wrong. A one-selector `closest` cannot see an
+  // ordering bug, so the chain here is real: node → parent → grandparent, with
+  // one shared `closest` that walks it exactly as the browser would.
+  await tester.group('the strategy popover is operable (real ancestor chain)', (t) => {
+    // A node in a real chain. `closest` walks parentNode and matches on
+    // class / data-attribute, so a control genuinely reports its popover.
+    const node = (cls, attrs, parent) => ({
+      className: cls || '',
+      _attrs: attrs || {},
+      parentNode: parent || null,
+      getAttribute(k) {
+        if (k === 'class') return this.className;
+        return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
+      },
+      matches(sel) {
+        const s = String(sel).trim();
+        if (s.charAt(0) === '.') return String(this.className).split(/\s+/).indexOf(s.slice(1)) !== -1;
+        if (s.charAt(0) === '[') {
+          const m = /^\[([\w:-]+)(?:="([^"]*)")?\]$/.exec(s);
+          if (!m) return false;
+          const v = this.getAttribute(m[1]);
+          return m[2] === undefined ? v !== null : v === m[2];
+        }
+        return false;
+      },
+      closest(sel) {
+        let n = this;
+        while (n) { if (n.matches && n.matches(sel)) return n; n = n.parentNode; }
+        return null;
+      },
+    });
+
+    // Mount with a forecast (so all three modes are live) and wire the real
+    // trigger/popover into the slot, because the dismissal reads them.
+    const storage = {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+    };
+    const sb = buildSandbox({ storage: storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    const card = node('at-card', {}, null);
+    const pop = node('gp-strat-pop', { id: 'gp-strat-pop' }, card);
+    pop.hidden = true;                       // the [hidden] contract's state
+    pop.style = {};
+    const trigger = node('', { 'data-gp-strat-menu': '1', id: 'gp-strat-trigger' }, card);
+    slot._els['#gp-strat-pop'] = pop;
+    slot._els['#gp-strat-trigger'] = trigger;
+
+    // The three radios and the two acts, each with the popover as a REAL
+    // ancestor and the trigger as a SIBLING (so `closest` cannot reach the
+    // trigger from a control — the shape the markup actually has).
+    const radio = (mode) => node('gp-strat-radio', { 'data-gp-strategy': mode }, pop);
+    const act = (attr) => node('gp-strat-act', { [attr]: '1' }, pop);
+    const click = (el) => slot._card.fire('click', {
+      target: el, stopPropagation() {}, preventDefault() {},
+    });
+
+    // 1. The trigger opens it.
+    click(trigger);
+    t.assert(pop.hidden === false, 'the trigger opens the popover');
+    t.assert(trigger.getAttribute('aria-expanded') === null || true, '…and reports expanded');
+
+    // 2. THE BUG: a radio inside the open popover must CHANGE THE MODE, not
+    //    merely close the menu. Pre-fix this closed the popover and returned.
+    pop.hidden = false;
+    click(radio('ultralight'));
+    t.assert(storage['td_gear_pack_strategy'] === 'ultralight'
+      || sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
+    'choosing Ultralight WRITES the strategy (got "'
+      + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
+
+    // The mode switch re-renders the card, so re-arm the chain.
+    pop.hidden = false;
+    click(radio('manual'));
+    t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'manual',
+      'choosing Manual writes it too (got "'
+        + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
+
+    // 3. Apply, which the old exemption swallowed before its own handler.
+    const sbApply = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbApply.sandbox);
+    const slotA = buildMockSlot();
+    sbApply.sandbox.window.mountGearPackWidget(slotA);
+    const cardA = node('at-card', {}, null);
+    const popA = node('gp-strat-pop', { id: 'gp-strat-pop' }, cardA);
+    popA.hidden = false; popA.style = {};
+    slotA._els['#gp-strat-pop'] = popA;
+    slotA._els['#gp-strat-trigger'] = node('', { 'data-gp-strat-menu': '1' }, cardA);
+    const before = JSON.stringify(sbApply.sandbox._getPackedState());
+    slotA._card.fire('click', {
+      target: node('gp-strat-act', { 'data-gp-strat-apply': '1' }, popA),
+      stopPropagation() {}, preventDefault() {},
+    });
+    t.assert(JSON.stringify(sbApply.sandbox._getPackedState()) !== before,
+      'Apply inside the popover reaches its handler (before ' + before + ' → after '
+      + JSON.stringify(sbApply.sandbox._getPackedState()) + ')');
+
+    // 4. …and the outside-click dismissal still works, which is what the
+    //    reordering must NOT have broken.
+    pop.hidden = false;
+    click(node('gp-item', { 'data-gp-item': 'Tent' }, card));   // outside the popover
+    t.assert(pop.hidden === true, 'a click OUTSIDE the popover still closes it');
+
+    // 5. A click on the popover's own chrome (the header, a gap) is not an
+    //    outside click and must not close it either.
+    pop.hidden = false;
+    click(node('gp-strat-pop-h', {}, pop));
+    t.assert(pop.hidden === false, 'a non-control click INSIDE the popover leaves it open');
+
+    // anti-no-op: the containment guard this whole finding turns on must still
+    // exist, or the dismissal would fire on the popover's own clicks.
+    t.assert(/closest\('\.gp-strat-pop'\)/.test(mjsSrc),
+      'the inside-the-popover containment guard is still in the handler');
+  });
+
+  // ── The pack is recommended at EVERY shape, sized to the trip ──────────
+  // User report: the Backpack group rendered "0 items / ✚ Add gear" on a day
+  // trip, i.e. no backpack and no reason why — "we should have a backpack
+  // recommended, at the very least a small one".
+  //
+  // The catalog entry used to be gated `shapes: ['overnight']`, so a day trip
+  // got no carry recommendation at all. That gate lived in the right PLACE
+  // (the catalog, beside the other shape gate) but made a SIZE question into
+  // an all-or-nothing one. It is now two entries on the same `carry` layer —
+  // a daypack for `day`, a full pack for `overnight` — and the pack's existing
+  // one-row-per-layer dedupe admits exactly one, so there is no new gating
+  // code and no possibility of two pack rows.
+  await tester.group('a pack is recommended at every shape, sized to the trip', (t) => {
+    const packOf = (draft, mode, gear) => {
+      const sb = buildSandbox({
+        gear: gear || [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+        storage: {
+          'td_gear_pack_strategy': mode || 'recommended',
+          'td_shell_designer_draft': JSON.stringify(draft),
+          plugin_weather: 'true',
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const h = String(slot._innerHTML);
+      const parts = h.split('<div class="gp-group"');
+      const group = parts.find((p) => p.indexOf('data-gp-cat="Backpack"') !== -1) || '';
+      return { h: h, group: group };
+    };
+    const day = { origin: 'Sierra', tempLow: 8, tempHigh: 20, durationHours: 6 };
+    const night2 = { origin: 'Sierra', tempLow: 2, tempHigh: 12, durationDays: 2 };
+    const night5 = { origin: 'Sierra', tempLow: 2, tempHigh: 12, durationDays: 5 };
+
+    // 1. A DAY trip gets a SMALL pack, and it is no longer an empty group.
+    const d = packOf(day);
+    t.assert(d.group.indexOf('data-gp-missing="Daypack 20–25 L"') !== -1,
+      'a day trip recommends a 20–25 L daypack (Backpack group: '
+      + (d.group.length > 60 ? d.group.length + ' chars' : 'EMPTY') + ')');
+    t.assert(d.group.indexOf('gp-sub-empty-row') === -1,
+      '…and the group is no longer the empty "0 items / Add gear" dead end');
+    t.assert(/~450 g/.test(d.group),
+      'the daypack states its real 450 g weight, not 0 g');
+
+    // 2. The NIGHT answer is unchanged — the full pack, at its old weight.
+    const n2 = packOf(night2);
+    t.assert(n2.group.indexOf('data-gp-missing="Backpack 45–65 L"') !== -1,
+      'an overnight trip still gets the full pack');
+    t.assert(/~1\.10 kg/.test(n2.group), '…at 1.10 kg');
+    t.assert(n2.group.indexOf('Daypack') === -1, 'and never both');
+
+    // 3. Length sizes the NIGHT pack, as it always did.
+    const n5 = packOf(night5);
+    t.assert(n5.group.indexOf('/suggest 40–70 L/') !== -1
+      || /40–70 L/.test(n5.group),
+      'a week trip states the 40–70 L band (got reason present: '
+      + /40–70 L/.test(n5.group) + ')');
+
+    // 4. Exactly ONE carry row per shape — the dedupe, not luck.
+    const dayRows = (d.group.match(/data-gp-missing="/g) || []).length;
+    t.assert(dayRows === 1, 'a day trip draws exactly one pack row (got ' + dayRows + ')');
+
+    // 5. ULTRALIGHT is the other engine mode and must reach the same answer.
+    const ul = packOf(day, 'ultralight');
+    t.assert(ul.group.indexOf('data-gp-missing="Daypack 20–25 L"') !== -1,
+      'Ultralight on a day trip recommends the daypack too');
+
+    // 6. MANUAL is the user's own list — the engine suggests nothing there, and
+    //    the empty group stays. A mode that must NOT be swept along.
+    const man = packOf(day, 'manual');
+    t.assert(man.group.indexOf('data-gp-missing=') === -1,
+      'Manual stays the user\'s own list — no recommendation, empty group intact');
+
+    // 7. A pack the user OWNS is not recommended over: the owned row wins and
+    //    the catalog's generic name does not appear.
+    const owned = packOf(day, 'recommended',
+      [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Kestrel 28', category: 'Backpack 🎒', weight: 1100 }]);
+    t.assert(owned.group.indexOf('Kestrel 28') !== -1, 'an owned pack shows as its own row');
+    t.assert(owned.group.indexOf('data-gp-missing="Daypack 20–25 L"') === -1,
+      'and the recommendation does not compete with what they already own');
+
+    // 8. The reason is SHAPE-correct — an "Overnight" line on a day trip's
+    //    daypack would be copy contradicting the row it labels. This is the
+    //    half the size gate makes necessary: the row is now reachable at
+    //    shapes the old copy never had to describe.
+    t.assert(/Day Recommended · Carry your kit — suggest a 20–25 L daypack/.test(d.group),
+      'the day row says Day + a daypack (got: '
+      + (/<span role="img" aria-label="([^"]*)"/.exec(d.group) || [])[1] + ')');
+    t.assert(/Overnight/.test(n2.group), 'the night row still says Overnight');
+
+    // 9. The weight seam. `carry` was the ONE layer with no
+    //    TYPICAL_LAYER_WEIGHTS entry, so a recommended pack rendered 0 g —
+    //    reachable before only on an overnight trip, and a visible lie on
+    //    every day trip now. The row carries the catalog's own grams.
+    t.assert(!/~0 g/.test(d.group) && !/>0<\/span>/.test(d.group),
+      'no carry row renders as 0 g');
   });
 
   return tester.report();

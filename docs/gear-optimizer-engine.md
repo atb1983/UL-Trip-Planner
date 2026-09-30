@@ -386,7 +386,7 @@ the rename is a migration and the vocabulary is unchanged in shape:
 | The canonical sub | the Clothing `subs` list (`Static`) — what the optimizer's sub pills, the edit dialog's pills, the closet chips and the pack's empty-sub chips all render |
 | One-pass store migration (local) | `src/stores/appDataStore.mjs` `healGearSubcategories`, run inside `getGearList()`'s existing heal (dirty-detecting, shape-preserving, so a clean load never rewrites storage) |
 | One-pass store migration (server) | `scripts/migrate-gear-vocabulary.mjs` (`npm run migrate:gear-vocabulary`) — dry run by default, `--apply` writes; rewrites `gear_items` fields AND the `sheets` Master Gear `category`/`subcategory` CELLS (an item add/edit writes both, so migrating one would drift the mirror) |
-| A backpack's category (it is NOT an `Essentials > Pack` sub) | `GearTaxonomy.BACKPACK` — the one owner of key/label/icon/color/storage-id (`Backpack 🎒`), deliberately outside `ORDER` (§12a: the engine does not plan which bag you carry). `isBackpackSubcategory` + `resolveCategory` relocate the legacy `Essentials 🧭>Pack` home (anchored, so a `Dog Pack` and a `Pack Liner` are not stolen), the pack files its carry row under Backpack rather than the catalog's Essentials entry, and the migration command above rewrites stored rows |
+| A backpack's category (it is NOT an `Essentials > Pack` sub) | `GearTaxonomy.BACKPACK` — the one owner of key/label/icon/color/storage-id (`Backpack 🎒`), deliberately outside `ORDER` (§12a: the engine does not plan a Backpack *category*, though it now recommends the pack itself at every shape, sized to the trip). `isBackpackSubcategory` + `resolveCategory` relocate the legacy `Essentials 🧭>Pack` home (anchored, so a `Dog Pack` and a `Pack Liner` are not stolen), `GearPackCore._isCarryItem` asks the taxonomy so a pack stored under the canonical category IS a carry item, the pack files its carry row under Backpack rather than the catalog's Essentials entry, and the migration command above rewrites stored rows |
 | The pre-rename item still reads right | the display seams normalize through the alias map: the pack's `_subCaption` (row captions, sub-section bucketing, the detail popover), `GearClosetPanel._subLabel`, the edit dialog's pill preselect |
 | The pre-rename value still CLASSIFIES | `GearKit.layerFor`'s `static` tokens keep `camp` beside `static` (mirrored in `fixtures/gear-optimizer-engine.json5`), and the pack's `_layer()` keeps `sub.indexOf('camp')`, so an unmigrated item lands on the same layer it always did |
 
@@ -728,13 +728,64 @@ proves the test noticed.
 
 ## 12. Water, food and the pack: what the engine does NOT plan, and does state
 
-### 12a. `Backpack` is not a planned category — deliberately
+### 12a. `Backpack` is not a planned *category* — but the pack IS recommended, sized to the trip
+
+**This decision was overturned on 2026-09-30. The original reasoning is kept below
+because the part that was right is still load-bearing, and the part that was wrong
+is the useful part to remember.**
 
 `strategyPlan` plans seven categories and **Backpack is not one of them**, so a
-30 L and a 65 L pack produce byte-identical gear recommendations. That is a
-decision, not an oversight: which gear you carry is a different question from
-how big the bag is, and silently swapping your kit because your pack is small
-would be a worse answer than no answer.
+30 L and a 65 L pack produce byte-identical gear recommendations. That part is
+still true and still deliberate: which gear you carry is a different question
+from how big the bag is, and silently swapping your kit because your pack is
+small would be a worse answer than no answer. **The pack's size still changes no
+gear recommendation.**
+
+What was wrong was the other half. The carry layer was catalogued as ONE entry
+gated `shapes: ['overnight']`, so the question "how big is the bag" was answered
+by removing the bag from a day trip's list *entirely* — and a day trip still
+needs somewhere to put its water, shell and lunch. The pack's Backpack group
+rendered `0 items` with a bare `✚ Add gear` and no reason why
+(user: *"we should have a backpack recommended, at the very least a small
+one"*). The original reasoning answered a question nobody asked — *should a day
+trip's gear change with its pack?* — by declining to answer the one it was asked:
+*does a day trip need a bag?*
+
+So the gate is now a **size** gate with an answer per shape. Two entries on the
+same `carry` layer in `SUGGEST`:
+
+| Shape | Entry | Weight |
+|---|---|---|
+| `day` | `Daypack 20–25 L` | 450 g |
+| `overnight` (and `multi`, which inherits it) | `Backpack 45–65 L` | 1100 g |
+
+Both live in the catalog, beside the other shape gates, because that is where the
+codebase deliberately put this one (the Gear Pack used to re-decide it by hand
+while the optimizer decided nothing). The pack's existing **one-row-per-layer
+dedupe** then admits exactly one of them, so this needs no new gating code and
+cannot produce two pack rows. The capacity band in the row's reason follows the
+trip length as it always did: 20–40 L for a night, 40–70 L for a week, and a
+20–25 L daypack for a day — the wording is shape-aware too, because the reason
+was hardcoded `Overnight …` and a daypack row labelled "Overnight" is copy
+contradicting the row it describes.
+
+Two seams the change exposed, both fixed here:
+
+- **`carry` was the one layer with no `TYPICAL_LAYER_WEIGHTS` entry**, so a
+  recommended pack rendered at **0 g** — reachable before only on an overnight
+  trip, and a visible lie on every day trip once the row existed. The
+  recommendation row now carries the catalog's own grams and that table is the
+  fallback only where it has no entry, so the daypack reads 450 g and the
+  overnight pack 1100 g.
+- **`_isCarryItem` did not recognise a pack stored under the canonical Backpack
+  category.** A backpack the app itself filed away stores
+  `category: 'Backpack 🎒'` and is named for its model (`Kestrel 28`), so it
+  matched neither the name heuristic (`pack`/`backpack`) nor a sub heuristic —
+  it was not a carry item at all. The capacity advisory ignored the pack the
+  user owns, and the missing-scan claimed NOT-IN-CLOSET for it; the second
+  became routine the moment a pack was recommended at every shape. It now asks
+  the **taxonomy** (the one owner of the Backpack key) rather than the name, so
+  a `Dog Pack` and a `Pack Liner` are still not stolen.
 
 The load the panel derives is still **stated against a pack**, because a
 number with nothing to check it against is not actionable. `_simRecommendedPack(loadG, estVolL)`

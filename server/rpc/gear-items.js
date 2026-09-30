@@ -45,31 +45,111 @@ const GEAR_METHODS = new Set([
 // document so single + bulk deletes actually stick.
 const MASTER_GEAR_SHEET = 'Master Gear';
 
+// ── ONE writer at a time, per user, for the Master Gear document ──────────
+//
+// Every sheets mutation below is a read-modify-write of ONE document whose
+// `rows` array holds every gear item, and the Gear Closet reads that document
+// (getGearLibraryFull → GearRepository → 'sheets'). Two concurrent removals
+// therefore read the same snapshot, and the later write resurrects the earlier
+// one's rows. Measured against this handler with a Mongo-like fake: a 67-item
+// bulk delete issued as 67 parallel `deleteGearItemServer` calls left 66 of 67
+// rows in place while EVERY call reported `persisted: true` — items the user
+// watched disappear locally came back on the next fetch.
+//
+// Two layers, because they fail differently:
+//   • the in-process lock serializes every writer in this module, so a burst
+//     of deletes (or an add racing a delete) never contends in the common
+//     single-instance deployment;
+//   • the compare-and-swap inside `removeRowsFromMasterGearSheet` re-reads and
+//     retries when the document changed under it, which is what protects a
+//     second process/instance from the same lost update.
+const _sheetLocks = new Map();
+
+function withSheetLock(userId, fn) {
+  const key = String(userId || '');
+  const tail = _sheetLocks.get(key) || Promise.resolve();
+  // The stored chain never rejects (a failed predecessor must not poison the
+  // queue), while the caller still gets the real result/rejection of its call.
+  const run = tail.then(() => fn());
+  const keep = run.then(() => {}, () => {});
+  _sheetLocks.set(key, keep);
+  const cleanup = () => { if (_sheetLocks.get(key) === keep) _sheetLocks.delete(key); };
+  keep.then(cleanup, cleanup);
+  return run;
+}
+
+// Read-modify-write attempts a sheet mutation gets before giving up. Each
+// retry happens only when the document changed since our read, so the bound is
+// the number of concurrent writers, not a timeout.
+const SHEET_CAS_ATTEMPTS = 8;
+
+/**
+ * Remove the named rows from the user's Master Gear sheet.
+ *
+ * Returns `{ removed, missing }`:
+ *   • removed — rows THIS call removed, counted from the write that matched
+ *     (a conflicting attempt removes nothing and retries);
+ *   • missing — target names not present in the sheet. The caller decides what
+ *     that means; the client treats them as "this delete is still owed".
+ *
+ * The write is guarded on the `updatedAt`/`rowsRev` the read saw, so a writer
+ * that lands in between (another instance, an import, a weight-type flip)
+ * makes OUR write not match — we re-read and retry instead of overwriting it.
+ */
 async function removeRowsFromMasterGearSheet(sheetsCollection, userId, names) {
-  if (!sheetsCollection) return 0;
-  const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
-  if (!doc || !Array.isArray(doc.rows) || doc.rows.length < 1) return 0;
-  const headers = doc.rows[0].map((header) => String(header == null ? '' : header).toLowerCase().trim());
-  let nameIdx = headers.indexOf('item');
-  if (nameIdx === -1) nameIdx = headers.indexOf('name');
-  if (nameIdx === -1) return 0;
-  const targets = new Set(
-    (Array.isArray(names) ? names : [names]).map((name) => String(name == null ? '' : name).toLowerCase().trim())
-  );
-  let removed = 0;
-  const rows = doc.rows.filter((row, rowIndex) => {
-    if (rowIndex === 0) return true; // keep the header row
-    const value = String(row[nameIdx] == null ? '' : row[nameIdx]).toLowerCase().trim();
-    if (targets.has(value)) { removed += 1; return false; }
-    return true;
+  if (!sheetsCollection) return { removed: 0, missing: [] };
+  // The caller's own strings are kept for `missing` (a report should name the
+  // items as the user sees them); matching itself is normalized.
+  const requested = (Array.isArray(names) ? names : [names])
+    .map((name) => String(name == null ? '' : name))
+    .filter((name) => name.trim() !== '');
+  const norm = (name) => String(name == null ? '' : name).toLowerCase().trim();
+  const targets = new Set(requested.map(norm));
+  if (targets.size === 0) return { removed: 0, missing: [] };
+
+  return withSheetLock(userId, async () => {
+    for (let attempt = 0; attempt < SHEET_CAS_ATTEMPTS; attempt += 1) {
+      const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
+      if (!doc || !Array.isArray(doc.rows) || doc.rows.length < 1) {
+        return { removed: 0, missing: requested.slice() };
+      }
+      const headers = doc.rows[0].map((header) => String(header == null ? '' : header).toLowerCase().trim());
+      let nameIdx = headers.indexOf('item');
+      if (nameIdx === -1) nameIdx = headers.indexOf('name');
+      if (nameIdx === -1) return { removed: 0, missing: requested.slice() };
+
+      let removed = 0;
+      const seen = new Set();
+      const rows = doc.rows.filter((row, rowIndex) => {
+        if (rowIndex === 0) return true; // keep the header row
+        const value = String(row[nameIdx] == null ? '' : row[nameIdx]).toLowerCase().trim();
+        if (targets.has(value)) { removed += 1; seen.add(value); return false; }
+        return true;
+      });
+      const missing = requested.filter((name) => !seen.has(norm(name)));
+      if (removed === 0) return { removed: 0, missing };
+
+      // Compare-and-swap on the version the read saw. `rowsRev` is this
+      // module's own mutation counter; `updatedAt` covers every other writer
+      // (they all stamp it). Both are wanted: rowsRev alone would not notice
+      // an upsert/weight-type write, and updatedAt alone can collide within a
+      // millisecond.
+      const guard = { category: MASTER_GEAR_SHEET, userId };
+      guard.updatedAt = doc.updatedAt == null ? { $exists: false } : doc.updatedAt;
+      guard.rowsRev = doc.rowsRev == null ? { $exists: false } : doc.rowsRev;
+      const result = await sheetsCollection.updateOne(
+        guard,
+        { $set: { rows, updatedAt: new Date().toISOString(), rowsRev: (Number(doc.rowsRev) || 0) + 1 } },
+      );
+      const matched = result && (result.matchedCount != null ? result.matchedCount : result.modifiedCount);
+      if (matched) return { removed, missing };
+      // A writer landed between our read and our write. Loop: re-read the
+      // CURRENT rows and remove these names from that version.
+    }
+    // Every attempt lost the race. Nothing of ours was written, so the honest
+    // answer is "not removed" — the caller keeps the delete owed.
+    return { removed: 0, missing: requested.slice() };
   });
-  if (removed > 0) {
-    await sheetsCollection.updateOne(
-      { category: MASTER_GEAR_SHEET, userId },
-      { $set: { rows, updatedAt: new Date().toISOString() } },
-    );
-  }
-  return removed;
 }
 
 // ── Sheets Master Gear mirror helpers ─────────────────────────────────────
@@ -246,6 +326,9 @@ function seedRowToSheetItem(headers, row, itemName) {
 // Returns { changed, added, updated } so callers can report the outcome.
 async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName, item) {
   if (!sheetsCollection) return { changed: false };
+  // Same lock as the delete path: this is the other writer of the same
+  // document, and an add racing a delete must not resurrect (or drop) rows.
+  return withSheetLock(userId, async () => {
   const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
   // Fresh account / never-seeded user: the Gear Closet reads the sheets
   // Master Gear library (getGearLibraryFull → GearRepository), so an add
@@ -299,12 +382,15 @@ async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName
     { upsert: true },
   );
   return { changed: true, added: !updated, updated };
+  });
 }
 
 // Set markedAsWeightType on every sheets row whose name matches one of
 // `names` (case-insensitive). Returns the number of rows updated.
 async function setWeightTypeInMasterGearSheet(sheetsCollection, userId, names, weightType) {
   if (!sheetsCollection) return 0;
+  // Same lock as the delete path — see the note above `withSheetLock`.
+  return withSheetLock(userId, async () => {
   const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
   if (!doc || !Array.isArray(doc.rows) || doc.rows.length < 2) return 0;
   const idx = sheetHeaderIndexes(doc.rows);
@@ -332,6 +418,7 @@ async function setWeightTypeInMasterGearSheet(sheetsCollection, userId, names, w
     );
   }
   return updated;
+  });
 }
 
 function createGearItemsHandler({ getDb, now = () => new Date(), logger = console, getGearRepository }) {
@@ -902,7 +989,8 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         // resolved promise as done and reconciles from its local cache).
         let sheetRemoved = false;
         try {
-          const removedFromSheet = await removeRowsFromMasterGearSheet(db.collection('sheets'), userId, [name]);
+          const sheetResult = await removeRowsFromMasterGearSheet(db.collection('sheets'), userId, [name]);
+          const removedFromSheet = sheetResult.removed;
           deletedCount += removedFromSheet;
           sheetRemoved = removedFromSheet > 0;
           invalidateGearRepoCache(MASTER_GEAR_SHEET);
@@ -1017,15 +1105,38 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
           // sheets-based Master Gear library, so remove the rows there too
           // and invalidate the repo cache.
           let sheetRemoved = false;
+          let missing = [];
           try {
-            const removedFromSheet = await removeRowsFromMasterGearSheet(db.collection('sheets'), userId, names);
+            const sheetResult = await removeRowsFromMasterGearSheet(db.collection('sheets'), userId, names);
+            const removedFromSheet = sheetResult.removed;
             deletedCount += removedFromSheet;
             sheetRemoved = removedFromSheet > 0;
+            missing = sheetResult.missing;
             invalidateGearRepoCache(MASTER_GEAR_SHEET);
           } catch (error) {
             logger.warn('[gear_items] bulkModifyGearLibraryCsvServer sheets removal failed:', error.message);
           }
-          return { success: true, persisted: true, count: names.length, action: cleanAction, deletedCount, sheetRemoved };
+          // `missing` is the per-name answer the client needs: every name here
+          // matched no row in the Gear Closet's own store, so those deletes are
+          // still owed — the client restores those items and keeps their queued
+          // intent. `persisted` stays COMPUTED for the same reason the single
+          // path's is: a resolved call is not a deleted row (a batch whose
+          // names were all already gone used to look exactly like a success).
+          if (deletedCount === 0) {
+            logger.warn(
+              `[gear_items] bulkModifyGearLibraryCsvServer delete matched no row for ${names.length} name(s) `
+              + `(userId=${userId || 'none'}) — reporting persisted:false`,
+            );
+          }
+          return {
+            success: true,
+            persisted: deletedCount > 0,
+            count: names.length,
+            action: cleanAction,
+            deletedCount,
+            sheetRemoved,
+            missing,
+          };
         }
         if (cleanAction.indexOf('setWeightType:') === 0) {
           const weightType = cleanAction.split(':')[1] || 'g';

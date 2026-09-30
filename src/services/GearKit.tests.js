@@ -1387,20 +1387,33 @@ function run() {
     assert.equal(nightPlan.categories.Shelter.inShape, true, '...Shelter included');
   }
 
-  // The backpack is a NIGHT-OUT catalog entry (the carry layer), so the gate
+  // The pack is a SHAPE-SIZED catalog entry (the carry layer), so the gate
   // lives in the catalog beside the other shape-gated entry — not in either
-  // surface's own overnight check.
+  // surface's own overnight check. It used to be ONE entry gated
+  // `shapes: ['overnight']`, which meant a day trip got no pack at all; the
+  // gate is now a SIZE gate with an answer for each shape (engine doc §12a is
+  // deliberately overturned and records why).
   {
-    // (The carry entry is catalogued under Essentials, beside the kit roles.)
+    // (The carry entries are catalogued under Essentials, beside the kit roles.)
     const daySuggest = k.suggestFor('Essentials', 'range8_12', 'hiking', 'recommended', 'day', 'clear');
     const nightSuggest = k.suggestFor('Essentials', 'range8_12', 'hiking', 'recommended', 'overnight', 'clear');
-    assert.equal(JSON.stringify(daySuggest.filter((s) => s.layer === 'carry')), '[]',
-      'a day trip is offered no backpack recommendation');
-    assert.equal(nightSuggest.filter((s) => s.layer === 'carry').length, 1,
-      'a night out is — the catalog carries the gate');
+    const dayCarry = daySuggest.filter((s) => s.layer === 'carry');
+    const nightCarry = nightSuggest.filter((s) => s.layer === 'carry');
+    assert.equal(dayCarry.length, 1, 'a day trip IS offered a pack — the small one');
+    assert.equal(dayCarry[0] && dayCarry[0].name, 'Daypack 20–25 L',
+      'and the day answer is the daypack entry, not the overnight pack');
+    assert.equal(nightCarry.length, 1, 'a night out is offered exactly one pack');
+    assert.equal(nightCarry[0] && nightCarry[0].name, 'Backpack 45–65 L',
+      'and the night answer is the full pack');
+    // The sizes are the point: a day trip must not be handed a 45–65 L pack.
+    assert.equal(dayCarry[0] && dayCarry[0].wt, '450 g', 'the daypack declares 450 g');
+    assert.equal(nightCarry[0] && nightCarry[0].wt, '1100 g', 'the full pack declares 1100 g');
     const plan = k.strategyPlan('recommended', { tempKey: 'range8_12', activity: 'hiking', shape: 'overnight' });
     assert.equal(plan.categories.Essentials.suggestions.filter((s) => s.layer === 'carry').length, 1,
       'and the plan (the one thing both surfaces read) carries it too');
+    const dayPlan = k.strategyPlan('recommended', { tempKey: 'range8_12', activity: 'hiking', shape: 'day' });
+    assert.equal(dayPlan.categories.Essentials.suggestions.filter((s) => s.layer === 'carry').length, 1,
+      '…at the day shape as well, with the small pack');
   }
 
   // ── ONE LAYER VOCABULARY ──────────────────────────────────
@@ -1577,6 +1590,36 @@ function run() {
     assert.equal(JSON.stringify(item), '{"name":"Probe","bestForTemp":"range0_2","bestForActivity":"hiking"}',
       'the axis memo never reaches a JSON payload');
   }
+
+  // ── estimatedWeight: the ENGINE owns estimation ───────────────────────
+  // User request: "estimations should be done by the gear engine. a
+  // recommendation should state the estimated weight." The catalog already
+  // carries a per-item weight for every suggestion, so the engine can answer
+  // "how heavy is this?" for gear the user has NOT weighed — and the answer MUST
+  // be the same number the recommendation row shows, or a pack built from
+  // recommendations and a pack of the user's own gear would state different
+  // weights for the same item.
+  assert.equal(typeof k.estimatedWeight, 'function', 'estimatedWeight exported');
+  const est = k.estimatedWeight;
+  // A catalog item → EXACTLY the catalog's own weight, not a layer average.
+  assert.equal(est('Merino Base Layer', 'active'), 150,
+    'a catalog item estimates to its own stated weight (150 g), not the layer average');
+  // A catalog item the user's OWN pack also holds: the estimate must be the
+  // catalog's own 450 g, so packing the recommendation and owning the real
+  // parka cannot state two different weights for the same thing.
+  assert.equal(est('Down Parka', 'insulation'), 450,
+    'a catalog item the user also owns estimates to the SAME weight its recommendation states');
+  // A name with no catalog twin → its layer's typical.
+  assert.equal(est('Cerro del Turrillo', 'insulation'), 350,
+    'a name with no catalog twin falls back to its layer typical (350 g)');
+  // Name matching is case/whitespace tolerant, like every other GearKit lookup.
+  assert.equal(est('  merino base layer  ', 'active'), 150,
+    'the lookup tolerates case and surrounding space');
+  // An unknown name on an unknown layer is genuinely unknown → 0, not a guess.
+  assert.equal(est('Something Unheard Of', 'not-a-layer'), 0,
+    'an unmatched name on an unknown layer is 0 (honest), never invented');
+  assert.equal(est('', ''), 0, 'an empty name resolves to nothing');
+  assert.equal(est(null, undefined), 0, 'null/undefined are safe');
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);
 }

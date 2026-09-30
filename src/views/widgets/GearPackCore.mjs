@@ -890,6 +890,69 @@
     } catch (_) {}
     return {};
   }
+  // The grams a packed PLACEHOLDER counts as.
+  //
+  // A ghost row records the weight the packer knew at pack time, and three of
+  // the four writers had a `_typicalWeight(...)` fallback for when they did not
+  // — but the quick-add path wrote a bare `Number(opts.weight) || 0`. A 0-weight
+  // row is not a cosmetic problem for a DISTRIBUTION card: total weight lands
+  // on 0, so every row's share rounds to 0% and the bar falls into its neutral
+  // zero-weight placeholder (user report: Cook & Hydration 3 / Essentials 4 /
+  // Other 1, every row 0g 0%, one flat segment). A pack of placeholders is still
+  // a pack, and it has a real weight.
+  //
+  // A persisted ghost keeps its name and subcategory and nothing else, so the
+  // layer is resolved from the NAME through the same classifier the owned rows
+  // go through, and the same `TYPICAL_LAYER_WEIGHTS` table answers it — so a
+  // placeholder and the real item it stands in for cannot disagree. This is
+  // also what makes an ALREADY-PERSISTED zero recover with no migration: the
+  // readers ask this seam, they do not trust the stored number blindly.
+  function _ghostWeight(entry, name) {
+    var own = Number(entry && entry.wt);
+    if (own > 0) return own;
+    return _typicalWeight({
+      name: name,
+      _layer: _layer({ name: name, subcategory: (entry && entry.sub) || '' })
+    });
+  }
+
+  // The grams ONE packed row counts as — an OWNED closet item, not only a
+  // placeholder.
+  //
+  // `_ghostWeight` fixed the placeholder half of this and the Category
+  // Distribution card was STILL all 0g: the rows the user actually packed are
+  // owned closet items, and their read was a bare `Number(item.weight) || 0`.
+  // A closet item carries a `weight` only once the user has entered one, so an
+  // untouched pack is a pack of weightless rows — which on a card whose total
+  // IS the denominator produces the same degenerate result the placeholder fix
+  // was meant to end: every share 0%, the bar a flat neutral placeholder.
+  //
+  // A recorded weight always wins; only a weightless row falls back to the
+  // typical weight for its name. This is deliberately scoped to the
+  // DISTRIBUTION card, which states RELATIVE shares — a share needs a weight to
+  // share. The Weight Breakdown card is a measurement surface and keeps its
+  // strict read: substituting a typical there would have it claim a total
+  // weight the user never entered.
+  function gearRowWeight(item) {
+    if (!item) return 0;
+    var own = Number(item.weight);
+    if (own > 0) return own;
+    // THE ENGINE OWNS ESTIMATION (user request: "estimations should be done by
+    // the gear engine — a recommendation should state the estimated weight").
+    // GearKit already carries a per-item weight for every catalog suggestion,
+    // so the estimate is ASKED of the engine first and is then the SAME number a
+    // recommendation row shows. This module's own layer table stays as the
+    // offline / bridge-absent fallback only — one answer when the engine is
+    // loaded, and never a second opinion that disagrees with it.
+    var gk = _gk();
+    if (gk && typeof gk.estimatedWeight === 'function') {
+      var layer = _layer(item);
+      var est = gk.estimatedWeight(item.name || item.item || '', layer && layer.cls);
+      if (est > 0) return est;
+    }
+    return _ghostWeight(null, item.name || item.item || '');
+  }
+
   function _setGhostPacked(map) {
     try { window.localStorage.setItem('td_gear_packed_missing', JSON.stringify(map)); } catch (_) {}
   }
@@ -2104,13 +2167,33 @@
   }
 
   // Backpack-as-gear: SINGLE source for "is this item the trip backpack?" —
-  // the explicit isBackpack flag wins, then the carry-layer classification
-  // (_layer() routes pack names/subs to LAYERS.carry). Shared by the
-  // missing-scan satisfaction check and the pack's capacity advisory so the
-  // two can never disagree about which item is the pack.
+  // the explicit isBackpack flag wins, then the CATEGORY, then the carry-layer
+  // name/sub heuristics (_layer() routes pack names/subs to LAYERS.carry).
+  // Shared by the missing-scan satisfaction check and the pack's capacity
+  // advisory so the two can never disagree about which item is the pack.
+  //
+  // The CATEGORY check is the one that was missing, and it was missing for the
+  // canonical item: a backpack the app itself filed under the Backpack
+  // category stores `category: 'Backpack 🎒'` (GearTaxonomy.BACKPACK.storageId)
+  // and is named after its model — 'Kestrel 28' — so it matches NEITHER the
+  // name heuristic ('pack'/'backpack') NOR a sub heuristic, and was therefore
+  // not a carry item at all. The consequences were both bad and both silent:
+  // the capacity advisory ignored the pack the user actually owns, and the
+  // missing-scan claimed NOT-IN-CLOSET for it. The second became routine the
+  // moment a pack was recommended at every shape: a user with a backpack in
+  // their closet was told to buy one. A `Dog Pack` and a `Pack Liner` are
+  // still not stolen, because this asks the TAXONOMY (the one owner of the
+  // Backpack key) rather than the name.
   function _isCarryItem(it) {
     if (!it) return false;
     if (it.isBackpack === true) return true;
+    var tx = _tax();
+    if (tx) {
+      try {
+        if (typeof tx.resolveCategory === 'function' && tx.resolveCategory(it) === tx.BACKPACK.key) return true;
+        if (_catKey(_catOfItem(it)) === 'Backpack') return true;
+      } catch (_) { /* taxonomy absent — fall through to the heuristics */ }
+    }
     return _layer(it).cls === 'carry';
   }
 
@@ -2132,7 +2215,17 @@
 
   function _typicalWeight(item) {
     var cls = (item && item._layer && item._layer.cls) || '';
-    return TYPICAL_LAYER_WEIGHTS[cls] || 0;
+    var table = TYPICAL_LAYER_WEIGHTS[cls];
+    if (table != null) return table;
+    // No table entry for this layer → fall back to the weight the CATALOG
+    // declares on the row itself, which is how a `carry` row knows whether it
+    // is a 450 g daypack or a 1100 g overnight pack: those two answers cannot
+    // share one table value, and `carry` was the one layer with no entry at
+    // all — so a recommended pack rendered at 0 g. The table stays
+    // authoritative everywhere it has an entry, so this changes exactly the
+    // layer it is meant to.
+    var own = Number(item && item.wt);
+    return own > 0 ? own : 0;
   }
 
   // Does an owned closet item satisfy a mandatory layer recommendation? Mirrors
@@ -2266,13 +2359,51 @@
     // satisfied by the key and a missing dictionary entry rendered on screen
     // as `widget.gearpack.recBottom` — the label in the user's own row tooltip.
     // A key is not a translation: only a real resolution may win.
+    //
+    // Then the SECOND step of the chain `js/i18n-bridge.mjs`'s `resolveText`
+    // documents — `window.i18nDict[key]` indexed by the persisted locale. This
+    // module is deliberately import-free, so it cannot call the bridge, and
+    // without this step a row's reason resolved through a DIFFERENT dictionary
+    // than the badge label sitting next to it: the badge said "Recomendado"
+    // while the reason it is appended to still said "Recommended". One string
+    // must not be half-translated, and the bridge's own doc comment is the
+    // contract this now follows rather than a second opinion about it.
     try {
       if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
         var resolved = window.globalT(key);
         if (resolved && resolved !== key) return resolved;
       }
+      if (typeof window !== 'undefined' && window.i18nDict) {
+        var entry = window.i18nDict[key];
+        if (typeof entry === 'string' && entry) return entry;
+        if (entry && typeof entry === 'object') {
+          var locale = 'en';
+          try {
+            var ls = window.localStorage;
+            var saved = ls && ls.getItem('td_locale');
+            if (saved === 'es' || saved === 'en') locale = saved;
+          } catch (_) { /* storage unavailable — English */ }
+          if (typeof entry[locale] === 'string' && entry[locale]) return entry[locale];
+          if (typeof entry.en === 'string' && entry.en) return entry.en;
+        }
+      }
     } catch (_) { /* partial boot — fall back to English */ }
     return fallback;
+  }
+
+  // `_t` with `{token}` substitution, for the one reason string that carries
+  // an interpolated capacity. Mirrors the widget's own `_tGpFormat` shape: the
+  // FALLBACK is interpolated too, so a missing dictionary entry still renders
+  // real copy rather than a literal `{tier}`.
+  function _tWith(key, fallback, vars) {
+    var out = _t(key, fallback);
+    if (!vars) return out;
+    for (var k in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, k)) {
+        out = String(out).split('{' + k + '}').join(String(vars[k]));
+      }
+    }
+    return out;
   }
 
   // ── Item temperature range (item details) ──────────────────────────
@@ -3009,8 +3140,19 @@
   // the shared SUGGEST catalog. `tier` is the engine's tier for the row, so
   // the wording and the badge state the SAME severity ('Kit Essential' beside
   // a RECOMMENDED badge was the copy disagreeing with the engine).
+  //
+  // The severity word and the carry copy are TRANSLATED, and had to become so
+  // here: the reason is appended to the badge tooltip, and the badge word
+  // already was localized — so a Spanish row read "Recomendado · Kit
+  // Recommended · …" (the suite pinned that no untranslated "Recommended"
+  // survives in it). That was survivable while a recommendation row was rare;
+  // it is not now that a pack is recommended at EVERY shape and Backpack
+  // LEADS the category order, which put the untranslated tier word on the very
+  // first row of the pack.
   function _kitRecReason(catKey, layerKey, pick, wxCtx, draft, tier) {
-    var severity = tier === _recTierValue('RECOMMENDED') ? 'Essential' : 'Recommended';
+    var severity = tier === _recTierValue('RECOMMENDED')
+      ? _t('widget.gearpack.recReason.essential', 'Essential')
+      : _t('widget.gearpack.recReason.recommended', 'Recommended');
     var map = {
       'Companion': ['Companion', 'Recommended gear for your dog'],
       'Sleep': ['Overnight', 'Thermal sleep envelope for ' + ((wxCtx && wxCtx.nightTemp) || '--')],
@@ -3024,15 +3166,31 @@
     // Trip-style aware: a 2-day overnighter needs 20–40 L, a week-long trip
     // 40–70 L — the SUGGEST 'Backpack' entry carries no capacity itself, so
     // the hint lives here where the draft's length is known.
+    //
+    // It must also be SHAPE-aware, and used not to be: this branch answered
+    // "Overnight … 20–40 L" unconditionally, which was only ever reachable
+    // from an overnight trip because that was the only shape the catalog
+    // admitted a pack for. A day trip now gets a row too, and an "Overnight"
+    // reason on a day trip's daypack would be copy contradicting the row it
+    // labels. So the shape decides the wording AND the capacity band, from the
+    // same two numbers the catalog entry was gated on.
     if (layerKey === 'carry') {
       var nights = 0;
       try {
         if (draft) {
-          nights = Math.max(Number(draft.nights) || 0, Number(draft.durationDays) || 0, 1);
+          nights = Math.max(Number(draft.nights) || 0, Number(draft.durationDays) || 0, 0);
         }
       } catch (_) {}
+      var dayTrip = !_isOvernightTrip(draft);
+      if (dayTrip) {
+        return _tWith('widget.gearpack.recReason.packDay',
+          'Day {tier} · Carry your kit — suggest a 20–25 L daypack for this trip',
+          { tier: severity });
+      }
       var capHint = nights >= 4 ? '40–70 L' : '20–40 L';
-      return 'Overnight ' + severity + ' · Carry your kit — suggest ' + capHint + ' for this trip';
+      return _tWith('widget.gearpack.recReason.packNight',
+        'Overnight {tier} · Carry your kit — suggest {cap} for this trip',
+        { tier: severity, cap: capHint });
     }
     var entry = map[catKey] || ['Kit', (pick.name || 'item') + ' for this trip'];
     return entry[0] + ' ' + severity + ' · ' + entry[1];
@@ -3443,6 +3601,10 @@
           missing.push({
             _name: pick.name,
             name: pick.name,
+            // The catalog's OWN grams, so a row reads its real weight rather
+            // than a per-layer estimate. Only consulted where the estimate
+            // table has no entry (the carry layer) — see `_typicalWeight`.
+            wt: _parseGrams(pick.wt),
             category: rowCat,
             _reason: _kitRecReason(kcCat, kl, pick, wxCtx, draft, kitTier),
             _isMissing: true,
@@ -3936,7 +4098,7 @@
       if (!found) {
         var addEntry = {
           name: name, item: name, category: opts.category || 'Essentials',
-          subcategory: opts.sub || '', weight: Number(opts.weight) || 0,
+          subcategory: opts.sub || '', weight: _ghostWeight({ wt: opts.weight, sub: opts.sub }, name),
           packed: !opts.unpacked
         };
         if (opts.ghost) {
@@ -3955,7 +4117,11 @@
       if (opts.ghost && !opts.unpacked) {
         ghosts[name] = {
           cat: opts.category || 'Essentials',
-          wt: Number(opts.weight) || 0,
+          // Resolved through the shared seam, not a literal 0 — see
+          // _ghostWeight for why a zero-weight placeholder degenerates the
+          // Category Distribution card, and why the quick-add path being the
+          // one writer without a fallback is not a deliberate difference.
+          wt: _ghostWeight({ wt: opts.weight, sub: opts.sub }, name),
           sub: opts.sub || undefined
         };
         result.changed = true;
@@ -4277,4 +4443,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _esc, _safeUrl, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
+export { _esc, _safeUrl, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, gearPackChecklistMutation, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _setRenderedExtraRows };
