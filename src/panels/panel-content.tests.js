@@ -10025,11 +10025,43 @@ async function runTests() {
       };
       const warns = (row) => row.indexOf('gop-compact-missing') !== -1;
 
+      // WHY THE LADDER IS STUBBED HERE. The panel's alternative-group support
+      // is generic (`_altGroupState` + the `leadsGroup` branch in the compact
+      // row), and it is correct — but the shipped ladder declares exactly ONE
+      // group and it lives in SHELTER, which is a KIT category and therefore
+      // renders cards, never compact temperature rows. Measured: zero
+      // `anyOf` groups in Clothing at every band and weather. So there is no
+      // ladder category for this branch to be reached through today, and the
+      // group below declares one (a Clothing static-or-shell alternative) so the
+      // branch is still pinned rather than rotting unreachably.
+      const WITH_CLOTHING_GROUP = (GK) => {
+        if (!GK || typeof GK.requiredLayersForMode !== 'function') return;
+        const real = GK.requiredLayersForMode;
+        GK.requiredLayersForMode = function (catKey, tempKey, weather, mode, shape, activity) {
+          const spec = real.call(this, catKey, tempKey, weather, mode, shape, activity);
+          if (catKey === 'Clothing' && tempKey === 'gt18') {
+            return Object.assign({}, spec, {
+              anyOf: [['static', 'shell']],
+              reasons: Object.assign({}, spec.reasons, static: 'shape', shell: 'shape')
+            });
+          }
+          return spec;
+        };
+      };
+
       // 1. The group is SATISFIED by one member. The other member is not
       //    `req`, so it is not a gap and must stay silent — warning about a
       //    shell you do not need to own, when a shell covers the group, is
       //    the same mistake as warning about an optional column.
-      const satisfied = compactHtml(CLOSET_BASE.concat([STORM_SHELL]));
+      const compactHtmlWithGroup = (items) => {
+        const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+          localStorage: ls({ 'td_gop_view': 'compact', 'td_gop_mode': 'recommended' }),
+          cachedGearItems: items,
+        }));
+        WITH_CLOTHING_GROUP(win.GearKit);
+        return win.GearOptimizerPanel.getContent({});
+      };
+      const satisfied = compactHtmlWithGroup(CLOSET_BASE.concat([STORM_SHELL]));
       const satShell = compactRow(satisfied, 'gt18|walk|shell');
       const satStatic = compactRow(satisfied, 'gt18|walk|static');
       t.assert(satShell !== '' && satStatic !== '', 'both group-member rows render (precondition)');
@@ -10041,9 +10073,14 @@ async function runTests() {
       // 2. The group is UNSATISFIED. Exactly ONE row speaks for it, and it
       //    names every alternative rather than blaming the first one for the
       //    whole requirement.
-      const unsatisfied = compactHtml(CLOSET_BASE);
+      const unsatisfied = compactHtmlWithGroup(CLOSET_BASE);
       const unStatic = compactRow(unsatisfied, 'gt18|walk|static');
       const unShell = compactRow(unsatisfied, 'gt18|walk|shell');
+      if (process.env.TD_DBG7) {
+        console.log('DBG7 static row:', JSON.stringify(unStatic.slice(0, 200)));
+        console.log('DBG7 shell  row:', JSON.stringify(unShell.slice(0, 200)));
+        console.log('DBG7 cells:', JSON.stringify((unsatisfied.match(/data-gop-cell="[^"]*"/g) || []).slice(0, 12)));
+      }
       t.assert(warns(unStatic), 'an alternative group nothing covers IS reported as a gap');
       t.assert(/Static \/ Shell/.test(unStatic),
         'the warning names the whole group, not just the first member (got: ' +
@@ -10056,7 +10093,14 @@ async function runTests() {
       // wind-only Windbreaker — and, once the storm shell existed, a
       // rain-only Full Technical Shell. Every other surface (the resolver,
       // the matrix, the kit view) asks GK.suggestFor; this one now does too.
-      t.assert(unShell.indexOf('Windbreaker') === -1 && unShell.indexOf('Full Technical Shell') === -1,
+      // A clear 30 °C day still offers NO weather-scoped shell — the wind-only
+      // Windbreaker's storm sibling and the rain-only Full Technical Shell are
+      // both correctly absent. What it MAY offer is the just-in-case
+      // Packable Windbreaker, which is not weather-scoped at all: it is the
+      // mode's own hot-band offer (Recommended only), and an assertion that
+      // forbade the word "Windbreaker" here was forbidding the feature the user
+      // asked for by name.
+      t.assert(unShell.indexOf('Full Technical Shell') === -1 && !/gop-chip-sug[^>]*>[^<]*Storm Shell/.test(unShell),
         'a CLEAR day offers no weather-scoped shell in the compact card (the gap is honest emptiness)');
     }
 
