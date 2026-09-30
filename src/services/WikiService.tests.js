@@ -104,6 +104,56 @@ async function run() {
     assert.strictEqual(proxied.summary, 'Madrid is the capital of Spain.', 'proxy summary returned');
     delete global.window.location;
 
+    // A coordinate pair is not a Wikipedia title. This service is the ONE
+    // funnel every summary caller shares, so the guard belongs here rather
+    // than in each surface. isCoordLikeName is loaded from the REAL module on
+    // purpose: a stub returning true would prove only that the guard can be
+    // switched on, not that the shipped predicate classifies the label that
+    // actually reaches us.
+    const storeUrl = 'file://' + path.resolve(__dirname, '..', 'utils', 'GlobalLocationStore.mjs') + '?test=' + Date.now();
+    await import(storeUrl);
+    assert.strictEqual(typeof global.window.globalLocationStore.isCoordLikeName, 'function',
+      'the canonical coordinate-label predicate is on the bridge WikiService reads');
+
+    global.window.location = { origin: 'http://127.0.0.1:3000' };
+    for (const coordTitle of ['38.9840, -3.9298', '(no-server-geocoder) 38.9839, -3.9305', '38.9840,-3.9298']) {
+      const before = fetchCalls;
+      const coordResult = await WikiService.getSummary(coordTitle);
+      assert.strictEqual(coordResult, null, 'a coordinate label yields no summary: ' + JSON.stringify(coordTitle));
+      assert.strictEqual(fetchCalls, before,
+        'a coordinate label issues NO request at all: ' + JSON.stringify(coordTitle));
+    }
+
+    // Not a blanket refusal, and not a 'contains a digit' rule: a real place
+    // name that happens to carry digits is still requested, so the guard can
+    // never grow into a silent refusal of legitimate titles.
+    const digitsBefore = fetchCalls;
+    global.fetch = function () {
+      fetchCalls += 1;
+      return Promise.resolve({
+        ok: true,
+        json() { return Promise.resolve({ summary: 'Route 66 is a highway.', thumbnail: '', url: 'https://en.wikipedia.org/wiki/Route_66' }); },
+      });
+    };
+    const digitTitle = await WikiService.getSummary('Route 66');
+    assert.ok(fetchCalls === digitsBefore + 1, 'a place name with digits is still requested');
+    assert.strictEqual(digitTitle && digitTitle.summary, 'Route 66 is a highway.', 'and it still resolves');
+    delete global.window.location;
+
+    // Fail-OPEN, not fail-crash: with the store bridge absent the service must
+    // behave exactly as before rather than throwing. Node is the real case --
+    // the overpass enricher runs there and feeds OSM name tags, never
+    // coordinates; the server route is the enforced boundary on that path.
+    const savedStore = global.window.globalLocationStore;
+    delete global.window.globalLocationStore;
+    try {
+      const noBridge = await WikiService.getSummary('Puerta del Sol');
+      assert.ok(noBridge === null || (noBridge && typeof noBridge.summary === 'string'),
+        'an absent location-store bridge does not break the lookup');
+    } finally {
+      global.window.globalLocationStore = savedStore;
+    }
+
     console.log('WikiService tests passed');
   } finally {
     global.window = previousWindow;

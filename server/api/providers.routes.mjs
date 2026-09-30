@@ -48,8 +48,33 @@ const imageSearchSchema = z.object({
   q: z.string().trim().min(1, 'A search query is required.').max(120, 'Search query is too long.'),
 });
 
+// A Wikipedia page title is a NAME, not a number. The REST summary endpoint
+// has no article for a bare coordinate pair, so the upstream answers 404 and
+// `providerError` maps that to a 502 PROVIDER_UNAVAILABLE — a home base whose
+// label is still its coordinates (reverse-geocoding never resolved a name)
+// reported a PROVIDER OUTAGE to the browser, burnt a rate-limit token and wrote
+// a red [PROVIDER] log line for a request that could never succeed. Requiring
+// one Unicode letter rejects that whole numeric class at the boundary — a
+// coordinate pair, "N/A", a timestamp — before any upstream call, and states
+// the actual requirement (a title names a page) instead of re-deriving what a
+// coordinate string looks like. `p{L}` keeps non-Latin titles valid
+// (Greek, Cyrillic, CJK, Arabic), and real articles that start with a digit
+// ("1990s in Spain", "4K television") still carry letters.
+// The store's internal reverse-geocoder fallback marker
+// ("(no-server-geocoder) 38.9839, -3.9305") is plumbing, never a page title,
+// so it is removed before the shape check -- the same token
+// `GlobalLocationStore.stripGeocoderFallbackName` strips on the client.
+// Written out rather than imported: the server shares no module with the
+// browser store, and this is a single token, not a coordinate parser
+// (nothing here re-derives what a coordinate pair looks like).
+const WIKIPEDIA_INTERNAL_MARKER = /^\(no-server-geocoder\)\s*/i;
+
 const wikipediaSummarySchema = z.object({
-  title: z.string().trim().min(1, 'A title is required.').max(200, 'Title is too long.'),
+  title: z.string().trim().min(1, 'A title is required.').max(200, 'Title is too long.')
+    .refine(
+      (value) => /[\p{L}]/u.test(value.replace(WIKIPEDIA_INTERNAL_MARKER, '')),
+      'A Wikipedia title must name a page, not a coordinate pair or a number.',
+    ),
   lang: z.string().trim().regex(/^[a-z]{2,3}(-[a-z]{2,4})?$/i, 'Invalid language code.').max(10).optional().default('en'),
 });
 
