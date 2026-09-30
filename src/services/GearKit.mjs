@@ -998,7 +998,12 @@ var TIER = { RECOMMENDED: 'recommended', OPTIONAL: 'optional' };
 // required-slot indicators), so a night-out static layer cannot read as a hard
 // requirement on one screen and a suggestion on the other.
 function tierForReason(reason) {
-  return reason === 'shape' ? TIER.OPTIONAL : TIER.RECOMMENDED;
+  // 'shape' (a night out adds it) and 'optional' (a mode's just-in-case layer)
+  // are the two ways a layer is in the plan WITHOUT being required, and the
+  // tier is the only place that says so — `reasons` names the trigger, `tiers`
+  // states the severity. A third token here means a caller that switches on
+  // reasons alone can still be told the severity from `tiers`.
+  return (reason === 'shape' || reason === 'optional') ? TIER.OPTIONAL : TIER.RECOMMENDED;
 }
 
 function tiersFromReasons(reasons) {
@@ -1048,6 +1053,31 @@ var STRATEGY_CATEGORY_POLICY = {
     'Cook & Hydration': {
       excludeLayers: ['stove', 'winter-fuel'],
       suggestionPicks: { cookware: ['suggest-cold-soak-jar'] }
+    }
+  },
+  recommended: {
+    'Clothing': {
+      // The hot-band windbreaker as a JUST-IN-CASE layer (user request: "even in
+      // hot conditions I think we should suggest a windbreaker just in case (in
+      // recommended)").
+      //
+      // Why it lives HERE and not only in the catalog: a suggestion nobody
+      // renders is a recommendation with no renderable home, and BOTH surfaces
+      // only paint what the ladder requires — measured, the `Packable
+      // Windbreaker` row was published at 15–18 °C and >18 °C and appeared in
+      // NEITHER the optimizer's matrix nor the Gear Pack's rows, in any mode or
+      // shape. Putting it in the ladder is what gives it a home; the
+      // `Packable Windbreaker` catalog row (Recommended-only) is what answers it.
+      //
+      // `optionalBands` is what keeps it honest: a windbreaker is a just-in-case
+      // layer, so it joins the plan at the two hot bands and nowhere else, and it
+      // is TIER OPTIONAL (`reason: 'optional'`), so it never reads as a hard
+      // requirement. Recommended-only by construction — the policy is keyed on
+      // the mode, so Ultralight's plan does not contain the layer at all, which is
+      // what keeps "ultralight is the floor" true and keeps the mode from
+      // requiring a layer whose only catalog answer declines it.
+      addOptionalLayers: ['shell'],
+      addOptionalBands: ['range15_18', 'gt18']
     }
   }
 };
@@ -1483,6 +1513,27 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity) 
         req.push(add[a]);
         reasons[add[a]] = 'shape';
       }
+    }
+  }
+  // The MODE's just-in-case layers, band-gated. They run AFTER the shape adds and
+  // BEFORE the reason projection, for the same reason the others do in that order:
+  // a layer the mode declined (`excludeLayers`) or the shape trimmed must not come
+  // back through a later rule, and a layer that is already present is never
+  // re-declared (so a cold band's `shell` keeps its own reason).
+  if (policy && policy.addOptionalLayers && policy.addOptionalLayers.length) {
+    var optBands = policy.addOptionalBands;
+    // The shape trim is consulted HERE as well as above, so a just-in-case layer
+    // can never resurrect a role the trip's length removed — the same rule the
+    // ladder already applies to the mode's `excludeLayers` ("a role the mode
+    // already dropped must not come back through a later rule").
+    var optTrim = shapeTrim;
+    for (var oa = 0; oa < policy.addOptionalLayers.length; oa++) {
+      var optLayer = policy.addOptionalLayers[oa];
+      if (req.indexOf(optLayer) !== -1) continue;
+      if (optTrim.length && optTrim.indexOf(optLayer) !== -1) continue;
+      if (optBands && optBands.length && optBands.indexOf(tempKey) === -1) continue;
+      req.push(optLayer);
+      reasons[optLayer] = 'optional';
     }
   }
   // `reasons` describes what is REQUIRED, so it must not outlive a layer the

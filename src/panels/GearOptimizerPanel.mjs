@@ -1040,6 +1040,18 @@
 
   function _cellWhyIcon(reason) {
     var meta = reason === 'weather' ? _extraWeatherMeta() : reason === 'shape' ? _extraShapeMeta() : null;
+    // 'optional' is a MODE's just-in-case layer (Recommended's hot-band
+    // windbreaker), so it has no trigger icon to borrow — the whole point of the
+    // note is that the temperature did not ask for it, the mode offered it, and
+    // that is a DIFFERENT sentence from the weather and shape ones. Without a case
+    // here the layer would appear in the plan with no explanation at all, which is
+    // the silent half of the same defect this note exists to prevent.
+    if (reason === 'optional') {
+      var optWhy = _t('panel.gearOptimizer.extraCellWhyOptional',
+        'Extra layer: a just-in-case layer for these temperatures — suggested, not required.');
+      return '<button type="button" class="cell-why-icon" data-gop-why="optional"' +
+        ' aria-label="' + _escAttr(optWhy) + '" title="' + _escAttr(optWhy) + '">' + _whyIconSvg() + '</button>';
+    }
     if (!meta) return '';
     var label = _t(meta.key, meta.fallback);
     var why = reason === 'weather'

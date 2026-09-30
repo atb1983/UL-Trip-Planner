@@ -708,10 +708,22 @@ function run() {
     '15% rain at a 3 °C low requires a shell (the cold + light-rain rule)');
   assert.equal(coldRain(15, 3).required.req.join(','), coldRain(25, 3).required.req.join(','),
     'a cold 15% rain and a cold 25% rain require the same layers');
+  // Asserted on the REASON, not on the absence of the layer, because the ladder
+  // attributes every required layer to the trigger that required it — and a
+  // 20 °C plan now legitimately contains `shell` for a DIFFERENT reason (the hot
+  // bands' just-in-case windbreaker, reason 'optional'). "The cold-rain rule did
+  // not fire" is the fact this group is about; "the plan has no shell" was only
+  // ever a proxy for it, and the proxy broke the moment a second rule owned a
+  // layer.
   for (const [rain, low] of [[0, 3], [10, 3], [15, 9], [15, 20], [11, 12]]) {
-    assert.equal(coldRain(rain, low).required.req.indexOf('shell'), -1,
-      `${rain}% rain at a ${low} °C low does NOT require a shell (the rule is bounded on both axes)`);
+    const plan = coldRain(rain, low);
+    assert.notEqual(plan.required.reasons.shell, 'weather',
+      `${rain}% rain at a ${low} °C low does NOT trigger the cold-rain shell (the rule is bounded on both axes)`);
   }
+  const warmRainShell = coldRain(15, 20).required;
+  assert.equal(warmRainShell.req.indexOf('shell') !== -1, true
+    && warmRainShell.reasons.shell === 'optional' && warmRainShell.tiers.shell === k.TIER.OPTIONAL,
+    'a 20 °C rain carries the hot-band just-in-case windbreaker instead, and says which rule asked for it');
   assert.equal(coldRain(11, 3).required.req.indexOf('shell') !== -1, true, 'the cold-rain floor is exclusive: 11% counts, 10% does not');
   assert.equal(coldRain(15, 8).required.req.indexOf('shell') !== -1, true, 'the cold-rain ceiling is inclusive: an 8 °C low still counts');
   assert.equal(coldRain(15, 3).weatherToken, 'rain', 'the plan reports the same rain token the ladder acted on');
@@ -768,9 +780,15 @@ function run() {
     for (const band of k.TEMPS.map((b) => b.key)) {
       const day = k.requiredLayersForMode(cat, band, 'clear', 'recommended', 'day').req;
       const night = k.requiredLayersForMode(cat, band, 'clear', 'recommended', 'overnight').req;
+      // Compared as SETS, which is the invariant this group states ("never fewer,
+      // never a different role"). It used to compare the arrays verbatim, which
+      // also pinned the ORDER in which independent rules happened to push layers —
+      // and the hot bands' just-in-case windbreaker made that order depend on
+      // which rule ran first. Nothing consumes `req`'s order (the panel renders
+      // its own column list), so pinning it was a contract nobody had asked for.
       const expected = day.slice();
       for (const layer of spec.addLayers) if (expected.indexOf(layer) === -1) expected.push(layer);
-      assert.equal(JSON.stringify(night), JSON.stringify(expected),
+      assert.equal(JSON.stringify(night.slice().sort()), JSON.stringify(expected.slice().sort()),
         `${cat} ${band}: overnight is day plus ${spec.addLayers.join('+')}`);
       for (const layer of spec.addLayers) {
         if (day.indexOf(layer) !== -1) continue;
@@ -1776,13 +1794,30 @@ function run() {
     assert.ok(names('Clothing', 'gt18', 'cycling', 'recommended').includes('Cycling Windbreaker'),
       '…and does get the cycling one');
 
-    // It is a SUGGESTION, never a requirement: the ladder is untouched, so no
-    // readiness score grows a layer for a 180 g just-in-case item.
-    assert.equal(JSON.stringify(k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'recommended', 'day').req),
-      JSON.stringify(k.requiredLayers('Clothing', 'gt18').req),
-      'a hot clear trip requires exactly the band ladder — the windbreaker adds no requirement');
-    assert.ok(k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'recommended', 'day').req.indexOf('shell') === -1,
-      '…and in particular no shell in 30 °C clear weather');
+    // It is a JUST-IN-CASE plan layer, not a requirement (user decision): the
+    // ladder carries it at the two hot bands in RECOMMENDED ONLY, at TIER
+    // OPTIONAL, with reason 'optional' — so it is in the plan (which is what both
+    // surfaces paint), it is not required, and Ultralight's plan does not contain
+    // it at all. `tier` is the only place that says OPTIONAL, `reasons` names the
+    // trigger, and a cell's "why" note has to be able to say "just in case".
+    {
+      const hot = k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'recommended', 'day');
+      assert.equal(hot.req.indexOf('shell') !== -1, true,
+        'a hot clear trip PLANS a shell layer — that is what gives the suggestion a renderable home');
+      assert.equal(hot.reasons.shell, 'optional', '…attributed to the just-in-case rule, not to temperature or weather');
+      assert.equal(hot.tiers.shell, k.TIER.OPTIONAL, '…at TIER OPTIONAL, so it never reads as a hard requirement');
+      const mild = k.requiredLayersForMode('Clothing', 'range12_15', 'clear', 'recommended', 'day');
+      assert.equal(mild.req.indexOf('shell'), -1,
+        'and it does not leak below the hot bands (12–15 °C still has the Rain Shell as its own answer)');
+      const ultra = k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'ultralight', 'day');
+      assert.equal(ultra.req.indexOf('shell'), -1,
+        'ULTRALIGHT DOES NOT PLAN IT AT ALL — the policy is keyed on the mode, which is what keeps "ultralight is the floor" true');
+      // The band ladder itself is untouched: the same six roles as before, and the
+      // ladder's own per-band spec has not moved.
+      assert.equal(JSON.stringify(k.requiredLayers('Clothing', 'gt18').req),
+        JSON.stringify(['active', 'bottom', 'shoes', 'socks', 'acc']),
+        'the BAND ladder is unchanged — the just-in-case layer is the mode\'s, and it is additive');
+    }
 
     // 4. ULTRALIGHT IS THE FLOOR, in TWO halves, and the second is the one the
     //    first cannot see.
