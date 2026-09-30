@@ -190,6 +190,53 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       return L.tileLayer(tile.url, { maxZoom: tile.maxZoom || 19, attribution: tile.attribution || '' });
     }
 
+    // Raise a map layer above the others, whatever kind of object it is.
+
+    //
+
+    // Leaflet splits this API: `bringToFront` is on L.Path (and on FeatureGroup),
+
+    // NOT on a plain `L.layerGroup()`. The route polyline is a Path; the step and
+
+    // distance markers are layer groups built by `buildStepMarkers` and by the
+
+    // panel's own group. So "bring the group's children forward" is the only
+
+    // spelling that works for all three, and it is a no-op for a child that has
+
+    // nothing to raise (a tooltip-only layer, say).
+
+    function _mpBringToFrontSafe(layer) {
+
+      if (!layer) return;
+
+      if (typeof layer.bringToFront === 'function') {
+
+        try { layer.bringToFront(); return; } catch (_) { /* fall through to the group walk */ }
+
+      }
+
+      if (typeof layer.eachLayer === 'function') {
+
+        try {
+
+          layer.eachLayer(function (child) {
+
+            if (child && typeof child.bringToFront === 'function') {
+
+              try { child.bringToFront(); } catch (_) { /* one child must not stop the rest */ }
+
+            }
+
+          });
+
+        } catch (_) { /* a group that cannot be walked is left as it is */ }
+
+      }
+
+    }
+
+
     function switchBaseLayer(tileId) {
       // P7.5: read state from the shared window.mapLeaflet object so
       // MapView.html's IIFE can update it after ensureMap runs.
@@ -198,10 +245,20 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (mi._baseLayer) mi.removeLayer(mi._baseLayer);
       mi._baseLayer = createBaseLayer(window.L, tileId);
       mi._baseLayer.addTo(mi);
-      // Bring route-related layers to front so they aren't hidden by the new base tile
-      if (mi._mpRoute && mi.hasLayer(mi._mpRoute)) mi._mpRoute.bringToFront();
-      if (mi._mpStepMarkers && mi.hasLayer(mi._mpStepMarkers)) mi._mpStepMarkers.bringToFront();
-      if (mi._mpDistMarkers && mi.hasLayer(mi._mpDistMarkers)) mi._mpDistMarkers.bringToFront();
+      // Bring route-related layers to front so they aren't hidden by the new base
+      // tile. Through `bringToFrontSafe` because the three are NOT the same kind of
+      // object: `_mpRoute` is a Polyline (an L.Path, which HAS bringToFront) while
+      // `_mpStepMarkers` and `_mpDistMarkers` are `L.layerGroup()`s, which do NOT.
+      //
+      // Calling it directly threw, and the throw was the whole symptom: switching
+      // the basemap is reachable from the tile popover, so `mi._mpStepMarkers.bringToFront
+      // is not a function` fired on every base-layer switch that had route steps
+      // drawn, and — because it threw inside the popover's click handler — aborted
+      // the rest of the switch. The dist group is the same shape and would have
+      // thrown on the next line.
+      if (mi._mpRoute && mi.hasLayer(mi._mpRoute)) _mpBringToFrontSafe(mi._mpRoute);
+      if (mi._mpStepMarkers && mi.hasLayer(mi._mpStepMarkers)) _mpBringToFrontSafe(mi._mpStepMarkers);
+      if (mi._mpDistMarkers && mi.hasLayer(mi._mpDistMarkers)) _mpBringToFrontSafe(mi._mpDistMarkers);
     }
 
     // ─── Shared panel helpers (MapPanel · SavedRoutesPanel) ───────────────
