@@ -485,6 +485,12 @@
       // side-by-side actions. Single-action row (map plugin off) spans
       // the full width (user request: "use the available width").
       + '<div class="sl-actions-row' + (mapEnabled ? '' : ' sl-actions-row--single') + '">'
+      // NOT the home base, so NOT renamed to "Home base" (2026-09 rename):
+      // this button reads the DEVICE's fix and sets the location from it, which
+      // is the opposite of "go to where I already set home" — its aria-label
+      // already says "Use my current location". The one "My location" string in
+      // the app that means the device, not the saved place. Say the word and it
+      // becomes "Current location".
       + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="' + _esc(_t('setlocation.gpsAria', 'Use my current location')) + '">📍 ' + _esc(_t('setlocation.gps', 'My location')) + '</button>'
       + (mapEnabled
         ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="' + _esc(_t('setlocation.mapAria', 'Pick on map')) + '">🌍 ' + _esc(_t('setlocation.map', 'Pick on map')) + '</button>'

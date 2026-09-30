@@ -109,7 +109,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   function _titleFor(isActive) {
     return isActive
       ? { text: 'Current Location', key: 'widget.title.currentLocation' }
-      : { text: 'My Location', key: 'widget.title.myLocation' };
+      : { text: 'Home base', key: 'location.homeBase' };
   }
 
   function _headerHtml(isActive) {

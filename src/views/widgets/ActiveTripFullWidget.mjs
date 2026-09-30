@@ -2135,8 +2135,10 @@ function mountActiveTripFull(slotEl, props) {
     (draft && draft.origin ? String(draft.origin) : 'My Trip');
 
   // When the trip name is raw coordinates that match the user's home location,
-  // show "My Location" instead of the coordinate string (same logic as the
-  // Active Trip hero in ActiveTripView.mjs).
+  // show the home's NAME (or the localized "Home base") instead of the
+  // coordinate string — same logic as the Active Trip hero in
+  // ActiveTripView.mjs, and the same rule: a coordinate pair is a place the user
+  // can recognise by its NAME, so the name is what the card says.
   var _tripNameIsCoords = false;
   var _tripNameCoordMatch = tripName.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
   if (_tripNameCoordMatch) {
@@ -2149,7 +2151,17 @@ function mountActiveTripFull(slotEl, props) {
           var _home = tdResolveHomeLocation();
           if (_home && typeof _home.lat === 'number' && typeof _home.lon === 'number' &&
               Math.abs(_home.lat - _tnLat) < 0.005 && Math.abs(_home.lon - _tnLon) < 0.005) {
-            tripName = _t('widget.activeTrip.myLocation', 'My Location');
+            // The store owns the name (homeLabel with NO fallback, so the
+            // caller's own localized word is the fallback — the store holds no
+            // copy and must not answer in English inside a Spanish card).
+            var _homeName = '';
+            try {
+              var _store = window.globalLocationStore;
+              if (_store && typeof _store.homeLabel === 'function') {
+                _homeName = String(_store.homeLabel() || '').trim();
+              }
+            } catch (_) { /* no store yet */ }
+            tripName = _homeName || _t('location.homeBase', 'Home base');
           }
         }
       } catch (_) {}

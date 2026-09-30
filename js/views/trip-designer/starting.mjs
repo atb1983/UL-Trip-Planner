@@ -50,21 +50,69 @@ globalThis.tdSetStartingPoint = function tdSetStartingPoint(canvasEl, chosen, op
   globalThis.tdSuppressFlash = false;
 };
 
+// Every string that has meant "the user's own home base" in this app, in any
+// locale the UI has shipped. Persisted drafts, archived trips and saved routes
+// carry whatever the label was WHEN THEY WERE SAVED, so a rename must widen the
+// match, never replace it: a start point labelled "My location" by last year's
+// build is still the user's home, and treating it as a geocodable place name is
+// what made the Conditions card read "No forecast for this location yet".
+// Comparison is case- and accent-insensitive so the Spanish spellings match.
+globalThis.tdIsHomeLabel = function tdIsHomeLabel(value) {
+  var v = String(value == null ? '' : value).trim().toLowerCase();
+  if (!v) return false;
+  if (typeof v.normalize === 'function') {
+    try { v = v.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* keep the raw form */ }
+  }
+  return v === 'my location'
+    || v === 'mylocation'
+    || v === 'home base'
+    || v === 'homebase'
+    || v === 'mi ubicacion'
+    || v === 'base'
+    || v === 'base de inicio';
+}
+
+// The home base's NAME, or '' when it was never resolved to one. Asks the store
+// (the owner) with NO fallback: the caller's localized word is the fallback, and
+// the store holds no copy it could answer in English with.
+function tdHomeBaseName() {
+  try {
+    var store = (typeof window !== 'undefined') ? window.globalLocationStore : null;
+    if (store && typeof store.homeLabel === 'function') return String(store.homeLabel() || '').trim();
+  } catch (_) { /* no store yet */ }
+  return '';
+}
+
 globalThis.tdOriginLabel = function tdOriginLabel(state) {
   if (!state) return '';
+  // The home base answers with its NAME when the store has one, and with the
+  // localized "Home base" when it does not — never with coordinates. Asked
+  // lazily so a normal (named) start point never pays for the read.
+  var homeText = null;
+  var home = function () {
+    if (homeText === null) homeText = tdHomeBaseName() || tdResolveBadgeText('location.homeBase', 'Home base');
+    return homeText;
+  };
   var val = state.origin || '';
-  var m = null;
+  // The coordinate pair is read ONCE (a second copy of this regex is what
+  // audit:coordinate-pair-ownership blocks) and both answers come from it.
+  var lat = NaN;
+  var lon = NaN;
   if (tdLooksLikeCoords(val)) {
-    m = String(val).trim().match(/^(-?\d{1,2}\.?\d*)\s*[,;\s]\s*(-?\d{1,3}\.?\d*)$/);
+    var m = String(val).trim().match(/^(-?\d{1,2}\.?\d*)\s*[,;\s]\s*(-?\d{1,3}\.?\d*)$/);
     if (m) {
-      var lat = parseFloat(m[1]);
-      var lon = parseFloat(m[2]);
-      if (!isNaN(lat) && !isNaN(lon) && tdIsHomeCoords(lat, lon)) return 'My Location';
+      lat = parseFloat(m[1]);
+      lon = parseFloat(m[2]);
+      if (!isNaN(lat) && !isNaN(lon) && tdIsHomeCoords(lat, lon)) return home();
     }
   }
   if (state.originName && !tdLooksLikeCoords(state.originName)) return state.originName;
   if (val && !tdLooksLikeCoords(val)) return val;
-  if (val) return 'My Location'; // coords only – friendly fallback
+  // Coordinates that are NOT the home base keep their honest label: the pill
+  // shows the raw pair rather than claiming a place the user never set. (It used
+  // to say "My Location" for ANY coordinate start, so a foreign waypoint was
+  // labelled as the user's home.)
+  if (val) return val;
   return '';
 };
 
@@ -74,15 +122,19 @@ globalThis.tdResolveHomeMatch = function tdResolveHomeMatch(state) {
   if (!home) return null;
 
   // Home-label match (user report 2026-09): a name-only origin set to the
-  // literal "My Location" label (home chip / auto-detect paths that only
-  // know the label, not coords) must resolve to home coords so the env
-  // fetch RPC gets real coordinates. Geocoding the bare label fails, so
-  // the Conditions card read "No forecast for this location yet" while
-  // the Forecast widget (which reads user_location_coords) showed live
-  // data for the same place. A literal "My Location" start point always
-  // means the user's own home — never a geocodable place.
+  // literal home label (home chip / auto-detect paths that only know the label,
+  // not coords) must resolve to home coords so the env fetch RPC gets real
+  // coordinates. Geocoding the bare label fails, so the Conditions card read
+  // "No forecast for this location yet" while the Forecast widget (which reads
+  // user_location_coords) showed live data for the same place. A literal home
+  // label always means the user's own home — never a geocodable place.
+  //
+  // The label FAMILY is matched, not one string: the app called this place
+  // "My Location" / "My location" / "Mi ubicación" before the rename, and those
+  // values are PERSISTED in saved drafts, so a draft written before the rename
+  // must still resolve to home. `tdIsHomeLabel` is the one list.
   var oRaw = String(state.origin || '').trim().toLowerCase();
-  if (oRaw === 'my location') return home;
+  if (tdIsHomeLabel(oRaw)) return home;
 
   // Name match — exact, case-insensitive.
   var hName = String(home.name || '').trim().toLowerCase();

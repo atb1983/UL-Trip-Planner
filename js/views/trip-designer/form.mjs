@@ -168,7 +168,7 @@ globalThis.tdFormatLocation = function tdFormatLocation(value, fallback) {
     var store = (typeof window !== 'undefined') ? window.globalLocationStore : null;
     if (store && typeof store.isHomeCoords === 'function' && store.isHomeCoords(pair.lat, pair.lon)) {
       var homeText = typeof store.homeLabel === 'function'
-        ? store.homeLabel({ fallback: tdResolveBadgeText('designer.where.myLocation', 'My location') })
+        ? store.homeLabel({ fallback: tdResolveBadgeText('location.homeBase', 'Home base') })
         : '';
       if (homeText) return homeText;
     }

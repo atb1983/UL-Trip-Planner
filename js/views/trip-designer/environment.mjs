@@ -175,7 +175,11 @@ globalThis.tdEnvFreshState = function tdEnvFreshState(state, wx) {
  */
 globalThis.tdEnvLocLabelIsGeneric = function tdEnvLocLabelIsGeneric(label) {
   var v = String(label || '').trim().toLowerCase();
-  return v === 'my location' || v === 'current location';
+  // 'Home base' (and every older spelling of it) is the same sentinel 'My
+  // Location' was — one list, tdIsHomeLabel, so a chip can never prefix
+  // "Home — Home base" after the rename.
+  if (typeof tdIsHomeLabel === 'function') return !!tdIsHomeLabel(v) || v === 'current location';
+  return v === 'my location' || v === 'home base' || v === 'current location';
 };;
 
 globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {

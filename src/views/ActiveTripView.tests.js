@@ -1762,13 +1762,13 @@ tester.group('Group 4-F — hero + archive place labels resolve through the shar
   const sb = runOrchestratorInSandbox(win);
 
   // The band / chip: a comma-separated coordinate label at the home base.
-  tester.assertEq(sb.atPlaceDisplayName('38.9840, -3.9298', 38.984, -3.9298), 'My Location',
-    'a home-base waypoint stored as coordinates reads as My Location');
+  tester.assertEq(sb.atPlaceDisplayName('38.9840, -3.9298', 38.984, -3.9298), 'Home base',
+    'a home-base waypoint stored as coordinates reads as the HOME label (the store here has no resolved name, so the localized word is used)');
   // The rule that only the shared owner gets right: a SPACE-separated pair is
   // the same coordinate label. The hero's private regex demanded a comma, so
   // this stayed as raw numbers here while every other surface called it a
   // coordinate.
-  tester.assertEq(sb.atPlaceDisplayName('38.9840 -3.9298', 38.984, -3.9298), 'My Location',
+  tester.assertEq(sb.atPlaceDisplayName('38.9840 -3.9298', 38.984, -3.9298), 'Home base',
     'a space-separated coordinate label is the same label (comma-only regexes missed it)');
   // A mid-route pinned point with no name keeps its numbers: never invent.
   tester.assertEq(sb.atPlaceDisplayName('40.4168, -3.7038', 40.4168, -3.7038), '40.4168, -3.7038',
@@ -1777,6 +1777,42 @@ tester.group('Group 4-F — hero + archive place labels resolve through the shar
   tester.assertEq(sb.atPlaceDisplayName('Ridge', 38.984, -3.9298), 'Ridge',
     'a named waypoint is verbatim, even at the home coordinates');
   tester.assertEq(sb.atPlaceDisplayName('', 1, 2), '', 'an empty name stays empty');
+
+  // NAME FIRST, when the home object actually has one (user request: "that
+  // would be the location name of the set home. (the object has a location name
+  // and some coordinates)"). The store owns the name; the localized word is only
+  // the fallback for a home reverse-geocoding never named. Above, the sandbox has
+  // no store — which is why those reads answer the word. Here it does.
+  const winNamed = makeDefaultSandboxWindow();
+  winNamed.localStorage.setItem('user_location_coords', JSON.stringify({ lat: 38.984, lon: -3.9298 }));
+  winNamed.globalLocationStore = {
+    getHomeLocationFlat: function () { return { lat: 38.984, lon: -3.9298, name: 'Toledo' }; },
+    // The store's own rule: a coordinate-like name is NOT a name.
+    homeLabel: function (opts) {
+      var n = String((this.getHomeLocationFlat() || {}).name || '').trim();
+      if (n && !/^\s*-?\d/.test(n)) return n;
+      return String((opts && opts.fallback) || '');
+    },
+  };
+  const namedSb = runOrchestratorInSandbox(winNamed);
+  tester.assertEq(namedSb.atPlaceDisplayName('38.9840, -3.9298', 38.984, -3.9298), 'Toledo',
+    'a home base WITH a resolved name shows the NAME, not the label and never the coordinates');
+  // And a nameless home still gets the word — the fallback is the caller's own
+  // localized string, asked from the store with NO fallback so the store can
+  // never answer in English inside a Spanish card.
+  const winNameless = makeDefaultSandboxWindow();
+  winNameless.localStorage.setItem('user_location_coords', JSON.stringify({ lat: 38.984, lon: -3.9298 }));
+  winNameless.globalLocationStore = {
+    getHomeLocationFlat: function () { return { lat: 38.984, lon: -3.9298, name: '38.9840, -3.9298' }; },
+    homeLabel: function (opts) { return String((opts && opts.fallback) || ''); },
+  };
+  const namelessSb = runOrchestratorInSandbox(winNameless);
+  tester.assertEq(namelessSb.atPlaceDisplayName('38.9840, -3.9298', 38.984, -3.9298), 'Home base',
+    'a home base whose stored name is a coordinate pair falls back to the word (got: '
+      + namelessSb.atPlaceDisplayName('38.9840, -3.9298', 38.984, -3.9298) + ')');
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/function atHomeBaseName\(\) \{[\s\S]*?store\.homeLabel\(\)/.test(mjsSrc),
+    'and the name is read through the store\'s homeLabel() — asked with NO fallback, so the store cannot inject its own copy');
 
   // The archive title: { label, isCoords }.
   const byName = sb._atPlaceLabel({ origin: '38.9840,-3.9298', originName: 'Toledo' });
@@ -2640,7 +2676,7 @@ tester.group('Group 6 — atFormatDate formats datetime-local strings', function
   tester.assertEq(sandbox.window.atFormatDate('not a date'), 'not a date', 'malformed input returned verbatim');
 });
 
-// ─── Group 6b: atFormatLocation fallback — home coords render as My location ─
+// ─── Group 6b: atFormatLocation fallback — home coords render as the home label ─
 // The runtime path delegates to window.tdFormatLocation (designer canonical),
 // covered by the designer test group. This group locks the STANDALONE
 // fallback that runs when the designer bridge is absent (tests, edge cases):
@@ -2654,10 +2690,13 @@ tester.group('Group 6b — atFormatLocation fallback resolves home coords to My 
   sandbox.tdResolveHomeLocation = function () {
     return { lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES' };
   };
-  tester.assertEq(fmt('38.9840, -3.9306'), 'My location',
-    'home coords (within display precision) render as My location');
-  tester.assertEq(fmt('38.9839, -3.9306'), 'My location',
-    'exact home coords render as My location');
+  // The home object here carries a NAME ('Ciudad Real, ES') but this sandbox has
+  // no globalLocationStore, so the name-first read cannot reach it and the
+  // localized word is the honest answer — a name is never invented.
+  tester.assertEq(fmt('38.9840, -3.9306'), 'Home base',
+    'home coords (within display precision) render as the home label');
+  tester.assertEq(fmt('38.9839, -3.9306'), 'Home base',
+    'exact home coords render as the home label too');
   tester.assertEq(fmt('41.3874, 2.1686'), '41.39, 2.17',
     'foreign coords keep the 2-decimal label');
   tester.assertEq(fmt('Barcelona'), 'Barcelona', 'named location passes through');

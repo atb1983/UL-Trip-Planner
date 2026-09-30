@@ -2128,7 +2128,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.title.activeTrip': 'Active Trip',
     'widget.title.tripPreparation': 'Trip Dialer',
     'widget.title.quickAccess': 'Quick Access',
-    'widget.title.myLocation': 'My Location',
+    // The home base is CALLED, and there is exactly ONE key for that name.
+    // Four surfaces used to spell it four ways ("My Location" / "My location" /
+    // "Mi Ubicación"), so the same place had a different name depending on which
+    // card asked. Every home-base label resolves THIS key; the value is the
+    // fallback for a home whose place name was never resolved — the name itself
+    // comes from GlobalLocationStore.homeLabel() (the object holds both a name
+    // and coordinates, and the name is what a user recognises).
+    'location.homeBase': 'Home base',
     'widget.title.currentLocation': 'Current Location',
     // Phase MapWidget reskin — MapWidget dashboard strings (en)
     'widget.map.emptyTitle': 'No location set',
@@ -2331,7 +2338,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elevGain': 'elevation gain',
     'widget.activeTrip.status.elevLoss': 'elevation loss',
     'widget.activeTrip.status.elevation': 'elevation',
-    'widget.activeTrip.myLocation': 'My Location',
     'widget.activeTrip.role.start': 'Start',
     'widget.activeTrip.role.destination': 'Destination',
     'widget.activeTrip.role.trip': 'Trip',
@@ -2471,7 +2477,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // Shell topbar — home-base badge label when the stored home has no real
     // place name (GPS-detected / raw coordinates): show 'My Location' instead
     // of the raw lat/lon pair (user request).
-    'shell.topbar.myLocation': 'My Location',
     // Shell topbar — interactive pill labels + state CTA copy (ChromeMounts.mjs).
     'shell.topbar.viewWeather': 'View weather details',
     'shell.topbar.setHomeBase': 'Set home base',
@@ -8117,7 +8122,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.title.activeTrip': 'Viaje Activo',
     'widget.title.tripPreparation': 'Sintonizador de Viaje',
     'widget.title.quickAccess': 'Acceso Rápido',
-    'widget.title.myLocation': 'Mi Ubicación',
+    'location.homeBase': 'Base',
     'widget.title.currentLocation': 'Ubicación actual',
     // Phase MapWidget reskin — MapWidget dashboard strings (es)
     'widget.map.emptyTitle': 'Sin ubicación establecida',
@@ -8314,7 +8319,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.status.elevGain': 'desnivel positivo',
     'widget.activeTrip.status.elevLoss': 'desnivel negativo',
     'widget.activeTrip.status.elevation': 'altitud',
-    'widget.activeTrip.myLocation': 'Mi ubicación',
     'widget.activeTrip.role.start': 'Inicio',
     'widget.activeTrip.role.destination': 'Destino',
     'widget.activeTrip.role.trip': 'Viaje',
@@ -8445,7 +8449,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // Shell topbar — home-base badge label when the stored home has no real
     // place name (GPS-detected / raw coordinates): 'Mi ubicación' instead of
     // the raw lat/lon pair.
-    'shell.topbar.myLocation': 'Mi ubicación',
     // Etiquetas y estados de la barra superior (ChromeMounts.mjs).
     'shell.topbar.viewWeather': 'Ver detalles del tiempo',
     'shell.topbar.setHomeBase': 'Establecer base',
