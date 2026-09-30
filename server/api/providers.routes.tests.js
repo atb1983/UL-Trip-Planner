@@ -191,6 +191,34 @@ function request(port, options, body) {
     assert.equal(emptyWiki.status, 400);
     assert.equal(calls.length, beforeEmpty, 'empty title never reaches Wikipedia');
 
+    // A title that names nothing (the bare coordinate pair a location keeps
+    // when reverse-geocoding never resolved a name) is rejected the same way.
+    // Upstream answers 404 for it, and the provider error mapping turned that
+    // into a 502 PROVIDER_UNAVAILABLE -- i.e. a healthy home base reported a
+    // provider outage, burnt a rate-limit token and wrote a [PROVIDER] log
+    // line for a request that could never succeed. The browser asked for
+    // ?title=38.9840,%20-3.9298; the boundary now answers 400 instead.
+    for (const badTitle of ['38.9840, -3.9298', '(no-server-geocoder) 38.9839, -3.9305', '38.9840,-3.9298', '1990']) {
+      const beforeBad = calls.length;
+      const badWiki = await request(port, {
+        method: 'GET',
+        path: '/api/providers/wikipedia/summary?title=' + encodeURIComponent(badTitle) + '&lang=en',
+      }, {});
+      assert.equal(badWiki.status, 400, 'a non-name title is a validation error, not a provider outage: ' + JSON.stringify(badTitle));
+      assert.equal(badWiki.body.code, 'PROVIDER_VALIDATION_ERROR', 'stable code for a non-name title: ' + JSON.stringify(badTitle));
+      assert.equal(calls.length, beforeBad, 'a non-name title never reaches Wikipedia: ' + JSON.stringify(badTitle));
+    }
+
+    // The rule is 'a title names a page', not 'no digits': real articles that
+    // start with a number, and titles in any script, are still served.
+    for (const goodTitle of ['1990s in Spain', '4K television', 'Route 66', 'Peña de Francia']) {
+      const goodWiki = await request(port, {
+        method: 'GET',
+        path: '/api/providers/wikipedia/summary?title=' + encodeURIComponent(goodTitle) + '&lang=en',
+      }, {});
+      assert.equal(goodWiki.status, 200, 'a real article title is still proxied: ' + JSON.stringify(goodTitle));
+    }
+
     // Per-waypoint elevation (keyless Open-Meteo proxy): the MapPanel draws a
     // real profile for freshly-dropped waypoints without a full ORS route.
     const elev = await request(port, { path: '/api/providers/elevation' }, {

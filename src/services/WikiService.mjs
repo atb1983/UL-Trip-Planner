@@ -39,6 +39,39 @@ var wikiCache = _createTtlCache ? _createTtlCache() : {
 };
 var wikiSummaryInFlight = Object.create(null);
 
+/**
+ * True when `title` is a bare coordinate pair rather than a name.
+ *
+ * A Wikipedia article is a NAME, and this service is the ONE funnel every
+ * caller shares (MapWidget's home/active-trip card, SetLocationPicker's info
+ * card, LocationCoordinator's reverse-geocoded label, EventImageHelper,
+ * Discovery/Favourites). Several of those labels are coordinates when
+ * reverse-geocoding never resolved a real name: GlobalLocationStore stores
+ * "(no-server-geocoder) 38.9839, -3.9305", and `_stripName` leaves the pair
+ * behind. The browser then asked the server proxy for
+ * `?title=38.9840,%20-3.9298`, Wikimedia answered 404, and `providerError`
+ * surfaced it as a 502 PROVIDER_UNAVAILABLE — a provider OUTAGE on every
+ * render of a perfectly healthy home base. The request can never succeed, so
+ * it must not be made.
+ *
+ * The predicate is NOT re-implemented here. "Is this label coordinates?" has
+ * one canonical answer, `GlobalLocationStore.isCoordLikeName` (AGENTS §4.1),
+ * reached through the sanctioned `window.globalLocationStore` bridge — the
+ * same owner the topbar badge, the picker and MapPanel already consult, so
+ * this cannot become a second, disagreeing copy.
+ *
+ * Fail-open when the bridge is absent: on Node (the overpass enricher, which
+ * feeds OSM `name` tags and parsed wiki titles) there is no `window` and no
+ * coordinate label, and on the server path the route's own title-shape
+ * validation is the enforced boundary.
+ */
+function _isCoordinateTitle(title) {
+  if (typeof window === 'undefined') return false;
+  var store = window.globalLocationStore;
+  if (!store || typeof store.isCoordLikeName !== 'function') return false;
+  try { return store.isCoordLikeName(title) === true; } catch (_) { return false; }
+}
+
 function _cacheKeySearch(query, lang) {
   return 'wiki:search:' + String(lang || 'en') + ':' + String(query).toLowerCase().trim();
 }
@@ -103,6 +136,11 @@ export const WikiService = {
   getSummary(title, lang) {
     const language = (lang && typeof lang === 'string' && /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(lang)) ? lang.toLowerCase() : 'en';
     if (!title || typeof title !== 'string') return Promise.resolve(null);
+    // Fail closed on a coordinate label: there is no article for it, so issue
+    // no request at all. Deliberately NOT cached — the answer is a local
+    // string check, so a repeat call costs nothing and a later fix to the
+    // name needs no cache purge.
+    if (_isCoordinateTitle(title)) return Promise.resolve(null);
     const cacheKey = _cacheKeySummary(title, language);
     const cached = wikiCache.get(cacheKey);
     if (cached === WIKI_SUMMARY_MISS) return Promise.resolve(null);
