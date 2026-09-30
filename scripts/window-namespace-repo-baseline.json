@@ -1774,6 +1774,7 @@
     "src/views/widgets/ActiveTripFullWidget.mjs": [
       "ActiveTripFullTemplate",
       "ActiveTripPanel",
+      "atOpenEmergencySetup",
       "mountActiveTripFull",
       "mountActiveTripFullWidget",
       "runEmergencySosAction",

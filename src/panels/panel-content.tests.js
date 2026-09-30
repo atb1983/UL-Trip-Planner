@@ -13085,6 +13085,47 @@ async function runTests() {
     }
   });
 
+  await tester.group('BriefingPanel: a blocker that names its remedy is a control', (t) => {
+    // User: "if tapping here `<div class="br-tp-blocker">… Set an emergency
+    // contact</div>` it should open the emergency contact edit. same thing we did
+    // in the trip dialer widget".
+    //
+    // The blocker states the remedy in its own copy, and the card it sits in opens
+    // the whole Trip Dialer — four steps from the answer. So the ONE blocker with a
+    // single destination is a real button to it, and every other blocker keeps the
+    // plain line, because "Add a route" has no single editor and a button that
+    // opens the panel you are already in is a control that lies.
+    const brSrc = fs.readFileSync(path.join(__dirname, 'BriefingPanel.mjs'), 'utf8');
+    t.assert(/BLOCKER_ACTIONS = \{ sos: 'emergency' \}/.test(brSrc),
+      "the actionable blocker set is explicit and keyed on the verdict's own pillar key");
+    t.assert(/<button type="button" class="br-tp-blocker br-tp-blocker--action/.test(brSrc),
+      'an actionable blocker renders as a real <button> carrying its action, keeping the pill classes');
+    // The card is `role="button"` and the blocker is its DESCENDANT, so without
+    // this the emergency edit would open and the whole card would open on top.
+    const live = (brSrc.match(/var onCardActivate = function[\s\S]*?\n  };/) || [''])[0];
+    t.assert(/blockerActionEl/.test(live) && /atOpenEmergencySetup/.test(live),
+      'a blocker action goes through the published editor seam');
+    t.assert(/if \(blockerActionEl\)[\s\S]*?return;/.test(live),
+      '…and it STOPS the delegated card activation (nested interactive controls)');
+    // The seam has one owner: the SOS dialer and the contact editor are different
+    // questions, and only the editor is published for this.
+    const atf = fs.readFileSync(path.join(__dirname, '..', 'views', 'widgets', 'ActiveTripFullWidget.mjs'), 'utf8');
+    t.assert(/window\.atOpenEmergencySetup = _openEmergencySetup/.test(atf),
+      'the editor seam is published by the widget that already owned it');
+    t.assert(!/mountPanel\('profile'/.test(brSrc),
+      "BriefingPanel does NOT re-implement where the profile lives");
+    // The affordance is not optional: a control that does not look tappable is the
+    // same defect as no control.
+    const css = fs.readFileSync(path.join(__dirname, 'BriefingPanel.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, ' ');
+    t.assert(/\.br-tp-blocker--action[^{]*\{[\s\S]*?cursor:\s*pointer/.test(css),
+      'the action reads as a control (pointer)');
+    t.assert(/\.br-tp-blocker--action:focus-visible/.test(css),
+      '…with a visible focus ring (keyboard operation)');
+    t.assert(/pointer:\s*coarse/.test(css) && /\.br-tp-blocker--action \{ padding-top/.test(css),
+      '…and a 44px touch target on coarse pointers (AGENTS.md §5.2)');
+  });
+
   await tester.group('GearOptimizerPanel: a category that requires NOTHING is not a gap', async (t) => {
     // User report: with ONE backpack rated any-temperature / any-activity, the
     // hero said "✓ Hiking fully covered down to <0°C — nothing to add" while

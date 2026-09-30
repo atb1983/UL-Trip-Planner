@@ -593,12 +593,35 @@ function _brTripDialerCompanionHtml(draft) {
   // (spec §10). The widget owns the interactive suggestion carousel; this
   // card shows ONLY the single highest-priority undone pillar, or the
   // all-clear verdict when everything is done.
-  var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? (verdict.blocker.critical ? ' critical' : '') : ' ok') + '">'
-    + (verdict.blocker
-        ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
-          + _brEsc(verdict.blocker.label)
-        : _brEsc(_brT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart')))
-    + '</div>';
+  //
+  // A blocker that NAMES ITS REMEDY is a control, not a sentence. The readiness
+  // verdict's own copy tells the user what to do — "Set an emergency contact" —
+  // and the card beneath it opens the whole Trip Dialer, which is not the same
+  // thing and is four steps away from the answer (user: "if tapping here … it
+  // should open the emergency contact edit. same thing we did in the trip dialer
+  // widget"). So the ONE blocker with a single destination is rendered as a real
+  // `<button>` that goes there, and every other blocker keeps the plain line:
+  // "Add a route" or "Review the forecast" have no single editor, and a button
+  // that opens the panel they are already inside is a control that lies.
+  //
+  // A `<button>` rather than a `role="button"` div because Enter/Space, focus
+  // order and the 44px target then come from the element, and because it is
+  // NESTED INSIDE a card that is itself `role="button"` — which is exactly why
+  // the delegated handler below has to stop this activation from also reaching
+  // the card.
+  var BLOCKER_ACTIONS = { sos: 'emergency' };
+  var blockerAction = verdict.blocker ? BLOCKER_ACTIONS[verdict.blocker.key] : null;
+  var blockerLabel = verdict.blocker
+    ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> ' + _brEsc(verdict.blocker.label)
+    : _brEsc(_brT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart'));
+  var blockerHtml = blockerAction
+    ? '<button type="button" class="br-tp-blocker br-tp-blocker--action' + (verdict.blocker.critical ? ' critical' : '') + '" data-br-blocker-action="' + blockerAction + '">'
+      + blockerLabel
+      + '<span class="br-tp-blocker-cta" aria-hidden="true">→</span>'
+      + '</button>'
+    : '<div class="br-tp-blocker' + (verdict.blocker ? (verdict.blocker.critical ? ' critical' : '') : ' ok') + '">'
+      + blockerLabel
+      + '</div>';
 
   return ''
     // The root is the activation target for the host's DELEGATED listener (see
@@ -913,6 +936,19 @@ function _brLiveSync(slotEl) {
     // collapse ▾ toggle keeps its own handler.
     if (!target.closest || !target.closest('.br-card--tripprep')) return;
     if (target.closest('.br-card-toggle')) return;
+    // A blocker's own action wins, and the card's activation does NOT also run:
+    // without this the emergency edit would open and the Trip Dialer would open
+    // on top of it, because the blocker is a descendant of the clickable card.
+    var blockerActionEl = target.closest('[data-br-blocker-action]');
+    if (blockerActionEl) {
+      if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+      if (ev.type === 'keydown' && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (blockerActionEl.getAttribute('data-br-blocker-action') === 'emergency'
+          && typeof window.atOpenEmergencySetup === 'function') {
+        try { window.atOpenEmergencySetup(); } catch (_) {}
+      }
+      return;
+    }
     if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
     if (ev.type === 'keydown' && typeof ev.preventDefault === 'function') ev.preventDefault();
     if (window.globalOpenWidgetFullPanel) window.globalOpenWidgetFullPanel('TripDialer');
