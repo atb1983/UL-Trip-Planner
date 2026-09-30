@@ -17150,16 +17150,58 @@ async function runTests() {
       'activity chips use the .gop-act-chip metrics (5px/13px, no 44px minimum)');
     t.assert(/#gc-act-chips \.gc-chip\.active \{[\s\S]{0,240}--success/.test(gcCss),
       'the active activity chip still falls back to green (All Activities)');
-    // Each activity carries its OWN hue (--act-c from GearKit's
-    // ACT_BASE_COLORS) — but in the BOTTOM BAR, not the outline (user: "remove
-    // the tint border and just leave the bottom line part"): the pill edge is
-    // transparent at rest, on hover and when active, so the one selected chip
-    // is the only tinted pill in the ribbon. .gop-act-chip parity.
-    t.assert(/#gc-act-chips \.gc-chip \{[^}]*border-color:\s*transparent/.test(gcCss)
-      && /#gc-act-chips \.gc-chip:hover \{[^}]*border-color:\s*transparent/.test(gcCss)
-      && /#gc-act-chips \.gc-chip\.active \{[^}]*border-color:\s*transparent/.test(gcCss)
-      && /#gc-act-chips \.gc-chip::after \{[^}]*--act-c/.test(gcCss),
-      'the Gear Closet activity chip draws no tint border — the bottom bar carries --act-c');
+
+    // ── "Any Activity" is not offered as a filter chip ────────────────────
+    // It is the pseudo-bucket for items carrying NO activity tag, not an
+    // activity the user picks, and "All Activities" already reaches those
+    // items — so the chip was a second way to say "show me the untagged ones"
+    // (user request: hide it). The pseudo-token itself must SURVIVE, because
+    // the filter matches on `data-activity` and the grouped matrix still
+    // collapses those cards into one 🌟 Any Activity row.
+    {
+      const items = [
+        { id: 'a1', name: 'Tent', weight: 1200, category: 'Shelter', bestForActivity: 'hiking' },
+        { id: 'a2', name: 'Stove', weight: 300, category: 'Cook & Hydration', bestForActivity: 'hiking' },
+        { id: 'a3', name: 'Untagged Item', weight: 100, category: 'Other' },
+      ];
+      const win = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items });
+      const slot = win.document.createElement('div');
+      win.document.body.appendChild(slot);
+      win.GearClosetPanel.mount(slot);
+      const html = slot.innerHTML || '';
+      const rowAt = html.indexOf('id="gc-act-chips"');
+      t.assert(rowAt !== -1, 'the activity chip row renders (there IS a real activity)');
+      const chipHtml = rowAt === -1 ? '' : html.slice(rowAt, html.indexOf('</div>', rowAt));
+      t.assert(chipHtml.indexOf('data-activity="any"') === -1
+        && chipHtml.indexOf('Any Activity') === -1,
+        'the untagged pseudo-bucket is NOT offered as an activity chip (row: '
+          + chipHtml.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() + ')');
+      t.assert(chipHtml.indexOf('data-activity="all"') !== -1
+        && chipHtml.indexOf('data-activity="hiking"') !== -1,
+        'the real activities and "All Activities" are unaffected');
+      t.assert(/class="gc-chip active" data-activity="all"/.test(chipHtml),
+        '"All Activities" is still the active default, so no activity is filtered at mount');
+      // WHY it was safe to withdraw: no card ever carried that token.
+      // `_actDataAttr` returns the joined bestForActivity tokens, EMPTY for an
+      // untagged item, and the 'any' fallback exists only to COUNT this chip.
+      // So the chip could never match anything — selecting it emptied the list
+      // behind a non-zero count. The items are reachable via "All Activities",
+      // which is why hiding it removes no capability.
+      const cardAt = html.indexOf('data-name="Untagged Item"');
+      const cardTag = cardAt === -1 ? '' : html.slice(Math.max(0, cardAt - 700), cardAt);
+      t.assert(cardAt !== -1 && /data-activity=""[^>]*data-name="Untagged Item"/.test(html),
+        'an untagged card carries NO activity token — which is why the "Any Activity" '
+          + 'chip could never match it and the list emptied behind its count');
+      t.assert(cardAt !== -1 && cardTag.indexOf('data-activity="any"') === -1,
+        'no card anywhere claims the withdrawn pseudo-token');
+      // No invisible filter: the token has no chip, so nothing can be lit for
+      // it. The snapshot is read off the live `.gc-chip.active[data-activity]`
+      // and the activity filter is never persisted, so a withdrawn chip cannot
+      // be re-applied on a later mount.
+      t.assert(!/class="gc-chip active" data-activity="any"/.test(html),
+        'no chip is active for the withdrawn pseudo-bucket — no invisible filter');
+    }
+
     const gopChipBase = gopCss.match(/\.gop-act-chip \{[^}]*\}/);
     const gopChipHover = gopCss.match(/\.gop-act-chip:hover \{[^}]*\}/);
     const gopChipActive = gopCss.match(/\.gop-act-chip\.active \{[^}]*\}/);

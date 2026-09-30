@@ -1814,18 +1814,39 @@
           return (actBuckets[b] || 0) - (actBuckets[a] || 0);
         });
         if (actKeys.length) {
+          // "Any Activity" is NOT offered as a filter chip. It is the pseudo-
+          // bucket for items carrying no activity tag at all, not an activity
+          // the user picks, and "All Activities" already reaches those items
+          // (user request: hide it).
+          //
+          // It was also a filter that could not work. No card carries that
+          // token: `_actDataAttr` returns the joined `bestForActivity` tokens,
+          // which is EMPTY for an untagged item, and the fallback to 'any'
+          // above exists only to COUNT the bucket for this chip. So selecting
+          // the chip matched nothing (`(';' + '' + ';')` never contains
+          // ';any;') and the list went empty behind a chip labelled with a
+          // non-zero count. Those items are reachable through "All
+          // Activities", so withdrawing the chip removes no capability.
+          //
+          // No invisible filter can be left behind either: `_snapshotFilters`
+          // reads the token off the LIVE `.gc-chip.active[data-activity]`, and
+          // the activity filter is never persisted, so a token with no chip
+          // can never be re-applied.
+          var actSelectable = actKeys.filter(function (k) { return k !== 'any'; });
           // Each activity chip carries its OWN hue (--act-c from GearKit's
           // ACT_BASE_COLORS) so the border + bottom bar are activity-colored,
           // not one shared accent. "All Activities" stays green.
-          actChipsHtml = '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
-            + '<button type="button" class="gc-chip active" data-activity="all" style="--act-c:#10b981">' + _t('panel.gearCloset.allActivities', 'All Activities') + ' <span class="gc-chip-cnt">' + totalItems + '</span></button>';
-          for (var _ak = 0; _ak < actKeys.length; _ak++) {
-            var _akTok = actKeys[_ak];
-            var _akCol = _actColorFor(_akTok);
-            var _akStyle = _akCol ? ' style="--act-c:' + _esc(_akCol) + '"' : '';
-            actChipsHtml += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '"' + _akStyle + '>' + _esc(_actLabelFor(_akTok)) + ' <span class="gc-chip-cnt">' + actBuckets[_akTok] + '</span></button>';
+          if (actSelectable.length) {
+            actChipsHtml = '<div class="gc-chips gc-chips--activity" id="gc-act-chips">'
+              + '<button type="button" class="gc-chip active" data-activity="all" style="--act-c:#10b981">' + _t('panel.gearCloset.allActivities', 'All Activities') + ' <span class="gc-chip-cnt">' + totalItems + '</span></button>';
+            for (var _ak = 0; _ak < actSelectable.length; _ak++) {
+              var _akTok = actSelectable[_ak];
+              var _akCol = _actColorFor(_akTok);
+              var _akStyle = _akCol ? ' style="--act-c:' + _esc(_akCol) + '"' : '';
+              actChipsHtml += '<button type="button" class="gc-chip" data-activity="' + _esc(_akTok) + '"' + _akStyle + '>' + _esc(_actLabelFor(_akTok)) + ' <span class="gc-chip-cnt">' + actBuckets[_akTok] + '</span></button>';
+            }
+            actChipsHtml += '</div>';
           }
-          actChipsHtml += '</div>';
         }
       }
 
