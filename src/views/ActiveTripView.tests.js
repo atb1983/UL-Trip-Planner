@@ -119,6 +119,15 @@ function runOrchestratorInSandbox(customWindow) {
   // Loading it BEFORE the view mirrors the shell's include order.
   const lastApiResultSrc = fs.readFileSync(__dirname + '/../stores/lastApiResult.mjs', 'utf8');
   vm.runInContext(stripEsm(lastApiResultSrc), sandbox);
+  // The ONE owner of the trip LIFECYCLE (src/stores/tripLifecycle.mjs). Every
+  // mode flip in this view goes through it — atSyncMissionLockState locks,
+  // unlocks, completes and clears, instead of writing window.isMissionLocked
+  // and its localStorage key by hand. Without the real store in the sandbox
+  // those calls resolve to `undefined` and every lock assertion measures an
+  // exception handler, so the harness mirrors the shell: load it AFTER
+  // lastApiResult (same order as index-shell.html) and BEFORE the view.
+  const tripLifecycleSrc = fs.readFileSync(__dirname + '/../stores/tripLifecycle.mjs', 'utf8');
+  vm.runInContext(stripEsm(tripLifecycleSrc), sandbox);
   const routeHelpersSrc = fs.readFileSync(__dirname + '/../../js/route-ui-helpers.mjs', 'utf8');
   vm.runInContext(stripEsm(routeHelpersSrc), sandbox);
   // Shared Trip Map Preview card MUST load BEFORE ActiveTripView.mjs:
@@ -9163,14 +9172,22 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     }
 
     // (c) Deployed branch sets the legacy contract flags exactly.
-    tester.assert(/isMissionLocked\s*=\s*true/.test(src), 'helper sets window.isMissionLocked = true in deployed branch');
-    tester.assert(/localStorage\.setItem\(\s*['"]is_mission_locked['"]/.test(src), 'helper persists is_mission_locked=true to localStorage');
+    //
+    // These used to assert the retired SPELLING (`window.isMissionLocked = true`
+    // beside `localStorage.setItem('is_mission_locked', …)`), which is precisely
+    // what D112 removed. The contract they were protecting is still worth
+    // pinning — a deployed trip IS locked, and it IS persisted — but it is now
+    // asserted as a TRANSITION through the one owner, which additionally
+    // guarantees the flag and its key are written together instead of as two
+    // hand-paired lines that can be half-applied.
+    tester.assert(/TripLifecycle[\s\S]{0,60}\)\s*\.lock\(\)/.test(src), 'helper locks the trip through the lifecycle owner in the deployed branch');
+    tester.assert(!/window\.isMissionLocked\s*=(?![=>])/.test(src), 'and writes window.isMissionLocked itself nowhere in the helper');
+    tester.assert(!/localStorage\.setItem\(\s*['"]is_mission_locked['"]/.test(src), 'nor persists is_mission_locked by hand — the owner owns that key');
     tester.assert(/localStorage\.setItem\(\s*['"]mission_deployed_at['"]/.test(src), 'helper writes mission_deployed_at to localStorage');
     tester.assert(/lastApiResult\.deployedAt\s*=\s*timestamp/.test(src), 'helper sets lastApiResult.deployedAt on the existing result');
 
     // (d) Cleanup branch mirrors globalExecuteMissionUnlock.
-    tester.assert(/isMissionLocked\s*=\s*false/.test(src), 'helper sets window.isMissionLocked = false in non-deployed branch');
-    tester.assert(/localStorage\.removeItem\(\s*['"]is_mission_locked['"]/.test(src), 'helper removes is_mission_locked from localStorage');
+    tester.assert(/TripLifecycle[\s\S]{0,60}\)\s*\.unlock\(\)/.test(src), 'helper unlocks the trip through the lifecycle owner in the non-deployed branch');
     tester.assert(/localStorage\.removeItem\(\s*['"]mission_deployed_at['"]/.test(src), 'helper removes mission_deployed_at from localStorage');
 
     // (e) Idempotency guards prevent redundant localStorage churn.
@@ -9179,11 +9196,12 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     // re-entering 'deployed' mode at boot cannot re-stamp / clobber the
     // epoch-ms deploy stamp (user report: hero timer read "Started 177d
     // 23h 0m" after restart — the locale re-stamp parsed as March 9).
-    tester.assert(/persistedLocked\s*=\s*!!\(window\.localStorage\s*&&\s*window\.localStorage\.getItem\(\s*['"]is_mission_locked['"]\s*\)\s*===\s*['"]true['"]\s*\)/.test(src),
-      'deployed branch computes the persisted is_mission_locked flag (reload-safe guard)');
-    tester.assert(/window\.isMissionLocked\s*===\s*true\s*\|\|\s*persistedLocked\)\s*return\s*;\s*\/\/\s*already locked/.test(src),
-      'deployed branch short-circuits when isMissionLocked true OR persisted is_mission_locked=true (reload-safe)');
-    tester.assert(/window\.isMissionLocked\s*===\s*false[\s\S]{0,80}return\s*;\s*\/\/\s*already unlocked/.test(src),
+    // The owner already answers that question — isLocked() is the flag OR the
+    // persisted key, which is the hand-rolled `flag || persisted` this guard
+    // used to spell out — so the guard is now a single seam call.
+    tester.assert(/TripLifecycle[\s\S]{0,60}\)\s*\.isLocked\(\)\s*\)\s*return/.test(src),
+      'deployed branch short-circuits through isLocked(), which consults the mirror AND the persisted key (reload-safe)');
+    tester.assert(/window\.isMissionLocked\s*===\s*false[\s\S]{0,160}return\s*;\s*\/\/\s*already unlocked/.test(src),
       'non-deployed branch short-circuits when isMissionLocked already false');
     // The deployed branch preserves an existing mission_deployed_at stamp
     // (epoch ms from globalDeployMission) instead of overwriting it with a
@@ -9232,8 +9250,20 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     var helperMatch = src.match(/function\s+atSyncMissionLockState\s*\(\s*mode\s*\)\s*\{[\s\S]*?\n\}/);
     tester.assert(helperMatch, 'extracted atSyncMissionLockState source for runtime test');
     if (helperMatch) {
+      // The REAL lifecycle owner, loaded into this flat sandbox the same way
+      // index-shell.html loads it. The helper resolves
+      // `globalThis.TripLifecycle || window.TripLifecycle` and the whole body is
+      // wrapped in try/catch, so without the store the transitions throw, are
+      // swallowed, and every assertion below would be measuring the error path —
+      // which is how this group read 6 failures that were not a behaviour bug.
+      // `var window = globalThis` must come FIRST so the store's publish block
+      // finds a window to attach the bridge to, exactly as in the shell.
+      var tripLifecycleSrc = fs.readFileSync(__dirname + '/../stores/tripLifecycle.mjs', 'utf8');
       vm.runInContext(
-        'var window = globalThis;\n' +
+        'var window = globalThis;\n' + stripEsm(tripLifecycleSrc),
+        sandbox
+      );
+      vm.runInContext(
         helperMatch[0] +
         '\n;globalThis.atSyncMissionLockState = atSyncMissionLockState;\n',
         sandbox
@@ -11951,8 +11981,15 @@ tester.group('Group 36 — globalFinishMission archives to history, marks comple
     'AT_ACTIVE_TRIP_KEYS canonical list declared');
   tester.assert(/trip_dialed_pastLogs_cache/.test(src) && /mission_history_logs/.test(src),
     'archive writes BOTH history stores (shell cache + legacy journal repo)');
-  tester.assert(/window\.isMissionCompleted\s*=\s*true/.test(src) && /setItem\(\s*['"]is_mission_completed['"]\s*,\s*['"]true['"]/.test(src),
-    'finish marks the trip completed (window flag + localStorage)');
+  // Retargeted with the D112 migration. This used to assert the retired pair
+  // (`window.isMissionCompleted = true` beside a hand-written setItem); the
+  // contract it protected — a finished trip IS completed, in memory AND on
+  // disk — is unchanged, it is now expressed as one transition through the
+  // owner, which cannot write one half without the other.
+  tester.assert(/TripLifecycle[\s\S]{0,60}\)\s*\.complete\(\)/.test(src),
+    'finish marks the trip completed through the lifecycle owner');
+  tester.assert(!/window\.isMissionCompleted\s*=(?![=>])/.test(src),
+    'and does not assign window.isMissionCompleted itself');
   tester.assert(/atClearActiveTripState\(true\)/.test(src),
     'finish clears active state but KEEPS the confirm-state marker');
   tester.assert(!/var _completeTrip = completeTrip;/.test(src),
@@ -13933,12 +13970,19 @@ tester.group('Group 41-F — hero Gear chip stands down while the footer Review 
       cap3.gear.style.display + '")');
 });
 
-// ─── Group 41-E: hero Journal chip subtitle (user request) ─────────────
-// The sc-journal chip now carries a live status line under the name
-// (data-bind at-hero-journal-status), mirroring the Gear chip: the entry
-// count once notes are logged, else the same "No trail notes yet" nudge
-// its aria-label carries.
-tester.group('Group 41-E — hero Journal chip: live subtitle under the name', function () {
+// ─── Group 41-E: hero Journal chip states ONE thing ────────────────────
+// The sc-journal chip is "Journal" and nothing else (user request: "just
+// rename this to Journal. and make it be 1 line"). The subtitle it used to
+// carry is GONE — the chip is a grid whose second row was the status line, so
+// a chip with one child is a one-line chip by the layout it already had.
+//
+// The information the subtitle stated is not lost, it MOVED: the accessible
+// name and the tooltip are the only place the journal's state reaches the user
+// now, and they are still derived from the same `atJournalStatusText()` the
+// wrap-up count reads. So this group pins the count in all four states it used
+// to be pinned in — through the aria-label — plus the absence of the write, so
+// a resurrected subtitle fails here instead of quietly re-wrapping the chip.
+tester.group('Group 41-E — hero Journal chip: one line, state in the accessible name', function () {
   function makeJournalCanvas(capture) {
     function inertBtn() {
       return {
@@ -13973,8 +14017,10 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
   const sb1 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   sb1.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
   sb1.window.atHydrateHeroTools(makeJournalCanvas(cap1));
-  tester.assert(cap1.journalStatus === 'No trail notes yet',
-    'no notes: subtitle reads No trail notes yet (got: ' + cap1.journalStatus + ')');
+  tester.assert(cap1.journalStatus === undefined,
+    'no notes: the chip writes NO status line — that node is gone (got: ' + cap1.journalStatus + ')');
+  tester.assert(String(cap1.journalAria || '').indexOf('No trail notes yet') !== -1,
+    'no notes: the nudge survives in the accessible name, so the chip is not mute (got: ' + cap1.journalAria + ')');
 
   // 2. Two quick notes → the subtitle shows the live entry count.
   const cap2 = {};
@@ -13982,8 +14028,8 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
   sb2.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
   sb2.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
   sb2.window.atHydrateHeroTools(makeJournalCanvas(cap2));
-  tester.assert(cap2.journalStatus === '2 moments',
-    'notes logged: subtitle reads the moment count (got: ' + cap2.journalStatus + ')');
+  tester.assert(cap2.journalStatus === undefined,
+    'notes logged: still no status line written (got: ' + cap2.journalStatus + ')');
   tester.assert(String(cap2.journalAria || '').indexOf('2 moments') !== -1,
     'aria-label still carries the full count detail');
 
@@ -14004,8 +14050,8 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
     journalCompletion: function () { return { done: 5, total: 10, pct: 50 }; },
   };
   sb3.window.atHydrateHeroTools(makeJournalCanvas(cap3));
-  tester.assert(cap3.journalStatus === '2 moments · 50%',
-    'with journal state the subtitle carries count + completion % (got: ' + cap3.journalStatus + ')');
+  tester.assert(cap3.journalStatus === undefined,
+    'with journal state: still one line (got: ' + cap3.journalStatus + ')');
   tester.assert(String(cap3.journalAria || '').indexOf('2 moments · 50%') !== -1,
     'aria-label mirrors the visible count + completion %');
 
@@ -14020,8 +14066,25 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
     countSectionsNeedingAttention: function () { return 5; },
   };
   sb4.window.atHydrateHeroTools(makeJournalCanvas(cap4));
-  tester.assert(cap4.journalStatus === '2 moments',
-    'a service without journalCompletion degrades to count-only (got: ' + cap4.journalStatus + ')');
+  tester.assert(cap4.journalStatus === undefined,
+    'a service without journalCompletion still writes no status line (got: ' + cap4.journalStatus + ')');
+  tester.assert(String(cap4.journalAria || '').indexOf('2 moments') !== -1
+    && String(cap4.journalAria || '').indexOf('%') === -1,
+    'a service without journalCompletion degrades to count-only in the accessible name, inventing no % (got: ' + cap4.journalAria + ')');
+
+  // A SOURCE pin for the MARKUP, because the four assertions above can only see
+  // that nothing WRITES a status line — they cannot see the node being back in
+  // the template, which is what would actually re-wrap the chip onto two lines.
+  // The Gear chip keeps its own status line, so the assertion is scoped to the
+  // journal chip's own button rather than to the string `ha-tool-status`.
+  const viewSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const journalChip = (viewSrc.match(/<button[^>]*id="sc-journal"[\s\S]*?<\/button>/u) || [''])[0];
+  tester.assert(journalChip !== '', 'the #sc-journal chip is in the template (the source pin found it)');
+  tester.assert(journalChip.indexOf('ha-tool-status') === -1
+    && journalChip.indexOf('at-hero-journal-status') === -1,
+    'and it carries NO status node — one line, "Journal" only (the Gear chip keeps its own)');
+  tester.assert(journalChip.indexOf('>Journal</span>') !== -1,
+    'and it still says Journal, so the one-line chip is still named');
 });
 
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →
