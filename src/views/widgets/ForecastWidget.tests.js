@@ -867,8 +867,34 @@ async function runTests() {
     // the hazard time) using the unified red/yellow system, plus the same
     // trip day-range highlight as the compact widget.
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
-    t.assert(fullSrc.indexOf("import { _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast } from '/js/widgets/ForecastWidget.mjs'") !== -1,
-      'full widget imports the shared trip-window resolver (_readTripWindow), the one trip-surface rule (_resolveTripSurface) AND the ONE offline/cache seam (_isOffline / _hasSavedForecast) rather than re-deriving them');
+    //
+    // Checked as NAMES rather than as the import line verbatim. The old assertion
+    // compared the whole string, so adding one more shared seam to that import —
+    // which is the direction this codebase moves in, not away from — failed a
+    // property that was still true. An exact-string assertion here would have
+    // pushed the next person toward a second copy of whatever they were adding,
+    // which is the thing the assertion exists to prevent.
+    const forecastImports = (fullSrc.match(/import\s*\{([^}]*)\}\s*from\s*'\/js\/widgets\/ForecastWidget\.mjs'/) || ['', ''])[1]
+      .split(',').map((n) => n.trim()).filter(Boolean);
+    ['_buildDemoWeather', '_readTripWindow', '_resolveTripSurface', '_isOffline', '_hasSavedForecast'].forEach((seam) => {
+      t.assert(forecastImports.indexOf(seam) !== -1,
+        'full widget imports ' + seam + " from ForecastWidget rather than re-deriving it (imports: "
+          + forecastImports.join(', ') + ')');
+    });
+    // …and the day cap is SHARED, not re-spelled: the full panel had its own
+    // `slice(0, 5)` twice, which is the same number in three places.
+    t.assert(forecastImports.indexOf('FORECAST_DAYS_SHOWN') !== -1,
+      'the full panel imports the shared FORECAST_DAYS_SHOWN cap instead of carrying a private copy of the number');
+    t.assert((fullSrc.match(/days\.slice\(0, 5\)/g) || []).length === 0,
+      '…and no `slice(0, 5)` survives in it (the fetched 16 days are rendered, not discarded)');
+    // The point of the change, as a source-level floor: the cap is the provider's
+    // 16, and there is no private 5 left anywhere in either forecast surface.
+    t.assert(/export var FORECAST_DAYS_SHOWN = 16;/.test(
+      fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8')),
+      'the widget exports ONE day cap, set to the provider\'s 16 (OpenWeatherMap data/2.5/forecast/daily)');
+    t.assert((fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8')
+      .match(/days\.slice\(0, 5\)/g) || []).length === 0,
+      'the compact widget renders the fetched days rather than capping at 5');
     t.assert(fullSrc.indexOf("import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs'") !== -1,
       'full widget imports the unified hazard helper (forecastDayHazard)');
     // User request: the fcf-haz-card is SHARED — markup, card CSS and the
