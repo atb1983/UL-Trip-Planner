@@ -9159,6 +9159,13 @@ function globalActiveTripOnModeChange(mode) {
   // Wire the hero SOS chip → the Active Trip widget's shared emergency flow
   // (window.runEmergencySosAction). Guarded so mode transitions can't double-wire.
   atWireHeroSosChip(canvas);
+  // Put the hero's gear surfaces in the gear-mutation chain. GearPackCore
+  // announces every checklist write as `td:gear-closet-changed` (the same
+  // announcement BriefingPanel already listens to), and the AT did not — so a
+  // tick had no path to the hero at all. Deliberately the narrow pair, not
+  // `globalUpdateTripUI`: a checkbox should repaint the two chips that state the
+  // count, not re-run the stepper, the deploy CTA and the step-aware layout.
+  atWireHeroGearSync(canvas);
   // Hydrate the shared Trip Map Preview card (origin pin / loaded-route
   // polyline + details) from the draft + its routeId.
   atRefreshTripMapPreview(canvas);
@@ -10289,6 +10296,15 @@ function atHeroToolPanelOpen(id) {
 
 function atHydrateHeroTools(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
+  // The hero's OTHER gear surface — the `🧰 n/m packed` row chip — is hydrated
+  // HERE, not only from `atHydrateHeaderFromDraft`. Both chips state ONE fact and
+  // are painted from the same `atGearToolStatus().text` string (see
+  // atHydrateHeroGearPacked), but they had TWO owners: the tool chip was in the
+  // central UI sync and the row chip only ran on mount and on a weather
+  // re-hydrate. So packing or unpacking one item repainted one of the two and
+  // left the other stale (user: "this is not updated when the gear checklist
+  // packs or unpacks"). One owner, so a repaint cannot paint half the fact.
+  atHydrateHeroGearPacked(canvas);
   var gear = canvas.querySelector('#sc-gear');
   var journal = canvas.querySelector('#sc-journal');
   // Plugin-gated tools (mirrors the optional sidebar sections): the Gear
@@ -11239,6 +11255,31 @@ function _atWireSosCoords(overlayEl) {
 // when the widget is absent. This wire promotes the static chip to a
 // keyboard-operable control (role=button + tabindex, Enter/Space) the same
 // way the score ring and warning teaser are promoted at mount.
+function atWireHeroGearSync(canvas) {
+  if (!canvas || typeof window === 'undefined' || !window.addEventListener) return;
+  // Guarded on the CANVAS, not the window: `#shell-canvas` is one node for the
+  // whole session and every view mounts into it, so a window-level guard would
+  // let the first trip's listener outlive its own mount and then re-hydrate a
+  // hero belonging to whichever view came next.
+  if (canvas.__atGearSyncWired) return;
+  canvas.__atGearSyncWired = true;
+  var onGearChanged = function () {
+    try {
+      atHydrateHeroTools(canvas);
+      // The footer pill states the same count and stands down in the same two
+      // states, so it is part of "the gear fact changed" too.
+      try { atHydrateDeployBtn(canvas); } catch (_) {}
+    } catch (_) { /* best-effort — a chip must never break a pack toggle */ }
+  };
+  window.addEventListener('td:gear-closet-changed', onGearChanged);
+  // Released with the canvas: a mode switch clears its children, and the AT
+  // remounts into the SAME node, so the guard is reset there.
+  canvas.addEventListener('td:at-hero-gear-sync-release', function () {
+    window.removeEventListener('td:gear-closet-changed', onGearChanged);
+    canvas.__atGearSyncWired = false;
+  });
+}
+
 function atWireHeroSosChip(canvas) {
   if (!canvas) return;
   var sosChip = canvas.querySelector('.ha-stat[data-stat="sos"]');

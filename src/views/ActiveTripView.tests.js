@@ -646,6 +646,29 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
 // day's trip so the 1/1 is not useful" — a one-day trip's "Day 1/1" is a
 // fraction that cannot change, so the chip stands down entirely (a sub-day
 // loop never had one). Only a trip that spans MORE than one day earns it.
+tester.group('Group 4-G3 — the hero gear count has ONE owner, and a pack tick reaches it', function () {
+  // User report: the `🧰 1/16 packed` row chip "is not updated when the gear
+  // checklist packs or unpacks". The two hero chips that state that count were
+  // painted from the same string by TWO owners: `#sc-gear` in the central UI
+  // sync, the row chip only from `atHydrateHeaderFromDraft` (mount + weather
+  // re-hydrate). A tick therefore repainted one and left the other stale.
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const toolsBody = (src.match(/function atHydrateHeroTools\([\s\S]*?\n\}/) || [''])[0];
+  tester.assertContains(toolsBody, 'atHydrateHeroGearPacked(canvas)',
+    'atHydrateHeroTools hydrates the row chip too — the count is ONE fact, so it cannot have two owners');
+  // …and the AT has to be in the gear-mutation chain at all. GearPackCore
+  // announces every checklist write; BriefingPanel listened, the AT did not.
+  tester.assertContains(src, "'td:gear-closet-changed'",
+    "the AT listens to the gear-mutation announcement, so a pack tick has a path to the hero");
+  tester.assertContains(src, 'function atWireHeroGearSync(',
+    '…through a named, mount-guarded seam rather than an inline listener');
+  // The narrow pair, not the whole central sync: a checkbox should not re-run
+  // the stepper, the deploy CTA and the step-aware layout.
+  const gearSync = (src.match(/function atWireHeroGearSync\([\s\S]*?\n\}/) || [''])[0];
+  tester.assert(!/globalUpdateTripUI/.test(gearSync),
+    'the gear listener repaints only the gear surfaces — it does not call globalUpdateTripUI');
+});
+
 tester.group('Group 4-G2 — the hero Day chip requires a multi-day trip', function () {
   const oneDay = makeHydrationTrackerSandbox({
     origin: 'Sierra', activity: 'hike', durationDays: 1, todayDay: 1,
