@@ -25,7 +25,6 @@ const declaredCollections = [...new Set(INDEX_DEFINITIONS.map((d) => d.collectio
 const expectedCollections = [
   'crew_members',
   'favourite_places',
-  'favorite_places',
   'feedbacks',
   'gear_items',
   'gear_logic_rules',
@@ -51,8 +50,22 @@ assert.ok(uniqueByCollection.has('gear_items'), 'gear_items unique (userId, name
 assert.deepEqual(uniqueByCollection.get('gear_items'), { userId: 1, name: 1 });
 assert.ok(uniqueByCollection.has('gear_logic_rules'), 'gear_logic_rules unique (userId, section, key) — addLogicRule relies on 11000');
 assert.deepEqual(uniqueByCollection.get('gear_logic_rules'), { userId: 1, section: 1, key: 1 });
-assert.ok(uniqueByCollection.has('favourite_places'), 'favourite_places unique (userId, name) — RPC save path');
-assert.ok(uniqueByCollection.has('favorite_places'), 'favorite_places unique (userId, name) — repository path');
+assert.ok(uniqueByCollection.has('favourite_places'), 'favourite_places unique (userId, name) — the ONE store, both RPC paths');
+assert.deepEqual(uniqueByCollection.get('favourite_places'), { userId: 1, name: 1 });
+// The id-keyed RPCs (saveFavouritePlace/deleteFavouritePlace) look rows up by
+// (userId, id) — that path needs an index now that both families share the store.
+const favouriteIdIndex = INDEX_DEFINITIONS.find(
+  (d) => d.collection === 'favourite_places' && d.spec && d.spec.id === 1
+);
+assert.ok(favouriteIdIndex, 'favourite_places has a (userId, id) lookup index for the id-keyed RPCs');
+assert.deepEqual(favouriteIdIndex.spec, { userId: 1, id: 1 });
+assert.ok(!(favouriteIdIndex.options && favouriteIdIndex.options.unique),
+  'the id index is NOT unique — ids are client-supplied and only unique within a user by convention');
+// LEGACY: the American-spelled twin was merged in and dropped
+// (`npm run migrate:favourite-places -- --drop-legacy`), so it must NOT
+// reappear in the manifest.
+assert.ok(!declaredCollections.includes('favorite_places'),
+  'the dropped legacy favorite_places collection has no index entry');
 assert.ok(uniqueByCollection.has('trip_drafts'), 'trip_drafts unique (userId, draftKey)');
 assert.deepEqual(uniqueByCollection.get('trip_drafts'), { userId: 1, draftKey: 1 });
 assert.ok(uniqueByCollection.has('mission_states'), 'mission_states unique (userId)');

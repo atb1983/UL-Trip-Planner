@@ -131,14 +131,155 @@ app.get('/api/user/profile-stats', (_req, res) =>
   res.json({ trips: 0, gearItems: 0, savedLocations: 0, achievements: [] })
 );
 
-// ── RPC transport: honest fail-fast stub ────────────────────────────────
+// ── RPC transport: honest fail-fast stub, plus an in-memory gear library ─
 // The client throws on { error } and surfaces stateful loading/error
 // surfaces; the shell chrome itself must mount without any RPC succeeding.
 // Boot-critical reads that the shell must have (e.g. plugin tiers) are
 // answered with their config-shaped result where the client parses
 // `data.result`.
+//
+// The gear library below is a FOCUSED stub (the file header allows exactly
+// this): it exists so the Gear Closet journeys can run against real markup —
+// notably select-all delete → reload → nothing returns. It deliberately
+// implements the same atomic contract as the real handler (one guarded write
+// removes every named row), because the server-side race that contract fixes
+// is pinned by server/rpc/gear-items.delete-race.tests.js; what THIS fixture
+// proves is the client wiring: one batch call, no per-item fan-out, and no
+// resurrection on refetch.
+const seedGearItems = () => Array.from(
+  { length: Number(process.env.E2E_GEAR_SEED || 12) },
+  (_, i) => ({
+    name: `E2E Item ${i + 1}`, item: `E2E Item ${i + 1}`, brand: 'E2E',
+    category: 'Other', weight: 100 + i, quantity: 1, unit: 'g', tags: ['e2e'],
+  }),
+);
+const gearStore = { items: seedGearItems(), rpcCalls: [] };
+const gearKey = (name) => String(name == null ? '' : name).toLowerCase().trim();
+// While held, a delete RPC is recorded and NEVER answered — the request just
+// hangs. That is the client-side equivalent of the app being closed mid-write
+// (the delete is issued, the local prune has landed, and no answer will ever
+// arrive), which is the state the closet's tombstones exist for: the next boot
+// fetches rows whose delete is still owed. Off by default, so every other
+// journey sees an ordinary server.
+let gearHoldDeletes = false;
+
+/** Remove every named item; `missing` = names that were not in the store. */
+function gearDeleteNames(names) {
+  const wanted = new Map(names.map((name) => [gearKey(name), name]));
+  const keep = [];
+  for (const item of gearStore.items) {
+    const k = gearKey(item.name);
+    if (wanted.has(k)) wanted.delete(k);
+    else keep.push(item);
+  }
+  const removed = gearStore.items.length - keep.length;
+  gearStore.items = keep;
+  return { removed, missing: [...wanted.values()] };
+}
+
+app.get('/api/e2e/gear-state', (_req, res) => {
+  res.json({ items: gearStore.items, rpcCalls: gearStore.rpcCalls });
+});
+app.post('/api/e2e/gear-reset', (_req, res) => {
+  gearStore.items = seedGearItems();
+  gearStore.rpcCalls = [];
+  gearHoldDeletes = false;
+  res.json({ items: gearStore.items.length });
+});
+// Hold / release the delete RPCs. Releasing does NOT replay anything the client
+// never sent: the spec reloads so the queued intent is drained for real.
+app.post('/api/e2e/gear-hold', (req, res) => {
+  gearHoldDeletes = !!(req.body && req.body.hold);
+  res.json({ hold: gearHoldDeletes });
+});
+
+// ── Favourites fixture (focused stub, same rationale as the gear library) ──
+// Exists for the favourites delete journey: a delete whose request FAILED
+// leaves a pending entry (`td_fav_pending_sync`) while the server still holds
+// the row, and the panel must not paint it back on the next fetch. The stub
+// can force the delete to fail so that state is reachable in a real browser.
+const seedFavPlaces = () => [
+  { id: 'fav-e2e-1', name: 'E2E Peak', lat: 40.1, lon: -3.1, category: 'Peak', saved: true },
+  { id: 'fav-e2e-2', name: 'E2E Lake', lat: 40.2, lon: -3.2, category: 'Lake', saved: true },
+  { id: 'fav-e2e-3', name: 'E2E Camp', lat: 40.3, lon: -3.3, category: 'Camp', saved: true },
+];
+const favStore = { items: seedFavPlaces(), rpcCalls: [] };
+let favFailDeletes = false;
+
+app.get('/api/e2e/fav-state', (_req, res) => {
+  res.json({ items: favStore.items, rpcCalls: favStore.rpcCalls, failDeletes: favFailDeletes });
+});
+app.post('/api/e2e/fav-reset', (_req, res) => {
+  favStore.items = seedFavPlaces();
+  favStore.rpcCalls = [];
+  favFailDeletes = false;
+  res.json({ items: favStore.items.length });
+});
+// While on, every delete answers with an error — the client's rejection path
+// (pending entry + toast), which is the state under test. Off on reset.
+app.post('/api/e2e/fav-fail-deletes', (req, res) => {
+  favFailDeletes = !!(req.body && req.body.fail);
+  res.json({ failDeletes: favFailDeletes });
+});
+
 app.post('/api/rpc', (req, res) => {
   const method = req.body && typeof req.body.method === 'string' ? req.body.method : '';
+  const args = Array.isArray(req.body && req.body.args) ? req.body.args : [];
+  if (method === 'getGearLibraryFull') {
+    // The real handler resolves an ARRAY (GearRepository.getGearLibraryFull);
+    // an object here was discarded by the closet's Array.isArray guard, so the
+    // panel always fell back to the local importer cache.
+    // Recorded too, so a spec can wait for a RELOAD's fetch to have been
+    // answered before asserting what the panel painted from it.
+    gearStore.rpcCalls.push([method, ...args]);
+    return res.json({ result: gearStore.items.slice() });
+  }
+  if (method === 'deleteGearItemServer') {
+    gearStore.rpcCalls.push([method, ...args]);
+    if (gearHoldDeletes) return undefined;
+    const name = String(args[0] == null ? '' : args[0]);
+    const { removed } = gearDeleteNames([name]);
+    return res.json({
+      result: { success: true, persisted: removed > 0, name, deletedCount: removed, sheetRemoved: removed > 0 },
+    });
+  }
+  if (method === 'bulkModifyGearLibraryCsvServer') {
+    gearStore.rpcCalls.push([method, ...args]);
+    if (gearHoldDeletes) return undefined;
+    const names = Array.isArray(args[0]) ? args[0].map((n) => String(n)) : [];
+    const action = String(args[1] || '');
+    if (action !== 'delete') {
+      return res.json({ result: { success: true, persisted: false, count: names.length, action, note: 'harness implements the delete action only' } });
+    }
+    const { removed, missing } = gearDeleteNames(names);
+    return res.json({
+      result: {
+        success: true, persisted: removed > 0, count: names.length, action,
+        deletedCount: removed, sheetRemoved: removed > 0, missing,
+      },
+    });
+  }
+  if (method === 'getFavouritePlaces') {
+    favStore.rpcCalls.push([method, ...args]);
+    return res.json({ result: favStore.items.slice() });
+  }
+  if (method === 'saveFavouritePlace') {
+    const place = args[0] || {};
+    favStore.rpcCalls.push([method, place.id]);
+    const idx = favStore.items.findIndex((p) => p.id === place.id);
+    if (idx === -1) favStore.items.push(place); else favStore.items[idx] = place;
+    return res.json({ result: { success: true, persisted: true, id: place.id } });
+  }
+  if (method === 'deleteFavouritePlace') {
+    const id = String(args[0] == null ? '' : args[0]);
+    favStore.rpcCalls.push([method, id]);
+    if (favFailDeletes) {
+      return res.json({ error: 'e2e: favourite delete forced to fail', code: 'E2E_STUB' });
+    }
+    const before = favStore.items.length;
+    favStore.items = favStore.items.filter((p) => p.id !== id);
+    return res.json({ result: { success: true, persisted: favStore.items.length < before, id } });
+  }
   if (method === 'getPluginTiers') {
     // Plausible tier list so the rail renders its canonical tabs. The real
     // server derives this from PLUGIN_TIERS (src/utils/Config.mjs); the
@@ -155,9 +296,6 @@ app.post('/api/rpc', (req, res) => {
         { id: 'saved-routes', tier: 'pro' },
       ],
     });
-  }
-  if (method === 'getGearLibraryFull') {
-    return res.json({ result: { items: [], categories: [] } });
   }
   res.json({
     error: `e2e harness has no implementation for RPC method "${method}"`,

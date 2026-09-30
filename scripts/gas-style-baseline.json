@@ -269,8 +269,8 @@
     },
     "src/views/index-shell.html": {
       "gasIncludes": 111,
-      "classicScripts": 16,
-      "esmIncludes": 77
+      "classicScripts": 18,
+      "esmIncludes": 79
     },
     "src/views/JournalView.html": {
       "gasIncludes": 0,

@@ -322,6 +322,39 @@
     _savePendingToLocal();
   }
 
+  /** The text of the panel's one sync-status line. It has two callers
+   *  (`_buildHtml` renders it for both layouts; the grid list is re-rendered
+   *  in place by the bulk-category change), and it used to be an undeclared
+   *  identifier inside the grid-list renderer — every full-view paint threw
+   *  `syncStatus is not defined` before it could assign its HTML, so the panel
+   *  stayed on its loading skeleton. One owner, computed on demand. */
+  function _syncStatusText() {
+    var pendingCount = _loadPendingFromLocal().length;
+    return pendingCount
+      ? pendingCount + ' change' + (pendingCount === 1 ? '' : 's') + ' pending sync'
+      : 'Saved locations available offline';
+  }
+
+  /** Drop rows whose delete is still outstanding. The cloud answer keeps
+   *  carrying a row until its delete request lands, so applying it unfiltered
+   *  resurrects an item the user already deleted (the local copy is pruned at
+   *  delete time, the server copy is not). The filter is released by the same
+   *  success that clears the pending entry — the panel's own request, or a
+   *  retry — so a delete is hidden exactly until it is confirmed gone. */
+  function _withoutPendingDeletes(places) {
+    if (!places || !places.length) return places || [];
+    var pending = _loadPendingFromLocal();
+    if (!pending.length) return places;
+    var deleted = {};
+    var hasDeletes = false;
+    for (var pi = 0; pi < pending.length; pi++) {
+      var c = pending[pi];
+      if (c && c.type === 'delete' && c.data) { deleted[c.data] = true; hasDeletes = true; }
+    }
+    if (!hasDeletes) return places;
+    return places.filter(function (p) { return !(p && deleted[p.id]); });
+  }
+
   function _loadFromLocal() {
     var places = [];
     try {
@@ -358,8 +391,12 @@
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('getFavouritePlaces').then(function (members) {
         if (members && Array.isArray(members) && members.length > 0) {
-          _allPlaces = members;
-          _saveLocal(members);
+          // The cloud answer is enough to see the list, but not enough to
+          // paint it: a pending delete has not landed yet, so the row is
+          // still in the answer. _withoutPendingDeletes is what keeps a
+          // refresh/remount from resurrecting a deleted favourite.
+          _allPlaces = _withoutPendingDeletes(members);
+          _saveLocal(_allPlaces);
         } else {
           _allPlaces = _loadFromLocal();
         }
@@ -899,7 +936,10 @@
   // (avoiding a full-panel remount flash) instead of calling mount() again.
   function _buildGridListHtml(places) {
     var groupBy = _getGroupBy();
-    var html = '<div class="fav-data-status" role="status" aria-live="polite">' + _esc(syncStatus) + '</div>';
+    // No status line here: `_buildHtml` renders ONE for the whole panel
+    // (condensed and full alike), so a second aria-live with the same sentence
+    // was both a duplicate announcement and the crash above.
+    var html = '';
     var groups = {};
     var groupOrder = [];
     for (var gi = 0; gi < places.length; gi++) {
@@ -1249,10 +1289,8 @@
     }
     var sorted = _sortPlaces(places);
 
-    var pendingCount = _loadPendingFromLocal().length;
-    var syncStatus = pendingCount ? pendingCount + ' change' + (pendingCount === 1 ? '' : 's') + ' pending sync' : 'Saved locations available offline';
     return '<div class="fav-v2-root">' +
-      '<div class="fav-data-status" role="status" aria-live="polite">' + _esc(syncStatus) + '</div>' +
+      '<div class="fav-data-status" role="status" aria-live="polite">' + _esc(_syncStatusText()) + '</div>' +
       '<div class="sr-only" role="status" aria-live="polite" id="fav-live"></div>' +
       '<div class="sheet-condensed">' +
         _buildCondensedView(sorted, sorted.length) +
@@ -2684,6 +2722,7 @@
   var _props = null;
   var _cloudSynced = false;  // tracks whether getFavouritePlaces RPC has run
   var _onlineWired = false;   // guards against duplicate 'online' listeners
+  var _bootDrained = false;   // the pending queue is attempted once per page load
   var _locationUnsubscribe = null;  // app event bus subscription cleanup
   var _sheetObserver = null;   // MutationObserver on .rail-sheet-wrapper fullscreen class
 
@@ -2691,7 +2730,7 @@
   // Sync status helpers
   // ═════════════════════════════════════════════════════════════════════
 
-  function _retrySync() {
+  function _retrySync(silent) {
     var pending = _loadPendingFromLocal();
     if (!pending.length) {
       if (typeof globalShowToast === 'function') globalShowToast('☁️ No pending changes to sync.', 'info');
@@ -2702,7 +2741,7 @@
     _pendingChanges = [];
     _savePendingToLocal();
 
-    if (typeof globalShowToast === 'function') globalShowToast('☁️ Syncing ' + count + ' change' + (count > 1 ? 's' : '') + '…', 'info');
+    if (!silent && typeof globalShowToast === 'function') globalShowToast('☁️ Syncing ' + count + ' change' + (count > 1 ? 's' : '') + '…', 'info');
 
     var chain = Promise.resolve();
     var retryFailed = [];
@@ -3117,6 +3156,24 @@
           _retrySync();
         }
       });
+    }
+
+    // ── Boot drain ────────────────────────────────────────────────────
+    // The 'online' event is the only other trigger, so a save/delete whose
+    // request failed while the user WAS online (a server hiccup, a 500, a
+    // validation drop) had no event to wait for and could sit pending for the
+    // rest of the session — the row stayed hidden by the read filter with the
+    // status line as the only hint. Attempt the queue once per page load when
+    // the browser reports a connection. Silent on the way in: the pending
+    // count is already stated by the status line, and re-announcing it at
+    // every mount reads as a nag. The outcome toast is kept — a failed boot
+    // retry must still say so.
+    if (!_bootDrained) {
+      _bootDrained = true;
+      if (_loadPendingFromLocal().length > 0 &&
+          (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        _retrySync(true);
+      }
     }
   }
 

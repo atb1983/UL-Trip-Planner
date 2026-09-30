@@ -4725,6 +4725,11 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-64** → §25.64 | The boot sequence asks each question once | D89 (P4) | medium | — |
 | **PR-SEP-65** → §25.65 | Idle costs nothing, and one dispatcher owns the keyboard | D90 (P3, C5) | medium | — |
 | **PR-SEP-66** → §25.66 | Stop preloading what the app does not use, and measure the stylesheet | D91 (P1, C9) | low | PR-SEP-62 (budget) |
+| **PR-SEP-67** → §25.67 | A delete stops resurfacing — the read half, the boot drain, and the account boundary | D92, D93, D94 (C2, C3, C10) | high | — |
+| **PR-SEP-68** → §25.68 | The pack's projections answer to the trip's shape, and its stand-in answers to the trip's activity | D95 (C4, C2) | medium | — |
+| **PR-SEP-69** → §25.69 | The Logic Tuner's bulk delete keeps the rules the server refused to delete | D96 (C2, C3) | medium | — |
+| **PR-SEP-70** → §25.70 | One shared pending-delete record, and a gate that fails when a delete path has no read half | D97 (C2, C7) | medium | PR-SEP-67, PR-SEP-69 |
+| **PR-SEP-71** → §25.71 | A queued gear delete that fails repeatedly reports itself instead of vanishing | D98 (C2, C3, C7) | medium | PR-SEP-67, PR-SEP-70 |
 
 What each PR must carry, per `AGENTS.md`:
 
@@ -5032,13 +5037,287 @@ disagree can be fixed deliberately.
     P3 idle work, P4 repeated work — and it says so rather than stretching C-codes to cover a byte
     count; each finding still records the behavioural class where one applies. Second, the byte
     measurement found a **correctness** defect the behavioural passes had not: the built document
-    ships `default gearClosetStore;` (an `export default` stripped to a bare statement by
+    shipped `default gearClosetStore;` (an `export default` stripped to a bare statement by
     `server/legacy/template-strip-helpers.mjs:305-312`), which is a SyntaxError that kills the whole
     classic block, leaves `window.gearClosetStore` unassigned, and makes the app run its own
     fatal-error path on every load. A performance pass that only measured would have shipped that as
-    a footnote; it is finding D85 instead.
+    a footnote; it is finding D85 instead. (Both halves of D85 are now closed — see item 20.)
+
+20. **D85 is closed, and the half that survived was the second one.** The `export default`
+    mangling is gone from the pipeline (the served `public/index.html` no longer contains
+    `default gearClosetStore;`, and `server/legacy/template-strip-helpers.mjs` handles both
+    default-export shapes), which is the half D85 named first. The half that kept the store
+    unreachable was **independent of the build** and is the one PR-SEP-60 specified as its second
+    item: the bridge assigned `window.gearClosetStore` one statement *above* the `export const` it
+    reads (`src/stores/gearClosetStore.mjs`), so the assignment threw inside the temporal dead zone
+    and the `catch (_)` swallowed it — in source, in the dev path, and in every build. Consequence
+    while it was live: `GearClosetPanel._closetStore()` answered `null`, every closet mutation took
+    the raw per-site fallback, and `mutationToken()` — the guard that discards a fetch overtaken by
+    a delete — was never even consulted. **Fixed** by moving the assignment below the declaration;
+    measured on the served app with `.freebuff/probe-store-bridge.cjs`: the global is undefined
+    before the move and an object after it, with all eight seams (`read`/`write`/`mutationToken`/
+    `isTokenCurrent` + the four tombstone seams) present and the epoch moving on both an add and a
+    clear. The live assertion PR-SEP-60 asked for now exists as a **suite**, not a one-off:
+    `src/stores/gearClosetStore.tombstones.tests.js` loads the store into a sandbox and reads the
+    API off `window.gearClosetStore`, so moving the bridge back above the declaration fails 40+
+    assertions instead of shipping.
+
+21. **The gear closet has a third persisted key, and it is not part of the pair.**
+    `td_gear_closet_tombstones` — owner `src/stores/gearClosetStore.mjs` (the one place that holds
+    the key, the shape and the TTL prune), shape `{ [normalizedName]: epochMs }`, keys supplied by
+    the caller through the closet's own canonical normalizer (`_normItemName` →
+    `GearNameKey.normGearName`) because a second normalizer in the record's own module is exactly
+    how two readers of one record start disagreeing. It is deliberately NOT folded into
+    `td_gear_closet` / `trip_dialed_master_gear_cache`: those two ARE the closet and must stay
+    byte-identical to each other (the 67→53 incident), while this is a record ABOUT the closet —
+    mixing them would make an empty closet and an unreadable one indistinguishable. Lifecycle, all
+    three ends of it: (a) the server confirms the row is gone, (b) the name is written back into the
+    local closet by any writer at all, (c) it ages past 7 days. (b) is what makes a missed clear
+    site harmless rather than an item the user can never see again, and (c) bounds a delete the
+    queue drops after three failed attempts. **Removal plan:** listed in both account-boundary wipe
+    lists (`js/trip-dialed-storage.mjs` `USER_OWNED_KEYS`, `src/auth/Login.html`
+    `LOGIN_RESET_OWNED_KEYS`) — a leftover tombstone would filter a name out of the NEXT account's
+    first fetch. Why it exists: the user report that opened this work — *"we delete items locally
+    but not on the server? … I restart, the app fetches again and I see a few remaining items"* —
+    was a delete that had not LANDED yet, so the fetch still carried the rows. The queue is the
+    DELIVERY record (`OfflineQueueService`); this is the READ record, written with the local prune
+    and cleared on the same answer the queue clears its intent on. Evidence:
+    `src/panels/GearClosetPanel.delete-tombstones.tests.js` (runtime filter + wiring order),
+    `e2e/gear-delete-pending.spec.mjs` (the held-RPC journey: the server still holds all 12 rows, the
+    reload paints 0, then the queued delete lands and every tombstone clears — **12 repainted with
+    the filter disabled, 0 with it in place**), and the epoch bump the store now does on a tombstone
+    change, so a fetch in flight when a delete is confirmed is discarded rather than applied.
+
+22. **The bulk-delete sweep across the other surfaces (D92) — three of them painted a delete back.** The
+    closet's report ("we delete items locally but not on the server … I restart and I see a few remaining
+    items") is not a gear bug; it is what a delete looks like when the LOCAL prune and the SERVER row are
+    allowed to disagree. Every other bulk-delete surface was asked the same question — what does the next
+    fetch/merge do with the row the user just threw away? — and the answer is per-surface, because each
+    one's read path is different:
+
+    | surface | delete path | what the next read did | verdict |
+    |---|---|---|---|
+    | Discovery (`src/panels/DiscoveryPanel.mjs`) | `_bulkDelete` prunes `td_discovery_places` (local-only BY DESIGN — no server row stores a discovery place) | `fetchNearbyLocations` answers with the same landmarks, and `_mergeLandmarks`' contract is "adds only NEW spots": the deleted spot is absent locally, reads as new, and refresh/search re-added it under a fresh `disc-<ts>` id | **fixed** — `td_discovery_dismissed`, keyed by the merge's OWN dedupe cell (`lat.toFixed(3) + ',' + lon.toFixed(3)`), written in the same block as the prune, consulted before the add (`_dismissPlaces` / `dismissed[approxKey]`). Deliberately never cleared by a later fetch (there is no server row to confirm) and kept across "Clear all" — emptying the feed is not an undo of the spots the user threw away |
+    | Favourites (`src/panels/FavouritesPanel.mjs`) | `_deletePlacesBatch` prunes + persists, then one `deleteFavouritePlace` per id; a rejection becomes `{type:'delete'}` in `td_fav_pending_sync` | `_loadPlaces` applied the cloud answer unfiltered — and the cloud still has the row until the delete lands — so the next mount/refresh painted it back, with only the earlier warning toast to explain it | **fixed** — `_withoutPendingDeletes(members)` in `_loadPlaces`, released by the same success that clears the queue entry; the queue is also attempted once per page load (`_retrySync(true)`, `_bootDrained`) because `online` was its ONLY trigger and a failure that happened while online had no event to wait for |
+    | Saved Locations dialog (`src/views/DialogSavedLocation.html`, legacy but live) | `_doBulkDelete` prunes `state.items` and calls `_saveToStorage` BEFORE the requests go out; the failure branch only toasted | its own comment promised "Failed deletes are re-inserted at the top of the list with a toast" — the code never did, so the loss was local and persisted, and the row returned only when some later refetch happened to run | **fixed** — the pre-prune rows are snapshotted (`removedItems`) and the failed ones are restored, re-saved and re-rendered, in the completion branch |
+
+    **Recorded, deliberately not changed in this pass.** The legacy All Gear Manager bulk bar
+    (`src/components/gearClosetDialogs.mjs:496 globalBulkAction`) ignores the handler's per-name `missing` /
+    computed `persisted` answer and removes every checked row on resolve, so a partial delete looks complete
+    until the next fetch — that surface is retired and already carries a removal question (§16 D91, §6 D5), so
+    its fix belongs to that decision and not to a sweep. The Logic Tuner's `globalBulkDeleteRules`
+    (`src/components/logicTuner/logicTuner.html`) removed rows and wrote `__deleted` overrides for ALL selected
+    rules even when a `deleteLogicRule` RPC failed — **fixed by PR-SEP-69 / item 26** (D96), which is also where
+    the second owner in that path lives (`globalSoftDeleteBulk` removes rows from the checkboxes it is handed).
+    `src/controllers/ModalsController.html`'s legacy `clp-fav` table is
+    correct as written — it removes only the rows whose RPC answered truthy (it writes through the
+    favourite-places repository, which now targets the canonical `favourite_places` store — the
+    `favorite_places` twin was consolidated and its rows merged in by
+    `scripts/migrate-favourite-places.mjs`, then the collection itself was dropped by that script's
+    `--drop-legacy` contract step (which re-runs the verify pass and refuses while any legacy row lacks a
+    canonical twin). Nothing in the tree names it now — no index, no account-deletion/export entry — and the
+    runbook's favourable-places section records the deploy order and the post-drop rollback
+    (`docs/runbooks/database-migrations.md`). `server/server.js:2850`'s
+    `deleteMany` sits inside an `if (false)` retired branch — there is no live path there.
+
+    **Evidence.** `src/panels/DiscoveryPanel.dismissed.tests.js` (7 tests — the real `_mergeLandmarks`
+    extracted and executed; the mutation run with the filter line removed re-adds the deleted spot),
+    `src/panels/FavouritesPanel.pending-sync.tests.js` (7 — the real filter; its mutant paints the row back;
+    wiring + both wipe lists), `src/views/DialogSavedLocation.bulk-delete.tests.js` (4 — the real method body
+    called with a rejecting `api.rpc`; its mutant keeps the loss), `js/trip-dialed-storage.tests.js` and
+    `src/auth/Login.tests.js` (the three keys seeded and asserted wiped), and
+    `e2e/favourites-delete-pending.spec.mjs` (the real browser: a forced delete failure → the reload paints 2
+    of 3 while the harness still holds 3 → deletes allowed again → the boot drain lands the queued delete and
+    the server drops to 2 → a final reload is clean).
+
+    **Consolidated (PR-SEP-70 / item 27, D97).** The two keyed records this item fixed — the closet's
+    tombstones and Discovery's dismissals — were the SAME record implemented twice. Both now build through
+    `src/stores/pendingDeletes.mjs`, and the class is enforced from here on by `npm run audit:pending-deletes`,
+    which refuses a delete path that cannot name its read half.
+
+23. **The Favourites panel's own renderer was dead, and the sweep's probe is what found it (D93).** Mounting
+    the real panel against the built app produced `pageerror: syncStatus is not defined` and an eternal
+    loading skeleton. `_buildGridListHtml` rendered `_esc(syncStatus)` from a variable declared only in
+    `_buildHtml` — and `_buildFullView` calls the grid-list renderer on every full-view paint — so the panel
+    threw before it could assign its HTML and stayed on the skeleton `_buildHtml(null)` had painted. The
+    defect is **pre-existing, not a sweep regression**: the same shape exists in the worktree snapshot
+    (`.kilo/worktrees/raspy-drawbridge/src/panels/FavouritesPanel.mjs:901` referencing a declaration at
+    `:1252`). **Fixed** by giving the status sentence one owner — `_syncStatusText()` — and deleting the
+    duplicate `aria-live` line the grid list carried: the panel already renders one `.fav-data-status` above
+    both layouts, so the second copy was a double announcement as well as the crash. Measured after the fix:
+    the mount paints the full view with no page errors and one status line, and the new e2e journey runs end
+    to end.
+
+24. **Three outstanding-change records, and the account boundary they were missing from (D94).** A queued
+    mutation is the PREVIOUS account's intent the moment a different user signs in: the gear/trip queue's
+    handlers call their RPCs with whoever is authenticated when they flush, so a leftover `gear_item_delete`
+    removes the next user's same-named row and a leftover `gear_item_edit` overwrites it, while a leftover
+    `td_fav_pending_sync` save pushes the previous user's places into their list. Two of the three keys were
+    absent from both boundary lists (`js/trip-dialed-storage.mjs` `USER_OWNED_KEYS`, `src/auth/Login.html`
+    `LOGIN_RESET_OWNED_KEYS`) and the third is new with item 22. All three are registered now, on the same
+    reasoning as `td_gear_closet_tombstones` (item 21):
+
+    | key | owner | shape | lifecycle | removal plan |
+    |---|---|---|---|---|
+    | `td_discovery_dismissed` | `src/panels/DiscoveryPanel.mjs` (`DISMISSED_KEY`, `_readDismissed`/`_saveDismissed`/`_dismissPlaces`) | `{ 'lat3,lon3': epochMs }` | written with the delete's local prune; consulted by `_mergeLandmarks`; never cleared on a fetch, kept across "Clear all" | listed in both account-boundary wipe lists; clearing the key restores a deleted spot's eligibility |
+    | `td_fav_pending_sync` | `src/panels/FavouritesPanel.mjs` (`SYNC_PENDING_KEY`) | `[{ type: 'save'\|'delete', data }]` | written on a failed save/delete, cleared on the same success; now also drained once per page load | listed in both wipe lists (a leftover save is a cross-account write) |
+    | `offline_mutations_v1` | `src/services/OfflineQueueService.mjs` (`STORAGE_KEY`) | `[{ id, type, payload, meta, createdAt, attempts }]` | written by the gear family, replayed by its registered handlers, dropped after 3 attempts | listed in both wipe lists; §12's outbox migration replaces it with the namespaced IDB outbox, which the namespace sweep already covers |
 
 ---
+
+25. **The pack's projections answered to the wrong inputs (D95).** User report, both surfaces' markup side by
+    side: the live simulator (correctly) named `Trail Pants / Shorts` for a WALKING day trip at 15–18 °C and
+    planned no stove/cookware, while the Gear Pack substituted the user's own **Cycling Tights** (cold-band,
+    cycling-rated) as the bottom layer's answer — the row still carried `data-gp-missing="Trail Pants /
+    Shorts"` and offered *Pack Cycling Tights* — and listed an owned `UL Canister Stove` + `UL Cook Pot + Pan`
+    wearing the ✨ RECOMMENDED badge. Two pack-side projections were answering to inputs the engine never
+    gave them:
+
+    | projection | what it read | what it therefore got wrong |
+    |---|---|---|
+    | the missing-row stand-in (`GearPackCore._detectMissingMandatory` → `_satisfiesLayer`) | layer/name only — band is consulted for headwear, **activity never** | a cycling-rated bottom satisfied a walking trip's bottom layer, so the item the row's own badge logic (`_tagItem` → `matchForBandActivity`) had already refused came back as the row's answer, displayed and packable |
+    | `GearKit.selectStrategyItems` (the one-item-per-role projection that keeps an owned row visible and narrows the missing rows) | band × activity — **no trip shape** | an owned `any/any` stove/cookware matched the day trip's band × activity, so the projection re-selected the kitchen the ladder (`requiredLayersForMode`) and the catalog (`suggestFor`) had both trimmed via `STRATEGY_SHAPE_POLICY.day` |
+
+    **Fixed** by giving each projection its missing input: `selectStrategyItems` takes an optional `shape`
+    (absent = NO TRIP, exactly as `shapeTrimmedLayers` documents — callers with nothing to project keep the
+    whole-catalog behaviour) and skips a role the trip's shape removes; the Gear Pack passes its own
+    `_tripShape(draft)` at both call sites. The stand-in gate is the **activity axis** (`GearKit.matchForActivity`,
+    new beside `matchForBandActivity`), deliberately NOT the band × activity conjunction: an off-BAND item of
+    the right activity is the optimizer's own risky reuse, and the parity gate's sibling half compares the two
+    surfaces on exactly those rows — the first attempt used the conjunction and dropped that sweep's own sample
+    from **72 owned rows to 24, failing its anti-no-op floor**, which is how the narrower rule was found rather
+    than assumed. Evidence: the new `GearPackWidget.tests.js` group mounts the user's scenario (day walk
+    15–18 °C, a closet of Cycling Tights + stove + pot) and asserts the pack names the engine's pick and lists
+    no kitchen, with an overnight control (same closet keeps the stove) and an off-band control (a cold,
+    walk-rated bottom is still the stand-in); `GearKit.tests.js` pins the shape opt-in and the activity axis;
+    `audit:gear-parity` stays green at 72 compared owned rows, 0 drift.
+
+    Also found in the same markup: `GearPackCore._t` treated the shell's key echo as a translation (`globalT`
+    returns the raw key when neither locale carries it — audit D80's own contract), so the row's reason rendered
+    on screen as `widget.gearpack.recBottom` (verbatim in the user's tooltip). A key is not a translation; the
+    English literal wins now, and the new group asserts no raw `widget.gearpack.` key can reach the markup with
+    an echoing resolver installed. Two existing tests carried the old behaviour as their premise and were
+    corrected to the trip that actually has a kitchen (`nights: 1`), the same correction their sibling fuel
+    case already carried.
+
+26. **The Logic Tuner's bulk delete removed rules the server had refused to delete (D96).** Recorded in item 22
+    and fixed on its own. `globalBulkDeleteRules` ran one `deleteLogicRule` per selected row, counted the
+    successes, then removed **every** selected row from the DOM and wrote `{ __deleted: true }` overrides for
+    **every** key — failures included. Two consequences, both silent: the rule vanished from the tuner while
+    the server still had it (only a full refresh could bring it back), and a stale `__deleted` override could
+    keep a live rule out of a later import. The failure branch wrote a console line and nothing else, and a
+    *resolve-shaped* refusal (`{ success: false }`) was not even that — it counted as a success.
+
+    **Fixed** with per-key accounting: `successKeys` / `failedKeys`, a resolve-shape check (a resolve that
+    answers `success: false` or `ok: false`, or carries an `error`, is a failure), the row removal and the
+    tombstone write behind an explicit
+    `if (successKeys.indexOf(key) === -1) return;` guard, and a toast that states the split (`Deleted N of M
+    selected rules. K could not be deleted and remain in the list.`). The follow-up
+    `window.globalSoftDeleteBulk(succeededCbs, activeSection)` is handed the **confirmed** checkboxes only —
+    that helper (`src/components/gearLogicActions.mjs:544`) removes rows from the checkboxes it is given, so
+    passing the failed one would re-create the defect one call later. The three `console.log` tombstone lines
+    in the touched block went with it (the file's remaining `console.log` findings belong to other functions,
+    still counted by `audit:console`).
+
+    **Evidence.** `src/components/logicTuner/logicTuner.bulk-delete.tests.js` (new) extracts the real
+    `globalBulkDeleteRules` from the classic include and runs it against a mock DOM and a mock
+    `window.API.rpc`: a rejected `deleteLogicRule` leaves its row, its checkbox and its absent tombstone while
+    the confirmed key is removed and tombstoned; the soft update receives `['a']`, never `['a','b']`; a
+    resolve-shaped refusal is a failure too; the all-success run still removes both rows and reports the count;
+    and the mutation run (guard line stripped) removes the failed row — the defect, reproduced on demand.
+
+    **Reachability, stated honestly.** The fragment is RETIRED: no built artifact includes it (nothing in
+    `public/` carries this code), `ModalsController` no longer warms the `'logic-tuner'` fragment, and
+    `js/api.service.tests.js` pins the stronger contract — its single failing assertion today is "the
+    logic-tuner fragment source is deleted, not merely unreferenced" (a pre-existing failure, not caused by
+    this PR). So this fix is the correct answer for the copy on disk, not a repair of a served surface: if the
+    fragment is deleted as that test demands, the new suite skips itself rather than becoming a second red
+    (verified: 4 skipped, 0 failed, with the path absent). Choosing between deletion and revival is the
+    removal decision §16 D91 / §6 D5 already tracks; this item does not make it.
+
+27. **The same pending-delete record was implemented twice, and nothing could see a delete path that shipped
+    without its read half (D97).** Every delete has two halves — the LOCAL prune the user sees and the
+    SERVER/FEED answer that confirms it — and every read that lands between them still carries the row. This
+    audit found that class one user report at a time: the closet repainted a deleted item (D85), Discovery
+    re-added a deleted landmark (D92), Favourites applied the cloud answer unfiltered (D92), the Saved
+    Locations dialog persisted a loss it only toasted (D92), the Logic Tuner removed rows for deletes the
+    server refused (D96). Two of those five are literally the SAME record — a keyed set of "this key's delete
+    is owed" with a prune-on-read rule and a clear-on-confirmation rule — implemented twice, in
+    `src/stores/gearClosetStore.mjs` and `src/panels/DiscoveryPanel.mjs`, with the same shape and the same
+    TTL semantics. And a new delete path could still ship without a read half: nothing in the repository could
+    see the missing half, because the only proof was a user report.
+
+    **Fixed on both axes.** One owner: `src/stores/pendingDeletes.mjs` — `create({ key, ttlMs, storage, now })`
+    returning `read()` (prune-on-read, and the prune is persisted), `record(keys)`, `release(keys)` (reporting
+    `changed`, so a no-op clear cannot discard a legitimate in-flight fetch), `has()` and `clear()`. Keys are
+    the CALLER's — the module never re-normalizes, because a second key space is how two readers of one record
+    start disagreeing. `ttlMs` defaults to the 7-day bound; `null`/`0` means never age. The gear closet
+    delegates its tombstone seams (it keeps the key, the TTL, the local-closet void rule and the mutation
+    epoch); Discovery delegates with `ttlMs: null`, because a discovery place has no server row to confirm its
+    delete. Both reach the module through the sanctioned `window.PendingDeletes` bridge (classic IIFEs cannot
+    import), include-loaded before both in `index-shell.html`; a missing bridge THROWS rather than silently
+    forgetting the deletes.
+
+    One gate: `scripts/pending-deletes-registry.mjs` registers every user-facing delete path — the gear
+    closet's bulk/single/replay/owner seams, Discovery's bulk delete, Favourites' single and batch deletes (a
+    payload QUEUE, deliberately not folded into the helper) and its boot drain, the Saved Locations dialog's
+    restore-on-failure, the Logic Tuner's retired fragment, the All Gear Manager's known gap, the server-side
+    deletes and the account wipe — each with its read-half marker, its storage record, its regression suite and
+    a note. `npm run audit:pending-deletes` (in `check:all`/`check:gates`) scans the tree for the delete-write
+    seams and fails when one is unregistered, when a registered delete marker, read-half marker or test file
+    has vanished, when a shared record's owner stops building through the helper (or the helper is no longer
+    loaded first), or when its anti-no-op floors trip (>= 20 seams, >= 10 surfaces, >= 6 read halves, >= 2
+    shared records). Today it reads 30 seams / 14 surfaces / 9 read halves.
+
+    **Evidence.** `src/stores/pendingDeletes.tests.js` (52 assertions: prune-on-read persisted, `release()`
+    reporting `changed`, lazy storage resolved at call time, malformed/hostile storage reading as nothing
+    owed, key passthrough, both adopters' bridge + include order, both account wipe lists),
+    `src/stores/gearClosetStore.tombstones.tests.js` (45; the shared-record group adds the fail-loud
+    contract), `src/panels/DiscoveryPanel.dismissed.tests.js` (8; the mutation run still re-adds the deleted
+    spot), and `scripts/audit-pending-deletes.tests.js` (23, mutation-proved: removing Discovery's dismissed
+    filter fails the vanished-read-half check; an unregistered `_bulkDelete` fails coverage; dropping the
+    store's bridge or moving the include after its consumer fails the shared-record check; a silent scan fails
+    the floor). `npx vite build` + `npm run check:public-freshness` confirm the stripped classic include
+    publishes the bridge and that `default pendingDeletes` never appears in `public/index.html`.
+
+28. **A queued gear delete that failed three times was dropped by the queue AND kept hidden by its tombstone
+    (D98).** The delete has two records, each built to survive one failure, and neither knew how the other
+    ended. `OfflineQueueService.flush()` retried an item while `attempts < 3` and, at the ceiling, pushed
+    nothing into the surviving queue: the intent left the record entirely — no error surfaced, nothing for a
+    later session to replay. The tombstone (`td_gear_closet_tombstones`) then kept hiding the row for the
+    rest of its 7-day TTL, so the item the user had deleted came back days later, or never, with nothing on
+    screen to explain it. The returning item was the only signal, and it arrived far too late to be one.
+
+    **Fixed on both sides of the give-up.** The queue KEEPS the item: at the ceiling it writes `failedAt` +
+    `lastError`, counts it as FAILED rather than pending (`getFailed()` / `getFailedCount()`), and reports it
+    once through the new `registerFailureHandler(type, fn)` to the surface that owns it. Nothing is dropped,
+    and `remove(id)` is the only way out. The gear closet registers that handler beside its replay handlers:
+    it RELEASES the tombstone for the name, forces a re-read of the server so the row is back ON SCREEN (not
+    merely un-hidden in storage), and toasts the outcome — *Could not delete "X". It is still in your closet
+    and will be retried when you are back online.* (the name is escaped; the toast renders markup). The
+    retry is real and bounded: `start()` (a new session), both `online` transitions and the deferred drain
+    `registerHandler()` schedules now pass `flush({ includeFailed: true })`, and `retryFailed()` is the
+    explicit seam; a plain flush never loops on abandoned work, so the fix cannot become an infinite retry.
+
+    **The durable surface.** The footer popover's failed-sync row (`[data-net-failed-sync]`) counted only the
+    trip outbox. It now counts the mutation queue's abandoned items too, and the row's label — shipped
+    `hidden` with nothing that ever un-hid it, so the count rendered as an unlabelled stray line — is
+    unhidden with the count and carries an i18n key. That is the half that survives a reload and a panel that
+    never mounts again.
+
+    **Evidence.** `src/services/OfflineQueueService.tests.js` (the give-up contract: exactly three attempts,
+    pending 0 / failed 1, payload + reason + `failedAt` intact, one report, a plain flush that does not
+    retry, `retryFailed()` clearing the record once the handler works, a retry that fails again re-reporting,
+    and `remove(id)` as the only exit), `src/services/offline-queue-durability.tests.js` (the ceiling branch
+    must preserve, record and notify; the recovery triggers must pass `includeFailed` and the plain path must
+    not), `src/panels/GearClosetPanel.delete-tombstones.tests.js` (the real handler extracted and run:
+    tombstone released, forced re-read, one toast naming the item, a hostile name escaped), and
+    `src/shell/shell.tests.js` (the popover counts the mutation queue and un-hides the label).
+
+    **Recorded, deliberately not changed.** A tombstone whose intent never reaches the queue at all — no
+    handler in that session, so nothing ever attempts the delete — still ages out silently at 7 days. That
+    path is bounded by the shared record's TTL by design and is a different record from this one; if it
+    recurs it belongs to the tombstone's own expiry rather than to the queue.
 
 ## 19. How to re-run this audit
 
@@ -6796,7 +7075,7 @@ forever), and §24.11.2 #6 (the two remaining declared baseline writers).
 
 ---
 
-## 25. Appendix C — the PR specs (PR-SEP-1 … PR-SEP-66)
+## 25. Appendix C — the PR specs (PR-SEP-1 … PR-SEP-71)
 
 > **Provenance.** Absorbed verbatim from `docs/pr-sep-1.md` … `docs/pr-sep-8.md` on 2026-09-29; those
 > paths were deleted on the same day (§18 item 16). Spec *k* is §25.*k* here, and §17's index orders them.
@@ -14064,3 +14343,521 @@ changing what `/fragments` is for.
 #### Series
 
 Independent; its budget half depends on PR-SEP-62's gate existing.
+
+---
+
+### 25.67 PR-SEP-67: A delete stops resurfacing — the read half, the boot drain and the boundary
+
+**Fixes** audit §18 **D92, D93, D94** (C2, C3, C10) · high · no dependencies · series index: §17 · **spec: §25.67**.
+
+#### Scope
+
+Every user-facing bulk delete has a read half — something that puts the rows back — and this PR closes the
+three that did not have one, plus the boundary sweep their records were missing from.
+
+#### Why
+
+D85's fix (PR-SEP-60, §18 item 20) established the shape: a delete is two halves, the local prune and the
+server's confirmation, and any fetch that runs between them sees a server that disagrees. The closet got its
+tombstones; the sweep in §18 item 22 found three other surfaces where the same disagreement had no record —
+Discovery (whose "server" is an RPC that re-adds anything missing), Favourites (whose cloud answer was applied
+unfiltered), and the legacy Saved Locations dialog (whose failure path only toasted). The probe for the
+favourites half also found D93, a pre-existing reference error that kept the panel from painting its full view
+at all, and D94, the boundary hole in the outstanding-change records those fixes and the gear queue write.
+
+#### Decided shape
+
+- **The read half is a record, and the record's key shape is the reader's.** Discovery's dismissal is keyed by
+  `lat.toFixed(3) + ',' + lon.toFixed(3)` — the same cell `_mergeLandmarks` dedupes with — because a second key
+  shape is how two readers of one record start disagreeing (AGENTS.md §4.1).
+- **Written with the prune, released by the confirmation.** Favourites' filter is released by the same success
+  that clears the queue entry, so a row is hidden exactly while its delete is owed; Discovery's record is never
+  released by a fetch (there is no server row to confirm) and survives "Clear all".
+- **A failed delete is restored, not hidden.** The Saved Locations dialog restores the rows the server still
+  has — in their original order, re-saved and re-rendered — because its storage write already persisted the
+  optimistic loss.
+- **A queue that has no event to wait for is drained on boot.** Favourites' `online`-only trigger becomes one
+  attempt per page load (silent on the way in, outcome toast kept).
+- **One owner for the status sentence** (D93): `_syncStatusText()` is called where the string is rendered, and
+  the duplicate `aria-live` node the grid list emitted is gone.
+- **Outstanding-change records are user-owned state.** `td_discovery_dismissed`, `td_fav_pending_sync` and
+  `offline_mutations_v1` join `td_gear_closet_tombstones` in both boundary lists; a queued mutation must not
+  outlive the session that queued it.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/panels/DiscoveryPanel.mjs` | `DISMISSED_KEY` + `_approxCell`/`_readDismissed`/`_saveDismissed`/`_dismissPlaces`; `_bulkDelete` records before the prune; `_mergeLandmarks` skips dismissed cells |
+| `src/panels/FavouritesPanel.mjs` | `_withoutPendingDeletes` applied in `_loadPlaces`; `_bootDrained` + silent `_retrySync` in `mount`; `_syncStatusText()` and the grid list's duplicate status line removed |
+| `src/views/DialogSavedLocation.html` | `_doBulkDelete` snapshots the pruned rows and restores the failed ones |
+| `js/trip-dialed-storage.mjs`, `src/auth/Login.html` | the three records in `USER_OWNED_KEYS` / `LOGIN_RESET_OWNED_KEYS` |
+| the four new/extended `*.tests.js`, `e2e/harness.mjs`, `e2e/favourites-delete-pending.spec.mjs` | the assertions and the journey below |
+
+#### Tests — and what makes them able to fail
+
+- **Discovery**: the real `_mergeLandmarks` (extracted, executed) refuses a dismissed cell while still adding
+  other new spots, and the mutant with the filter line removed re-adds the deleted one — 7 assertions.
+- **Favourites**: the real `_withoutPendingDeletes` hides exactly the pending-delete ids, and the mutant paints
+  the row back — 7 assertions, plus the boot-drain wiring and both wipe lists.
+- **Saved Locations**: the real `_doBulkDelete` body is called with a rejecting `api.rpc`; all rows return,
+  storage is re-saved with them, and a partial failure restores only the failed row; the mutant keeps the loss —
+  4 assertions.
+- **Boundary**: both test files seed the three keys and assert `resetOwned()` / `clearLocalStoragePreservingLocale()`
+  remove them — removal from either list fails the suite.
+- **Browser**: `e2e/favourites-delete-pending.spec.mjs` drives the whole journey against the built app and the
+  harness's forced-failure switch (the harness's favourites fixture exists for exactly this state).
+
+#### i18n keys
+
+None (the toast in the legacy dialog is existing copy, its text extended to say the rows were restored).
+
+#### Data, storage and migration
+
+Two new records (`td_discovery_dismissed`, and the now-registered `td_fav_pending_sync`), no format change to
+any existing key. Both are additive: an absent key behaves exactly as before, so no migration is needed and
+rollback does not strand data.
+
+#### Deployment
+
+Client-only; no server contract changes.
+
+#### Validation
+
+`node src/panels/DiscoveryPanel.dismissed.tests.js` · `node src/panels/FavouritesPanel.pending-sync.tests.js` ·
+`node src/views/DialogSavedLocation.bulk-delete.tests.js` · `node js/trip-dialed-storage.tests.js` ·
+`node src/auth/Login.tests.js` · `npx vite build` + `npm run check:public-freshness` ·
+`npx playwright test e2e/favourites-delete-pending.spec.mjs`.
+
+#### Rollback
+
+Revert; the records stop being written and the panel returns to its previous behaviour (deleted rows can
+reappear, and the Favourites panel returns to D93's dead renderer — so the D93 half should not be reverted
+alone).
+
+#### Non-goals
+
+The retired All Gear Manager bulk bar's partial-delete handling (recorded in item 22, owned by that surface's
+removal decision); the Logic Tuner's bulk delete (another writer's active file; recorded); consolidating
+`favorite_places` and `favourite_places`; the `offline_mutations_v1` → IDB outbox migration (§12).
+
+#### Series
+
+Independent; it is the same contract PR-SEP-60 established, extended to the surfaces that never got it.
+
+### 25.68 PR-SEP-68: The pack's projections answer to the trip's shape, and its stand-in answers to the trip's activity
+
+**Fixes** audit §18 **D95** (C4, C2) · medium · no dependencies · series index: §17 · **spec: §25.68**.
+
+#### Scope
+
+The two Gear Pack projections that could disagree with `strategyPlan` for the SAME input: the missing-row
+stand-in's fit test (`GearPackCore._detectMissingMandatory`) and the one-item-per-role strategy projection
+(`GearKit.selectStrategyItems`). The Gear Optimizer already trimmed owned roles by shape before projecting, so
+the engine's answer was correct on both sides of the drift; only the pack's projections were reading less than
+the plan.
+
+#### Why
+
+An audit question — "what does each surface DO with the plan it was given?" — found two places where the pack
+substituted its own, weaker question. The stand-in asked "is this the right layer?" when the row's own badge
+already asked "is this for this trip?"; the projection asked "does this fit the band and activity?" when the
+ladder and the catalog both also ask "does this trip have the role at all?". The user reported the resulting
+drift twice over: an owned Cycling Tights offered as a walking day trip's bottom answer, and an owned stove and
+pot recommended for a day trip that plans no kitchen.
+
+#### Decided shape
+
+- **The shape is an input to the projection, not a second trim at the call site.** `selectStrategyItems({
+  shape })` reads the same `shapeTrimmedLayers` table the ladder and the catalog read, and an absent shape stays
+  **NO TRIP** (the whole-catalog behaviour) rather than folding to a day trip — the same contract
+  `shapeTrimmedLayers` documents, so a caller with nothing to project is unchanged.
+- **The pack passes its own shape.** Both call sites send `_tripShape(draft)` — the same value `_tripPlan`
+  builds the plan with — so the owned-row list and the missing-row projection cannot disagree with the plan
+  they were built from.
+- **The stand-in is gated on the ACTIVITY axis, never the band.** `GearKit.matchForActivity` is the new seam
+  beside `matchForBandActivity`: an item rated for another activity is never this trip's layer, while an
+  off-BAND item of the right activity is the optimizer's own risky reuse and must stay the stand-in or the
+  parity gate's sibling half loses the rows it compares.
+- **A key is not a translation.** `GearPackCore._t` rejects a resolver result equal to the key it was asked for
+  and falls back to the English literal, so D80's missing dictionary entries degrade to English instead of
+  rendering the key.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/services/GearKit.mjs` | `selectStrategyItems` takes `shape` and skips a shape-trimmed role; new `matchForActivity(item, actKey)` (activity axis alone) exported beside `matchForBandActivity` |
+| `src/views/widgets/GearPackCore.mjs` | the stand-in loop requires `matchForActivity(oit, plan.actKey)`; `_t` refuses the resolver's key echo |
+| `src/views/widgets/GearPackWidget.mjs` | both `selectStrategyItems` calls pass `shape: _tripShape(draft)` |
+| `src/views/widgets/GearPackWidget.tests.js`, `src/services/GearKit.tests.js` | the new group + pins, and two stale premises corrected (`nights: 1` — the trip that has a kitchen) |
+
+#### Tests — and what makes them able to fail
+
+- **The user's scenario, mounted**: day walk at 15–18 °C with a closet of Cycling Tights + `UL Canister Stove`
+  + `UL Cook Pot + Pan` — the pack must name the engine's own bottom pick (read from the injected GearKit, not
+  a literal), must not contain "Cycling Tights", and must not list the stove or the cookware. The preconditions
+  assert the ENGINE's side (the pick's name, no kitchen in the requirement spec or the suggestions, the day
+  trim's own layer list), so the test cannot pass by the engine changing with it.
+- **Two controls that keep the fix narrow**: an overnight trip with the same closet still selects the stove, and
+  an off-band but walk-rated owned bottom is still the stand-in. Removing either half of the rule fails here.
+- **The i18n half**: the sandbox installs an echoing `globalT` (`k => k`, the shell's missing-key contract) and
+  asserts no raw `widget.gearpack.` key can reach the markup.
+- **The gate that found the band/activity distinction**: `npm run audit:gear-parity` — the conjunction version of
+  the gate dropped the sibling half's sample 72 → 24 and failed its anti-no-op floor; the activity-only rule
+  restores 72 compared owned rows with 0 drift. That failure is the reason the band is not part of the test.
+- **Stale premises corrected, not weakened**: the cookware-cardinality case and the Edit Pack modal's confirm
+  gate both relied on a day trip listing owned kitchen rows; both now use a night out, with the day answer
+  pinned by the new group instead.
+
+#### i18n keys
+
+None added (D80/§25.56 owns the dictionary entries; this fix stops the raw key from rendering in the meantime).
+
+#### Data, storage and migration
+
+None. Both changes are read-path only; no persisted key, shape or value changes.
+
+#### Deployment
+
+Client-only; no server contract changes.
+
+#### Validation
+
+`node src/views/widgets/GearPackWidget.tests.js` · `node src/views/widgets/GearPackCore.tests.js` ·
+`node src/services/GearKit.tests.js` · `node scripts/gear-axis-profile.tests.js` · `npm run audit:gear-parity` ·
+`npx vite build` + `npm run check:public-freshness` · `npm test` (baseline unchanged: the same 15 in-flight
+failing files, none of them in the pack/engine family).
+
+#### Rollback
+
+Revert the three source files together. Reverting only the `shape:` arguments restores the stove-on-a-day-trip
+recommendation; reverting only the GearKit half leaves the pack passing a shape nothing reads (the same
+silent no-op the shape table's own comments warn about).
+
+#### Non-goals
+
+The optimizer's kit path (it already trims owned roles by shape before projecting — unchanged); the retired All
+Gear Manager; the dictionary entries themselves (§25.56); consolidating the pack's `_layer` presentation
+mapping with the engine's layer keys (§13).
+
+#### Series
+
+Independent; it closes the class §18 item 25 records and keeps `audit:gear-parity`'s sibling half honest.
+
+### 25.69 PR-SEP-69: The Logic Tuner's bulk delete keeps the rules the server refused to delete
+
+**Fixes** audit §18 **D96** (C2, C3) · medium · no dependencies · series index: §17 · **spec: §25.69**.
+
+#### Scope
+
+The bulk delete in the Logic Tuner's classic include (`src/components/logicTuner/logicTuner.html`,
+`window.globalBulkDeleteRules`) and the one follow-up seam it hands its result to
+(`window.globalSoftDeleteBulk`). The single-row delete (`globalDeleteLogicRuleRow` in
+`src/components/gearLogicActions.mjs`) already tombstoned and removed only on success and is unchanged.
+
+#### Why
+
+The function decided the whole batch by the wrong fact. It counted successes, then removed every selected
+row and wrote `{ __deleted: true }` for every selected key — so a `deleteLogicRule` that rejected left the
+rule on the server and invisible in the tuner until a full refresh, and its stale `__deleted` override could
+suppress the rule from a later import. A resolve-shaped refusal counted as a success; `await Promise.all` had
+already flattened the per-request outcome into a count and then the count was only used in the toast.
+
+#### Decided shape
+
+- **Per-key outcome, not a count.** `successKeys` / `failedKeys`; a resolve that answers `success: false` or
+  `ok: false` (or carries an `error`) throws into the failure branch — "resolved" is not "deleted".
+- **The guard is explicit and load-bearing.**
+  `if (successKeys.indexOf(key) === -1) return;` precedes both the DOM removal and the tombstone write, so
+  the failed rule keeps its row, its checkbox and its absent `__deleted` (the user can retry the delete).
+- **The follow-up helper gets the confirmed checkboxes only.** `globalSoftDeleteBulk` removes rows from the
+  checkboxes it is handed (`cb.closest('tr')` → `[data-key]` → remove) and drops those keys' overrides, so
+  passing `selectedCbs` would re-create the defect one call later. It now receives `succeededCbs`.
+- **The toast states the split.** An all-success run keeps its original wording; a partial run names how many
+  could not be deleted and that they remain in the list (error toast).
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/components/logicTuner/logicTuner.html` | `globalBulkDeleteRules`: per-key accounting, resolve-shape failure, the failed-row guard, `succeededCbs` for the soft update, split toast; the three `console.log` tombstone lines in the touched block removed |
+| `src/components/logicTuner/logicTuner.bulk-delete.tests.js` | new suite (4 tests + mutation run) |
+
+#### Tests — and what makes them able to fail
+
+- The real function is extracted from the include and executed in a vm with a mock DOM, a mock
+  `window.API.rpc` and spies for the seams it calls — no string-matching of the source, no copied logic.
+- **The suite skips itself when the fragment is gone.** `js/api.service.tests.js` pins the deletion of
+  `src/components/logicTuner/logicTuner.html`; a suite that threw ENOENT after that deletion would be a new
+  red for a legitimate cleanup, so each test opts out with the reason instead (verified by running a copy
+  against an absent path: 4 tests, 0 pass, 0 fail, 4 skipped).
+- Rejected RPC: the failed row is still in the DOM, not tombstoned, and not handed to the soft update; the
+  confirmed row is removed and tombstoned. Resolve-shaped refusal: same contract. All-success: both rows
+  removed, both handed over, count reported. Removing the guard line, or widening the soft-update argument
+  back to `selectedCbs`, fails these assertions — the mutation run strips the guard and asserts the failed row
+  DOES disappear, proving the line is what prevents it.
+
+#### i18n keys
+
+None (this classic surface's toasts are its existing hardcoded English; the partial-failure wording is new
+copy in the same shape as the sentence it extends).
+
+#### Data, storage and migration
+
+No new keys. The `gear_logic_overrides` write is now narrower (confirmed keys only). Overrides a previous
+version wrote for a rule that still exists are NOT swept by this PR — they only suppress a re-import, and
+clearing `gear_logic_overrides` is the manual escape; a repair pass is out of scope here.
+
+#### Deployment
+
+Client-only; no server contract changes.
+
+#### Validation
+
+`node src/components/logicTuner/logicTuner.bulk-delete.tests.js` · `npm run audit:console` (the file's count
+falls; its remaining findings are other functions') · `npm run check:html-scripts` ·
+`npm run audit:parse5-fragile` · `npx vite build` + `npm run check:public-freshness` · `npm test`
+(the new file is discovered and green; the failing set is unchanged).
+
+#### Rollback
+
+Revert; the batch returns to removing every selected row on any outcome — the reported defect.
+
+#### Non-goals
+
+The file's other `console.log` findings; the retired All Gear Manager bulk bar; a repair pass for overrides
+written by the old behaviour; migrating this legacy surface's copy to the i18n dictionary; the
+retire-or-revive decision for the fragment itself (§16 D91 / §6 D5, pinned by `js/api.service.tests.js`).
+
+#### Series
+
+Independent; the same "local removal outran the server's answer" contract as PR-SEP-67's sweep, in the one
+surface that sweep recorded rather than fixed.
+
+### 25.70 PR-SEP-70: One shared pending-delete record, and a gate that fails when a delete path has no read half
+
+**Fixes** audit §18 **D97** (C2, C7) · medium · no dependencies · series index: §17 · **spec: §25.70**.
+
+#### Scope
+
+The two keyed "delete is owed" records — the gear closet's tombstones (`td_gear_closet_tombstones`, 7-day
+TTL) and Discovery's dismissed cells (`td_discovery_dismissed`, no TTL) — the cross-surface contract every
+other delete path in the app owes (Favourites' queue filter, the Saved Locations restore, the Logic Tuner's
+per-key accounting, the server-side deletes), and the mechanical defense that was missing: a registry plus a
+blocking gate.
+
+#### Why
+
+Every delete has two halves — the LOCAL prune the user sees and the SERVER/FEED answer that confirms it — and
+every read that lands between them still carries the row. The audit found that class one user report at a
+time (D85, D92–D96). Two of the fixes are literally the same record implemented twice, in
+`src/stores/gearClosetStore.mjs` and `src/panels/DiscoveryPanel.mjs`: a keyed set of "this key's delete is
+owed", prune-on-read, clear-on-confirmation. And a new delete path could still ship without a read half —
+nothing in the repository could see the missing half, because the only proof was a user report.
+
+#### Decided shape
+
+- **One owner.** `src/stores/pendingDeletes.mjs` — `createPendingDeletes({ key, ttlMs, storage, now })`
+  returns `read()` (prune-on-read, and the prune is persisted), `record(keys)`, `release(keys)` (reporting
+  `changed`), `has(k)` and `clear()`. Keys are the CALLER's: the module never re-normalizes. `ttlMs` defaults
+  to the 7-day bound; `null`/`0` never ages. `storage` is a lazy getter (these records are created at boot,
+  before a test or a privacy mode has decided whether storage exists). Malformed/hostile storage reads as
+  "nothing owed", never throws.
+- **Adopters keep what is theirs.** `gearClosetStore` keeps the key, the TTL, the local-closet void rule and
+  the mutation epoch (`addTombstones` bumps it; `clearTombstones` only on a real change — which is why
+  `release()` reports `changed`). `DiscoveryPanel` keeps the key and its approx-cell shape
+  (`lat.toFixed(3)+','+lon.toFixed(3)`) and passes `ttlMs: null`, because a landmark has no server row to
+  confirm its delete. `_saveDismissed` (its private writer) is retired.
+- **The bridge, and the failure mode.** `window.PendingDeletes` (recorded in
+  `scripts/window-namespace-repo-baseline.json`), include-loaded before both consumers in
+  `index-shell.html`; a missing bridge THROWS rather than answering "nothing owed" — a silent empty read
+  would repaint every owed item on the next fetch.
+- **The registry is the contract.** `scripts/pending-deletes-registry.mjs` lists every user-facing delete
+  path with its delete marker(s), read-half marker(s), storage record, regression suite and a note; retired
+  fragments and the All Gear Manager's known gap are registered with a reason instead of hidden. Favourites'
+  `td_fav_pending_sync` stays a payload QUEUE (it carries data to replay, not keys to hide) and is
+  deliberately not folded into the helper — its read half is registered so the cross-surface property is
+  checked where the storage shape differs.
+- **The gate.** `npm run audit:pending-deletes` (in `check:all`/`check:gates`) scans `src/`, `js/` and
+  `server/` for the delete-write seams and fails when one is unregistered, when a registered delete marker,
+  read-half marker or test file has vanished, when a shared record's owner stops building through the helper
+  or the helper is no longer loaded first, and on its anti-no-op floors (>= 20 seams, >= 10 surfaces, >= 6
+  read halves, >= 2 shared records).
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/stores/pendingDeletes.mjs` | new — the shared record (factory, default TTL, `window.PendingDeletes` bridge) |
+| `src/stores/gearClosetStore.mjs` | tombstone seams delegate through `window.PendingDeletes`; key, TTL, void rule and epoch stay |
+| `src/panels/DiscoveryPanel.mjs` | dismissed-cell record delegates (`ttlMs: null`); `_saveDismissed` removed |
+| `src/views/index-shell.html` | the helper include, before both consumers |
+| `scripts/pending-deletes-registry.mjs` | new — the delete-surface inventory (14 entries) + scanner/checks |
+| `scripts/audit-pending-deletes.mjs` | new — the gate CLI (`--json` for the self-test) |
+| `scripts/audit-pending-deletes.tests.js` | new — 23 assertions, mutation-proved |
+| `src/stores/pendingDeletes.tests.js` | new — 52 assertions (contract + adoption + wipe lists) |
+| `src/stores/gearClosetStore.tombstones.tests.js`, `src/panels/DiscoveryPanel.dismissed.tests.js` | harnesses load the helper first, exactly as index-shell does; fail-loud contract added |
+| `scripts/window-namespace-repo-baseline.json`, `scripts/gas-style-baseline.json`, `package.json` | the bridge entry; the deliberate index-shell include counted; `audit:pending-deletes` wired into `check:all`/`check:gates` |
+
+#### Tests — and what makes them able to fail
+
+- The helper suite runs the real module in a vm sandbox with a storage mock: the aged entry is rewritten out
+  of storage, not just ignored; `release()` on an unrecorded key reports `changed: false` and writes nothing;
+  a storage that throws reads as empty; the two adopters' sources and the shell include order are pinned.
+- The store's and Discovery's suites now load the shared helper first (the sandbox mirrors the include order),
+  and the store suite adds the fail-loud case: with no bridge, a tombstone call must throw.
+- The gate self-test mutates the REAL sources through an injected `io`: removing Discovery's dismissed filter
+  must fail the vanished-read-half check; a synthetic unregistered `_bulkDelete` must fail coverage; replacing
+  the store's bridge or moving the include after its consumer must fail the shared-record check; a scan that
+  finds nothing must fail the floor. The shipped CLI is then run and required to exit 0 with its counts above
+  the floors.
+
+#### i18n keys
+
+None.
+
+#### Data, storage and migration
+
+No key, shape or TTL changes: `td_gear_closet_tombstones` (`{ normalizedName: epochMs }`, 7 days) and
+`td_discovery_dismissed` (`{ approxCell: epochMs }`, never ages) are byte-compatible, and both account
+boundary wipe lists already carry them. The only behavioural difference is on failure: a missing bridge now
+throws instead of forgetting.
+
+#### Deployment
+
+Client-only; no server contract changes. The include adds one classic `<script>` block to `index-shell.html`
+(recorded in the gas-style baseline, so the gate does not count it as growth).
+
+#### Validation
+
+`node src/stores/pendingDeletes.tests.js` (52/0) · `node src/stores/gearClosetStore.tombstones.tests.js`
+(45/0) · `node src/panels/DiscoveryPanel.dismissed.tests.js` (8/0) · the gear-closet delete suites
+(`delete-tombstones`, `delete-persisted`, `bulk-delete-batch`, `refused-delete`) ·
+`node scripts/audit-pending-deletes.tests.js` (23/0) · `node scripts/audit-pending-deletes.mjs` (30 seams /
+14 surfaces / 9 read halves) · `npm run audit:window-namespace:gate-repo` · `npx vite build` +
+`npm run check:public-freshness` · `npm test` (the new suites are discovered; the failing set is unchanged).
+
+#### Rollback
+
+Revert. No migration is needed in either direction: the keys and shapes never changed, and the gear closet
+panel's raw fallback (`GC_TOMBSTONE_KEY` + the local prune) still covers the store-absent load-order case, so
+an app running the reverted code reads the same records.
+
+#### Non-goals
+
+Folding Favourites' payload queue into the helper (different record, different lifecycle); the All Gear
+Manager bulk bar (registered as a known gap — its fix belongs to the retirement decision); turning the
+`window.PendingDeletes` bridge into a served ESM module (a classic include is the smallest documented seam
+here); a second store/record adapter.
+
+#### Series
+
+Closes the class §18 item 22 (D92) records — its two keyed records are now one implementation, and the
+cross-surface property is a gate rather than a review habit. Complements PR-SEP-67 (the delete sweep) and
+PR-SEP-69 (the resolve-shape half of the same contract).
+
+### 25.71 PR-SEP-71: A queued gear delete that fails repeatedly reports itself instead of vanishing
+
+**Fixes** audit §18 **D98** (C2, C3, C7) · medium · no dependencies · series index: §17 · **spec: §25.71**.
+
+#### Scope
+
+The mutation queue's give-up path (`src/services/OfflineQueueService.mjs`), the gear closet's
+`gear_item_delete` ownership (the surface that enqueues the intent and hides the row), and the footer's
+durable failed-sync row.
+
+#### Why
+
+The queue retried an item three times and then removed it, and nothing told the surface that had enqueued
+it. For a gear delete that meant two records ending independently: the intent vanished from
+`offline_mutations_v1`, while the tombstone kept hiding the row until its TTL aged out. The user was left
+with an item that came back on its own, or never did, and no statement either way — the same "reports
+success, changes nothing" shape as D6/D10, arriving minutes after the action instead of immediately.
+
+#### Decided shape
+
+- **The ceiling is recorded, not a drop.** `flush()` keeps an item that reaches `MAX_ATTEMPTS`, writes
+  `failedAt` + `lastError` on it, and counts it as failed rather than pending. `getFailed()` /
+  `getFailedCount()` expose the record; `getPendingCount()` deliberately excludes it, so the popover cannot
+  claim abandoned work is still in flight. `remove(id)` is the only exit.
+- **The owner is told once.** `registerFailureHandler(type, fn)` mirrors `registerHandler`; the queue calls it
+  at the moment of abandonment with the id, payload, meta, attempts and reason. A retry that fails again
+  reports again — a second give-up is a second event.
+- **The gear closet ends both records together.** Its handler releases the tombstone for the name, forces a
+  re-read (clearing the mount's fetch flag) so the row is genuinely back on screen when the panel is
+  mounted, and toasts the outcome through `globalShowToast` with the item name escaped. A tombstone that
+  outlives the intent it protects is the silent-expiry half of the defect.
+- **The retry path is explicit and bounded.** `flush({ includeFailed: true })` is passed only by `start()`,
+  both `online` transitions and the deferred drain in `registerHandler` (the moment the handler those items
+  were waiting for exists); `retryFailed()` is the public seam. A plain flush preserves abandoned items
+  verbatim.
+- **The durable surface is the footer row.** `[data-net-failed-sync]` now counts the mutation queue's
+  abandoned items alongside the trip outbox's retried ones, and its label (previously shipped hidden and
+  never un-hidden) is shown and localized.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/services/OfflineQueueService.mjs` | `MAX_ATTEMPTS`, the recorded ceiling, `getFailed`/`getFailedCount`/`retryFailed`, `registerFailureHandler`, `flush({ includeFailed })`, recovery triggers |
+| `src/panels/GearClosetPanel.mjs` | the `gear_item_delete` failure handler: release the tombstone, force the re-read, toast |
+| `src/shell/chrome/ChromeMounts.mjs` | the failed-sync row counts both queues; the label is un-hidden and i18n'd |
+| `js/i18n-dict.mjs` | `shell.network.failedSyncs`, `panel.gearCloset.deleteGaveUpTitle`, `panel.gearCloset.deleteGaveUpBody` (en + es) |
+| `src/services/OfflineQueueService.tests.js`, `src/services/offline-queue-durability.tests.js`, `src/panels/GearClosetPanel.delete-tombstones.tests.js`, `src/shell/shell.tests.js` | the give-up contract, the source-shape pins, the extracted handler, the popover assertion |
+
+#### Tests — and what makes them able to fail
+
+- The queue suite drives the real module: a handler that always rejects produces exactly `MAX_ATTEMPTS`
+  attempts, a pending count of 0 and a failed count of 1; the record keeps its payload, reason and timestamp;
+  the failure handler fires exactly once; a plain flush does not retry; `retryFailed()` lands the item once
+  the handler works and clears the record; a retry that fails again re-reports; `remove(id)` empties it.
+- The durability suite pins the source shape that makes the above true: the ceiling branch must preserve,
+  record and notify (`remaining.push(item)`, `item.failedAt =`, `_notifyFailure(item)`), the plain path must
+  check `item.failedAt && !includeFailed`, and the recovery triggers must pass `includeFailed`.
+- The panel suite extracts the REAL handler and runs it with fakes: the tombstone is released, the mount's
+  fetch flag is cleared, exactly one error toast names the item, a hostile name arrives escaped, and a
+  nameless record reports nothing. Removing the registration, the release or the toast fails it.
+- The shell suite pins that the popover counts the mutation queue and un-hides the label.
+
+#### i18n keys
+
+`shell.network.failedSyncs` (en/es), `panel.gearCloset.deleteGaveUpTitle`,
+`panel.gearCloset.deleteGaveUpBody` (en/es). `panel.gearCloset.deleteGaveUp*` are read through the panel's
+`_t` fallback resolver like its other strings.
+
+#### Data, storage and migration
+
+No new key: abandoned items stay in `offline_mutations_v1` with two added fields (`failedAt`, `lastError`),
+which older readers ignore — the queue array keeps its shape and order. `offline_mutations_v1` is already in
+both account-boundary wipe lists. Nothing is server-side.
+
+#### Deployment
+
+Client-only; no server contract changes. `js/i18n-dict.mjs` mirrors to `public/js/i18n-dict.mjs`, so a build
+is required after the dict edit (`npx vite build`).
+
+#### Validation
+
+`node src/services/OfflineQueueService.tests.js` · `node src/services/offline-queue-durability.tests.js`
+(7/0) · `node src/panels/GearClosetPanel.delete-tombstones.tests.js` (12/0) · the other gear-closet delete
+suites (`delete-persisted`, `bulk-delete-batch`) · `node src/shell/shell.tests.js` (1141/0) · `npx vite
+build` + `npm run check:public-freshness` · `npm test` (the failing set is unchanged).
+
+#### Rollback
+
+Revert. Queued items carrying `failedAt` are simply pending items again under the old code — they are
+retried, not lost — and the toasts stop. No migration in either direction.
+
+#### Non-goals
+
+A retry button for abandoned items in the popover (the recovery triggers already retry them; the row names
+when); applying the same handler to `gear_item_add`/`gear_item_edit` (the queue fix is generic, and their
+surfaces report their own failures inline); the tombstone's own TTL expiry path with no queued intent
+(recorded in §18 item 28); a new bridge or a second queue.
+
+#### Series
+
+The ending of the record PR-SEP-67 and PR-SEP-70 created: PR-SEP-67 gave a delete a read half, PR-SEP-70
+made both read halves one implementation and gated them, and this one makes the WRITE half's failure visible
+instead of silent.

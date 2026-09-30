@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "04b88318212dbb5f",
+      "dest": "4aa1c2980e0f41de",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -106,14 +106,14 @@
         "src/panels/CustomActivityPackPanel.css": "2e9e20b0d369e992",
         "src/panels/CustomActivityPackPanel.mjs": "254abf27ddd2cefa",
         "src/panels/DiscoveryPanel.css": "1707d89b6b8dad6e",
-        "src/panels/DiscoveryPanel.mjs": "cfb153a9f086a40b",
+        "src/panels/DiscoveryPanel.mjs": "88cb0f73a27a3a33",
         "src/panels/FavouritesPanel.css": "caa6189a9d228ac2",
-        "src/panels/FavouritesPanel.mjs": "2d08777b5f37a308",
+        "src/panels/FavouritesPanel.mjs": "31bae3ef7e558abf",
         "src/panels/FontSizePanel.css": "0de295aad242a8ae",
         "src/panels/FontSizePanel.mjs": "11f61f741414d366",
-        "src/panels/GearClosetPanel.css": "e44d6bfb6f88e8bf",
-        "src/panels/GearClosetPanel.mjs": "99497f63413aaac4",
-        "src/panels/GearOptimizerPanel.css": "fe8cb62c5b5d257d",
+        "src/panels/GearClosetPanel.css": "97b93644c48fbccb",
+        "src/panels/GearClosetPanel.mjs": "d0c7266b52d3cca8",
+        "src/panels/GearOptimizerPanel.css": "a65a3c2bfa392150",
         "src/panels/GearOptimizerPanel.mjs": "866d4ec5b95d706a",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "55880b0a24f0d96f",
@@ -158,11 +158,11 @@
         "src/repositories/UserStatsRepository.mjs": "f7c2f2b531e90ef5",
         "src/services/ConnectionMonitor.mjs": "e5d125a3772c05e8",
         "src/services/gearNameKey.mjs": "849e5f6b43b772b5",
-        "src/shared/EventImageHelper.mjs": "59f184e003ec07e6",
+        "src/shared/EventImageHelper.mjs": "b1431c0fe6db6fab",
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
         "src/shell/InspectorSlot.mjs": "3419c2c537438f4f",
         "src/shell/TripDialedBridge.mjs": "9537692637e35637",
-        "src/shell/chrome/ChromeMounts.mjs": "433893da31b37fba",
+        "src/shell/chrome/ChromeMounts.mjs": "771d671b8751d367",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
         "src/shell/chrome/Footer.html": "25ee75032993186a",
         "src/shell/chrome/OfflineBlockedModal.mjs": "9a2bab935fe534b3",
@@ -177,7 +177,8 @@
         "src/shell/registry.mjs": "ba1b0e5f37cb265f",
         "src/shell/shellMode.mjs": "8f69655db1c3fb41",
         "src/stores/appDataStore.mjs": "0c8919089f87c484",
-        "src/stores/gearClosetStore.mjs": "233b49fc0cb0856a",
+        "src/stores/gearClosetStore.mjs": "e2fa3242b4a0cbe2",
+        "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "7da7ce32f09149ce",
         "src/styles/JournalWidget.css": "6093f70c69f8a499",
         "src/styles/Styles.html": "7cb35cbff035611b",
@@ -225,7 +226,7 @@
         "src/utils/UiKit.html": "009322a5ed0c5afe",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "94422ae2ab4c922e",
+        "src/utils/ver.html": "eb07c7cdd1247f99",
         "src/views/ActiveTripView.html": "656ed35fb0c4948c",
         "src/views/ActiveTripView.mjs": "fdf0e038b805b971",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -237,7 +238,7 @@
         "src/views/TripDesignerView.html": "2dd84a45c8fb5974",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "a14662aa171569ee",
-        "src/views/index-shell.html": "068850c94165b0ce",
+        "src/views/index-shell.html": "360e91128845630d",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "94fb8e91d4bae9eb",
         "src/widgets/widget-catalogue.mjs": "d92fbeaa65ca5b67",
@@ -248,7 +249,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "0d7f1343ec89b81d",
+      "dest": "30c16ea41edd2be7",
       "inputs": {
         "src/views/Landing.html": "1749e23058f151ce"
       }
@@ -318,7 +319,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "cf69c2b1e263f984",
+      "dest": "96ee3db2c3bd3a77",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

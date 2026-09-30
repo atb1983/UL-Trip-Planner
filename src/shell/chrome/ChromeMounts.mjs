@@ -2185,11 +2185,33 @@ function globalMountFooter(container) {
         syncEl.textContent = _netSyncText(pending);
       }
       const failedSyncEl = pop.querySelector('[data-net-failed-sync]');
-      if (failedSyncEl && window.OfflineOutbox && typeof window.OfflineOutbox.pending === 'function') {
-        window.OfflineOutbox.pending().then(function (items) {
-          var failed = (items || []).filter(function (item) { return item && item.attempts > 0; }).length;
+      if (failedSyncEl) {
+        // TWO queues feed this row, and only this row is durable across a
+        // reload: the trip outbox (IndexedDB, items with attempts) and the
+        // mutation queue (`offline_mutations_v1`, items the queue has given up
+        // on). The mutation queue used to REMOVE an abandoned intent, so a
+        // delete the app could not land was invisible everywhere — the panel
+        // that enqueued it may never mount again, and its tombstone aged out
+        // silently. Counting both here is what makes "we gave up on this"
+        // something the user can see.
+        const outboxFailed = (window.OfflineOutbox && typeof window.OfflineOutbox.pending === 'function')
+          ? window.OfflineOutbox.pending().then(function (items) {
+            return (items || []).filter(function (item) { return item && item.attempts > 0; }).length;
+          }).catch(function () { return 0; })
+          : Promise.resolve(0);
+        outboxFailed.then(function (outboxCount) {
+          let queueCount = 0;
+          try {
+            const q = window.OfflineQueueService;
+            queueCount = (q && typeof q.getFailedCount === 'function') ? q.getFailedCount() : 0;
+          } catch (_) { queueCount = 0; }
+          const failed = outboxCount + queueCount;
           failedSyncEl.textContent = _netFailedSyncText(failed);
           failedSyncEl.hidden = !failed;
+          // The row's label was shipped hidden and nothing ever un-hid it, so
+          // the count rendered as an unlabelled stray line.
+          const failedLabelEl = pop.querySelector('[data-net-failed-label]');
+          if (failedLabelEl) failedLabelEl.hidden = !failed;
         }).catch(function () {});
       }
       const errEl = pop.querySelector('[data-net-error]');
@@ -2415,6 +2437,8 @@ function globalMountFooter(container) {
     const pendingSync = _queueSnapshot().count;
     const safeNetSyncLabel = String(netT('shell.network.sync', 'Pending sync'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetFailedSyncsLabel = String(netT('shell.network.failedSyncs', 'Failed syncs'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetModeLabel = String(netT('shell.network.mode', 'Network mode'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetModeAllLabel = String(netT('shell.network.modeAll', 'WiFi + Data'))
@@ -2485,7 +2509,7 @@ function globalMountFooter(container) {
               <dd data-net-error="">${safeNetErrorValue}</dd>
               <dt data-i18n="shell.network.sync">${safeNetSyncLabel}</dt>
               <dd data-net-sync="">${_netSyncText(pendingSync)}</dd>
-              <dt data-net-failed-label="" hidden>Failed syncs</dt>
+              <dt data-net-failed-label="" data-i18n="shell.network.failedSyncs" hidden>${safeNetFailedSyncsLabel}</dt>
               <dd data-net-failed-sync="" hidden></dd>
             </dl>
             <div class="footer-net-mode">

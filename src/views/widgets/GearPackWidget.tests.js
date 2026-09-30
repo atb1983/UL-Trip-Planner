@@ -7092,6 +7092,60 @@ async function runTests() {
       'elevation CSS unclips the card itself');
   });
 
+  await tester.group('item 29d: a shell BELOW the card is lifted too (the popover\'s own container)', (t) => {
+    // User report: the strategy menu "shows behind other elements". Listing
+    // `.gp-pack-context` in _gpIsPopShell and in the pop-open CSS was the fix
+    // that was WRITTEN — but the class is applied by a walk that started at the
+    // card, and the panel is a DESCENDANT of the card
+    // (`.gp-card > .gp-pack-context > … > .gp-strat-pop`), so the walk never
+    // reached it and its `overflow:hidden` kept cutting the menu at the panel's
+    // bottom edge even though every source-shape test passed. Measured on the
+    // served app: 203px of a 295px menu cut off, 24 of 36 points sampled inside
+    // the menu owned by the rows underneath.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const mkClass = (init) => {
+      let s = init;
+      return {
+        add(c) { if (s.split(/\s+/).indexOf(c) === -1) s = (s + ' ' + c).trim(); },
+        remove(c) { s = s.split(/\s+/).filter((k) => k !== c).join(' '); },
+        contains(c) { return s.split(/\s+/).indexOf(c) !== -1; },
+        toString() { return s; },
+      };
+    };
+    const slot = buildMockSlot();
+    const card = slot._card;
+    card.classList = mkClass('at-card widget gp-card');
+    card.parentNode = null;                 // nothing ABOVE the card clips
+    const packCtx = { classList: mkClass('gp-pack-context'), parentNode: null };
+    packCtx.parentNode = card;              // the panel sits INSIDE the card…
+    const pop = { hidden: true, classList: mkClass('gp-strat-pop'), parentNode: packCtx };
+    const trigger = { setAttribute() {}, focus() {} };
+    slot._els = { '#gp-strat-trigger': trigger, '#gp-strat-pop': pop };
+    card.querySelectorAll = (sel) => (sel.indexOf('.gp-strat-pop') !== -1 ? [pop] : []);
+    const origQs = slot.querySelector.bind(slot);
+    slot.querySelector = (sel) => (sel === '.gp-card, .at-card' ? card : origQs(sel));
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    const chip = { closest(sel) { return sel === '[data-gp-strat-menu]' ? chip : null; } };
+    card.fire('click', { target: chip });
+    t.assert(pop.hidden === false, 'the strategy menu opens on its trigger');
+    t.assert(card.classList.contains('gp-pop-open'), 'the card is lifted');
+    t.assert(packCtx.classList.contains('gp-pop-open'),
+      "the popover's OWN container is lifted too — the walk starts at the card, but "
+      + '.gp-pack-context is a DESCENDANT of it, so its overflow:hidden clipped the menu');
+
+    // …and the lift has to come OFF again. The close path walks the card (no
+    // open popover left to walk), so a container collected only while the menu
+    // is OPEN would keep gp-pop-open — and the panel would stay
+    // overflow:visible / position:relative / z-index:60 for the session.
+    card.fire('click', { target: { closest() { return null; } } });
+    t.assert(pop.hidden === true, 'an outside click closes the menu');
+    t.assert(!packCtx.classList.contains('gp-pop-open'),
+      "and the popover's container is released with it, not left lifted");
+    t.assert(!card.classList.contains('gp-pop-open'), 'the card is released too');
+  });
+
   await tester.group('item 29c: the popover never takes a SCROLL container\'s scrolling box away', (t) => {
     // User report: opening a row's detail popover in Edit Pack made "the show
     // modal view ... jump, the scrollview gets a bit crazy". The lift used to
@@ -9302,7 +9356,11 @@ async function runTests() {
     // The same shared policy applies to every layer. Two compatible cookware
     // rows produce one Active Trip recommendation, matching the Optimizer kit
     // card. On a freezing trip, fuel is a separate selected role while stove
-    // cardinality remains one.
+    // cardinality remains one. The trip that has a kitchen is the NIGHT OUT
+    // (`nights: 1`) — a day trip's shape removes the whole kitchen role, so on
+    // a day fastpack this case would be vacuous (same correction as the fuel
+    // case below; the day-trip answer itself is pinned by the shape-parity
+    // group at the end of this file).
     const sbCookware = buildSandbox({
       gear: [
         { name: 'Titanium Cook Pot', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 80, bestForTemp: 'any', bestForActivity: 'any' },
@@ -9310,7 +9368,7 @@ async function runTests() {
       ],
       storage: {
         'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 20, tempLow: 18 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 20, tempLow: 18, nights: 1 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbCookware.sandbox);
@@ -9367,12 +9425,14 @@ async function runTests() {
     // is about. The pack reads the same `STRATEGY_SHAPE_POLICY` the optimizer
     // does, so this is the pack half of the same answer, not a second rule.
     //
-    // Scoped to the RECOMMENDATION rows (`data-gp-missing`), deliberately: a
-    // day fastpack RECOMMENDS no kitchen, but the owned stove/fuel/pot still
-    // appear as ordinary rows because the pack is the closet — it is where you
-    // see and manage the gear you own. Only the plan is shaped. The cold-soak
-    // container is Ultralight's substitute for COOKING, and a trip that does
-    // not cook has nothing to substitute.
+    // ONE trip, ONE role set: a day fastpack both RECOMMENDS no kitchen and
+    // does not list the owned stove/fuel/pot, because the shape removes the
+    // kitchen ROLE and the strategy projection that keeps an owned row visible
+    // is the same engine policy that names the recommendations (user report:
+    // the pack carried a stove and a pot the simulator did not). "The pack is
+    // the closet" is what MANUAL mode is for — an auto strategy lists this
+    // TRIP's roles. The cold-soak container is Ultralight's substitute for
+    // COOKING, and a trip that does not cook has nothing to substitute.
     const sbDayKitchen = buildSandbox({
       gear: [
         { name: 'UL Canister Stove', category: 'Cook & Hydration', subcategory: 'Stove', weight: 180 },
@@ -9395,6 +9455,9 @@ async function runTests() {
       'a freezing DAY fastpack RECOMMENDS no kitchen — no stove, fuel, pot or cold-soak (missing: ' + dayMissing + ')');
     t.assert(dayMissing.indexOf('Water Filter') !== -1 || dayMissing.indexOf('Collapsible Bottle') !== -1,
       '...while the water kit is still recommended — no cook is not no water');
+    t.assert(daySlot._innerHTML.indexOf('data-gp-item="UL Canister Stove"') === -1
+      && daySlot._innerHTML.indexOf('data-gp-item="Titanium Cook Pot"') === -1,
+      '...and the OWNED kitchen is not listed on the day trip either — the shape removes the role, not just the advice');
     // ── The tooltip is an ATTRIBUTE: it must be escaped like one ──
     // The reason comes from the engine (GearPackCore `_kitRecReason`) and a
     // reason is built from item names, layers and forecast numbers — none of
@@ -11444,7 +11507,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       storage: {
       // PR-GP-3: stated, not inherited from the default.
       'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        // `nights: 1` — a NIGHT OUT. The only owned row in this closet that a
+        // day trip's plan keeps is the stove, and a day trip's shape removes
+        // the kitchen (engine STRATEGY_SHAPE_POLICY.day), so the confirm gate's
+        // `totalItems > 0` precondition would be measured on a card that
+        // legitimately lists nothing owned.
+        'td_shell_designer_draft': '{"origin":"Sierra","nights":1}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
         'td_gear_closet': JSON.stringify(closet),
         'td_gear_checklist': JSON.stringify({ 'Tent': true }),
@@ -12151,6 +12219,111 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'BOTH read sites default to manual: Core._gearMode() and the widget mount read');
     t.assert(/var rawStrat = \(window\.localStorage && window\.localStorage\.getItem\('td_gear_pack_strategy'\)\) \|\| 'manual';/.test(mjsSrc),
       "and the widget's own fallback is 'manual', not a second literal");
+  });
+
+  await tester.group('pack ⇄ simulator parity for the SHAPE: a day trip has no kitchen and no off-trip stand-in', (t) => {
+    // User report (live simulator vs Gear Pack, same weather + activity): a
+    // walking day trip at 15–18 °C showed "Cycling Tights" (an owned,
+    // COLD-band, CYCLING-rated item) as the answer for the bottom layer — the
+    // row still carried data-gp-missing="Trail Pants / Shorts" — and kept an
+    // owned UL Canister Stove + UL Cook Pot + Pan in Cook & Hydration, while
+    // the simulator named neither. Two pack-side projections were responsible:
+    //   1. the closet-match substitution (`_satisfiesLayer`) tests layer/name
+    //      only — no band, no activity — so it hands a requirement to an item
+    //      the row's own badge logic (`_tagItem` → `matchForBandActivity`) has
+    //      already refused the BAND too, but the band is deliberately not part
+    //      of the stand-in gate: an off-band item of the RIGHT activity is the
+    //      optimizer's own risky reuse. What the gate refuses is a wrong
+    //      ACTIVITY;
+    //   2. `GearKit.selectStrategyItems` had no SHAPE input, so the pack's
+    //      one-item-per-role projection re-selected stove/cookware the ladder
+    //      AND the catalog both dropped for a day trip (the optimizer trims
+    //      owned roles by shape before projecting; the pack did not).
+    const dayDraft = JSON.stringify({ origin: 'Sierra', activity: 'walk', tempLow: 15, tempHigh: 18 });
+    const closet = JSON.stringify([
+      { name: 'Cycling Tights', category: 'Clothing', subcategory: 'Bottoms', weight: 320, bestForTemp: 'range_lt0;range0_2;range2_5;range5_8', bestForActivity: 'cycling' },
+      { name: 'UL Canister Stove', category: 'Cook & Hydration', subcategory: 'Stove', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
+      { name: 'UL Cook Pot + Pan', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 130, bestForTemp: 'any', bestForActivity: 'any' },
+    ]);
+    const daySb = buildSandbox({ gear: [], storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': dayDraft,
+      'td_gear_closet': closet,
+    } });
+    vm.runInContext(stripEsm(mjsSrc), daySb.sandbox);
+    const daySlot = buildMockSlot();
+    daySb.sandbox.window.mountGearPackWidget(daySlot);
+    const dayHtml = daySlot._innerHTML;
+
+    // The engine's own answer for this trip — read from the SAME GearKit the
+    // sandbox injected, so the expectation is never a mirrored literal.
+    const kit = daySb.sandbox.window.GearKit || daySb.sandbox.GearKit;
+    const dayPlan = kit.strategyPlan('recommended', { tempLow: 15, tempHigh: 18, activity: 'walk', shape: 'day' });
+    const dayCook = dayPlan.categories['Cook & Hydration'] || { suggestions: [], required: { req: [] } };
+    const dayClothing = dayPlan.categories['Clothing'] || { suggestions: [] };
+    let dayBottomPick = null;
+    for (let bi = 0; bi < dayClothing.suggestions.length; bi++) {
+      if (dayClothing.suggestions[bi].layer === 'bottom') { dayBottomPick = dayClothing.suggestions[bi].name; break; }
+    }
+    t.assert(dayBottomPick === 'Trail Pants / Shorts',
+      'precondition: the ENGINE names Trail Pants / Shorts for a walk at 15–18 °C (got ' + dayBottomPick + ')');
+    t.assert(!dayCook.suggestions.some(function (s) { return s.layer === 'stove' || s.layer === 'cookware'; })
+      && dayCook.required.req.indexOf('stove') === -1 && dayCook.required.req.indexOf('cookware') === -1,
+      'precondition: the ENGINE plans no kitchen for a day trip (the simulator side)');
+    t.assert(JSON.stringify(kit.shapeTrimmedLayers('day', 'Cook & Hydration')) === JSON.stringify(['stove', 'winter-fuel', 'cookware']),
+      'precondition: the day trim is the engine\'s own layer list');
+
+    t.assert(dayHtml.indexOf('data-gp-missing="' + dayBottomPick + '"') !== -1,
+      'the bottom requirement row is the engine\'s pick (' + dayBottomPick + ')');
+    t.assert(dayHtml.indexOf('Cycling Tights') === -1,
+      'a cycling-rated owned bottom is NOT substituted as a walking day trip\'s bottom answer (wrong activity, band aside)');
+    t.assert(dayHtml.indexOf('data-gp-item="UL Canister Stove"') === -1,
+      'a day trip does not carry the owned stove (the shape reaches the strategy projection)');
+    t.assert(dayHtml.indexOf('data-gp-item="UL Cook Pot + Pan"') === -1,
+      'a day trip does not carry the owned cookware');
+
+    // CONTROL — the same trip with an owned bottom rated for the RIGHT
+    // activity but a COLDER band. That reuse is deliberate (the optimizer
+    // names the user's own off-band item for a required layer), so the stand-in
+    // must still attach: the fix is the activity axis, not "never substitute".
+    const offBandSb = buildSandbox({ gear: [], storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': dayDraft,
+      'td_gear_closet': JSON.stringify([
+        { name: 'Cold Hiking Trousers', category: 'Clothing', subcategory: 'Bottoms', weight: 300, bestForTemp: 'range_lt0;range0_2', bestForActivity: 'walk' },
+      ]),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), offBandSb.sandbox);
+    const offBandSlot = buildMockSlot();
+    offBandSb.sandbox.window.mountGearPackWidget(offBandSlot);
+    t.assert(offBandSlot._innerHTML.indexOf('Cold Hiking Trousers') !== -1,
+      'control: an off-BAND bottom rated for the trip\'s own activity is still the stand-in (the deliberate risky reuse)');
+
+    // CONTROL — overnight: the same closet keeps the kitchen, so "not
+    // selected" above is the SHAPE's answer, not a stove exclusion.
+    const nightSb = buildSandbox({ gear: [], storage: {
+      // PR-GP-3: stated, not inherited from the default.
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'walk', tempLow: 15, tempHigh: 18, isOvernight: true, nights: 1 }),
+      'td_gear_closet': closet,
+    } });
+    vm.runInContext(stripEsm(mjsSrc), nightSb.sandbox);
+    const nightSlot = buildMockSlot();
+    nightSb.sandbox.window.mountGearPackWidget(nightSlot);
+    t.assert(nightSlot._innerHTML.indexOf('data-gp-item="UL Canister Stove"') !== -1,
+      'control: an overnight trip still selects the owned stove (the shape decides, not an item exclusion)');
+
+    // The i18n resolver must not echo a MISSING key. The shell's `globalT`
+    // returns the raw key when neither locale carries it (audit D80's own
+    // contract), so `globalT(key) || fallback` was satisfied by the KEY and
+    // the row's reason rendered as `widget.gearpack.recBottom` — the user's
+    // tooltip, verbatim.
+    daySb.sandbox.window.globalT = function (key) { return key; };
+    daySb.sandbox.window.mountGearPackWidget(daySlot);
+    t.assert(daySlot._innerHTML.indexOf('widget.gearpack.') === -1,
+      'an unresolvable dictionary key falls back to the English literal, never to the raw key');
   });
 
   return tester.report();

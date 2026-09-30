@@ -5,8 +5,8 @@
  *
  * The transport owns allowlisting, Zod validation, authentication, and HTTP
  * response mapping. This module owns only user-scoped persistence in the
- * legacy `favourite_places` collection and preserves the existing RPC result
- * contracts used by FavouritesPanel.
+ * CANONICAL `favourite_places` collection and preserves the existing RPC
+ * result contracts used by FavouritesPanel.
  *
  * PR-A8 slice 6 — the American-spelling favourite-place RPCs
  * (`getFavoritePlaces`, `addFavoritePlaceEnriched`, `deleteFavoritePlace`,
@@ -15,6 +15,14 @@
  * this handler. They delegate to the same boot-time FavoritePlacesRepository
  * instance the old `context[method]` bridges used, so behavior — including
  * the no-repo fallbacks and error shapes — is preserved exactly.
+ *
+ * ONE STORE (consolidation). Both spellings now read and write
+ * `favourite_places`: the repository was retargeted from its own
+ * `favorite_places` collection, and `scripts/migrate-favourite-places.mjs`
+ * merged the rows of the old store in. The two families differ only in KEY —
+ * the British methods are `id`-keyed (client ids), the repository methods are
+ * `name`-keyed — and every stored document carries both, so a place saved in
+ * one surface is visible and deletable in the other.
  */
 
 const FAVOURITE_METHODS = new Set([

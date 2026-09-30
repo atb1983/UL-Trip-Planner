@@ -2458,6 +2458,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.configure': 'Configure network',
     'shell.network.lastError': 'Last error',
     'shell.network.sync': 'Pending sync',
+    'shell.network.failedSyncs': 'Failed syncs',
     // Shell topbar — home-base badge label when the stored home has no real
     // place name (GPS-detected / raw coordinates): show 'My Location' instead
     // of the raw lat/lon pair (user request).
@@ -3029,6 +3030,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // ── Gear Closet panel i18n keys (en) — classic include panel (EN+ES) ──
     'panel.gearCloset.title': 'Gear Closet',
     'panel.gearCloset.items': 'items',
+    'panel.gearCloset.deleteGaveUpTitle': 'Could not delete',
+    'panel.gearCloset.deleteGaveUpBody': 'It is still in your closet and will be retried when you are back online.',
     'panel.gearCloset.total': 'total',
     'panel.gearCloset.badgeUltralight': '🟢 Super Ultralight (&lt;4.5kg)',
     'panel.gearCloset.badgeLight': '🟡 Lightweight (&lt;9.0kg)',
@@ -8349,6 +8352,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.configure': 'Configurar red',
     'shell.network.lastError': 'Último error',
     'shell.network.sync': 'Sincronización pendiente',
+    'shell.network.failedSyncs': 'Sincronizaciones fallidas',
     // Shell topbar — home-base badge label when the stored home has no real
     // place name (GPS-detected / raw coordinates): 'Mi ubicación' instead of
     // the raw lat/lon pair.
@@ -8903,6 +8907,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // ── Gear Closet panel i18n keys (es) — classic include panel (EN+ES) ──
     'panel.gearCloset.title': 'Armario de Equipo',
     'panel.gearCloset.items': 'artículos',
+    'panel.gearCloset.deleteGaveUpTitle': 'No se pudo eliminar',
+    'panel.gearCloset.deleteGaveUpBody': 'Sigue en tu armario y se reintentará cuando vuelvas a estar en línea.',
     'panel.gearCloset.total': 'total',
     'panel.gearCloset.badgeUltralight': '🟢 Súper ultraligero (&lt;4,5 kg)',
     'panel.gearCloset.badgeLight': '🟡 Ligero (&lt;9,0 kg)',

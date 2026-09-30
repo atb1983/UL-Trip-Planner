@@ -27,7 +27,6 @@ const manifestNames = USER_OWNED_COLLECTIONS.map((e) => e.name).sort();
 const expectedNames = [
   'crew_members',
   'favourite_places',
-  'favorite_places',
   'feedbacks',
   'gear_items',
   'gear_logic_rules',
@@ -39,6 +38,10 @@ const expectedNames = [
   'trips',
 ].sort();
 assert.deepEqual(manifestNames, expectedNames, 'manifest covers every user-owned collection');
+// The consolidated twin is gone (merged in and dropped): the export bundle
+// reads this same manifest, so a stale entry would export a dead collection.
+assert.ok(!manifestNames.includes('favorite_places'),
+  'the dropped legacy favorite_places collection is not wiped or exported');
 
 // 2. deleteUserData is idempotent and scopes every delete by userId.
 function makeDb() {

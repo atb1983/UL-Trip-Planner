@@ -1636,6 +1636,19 @@ function matchForBandActivity(item, tempKey, actKey) {
   return matchAxes(item, tempKey, actKey).covers;
 }
 
+// The ACTIVITY axis alone, for the one question that must NOT be answered with
+// the conjunction: may this owned item STAND IN for a requirement? A stand-in
+// is allowed to be off-BAND — the optimizer lists the user's own off-band item
+// for a required layer as a risky reuse, and the Gear Pack's promoted match has
+// to name the same item for the sibling comparison to hold — but an item rated
+// for a DIFFERENT activity is not this trip's layer at all: the user's cold,
+// cycling-rated tights were offered (and packable) as the bottom layer of a
+// WALKING day trip while the simulator named the catalog pick. `actKey` 'any'
+// covers everything, exactly like the conjunction's own rule.
+function matchForActivity(item, actKey) {
+  return matchAxes(item, 'any', actKey).act;
+}
+
 // ═══ Shared strategy selection ═══════════════════════════════════════════
 // Which shelter SYSTEM a (mode, band) pair resolves to.
 //
@@ -1697,6 +1710,16 @@ function selectStrategyItems(opts) {
   var list = Array.isArray(opts.closetItems) ? opts.closetItems : [];
   var enforceMatch = opts.matchBand !== false;
   var applyShelterStrategy = opts.applyShelterStrategy !== false;
+  // The trip's SHAPE removes whole ROLES, not only catalog entries — a day trip
+  // has no kitchen and no headlamp (`STRATEGY_SHAPE_POLICY.day`). The
+  // requirement ladder and the suggestion catalog both read that trim; this
+  // projection did not, so an OWNED stove/cookware came back as a selected
+  // recommendation on a day trip while the optimizer — which trims owned roles
+  // by shape BEFORE projecting — showed none (user report: the pack carried a
+  // stove and a pot the simulator did not). An ABSENT shape means NO TRIP, not
+  // a day trip: a caller with nothing to project keeps the whole-catalog
+  // behaviour, exactly as `shapeTrimmedLayers` documents.
+  var shape = opts.shape == null ? '' : opts.shape;
   var groups = {};
   var order = [];
   for (var i = 0; i < list.length; i++) {
@@ -1753,6 +1776,11 @@ function selectStrategyItems(opts) {
     // warm trip; only the 0–2°C-and-colder coverage tiers admit this layer.
     if (group.catKey === 'Cook & Hydration' && group.layer === 'winter-fuel'
         && (TEMP_IDX[tempKey] == null || TEMP_IDX[tempKey] > 1)) continue;
+    // A role this trip's shape removes is not one of its roles, owned or not.
+    if (shape) {
+      var shapeTrim = shapeTrimmedLayers(shape, group.catKey);
+      if (shapeTrim.length && shapeTrim.indexOf(group.layer) !== -1) continue;
+    }
     // The declarative policy owns cardinality. Both modes recommend the same
     // best/lightest item for a role; only the ranking strategy differs, since
     // the shelter-system condition is a property of the band, not the mode.
@@ -2004,6 +2032,7 @@ var GearKit = {
   requiredLayers: requiredLayers,
   splitMulti: splitMulti,
   matchForBandActivity: matchForBandActivity,
+  matchForActivity: matchForActivity,
   matchAxes: matchAxes,
   selectStrategyItems: selectStrategyItems,
   shelterSystemForBand: shelterSystemForBand,

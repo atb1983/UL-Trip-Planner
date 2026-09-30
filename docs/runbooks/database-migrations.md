@@ -6,7 +6,7 @@
 
 ## Deployment status
 
-The application is **not in production**: there are no legacy users, no legacy documents, and no encrypted production data. Consequently there are no data-transform migrations to run today — this runbook classifies the change *classes* the team may introduce and the current reversible index inventory, so the decisions are ready before first deploy.
+The application is **not in production**, but deployed/dev environments already hold real rows. That is why this runbook also records **scripted data migrations**: dry-run by default, idempotent, read-only on any source side, with their own verification pass. The first is the favourite-places consolidation (below). The classification table and the reversible index inventory cover the change *classes* the team may introduce.
 
 ## The codebase's migration model: "migration-lite"
 
@@ -16,7 +16,7 @@ This project intentionally does **not** run a versioned schema-migration framewo
 - **Schema/field changes are additive-only** (new optional fields, `select: false` secret fields). Old documents remain valid; no data transforms are run.
 - **Destructive work is user-initiated and idempotent** (account deletion, factory reset) with an explicit verification pass.
 
-Because there are no bulk data-transform migrations today, the classification below is about the *change classes* the team may introduce, plus the current reversible inventory.
+The first scripted data transform is the **favourite-places consolidation** (`scripts/migrate-favourite-places.mjs`) — a copy-merge between two collections that already existed, not a schema change. It is the worked example for the pattern below: dry-run by default, idempotent, read-only on the source side, with its own verification pass (`--verify`) before the source is dropped. See “Scripted data migrations” below for its deploy order and rollback.
 
 ## Classification table
 
@@ -33,21 +33,44 @@ Because there are no bulk data-transform migrations today, the classification be
 
 ## Current reversible inventory (as of closeout)
 
-The only database changes the application currently performs at startup are the 11 index definitions in `server/mongo-indexes.js`:
+The only database changes the application currently performs at startup are the 15 index definitions in `server/mongo-indexes.js`:
 
 | Collection | Spec | Options | Class |
 | --- | --- | --- | --- |
 | `gear_items` | `{ userId: 1, name: 1 }` | unique | Reversible (add/drop) |
 | `gear_logic_rules` | `{ userId: 1, section: 1, key: 1 }` | unique | Reversible |
 | `favourite_places` | `{ userId: 1, name: 1 }` | unique | Reversible |
-| `favorite_places` | `{ userId: 1, name: 1 }` | unique | Reversible |
+| `favourite_places` | `{ userId: 1, id: 1 }` | — | Reversible (id-keyed RPC lookup) |
 | `trip_drafts` | `{ userId: 1, draftKey: 1 }` | unique | Reversible |
+| `poi_places` | `{ userId: 1, id: 1 }` | unique | Reversible |
+| `poi_places` | `{ userId: 1, createdAt: 1 }` | — | Reversible |
 | `mission_states` | `{ userId: 1 }` | unique | Reversible |
 | `crew_members` | `{ userId: 1, sortOrder: 1 }` | — | Reversible |
 | `trip_logs` | `{ userId: 1, timestamp: -1 }` | — | Reversible |
 | `trips` | `{ userId: 1, createdAt: -1 }` | — | Reversible |
 | `sheets` | `{ userId: 1, category: 1 }` | unique | Reversible |
 | `feedbacks` | `{ userId: 1 }` | — | Reversible |
+| `locationshares` | `{ tokenHash: 1 }` | unique | Reversible |
+| `locationshares` | `{ expiresAt: 1 }` | TTL (`expireAfterSeconds: 0`) | Reversible |
+
+## Scripted data migrations
+
+### Favourite-places consolidation (`favorite_places` → `favourite_places`)
+
+**What:** the server had two favourite-place collections — `favourite_places` (RPC handler, `id`-keyed, written by FavouritesPanel) and `favorite_places` (repository, `name`-keyed, written by the dialogs). Both RPC spellings now read and write the canonical `favourite_places`; `scripts/migrate-favourite-places.mjs` copies the legacy rows in.
+
+| | |
+| --- | --- |
+| **Class** | Forward-only data merge, expand/contract compatible |
+| **Expand** | Legacy collection stays intact and read-only; canonical gains the rows. Both old and new code keep working while the window is open. |
+| **Merge rule** | One canonical row per `(userId, name)`: fields the canonical row already has are kept, empty/missing fields are filled from the legacy row, timestamps are normalised to `Date`, and a missing `id` is backfilled so the `id`-keyed RPCs can address every row. Rows without `userId`/`name` are skipped and reported. |
+| **Contract** | `npm run migrate:favourite-places -- --drop-legacy --apply` drops `favorite_places`. It runs the verify pass first and **refuses** while any legacy row lacks a canonical twin (0 unmatched, 0 malformed required), so the recovery copy cannot be destroyed while the merge is incomplete; without `--apply` it is a dry run. The collection is no longer named anywhere in the tree: no index in `server/mongo-indexes.js`, no entry in `server/account-deletion.js` (the list `server/api/export.routes.mjs` reads as its export manifest), no mention in this runbook's inventory. |
+| **Deploy order** | 1) `npm run migrate:favourite-places -- --apply` **before** deploying the repository change (nothing is lost while the old code still writes to the legacy collection); 2) deploy; 3) run the same command again — it is idempotent and catches rows the old code wrote during step 1; 4) `npm run migrate:favourite-places -- --verify`, then `--drop-legacy --apply` (a second `--drop-legacy` run reports the collection already absent). |
+| **Verification** | `npm run migrate:favourite-places -- --verify` → exits non-zero while any legacy row lacks a canonical twin. `node scripts/migrate-favourite-places.tests.js` covers the merge rules, id collisions, idempotency, the verify pass, and the drop step (dry run, the refusal on a gap, and the already-absent no-op). |
+| **Rollback** | **Before the drop:** revert the code — the legacy collection was never written to, so the old store still holds every row. **After the drop:** the collection is gone, so a code rollback alone would leave the old (name-keyed) read path with nothing to read; restore `favorite_places` from the pre-drop backup first, or accept the canonical rows as the record (every merged field is there — nothing was dropped by the merge, only by the contract step). |
+| **Rollback owner** | Platform (server) |
+
+Never run this transform in a boot path, and never point it at the legacy collection for writes — the source stays the recovery copy until the contract step (`--drop-legacy`, gated on a clean `--verify`).
 
 ## Rules for new migrations
 

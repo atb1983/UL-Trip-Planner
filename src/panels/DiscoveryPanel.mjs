@@ -313,6 +313,61 @@
     try { window.localStorage.setItem('td_discovery_places', JSON.stringify(places)); } catch (_) {}
   }
 
+  // ── Dismissed-landmark record (the delete's READ half) ──────────────
+  // A discovery place lives only in localStorage, but the FEED that adds new
+  // spots is a server RPC whose merge contract is "adds only NEW spots" — and
+  // a deleted spot is absent locally, so it reads as new and the next
+  // refresh/search puts it back. This record is what makes delete mean
+  // delete: keyed by the same approx lat/lon cell _mergeLandmarks dedupes
+  // with, written in the same block as the local prune, and consulted before
+  // a landmark is added. It is deliberately NOT cleared on a later fetch
+  // (there is no server row to confirm) and it survives "Clear all":
+  // emptying the feed is not an undo of the spots the user threw away.
+  var DISMISSED_KEY = 'td_discovery_dismissed';
+  var _dismissedRecord = null;
+
+  /** The merge's own dedupe key (~110 m cell) — one key shape in this file. */
+  function _approxCell(lat, lon) {
+    return lat.toFixed(3) + ',' + lon.toFixed(3);
+  }
+
+  /**
+   * The shared pending-delete record (`src/stores/pendingDeletes.mjs`,
+   * include-loaded before this panel). This panel keeps the KEY, the key SHAPE
+   * and the no-TTL policy; the record's algorithm — pruning, writing, releasing
+   * — is the ONE implementation the Gear Closet's tombstones also use.
+   *
+   * `ttlMs: null` is the deliberate part: a discovery place has no server row
+   * to confirm its delete, so the dismissal is remembered until the user
+   * clears site data rather than aging out after a week.
+   */
+  function _dismissed() {
+    if (_dismissedRecord) return _dismissedRecord;
+    var pd = (typeof window !== 'undefined' && window.PendingDeletes) || null;
+    if (!pd || typeof pd.create !== 'function') {
+      throw new Error('DiscoveryPanel: window.PendingDeletes is not loaded — include ' +
+        'src/stores/pendingDeletes.mjs before this panel (index-shell.html)');
+    }
+    _dismissedRecord = pd.create({ key: DISMISSED_KEY, ttlMs: null });
+    return _dismissedRecord;
+  }
+
+  function _readDismissed() {
+    return _dismissed().read();
+  }
+
+  /** Record the approx cells of places the user just deleted. */
+  function _dismissPlaces(places) {
+    if (!places || !places.length) return;
+    var cells = [];
+    for (var i = 0; i < places.length; i++) {
+      var p = places[i];
+      if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') continue;
+      cells.push(_approxCell(p.lat, p.lon));
+    }
+    if (cells.length) _dismissed().record(cells);
+  }
+
   /** Sets saved=true on a place unconditionally (no toggle). */
   function _markSaved(placeId) {
     var places = _readPlaces();
@@ -369,7 +424,17 @@
   function _bulkDelete(ids) {
     var idMap = {};
     for (var di = 0; di < ids.length; di++) { idMap[ids[di]] = true; }
-    var places = _readPlaces().filter(function (p) { return !idMap[p.id]; });
+    var places = _readPlaces();
+    // Before the prune: remember the approx cells being thrown away, so the
+    // feed merge below cannot mistake them for new spots. This runs in the
+    // same block as the local prune — a record written after it, or not at
+    // all, is the resurrection this record exists to stop.
+    var removed = [];
+    for (var ri = 0; ri < places.length; ri++) {
+      if (idMap[places[ri].id]) removed.push(places[ri]);
+    }
+    _dismissPlaces(removed);
+    places = places.filter(function (p) { return !idMap[p.id]; });
     _savePlaces(places);
     if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
     return places;
@@ -380,11 +445,15 @@
    *  never overridden and never removed — so prior discoveries (and their
    *  saved state / user edits) survive every refresh and search. Mirrors the
    *  in-batch dedupe so one response never adds a coordinate twice.
+   *  The ONE exception is the user's own delete: a cell recorded in the
+   *  dismissed set (see DISMISSED_KEY) is skipped before it can be added
+   *  again, because "absent locally" is indecipherable from "new" here.
    *  Returns { places, added } — the merged feed (NOT yet persisted) and the
    *  count of genuinely new spots. */
   function _mergeLandmarks(landmarks) {
     var catMap = { nature: 'Trail', tourist: 'Other', historic: 'Viewpoint', landmark: 'Other' };
     var seen = {};
+    var dismissed = _readDismissed();
     var merged = _readPlaces();
     var existingMap = {};
     for (var ex = 0; ex < merged.length; ex++) {
@@ -398,6 +467,7 @@
       // Guard against malformed landmarks — approx-key math needs coords.
       if (lm.lat == null || lm.lon == null) continue;
       var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
+      if (dismissed[approxKey]) continue;  // deleted by the user — never re-add
       if (seen[approxKey]) continue;
       seen[approxKey] = true;
       var cat = catMap[lm.category] || 'Other';

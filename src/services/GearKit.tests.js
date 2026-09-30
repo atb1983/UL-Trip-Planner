@@ -462,6 +462,30 @@ function run() {
     'Titanium Pot', 'shared policy selects one cookware item in Recommended mode');
   assert.equal(names(k.selectStrategyItems({ mode: 'ultralight', temperature: 1, closetItems: cookwareCloset })),
     'Titanium Pot', 'shared policy selects one cookware item in Ultralight mode');
+  // The SHAPE is an input here too. The ladder and the catalog already drop a
+  // day trip's kitchen; the projection is what keeps an OWNED row visible, so
+  // without the shape it re-selected a stove the trip does not carry (user
+  // report: the Gear Pack named a stove + pot the simulator did not). An
+  // ABSENT shape stays NO TRIP, so the assertions above are unchanged.
+  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 18, shape: 'day', closetItems: stoveCloset })), '',
+    'a DAY trip has no stove role: the shape trim reaches the projection');
+  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 18, shape: 'overnight', closetItems: stoveCloset })),
+    'UL Canister Stove', '...while the night out (the trip that cooks) keeps it');
+  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 18, shape: 'day', closetItems: stoveCloset.concat([
+    { name: 'Squeeze Filter', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Filter', weight: 95, bestForTemp: 'any', bestForActivity: 'any' }
+  ]) })), 'Squeeze Filter', 'no cook is not no water: the day trim drops the kitchen roles only');
+  // The ACTIVITY axis on its own — the gate a requirement's stand-in answers
+  // to. An off-band item of the right activity is the deliberate risky reuse;
+  // a wrong-activity item is not this trip's layer at all (user report: cold
+  // cycling tights offered as a walking day trip's bottom answer).
+  assert.equal(k.matchForActivity({ bestForTemp: 'range_lt0', bestForActivity: 'walk' }, 'walk'), true,
+    'an off-BAND item of the trip\'s own activity still matches on this axis');
+  assert.equal(k.matchForActivity({ bestForTemp: 'any', bestForActivity: 'cycling' }, 'walk'), false,
+    'an item rated for another activity does not');
+  assert.equal(k.matchForActivity({ name: 'No ratings at all' }, 'walk'), true,
+    'an unrated item reads any/any and still stands in');
+  assert.equal(k.matchForActivity({ bestForActivity: 'cycling' }, 'any'), true,
+    'a trip with no activity axis accepts everything');
   assert.equal(k.layerSelectionPolicy('Cook & Hydration', 'winter-fuel').maxPerLayer, 1,
     'winter fuel has its own one-item layer policy');
   assert.equal(k.layerSelectionPolicy('Shelter', 'tent').group, 'shelter-system',

@@ -37,8 +37,11 @@ const { ObjectId } = require('mongodb');
 const USER_OWNED_COLLECTIONS = [
   { name: 'trips', filter: (userId) => ({ userId }) },
   { name: 'trip_logs', filter: (userId) => ({ userId }) },
+  // The ONE favourite-places store (the American-spelled twin was merged in
+  // and dropped — see scripts/migrate-favourite-places.mjs). Export and account
+  // deletion both read this list, so the legacy collection is intentionally
+  // absent from both: it no longer exists to export or wipe.
   { name: 'favourite_places', filter: (userId) => ({ userId }) },
-  { name: 'favorite_places', filter: (userId) => ({ userId }) },
   { name: 'gear_items', filter: (userId) => ({ userId }) },
   { name: 'gear_logic_rules', filter: (userId) => ({ userId }) },
   { name: 'crew_members', filter: (userId) => ({ userId }) },
