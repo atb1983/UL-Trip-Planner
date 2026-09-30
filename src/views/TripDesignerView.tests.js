@@ -7,6 +7,16 @@
  *   - vm.runInContext to load TripDesignerView.mjs as CJS.
  *   - Mock DOM + window + localStorage via sandbox objects.
  *
+ * Run: node --max-old-space-size=6144 src/views/TripDesignerView.tests.js
+ *   The heap flag is REQUIRED for a bare run, and `npm test` already sets it
+ *   (scripts/run-all-tests.mjs passes --max-old-space-size=6144 to every test
+ *   process). Without it this suite dies with "Ineffective mark-compacts near
+ *   heap limit" after ~6 seconds and prints a V8 stack — which reads exactly
+ *   like a crash in the designer and is not one: every group here builds a full
+ *   vm sandbox with a megabyte-scale source, and a few hundred of them do not
+ *   fit in a default old space. With the flag it completes in seconds:
+ *   2727 assertions, green.
+ *
  * Coverage (groups):
  *   1. Source check — no ESM imports/exports; canvas slot registered.
  *   2. Source check — inline i18nDict has en + es for the required keys.
@@ -13090,8 +13100,13 @@ async function runTests() {
     st.originLat = 38.984;
     st.originLon = -3.9298;
     sb.sandbox.tdRenderLocationPills(canvas, st);
-    t.assert(canvas.querySelector('#td-pill-origin-text').textContent === 'My Location',
-      'pill shows My Location for the user\'s own home start point (got "' + canvas.querySelector('#td-pill-origin-text').textContent + '")');
+    // The pill names the place: the home's NAME when the store has one, else the
+    // localized "Home base". This sandbox has no globalLocationStore, so the
+    // stored name is unreachable and the WORD is the honest answer — a name is
+    // never invented from coordinates. (The name-first half is pinned in
+    // ActiveTripView.tests.js against a real store.)
+    t.assert(canvas.querySelector('#td-pill-origin-text').textContent === 'Home base',
+      'pill shows the home label for the user\'s own home start point (got "' + canvas.querySelector('#td-pill-origin-text').textContent + '")');
 
     // Same coords, but NOT the user's home → formatted coords, never the
     // foreign reverse-geocoded name.
