@@ -321,11 +321,28 @@
 .gop-ov-section > .gop-segmented { display: flex; width: 100%; }
 .gop-ov-section > .gop-segmented > .gop-mode-btn,
 .gop-ov-section > .gop-segmented > .gop-segment { flex: 1 1 0; justify-content: center; }
-.gop-ov-section > .gop-sim-primary { display: flex; width: 100%; justify-content: space-between; }
+/* A 44px-tall full-width row reads as a continuation of the uppercase label
+   above it unless it is lifted off it (the label's own padding is 2px below the
+   text). This is a competing-margin rule, and it is warranted: the base
+   `.gop-sim-primary` rule states `margin: 0` on the same element. Scoped to the
+   section child so it cannot leak, and it covers the LOCKED shape too — that is
+   a `<span class="gop-sim-primary gop-sim-primary--locked">` in manual mode, a
+   sibling at the same depth, and the two must not sit at different heights. */
+.gop-ov-section > .gop-sim-primary { display: flex; width: 100%; justify-content: space-between; margin-top: 6px; }
 .gop-ov-row { display: flex; gap: 4px; padding: 2px 6px; }
+/* Stacked rows separate from EACH OTHER, not from the section edges: the
+   label above and the section border below already say where the group starts
+   and ends, so a margin on every row would double the padding at both edges
+   and leave the middle tight. Same idiom as `.gop-ov-section + .gop-ov-section`. */
+.gop-ov-row + .gop-ov-row { margin-top: 6px; }
 .gop-ov-chk {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  padding: 6px 10px; border-radius: 8px; border: 1px solid var(--gop-border); background: var(--gop-chip-bg);
+  /* 44px is this panel's canonical control height (`.gop-primary`,
+     `.gop-sim-primary`, `.gop-overflow-btn` all state it), and the repo's touch
+     floor. This control was the one exception: it reached 44px ONLY inside the
+     coarse-pointer query, so on desktop the Closet Insights rows sat ~25px tall
+     directly under a 44px simulator toggle two sections up. */
+  min-height: 44px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--gop-border); background: var(--gop-chip-bg);
   color: var(--text-secondary, #9aa7b8); font-weight: 700; font-size: 11px; cursor: pointer;
   transition: all .12s ease; font-family: inherit; white-space: nowrap;
   width: auto; margin: 0; /* reset legacy unscoped button width:100% / margin-top leaks */
@@ -2009,7 +2026,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 
 @media (pointer: coarse) {
-  .gop-segment, .gop-mode-btn, .gop-sim-primary, .gop-ov-chk,
+  /* `.gop-ov-chk` is deliberately absent: its base rule now states the same
+     44px, so repeating it here would be a second owner for one value. */
+  .gop-segment, .gop-mode-btn, .gop-sim-primary,
   .gop-note-dismiss, .gop-search-clear, .gop-filter-item { min-height: 44px; }
   .gop-search-clear { width: 44px; }
 }
