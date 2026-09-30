@@ -1261,7 +1261,6 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="trip-chip ha-tool-chip" id="sc-journal" aria-controls="at-side-journal-panel" aria-expanded="false" title="Open Journal">
         <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
         <span class="ha-tool-name">Journal</span>
-        <span class="ha-tool-status" data-bind="at-hero-journal-status">No trail notes yet</span>
       </button>
     </div>
     <span class="hf-tool-sep" aria-hidden="true"></span>
@@ -2979,9 +2978,8 @@ function atDeriveTripState() {
     tdStepFocusOverride = null;
     atSaveConfirmState();
     try {
-      window.isMissionCompleted = false;
+      (globalThis.TripLifecycle || window.TripLifecycle).clear();
       if (window.localStorage) {
-        window.localStorage.removeItem('is_mission_completed');
         window.localStorage.removeItem('mission_completed_at');
         // The completed trip's cached result (gear list, weather, score)
         // was re-hydrated into window.lastApiResult + its localStorage key
@@ -10235,12 +10233,7 @@ function atHydrateHeroTools(canvas) {
   if (journal && journal.style) journal.style.display = journalOn ? '' : 'none';
   var gearState = atGearToolStatus();
   var gearText = canvas.querySelector('[data-bind="at-hero-gear-status"]');
-  var journalText = canvas.querySelector('[data-bind="at-hero-journal-status"]');
   if (gearText) gearText.textContent = gearState.text;
-  // Journal chip subtitle (user request): the chip now carries a live status
-  // line under the name, mirroring the Gear chip — entry count once notes are
-  // logged, else the same nudge its aria-label carries.
-  if (journalText) journalText.textContent = atJournalStatusText();
   if (gear && gear.classList) {
     gear.classList.toggle('tool-warn', gearState.missing > 0);
     gear.classList.toggle('tool-ready', gearState.missing === 0 && gearState.packed > 0);
@@ -10256,10 +10249,11 @@ function atHydrateHeroTools(canvas) {
     // — the #sc-journal CSS rule outranks tool-warn/ready/open, so we do
     // NOT toggle those classes here (they'd be dead). The live state is
     // carried by aria-label / aria-expanded for screen readers only.
-    // The accessible name + tooltip mirror the VISIBLE status line (entry
-    // count · completion %, or the empty nudge) so screen readers and
-    // hover text never disagree with the chip (user request: the chip shows
-    // "4 entries · 34%" but title/aria-label still read "4 entries.").
+    // The chip is ONE line — "Journal" and nothing else (user request), so this
+    // accessible name + tooltip are now the ONLY place the journal's state
+    // reaches the user at all: entry count · completion %, or the empty nudge.
+    // It is still derived from the same `atJournalStatusText()` the wrap-up
+    // count reads, so the two surfaces can never state different journeys.
     journal.setAttribute('aria-label', 'Open Journal. ' + atJournalStatusText() + '.');
     journal.title = journal.getAttribute('aria-label');
     journal.setAttribute('aria-expanded', atHeroToolPanelOpen('at-side-journal-panel') ? 'true' : 'false');
@@ -11918,10 +11912,10 @@ function atSyncMissionLockState(mode) {
       // "03/09/2026" parsed as March 9 in a US-locale browser instead of
       // September 3). Preserving the existing stamp keeps the countup
       // anchored to the real deploy time.
-      var persistedLocked = !!(window.localStorage && window.localStorage.getItem('is_mission_locked') === 'true');
-      if (window.isMissionLocked === true || persistedLocked) return; // already locked — no-op
-      window.isMissionLocked = true;
-      try { window.localStorage.setItem('is_mission_locked', 'true'); } catch (_) {}
+      // isLocked() consults BOTH the window projection and the persisted key,
+      // which is exactly the guard these two lines spelled out by hand.
+      if ((globalThis.TripLifecycle || window.TripLifecycle).isLocked()) return; // already locked — no-op
+      (globalThis.TripLifecycle || window.TripLifecycle).lock();
       // Never overwrite an existing deploy stamp — only write the fallback
       // (human-readable creation marker) when the trip has no stamp yet.
       // globalDeployMission re-stamps with epoch ms at deploy time; that
@@ -11960,8 +11954,7 @@ function atSyncMissionLockState(mode) {
       var persistedLockedOnUnlock = !!(window.localStorage && window.localStorage.getItem('is_mission_locked') === 'true');
       var hasDeployStamp = !!(window.localStorage && window.localStorage.getItem('mission_deployed_at'));
       if (window.isMissionLocked === false && !persistedLockedOnUnlock && !hasDeployStamp) return; // already unlocked — no-op
-      window.isMissionLocked = false;
-      try { window.localStorage.removeItem('is_mission_locked'); } catch (_) {}
+      try { (globalThis.TripLifecycle || window.TripLifecycle).unlock(); } catch (_) {}
       try { window.localStorage.removeItem('mission_deployed_at'); } catch (_) {}
       // Phase 136 — persist mission state to MongoDB for cross-device sync
       _atPersistMissionState({ isMissionLocked: false });
@@ -12513,8 +12506,7 @@ function globalDeployMission() {
       var deployStamp = String(Date.now());
       window.mission_deployed_at = deployStamp;
       window.localStorage.setItem('mission_deployed_at', deployStamp);
-      window.isMissionLocked = true;
-      window.localStorage.setItem('is_mission_locked', 'true');
+      (globalThis.TripLifecycle || window.TripLifecycle).lock();
     } catch (_) {}
     tdStepFocusOverride = null;
     atSetTrailLaunched(false);
@@ -13002,8 +12994,7 @@ function atClearActiveTripState(keepConfirmState) {
       if (i !== -1) keys.splice(i, 1);
     } else {
       tdTripConfirmState = null;
-      window.isMissionCompleted = false;
-      window.isMissionLocked = false;
+      (globalThis.TripLifecycle || window.TripLifecycle).clear();
     }
     for (var ki = 0; ki < keys.length; ki++) {
       try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
@@ -13091,8 +13082,7 @@ function globalFinishMission() {
   //    AT_ACTIVE_TRIP_KEYS — set it last so it persists as the
   //    completed-trip signal for atDeriveTripState + the dashboard status UI).
   try {
-    window.isMissionCompleted = true;
-    window.localStorage.setItem('is_mission_completed', 'true');
+    (globalThis.TripLifecycle || window.TripLifecycle).complete();
   } catch (_) {}
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
