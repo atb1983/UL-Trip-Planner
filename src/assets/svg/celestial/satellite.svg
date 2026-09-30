@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="c-sat-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#020617"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="c-sat-panel" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="50%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="c-sat-earth" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <filter id="c-sat-sh" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g id="celestial-satellite" filter="url(#c-sat-sh)">
+    <rect x="40" y="60" width="432" height="392" rx="18" fill="url(#c-sat-bg)"/>
+
+    <!-- Earth's limb along the bottom: the pass is seen from orbit -->
+    <path d="M40 452 A212 212 0 0 1 472 452 Z" fill="url(#c-sat-earth)"/>
+    <path d="M40 452 A212 212 0 0 1 472 452" fill="none" stroke="#7dd3fc" stroke-width="6" opacity="0.8"/>
+
+    <!-- Starfield -->
+    <g fill="#e2e8f0">
+      <circle cx="104" cy="120" r="3"/>
+      <circle cx="176" cy="92" r="2"/>
+      <circle cx="248" cy="132" r="2.5"/>
+      <circle cx="330" cy="98" r="3"/>
+      <circle cx="404" cy="140" r="2"/>
+      <circle cx="140" cy="188" r="2"/>
+      <circle cx="392" cy="206" r="2.5"/>
+    </g>
+
+    <!-- Solar wings -->
+    <g fill="url(#c-sat-panel)" stroke="#93c5fd" stroke-width="3">
+      <rect x="86" y="212" width="104" height="58" rx="5"/>
+      <rect x="322" y="212" width="104" height="58" rx="5"/>
+    </g>
+    <g stroke="#0f172a" stroke-width="3" opacity="0.55">
+      <line x1="116" y1="212" x2="116" y2="270"/>
+      <line x1="146" y1="212" x2="146" y2="270"/>
+      <line x1="176" y1="212" x2="176" y2="270"/>
+      <line x1="336" y1="212" x2="336" y2="270"/>
+      <line x1="366" y1="212" x2="366" y2="270"/>
+      <line x1="396" y1="212" x2="396" y2="270"/>
+    </g>
+
+    <!-- Bus + dish -->
+    <rect x="206" y="216" width="100" height="50" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="3"/>
+    <path d="M256 216 A34 34 0 0 1 256 148" fill="none" stroke="#cbd5e1" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="256" cy="146" r="9" fill="#f8fafc"/>
+
+    <!-- The train: satellites strung out along one orbital track -->
+    <path d="M60 336 C170 300 342 300 452 336" fill="none" stroke="#38bdf8" stroke-width="4"
+          stroke-linecap="round" stroke-dasharray="2 16" opacity="0.85"/>
+    <g fill="#7dd3fc">
+      <rect x="88" y="316" width="14" height="10" rx="2"/>
+      <rect x="150" y="305" width="14" height="10" rx="2"/>
+      <rect x="214" y="299" width="14" height="10" rx="2"/>
+      <rect x="284" y="299" width="14" height="10" rx="2"/>
+      <rect x="348" y="305" width="14" height="10" rx="2"/>
+      <rect x="410" y="316" width="14" height="10" rx="2"/>
+    </g>
+  </g>
+</svg>
