@@ -61,7 +61,7 @@ class SimpleTester {
     buildScenarios, compareScenario, decodeAttr, stripEsm, diffNames, layerAdmitted,
     kitProjectionFor,
     auditFloorProblems, loadPanelHarness, loadPackSurface, panelNamesFor, packNamesFor,
-    readRenderedLayers, readCatalogChips, activityCoverageHoles, ACTIVITY_IDS,
+    readRenderedLayers, readCatalogChips, activityCoverageHoles, ACTIVITY_IDS, ACTIVITY_TOKENS,
     runGearParityAudit,
   } = audit;
   const { GearKit: GK } = await import(pathToFileURL(path.join(ROOT, 'src', 'services', 'GearKit.mjs')).href);
@@ -454,6 +454,13 @@ class SimpleTester {
       + (live.holes.length ? ' — holes: ' + JSON.stringify(live.holes.slice(0, 8)) : ''));
     t.assert(ACTIVITY_IDS.length > 1 && ACTIVITY_IDS.indexOf('hiking') !== -1,
       '…across more than the one activity the panel sweep mounts (' + ACTIVITY_IDS.join(', ') + ')');
+    // The ALIASES and the junk travel with the canonical ids, because the
+    // equality filter makes a token nobody can resolve a catalog of one row — a
+    // canonical-id-only sweep is structurally blind to that.
+    t.assert(ACTIVITY_TOKENS.length > ACTIVITY_IDS.length
+      && ACTIVITY_TOKENS.indexOf('fastpacking') !== -1
+      && ACTIVITY_TOKENS.indexOf('bogus-activity') !== -1,
+      `…and over the aliases + unknown values the surfaces can be handed (${ACTIVITY_TOKENS.length} tokens, canonical-only would be ${ACTIVITY_IDS.length})`);
 
     // The sweep must SEE a hole when there is one, on the axis the panel half
     // cannot reach — and the honest way to prove that is to mutate the REAL
@@ -475,12 +482,51 @@ class SimpleTester {
     vm.createContext(sb);
     vm.runInContext(stripEsm(mutatedSrc), sb, { filename: 'GearKit.mjs (mutant)' });
     const holed = activityCoverageHoles(sb.window.GearKit);
+    const kinds = {};
+    for (const h of holed.holes) {
+      const key = h.split('@')[0];
+      kinds[key] = (kinds[key] || 0) + 1;
+    }
+    // Every reported hole is the one removed row, once per token that RESOLVES to
+    // cycling — the sweep passes raw tokens, so `cycling`, `bikepacking` and
+    // `gravel` each report it. That multiplicity is the alias table working, and
+    // the assertion has to say so rather than expect one key.
     t.assert(holed.holes.length > 0
-      && holed.holes.every((h) => h.indexOf('Clothing/cycling/acc') === 0),
-      '…and the sweep reports exactly that hole (' + holed.holes.length
-      + ' reported, all Clothing/cycling/acc — the panel sweep mounts hiking and would have seen none)');
+      && Object.keys(kinds).every((k) => /\/acc$/.test(k))
+      && Object.keys(kinds).some((k) => /\/cycling\/acc$/.test(k))
+      && Object.keys(kinds).some((k) => /\/gravel\/acc$/.test(k)),
+      '…and the sweep reports exactly that hole, once per token that resolves to cycling ('
+      + holed.holes.length + ' reported, kinds: ' + JSON.stringify(kinds)
+      + ' — the panel sweep mounts hiking and would have seen none)');
     t.assert(holed.checked === live.checked,
       '…over the same number of plans, so the mutation cannot make the sweep smaller and quieter');
+
+    // …and the OTHER way the same class arrives: a token the catalog seam hands
+    // through instead of resolving. The alias TABLE is what makes a legacy
+    // 'fastpacking' resolve to running; the TOTAL fallback is what stops an
+    // unknown one from emptying the catalog. Reverting the fallback (pass the
+    // token straight to the equality filter) is the shipped defect, and the
+    // sweep must report it — with the alias table still in place, which is the
+    // point: the two fixes are independent halves.
+    const passThrough = engineSrc.replace(
+      '  if (k && k !== \'any\' && ACT_ID_LABELS[k]) return k;\n  return CATALOG_BASE_ACTIVITY;',
+      '  return k || CATALOG_BASE_ACTIVITY;');
+    t.assert(passThrough !== engineSrc, 'the fallback mutation really reverted the total mapping');
+    const passWin = { console };
+    passWin.window = passWin;
+    const passSandbox = { window: passWin, console };
+    vm.createContext(passSandbox);
+    vm.runInContext(stripEsm(passThrough), passSandbox, { filename: 'GearKit.mjs (pass-through mutant)' });
+    const passHoled = activityCoverageHoles(passWin.window.GearKit);
+    const passKinds = {};
+    for (const h of passHoled.holes) {
+      const key = h.split('@')[0];
+      passKinds[key] = (passKinds[key] || 0) + 1;
+    }
+    t.assert(passHoled.holes.length > 0
+      && Object.keys(passKinds).some((k) => /\/camping\//.test(k) || /\/climbing\//.test(k) || /\/bogus/.test(k)),
+      '…and a token the catalog cannot answer for collapses the column and the sweep says so ('
+      + passHoled.holes.length + ' reported, kinds: ' + JSON.stringify(passKinds).slice(0, 160) + ')');
   });
 
   // ── what the chip attribute carries back to the plan's spelling ────────

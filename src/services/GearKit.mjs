@@ -385,12 +385,61 @@ var ACT_DESCRIPTIONS = {
   running: 'Fast light running kits',
   cycling: 'Bike touring & commuting'
 };
+// The app's OWN activity vocabulary, alias-complete. This table was a strict
+// SUBSET of the fixture's declared aliases: 12 of the 18 the app documents
+// (`trekking`, `thru-hiking`, `alpine`, `day-hike`, `nature-walk`,
+// `trail-running`, `fastpacking`, `bikepacking`, `gravel`, `bivouac`,
+// `wild-camping`, `mountaineering`, `scrambling`, `via-ferrata`) were missing, and
+// a missing alias is not a missing label — it is a MISSING CATALOG. `act: [...]`
+// is an equality filter, so a token this table cannot resolve reaches the catalog
+// as itself and matches only the `act: ['any']` rows: measured, a `fastpacking`
+// trip (the app's own documented alias for running, and the word the user report
+// used) got ONE clothing row against a six-layer ladder, with no error anywhere.
+// `GearKit.tests.js` now pins this table against the fixture's alias lists, which
+// is what makes the next alias cheap to add and the next omission impossible.
 var ACT_ID_NORM = {
-  'any': 'any', 'hiking': 'hiking', 'hike': 'hiking', 'backpacking': 'hiking',
-  'walk': 'walk', 'walking': 'walk', 'running': 'running', 'run': 'running',
-  'cycling': 'cycling', 'cycle': 'cycling', 'biking': 'cycling',
-  'camping': 'camping', 'camp': 'camping', 'climbing': 'climbing', 'climb': 'climbing'
+  'any': 'any',
+  'hiking': 'hiking', 'hike': 'hiking', 'backpacking': 'hiking', 'trekking': 'hiking',
+  'thruhiking': 'hiking', 'alpine': 'hiking',
+  'walk': 'walk', 'walking': 'walk', 'dayhike': 'walk', 'naturewalk': 'walk',
+  'running': 'running', 'run': 'running', 'trailrunning': 'running', 'fastpacking': 'running',
+  'cycling': 'cycling', 'cycle': 'cycling', 'biking': 'cycling', 'bikepacking': 'cycling',
+  'gravel': 'cycling',
+  'camping': 'camping', 'camp': 'camping', 'bivouac': 'camping', 'wildcamping': 'camping',
+  'climbing': 'climbing', 'climb': 'climbing', 'mountaineering': 'climbing',
+  'scrambling': 'climbing', 'viaferrata': 'climbing'
 };
+
+// The CATALOG's activity seam, and it is deliberately not `normActivityId`.
+//
+// Those are two different questions, and using one for both is how a
+// recommendation empties itself: `normActivityId` answers "what did the user
+// call this?", so it is label-faithful and hands back the token it was given when
+// it recognises nothing. The catalog needs "which activity can I answer FOR?", and
+// the honest answer for an activity the catalog has no rows for is the BASE
+// activity — the foot family every temperature row is written against. A garbled
+// or legacy value therefore gets a real answer (hiking's clothing at that band)
+// instead of the single `act: ['any']` row it used to reduce to, and the label
+// the user sees still says what they called it, because the LABEL seam is
+// untouched.
+//
+// The membership test is `ACT_ID_LABELS` — the vocabulary that owns the LABELS is
+// the one the catalog is written against — so the rule is total BY CONSTRUCTION:
+// a token with no entry there cannot be answered, and it answers as the base
+// activity. That is the same decision `strategyPlan` makes about categories (walk
+// the ladder; do not keep a hand-written list), and it is why `camping` and
+// `climbing` need no special case: both are in the vocabulary, neither has any
+// rows, and both therefore fall through to the foot family — a camp is an
+// overnight hike and a climb is done in the clothes a walk is. An unmapped value
+// ('fastpacking' before the alias table was completed, a restored draft from an
+// older build, a typo) lands in the same place, which is the whole point: the
+// failure mode is never an EMPTY column again.
+var CATALOG_BASE_ACTIVITY = 'hiking';
+function actForCatalog(id) {
+  var k = normActivityId(id);
+  if (k && k !== 'any' && ACT_ID_LABELS[k]) return k;
+  return CATALOG_BASE_ACTIVITY;
+}
 var ACT_TOKEN_BY_KEY = { 'any': 'any', 'hiking': 'hiking', 'walk': 'walk', 'running': 'running', 'cycling': 'cycling', 'camping': 'camping', 'climbing': 'climbing' };
 
 function normActivityId(label) {
@@ -402,6 +451,15 @@ function actDisplay(id) {
   var k = String(id == null ? '' : id).toLowerCase().trim();
   if (ACT_ID_LABELS[k]) return ACT_ID_LABELS[k];
   if (!k) return 'All';
+  // The ALIAS half, so one activity cannot wear two names on two screens: a
+  // closet row stored as 'fastpacking' rendered its column header as
+  // "Fastpacking" while every surface that went through `actMeta` said
+  // "Running" — the same defect as a layer with two labels, one screen apart.
+  // The declared alias resolves; a genuinely unknown id still falls through to
+  // the title-cased raw word, which is the honest answer for a value nobody
+  // wrote down.
+  var norm = normActivityId(k);
+  if (ACT_ID_LABELS[norm]) return ACT_ID_LABELS[norm];
   return k.replace(/(^|\s|-)([a-z])/g, function (m, p1, p2) { return p1 + p2.toUpperCase(); });
 }
 
@@ -1502,6 +1560,9 @@ function weatherKey(weather) {
 // would be the one surface lying. It deliberately does NOT reach the per-ROLE
 // trim further down — see there.
 function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
+  // The catalog answers for the activity it CAN answer for (see `actForCatalog`),
+  // not for the token the caller happened to hand us.
+  actKey = actForCatalog(actKey);
   // THE CATEGORY-LEVEL SHAPE GATE, owned here. A category the trip's shape
   // leaves out (a day trip has no Sleep and no Shelter plan) has no catalog
   // picks at all — and because this is the one lookup every surface reads, no
@@ -2242,6 +2303,8 @@ var GearKit = {
   ACT_ID_NORM: ACT_ID_NORM,
   ACT_TOKEN_BY_KEY: ACT_TOKEN_BY_KEY,
   normActivityId: normActivityId,
+  actForCatalog: actForCatalog,
+  CATALOG_BASE_ACTIVITY: CATALOG_BASE_ACTIVITY,
   actDisplay: actDisplay,
   actMeta: actMeta,
   actLabels: actLabels,
