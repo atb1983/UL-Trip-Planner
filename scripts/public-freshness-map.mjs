@@ -173,8 +173,19 @@ export const FILE_MIRRORS = [
  * `entry` is the file the include walk starts from; `withFixtures` adds every
  * `fixtures/*.json5` single-source-of-truth (inlined into the bundle by the
  * pipeline) — the landing page skips them, exactly as the builder does.
- * The 5 entries + 3 fragments mirror `vite.config.mjs` HTML_BUNDLES and
- * `server/build-legacy-pipeline.js` FRAGMENTS.
+ * The 5 entries + 1 fragment mirror `vite.config.mjs` HTML_BUNDLES and
+ * `server/build-legacy-pipeline.js` FRAGMENTS (the authority for both — a
+ * pair this list declares but no builder emits is a blind spot the gate
+ * reports as "could not be compared", never as a pass).
+ *
+ * `public/fragments/all-gear-manager.html` was removed from here: the gear
+ * closet was migrated to `src/legacy/AllGearManagerComponent.mjs`, which is
+ * inlined into the main module block, and `src/components/AllGearManager.html`
+ * is no longer included by `index-shell.html` nor listed in the builder's
+ * FRAGMENTS, so nothing requests or produces that fragment. Declaring the pair
+ * anyway made the gate report a MISSING served copy forever. The dead source
+ * file is left on disk deliberately: retiring it is a separate change, and a
+ * tracked file this writer did not create is not this gate's to remove.
  */
 export const COMPOSED = [
   { out: 'public/index.html', entry: 'src/views/index-shell.html', withFixtures: true },
@@ -182,7 +193,6 @@ export const COMPOSED = [
   { out: 'public/modals.html', entry: 'src/controllers/ModalsController.html', withFixtures: true },
   { out: 'public/environment.html', entry: 'src/views/EnvironmentView.html', withFixtures: true },
   { out: 'public/import-dialog.html', entry: 'src/components/ImportDialog.html', withFixtures: true },
-  { out: 'public/fragments/all-gear-manager.html', entry: 'src/components/AllGearManager.html' },
   { out: 'public/fragments/map-view.html', entry: 'src/components/MapView.html' },
   // theme.css is emitted by scripts/build-theme-css.mjs into
   // proposal/styles/theme.css and then mirrored — so the SOURCE of truth is

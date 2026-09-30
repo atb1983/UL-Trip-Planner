@@ -101,7 +101,7 @@ const dupes = dests.filter((d, i) => dests.indexOf(d) !== i);
 ok(dupes.every((d) => d.startsWith('public/assets/')),
   'only the root-assets rules overlap (brand set + published tree); dups: ' + JSON.stringify([...new Set(dupes)].slice(0, 5)));
 ok(pairs.filter((p) => p.kind === 'mirror').length >= 300, 'most pairs are byte-comparable mirrors');
-ok(pairs.filter((p) => p.kind === 'composed').length >= 8, 'the 5 HTML entries + 3 fragments + theme.css are composed pairs');
+ok(pairs.filter((p) => p.kind === 'composed').length >= 7, 'the 5 HTML entries + 1 fragment + theme.css are composed pairs');
 const generated = pairs.filter((p) => p.kind === 'generated').map((p) => p.dest);
 ok(generated.includes('src/styles/Styles.html'),
   'the generated Styles.html is checked against its partials (stale composition caught one hop earlier)');
@@ -147,7 +147,19 @@ ok(orphans.length === baseline.orphans.length,
 // ── 2. The include closure resolves completely ───────────────────────────
 group('2. The composed artifacts resolve every include');
 const entries = COMPOSED.filter((c) => c.entry);
-ok(entries.length === 8, 'the 5 HTML entries + 3 fragments declare an entry (' + entries.length + ')');
+// `theme.css` is composed but declares no `entry` (its source of truth is the
+// Theme module, not a walked HTML file), so it is counted above, not here.
+ok(entries.length === 6, 'the 5 HTML entries + 1 fragment declare an entry (' + entries.length + ')');
+// A pair the builders do not produce is a pair that can never be compared, and
+// the gate reports it as a blind spot rather than a pass — so a RETIRED
+// artifact's entry must be REMOVED, not left behind. `all-gear-manager.html`
+// was the live example: the gear closet moved to
+// `src/legacy/AllGearManagerComponent.mjs`, `index-shell.html` stopped
+// including the old `AllGearManager.html`, and nothing requested or emitted
+// `public/fragments/all-gear-manager.html` — the entry then demanded a served
+// copy forever. This is the guard that keeps the map honest about the builders.
+ok(!COMPOSED.some((c) => c.out === 'public/fragments/all-gear-manager.html'),
+  'no entry declares a fragment the builders do not emit');
 // Every entry must resolve EVERY directive it carries: an unresolved target is
 // a silent blind spot — the input that would have been compared is missing, and
 // the gate would happily call a stale bundle fresh. (Several entries legitimately

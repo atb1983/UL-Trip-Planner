@@ -225,7 +225,7 @@
         "src/utils/UiKit.html": "009322a5ed0c5afe",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "87e8614ebb9ab379",
+        "src/utils/ver.html": "94422ae2ab4c922e",
         "src/views/ActiveTripView.html": "656ed35fb0c4948c",
         "src/views/ActiveTripView.mjs": "fdf0e038b805b971",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -307,16 +307,6 @@
         "src/components/ImportDialog.html": "7a86abef016ed65b"
       }
     },
-    "public/fragments/all-gear-manager.html": {
-      "kind": "composed",
-      "fix": "npm run build",
-      "dest": null,
-      "inputs": {
-        "src/components/AllGearManager.html": "27f10566559a6496",
-        "src/components/gearClosetData.mjs": "847cff25cfdcaf52",
-        "src/components/gearClosetDialogs.mjs": "d2106deeadaf0b4d"
-      }
-    },
     "public/fragments/map-view.html": {
       "kind": "composed",
       "fix": "npm run build",
@@ -328,7 +318,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "49c0e39dc10d5374",
+      "dest": "cf69c2b1e263f984",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
