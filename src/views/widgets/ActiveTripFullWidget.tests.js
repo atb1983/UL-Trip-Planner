@@ -124,6 +124,28 @@ function buildMockSlot() {
   return slot;
 }
 
+/**
+ * A Date whose clock is pinned to `ms`.
+ *
+ * The Conditions card computes its hourly strip from the REAL wall clock: the
+ * window is clamped to the end of the LOCAL day, and only readings still ahead
+ * of "now" are drawn. A fixture that places readings at `now + 1h` therefore
+ * renders an EMPTY strip whenever the suite runs late in the local evening —
+ * those readings land past midnight, and the card is right to drop them. The
+ * assertions that check the strip sits INSIDE the detail region then failed
+ * only in the evening, which is a fixture that measures the clock, not the
+ * contract. Pinning the clock for the groups that assert on a window removes
+ * that whole class of time-of-day flake.
+ */
+function makeFixedDate(ms) {
+  const Real = Date;
+  class Fixed extends Real {
+    constructor(...args) { super(...(args.length ? args : [ms])); }
+    static now() { return ms; }
+  }
+  return Fixed;
+}
+
 function buildSandbox(opts) {
   opts = opts || {};
   const storage = opts.storage || {};
@@ -172,7 +194,7 @@ function buildSandbox(opts) {
     setTimeout, clearTimeout, setInterval, clearInterval,
     document: { createElement() { return { id: '', textContent: '', appendChild() {}, setAttribute() {} }; }, getElementById() { return null; }, head: { appendChild() {} } },
     window: win,
-    Date: Date,
+    Date: opts.now ? makeFixedDate(opts.now) : Date,
   };
   vm.createContext(sb);
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
@@ -3066,7 +3088,11 @@ async function runTests() {
       };
     }
 
-    const now = Date.now();
+    // A pinned clock, and the fixture is built from THAT same instant, so the
+    // trip window and the hourly readings can never straddle local midnight.
+    // Local noon is deliberate: the readings sit +1h/+2.5h, comfortably inside
+    // the day the card clamps to, whatever timezone the suite runs in.
+    const now = new Date(2026, 0, 15, 12, 0, 0).getTime();
     const liveDraft = {
       name: 'Evening Loop',
       origin: 'Casa',
@@ -3093,7 +3119,7 @@ async function runTests() {
       };
     };
     const mountLive = function (cond, storage) {
-      const sb = buildSandbox({ storage: Object.assign(
+      const sb = buildSandbox({ now: now, storage: Object.assign(
         { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }) },
         storage || {}) });
       sb.sandbox.window.__tdWeatherService = { getWeatherData: liveWeather };
@@ -3123,6 +3149,16 @@ async function runTests() {
     const hourLblAt = html.indexOf('atf-hourly-lbl');
     t.assert(rowAt !== -1 && regionAt > rowAt,
       'the row precedes the region it collapses');
+    // The strip and its label are the two blocks that used to VANISH from a
+    // late-evening run: the card clamps the strip to the end of the LOCAL day,
+    // so a fixture reading `now + 1h` puts its readings past midnight and the
+    // card correctly renders nothing. That is the PRODUCT rule, so it is
+    // asserted here directly — the fixture's pinned clock is what makes this
+    // block reachable at any hour, and losing the pin would silently turn the
+    // two positional assertions below into tautologies.
+    t.assert(stripAt !== -1 && hourLblAt !== -1,
+      'precondition: the hourly strip and its label actually rendered, so the '
+        + 'order assertions below measure real markup (strip=' + stripAt + ', lbl=' + hourLblAt + ')');
     t.assert(gridAt > regionAt && sunAt > regionAt && stripAt > regionAt && hourLblAt > regionAt,
       'the metric grid, the sun row and the hourly strip all live INSIDE the region');
     t.assert(gridAt < sunAt && sunAt < hourLblAt && hourLblAt < stripAt,
