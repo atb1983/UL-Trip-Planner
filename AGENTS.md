@@ -270,6 +270,59 @@ Do not declare done with a newly introduced failing test. If the branch starts w
 
 ---
 
+
+### 6.5 A test that looks at a tree someone else is building
+
+`public/` is build output in a **shared** checkout, and this repo's whole audit method is to assert on it. Measured:
+a 30-iteration `vite build` loop running beside `scripts/check-public-freshness.tests.js` and
+`scripts/build-stamp.tests.js` produced **4–7 failures per round, escalating across rounds** — the escalation is the
+diagnosis, because a plain read race fails once and passes next time rather than accumulating. Two hazards, and
+conflating them is how this gets "fixed" by making a suite stop asserting anything.
+
+**Hazard 1 — observation race.** A build rewrites `public/` and re-stamps `scripts/public-freshness-manifest.json`
+*while the suite reads them*, so a boolean question about a mid-rewrite tree gets answered from a partial view. The
+tell is inside the findings: `public/_noop.js` exists only mid-build and was reported as an unclaimed served file.
+
+**Hazard 2 — the test mutates shared state.** The dangerous one, because it damages other people rather than merely
+confusing this run. That suite appended to a real app source, rewrote a real source's line endings, **removed the real
+manifest**, restamped ~150 real mtimes and edited `public/` — each with a `finally` that restored the snapshot
+**unconditionally**. A peer who saved inside the probe window had their change silently reverted, and `git status`
+showed a clean tree *because the suite had put it back*. **A test that can discard a colleague's edit is worse than a
+flaky test.**
+
+The contract:
+
+- **Never restore a mutation unconditionally.** Undo only when the bytes are still the ones your probe wrote — that
+  single condition is the difference between undoing a probe and reverting a colleague. Use
+  `scripts/live-tree-stability.mjs`: `fingerprintDir()`, `readStable()` (a read that cannot catch a partial write;
+  `missing` ≠ `unstable`), `withCasRestore()` (per-file conditional undo; reports `peerTouched[]` and
+  `unrestorable[]`), `withBuildInputProbe()` (undoes an artifact the build re-emitted from your edit, only while it
+  still carries your marker) and `withStableObservation()` (settle → retry → hand back a `moved` verdict instead of a
+  wrong boolean).
+- **An assertion about a currently-moving tree is not a finding.** Report it as a measurement in words and skip
+  (`~ skipped`, or a `·` line). Never as a pass, never as a fail.
+- **What is decidable regardless of who is writing stays hard, always.** Assert the gate's *machinery* — its hashing,
+  its `DIVERGED` reporting, its `unverified` bookkeeping — against a probe the suite owns in a temp tree, with no peer
+  involved. Only the *live tree's verdict* may be `report`ed; a human reads that from `npm run check:public-freshness`.
+- **A tolerance must be shown to still catch a real violation.** `live-tree-stability.tests.js` (49 assertions)
+  asserts the failure modes too, and `.freebuff/mutate-live-tree-stability.mjs` / `mutate-freshness-suite.mjs`
+  disable each tolerance in turn to prove the suite fails again. A tolerance that has never been shown falsifiable is
+  indistinguishable from a disabled check.
+- **A suite that writes outside its own temp directory is serialized.** Add it to `TREE_MUTATING` in
+  `scripts/run-all-tests.mjs`; it then runs in a second sequential phase (which runs even when the first phase
+  failed). A `TREE_MUTATING` name not on disk is a **hard error**, not a warning — a typo there silently disables the
+  serialization it was meant to buy.
+- **A tolerance helper must read every finding the gate can emit.** `foreignFindings()` read only `stale` while the
+  gate reports mirror drift as `diverged`, so it was blind to the commonest concurrent finding.
+- **A build that copies your probe edit into `public/` has poisoned the mirrored pair.** Byte-identical *and*
+  poisoned reads as "no drift" while every drift assertion fails; `HEAD` is then the poisoned authority, not the
+  working tree. Clean the source, re-mirror, rebuild — never the artifact.
+
+Do not add a build-output assertion that is not falsifiable. A test that fires on a colleague's keystroke is a test
+people learn to ignore, and the fix for that is never to make it louder.
+
+---
+
 ## 7. Documentation, ADRs, and PR discipline
 
 ### 7.1 When to update docs
@@ -571,6 +624,59 @@ node scripts/check-inline-scripts.mjs
 ### 6.4 Test baseline rule
 
 Do not declare done with a newly introduced failing test. If the branch starts with a pre-existing failure: identify it explicitly; don't attribute without evidence; run the focused test before/after; report the baseline in the final summary; create/ref a follow-up when it blocks confidence.
+
+---
+
+
+### 6.5 A test that looks at a tree someone else is building
+
+`public/` is build output in a **shared** checkout, and this repo's whole audit method is to assert on it. Measured:
+a 30-iteration `vite build` loop running beside `scripts/check-public-freshness.tests.js` and
+`scripts/build-stamp.tests.js` produced **4–7 failures per round, escalating across rounds** — the escalation is the
+diagnosis, because a plain read race fails once and passes next time rather than accumulating. Two hazards, and
+conflating them is how this gets "fixed" by making a suite stop asserting anything.
+
+**Hazard 1 — observation race.** A build rewrites `public/` and re-stamps `scripts/public-freshness-manifest.json`
+*while the suite reads them*, so a boolean question about a mid-rewrite tree gets answered from a partial view. The
+tell is inside the findings: `public/_noop.js` exists only mid-build and was reported as an unclaimed served file.
+
+**Hazard 2 — the test mutates shared state.** The dangerous one, because it damages other people rather than merely
+confusing this run. That suite appended to a real app source, rewrote a real source's line endings, **removed the real
+manifest**, restamped ~150 real mtimes and edited `public/` — each with a `finally` that restored the snapshot
+**unconditionally**. A peer who saved inside the probe window had their change silently reverted, and `git status`
+showed a clean tree *because the suite had put it back*. **A test that can discard a colleague's edit is worse than a
+flaky test.**
+
+The contract:
+
+- **Never restore a mutation unconditionally.** Undo only when the bytes are still the ones your probe wrote — that
+  single condition is the difference between undoing a probe and reverting a colleague. Use
+  `scripts/live-tree-stability.mjs`: `fingerprintDir()`, `readStable()` (a read that cannot catch a partial write;
+  `missing` ≠ `unstable`), `withCasRestore()` (per-file conditional undo; reports `peerTouched[]` and
+  `unrestorable[]`), `withBuildInputProbe()` (undoes an artifact the build re-emitted from your edit, only while it
+  still carries your marker) and `withStableObservation()` (settle → retry → hand back a `moved` verdict instead of a
+  wrong boolean).
+- **An assertion about a currently-moving tree is not a finding.** Report it as a measurement in words and skip
+  (`~ skipped`, or a `·` line). Never as a pass, never as a fail.
+- **What is decidable regardless of who is writing stays hard, always.** Assert the gate's *machinery* — its hashing,
+  its `DIVERGED` reporting, its `unverified` bookkeeping — against a probe the suite owns in a temp tree, with no peer
+  involved. Only the *live tree's verdict* may be `report`ed; a human reads that from `npm run check:public-freshness`.
+- **A tolerance must be shown to still catch a real violation.** `live-tree-stability.tests.js` (49 assertions)
+  asserts the failure modes too, and `.freebuff/mutate-live-tree-stability.mjs` / `mutate-freshness-suite.mjs`
+  disable each tolerance in turn to prove the suite fails again. A tolerance that has never been shown falsifiable is
+  indistinguishable from a disabled check.
+- **A suite that writes outside its own temp directory is serialized.** Add it to `TREE_MUTATING` in
+  `scripts/run-all-tests.mjs`; it then runs in a second sequential phase (which runs even when the first phase
+  failed). A `TREE_MUTATING` name not on disk is a **hard error**, not a warning — a typo there silently disables the
+  serialization it was meant to buy.
+- **A tolerance helper must read every finding the gate can emit.** `foreignFindings()` read only `stale` while the
+  gate reports mirror drift as `diverged`, so it was blind to the commonest concurrent finding.
+- **A build that copies your probe edit into `public/` has poisoned the mirrored pair.** Byte-identical *and*
+  poisoned reads as "no drift" while every drift assertion fails; `HEAD` is then the poisoned authority, not the
+  working tree. Clean the source, re-mirror, rebuild — never the artifact.
+
+Do not add a build-output assertion that is not falsifiable. A test that fires on a colleague's keystroke is a test
+people learn to ignore, and the fix for that is never to make it louder.
 
 ---
 

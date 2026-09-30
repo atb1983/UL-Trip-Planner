@@ -49,6 +49,15 @@ function check(label, fn) {
   const stamp = await import(stampUrl);
   const { buildPairs: buildPairsForTest } = await import(
     require('url').pathToFileURL(path.join(ROOT, 'scripts', 'public-freshness-map.mjs')).href);
+  // The built document is read through a STABLE read, not a plain one. This file
+  // is 9.4 MB of generated HTML that `vite build` rewrites wholesale, and a
+  // plain `readFileSync` can catch a build mid-write: a truncated document, or a
+  // document whose `<head>` has been written and whose stamp has not, which
+  // reads as "the stamp is missing" — a finding that is really a neighbour's
+  // keystroke. An unstable read is reported and skipped, never failed; see
+  // scripts/live-tree-stability.mjs for the policy.
+  const { readStable } = await import(
+    require('url').pathToFileURL(path.join(ROOT, 'scripts', 'live-tree-stability.mjs')).href);
 
   console.log('\n1. determinism');
   const a = stamp.computeBuildStamp({ root: ROOT });
@@ -276,10 +285,16 @@ function check(label, fn) {
   // check:public-freshness uses — absent output is not a failure, output that
   // disagrees with the sources is.
   const builtIndex = path.join(ROOT, 'public', 'index.html');
-  if (!fs.existsSync(builtIndex)) {
+  const builtRead = await readStable(builtIndex);
+  if (builtRead.last && builtRead.last.reason === 'missing') {
     console.log('  ~ skipped: public/index.html not built (run `npx vite build` to check this)');
+  } else if (builtRead.unstable) {
+    // A build is rewriting it right now. There is no observation to be had, and
+    // inventing one would mean asserting against a half-written document.
+    console.log('  ~ skipped: public/index.html is being rewritten as this suite runs '
+      + '(' + builtRead.attempts + ' reads, none stable) — a build is in flight');
   } else {
-    const built = fs.readFileSync(builtIndex, 'utf8');
+    const built = builtRead.buffer.toString('utf8');
     check('the built document carries the stamp EXACTLY once', () => {
       const n = built.split('<script>window.__BUILD_STAMP=').length - 1;
       assert.strictEqual(n, 1, 'the stamp appears ' + n + ' times in public/index.html');
