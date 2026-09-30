@@ -710,7 +710,8 @@ function _pgShelterKitForName(name) {
 }
 
 /** A place as a NAME, never a bare coordinate pair — the designer's canonical
- *  `tdFormatLocation` (home base → "My location", raw pairs shortened) with the
+ *  `tdFormatLocation` (home base → its name, else "Home base"; raw pairs
+ *  shortened) with the
  *  raw value as the fallback, so a camp card cannot print `38.9840, -3.9298`
  *  where the user already named the place (user request: "if possible show the
  *  locaiton name instead of the coordinates"). */

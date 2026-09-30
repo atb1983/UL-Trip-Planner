@@ -165,7 +165,7 @@ import {
    * (unmount() only clears it for a viewer), so a route drawn or loaded in the
    * create-route canvas was still there when a later mount that carries no
    * route context took the panel over: the rail's Map tab and the dashboard
-   * "My Location" card re-drew a CLOSED route on the shared singleton map, and
+   * home-base card re-drew a CLOSED route on the shared singleton map, and
    * — since a condensed card expands as a viewer — even labelled it VIEW ONLY
    * while its own hero called it a location preview (user report). A route the
    * user has finished with belongs to Saved Routes, not to this panel.
@@ -4301,7 +4301,7 @@ import {
       _originalWaypoints = _snapshotWaypoints(_panelState.waypoints);
     } else {
       // A mount with NO route context at all — the rail's Map tab, the
-      // dashboard "My Location" card, any plain `mountPanel('map')` — is a
+      // dashboard home-base card, any plain `mountPanel('map')` — is a
       // "show me the map" request, not a continuation of the last session.
       // Retire the previous session's working route so a CLOSED route is never
       // drawn again under a preview (user report: "if we just did a route in

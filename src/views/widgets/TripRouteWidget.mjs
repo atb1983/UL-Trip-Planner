@@ -260,7 +260,7 @@
    * Where the trip is on THIS route: the canonical check-in pointer —
    * `WaypointCheckins.currentWaypoint(waypoints, checkins)` — resolved over the
    * widget's OWN waypoint list and the route-scoped bucket every surface reads
-   * and writes (the Waypoint Check-In widget, the AT hero band, the My Location
+   * and writes (the Waypoint Check-In widget, the AT hero band, the home-base
    * card). Deriving it from the list being rendered means the marks can never
    * disagree with the pills, and no second "where am I" model is introduced.
    *

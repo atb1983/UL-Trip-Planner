@@ -240,7 +240,7 @@
 
   // ── One owner, two surfaces ──────────────────────────────────────────
   // `viewOnly` selects the read-only place view below instead of the home-base
-  // editor. It is set by the Active Trip's My Location card (which names the
+  // editor. It is set by the Active Trip's home-base card (which names the
   // trip's CURRENT waypoint, so the editor would describe a different place);
   // every other caller keeps the editor it has always opened. Both ids are
   // registered to this one object so the module stays the single owner and no
@@ -267,7 +267,7 @@
 
   // ── Read-only place details ('place-details') ─────────────────────────
   // Owner of the LOOK-AT-A-PLACE surface, as opposed to the set-home EDITOR
-  // above. The Active Trip's My Location card names the trip's CURRENT
+  // above. The Active Trip's home-base card names the trip's CURRENT
   // waypoint, so opening a "Set Home Location" editor from it was incoherent;
   // the AT mount opens this instead.
   //

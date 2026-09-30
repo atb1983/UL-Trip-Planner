@@ -1407,8 +1407,9 @@ function globalMountTopbar(container) {
             if (homedLoc && homedLoc.name && !_isCoordLikeName(homedLoc.name)) { loc = homedLoc.name; hasRealName = true; }
             else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
               // Coordinates without a real place name (GPS detection / raw
-              // coord entry): the badge reads "My Location" instead of the
-              // raw pair (user request: "better to show just My Location or
+              // coord entry): the badge reads the home's NAME, or the localized
+              // "Home base" when it has none, instead of the raw pair (user
+              // request: "better to show just My Location or
               // Home base here").
               loc = _topbarT('location.homeBase', 'Home base');
             }
@@ -1462,7 +1463,7 @@ function globalMountTopbar(container) {
             loc = homedLoc.name;
             hasRealName = true;
           } else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
-            // No human-readable name → the badge reads "My Location" (user
+            // No human-readable name → the badge reads "Home base" (user
             // request: GPS-detected / raw-coordinate home base should not
             // show the raw pair "38.9, -3.9").
             loc = _topbarT('location.homeBase', 'Home base');

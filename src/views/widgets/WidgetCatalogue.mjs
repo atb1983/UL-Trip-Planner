@@ -160,7 +160,11 @@
   });
 
   WR.registerMeta('DashboardMap', {
-    label: 'My Location', icon: '📍', accent: '#10b981',
+    // The dashboard's map card shows the user's SAVED place, so it is the home
+    // base — and it is the one name the app uses for that (2026-09 rename).
+    // This label is user-visible: the dashboard customize menu prints
+    // `meta.label` for every widget row.
+    label: 'Home base', icon: '📍', accent: '#10b981',
     category: 'cond', type: 'grid',
     desc: 'Compact location info with Wikipedia summary and photo.',
     pluginId: 'map'
