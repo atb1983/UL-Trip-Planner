@@ -4734,47 +4734,54 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('writeDialerSpanPref') === -1,
       'and its writer went with it rather than being left as dead code');
 
-    // (b2) The slot it freed now opens the FULL Trip Dialer in the right
-    // sidebar. `globalOpenWidgetFullPanel` is the app's one hand-off seam and
-    // resolves through WidgetRegistry to globalRightInspector.mountPanel, so
-    // the panel lands in the sidebar instead of replacing the card — and
-    // 'TripDialer' is the same panel name ActiveTripFullWidget already uses,
-    // so there is one name for it.
+    // (b2) The header's open-full control is GONE (user request), and the
+    // action it duplicated is not lost with it: a click on the CARD still opens
+    // the full Trip Dialer in the right sidebar through the app's one hand-off
+    // seam (`globalOpenWidgetFullPanel` → WidgetRegistry →
+    // globalRightInspector.mountPanel), so 'TripDialer' is still the single
+    // panel name ActiveTripFullWidget uses. Asserting the markup alone would
+    // pass on a card that could no longer be enlarged at all.
+    t.assert(slotA.querySelector('#tp-full-btn') === null
+      && slotA._innerHTML.indexOf('tp-full-btn') === -1,
+      'the header renders no open-full control (user request)');
+    t.assert(mjsSrc.indexOf('svgExpand') === -1
+      && mjsSrc.indexOf('tripDialer.openFull') === -1,
+      'and its icon read and its dict key reference went with it rather than being left as dead code');
+    const dashboardDictSrc = fs.readFileSync(path.join(__dirname, '..', 'DashboardView.html'), 'utf8');
+    t.assert(dashboardDictSrc.indexOf('tripDialer.openFull') === -1,
+      'the EN+ES dict entry went with the control (an unread key is a translation nobody maintains)');
+    t.assert(/slotEl\.addEventListener\('click',\s*onClick\)/.test(mjsSrc)
+      && /_openFullPanel\(\)/.test(mjsSrc),
+      'the card click is the remaining path to the full panel');
+    // Driven on a FRESH slot: the mock's `innerHTML` setter drops the recorded
+    // handlers, and the wiring is once-per-slot, so a re-mount would assert
+    // against a slot whose listeners the mock had already discarded.
     const openedPanels = [];
-    sbA.sandbox.window.globalOpenWidgetFullPanel = function (name) { openedPanels.push(name); return true; };
-    sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite' } });
-    const fullBtn = slotA.querySelector('#tp-full-btn');
-    t.assert(!!fullBtn, 'the header renders the open-full control in the freed slot');
-    t.assert(/aria-label="[^"]+"/.test(slotA._innerHTML.match(/<button[^>]*id="tp-full-btn"[^>]*>/)[0]),
-      'and it carries a readable accessible name (an icon-only control must)');
-    // The sandbox has no UL_ICONS, so the rendered button carries no glyph —
-    // which is the point: an icon that fails to resolve must render EMPTY
-    // rather than as a boxed hex code. The registry contract is therefore
-    // asserted at its source: the key exists and is the shared stroke set.
-    t.assert(/<button[^>]*id="tp-full-btn"[^>]*>\s*<span aria-hidden="true"><\/span>\s*<\/button>/
-      .test(slotA._innerHTML),
-      'with no registry loaded the control renders an EMPTY icon span, never a fallback glyph');
-    t.assert(mjsSrc.indexOf('svgExpand') !== -1
-      && /\(\s*window\.UL_ICONS\s*\|\|\s*\{\}\s*\)\.svgExpand/.test(mjsSrc),
-      'and it is read from the UL_ICONS registry rather than an inline one-off');
-    const uiKitSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'utils', 'UiKit.html'), 'utf8');
-    t.assert(/svgExpand:\s*'<svg class="ul-ico-svg"/.test(uiKitSrc),
-      'UL_ICONS defines svgExpand in the shared .ul-ico-svg stroke set');
-
-    t.assert(fullBtn && fullBtn._handlers.click.length > 0, 'the control is wired');
-    (fullBtn._handlers.click || []).forEach(function (fn) { fn({}); });
+    const sbClick = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs({}) } });
+    vm.runInContext(stripEsm(mjsSrc), sbClick.sandbox);
+    sbClick.sandbox.window.globalOpenWidgetFullPanel = function (name) { openedPanels.push(name); return true; };
+    const slotClick = buildMockSlot('slot-trip-dialer');
+    sbClick.sandbox.window.mountTripDialerWidget(slotClick, { draft: { origin: 'Yosemite' } });
+    // Driven through the wiring's OWN handle (`__tpFullClick`) rather than by
+    // replaying every recorded `click` listener: the mock pools node-level
+    // wires into the same array, so replaying the array would also fire each
+    // dashboard suggestion's action. The whole card body is the target here —
+    // the handler skips interactive targets, and there is no longer a control in
+    // the header to skip.
+    const cardClick = slotClick.__tpFullClick;
+    t.assert(typeof cardClick === 'function', 'the slot click is wired');
+    cardClick({ target: null });
     t.assert(openedPanels.length === 1 && openedPanels[0] === 'TripDialer',
-      'clicking it opens the TripDialer Full panel through the one seam (got: ' + JSON.stringify(openedPanels) + ')');
+      'clicking the card opens the TripDialer Full panel through the one seam (got: ' + JSON.stringify(openedPanels) + ')');
     // A page where the seam has not published must not throw out of the click.
     const sbNoSeam = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs({}) } });
     vm.runInContext(stripEsm(mjsSrc), sbNoSeam.sandbox);
+    sbNoSeam.sandbox.window.globalOpenWidgetFullPanel = undefined;
     const slotNoSeam = buildMockSlot('slot-trip-dialer');
     sbNoSeam.sandbox.window.mountTripDialerWidget(slotNoSeam, { draft: { origin: 'Yosemite' } });
-    const btnNoSeam = slotNoSeam.querySelector('#tp-full-btn');
-    t.assert(!!btnNoSeam, 'the control still renders when the panel seam is absent');
-    (btnNoSeam._handlers.click || []).forEach(function (fn) {
-      t.assert(fn({}) === undefined, 'and clicking it is a safe no-op, not a throw');
-    });
+    t.assert(typeof slotNoSeam.__tpFullClick === 'function'
+      && slotNoSeam.__tpFullClick({ target: null }) === undefined,
+      'and clicking the card is a safe no-op, not a throw');
     // 1-slot radar telemetry (user report): the auto-fit minmax(130px,1fr)
     // strip overflows a narrow slot, so the compact span pins it to a 2×2
     // grid (mockup .mode-compact .td-telemetry-strip).

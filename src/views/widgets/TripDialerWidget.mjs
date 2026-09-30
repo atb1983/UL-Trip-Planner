@@ -334,17 +334,11 @@ var TP_CSS = ''
   + '.tp-span-1 .tele-cell{padding:5px 8px}'
   + '.tp-span-1 .tele-cell-title{font-size:10px}'
   + '.tp-span-1 .tele-cell-val{font-size:10.5px}'
-  // Header "open the full view" control (the slot the span toggle held).
-  // Neutralizes the legacy unscoped _forms.css
-  // `button { width:100%; margin-top:10px; padding:20px }` leak
-  // (AGENTS.md §5.2) with width:auto/margin:0/box-sizing — without
-  // margin:0 the button is pushed downwards in the header flow.
-  + '.td-full-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;margin:0;border-radius:6px;font-size:13px;line-height:1;cursor:pointer;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);transition:background 0.18s ease,color 0.18s ease,border-color 0.18s ease;flex-shrink:0;box-sizing:border-box;font-family:inherit}'
-  + '.td-full-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.1);border-color:rgba(6,182,212,0.4)}'
-  + '.td-full-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
-  // A registry that has not loaded must render the control EMPTY, never as a
-  // box glyph — hence the span carries no fallback text (the label is on the
-  // button itself, so the control is never icon-less-named).
+  // Header "open the full view" control (the slot the span toggle held) is GONE
+  // (user request), and its `.td-full-btn` rules went with it: the class had no
+  // other consumer in the app, and a rule set with no element is a second place
+  // to keep a button's geometry honest. The full panel is reached from the card
+  // itself (`_wireCardInspectorClick`) and from the radar cells.
   // V2 Departure Window Ribbon (weather_shift): 12-hour rain-probability
   // sparkbar so the user can SEE the clear window instead of reading a
   // text diff. Bars are height-graded (rain %), the original start is
@@ -3986,19 +3980,12 @@ function mountTripDialerWidget(slotEl, props) {
     + '<div class="w-h">'
     + '<span class="w-emoji" aria-hidden="true"><img class="w-emoji-img" src="assets/svg/support robot.svg" alt="" draggable="false"></span>'
     + '<span class="w-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
-    // Open the full Trip Dialer in the RIGHT SIDEBAR. This control occupies the
-    // slot the span toggle used to hold, and the affordance is the same outward
-    // one it drew (⤢) — but the action is the one that actually enlarges
-    // something: `globalOpenWidgetFullPanel` is the app's ONE seam for handing a
-    // card to its Full variant, and it resolves through WidgetRegistry to
-    // `globalRightInspector.mountPanel`, so the panel lands in the sidebar
-    // rather than replacing the card. `ActiveTripFullWidget` already opens
-    // 'TripDialer' through this same seam, so there is one name for the panel.
-    + '<button type="button" class="td-full-btn" id="tp-full-btn"'
-    + ' aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.openFull', 'Open the full Trip Dialer')) + '"'
-    + ' title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.openFull', 'Open the full Trip Dialer')) + '">'
-    + '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgExpand || '') + '</span>'
-    + '</button>'
+    // The header draws NO open-full control (user request): the action lives on
+    // the card itself — a click on the card body opens the full Trip Dialer
+    // through `_wireCardInspectorClick` → `_openFullPanel` → the app's one
+    // `globalOpenWidgetFullPanel` seam, and every radar cell opens a panel by
+    // name through the same seam. A second control for one action is how a
+    // header ends up offering something the body already does.
     + dialHtml
     + '</div>'
     + '<div class="widget-mini-preview tp-mini-preview" id="tp-mini-preview">' + miniPreviewHtml + '</div>'
@@ -4060,18 +4047,9 @@ function mountTripDialerWidget(slotEl, props) {
   // Header span toggle (user request): flip between 1-slot compact and
   // 2-slot wide. Persists the preference; the re-mount re-derives the span
   // from it (props.span is dropped so the stored choice wins).
-  // Open the full Trip Dialer in the right sidebar. Guarded on the seam being a
-  // FUNCTION and on its own truthy return, exactly like every other
-  // globalOpenWidgetFullPanel caller in the app: a wrong key resolves to nothing
-  // and a silent no-op on a control that looks like it worked is worse than a
-  // clear failure, so the return value is what decides whether we pretend.
-  wireById('tp-full-btn', function () {
-    try {
-      if (typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('TripDialer');
-      }
-    } catch (_) { /* best-effort — the panel seam is optional */ }
-  });
+  //
+  // The header's open-full control is gone with its writer, not left as dead
+  // wiring: the card click below is the whole action.
 
   // weather shift → open the departure-window comparison (Original vs
   // Recommended start) instead of applying immediately; Apply/Keep resolve it
