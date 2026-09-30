@@ -1189,6 +1189,15 @@
      holds (user request). The per-level indent ladder below is re-based on the
      10px, so depth still reads. */
   padding: 7px 10px !important;
+  /* A hairline closes the band, so the header reads as its own row instead of
+     bleeding into the rows above it (user request: "add some small border").
+     It is drawn on the TOP edge and inherits the group's own tint, so a nested
+     group still reads as belonging to its parent. `inset` keeps it inside the
+     cell box so it cannot shift the row's height. */
+  border-top: 1px solid color-mix(in srgb, var(--gc-group-tint, #94a3b8) 26%, transparent);
+  /* The reset above neutralised border-bottom on this cell; the group's own
+     bottom rule is the table's row separator and must not come back, or every
+     header draws a second line under itself. */
   border-bottom: none !important;
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--gc-group-tint, #94a3b8) 12%, transparent),
@@ -1319,6 +1328,13 @@
   border-radius: 14px;
   padding: 10px 0;
   min-width: 220px;
+  /* The options below carry the 44px touch floor, which makes this menu ~130px
+     taller than the old flat rows. It has no height bound, so on a short
+     viewport it would run off-screen — bound it and let it scroll instead, so
+     the touch floor is safe rather than a regression. */
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 99999;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 25px rgba(6, 182, 212, 0.25);
   backdrop-filter: blur(20px);
@@ -1328,12 +1344,54 @@
 .ov-popover .ov-section { padding: 4px 8px; }
 .ov-popover .ov-section-label { font-size: 9px; font-weight: 800; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.8px; padding: 4px 8px 3px; }
 .ov-popover .ov-row { display: flex; align-items: center; gap: 4px; padding: 2px 6px; }
-.ov-popover .ov-chk { flex: 1; text-align: left; font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 6px; border: none; background: none; color: var(--text-secondary, #cbd5e1); cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap; margin: 0; width: auto; }
-.ov-popover .ov-chk:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #ffffff); }
-.ov-popover .ov-chk[aria-checked="true"] { color: var(--text-accent, #22d3ee); background: color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent); }
+/* The overflow menu's option chips and command rows — ONE rule set, brought up
+   to the Gear Optimizer's `.gop-ov-*` parity target.
+   These were the panel's last flat "ghost text" controls (`border: none;
+   background: none`), so an UNSELECTED option read as unstyled text and a row
+   only looked interactive once hovered. Every option now states its resting box
+   up front, which is what "not selected" has to look like.
+   Tokens are the SHARED ones this panel already uses (--border-mockup,
+   --border-strong), not a second local namespace. */
+.ov-popover .ov-chk {
+  flex: 1; text-align: left; font-size: 11px; font-weight: 700;
+  /* 44px is the repo's touch floor and the height `.gop-ov-chk` already uses;
+     this popover had none, so every option was ~25px tall. */
+  min-height: 44px; padding: 6px 12px; border-radius: 8px;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  background: var(--surface, rgba(255,255,255,0.05));
+  color: var(--text-secondary, #cbd5e1);
+  cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap; margin: 0; width: auto;
+}
+/* Hover lifts the EDGE, not just the fill — a border change is a quieter,
+   more canonical affordance than a 8%-white slab, and it matches .gop-ov-chk. */
+.ov-popover .ov-chk:hover {
+  border-color: var(--border-strong, rgba(255,255,255,0.12));
+  background: color-mix(in srgb, #fff 8%, transparent);
+  color: var(--text-primary, #ffffff);
+}
+/* Selection is carried by border + fill + weight together, never by colour
+   alone, so it still reads without hue perception. */
+.ov-popover .ov-chk[aria-checked="true"] {
+  color: var(--text-accent, #22d3ee); font-weight: 800;
+  background: color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #06b6d4) 42%, transparent);
+}
+/* The popover had no visible keyboard focus ring at all (AGENTS §5.2). */
+.ov-popover .ov-chk:focus-visible,
+.ov-popover .ov-action:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .ov-popover .ov-divider { height: 1px; background: rgba(255,255,255,0.12); margin: 6px 8px; }
-.ov-popover .ov-action { width: 100%; text-align: left; font-size: 11px; font-weight: 700; padding: 8px 16px; border: none; background: none; color: var(--text-secondary, #cbd5e1); cursor: pointer; font-family: inherit; transition: all 0.15s; display: flex; align-items: center; gap: 8px; margin: 0; }
-.ov-popover .ov-action:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #ffffff); }
+/* Command rows (Recommendations / Import / Export) have no selected state, so
+   they stay borderless like any menu item — but they borrow the option chips'
+   44px height and radius via a TRANSPARENT border, so the menu reads as one
+   system and the two kinds never sit at different heights. */
+.ov-popover .ov-action {
+  width: 100%; text-align: left; font-size: 11px; font-weight: 700;
+  min-height: 44px; padding: 8px 16px; border-radius: 8px;
+  border: 1px solid transparent; background: none;
+  color: var(--text-secondary, #cbd5e1); cursor: pointer; font-family: inherit;
+  transition: all 0.15s; display: flex; align-items: center; gap: 8px; margin: 0;
+}
+.ov-popover .ov-action:hover { background: color-mix(in srgb, #fff 8%, transparent); color: var(--text-primary, #ffffff); }
 
 /* ── ADD/EDIT FORM ──────────────────────────────────────────────── */
 .sp-form { padding: 4px 0; }

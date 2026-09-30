@@ -17264,6 +17264,15 @@ async function runTests() {
     t.assert(!!hdrCell && /padding:\s*7px 10px/.test(hdrCell[0])
       && /border-bottom:\s*none/.test(hdrCell[0]),
       'the header cell has side padding and SYMMETRIC vertical padding (centred band)');
+    // A hairline on the TOP edge closes the band, so the header reads as its own
+    // row (user request). It must INHERIT the group tint, so a nested group
+    // still reads as belonging to its parent, and it must not resurrect the
+    // bottom rule the reset above deliberately removed.
+    t.assert(!!hdrCell && /border-top:\s*1px solid color-mix\(in srgb, var\(--gc-group-tint/.test(hdrCell[0]),
+      'the header cell draws a small tinted border on its top edge (got: '
+        + (hdrCell ? hdrCell[0].replace(/\s+/g, ' ').slice(0, 160) : 'no rule') + ')');
+    t.assert(!!hdrCell && /border-bottom:\s*none !important/.test(hdrCell[0]),
+      'the top hairline does not resurrect the bottom rule — the row separator stays the only one');
     // …and it must outrank `.gc-group-row td { padding: 0 !important }`, which
     // silently stripped the depth-1 band's padding AND its border-bottom.
     t.assert(/\.gc-group-row td \{[^}]*padding:\s*0 !important/.test(gcCss)
@@ -17276,6 +17285,45 @@ async function runTests() {
       'the depth-3 ▸ marker is a flex item INSIDE the centred row, not on the td baseline');
     t.assert(gcCss.indexOf('.gc-group-hdr-cell[data-gc-depth="3"]::before') === -1,
       'the old td-level depth-3 marker is gone (it would sit beside the row, not on its centre)');
+    // ── The overflow menu's option chips, at REST ─────────────────────────
+    // They were the panel's last flat "ghost text" controls (`border: none;
+    // background: none`), so an UNSELECTED option read as unstyled text and the
+    // row only looked interactive on hover (user: "improve those buttons to
+    // make it more canonical, especially when they are not selected"). The
+    // Optimizer's `.gop-ov-chk` is the parity target; these now state a resting
+    // box too, using the SHARED tokens this panel already uses.
+    const ovChk = gcCss.match(/\.ov-popover \.ov-chk \{[^}]*\}/);
+    const ovChkSel = gcCss.match(/\.ov-popover \.ov-chk\[aria-checked="true"\] \{[^}]*\}/);
+    t.assert(!!ovChk && /border:\s*1px solid var\(--border-mockup/.test(ovChk[0])
+      && /background:\s*var\(--surface/.test(ovChk[0]),
+      'an UNSELECTED option states a resting box — border + surface, not bare text (rule: '
+        + (ovChk ? ovChk[0].replace(/\s+/g, ' ').slice(0, 150) : 'MISSING') + ')');
+    t.assert(!!ovChk && !/\bborder:\s*none/.test(ovChk[0]) && !/\bbackground:\s*none/.test(ovChk[0]),
+      'the old borderless/background-less ghost treatment is gone from the resting state');
+    // Selection must not be carried by colour ALONE (AGENTS §5.2), so it states
+    // border + fill + weight together.
+    t.assert(!!ovChkSel && /border-color:/.test(ovChkSel[0])
+      && /background:/.test(ovChkSel[0]) && /font-weight:\s*8/.test(ovChkSel[0]),
+      'the selected option states border + fill + weight, never colour alone (rule: '
+        + (ovChkSel ? ovChkSel[0].replace(/\s+/g, ' ').slice(0, 150) : 'MISSING') + ')');
+    // The repo's touch floor, which this popover never had (AGENTS §5.2).
+    t.assert(!!ovChk && /min-height:\s*44px/.test(ovChk[0]),
+      'the option chips carry the 44px touch floor (they were ~25px)');
+    // The popover had NO visible keyboard focus ring on either kind of control.
+    t.assert(/\.ov-popover \.ov-chk:focus-visible/.test(gcCss)
+      && /\.ov-popover \.ov-action:focus-visible/.test(gcCss)
+      && /outline:\s*2px solid/.test(gcCss),
+      'both the option chips and the command rows have a visible focus ring');
+    // Command rows have no selected state, so they stay borderless — but they
+    // borrow the chips' metrics so the two kinds never sit at different heights.
+    const ovAct = gcCss.match(/\.ov-popover \.ov-action \{[^}]*\}/);
+    t.assert(!!ovAct && /border:\s*1px solid transparent/.test(ovAct[0])
+      && /min-height:\s*44px/.test(ovAct[0]),
+      'a command row stays borderless but matches the chips\' height, so the menu is one system');
+    // The taller menu needs a bound, or the 44px floor runs it off a short screen.
+    const ovPop = gcCss.match(/\.ov-popover \{[^}]*\}/);
+    t.assert(!!ovPop && /max-height:/.test(ovPop[0]) && /overflow-y:\s*auto/.test(ovPop[0]),
+      'the popover is height-bounded and scrolls — the touch floor is not a regression');
     t.assert(/#gc-view-table \{[^}]*padding:\s*10px 0 0/.test(gcCss),
       'the table card carries top padding (its column-header row is not flush with the border)');
 
