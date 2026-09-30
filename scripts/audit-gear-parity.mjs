@@ -157,7 +157,68 @@ export const WEATHERS = [
   { key: 'gale', rainPercent: 0, windKmh: 45, structured: true },
   { key: 'storm', rainPercent: 65, windKmh: 45, structured: true },
 ];
+/** The activity the PANEL sweep mounts. One, deliberately: the panel's own render
+ *  is the expensive half of this gate and one activity already exercises every
+ *  category × band × weather × mode path. It is NOT the whole contract, and
+ *  pretending otherwise is how a per-sport catalog hole survived: the engine's
+ *  `act` axis means the answer differs per sport, so a sweep pinned to `hiking`
+ *  cannot see that cycling has no headwear at 0 °C. `activityCoverageHoles`
+ *  below covers the rest, engine-side, at no mount cost. */
 export const ACTIVITY = 'hiking';
+/** The engine-side activity sweep: EVERY activity the engine labels, not one. */
+export const ACTIVITY_IDS = ['walk', 'hiking', 'running', 'cycling'];
+
+/** Required layers the CATALOG cannot answer, per activity — the whole grid, no
+ *  panel mounts.
+ *
+ *  This is the absence half's sibling for the axis the panel sweep does not
+ *  cover. The panel half asks "did anything answer this required layer?" for the
+ *  activity it mounted; this asks the same question of the ENGINE for every
+ *  activity, every band, every weather token, every mode and every shape. It is
+ *  where the two real holes of this series were found, both of them invisible to
+ *  the panel sweep:
+ *
+ *    · `Clothing :: running :: shoes` at 15–18 °C and >18 °C — taking `running`
+ *      off the sandals row (correct: a runner does not wear trail sandals) left
+ *      `shoes`, a REQUIRED layer, with no pick at all in the hot bands;
+ *    · `Clothing :: cycling :: acc` from 0 °C to 12 °C — the cycling set answered
+ *      headwear only in the heat, so a cold ride had nothing for a required role.
+ *
+ *  Both were introduced or preserved by an edit that was RIGHT in itself, which
+ *  is the argument for having it: a per-sport catalog is only as good as the
+ *  coverage of its own holes.
+ *
+ *  @returns {{holes: string[], checked: number}} one entry per unanswerable
+ *    `category/activity/layer@band` combination, and how many (activity × band ×
+ *    weather × mode × shape) plans were inspected — the number the floor reads.
+ */
+export function activityCoverageHoles(GK) {
+  const holes = [];
+  let checked = 0;
+  const bands = (GK.TEMPS || []).map((t) => t.key);
+  const weathers = ['clear', 'rain', 'wind', 'snow'];
+  for (const act of ACTIVITY_IDS) {
+    for (const band of bands) {
+      for (const weather of weathers) {
+        for (const mode of ['recommended', 'ultralight']) {
+          for (const shape of ['day', 'overnight', 'multi']) {
+            const plan = GK.strategyPlan(mode, { tempKey: band, activity: act, shape, weather });
+            checked++;
+            for (const cat of Object.keys(plan.categories || {})) {
+              const entry = plan.categories[cat];
+              if (!entry || entry.inShape === false) continue;
+              const answerable = new Set((entry.suggestions || []).map((s) => s.layer));
+              for (const layer of (entry.required && entry.required.req) || []) {
+                if (!answerable.has(layer)) holes.push(cat + '/' + act + '/' + layer + '@' + band);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return { holes, checked };
+}
 /** The engine plans these; GearTaxonomy.ORDER is the contract's category list,
  *  and a category the plan does not know is reported as OUT OF CONTRACT rather
  *  than compared (an unplanned category has no right answer to compare to).
@@ -796,6 +857,10 @@ export async function runGearParityAudit() {
   const layerCategories = categories.filter((c) => !(GK.isKit && GK.isKit(c)));
   // …and which the kit-projection half covers instead.
   const kitCategories = categories.filter((c) => GK.isKit && GK.isKit(c));
+  // The engine-side activity sweep, run with the panel sweep and reported
+  // separately: the panel mounts ONE activity, so this is the only half that
+  // asks what the catalog can answer for a RUN or a RIDE.
+  const activityCoverage = activityCoverageHoles(GK);
   const scenarios = buildScenarios(categories);
   const notes = [];
   // The absence half's own counters, floored like every other half below: a
@@ -984,6 +1049,7 @@ export async function runGearParityAudit() {
     panelNamed,
     packNamed,
     layerDrift,
+    activityCoverage,
     invisibleDrift,
     absenceChecked,
     invisibleExamples,
@@ -1029,6 +1095,14 @@ export function auditFloorProblems(result) {
   if (!(result.absenceChecked > 0)) {
     problems.push('the absence half never checked a required layer — nothing invisible is not the same as nothing missing');
   }
+  // …and the activity sweep, which is the only half that asks about a sport the
+  // panel did not mount. A sweep that stopped iterating activities (a renamed
+  // `ACTIVITY_IDS`, a filter that emptied the list) would report "no unanswerable
+  // required role" for ever — the same green-forever shape as every other floor
+  // here, and the one that would have hidden both real holes of this series.
+  if (!(result.activityCoverage && result.activityCoverage.checked > 0)) {
+    problems.push('the activity coverage sweep checked no plan — a per-sport catalog with no sweep is how cycling lost its headwear');
+  }
   if (!(result.packedCompared >= MIN_OWNED_ROWS)) {
     problems.push('the sibling half compared ' + result.packedCompared + ' OWNED pack row item(s) against'
       + ' the optimizer (expected at least ' + MIN_OWNED_ROWS + ') — a sweep that stopped asking for an'
@@ -1059,6 +1133,10 @@ async function main() {
     + ' (kit half covers ' + result.kitChecked + ' scenario(s) across '
     + (result.kitCategories || []).length + ' categor'
     + ((result.kitCategories || []).length === 1 ? 'y' : 'ies') + ': ' + (result.kitCategories || []).join(', ') + ')');
+  console.log('[audit:gear-parity] required layers the CATALOG cannot answer, per ACTIVITY: '
+    + (result.activityCoverage ? result.activityCoverage.holes.length : '?')
+    + ' — ' + (result.activityCoverage ? result.activityCoverage.checked : 0)
+    + ' activity × band × weather × mode × shape plan(s) inspected (the panel sweep mounts one activity; this covers the rest)');
   console.log('[audit:gear-parity] required layers NOTHING rendered (the absence half): ' + result.invisibleDrift
     + ' — checked ' + result.absenceChecked + ' scenario(s) with at least one required layer'
     + (result.invisibleExamples.length ? ' · e.g. ' + result.invisibleExamples.slice(0, 6).join(', ') : ''));
@@ -1093,6 +1171,21 @@ async function main() {
     process.exit(1);
   }
 
+  // The activity sweep FAILS, after the floor and before the name comparison:
+  // an unanswerable required role is a gap in the CATALOG, and it is a more
+  // fundamental defect than a surface naming the wrong item — the plan asks for
+  // gear the engine cannot suggest, so the user is told to buy nothing and left
+  // with a hole. Both real instances of it were found by this half.
+  if (result.activityCoverage && result.activityCoverage.holes.length) {
+    console.error('');
+    console.error('✗ audit:gear-parity: the catalog cannot answer ' + result.activityCoverage.holes.length
+      + ' required layer(s) for some activity/band/weather combination:');
+    for (const hole of result.activityCoverage.holes.slice(0, 20)) {
+      console.error('  - ' + hole + ' — add the row for that sport, or stop requiring the role there');
+    }
+    console.error('  A required role with no pick is a hole, not a suggestion the user can decline.');
+    process.exit(1);
+  }
   if (result.drift) {
     console.error('');
     console.error('✗ audit:gear-parity: ' + result.drift + ' scenario(s) name an item (or fill a layer) the engine does not recommend '

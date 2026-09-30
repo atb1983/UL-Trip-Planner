@@ -1958,6 +1958,15 @@ var SUGGEST = {
     // sandals for the hot bands. Cycling needs stiff-soled shoes, NOT sandals
     // (user report) — the cycling rows get their own pick at every band.
     { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], recommended: true },
+    // Running's own hot-band shoes. Taking `running` off the sandals row (the
+    // user's report: no trail sandal for a run) removed running's ONLY answer at
+    // 15–18 °C and >18 °C, and `shoes` is required at every band — so a 30 °C run
+    // was left with a required layer the catalog could not fill. Extending
+    // `Trail Running Shoes` upward was the wrong repair: it is shared with
+    // walking and hiking, where the sandals are the right hot-band answer, and a
+    // 520 g trail shoe is not what a runner wears in the heat. A runner still
+    // wears SHOES, just lighter ones.
+    { name: 'Light Running Shoes',  icon: '👟', layer: 'shoes',  wt: '280 g', temp: ['range15_18', 'gt18'], act: ['running'] },
     // Sandals are a WALKING/HIKING choice and are NOT offered to a runner:
     // nothing else in the row was activity-split, so a 30 °C run was handed
     // trail sandals (the user report). The axis already carried every other
@@ -2051,6 +2060,15 @@ var SUGGEST = {
     // the sport's own row.
     { name: 'Running Cap',          icon: '🧢', layer: 'acc',    wt: '30 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['running'] },
     { name: 'Cycling Cap',          icon: '🧢', layer: 'acc',    wt: '30 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
+    // Cycling's cold and mild headwear, on the SAME band split the generic rows
+    // use, because the set had a hole exactly where a cyclist needs it most:
+    // `acc` is required at every band and the cycling column only answered the
+    // hot ones, so a 0 °C ride had a required layer with no pick in 64 measured
+    // scenarios (the parity sweep could not see it — it runs ONE activity; see
+    // `activityCoverageHoles` in scripts/audit-gear-parity.mjs, which is why
+    // that sweep exists).
+    { name: 'Cycling Beanie',       icon: '🧢', layer: 'acc',    wt: '35 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'] },
+    { name: 'Cycling Buff',         icon: '🧣', layer: 'acc',    wt: '32 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['cycling'] },
     { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
   ],
   'Cook & Hydration': [
@@ -2141,6 +2159,18 @@ var SUGGEST = {
     // optimizer builds its columns from `GearTaxonomy` SUBS, so `carry` had no
     // column anywhere and the pack was recommended by the engine and painted by
     // nothing (measured: 0 pack chips in every mode and shape).
+    // NO `recommended: true` on either, and that is measured rather than
+    // stylistic. The flag means "the definitive answer for this layer", and
+    // `selectStrategyItems` honours it when it projects the pack's rows: with it
+    // set, the catalog's daypack OUTRANKS the two backpacks the user actually
+    // owns and the pack list dropped both (measured — the widget suite's
+    // "recommended mode offers the shared lighter carry-system pick" and "a
+    // checklist-selected backpack remains the single visible carry choice" both
+    // failed). A suggestion must never outrank owned gear, so the flag stays off
+    // and the row keeps the softer tier word in its reason ("Day Recommended").
+    // The open half — the ladder REQUIRES `carry` while the row reads as optional
+    // — is a copy/tier question about the severity vocabulary itself, and
+    // "never recommend what you own" is the more valuable half to keep intact.
     { name: 'Daypack 20–25 L', icon: '🎒', layer: 'carry', wt: '450 g',  temp: ['any'], act: ['any'], shapes: ['day'] },
     { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] }
   ],

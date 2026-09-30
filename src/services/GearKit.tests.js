@@ -1885,6 +1885,43 @@ function run() {
     assert.equal(dead.length, 0,
       `every one of the ${rowCount} catalog rows is renderable by some mode × band × activity × shape × weather (dead: ${JSON.stringify(dead)})`);
 
+    // 5b. EVERY required layer, EVERY sport. The two holes this series found
+    //     were both of this class and neither was visible to the panel sweep
+    //     (it mounts ONE activity): taking `running` off the sandals row left
+    //     `shoes` — required at every band — with no pick above 12 °C, and the
+    //     cycling set answered headwear only in the heat, so a 0 °C ride had
+    //     nothing for a required role. Asserted here over the whole grid, and
+    //     `audit:gear-parity` fails on the same question engine-side
+    //     (`activityCoverageHoles`).
+    {
+      let holes = [];
+      let plans = 0;
+      for (const act of Object.keys(k.ACT_ID_LABELS || {})) {
+        for (const band of k.TEMPS.map((t) => t.key)) {
+          for (const weather of ['clear', 'rain', 'wind', 'snow']) {
+            for (const mode of ['recommended', 'ultralight']) {
+              for (const shape of ['day', 'overnight', 'multi']) {
+                const plan = k.strategyPlan(mode, { tempKey: band, activity: act, shape, weather });
+                plans++;
+                for (const cat of Object.keys(plan.categories || {})) {
+                  const entry = plan.categories[cat];
+                  if (!entry || entry.inShape === false) continue;
+                  const answerable = new Set((entry.suggestions || []).map((r) => r.layer));
+                  for (const layer of (entry.required && entry.required.req) || []) {
+                    if (!answerable.has(layer)) holes.push(mode + ' ' + cat + '/' + act + '/' + layer + '@' + band);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      assert.equal(holes.length, 0,
+        `every required layer has a catalog answer across ${plans} plans — a role the plan asks for and the catalog cannot suggest is a hole, not a suggestion (${JSON.stringify(holes.slice(0, 6))})`);
+      assert.ok(plans >= 4 * k.TEMPS.length * 4 * 2 * 3,
+        'the sweep covered every activity × band × weather × mode × shape, not a sample');
+    }
+
     // 6. Cycling's rain hole is closed: rain forces `shell` at every band, so a
     //    wet 10 °C ride needed a pick its own set could not fill.
     assert.ok(names('Clothing', 'range8_12', 'cycling', 'recommended', 'day', 'rain').includes('Cycling Rain Shell'),
