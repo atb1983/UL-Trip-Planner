@@ -40,9 +40,20 @@
   // survives to reconnect. The server upserts mission state per user, so
   // replay of the LAST-writer state is idempotent and correct (a lock
   // followed by an unlock collapses to unlock; LWW by key).
+  //
+  // v3: the `crew.*` family (audit D19 / PR-SEP-12) — the crew roster writes
+  // that used to be announced as saved whether or not the server had them.
+  // All three are idempotent BY ID: `saveCrewMember` upserts on memberId,
+  // `deleteCrewMember` removes that id, and `reorderCrewMembers` replaces the
+  // whole order, so replaying an item can never duplicate a member. That is
+  // the property that makes them safe to queue at all — and the reason the
+  // payload is the RPC args array, unchanged.
   var KIND_METHODS = {
     'trip.save': 'saveTripDraft',
-    'mission.save': 'saveMissionState'
+    'mission.save': 'saveMissionState',
+    'crew.save': 'saveCrewMember',
+    'crew.delete': 'deleteCrewMember',
+    'crew.reorder': 'reorderCrewMembers'
   };
 
   // ── Storage identifiers ──────────────────────────────────────────────

@@ -483,39 +483,83 @@
     }
   }
 
+  // ── The write reports (audit D19, PR-SEP-12) ────────────────────────
+  //
+  // Every writer below used to answer `true` from BOTH branches, so a write
+  // the server refused was announced as saved and then replaced by the
+  // server's answer on the next load — the loss was invisible by
+  // construction. The contract now is: the callback receives the OUTCOME
+  // (`{ ok: true }` or `{ ok: false, reason }`), never a constant, and the
+  // local cache is a READ CACHE — it keeps the write-through so an offline
+  // edit survives a reload, but it is no longer the success oracle.
+  //
+  // `reason` is one of:
+  //   'offline'        — no connection; queued in the offline outbox
+  //   'server-rejected'— the server answered, and the answer was not a success
+  //   'unavailable'    — no API bridge at all (nothing was even attempted)
+  // and is what picks the message the user reads.
+
+  function _writeOutcome(ok, reason) {
+    return { ok: !!ok, reason: reason || null };
+  }
+
+  function _queueCrewWrite(kind, payload, idempotencyKey) {
+    // The crew family is queueable because each write is an UPSERT BY ID
+    // (`saveCrewMember` / `deleteCrewMember` keyed on memberId), so replaying
+    // a queued item can never duplicate. A rejected delete is the case that
+    // needs it most: the row is gone locally but still on the server.
+    try {
+      if (typeof window === 'undefined' || !window.OfflineOutbox) return false;
+      if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) return false;
+      window.OfflineOutbox.enqueue(kind, payload, { idempotencyKey: idempotencyKey });
+      return true;
+    } catch (_) { return false; }
+  }
+
   function _persistMember(member, callback) {
-    _saveToLocal(member);
+    _saveToLocal(member);  // write-through cache — an offline edit must survive a reload
+    var done = function (outcome) { if (callback) callback(outcome); };
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('saveCrewMember', member).then(function () {
-        if (callback) callback(true);
+        done(_writeOutcome(true));
       }).catch(function () {
-        if (callback) callback(true);  // localStorage save succeeded, don't block UI
+        var queued = _queueCrewWrite('crew.save', [member], 'crew.save::' + member.memberId);
+        done(_writeOutcome(false, queued ? 'offline' : 'server-rejected'));
       });
     } else {
-      if (callback) callback(true);
+      var queued2 = _queueCrewWrite('crew.save', [member], 'crew.save::' + member.memberId);
+      done(_writeOutcome(false, queued2 ? 'offline' : 'unavailable'));
     }
   }
 
   function _deleteServerMember(memberId, callback) {
+    var done = function (outcome) { if (callback) callback(outcome); };
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('deleteCrewMember', memberId).then(function () {
-        if (callback) callback(true);
+        done(_writeOutcome(true));
       }).catch(function () {
-        if (callback) callback(true);
+        var queued = _queueCrewWrite('crew.delete', [memberId], 'crew.delete::' + memberId);
+        done(_writeOutcome(false, queued ? 'offline' : 'server-rejected'));
       });
     } else {
-      if (callback) callback(true);
+      var queued2 = _queueCrewWrite('crew.delete', [memberId], 'crew.delete::' + memberId);
+      done(_writeOutcome(false, queued2 ? 'offline' : 'unavailable'));
     }
   }
 
   function _persistOrder(callback) {
     var ids = _allMembers.map(function (m) { return m.memberId; });
+    var done = function (outcome) { if (callback) callback(outcome); };
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('reorderCrewMembers', ids).then(function () {
-        if (callback) callback();
-      }).catch(function () { if (callback) callback(); });
+        done(_writeOutcome(true));
+      }).catch(function () {
+        var queued = _queueCrewWrite('crew.reorder', [ids], 'crew.reorder::' + ids.join('|'));
+        done(_writeOutcome(false, queued ? 'offline' : 'server-rejected'));
+      });
     } else {
-      if (callback) callback();
+      var queued2 = _queueCrewWrite('crew.reorder', [ids], 'crew.reorder::' + ids.join('|'));
+      done(_writeOutcome(false, queued2 ? 'offline' : 'unavailable'));
     }
   }
 
@@ -1561,9 +1605,20 @@
           }
         }
 
-        _persistMember(saved, function () {
+        _persistMember(saved, function (outcome) {
           _saveLocal(_explorers(), _partners());
-          if (window.globalShowToast) window.globalShowToast(isNew ? _t('panel.crew.toast.memberAdded', 'Member added.') : _t('panel.crew.toast.memberUpdated', 'Member updated.'));
+          var _notSaved = !!(outcome && outcome.ok === false);
+          if (window.globalShowToast) {
+            // A write the server refused must never be announced as saved
+            // (audit D19). The member IS on this device — the queue owns
+            // getting it there — so the message says "queued", not "failed".
+            window.globalShowToast(_notSaved
+              ? _t('panel.crew.toast.saveQueued',
+                  '{name} is saved on this device only — it will be sent when you are back online.')
+                  .replace('{name}', saved.name || _t('panel.crew.member', 'Member'))
+              : (isNew ? _t('panel.crew.toast.memberAdded', 'Member added.') : _t('panel.crew.toast.memberUpdated', 'Member updated.')),
+              _notSaved ? 'warning' : undefined);
+          }
           // Sync the topbar + canonical profile store when the self member is
           // edited, so the crew leader and the user profile stay in sync in
           // BOTH directions. (Profile → crew is handled on every load via
@@ -1607,8 +1662,11 @@
             _pendingEditorCallback = null;
             try { cb(saved); } catch (_) {}
           }
-          // Close the edit subpanel after save/add and show a brief toast
-          if (window.globalShowToast) {
+          // Close the edit subpanel after save/add and show a brief toast.
+          // Suppressed when the write did not reach the server: the outcome
+          // toast above already said "saved on this device only", and a
+          // 'success' toast right after it would claim the opposite (audit D19).
+          if (window.globalShowToast && !_notSaved) {
             window.globalShowToast(isNew
               ? _t('panel.crew.toast.addedToCrew', '＋ {name} added to crew!').replace('{name}', saved.name || _t('panel.crew.member', 'Member'))
               : '✓ ' + _t('panel.crew.toast.memberUpdated', 'Member updated.'), 'success');
@@ -1777,9 +1835,18 @@
     for (var i = 0; i < _allMembers.length; i++) _allMembers[i].sortOrder = i;
     // Refresh immediately so arrows update for the new positions
     _softRefresh();
-    // Persist asynchronously in the background
-    _persistOrder(function () {
+    // Persist asynchronously in the background. A rejected order is reported
+    // (the arrows stay where the user put them and the queue replays the
+    // order on reconnect) rather than being silently accepted (audit D19).
+    _persistOrder(function (outcome) {
       _saveLocal(_explorers(), _partners());
+      if (outcome && outcome.ok === false && window.globalShowToast) {
+        window.globalShowToast(
+          _t('panel.crew.toast.orderQueued',
+            'The new order is saved on this device only — it will be sent when you are back online.'),
+          'warning'
+        );
+      }
     });
   }
 
@@ -1792,11 +1859,30 @@
           if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.needActive', 'At least one crew member must remain active.'), 'warning');
           return;
         }
+        var _wasActive = _allMembers[i].isActive;
         _allMembers[i].isActive = !_allMembers[i].isActive;
         // Update UI instantly — no full DOM rebuild, no flickering.
         _refreshActiveUI(memberId);
-        _persistMember(_allMembers[i], function () {
+        _persistMember(_allMembers[i], function (outcome) {
           _saveLocal(_explorers(), _partners());
+          if (outcome && outcome.ok === false) {
+            // The optimistic toggle is rolled back so the ring cannot keep
+            // showing a state the server refused — and the success toast
+            // `_refreshActiveUI` already raised is corrected, not compounded.
+            var _row = _allMembers[i];
+            if (_row && _row.memberId === memberId) {
+              _row.isActive = _wasActive;
+              _saveLocal(_explorers(), _partners());
+              _refreshActiveUI(memberId);
+            }
+            if (window.globalShowToast) {
+              window.globalShowToast(
+                _t('panel.crew.toast.toggleQueued',
+                  'That change is saved on this device only — it will be sent when you are back online.'),
+                'warning'
+              );
+            }
+          }
         });
         break;
       }
@@ -1811,11 +1897,31 @@
       if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.cannotRemoveSelf', 'You cannot remove yourself from the crew.'), 'error');
       return;
     }
+    var removedAt = idx;
     _allMembers.splice(idx, 1);
     for (var i = 0; i < _allMembers.length; i++) _allMembers[i].sortOrder = i;
-    _deleteServerMember(member.memberId, function () {
+    _deleteServerMember(member.memberId, function (outcome) {
       _saveLocal(_explorers(), _partners());
       _softRefresh();
+      if (outcome && outcome.ok === false) {
+        // The row is gone locally but the server still has it, and this is
+        // exactly the invisible-loss case: restore the member so the roster
+        // keeps agreeing with the server, and say why. A delete is NOT queued
+        // as "done" — `_queueCrewWrite` recorded the intent for replay.
+        _allMembers.splice(Math.min(removedAt, _allMembers.length), 0, member);
+        for (var j = 0; j < _allMembers.length; j++) _allMembers[j].sortOrder = j;
+        _saveLocal(_explorers(), _partners());
+        _softRefresh();
+        if (window.globalShowToast) {
+          window.globalShowToast(
+            _t('panel.crew.toast.removeQueued',
+              '{name} was not removed — the change is saved on this device and will be sent when you are back online.')
+              .replace('{name}', member.name || _t('panel.crew.member', 'Member')),
+            'warning'
+          );
+        }
+        return;
+      }
       if (window.globalShowToast) window.globalShowToast(_t('panel.crew.toast.memberRemoved', 'Member removed.'));
     });
   }
