@@ -702,10 +702,7 @@
       "globalStartFreshTrip",
       "globalUpdateDashboardDynamicGreeting",
       "globalUpdateStatusBadges",
-      "isMissionCompleted",
-      "isMissionLocked",
       "isProcessing",
-      "lastApiResult",
       "missionReadyToastFired",
       "process",
       "startDashboardCountdown"
@@ -794,7 +791,6 @@
       "globalSwitchMainTab",
       "globalValidateAndGoToProfile",
       "globalValidateWizardStep",
-      "isMissionLocked",
       "isProcessing"
     ],
     "src/controllers/QuickEditorsController.html": [
@@ -1069,8 +1065,7 @@
     "src/services/HydrationService.mjs": [
       "customDurationHours",
       "customStartOffset",
-      "customStartTs",
-      "lastApiResult"
+      "customStartTs"
     ],
     "src/services/JournalService.mjs": [
       "JournalService"
@@ -1347,13 +1342,6 @@
       "globalIsPluginEnabled"
     ],
     "src/views/ActiveTripView.mjs": [
-      "__atHeroToolOpener",
-      "__atListenerRegistered",
-      "__tdEditActivePending",
-      "__tdForecastFetchTime",
-      "__tdForecastOrigin",
-      "__tdLastWeatherData",
-      "__tdWeatherService",
       "AT_ACTIVE_TRIP_KEYS",
       "AT_CANVAS_TEMPLATE",
       "AT_DRAFT_KEY",
@@ -1365,6 +1353,14 @@
       "AT_LUNAR_PHASE_NAMES",
       "AT_OV_COLLAPSE_KEY",
       "AT_SECONDARY_GRID_TEMPLATE",
+      "CURATED_LOCATIONS",
+      "__atHeroToolOpener",
+      "__atListenerRegistered",
+      "__tdEditActivePending",
+      "__tdForecastFetchTime",
+      "__tdForecastOrigin",
+      "__tdLastWeatherData",
+      "__tdWeatherService",
       "atActiveTripOverdue",
       "atAggregateWeather",
       "atAllMovableSlots",
@@ -1421,6 +1417,7 @@
       "atHydrateStepper",
       "atHydrateWrapHub",
       "atInit",
+      "atIsOvernightPlan",
       "atIsPluginEnabled",
       "atIsStepBackLocked",
       "atLoadConfirmState",
@@ -1478,7 +1475,6 @@
       "atWriteJournalNotes",
       "atWxKeyStatusUnknown",
       "atWxService",
-      "CURATED_LOCATIONS",
       "globalActiveTripOnModeChange",
       "globalArchiveTrip",
       "globalArrangeActiveTripWidgets",
@@ -1499,9 +1495,6 @@
       "globalScrollToCheckIn",
       "globalUnmountActiveTripView",
       "globalUpdateTripUI",
-      "isMissionCompleted",
-      "isMissionLocked",
-      "lastApiResult",
       "mission_completed_at",
       "mission_deployed_at"
     ],
@@ -1595,10 +1588,7 @@
       "globalOpenWidgetFullPanel",
       "globalRefreshDashboardView",
       "globalUnmountDashboardView",
-      "globalUpdateCanvasTools",
-      "isMissionCompleted",
-      "isMissionLocked",
-      "lastApiResult"
+      "globalUpdateCanvasTools"
     ],
     "src/views/DashboardView.tests.js": [
       "AT_ACTIVE_TRIP_KEYS",
@@ -1697,10 +1687,7 @@
       "globalUpdateJournalWizardUI",
       "globalUpdateSocialPreview",
       "handleTagInput",
-      "isMissionCompleted",
-      "isMissionLocked",
       "journalWizardConfig",
-      "lastApiResult",
       "quickVibeLog",
       "removeTag",
       "renderJournalSectionNav",
@@ -2389,6 +2376,15 @@
     ],
     "Utils/Cache.mjs": [
       "createTtlCache"
+    ],
+    "src/stores/lastApiResult.mjs": [
+      "ApiResults",
+      "lastApiResult"
+    ],
+    "src/stores/tripLifecycle.mjs": [
+      "TripLifecycle",
+      "isMissionLocked",
+      "isMissionCompleted"
     ]
   }
 }
