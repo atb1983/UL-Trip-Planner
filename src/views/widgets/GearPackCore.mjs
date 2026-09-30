@@ -673,7 +673,32 @@
         if (_shapeSpelling(s) === 'overnight' || _lengthIsOvernight(s)) { overnight = true; break; }
       }
     }
-    return { shape: quick ? 'day' : (overnight ? 'overnight' : 'day'), overnight: overnight, quick: quick };
+    // `shape` alone cannot answer "is this a DAY trip?" — it answers 'day' for
+    // a 6-hour hike AND for no trip at all, because `overnight` and `quick` are
+    // both simply false. The strip now states the negative shape out loud, so
+    // it needs to tell those apart: `known` is true when a source carries ANY
+    // usable length or shape marker. The test is deliberately NOT
+    // "quick or overnight" — an ordinary 8-hour day trip is neither, and it is
+    // precisely the case the strip now has to be able to speak about. Without
+    // a length or a marker there is nothing to be not-overnight *relative to*,
+    // so the strip must stay silent rather than invent the fact.
+    var known = false;
+    for (var kn = 0; kn < sources.length && !known; kn++) {
+      var ks = sources[kn] || {};
+      var ksp = _shapeSpelling(ks);
+      if (ksp === 'overnight' || ksp === 'quick') { known = true; break; }
+      var kNights = Number(ks.nights);
+      var kDays = Number(ks.durationDays);
+      var kHours = Number(ks.durationHours);
+      var kMins = Number(ks.durationMinutes);
+      var kNum = typeof ks.duration === 'number' ? Number(ks.duration) : NaN;
+      if (!isNaN(kNights) && kNights > 0) known = true;
+      else if (!isNaN(kDays) && kDays > 0) known = true;
+      else if (!isNaN(kHours) && kHours > 0) known = true;
+      else if (!isNaN(kMins) && kMins > 0) known = true;
+      else if (!isNaN(kNum) && kNum > 0) known = true;
+    }
+    return { shape: quick ? 'day' : (overnight ? 'overnight' : 'day'), overnight: overnight, quick: quick, known: known };
   }
 
   function _isOvernightTrip(draft) {
@@ -2892,6 +2917,9 @@
       rain: ctx.rain != null ? ctx.rain : ctx.precip
     }, {
       overnight: _isOvernightTrip(draft),
+      // The negative shape is only statable when a trip actually exists to be
+      // not-overnight. See `_tripShapeFacts.known`.
+      shapeKnown: _tripShapeFacts(draft).known,
       quickTrip: _isQuickTrip(draft),
       nightsText: _nightsTxt(draft),
       hasWeather: hasWeather
@@ -2900,9 +2928,11 @@
     // the pack's own (it reads the trip draft's activity, which the shared
     // builder deliberately does not know about).
     var lead = [];
+    var leadKeys = [];
     for (var bi = 0; bi < badges.length; bi++) {
       lead.push(gearTriggerBadgesHtml([badges[bi]], 'gp-fc'));
-      if (badges[bi].key === 'gear.trigger.minTemp' && actPill) lead.push(actPill);
+      leadKeys.push(badges[bi].key);
+      if (badges[bi].key === 'gear.trigger.minTemp' && actPill) { lead.push(actPill); leadKeys.push('gp.activity'); }
     }
     if (mini) {
       // Collapsed-row mini strip: Min Temp leads (checklist driver), then
@@ -2910,8 +2940,20 @@
       // omitted here on purpose: the expanded full strip states the range,
       // and while that body is open CSS hides this mini row so the two
       // surfaces never duplicate a pill.
+      //
+      // The NEGATIVE shape is omitted for the same reason, and this one is
+      // load-bearing rather than cosmetic: a calm dry day trip's badges are
+      // Min → Max → Not overnight → Conditions Nominal, so a 3-slot mini that
+      // kept the shape would push "Conditions Nominal" out of the row. The
+      // shape is a property of the trip rather than a weather trigger, so it
+      // is the right thing to drop, and the expanded strip always states it.
+      // The POSITIVE `overnight` badge is left in place: it is a condition
+      // (it suppresses Nominal by design), so it never competes for a slot.
       var miniPills = [];
-      for (var mp = 0; mp < lead.length && miniPills.length < 3; mp++) miniPills.push(lead[mp]);
+      for (var mp = 0; mp < lead.length && miniPills.length < 3; mp++) {
+        if (leadKeys[mp] === 'gear.trigger.notOvernight') continue;
+        miniPills.push(lead[mp]);
+      }
       if (!miniPills.length) return '';
       return '<div class="gp-fc-strip gp-fc-strip--mini">' + miniPills.join('') + '</div>';
     }

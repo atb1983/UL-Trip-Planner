@@ -1346,6 +1346,63 @@ async function runTests() {
     t.assert(a.api._triggerStrip({ tempHigh: null, tempLow: null }, null, false) === '',
       'no temps + no trip structure → empty strip (the amber banner covers it)');
 
+    // ── The strip STATES the trip shape, in both directions ───────────────
+    // The gap: a day trip printed nothing here, so a reader could not tell
+    // whether overnight gear had been considered. A day trip now says so.
+    const dayTrip = { origin: 'Sierra', durationHours: 8, activity: 'hike' };
+    const dayFull = a.api._triggerStrip({ tempHigh: 21, tempLow: 12, wind: '--', rain: 0 }, dayTrip, true);
+    t.assert(dayFull.indexOf('>Not overnight<') !== -1,
+      'a day trip states the trip shape outright (got: ' + dayFull.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + ')');
+    t.assert(dayFull.indexOf('>Overnight<') === -1,
+      'a day trip never claims the positive shape as well');
+    const nightFull = a.api._triggerStrip({ tempHigh: 21, tempLow: 12, wind: '--', rain: 0 },
+      { origin: 'Sierra', nights: 1, durationHours: 20, activity: 'hike' }, true);
+    t.assert(nightFull.indexOf('>Overnight<') !== -1 && nightFull.indexOf('>Not overnight<') === -1,
+      'an overnight trip states the positive shape, not both');
+    // Shape and length are different questions: a 5 h day trip is both, and
+    // used to be able to say only one of them (they were an else-if).
+    const quickFull = a.api._triggerStrip({ tempHigh: 21, tempLow: 12, wind: '--', rain: 0 },
+      { origin: 'Sierra', durationHours: 5, activity: 'hike' }, true);
+    t.assert(quickFull.indexOf('>Not overnight<') !== -1 && quickFull.indexOf('>Quick Trip<') !== -1,
+      'a quick trip states its shape AND its length — not one instead of the other');
+
+    // `shapeKnown` is what makes the negative claim honest. A day trip carries
+    // a length, so it is knowable; a source with no length or shape marker at
+    // all is not, and must not be described as "not overnight".
+    t.assert(a.api._tripShapeFacts({ durationHours: 8 }).known === true,
+      'a draft with a length knows its shape');
+    t.assert(a.api._tripShapeFacts({ nights: 2 }).known === true,
+      'a draft with a nights marker knows its shape');
+    t.assert(a.api._tripShapeFacts({ origin: 'Sierra', activity: 'hike' }).known === false,
+      'a draft with no length and no shape marker does NOT know its shape');
+    const unknownShape = a.api._triggerStrip({ tempHigh: 21, tempLow: 12, wind: '--', rain: 0 },
+      { origin: 'Sierra', activity: 'hike' }, true);
+    t.assert(unknownShape.indexOf('>Not overnight<') === -1,
+      'an unknowable shape is not stated as "Not overnight" — the strip does not invent it');
+    t.assert(a.api._triggerStrip({ tempHigh: 21, tempLow: 12, wind: '--', rain: 0 }, null, true)
+      .indexOf('>Not overnight<') === -1,
+      'no trip at all states no shape');
+
+    // The mini row keeps its 3 slots: the shape is the full strip's to state,
+    // and keeping it there would push "Conditions Nominal" out of the row. The
+    // draft here carries no Activity on purpose — the Activity pill takes that
+    // slot first, which is pre-existing and unchanged.
+    const calmMini = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { origin: 'Sierra', durationHours: 8 }, true, true);
+    t.assert(calmMini.indexOf('>Conditions Nominal<') !== -1
+      && calmMini.indexOf('>Min Temp<') !== -1
+      && calmMini.indexOf('>Not overnight<') === -1,
+      'the mini row keeps Nominal; the shape lives in the expanded strip');
+    const calmFull = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { origin: 'Sierra', durationHours: 8 }, true);
+    t.assert(calmFull.indexOf('>Not overnight<') !== -1
+      && calmFull.indexOf('>Conditions Nominal<') !== -1,
+      'the EXPANDED strip states both: the shape and "Conditions Nominal"');
+    const miniShape = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
+      { origin: 'Sierra', durationHours: 8 }, true, true);
+    t.assert(miniShape.indexOf('>Not overnight<') === -1,
+      'the shape never appears in the mini row, so it cannot consume a slot');
+
     // Mini mode (condensed collapsed row — user request): Min Temp leads
     // (checklist driver), then activity, then the first condition triggers —
     // cap 3, no Max (the expanded full strip states the range, and CSS hides
