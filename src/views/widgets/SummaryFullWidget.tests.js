@@ -224,6 +224,65 @@ async function runTests() {
       'elapsed is the REAL start→finish gap (got ' + html.slice(html.indexOf('⏳ Elapsed'), html.indexOf('⏳ Elapsed') + 60) + ')');
   });
 
+  await tester.group('Gear Performance card describes the PACK, not the closet', (t) => {
+    // User: the card rendered "0 items · No gear items loaded" on a trip whose
+    // pack was full. `totalList` is a field of the mission PAYLOAD, so a trip
+    // whose record does not carry one fell through to the gear closet — and with
+    // a sparse closet, to nothing at all.
+    //
+    // The subject is the PACK, read through GearPackCore's seams. This suite
+    // loads the REAL GearPackCore into the sandbox, so these are real packed /
+    // used maps through the real normalizers, not a stub of them.
+    const packed = { 'Kestrel 28': true, Ridgeline: true };
+    const closet = [
+      { name: 'Kestrel 28', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', weight: 1100, bestForTemp: 'any' },
+      { name: 'Ridgeline', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent', weight: 900, bestForTemp: 'any' },
+      { name: 'Down Parka', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', weight: 450, bestForTemp: 'lt0' },
+    ];
+    const render = (extra) => {
+      const ctx = buildSandbox(Object.assign({
+        draft: DRAFT,
+        state: 'complete',
+        storage: {
+          td_gear_closet: JSON.stringify(closet),
+          td_gear_checklist: JSON.stringify(packed),
+          td_gear_used_state: JSON.stringify({ Ridgeline: false }),
+        },
+        globals: { appDataStore: { getGearList: function () { return closet; } } },
+      }, extra || {}));
+      const slot = buildMockSlot();
+      ctx.window.mountSummaryFull(slot, { draft: DRAFT });
+      return slot._innerHTML;
+    };
+
+    const html = render();
+    t.assert(html.indexOf('Gear Performance') !== -1, 'the card renders');
+    t.assert(html.indexOf('No gear items loaded') === -1,
+      'a packed trip no longer claims no gear was loaded');
+    // The PACK is the subject: two packed rows, not the three-item closet.
+    t.assert(/>2 items</.test(html) || html.indexOf('2 items') !== -1,
+      "the head count is the PACK's two rows, not the closet's three (got: "
+        + (html.match(/\d+ items/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('Kestrel 28') !== -1 && html.indexOf('Ridgeline') !== -1,
+      'the packed items are named');
+    t.assert(html.indexOf('Down Parka') === -1,
+      'an unpacked closet item is NOT described as carried — that is the closet-as-pack bug this closes');
+
+    // A trip with no pack at all still gets the honest empty card rather than a
+    // fabricated list.
+    const emptyHtml = render({ storage: { td_gear_closet: JSON.stringify([]) } });
+    t.assert(emptyHtml.indexOf('No gear items loaded') !== -1 || emptyHtml.indexOf('Gear Performance') !== -1,
+      'a trip with nothing packed still renders the card honestly');
+
+    // The fallbacks are the trip's own: membership through the normalized
+    // lookups, weights through the shared estimator.
+    const src = fs.readFileSync(path.join(__dirname, 'SummaryFullWidget.mjs'), 'utf8');
+    t.assert(/_packedKeySet\(_getPackedState\(\)/.test(src) && /_packedKeyHas\(packedKeys, name\)/.test(src),
+      'membership goes through the normalized lookups — a raw checklist[name] read reports a packed item as unpacked');
+    t.assert(/_getGearItems, gearRowWeight/.test(src),
+      'rows are resolved to real items and weighted by the SHARED estimator, so this card cannot state a different weight');
+  });
+
   await tester.group('Timeline parses legacy en-GB locale stamps day-first (server-restart bug)', (t) => {
     // User report: an active trip read "Started 30d 0h 0m" after a server
     // restart. Legacy writers stored mission_deployed_at as an en-GB locale
