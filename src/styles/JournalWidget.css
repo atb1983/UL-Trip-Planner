@@ -2974,6 +2974,37 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 
 .jfd-gear-cat:first-of-type { border-top: none; }
 
+/* The journal's Gear Packed card. Three additions, all scoped here so the card
+   keeps one owner: the honest empty state (it was an inline `style` attribute,
+   which no stylesheet can restyle or translate), the dead-weight line, and the
+   provenance note that says when the rows came from the live checklist rather
+   than the trip's record. */
+.jfd-empty {
+  font-size: 11px;
+  color: var(--text-tertiary, #64748b);
+  padding: 4px 0;
+}
+.jfd-gear-dw {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 2px 0 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.10);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  font-size: 10.5px;
+  color: var(--text-secondary, #94a3b8);
+}
+.jfd-gear-dw-txt { font-weight: 800; color: var(--text-primary, #f8fafc); }
+.jfd-gear-dw-names { color: var(--text-tertiary, #64748b); }
+.jfd-gear-src {
+  font-size: 10px;
+  font-style: italic;
+  color: var(--text-tertiary, #64748b);
+  padding: 2px 0 0;
+}
 .jfd-gear-cat-head {
   display: flex;
   justify-content: space-between;
