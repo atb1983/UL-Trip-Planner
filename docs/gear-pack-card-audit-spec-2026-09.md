@@ -222,13 +222,14 @@ keeps one owner — recommend it.**
 
 </details>
 
-**7.2 Does Apply need a confirm?** Decision recorded is *immediate*. That is one
-undo away at best; with §7.1 unresolved it may be zero. Re-test on a real 16-item
-checklist.
+**7.2 Confirm-on-apply — DECIDED: no.** The card's actions write immediately. The
+recovery is the one-shot Undo (§9.4), which is what makes immediate acceptable.
+Worth re-testing on a real 16-item checklist; if it proves twitchy, the confirm
+dialog already exists.
 
-**7.3 Two strategy controls.** The chip stays in the pack and the card also
-changes the mode. Acceptable (one writer, two controls) but the card's chip
-must reflect a mode changed elsewhere and vice versa — see invariant 7.
+**7.3 Two strategy controls — DECIDED: keep both.** The chip stays in the pack and the
+card also changes the mode: one writer (`_gearMode`), two controls. Each must
+reflect a change made in the other — see invariant 7.
 
 ## 8. Reviewer sign-off
 
@@ -272,7 +273,7 @@ validation against the three values). No work needed.
 This is what resolves the §7.1 conflict: with the popover write-free there is one
 writer (the advice card), not two competing for one undo slot.
 
-### 9.3 ARIA — recommended: keep the radiogroup, style the rows as switches
+### 9.3 ARIA — DECIDED: keep the radiogroup, style the rows as switches
 
 The controls *look* like toggles but the state is one-of-N, and two mutually
 exclusive `aria-pressed` switches are a lie to assistive tech: a screen reader
@@ -280,7 +281,7 @@ announces two independent switches, and turning one on silently turning the othe
 off is not expressible. It also breaks the roving tabindex the popover already
 uses (`tabindex="0"` on the checked radio, `-1` on the rest).
 
-**Keep** `role="radiogroup"` + `role="radio"` + `aria-checked` + roving tabindex,
+**Confirmed.** `role="radiogroup"` + `role="radio"` + `aria-checked` + roving tabindex,
 and render the rows with a switch-style on/off indicator in CSS. ARIA describes
 the interaction model; CSS describes the look. Manual remains a real third radio
 rather than "both toggles off", which is what makes the state honest.
@@ -291,7 +292,7 @@ are handled first and the dismissal goes below them. `GearPackWidget.tests.js`
 ("real ancestor chain") is the test that catches a regression; a one-selector
 `closest` mock passes against the broken version.
 
-### 9.4 BLOCKER — "Undo" must move to the card, not disappear
+### 9.4 DECIDED — Undo moves to the card (it does not disappear)
 
 `_setPackPreApply` / `_hasPackPreApply` / `_restorePackPreApply`
 (`GearPackCore.mjs:1143-1175`) exist for exactly one purpose: putting the
@@ -305,9 +306,13 @@ Ultralight rebuild, which **drops items**. If the Undo affordance is deleted
 rather than moved, that rebuild becomes **irreversible**, and one mis-tap destroys
 a hand-built pack.
 
-Required: the card's destructive action captures `preApply` before writing and
-offers the same one-shot restore. Deleting the *button* is fine; deleting the
-*recovery* is not.
+Settled: the card's destructive action captures `preApply` before writing and offers
+the same one-shot restore. Deleting the *button* was fine; deleting the *recovery*
+was not.
+
+Accepted as-is: the Undo sits on the card **persistently**, not only after a write.
+Leaving that visible rather than hiding it until something has been written is a
+deliberate choice — do not "tidy" it into a conditional later.
 
 ### 9.5 Icons — inline SVG only, never glyphs
 
