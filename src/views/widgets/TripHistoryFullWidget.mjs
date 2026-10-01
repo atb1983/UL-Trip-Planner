@@ -75,6 +75,23 @@ var TH_FULL_CSS = ''
 // Locale-aware template build (user request: the full pane must be fully
 // translated). Built per mount so a locale switch is honored; the module-
 // level TEMPLATE compat export is built once with the current locale.
+
+// Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs).
+// Three sites here, byte-identical chains, and a fourth file ordering the same
+// aliases differently.
+// Reached through its frozen bridge because these files are INLINED includes /
+// shell-loaded modules that cannot all import it (PR-SEP-91). The guard is a
+// LOOKUP, not a second copy of the precedence rule.
+function _thfTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
 function _detectLocaleFull() {
   try {
     var stored = window.localStorage && window.localStorage.getItem('td_locale');
@@ -286,7 +303,7 @@ function _gridCardsHtml(logs) {
         if (!isNaN(d.getTime())) td = d.toLocaleDateString(_dateLocale(), { month: 'short', day: 'numeric' });
       } catch (_) {}
     }
-    var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : (typeof t.distance === 'number' ? t.distance : null));
+    var tKm = _thfTripKm(t, null);
     var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elevation === 'number' ? t.elevation : null);
     var emoji = _activityEmoji(t.activity, j);
     var stageBg = photo ? ' style="background-image:url(&quot;' + _esc(photo) + '&quot;);"' : '';
@@ -332,7 +349,7 @@ function _tableRowsHtml(logs) {
         if (!isNaN(d.getTime())) dateStr = d.toLocaleDateString(_dateLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
       } catch (_) {}
     }
-    var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : (typeof t.distance === 'number' ? t.distance : null));
+    var tKm = _thfTripKm(t, null);
     var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elevation === 'number' ? t.elevation : null);
     var tHrs = (typeof t.durationHrs === 'number') ? t.durationHrs : (typeof t.hours === 'number' ? t.hours : (typeof t.durationDays === 'number' ? t.durationDays * 24 : null));
     var stats = '';
@@ -416,7 +433,7 @@ function mountTripHistoryFull(slotEl, props) {
   var totalKm = 0, totalElev = 0, totalHrs = 0;
   for (var i = 0; i < logs.length; i++) {
     var lg = logs[i];
-    var km = (typeof lg.km === 'number') ? lg.km : (typeof lg.distanceKm === 'number' ? lg.distanceKm : (typeof lg.distance === 'number' ? lg.distance : 0));
+    var km = _thfTripKm(lg, 0);
     var elev = (typeof lg.elevationGain === 'number') ? lg.elevationGain : (typeof lg.elevation === 'number' ? lg.elevation : 0);
     var hrs = (typeof lg.durationHrs === 'number') ? lg.durationHrs : (typeof lg.hours === 'number' ? lg.hours : (typeof lg.durationDays === 'number' ? lg.durationDays * 24 : 0));
     totalKm += km;

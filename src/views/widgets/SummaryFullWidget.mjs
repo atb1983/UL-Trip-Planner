@@ -20,6 +20,22 @@
 
   'use strict';
 
+// Trip distance in km - ONE resolver for the alias family (js/trip-distance.mjs).
+// Was `distance || tripDistance` with a THIRD source (`todayDist`) as its own fallback.
+// That third source is part of THIS site's contract rather than part of the alias
+// family, so it stays here as the seam's `fallback` argument.
+function _sfwTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
+
+
   // The gear checklist AND used-state (which packed items were actually used on
   // the trail) are owned by GearPackCore. This panel's Gear Performance card
   // and its "tag low-utilization" action read the SAME maps the Gear Pack card,
@@ -554,7 +570,7 @@
       draft = {};
     }
 
-    var dist = draft.distance || draft.tripDistance || (typeof draft.todayDist === 'number' ? draft.todayDist : null) || '--';
+    var dist = _sfwTripKm(draft, (typeof draft.todayDist === 'number' ? draft.todayDist : null)) || '--';
     var ascent = draft.ascent || draft.tripAscent || draft.elevationGain || (typeof draft.todayAscent === 'number' ? draft.todayAscent : null) || '--';
     // durationDays is the canonical draft key (ActiveTripView uses it for
     // hero stats + debrief); duration/tripDays are legacy aliases.

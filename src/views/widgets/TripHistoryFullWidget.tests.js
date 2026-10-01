@@ -114,7 +114,15 @@ function buildSandbox(opts) {
   if (opts.inspector) win.globalRightInspector = opts.inspector;
   if (opts.globals) Object.assign(win, opts.globals);
   const sb = { console, document: { createElement: () => ({}) }, window: win };
-  return vm.createContext(sb);
+  const ctx = vm.createContext(sb);
+  // The ONE distance resolver (js/trip-distance.mjs), run in BEFORE the widget: it is
+  // reached through its frozen bridge rather than an import (PR-SEP-91). Three sites in
+  // this file resolved the alias family themselves, byte-identically, in an order no
+  // other file used. PR-SEP-15 / D26.
+  vm.runInContext(stripEsm(require('fs').readFileSync(
+    require('path').join(__dirname, '..', '..', '..', 'js', 'trip-distance.mjs'), 'utf8')),
+    ctx, { filename: 'trip-distance.mjs' });
+  return ctx;
 }
 
 function sampleTrips() {

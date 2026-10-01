@@ -21,6 +21,14 @@ function stripEsm(src) {
 function loadModule(window, code) {
   const sandbox = { window, console, setTimeout, clearTimeout };
   vm.createContext(sandbox);
+  // The ONE distance resolver (js/trip-distance.mjs), run in BEFORE the widget: it
+  // reaches the seam through its frozen bridge rather than an import (PR-SEP-91).
+  // Without it the widget answers its caller's fallback, so this suite measures
+  // "every trip is 0 km" instead of the two disagreeing orders it exists to pin.
+  // PR-SEP-15 / D26.
+  vm.runInContext(stripEsm(require('fs').readFileSync(
+    require('path').join(__dirname, '..', '..', '..', 'js', 'trip-distance.mjs'), 'utf8')),
+    sandbox, { filename: 'trip-distance.mjs' });
   vm.runInContext(stripEsm(code), sandbox, { filename: 'TripHistoryWidget.mjs' });
   return sandbox;
 }

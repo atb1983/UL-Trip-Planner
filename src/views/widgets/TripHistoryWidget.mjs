@@ -31,8 +31,28 @@
 
   'use strict';
 
+// Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs).
+// THIS FILE WAS THE PROOF: :229 read `km → distance → distanceKm` and :347 read
+// `distance → km`, dropping `distanceKm` entirely — so one log carrying
+// `{km: 12, distance: 40}` rendered 12 km in a row and 40 km in this widget's own
+// mini-preview total, on the same mount. Two orders, one file, one widget.
+// Reached through its frozen bridge because these files are INLINED includes /
+// shell-loaded modules that cannot all import it (PR-SEP-91). The guard is a
+// LOOKUP, not a second copy of the precedence rule.
+function _thwTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
+
   // ─── Templates ────────────────────────────────────────────────────────
-  var EMPTY_TEMPLATE = (function () {
+  var EMPTY_TEMPLATE = (
+function () {
     var h = window.BaseWidget.header('📜', 'Trip History', '0 trips', { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       h +
@@ -226,7 +246,7 @@
   // Prefers the canonical helper when available; falls back to a local mirror.
   function formatStats(trip) {
     var parts = [];
-    var km = (typeof trip.km === 'number') ? trip.km : (typeof trip.distance === 'number' ? trip.distance : (typeof trip.distanceKm === 'number' ? trip.distanceKm : null));
+    var km = _thwTripKm(trip, null);
     var elev = (typeof trip.elevationGain === 'number') ? trip.elevationGain : (typeof trip.elevation === 'number' ? trip.elevation : null);
     var hrs = (typeof trip.durationHrs === 'number') ? trip.durationHrs : (typeof trip.hours === 'number' ? trip.hours : null);
     if (hrs === null && typeof trip.durationDays === 'number') hrs = trip.durationDays * 24;
@@ -344,7 +364,7 @@
     // new markup only.
     var totalKm = 0;
     for (var mi = 0; mi < items.length; mi++) {
-      var mk = (typeof items[mi].distance === 'number') ? items[mi].distance : (typeof items[mi].km === 'number' ? items[mi].km : 0);
+      var mk = _thwTripKm(items[mi], 0);
       totalKm += (typeof mk === 'number' && isFinite(mk)) ? mk : 0;
     }
     var miniPreview = {

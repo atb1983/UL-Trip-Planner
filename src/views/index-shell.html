@@ -1881,6 +1881,18 @@
     // the legacy flat pair happens to mirror.
     import '/js/custom-activity.mjs';
 
+    // The ONE resolver for a trip's distance across the alias family
+    // (js/trip-distance.mjs: km / distanceKm / distance / missionParams.* /
+    // tripDistance / estimatedDistance). Loaded here because every consumer is an
+    // INLINED include that cannot import (PR-SEP-91) and reaches it through its
+    // frozen `window.TripDistance` bridge — the same pattern as custom-activity.
+    //
+    // Before this, ~24 sites across 13 files each decided the precedence
+    // independently, in EIGHT orders, with two predicates: `TripHistoryWidget`
+    // contradicted ITSELF between two lines, and the two repositories' `||` chains
+    // treated a stored `km: 0` as absent where the panels treated it as a value.
+    import '/js/trip-distance.mjs';
+
     import '/js/widgets/TripHistoryWidget.mjs';
     import '/js/widgets/LunarPhaseWidget.mjs';
     import '/js/widgets/GearClosetWidget.mjs';

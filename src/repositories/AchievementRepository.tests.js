@@ -10,6 +10,12 @@
  * Run: node src/repositories/AchievementRepository.tests.js
  */
 
+// The ONE distance resolver (js/trip-distance.mjs), loaded BEFORE the repository:
+// it is an IIFE with no import/export (the GAS include-pipeline shape) so it
+// cannot pull the seam in, and without it every badge threshold that sums
+// kilometres reads 0. PR-SEP-15 / D26.
+require('../../js/trip-distance.mjs');
+
 require('./AchievementRepository.mjs');
 
 var repo = globalThis.AchievementRepository;

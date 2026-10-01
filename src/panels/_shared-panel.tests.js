@@ -9,6 +9,18 @@ const vm = require('vm');
 // sandbox window (window._sharedPanel + window.globalRightInspector).
 // The file is a GAS-style <script>-wrapped include, so strip the HTML
 // wrapper before evaluating.
+// The ONE distance resolver (js/trip-distance.mjs) is run into the sandbox BEFORE
+// the module under test, because these files reach it through its frozen bridge
+// rather than an import (PR-SEP-91). Without it every call site answers the
+// caller's fallback and the suite measures "every trip is 0 km" rather than the
+// behaviour it means to pin. PR-SEP-15 / D26.
+function loadTripDistance(sandbox) {
+  const src = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '..', '..', 'js', 'trip-distance.mjs'), 'utf8')
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
+  vm.runInContext(src, sandbox, { filename: 'trip-distance.mjs' });
+}
+
 function loadSharedPanel() {
   const src = fs.readFileSync(path.join(__dirname, '_shared-panel.mjs'), 'utf8')
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -26,6 +38,8 @@ function loadSharedPanel() {
     console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
   };
   vm.createContext(sandbox);
+  sandbox.globalThis = sandbox;
+  loadTripDistance(sandbox);
   vm.runInContext(src, sandbox);
   return window;
 }

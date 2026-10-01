@@ -46,6 +46,20 @@ var CURRENT_SCHEMA_VERSION = 1;
 // scope, defaulting to the briefing first (mirrors the Active Trip flow).
 var _jfHistTab = 'briefing';
 
+
+// Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs).
+// This file had `distance → km` in one place and a seed order of
+// `estimatedDistance → distance → distanceKm → km → mp.*` in another.
+function _jfwTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
 function _readState() {
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.readJournalState === 'function') {
     return window.JournalService.readJournalState();
@@ -800,7 +814,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   var activity = mp.activity || trip.activity || '';
   var crew = mp.crew || trip.crew || '';
   var crewInfo = _jfCrewChips(crew);
-  var dist = (trip && (typeof trip.distance === 'number' ? trip.distance : (typeof trip.km === 'number' ? trip.km : null))) || null;
+  var dist = _jfwTripKm(trip, null);
   if (dist === null && typeof mp.distanceKm === 'number') dist = mp.distanceKm;
   var elev = (trip && (typeof trip.elevation === 'number' ? trip.elevation : (typeof trip.elevationGain === 'number' ? trip.elevationGain : null))) || null;
   if (elev === null && typeof mp.elevationGain === 'number') elev = mp.elevationGain;
@@ -934,7 +948,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   // trip start + day offset — the archive only stores one lunar snapshot).
   if (briefDayKey && _briefDayData && typeof _briefDayData === 'object') {
     var _bdDist = (_briefDayData.distance != null && _briefDayData.distance !== '')
-      ? _briefDayData.distance : (_briefDayData.km != null ? _briefDayData.km : null);
+      ? _jfwTripKm(_briefDayData, null) : null;
     var _bdMove = (_briefDayData.movingTime != null && _briefDayData.movingTime !== '')
       ? _briefDayData.movingTime : (_briefDayData.duration != null ? _briefDayData.duration : null);
     var _bdLunar = '';
@@ -1648,7 +1662,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var tripNameCoords = _jfCoordLabel(tripNameRaw);
   var tripName = tripNameCoords ? ((trip && trip.activity) ? String(trip.activity) : tripNameCoords) : tripNameRaw;
   var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
-  var distNum = (trip && typeof trip.distance === 'number') ? trip.distance : ((trip && typeof trip.km === 'number') ? trip.km : _formatNumber(dayData.distance));
+  var distNum = (trip && _jfwTripKm(trip, null) !== null) ? _jfwTripKm(trip, null) : _formatNumber(dayData.distance);
   var elevNum = (trip && typeof trip.elevation === 'number') ? trip.elevation : ((trip && typeof trip.elevationGain === 'number') ? trip.elevationGain : _formatNumber(dayData.elevation));
   var movingNum = (trip && typeof trip.duration === 'number') ? trip.duration : ((trip && typeof trip.movingTime === 'number') ? trip.movingTime : _formatNumber(dayData.movingTime));
   var waterNum = _formatNumber(dayData.waterConsumed);
@@ -2713,8 +2727,11 @@ function _jfPackMission(state, trip) {
   var name = (!autoNamed && (trip && (trip.title || trip.name || trip.tripName))) || (!autoNamed && jState.tripName) || mp.activity || '';
   var origin = (trip && trip.origin) || mp.origin || mp.cityInput || '';
   var destination = (trip && trip.destination) || mp.destination || '';
-  var distance = (trip && (trip.distance != null ? trip.distance : trip.tripDistance)) != null
-    ? (trip.distance != null ? trip.distance : trip.tripDistance)
+  // The trip's own distance through the one resolver; `mp.distance` is a DIFFERENT
+  // record (the designer draft), so it stays this site's own fallback — the seam
+  // resolves one record's alias family, it does not merge two records.
+  var distance = _jfwTripKm(trip, null) != null
+    ? _jfwTripKm(trip, null)
     : (mp.distance != null ? mp.distance : null);
   var ascent = (trip && (trip.ascent != null ? trip.ascent : trip.elevationGain)) != null
     ? (trip.ascent != null ? trip.ascent : trip.elevationGain)

@@ -9,6 +9,20 @@
  */
 
   'use strict';
+
+// Trip distance in km - ONE resolver for the alias family (js/trip-distance.mjs).
+// Was `distance || tripDistance` — a sixth order, and it read a DRAFT, not an archived log.
+function _dbwTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
+
   var TEMPLATE =
     '<div class="ov-card widget" id="ov-debrief-card">' +
       '<div class="ov-card-head w-h">' +
@@ -122,7 +136,7 @@
     slotEl.innerHTML = TEMPLATE;
     var draft = _debriefReadDraft(props.draft);
     if (!draft) return;
-    var debriefDist = Number(draft.distance || draft.tripDistance || 0);
+    var debriefDist = Number(_dbwTripKm(draft, 0));
     var debriefAsc = Number(draft.ascent || draft.tripAscent || draft.elevationGain || 0);
     var debriefDaysLabel = _debriefDaysLabel(draft.durationDays != null ? draft.durationDays : draft.tripDays);
     var _gear = _debriefGear(draft);

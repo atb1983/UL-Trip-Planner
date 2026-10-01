@@ -41,6 +41,25 @@ function _escH(s) {
 }
 
 /** Read lifetime aggregate stats (mirrors StatsPanel data source). */
+// Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs),
+// reached through its frozen bridge because this file is an INLINED include and
+// cannot import (PR-SEP-91). The precedence (km → distanceKm → distance →
+// missionParams.distanceKm → missionParams.distance) used to be re-derived at
+// three sites here, in one order, while four other files used three others — and
+// two of the repository copies used `||`, so a stored `km: 0` was read as absent
+// here and present there. The guard below is a LOOKUP, not a second copy of the
+// rule: with no bridge it answers the caller's fallback and nothing else.
+function _hpTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
+
 function _historyPanelReadStats(trips) {
   var tripsCount = 0, totalKm = 0, totalElev = 0, totalHrs = 0;
   if (typeof window !== 'undefined' && window.UserStatsRepository) {
@@ -57,11 +76,7 @@ function _historyPanelReadStats(trips) {
     if (!tripsCount) tripsCount = trips.length;
     for (var i = 0; i < trips.length; i++) {
       var t = trips[i];
-      var k = (typeof t.km === 'number') ? t.km
-        : (typeof t.distanceKm === 'number' ? t.distanceKm
-          : (typeof t.distance === 'number' ? t.distance
-            : (t.missionParams && typeof t.missionParams.distanceKm === 'number' ? t.missionParams.distanceKm
-              : (t.missionParams && typeof t.missionParams.distance === 'number' ? t.missionParams.distance : 0))));
+      var k = _hpTripKm(t, 0);
       var e = (typeof t.elevationGain === 'number') ? t.elevationGain
         : (typeof t.elevation === 'number' ? t.elevation
           : (t.missionParams && typeof t.missionParams.elevationGain === 'number' ? t.missionParams.elevationGain
@@ -96,11 +111,7 @@ function _historyPanelReadYearBuckets(trips) {
     var y = new Date(ts * (ts > 1e11 ? 1 : 1000)).getFullYear();
     if (!byYear[y]) byYear[y] = { year: y, count: 0, km: 0 };
     byYear[y].count++;
-    var k = (typeof t.km === 'number') ? t.km
-      : (typeof t.distanceKm === 'number' ? t.distanceKm
-        : (typeof t.distance === 'number' ? t.distance
-          : (t.missionParams && typeof t.missionParams.distanceKm === 'number' ? t.missionParams.distanceKm
-            : (t.missionParams && typeof t.missionParams.distance === 'number' ? t.missionParams.distance : 0))));
+    var k = _hpTripKm(t, 0);
     byYear[y].km += k;
   }
   var years = [];
@@ -249,11 +260,7 @@ function _historyPanelTripFields(t, idx) {
     var mm = dateObj.getMinutes();
     time = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
   }
-  var km = (typeof t.km === 'number') ? t.km
-    : (typeof t.distanceKm === 'number' ? t.distanceKm
-      : (typeof t.distance === 'number' ? t.distance
-        : (t.missionParams && typeof t.missionParams.distanceKm === 'number' ? t.missionParams.distanceKm
-          : (t.missionParams && typeof t.missionParams.distance === 'number' ? t.missionParams.distance : null))));
+  var km = _hpTripKm(t, null);
   var elev = (typeof t.elevationGain === 'number') ? t.elevationGain
     : (typeof t.elevation === 'number' ? t.elevation
       : (t.missionParams && typeof t.missionParams.elevationGain === 'number' ? t.missionParams.elevationGain

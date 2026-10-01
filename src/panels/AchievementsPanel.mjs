@@ -15,8 +15,26 @@
  * NO import statements — GAS include-pipeline gotcha.
  */
 
-(function () {
+(
+function () {
   'use strict';
+
+// Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs).
+// This panel resolved only `km → distanceKm`, so a log carrying plain
+// `distance` read as 0 km here — and the value feeds a badge threshold.
+// Reached through its frozen bridge because these files are INLINED includes /
+// shell-loaded modules that cannot all import it (PR-SEP-91). The guard is a
+// LOOKUP, not a second copy of the precedence rule.
+function _apTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
 
   var S = (typeof window !== 'undefined' && window._sharedPanel) || {
     t: function (_, f) { return f || ''; },
@@ -100,7 +118,7 @@
           if (!tripsCount || tripsCount < logs.length) tripsCount = logs.length;
           var calcKm = 0;
           for (var li = 0; li < logs.length; li++) {
-            var k = (typeof logs[li].km === 'number') ? logs[li].km : (typeof logs[li].distanceKm === 'number' ? logs[li].distanceKm : 0);
+            var k = _apTripKm(logs[li], 0);
             calcKm += k;
           }
           if (!totalDistance) totalDistance = Math.round(calcKm);
