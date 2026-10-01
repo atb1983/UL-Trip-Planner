@@ -103,20 +103,36 @@ requirement ladder, the catalog, or `strategyPlan`; the weather transport fix
 - **Also:** this is the line that must survive the no-rebuild contract — a
   rebuilt header restarts the card's animation on every pack tick.
 
-### 3.7 `src/views/widgets/GearPackRender.mjs` — the distribution's new home
+### 3.7 The distribution's new home — CORRECTED, it is already there
 
-- **Site:** the read-only **summary** render (same pass that already computes
-  `delta = _strategyModeDelta(...)` at `:834`).
-- **After:** a distribution section, rendered in `summary` mode **only**.
-- **Invariants:**
-  - **Summary mode only.** The modal re-mounts its canvas per mode
-    (`GP_EDIT_SEG_MODES`). Rendering it in `edit` mode publishes a distribution
-    computed from a half-ticked checklist.
-  - **No-rebuild.** This card's `GearCategoryWidget` is the reference
-    implementation for patch-don't-rebuild. `GearCategoryWidget.norerefresh.tests.js`
-    counts `innerHTML` writes and node identity — that suite must be extended to
-    cover the new render path, not just the old host.
-  - **The sheen.** `.gc-card` carries an `::after` sheen; a fresh node restarts it.
+**Wrong in the first draft of this spec, and worth stating plainly:** §2 reading 3
+concluded the card belonged in the modal's `summary` **segment**. It does not. The
+Edit Pack modal already renders the Category Distribution as one of its companion
+cards, through its own hooks:
+
+- `GearPackWidget.mjs:1764` — `[data-gp-em-category]` -> `mountGearCategoryWidget(cEl)`
+- `GearPackWidget.mjs:1761` — `[data-gp-em-weight]`, the weight sibling
+- `_refreshEditModalCompanion(ov)` re-mounts both after every checklist change
+
+So the card is **already in the Gear checklist -> pack summary modal.** What remains
+is removing the *duplicate on the Active Trip canvas*, not relocating anything.
+
+The canvas copy is the one declared at `ActiveTripView.mjs:1591`
+(`#at-side-category-content`) and mounted at `:13719`. The removal:
+
+| # | site | action |
+|---|---|---|
+| 3.7a | `ActiveTripView.mjs:1591` | drop the canvas host div (the weight sibling at `:1587` STAYS) |
+| 3.7b | `ActiveTripView.mjs:13719` | drop the canvas mount |
+| 3.7c | `ActiveTripView.html:7464` | drop the collapse rule with the card (`:7466`, the weight card, STAYS) |
+| 3.7d | `GearPackWidget.mjs:2083-2088` | drop the `#at-side-category-content` repaint (the weight one above STAYS) |
+| 3.7e | `GearWeightWidget.mjs:618-624` | same |
+| 3.7f | `GearPackWidget.mjs:4640-4657` | drop the cross-panel highlight; its target only existed on the canvas |
+
+**Do not add a pre-clear to `_refreshEditModalCompanion`.** Its own comment records
+why: emptying the slot DESTROYS the live `.gc-card`, which disables the widget's
+"same model -> return" and "same shape -> patch" paths and rebuilds the animated
+node every refresh — the blink.
 
 ### 3.8 `GearAdviceWidget.mjs` — the card body
 
