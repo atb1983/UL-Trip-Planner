@@ -4738,9 +4738,17 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-77** → §25.77 | Seven surfaces named the home base seven different ways, two of them with raw coordinates | D104 (C4, C5) | medium | PR-SEP-64 |
 | **PR-SEP-78** → §25.78 | The gear reminder demanded a pack "before starting" for a step the app never gates | D105 (C6) | medium | PR-SEP-64 |
 | **PR-SEP-79** → §25.79 | D103 fixed only placeholders, and one caller emptied the slot, defeating D99 | D106 (C1, C5) | high | PR-SEP-64 |
+| **PR-SEP-80** → §25.80 | The pack kept its own weight table beside the engine's, and the engine's carry entry was dead | D107 (C1) | medium | PR-SEP-64 |
+| **PR-SEP-81** → §25.81 | Nothing could say which build a tab loaded, so a stale-module report looked like a live bug | D108 (C5) | medium | PR-SEP-64 |
+| **PR-SEP-82** → §25.82 | 146 globals had several writers and nothing counted them, so the namespace grew silently | D109 (C1) | medium | PR-SEP-64 |
+| **PR-SEP-83** → §25.83 | Include order had no contract at all, and one real dependency was load-bearing and undocumented | D110 (C1) | medium | PR-SEP-64 |
+| **PR-SEP-84** → §25.84 | The app's most-read global had six writers and three different meanings, one of which poisoned it | D111 (C1) | high | PR-SEP-82 |
+| **PR-SEP-85** → §25.85 | The pack was a category the engine never planned, so its recommendation had no column to render in | D112 (C1, C5) | medium | PR-SEP-74 |
+| **PR-SEP-86** → §25.86 | Every sport inherited the hiking clothes, the windbreaker was a wind-only answer, and no row is checked for reachability | D113 (C4, C5) | medium | PR-SEP-74 |
+| **PR-SEP-87** → §25.87 | The trip's lifecycle was six writers re-spelling four transitions, and two includes declared the same name — one of which killed the whole script block | D114 (C1, C5) | high | PR-SEP-84 |
+| **PR-SEP-88** → §25.88 | The freshness suite asked a moving tree a yes/no question, and its own cleanup could silently revert a colleague's save | D115 (C5) | high | PR-SEP-81 |
 | **PR-SEP-89** → §25.89 | Deleting a source left its built copy live in `public/` forever, and nothing watched tracked source for the same drift | D116 (C5) | high | PR-SEP-81 |
 | **PR-SEP-90** → §25.90 | The strategy popover's rows declared the same flex-direction twice, so each option rendered as a stack | D117 (C5) | low | PR-SEP-73 |
-| **PR-SEP-91** → §25.91 | An inlined include cannot `import`, and three documents said otherwise — so a fix passed its suite, built clean, and shipped a call to nothing | D118 (C3, C7) | high | PR-SEP-60 |
 | **PR-SEP-91** → §25.91 | An inlined include cannot `import`, and three documents said otherwise — so a fix passed its suite, built clean, and shipped a call to nothing | D118 (C3, C7) | high | PR-SEP-60 |
 | **PR-SEP-92** → §25.92 | The Briefing card's collapse went through a private copy that never persisted, and the workaround for it outlived the fix | D119 (C1, C5) | high | PR-SEP-91 |
 
@@ -5684,6 +5692,208 @@ disagree can be fixed deliberately.
 
     **Both halves mutation-proved.** Reverting the owned-row read fails with `got ["0g","0g","0g"]` plus
     the neutral-bar assertion; restoring the pre-clear fails the slot-contract assertion.
+37. **The pack kept its own weight table beside the engine's, and the engine's carry entry was dead
+    (D107).** PR-SEP-79 added `GearKit.estimatedWeight` and made the distribution card ask the engine first,
+    then left a *\"remaining step, deliberately not taken\"*: `GearPackCore`'s private
+    `TYPICAL_LAYER_WEIGHTS`, a 31-key duplicate of the engine's `TYPICAL_LAYER_ESTIMATE`, still answered
+    every other estimate. Two copies of one table is one copy too many, and they had **already drifted**:
+    the engine's carry entry read **`pack`**, which is not a layer token anywhere (`LAYER_LABELS` and every
+    `_layer()` rule say `carry`), so that branch was dead code and a user's OWN unweighed backpack
+    ('Kestrel 28' — the catalog only rescues a pack by exact name, 'Daypack 20-25 L') estimated **0 g**.
+    The migration deleted the duplicate, made `_typicalWeight` ask the engine, and the drift became visible
+    on the first read. Two things the migration also had to get right, both caught by measurement rather
+    than review: the engine's order is **catalog-first**, so eight missing-recommendation rows changed from
+    a layer AVERAGE to the catalog's own grams (Down Parka 350 -> 450, Trail Running Shoes 350 -> 520,
+    Insulated Pants 280 -> 120) — strictly more accurate, and it is what the same row states elsewhere; and
+    a subcategory-only role must reach the seam, because `gearRowWeight` originally forwarded only the
+    NAME, which put a `Clothing > Static` layer (an insulation garment named 'R1 Hoody') on the 60 g
+    `accessory` default. The stale `~280 g` assertion that caught the first of those is recorded in
+    §25.80: it named an item that has not been in the catalog for some time, so it had been asserting
+    *"some row shows ~280 g"* all along and drifted quietly.
+38. **Nothing in the running app could say which build a tab had loaded (D108).** This is the finding that
+    the D106 diagnosis produced as a by-product, and it is a *diagnostic* defect rather than a behavioural
+    one: the user reported the Category Distribution card blinking and reading `0g 0%`, and the sources
+    provably could not produce that DOM — `gearRowWeight` cannot return 0 for a classified item, and the
+    three-path paint never recreates the card node. The cause was that **an ES module is never re-fetched
+    in an open page**: a tab open across a build keeps every module it already evaluated, forever, and a
+    reload is the only thing that changes it. That is knowable — but only if the app can TELL you, and it
+    could not, so "are you on the latest build?" had to be answered by rebuilding twice and measuring, and
+    the first hypothesis was wrong. The build now injects a **content hash of the sources it serves** into
+    every full-document bundle (`scripts/build-stamp.mjs` + `vite.config.mjs`), the boot log prints it
+    once, and `window.__buildReport()` returns a paste-able report naming the id, the commit and how to
+    verify it against `node scripts/build-stamp.mjs`. The id is deliberately neither an mtime (which fires
+    on every `git checkout`) nor the commit (which does not change while a tab keeps running the previous
+    build — i.e. the one fact that mattered).
+    Three properties are the design, and all three are mutation-proved: the id **moves** when a served
+    source changes, does **not** move for a file that never ships, and an absent stamp is **stated in
+    words** instead of printed as a blank. Two implementation traps are recorded because both bit during
+    this change and neither raised an error: the injection guard was a bare
+    `content.includes('window.__BUILD_STAMP')`, which the shell's own comment about the injection defeated
+    so **every build silently skipped stamping**; and the boot-log mirror runs in `<head>` while the build
+    injects at `</head>`, so an eager module-scope read of the stamp is `undefined` forever and the report
+    would claim "no build stamp" on a perfectly good build. **A diagnostic that cannot fail is not a
+    diagnostic; a guard written against an identifier is defeated by the sentence documenting it.**
+
+    | writer | before | now |
+    |---|---|---|
+    | `_persistMember` | `_saveToLocal(member)` then `.catch(… callback(true)  // localStorage save succeeded, don't block UI)` | attempts the RPC, then reports `_writeOutcome(false, reason)` and queues |
+    | `_deleteServerMember` | both branches `callback(true)` | same |
+    | `_persistOrder` | the catch called back with **no** argument at all | same |
+    | the edit-form save | toasted "Member added." **and** "＋ {name} added to crew!" (`'success'`) unconditionally | one honest outcome toast; the `'success'` toast is suppressed when the write did not land |
+
+    Four call sites, three writers, one shape: the callback receives an **outcome** (`{ ok, reason }`), never a
+    constant, and `reason` is what picks the message — `'offline'` (no connection, queued), `'server-rejected'`
+    (the server answered and it was not a success) or `'unavailable'` (no API bridge, nothing was even
+    attempted). The local cache keeps its write-through, because an offline crew edit must survive a reload;
+    what changed is that it is no longer the oracle.
+
+    **The three rollbacks are the part the spec called out and the code had to earn.** A refusal is not merely
+    reported — each writer reverts the optimistic local change, because a toast alone leaves the UI disagreeing
+    with the server, which is the same defect one layer down:
+
+    | writer | on refusal |
+    |---|---|
+    | delete | the removed row is **put back** at its index, the cache re-saved, and the user told the member was NOT removed |
+    | toggle-active | the optimistic `isActive` flip is reverted and the ring repainted, so it cannot keep showing a state the server refused |
+    | reorder | nothing to revert (the arrows are where the user put them) — reported, and queued |
+    | edit-form save | the member stays on the device and the row is left in place; the caller hook still fires, because the member really is in the roster |
+
+    **Why delete is a rollback and not a queue-and-forget:** a `crew.delete` intent sits in the outbox until
+    replay, and a member the user threw away but who is still on the server is D19 inverted — the row would
+    reappear on the next load anyway, having been announced as removed. Restoring it keeps the roster agreeing
+    with the server, and the queued intent is what eventually makes the removal real.
+
+    **The queue is what makes the message honest.** `js/offline-outbox.mjs` gained three kinds — `crew.save` →
+    `saveCrewMember`, `crew.delete` → `deleteCrewMember`, `crew.reorder` → `reorderCrewMembers` — and the
+    payload is the unchanged RPC args array. All three are **idempotent by id** (upsert on `memberId`; remove
+    that id; replace the whole order), which is the property that makes them safe to queue at all, so the
+    idempotency keys are `crew.save::<memberId>`, `crew.delete::<memberId>` and `crew.reorder::<a|b|c>` —
+    replay collapses a repeated edit instead of duplicating a member. Enqueue is skipped when
+    `isOfflineSupportAllowed()` is false, matching what the outbox's own `flush()` gate would do, so a device
+    with offline support off never accumulates a queue it will never drain.
+
+    **Evidence.** `src/panels/CrewPanel.write-outcome.tests.js` (new, 7 tests) extracts the REAL writer bodies
+    from the panel source and runs them in a vm against a mock `window.API.rpc` and a mock `OfflineOutbox`:
+    a refused save reports `ok:false` and never `true`; each refused write is queued with the right kind and an
+    id-keyed idempotency key; a refused delete restores the row and toasts "was not removed"; a refused toggle
+    reverts `isActive`; a refused order is reported and queued; a successful write still reports `ok:true` and
+    queues nothing. **Mutation-proved**: rebuilding the old `callback(true)` refusal line makes the first
+    assertion see `true` — D19 reproduced on demand. `src/panels/CrewPanel.tests.js` (32) and
+    `js/offline-outbox.tests.js` still pass unchanged, `audit:console` and `npm run lint` are clean, and the
+    build re-stamps `public/index.html` (which carries the new `crew.save::` key) so `check:public-freshness`
+    reports 475/475 in sync. Four new i18n keys, EN + ES, one per writer.
+
+    **Two things this PR deliberately did NOT do**, both recorded rather than silently skipped. (a) The
+    **pending overlay** §25.12 also specifies — a row visibly marked "not saved", and `_loadMembers`
+    reconciling a pending local row against a server payload that predates it — is **not** in this change: the
+    rollbacks above mean a pending write is always either resolved or gone within the same interaction, so the
+    overlay would have had no population to draw. If a future crew write wants to stay pending rather than roll
+    back, that overlay is the piece to add, and this is where it plugs in. (b) **§7.4's Unknown** — whether the
+    crew cache can become a pure read cache (server-first, no write-through) — is untouched: the write-through
+    is what makes an offline edit survive a reload, which the Protect list requires.
+
+39. **The crew roster's four writers reported success whether or not the server took the write (D19).** This is
+    §6's D6/D10 class (a failure presented as success, invisible until a reload) in its second plugin, and it is
+    the only crew-side instance of it — the panel had no offline queue and no pending state of any kind, so the
+    local cache was both the write path and the success oracle.
+40. **The import graph was clean and that answer was misleading (D109).** 470 files, 196 edges, ZERO
+    cycles, no layering violations, max fan-in 11 — and the coupling is not in the import graph at all. It is in
+    `window.*`: 1,717 globals written, 1,878 read, 4,623 cross-file read sites, and **146 written by more than one
+    file** (18 by three or more; `cachedGearItems`, `isMissionLocked`, `lastApiResult`, `tdAutoNameDisabled`,
+    `tdSuppressFlash` and `_tdEnvPreviewDay` have six writers each, and `lastApiResult` is read by 32 files).
+    Stopping at the import graph is how this stayed invisible: the ESM layer is policed by `audit:window-namespace`
+    and the freshness manifest, while the namespace the app actually runs on was policed by nothing.
+41. **Include order had no contract, and the one real dependency was load-bearing and undocumented (D110).**
+    `check:index-shell-graph` checks cycles and resolvability, never order. The tree has 189 includes and exactly
+    ONE evaluation-time order coupling — `_shared-panel.mjs → HistoryPanel.mjs` (`window._sharedPanel`), where
+    HistoryPanel line 36 captures the value into a top-level `var S`. Move the producer below the consumer and `S`
+    is null permanently and silently. Two smaller facts belong in the same record: the resolver appends only
+    `.html`, never `.mjs` (so `include('src/views/DashboardView')` is `DashboardView.html`), and the server-side
+    layering exception is `server/api/export.routes.mjs` (the only route issuing raw driver ops, legitimately —
+    see §25.82).
+
+42. **The app's central cache had six writers and three meanings, and nothing said which was current (D111).**
+    `window.lastApiResult` was read by 32 files and written by 6, with no stated invariant — it was "the current
+    result", "null when there is none", and "an empty object a widget made so it could read a field", sometimes in the
+    same file ten lines apart. The third meaning was the defect: `GearPackCore`'s `if (!window.lastApiResult)
+    window.lastApiResult = {}` is a LOCAL null-guard that published an empty object into the shared record for every
+    other reader, so "no trip" became a truthy empty trip. It also hid a seventh writer the sweep could not see:
+    `GlobalCore.html`'s top-level `var lastApiResult = null` IS the window property (a classic-scope `var`), which is a
+    declaration, not a competing mutation — and that distinction is now written down rather than folklore. Fixed by
+    PR-SEP-84, which also proved that a private field inside the new store was the wrong design (see §25.84).
+
+43. **The pack was a category the engine never planned, so its own recommendation had nothing to render in (D112).**
+    PR-SEP-74 put two `carry` rows in the catalog ("we should have a backpack recommended, at the very least a
+    small one") and `GearTaxonomy` already had a `Backpack` descriptor — but three things had to be true at once and
+    none of them was: the rows sat in `SUGGEST.Essentials` on a `carry` layer, the optimizer's `Pack` column keyed
+    on `pack` (a second name for one role that nothing else used), and `LAYER_SETS` had no `Backpack` entry, so the
+    requirement ladder had nothing to require. Measured with the parity harness over mode × shape: **0 pack chips in
+    all twelve combinations**, while `suggestFor` answered with the row — the user was told a pack was recommended
+    and no surface could paint it. The deeper cause is a **fourth** copy of the category enum: `strategyPlan` walked
+    a hand-written `categoryKeys` array, so even a catalogued category could be missing from the plan.
+
+44. **Every sport inherited the hiking clothes, and a windbreaker in 30 °C was a wind-only answer (D113).** User
+    report: "we shouldn't recommend a trail sandal for running or cycling … cycling jersey, cycling shorts, running
+    shirt … even in hot conditions I think we should suggest a windbreaker just in case (in recommended) … in
+    ultralight we could almost leave things as they are". Measured before the fix: cycling already had a complete
+    set of its own rows, **running had none** and inherited the hiking rows verbatim — including `Trail Sandals` at
+    15–18 °C and >18 °C; the `Windbreaker` row existed at every band but was `weather: ['wind']`, so nothing
+    wind-protective was offered in clear heat for any activity; and Ultralight's Clothing answer was byte-identical
+    to Recommended's for every band, i.e. the mode did nothing on that axis. The rain hole underneath it was a real
+    defect the new gate then reported: rain forces `shell` at every band, `Rain Shell` stops at 15 °C, so a 22 °C
+    shower required a layer the catalog could not answer.
+
+
+45. **The trip's lifecycle had six writers, none of which was a field assignment (D114).** `window.isMissionLocked`
+    (13 sites / 6 files) and `window.isMissionCompleted` (5 sites) were written only ever as TRANSITIONS re-spelled
+    by hand — a flag write on one line, the matching `localStorage` write on the next, `window.isMissionLocked = true;
+    localStorage.setItem('is_mission_locked', 'true')` repeated verbatim 3× and its inverse 5×. The flag and its
+    persisted copy are one fact, and nothing kept them together, so a page that died between the two lines left a
+    reader consulting one half of a pair. `locked && completed` was also *representable* and nothing prevented it,
+    even though other code already derived the three real states by hand
+    (`isMissionLocked && !isMissionCompleted`, `locked || completed ? 0 : 1`). **The include-collision half is the
+    part that would have shipped broken**: `lastApiResult.mjs` (PR-SEP-84) and `tripLifecycle.mjs` each declared a
+    top-level `const hasWindow`, and each `.mjs` include is inlined into its OWN classic `<script>` — but separate
+    classic scripts SHARE one global lexical environment, so the second is a **SyntaxError that kills the entire
+    block**: the store never evaluates, `window.TripLifecycle` is `undefined` forever, and no test noticed because
+    every suite ran each store in its own context. A second collision (`function defaultStorage`, a legal
+    redeclaration) was quietly clobbering instead. Neither existed before this work and no gate measured either.
+
+46. **The suite that guards the build could not survive the build, and its cleanup could destroy a colleague's work
+    (D115).** `scripts/check-public-freshness.tests.js` and `scripts/build-stamp.tests.js` assert on the BUILT
+    `public/` tree, and in this shared checkout other agents build continuously. Reproduced deliberately — a 30× `vite
+    build` loop beside the suites — they produced 4–7 failures per round, **escalating** across rounds. Two distinct
+    hazards, and conflating them is how this gets "fixed" by making a suite stop asserting anything. **(1) Observation
+    races:** a build rewrites `public/` and re-stamps `scripts/public-freshness-manifest.json` *while the suite reads
+    them*, so a yes/no question about a tree mid-rewrite gets answered from a partial view — the tell is in the
+    findings themselves (`public/_noop.js` exists only mid-build and was reported as an unclaimed served file; the
+    "inputs changed" rows named sources a peer had just saved). **(2) The tests mutate shared state**, which damages
+    other people rather than merely confusing this run: the suite appended to a real app source, rewrote a real
+    source's line endings, **removed the real manifest**, restamped ~150 real mtimes and edited `public/` — each with a
+    `finally` that restored **unconditionally**, so a peer's save inside the probe window was silently reverted and
+    `git status` showed a clean tree *because the suite had put it back*. A test that can discard a colleague's edit
+    is worse than a flaky test. The suite was also **committed with a poison marker**: the 3a probe's
+    `// freshness probe` had been copied by a build into `public/vendor/leaflet/LICENSE`, so the mirrored pair was
+    byte-identical *and poisoned* — the gate correctly reported no drift while every drift assertion failed. Fixed with
+    `scripts/live-tree-stability.mjs` (conditional per-file undo, stable reads, retry-then-report observation), with
+    tree-mutating suites serialized in `run-all-tests.mjs`, and with the pre-existing tolerance bug in
+    `foreignFindings` corrected — it read only `stale`, so it was blind to `diverged`, the commonest concurrent finding.
+
+47. **Deleting a source left its built copy live forever, and nothing watched tracked source for the same drift
+    (D116).** `vite build` runs `emptyOutDir: false` — deliberately, because `public/` is also written by the legacy
+    pipeline — so removing a source never removed `public/`'s copy of it. The result is a file that is **still served
+    and still fetched by any URL that remembers it**, while every audit in this repo reads `src/` and therefore cannot
+    see it. Measured: 23 files / 399.8 KB. `npm run prune:served` now runs in `postbuild` and deletes a served file only
+    once four refusals clear (a source exists, something loads it by path, the build record composed it, or it is a
+    dotfile/too young), reusing `public-freshness-map.mjs`'s inventory rather than keeping a second list. The tracked
+    counterpart is `audit:dead-source`, which grows a **LIST** baseline (a count would let one file dying mask another
+    being born) and fails on growth only. Two of its properties exist because the obvious versions were measured
+    failing: a baseline is a **record of findings, never a reference** — `scripts/` is in the search corpus, so `--update`
+    writing a candidate's path into the baseline made the *next* run read that JSON as an inbound reference and the sweep
+    reported clean having detected nothing — and a zero-candidate sweep is a **failure only while the baselined files are
+    still on disk**; when they are genuinely gone the debt was paid. Its `scanned` floor carries a 10% band, because an
+    exact floor fails on the very deletion it exists to enable. Mutation-proved 9/9.
+
 48. **The strategy popover's rows each rendered as a three-block stack instead of one row (D117).** User report: the
     rows of the pack's strategy popover should keep their elements on one line. The markup was already correct — icon,
     body, switch — so the defect was entirely in the **cascade**. The base `.gp-strat-radio` rule declares
@@ -5697,7 +5907,6 @@ disagree can be fixed deliberately.
     direction override — which is why the mockup and the shipped widget disagreed and neither review caught it.
 
 
-## 19. How to re-run this audit
 49. **An inlined include cannot `import`, and three documents said otherwise (D118).** `server/build-legacy-pipeline.js`
     strips every `import` line out of an `.mjs` include that is INLINED, on purpose (some included files carry Node
     built-ins). `AGENTS.md` §8, `js/card-toggle.mjs`'s header and this ledger's §24.11.2 **#5** all asserted the
@@ -5730,21 +5939,7 @@ disagree can be fixed deliberately.
     only when an unrelated consumer happened to be loaded is not a bridge**. Mutation-proved in a real browser against the
     served shell: 5 of 12 checks fail on the copy, 0 on the bridge.
 
-49. **An inlined include cannot `import`, and three documents said otherwise (D118).** `server/build-legacy-pipeline.js`
-    strips every `import` line out of an `.mjs` include that is INLINED, on purpose (some included files carry Node
-    built-ins). `AGENTS.md` §8, `js/card-toggle.mjs`'s header and this ledger's §24.11.2 **#5** all asserted the
-    opposite and used it to close work — "no legacy copies remain … see, `MapPanel.mjs` in the same block already has
-    three `import`s". **The cited file is not inlined**: it is a real `<script type="module" src>` at
-    `index-shell.html:1627`. Measured by doing exactly what the documents prescribed: the new import passed the panel's
-    whole suite (**121/0**) and `npm run build` exited **0**, and shipped a bundle in which `wireCardToggle` does not
-    exist. No signal anywhere — the suite reads the source, the build's strip is intentional, and the only symptom is a
-    `ReferenceError` in a browser. `MapPanel.mjs` is the proof: `getPoiStore` appears **zero** times in the artifact.
-    **An inlined include and a module script can share a document and load by completely different mechanisms, so "other
-    files here import" is not evidence about an inlined file.** `audit:inlined-imports` now measures the distinction from
-    `index-shell.html` itself and failed on its first run against a live instance: `active-trip/calculations.mjs` imports
-    `isPluginEnabled` and only resolves because `state.mjs` is included one line above it declaring the same top-level
-    name — an order dependency wearing an import's clothes, recorded rather than fixed.
-
+## 19. How to re-run this audit
 
 Every number in this document is reproducible from the repository. The procedure, in order:
 
@@ -7500,7 +7695,7 @@ forever), and §24.11.2 #6 (the two remaining declared baseline writers).
 
 ---
 
-## 25. Appendix C — the PR specs (PR-SEP-1 … PR-SEP-79)
+## 25. Appendix C — the PR specs (PR-SEP-1 … PR-SEP-87)
 
 > **Provenance.** Absorbed verbatim from `docs/pr-sep-1.md` … `docs/pr-sep-8.md` on 2026-09-29; those
 > paths were deleted on the same day (§18 item 16). Spec *k* is §25.*k* here, and §17's index orders them.
@@ -15813,7 +16008,7 @@ than no assertion — it looks like coverage.
 #### Validation
 
 `GearCategoryWidget` 115/0 · `norerefresh` 36/0 · `GearPackCore` 373/0 · `GearPackWidget` 1635/0 ·
-`GearWeightWidget` 179/0 · `GearKit` 68 exports · **`npm run audit:gear-parity` (exit 0)** ·
+`GearWeightWidget` 179/0 · `GearKit` 69 exports · **`npm run audit:gear-parity` (exit 0)** ·
 `npm run audit:gear-storage-ownership` (baseline holds) · `npx eslint` on all five files ·
 `npx vite build` + `npm run check:public-freshness` · `npm test` (766/751/15 — the failing set is
 unchanged and identical to the pre-existing baseline).
@@ -16074,6 +16269,35 @@ unchanged and identical to the pre-existing baseline).
 Revert. Rows without a recorded weight read 0 again and the card degenerates; the companion refresh no longer
 rebuilds per interaction. Nothing persisted changed.
 
+#### Estimation ownership: the ENGINE answers, and now exposes the answer
+
+On the follow-up question — *"estimations should be done by the gear engine. a recommendation should state
+the estimated weight. we had that in the gear optimizer for instance"* — `gearRowWeight`'s fallback was
+reaching for a layer table that lives in `GearPackCore`, which is a widget-side answer to an engine
+question. `GearKit` already carried a per-item weight for **every catalog suggestion** (`'150 g'`, `'450
+g'`), so the engine could answer and simply did not expose it.
+
+**`GearKit.estimatedWeight(name, layer)` is that seam**, and the card now asks the engine first: the
+catalog's own per-item weight first (the most specific answer, and *the same number the recommendation row
+states*), then the layer's typical, then 0 for a name nothing claims — honest rather than invented.
+`GearPackCore`'s own layer table survives only as the bridge-absent fallback, so there is one answer when the
+engine is loaded and never a second opinion that disagrees with it.
+
+The pin that matters is `'Down Parka'` → **450 g, the catalog's own figure**: the user's own parka and the
+engine's recommendation for it must not state two different weights. `GearKit.tests.js` asserts that, the
+layer fallback for a name with no twin, case/whitespace tolerance, and 0 for the genuinely unknown. (That
+test caught a wrong fixture on its first run — the assumption that "Down Parka" had no catalog twin was
+simply false, and the engine was right.)
+
+**Remaining step, deliberately not taken here:** `TYPICAL_LAYER_WEIGHTS` in `GearPackCore` duplicates the
+engine's `TYPICAL_LAYER_ESTIMATE`, and `_typicalWeight` still reads the former. Migrating it touches six
+pack/unpack/auto-pack sites and deserves its own change; until then the engine is authoritative wherever it
+is loaded, which is everywhere in the app.
+
+> **Superseded by PR-SEP-80 (§25.80, D107).** The duplicate table is deleted and `_typicalWeight` asks the
+> engine, so there is no second opinion left to disagree. The step above was taken as its own change, and
+> doing it immediately is what exposed the dead `pack` key below.
+
 #### Non-goals
 
 **The Weight Breakdown card still reads weights strictly**, so an untouched pack may still state 0 g there.
@@ -16090,6 +16314,776 @@ placeholders because that is the case that had been discussed; the user's pack w
 lesson is the uncomfortable one: a passing test on a neighbouring population is not coverage, and when a
 fallback seam exists, *the test must exercise the fallback*.
 
+### 25.80 PR-SEP-80: The pack kept its own weight table beside the engine's, and the engine's carry entry was dead
+
+**Fixes** audit §18 **D107** (C1) · medium · no dependencies · series index: §17 · **spec: §25.80** ·
+finishes the estimation-ownership work opened in §25.79.
+
+#### Scope
+
+Delete `GearPackCore.TYPICAL_LAYER_WEIGHTS` and route `_typicalWeight` through
+`GearKit.estimatedWeight`. Fix the engine's dead carry key. No storage change, **no migration** — every
+estimate is resolved at read time, exactly as before. No new user-facing copy.
+
+#### Why
+
+§25.79 added the engine seam and made the distribution card ask it first, then left this as a *"remaining
+step, deliberately not taken"*: six pack/unpack/auto-pack sites still read a **private 31-key duplicate** of
+the engine's own table. Two copies of one table is one copy too many — and they had already drifted.
+The engine's carry entry read **`pack`**, a token that exists in no layer vocabulary in the tree
+(`LAYER_LABELS` says `carry`, every `_layer()` rule says `carry`), so it was dead code: a user's **own
+unweighed backpack** — named for its model, which the catalog can never rescue by exact name — estimated
+**0 g**. The very defect class D103/D106 exist to kill, still live inside the engine.
+
+#### Decided shape
+
+- **Delete, do not keep a "fallback".** A fallback nobody can reach is a second copy with extra steps. The
+  engine is a hard ordering guarantee in the shell (`index-shell` imports `/js/services/GearKit.mjs` ~180
+  lines before the first gear widget; every mount runs long after boot), so the fallback was unreachable in
+  production and reachable only in a test that had not installed the engine.
+- **The engine's ORDER is now the only order: catalog per-item, then the layer typical, then 0.** This is a
+  behaviour change on eight missing-recommendation rows, and a deliberate one — they move from a layer
+  AVERAGE to the catalog's own declared grams, which is the number the same row states everywhere else.
+- **No engine → 0, honestly.** An honest 0 is a visible missing weight; a private table would quietly answer
+  a question nobody asked.
+- **The subcategory must reach the seam.** `_ghostWeight` gained an explicit `sub` argument and
+  `gearRowWeight` forwards `item.subcategory`, because plenty of gear is classified by its sub alone.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/services/GearKit.mjs` | `TYPICAL_LAYER_ESTIMATE`: dead `pack` key → `carry`; table exported for the drift check |
+| `src/views/widgets/GearPackCore.mjs` | `TYPICAL_LAYER_WEIGHTS` **deleted** (and unexported); `_typicalWeight` asks the engine; `gearRowWeight` delegates to `_ghostWeight`; `_ghostWeight(entry, name, sub)` |
+| `src/services/GearKit.tests.js` | the vocabulary drift test + the own-backpack pin; 69 → 70 exports |
+| `src/views/widgets/GearPackCore.tests.js` | table-deleted source assertions, the sentinel delegation test, the subcategory pins; 373 → 386 |
+| `src/views/widgets/GearCategoryWidget.tests.js` | installs the real engine (it was the one suite loading Core without it) |
+| `src/views/widgets/GearPackWidget.tests.js` | the stale `~280 g` assertion replaced with the catalog contract; 1638 → 1640 |
+
+#### Tests
+
+`GearKit.tests.js` (70 exports): **`every estimate key is a LIVE layer class`** and **`every layer class has
+a typical estimate`**, both read against the layer classes pulled out of the pack's own `LAYERS` block with
+comments stripped — the vocabulary the table is actually asked about. The two vocabularies are deliberately
+different (`LAYER_LABELS` carries `acc`/`static`; `LAYERS[].cls` carries `insulation`/`accessory`/`other`),
+so asking the labels would report three live classes as dead and the check would be noise. Plus
+`estimatedWeight('Kestrel 28','carry') === 450` — the bug this migration existed to find.
+
+`GearPackCore.tests.js`: the table is asserted **absent from the source and from the export list** (a table
+that is merely unused passes every behavioural assertion while still being a second opinion waiting to be
+read), and the delegation is proven with a **sentinel** no private table could produce, so a passing suite
+means *the engine is asked*, not that two copies currently agree.
+
+**Mutation-proved three ways.** Reinstating the private table → **6 failures** (the two source assertions,
+the sentinel value, the `asked: []` call record, and both public seams). Restoring the dead `pack` alias
+alongside a correct `carry` → the dead-alias assertion. Deleting the `carry` entry → the behavioural pin,
+`actual: 0, expected: 450`. Dropping the subcategory again → both sub-only-role pins.
+
+#### The two things measurement caught that review did not
+
+1. **The stale assertion was not stale about the item — it was stale about the question.** It read
+   `html.indexOf('~280 g')`, labelled *"missing Hiking Pants row"*. There has been no `Hiking Pants` in the
+   catalog for some time, so it had been asserting *"some row shows ~280 g"* all along — and the row that
+   satisfied it was `Insulated Pants` at the `bottom` layer **average**, which the catalog contradicts
+   (120 g). The migration correctly changed that number, and the assertion caught it for the wrong reason.
+   It now asserts the catalog's own figures, including that no row falls back to an average the catalog
+   contradicts. **An assertion whose label names one thing and whose expression checks another is a gate
+   that reports the wrong defect.**
+2. **Simplifying `gearRowWeight` into `_ghostWeight` dropped the subcategory** and put a `Clothing > Static`
+   insulation layer (an item named 'R1 Hoody', which says nothing) on the 60 g `accessory` default — visible
+   in the served-app probe as Clothing falling 350 g → 60 g. The unit suites were green throughout: a
+   sentinel stub ignores its arguments, so only a test that asserts the **real** engine's number for a
+   sub-only role could see it. Both pins are in now.
+
+#### Validation
+
+`GearKit` 70 exports · `GearPackCore` 386/0 · `GearPackWidget` 1640/0 · `GearCategoryWidget` 119/0 ·
+`norerefresh` 36/0 · `GearWeightWidget` 179/0 · `GearWeightFullWidget` 14/0 · `GearPackFullWidget` 14/0 ·
+`SummaryFullWidget` 84/0 · `TripDialerWidget` 664/0 · `ActiveTripFullWidget` 435/0 ·
+**`npm run audit:gear-parity` (exit 0, 1386 scenarios)** · `audit:gear-storage-ownership` (exit 0) ·
+`audit:coordinate-pair-ownership` (exit 0) · `npx eslint` clean on all six files ·
+`sync-esm-mirrors` + `npx vite build` + **`check:public-freshness` OK** ·
+`.freebuff/gc-card-e2e.cjs` (served build, real pack widget, real row clicks) **3/0** — 0 rebuilds, no 0 g
+rows · `npm test` (766/751/15, the failing set identical to the pre-existing baseline).
+
+#### Rollback
+
+Revert. Estimation returns to the duplicated table and a user's own unweighed backpack goes back to 0 g.
+Nothing persisted changed; no migration to undo.
+
+#### Non-goals
+
+**The Weight Breakdown card still reads weights strictly** (a measurement surface must not claim a total the
+user never entered) — unchanged from §25.79 and still a product decision rather than a bug.
+**`GearWeightWidget` keeps its own strict read for owned items** and shares `_ghostWeight` only for ghost
+rows. The remaining `gear-parity` advisory (the overnight shelter projection selecting the Groundsheet +
+Tent Footprint pair) is pre-existing and untouched. `GearKit.TYPICAL_LAYER_ESTIMATE` is now **exported** —
+a deliberate widening, because a contract nobody can read is a contract nobody can keep honest.
+
+### 25.81 PR-SEP-81: Nothing could say which build a tab loaded, so a stale-module report looked like a live bug
+
+**Fixes** audit §18 **D108** (C5) · medium · no dependencies · series index: §17 · **spec: §25.81** ·
+the by-product of the D106 diagnosis.
+
+#### Scope
+
+A build-stamp module, its injection into every full-document bundle, and one boot log line. No app
+behaviour changes, no storage, no migration, no user-facing copy. `BootLog.mjs` gains three functions and
+its inline mirror gains the same three, byte-identical.
+
+#### Why
+
+The D106 report was DOM the current sources **provably cannot produce** — and the reason turned out to be
+the most ordinary thing in the platform: **an ES module is never re-fetched in an open page.** A tab open
+across a build keeps every module it already evaluated, indefinitely; a reload is the only thing that
+changes it. That is a well-known fact and it was still invisible here, because *nothing in the running app
+could state which build it was*. So the question "are you on the latest build?" had no answer available
+from the tab, and answering it cost two full measurement rounds plus a wrong first hypothesis (that the
+third reported card regression was a live bug).
+
+This is a **diagnostic** defect, not a behavioural one, and it is worth its own entry precisely because
+behavioural fixes do not address it: every future report of "the fix didn't work" has the same shape.
+
+#### Decided shape
+
+- **The id is a content hash of the sources the build SERVES**, taken from the repo's own pair inventory
+  (`public-freshness-map.mjs`'s `buildPairs()`, the same 475 pairs `check:public-freshness` verifies) — not a
+  walk of "everything", and not a new inventory to maintain.
+- **Not an mtime, and not the commit.** An mtime rule fires on every `git checkout` and would report a
+  stale tab on a clean tree; the commit *does not change while a tab keeps running the previous build*, so it
+  cannot answer the one question that matters. The commit is included as a human-readable **label** only.
+- **Injected at `</head>` beside the existing `__APP_MODE` stamp**, in two readable forms: a `<meta>` (curl,
+  a header inspector, a support paste) and a global (the running page).
+- **The absence is a state, not a blank.** An unstamped document says `UNKNOWN` and names the likely reason
+  (a development render is unstamped by design, and the report recognises one). The ambiguity is the whole
+  problem, so it is never papered over.
+- **`__buildReport()` is a pure getter; `__logBuildReport()` is the logger.** The boot sequence calls the
+  logger exactly once.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `scripts/build-stamp.mjs` | `computeBuildId` / `computeBuildStamp` / `buildStampScript` / `buildStampMeta`; a CLI that prints what the current tree hashes to |
+| `vite.config.mjs` | computes the stamp in `buildStart` (sources, before output exists) and injects it into every bundle |
+| `src/utils/BootLog.mjs` | `readBuildStamp` / `isDevDocument` / `buildReport` / `buildReportLog` |
+| `src/views/index-shell.html` | the same three bodies in the inline mirror, both globals, and one call in the existing `DOMContentLoaded` boot block |
+| `scripts/build-stamp.tests.js` | the contract, 30 assertions across 7 groups |
+| `.freebuff/build-stamp-probe.cjs` | the same contract measured on the served app in a real browser (9/0) |
+
+#### Tests
+
+`scripts/build-stamp.tests.js`, 30 assertions: determinism; **sensitivity** (a served source moves the id);
+**specificity** (a file that never ships does not); the real inventory really is what gets digested; the
+injected form cannot escape its `<script>`; the `<meta>` and the global agree; the two boot-log surfaces are
+**byte-identical** per function; and the report's four states (stamped, unstamped, dev, stamp-injected-after-
+load).
+
+**Mutation-proved, four mutants:** hashing the pair *count* instead of the sources → 4 failures; adding
+non-serving files to the digest → 2; capturing the stamp at load instead of at call time → 2; reporting a
+blank instead of `UNKNOWN` → 2. The mirror-parity check earned its place immediately: it caught a real
+comment that existed in the module and not the mirror.
+
+#### Three things measurement caught that review did not
+
+1. **The build was silently not stamping at all.** The injection guard was a bare
+   `content.includes('window.__BUILD_STAMP')` — copied from the `__APP_MODE` precedent — and the inline
+   mirror's *comment* explains that the build injects `window.__BUILD_STAMP`. That one sentence made every
+   build skip its own injection: no error, no warning, and the module's entire test suite green. The guard
+   now matches the **emitted form**, and a source-level assertion keeps any future prose from re-defeating
+   it. **A guard written against an identifier is defeated by the sentence documenting it.**
+2. **A dishonest parameter.** `computeBuildStamp({ root })` used `root` only for the git label while the
+   digest always read the module's own repository — a parameter that does not do what its name says is worse
+   than none, because the next caller trusts it. Renamed `gitRoot`, with the reason at the signature.
+3. **A unit test that mutated the repository.** Proving sensitivity the obvious way means editing a real
+   served source mid-suite, which is a race with every other suite and with the mirror sync. It passed on
+   timing alone. The digest's `hash` is now injectable and the probes are hermetic — safer *and* a stronger
+   check (the mutants now fail 2–4 assertions instead of 1).
+
+#### One judgement call worth recording
+
+The suite **prints** whether the served build is behind the tree instead of failing on it. `npm test` shares
+a filesystem with suites that themselves rewrite served sources (mirror syncs, the plugin catalogue, style
+sync): measured three times inside a full run, the id legitimately disagreed with the served one mid-write
+while `check:public-freshness` — run at a known moment — said the build was current. A test that fires on a
+colleague's keystroke is a test people learn to ignore, and the fix for that is never to make it louder. The
+property is real, so it is owned where it can be measured: `check:public-freshness` blocks on it, and the
+report tells the reader which id to compare.
+
+#### Validation
+
+`scripts/build-stamp.tests.js` **30/0** · `.freebuff/build-stamp-probe.cjs` **9/0** on the served build (the
+booted document exposes the stamp, the boot log prints it once unprompted, a reload reports the same build,
+and the served id equals what the checkout hashes to) · `npx eslint` clean on all five files ·
+`check-inline-scripts` (240 inline scripts, all parse) · `audit:parse5-fragile` exit 0 ·
+`audit:html-orphans` — `index-shell.html` balanced (53 scripts); the one reported defect is
+`src/views/TripMainView.html`, another writer's file · `check:index-shell-graph` OK (192 files, no cycles) ·
+`audit:window-namespace:gate` OK · `check:mirror-pairs` exit 0 · **`check:public-freshness` OK** ·
+`sync-esm-mirrors` + `npx vite build` · `npm test` **774/759/15** — the failing set is identical to the
+pre-existing baseline, and the one new file (`build-stamp.tests.js`) is green inside the full run.
+
+#### Non-goals
+
+**Development renders are not stamped**, exactly as `__APP_MODE` is not; the report recognises one and says
+so. **The commit is not resolved for the dirty state** — the content id already covers it, and a `git
+status` walk at build time would cost more than it explains. **The service worker does not stamp cached
+documents**: `/js/**` is stale-while-revalidate, so an online reload already fetches fresh modules, and the
+failure mode this addresses (a tab that never reloaded) needs no worker involvement. `modals.html`,
+`environment.html` and `import-dialog.html` carry no stamp because they have **no `</head>`** — they are
+`</head>`-less partials, and the pre-existing `__APP_MODE` stamp does not reach them either; they are loaded
+by the stamped `index.html`, so they run inside a stamped document.
+
+#### Rollback
+
+Revert. Documents stop carrying a build id and the boot log stops printing one. No persisted state, no
+migration.
+
+#### Series
+
+The ninth finding this session, and the first that is not about what the app *does* but about what it can
+*tell you* — which is the failure mode that made the other eight expensive. **A fix you cannot verify from
+the running system is a fix whose verification cost is unbounded**, and the cheapest possible verification
+(a build id in the boot log) was absent the entire time.
+
+---
+
+### 25.82 PR-SEP-82: 146 globals had several writers and nothing counted them
+
+**Fixes** audit §18 **D109** (C1) · medium · no dependencies · series index: §17 · **spec: §25.82** ·
+
+#### Problem
+
+Asked "is the architecture good?", the honest first answer is yes: the import graph is clean — 470 files,
+196 edges, **zero cycles**, no layering violations, max fan-in 11. That answer is also close to useless,
+because the coupling in this app is not in the import graph. It is in the namespace:
+
+| Measured | Value |
+|---|---|
+| App globals written | **1,717** |
+| App globals read | 1,878 |
+| Cross-file read sites | **4,623** |
+| Globals written by **more than one file** | **146** |
+| …of those, written by three or more files | 18 |
+| Worst offenders | `cachedGearItems`, `isMissionLocked`, `lastApiResult`, `tdAutoNameDisabled`, `tdSuppressFlash`, `_tdEnvPreviewDay` — 6 writers each |
+| Most-read | `lastApiResult` — **32 files** |
+
+A value with six writers has no owner. It is not "shared state, carefully managed"; it is a global whose
+invariants nobody can state, because no single place decides what it means. `lastApiResult` is the app's
+central mutable cache and 32 files read it with no shared contract — which is exactly why D106 could find a
+widget reading a shape it had no agreement on.
+
+Nothing policed this. `audit:window-namespace` polices shell writes, the freshness manifest polices
+duplication; the namespace the app actually runs on was unmeasured.
+
+#### Fix
+
+`scripts/audit-global-ownership.mjs` + `scripts/global-ownership-baseline.json` (146 split / 479 files /
+1,717 app globals), wired as `npm run audit:global-ownership` in `check:all` and `check:gates`.
+
+Writers are counted **as files** — two branches of one file are one owner, not debt. Comments are stripped
+first, so a commented-out assignment or a documented write in prose is not an owner. Platform names
+(`localStorage`, `location`, …) are excluded, because counting the host's own surface as app globals would
+inflate every number here by hundreds. Failure is on **GROWTH only**: 146 split globals is not a queue this
+gate can drain, it is a number that must stop rising while the tree is worked down. `--update` exists for a
+deliberate reduction and is never part of a build.
+
+#### The part that matters: the anti-no-op floor had to be rebuilt after it was fooled
+
+The first version carried an aggregate floor (the sweep must still find hundreds of globals; the split count
+must not fall by more than 5%). It was **measured being fooled**: renaming `window.` to `winDoW.` in a
+single file cost the sweep one global out of 1,717 and moved the split count *not at all* — so the gate
+reported "no global gained a writer" and exited 0, while that file had silently stopped publishing anything.
+
+**No aggregate threshold can see a regression bounded to one file.** So 13 named `(file, global)` **KNOWN
+PROBES** were added, each of which must still be measured, spanning every shape the parser must survive: a
+classic script inside HTML, ESM services and stores, the served `/src/utils` mirrors, the shared `js/`
+layer, and the Node/server path. Both single-writer and 6-writer globals are represented because the two fail
+differently.
+
+`--probes` lists them; `.freebuff/mutate-global-gate.mjs` mutation-proves six mutants:
+
+| Mutant | Expected | Result |
+|---|---|---|
+| M1 a second file takes over a single-owner global | FAIL | as expected |
+| M2 a brand-new global gains two writers at once | FAIL | as expected |
+| M3 the sweep silently stops matching (one file) | FAIL | as expected — **via the probe**, not a total |
+| M4 a comment documenting a write counted as an owner | PASS | as expected |
+| M5 the same break in a probed **server** file | FAIL | as expected |
+| M6 a break in a file with **no** probe | PASS | as expected — **the gate's stated limit** |
+
+M6 is recorded rather than hidden: a per-file regression in an unprobed file is invisible to a baseline gate.
+Probes raise the odds; they do not make it total.
+
+#### Not done, deliberately
+
+No migration. Naming owners for 146 globals is a separate, larger piece of work; this PR makes the number
+visible and stops it rising.
+
+---
+
+### 25.83 PR-SEP-83: Include order had no contract, and the one real dependency was undocumented
+
+**Fixes** audit §18 **D110** (C1) · medium · no dependencies · series index: §17 · **spec: §25.83** ·
+
+#### Problem
+
+`src/views/index-shell.html` holds **189** include directives. `check:index-shell-graph` walks that graph
+and fails on a cycle or an unresolvable include — and says nothing about **order**, which is the one property
+of the pipeline with no contract at all. A classic `<script>` runs when the parser reaches it, so a value one
+include publishes at evaluation time and a later include reads at its own evaluation time is a real ordering
+requirement that fails only as a blank screen in someone's browser.
+
+#### Measurement, and why "candidate" is the honest word
+
+An order **coupling** is: include A publishes `window.X` while A evaluates, and a later include B reads
+`window.X` while B evaluates. "While evaluating" is the whole trick. The same tree under looser definitions:
+
+| Definition | Pairs |
+|---|---|
+| Any identifier mentioned anywhere (name reuse) | **116,826** |
+| `window.X` mentioned anywhere | 165 |
+| **`window.X` read while the include evaluates** | **1** |
+
+The answer is one, and it is real:
+
+```js
+// src/panels/HistoryPanel.mjs:36 — captures while this include evaluates
+var S = typeof window !== 'undefined' ? window._sharedPanel : null;
+```
+
+`_shared-panel.mjs` publishes `window._sharedPanel` and is included ~180 lines earlier. Move it below
+HistoryPanel and `S` is `null` **forever** — no exception, no console error, just a panel that quietly lost
+its shared i18n and rendering helpers. That order is load-bearing and was documented nowhere.
+
+#### Fix
+
+`scripts/audit-include-order.mjs` + `scripts/include-order-baseline.json`, wired as
+`npm run audit:include-order` in `check:all` and `check:gates` beside `check:index-shell-graph`.
+
+Two rules make it usable rather than noise:
+
+1. **Resolution must match the build.** The gate resolves a spec exactly as `resolveIncludes()` does — spec
+   as written, then `+ '.html'`, never `+ '.mjs'`. This was got wrong first time: an extension-first
+   resolver confidently reported that `index-shell.html` inlines `DashboardView.mjs` **twice**, which is
+   entirely fictitious (`include('src/views/DashboardView')` is `DashboardView.html`). A gate that resolves
+   differently from the build measures a document nobody ships.
+2. **"While evaluating" is a tokeniser, not a parser.** No JS parser is declared as a dependency and every
+   other gate here is dependency-free, so the mask tracks strings, template literals, comments and brace
+   nesting, treating `function`, `=>` and a `name(…)` method head as opening a deferred body. It is a
+   deliberate approximation, and its cost when it is wrong is measured: removing it takes the answer from 1 to
+   165, which the gate treats as growth.
+
+Failure is on growth of the coupling set, and the candidate set is small enough that **named probes are the
+real floor** — 7 RESOLUTION probes (spec → resolved file, pinning the defect above) and 1 COUPLING probe whose
+`why` is the HistoryPanel story. A coupling disappearing is also a failure: de-coupling is real progress and
+must be a deliberate edit.
+
+`.freebuff/mutate-include-order-gate.mjs` proves five mutants — new coupling (FAIL), the real coupling
+removed (FAIL), resolver regressed to extension-first (FAIL), mask disabled (FAIL, at 165 candidates),
+documented global in a comment (PASS) — and asserts the tree is pristine afterwards. Two of those mutants
+were themselves wrong on the first attempt and were corrected in the harness rather than the gate: one
+re-stated a coupling the tree already had, and one replaced an anchor string that did not exist, so it
+mutated nothing and the gate correctly passed.
+
+#### Also recorded here: the one server-side layering exception
+
+Across all 8 server route files, `server/api/export.routes.mjs` is the only one issuing raw driver
+operations. That is legitimate and now documented in `AGENTS.md` §4.1: the export is descriptor-driven over
+`USER_OWNED_COLLECTIONS` — the same manifest account deletion uses — so its collection list cannot drift from
+the deletion list, which a per-collection repository would guarantee nothing about. Its safety rests on four
+properties that must all hold: `entry.filter(userId)` ownership scoping, `redactUserObject()` +
+`toPublicUser()` redaction, a size ceiling that fails closed with 413, and `ensureAuthenticated` + a
+per-user rate limit.
+
+#### Not done, deliberately
+
+The HistoryPanel coupling is **documented and pinned, not fixed.** De-coupling it means turning `var S` into
+a lazy accessor across the whole panel — a behaviour-touching change in a file other writers are active in,
+for a defect that cannot occur while the order holds. The probe is the documentation; the fix is a
+follow-up.
+
+
+---
+
+### 25.84 PR-SEP-84: The app's most-read global had six writers and three meanings
+
+**Fixes** audit §18 **D111** (C1) · high · depends on PR-SEP-82 · series index: §17 · **spec: §25.84** ·
+
+#### Problem
+
+`window.lastApiResult` is the app's central in-memory cache of the current trip's API payload. PR-SEP-82 measured
+it as the most-read split global (**32 readers**) and one of the six with the most writers, and said so:
+
+> A value with six writers has no owner.
+
+Which writers, and to WHAT:
+
+| File | What it wrote | Intent |
+|---|---|---|
+| `DashboardController.html` (×5) | cached result, RPC result, `deployedAt` poke, `= null` ×2 | publish / clear / mutate |
+| `HydrationService.mjs` | whatever hydration decided to trust | publish |
+| `DashboardView.mjs`, `ActiveTripView.mjs` (×2) | `= null` | clear |
+| `GearPackCore.mjs` | `if (!x) x = {}` | **"I need an object"** |
+
+Three intents, six writers, and no way to ask "which result is current?". The third intent was the harmful one:
+`if (!window.lastApiResult) window.lastApiResult = {}` is a LOCAL null-guard that publishes an empty object into the
+SHARED record, so a widget asking "is there a result?" turned "no trip" into a truthy empty trip for all 32 readers.
+
+A seventh writer existed that no sweep could see: `GlobalCore.html`'s top-level `var lastApiResult = null` IS
+`window.lastApiResult` (a classic-scope `var` creates the property). It is a **declaration**, not a competing
+mutation — `Onboarding_Shell.html` reads the bare identifier before any store could load — so it stays, and the
+distinction is now written down instead of folklore.
+
+#### Fix
+
+`src/stores/lastApiResult.mjs` owns the record and exposes exactly the three intents:
+
+- `set(value)` — a result is now current (`undefined` normalises to `null`);
+- `clear()` — there is no result;
+- `ensureObject()` — I need an object to read fields, **stated as its own intent** instead of poisoning the record;
+- plus `update(mutator)` for read-modify-writes, and `subscribe/unsubscribe`.
+
+All six former writers now call it through the sanctioned `window.ApiResults` bridge (the `window.PendingDeletes` /
+`window.appDataStore` / `window.GearKit` pattern), resolved at CALL time. The store is included once, immediately
+after `pendingDeletes.mjs`. Result: **6 writers → 1**, and `lastApiResult` leaves the split set entirely —
+`audit:global-ownership` drops from **146 to 145** split globals.
+
+**Readers are unchanged on purpose.** ~32 surfaces read `r.totalList`, `r.deployedAt`, `r.missionWindow`; the
+payload's shape is owned by them, and narrowing it here would be a breaking change disguised as a refactor. What this
+PR owns is the answer to "which result is current" — the question that had six answers.
+
+#### Three things this cost, and why they are the contract
+
+1. **The mirror IS the state.** The obvious design — a private `_current` field mirrored onto the property — is
+   wrong here, and the suite proved it: **28 failures in `GearPackWidget.tests.js`**, because ~32 readers and every
+   test fixture assign `sandbox.window.lastApiResult` directly, so a private copy diverges from the property they
+   actually use. The store now *reads* the mirror. Silently shadowing a write that 32 readers can see is strictly
+   worse than accepting one.
+2. **No `export default`.** The module is inlined into a CLASSIC `<script>`. `export default x;` → `default x;` is
+   not a statement, so the whole block fails to parse and every symbol vanishes with no build error. The build's
+   `stripEsmKeywords` handles the form, but `GearPackCore.tests.js`'s local `stripEsm` did not — hit for real.
+   AGENTS.md §1.3 says prefer none at all; the module now carries none, and that suite's `stripEsm` was fixed too.
+3. **The seam is resolved at CALL time.** A capture at include-evaluation time would be a real include-order
+   coupling, which is why `JournalView.html`'s dead preinit guard was **removed rather than defended**.
+
+#### Tests
+
+`src/stores/lastApiResult.tests.js`, 50 assertions in 10 groups: the contract (set/clear/ensureObject/update/
+subscribe, including object IDENTITY through the mirror so post-publish mutation still works and a throwing
+subscriber cannot break a write), plus source-level pins that each of the six former writers no longer assigns the
+global, that they call the seam, that the store is included before any writer, and that no evaluation-time read of
+the mirrored global remains.
+
+Four test sandboxes now install the REAL store the way they already installed the real `GearKit`
+(`GearPackCore`, `GearPackWidget`, `ActiveTripView`) — which is the point: those fixtures were the second owner.
+
+#### Migration of the gate's own baseline
+
+Two of PR-SEP-82's `(file, global)` probes asserted that `GearPackCore` and `DashboardView` were among the six
+writers — i.e. the gate failed on the fix, correctly. They were **retargeted to the new owner**, not deleted:
+deleting them would have made a real migration look like a measurement failure.
+
+### 25.85 PR-SEP-85: The pack was a category the engine never planned, so its own recommendation had no column to render in
+
+**Fixes** audit §18 **D112** (C1, C5) · medium · depends on PR-SEP-74 · series index: §17 · **spec: §25.85**.
+
+#### Scope
+
+`GearTaxonomy` (the `ORDER` entry, a `CATEGORIES.Backpack` entry that reads the descriptor, and the
+`/^backpack/i` alias the emoji-suffixed storage form needs), `GearKit` (`LAYER_SETS.Backpack`, the two
+`carry` rows moved into `SUGGEST.Backpack`, `layerFor` answering `carry`, `strategyPlan` walking the
+ladder instead of a hand-written list, `KIT_CATS` + the fixture's `coverageModel`/`layerClassifier`
+mirrors), the optimizer's `LAYER_COLS` key, `GearPackCore`'s two category lists, and one new half of
+`audit:gear-parity`. No new gear, no ladder change, no migration.
+
+#### Why
+
+PR-SEP-74 added the pack as a *catalog* fact and the taxonomy already carried a `Backpack` descriptor,
+and the app still never once painted a pack. Three things had to be true at once and none of them was:
+
+| The fact | Where it was asked | What it answered |
+|---|---|---|
+| `Daypack 20–25 L` / `Backpack 45–65 L` | `SUGGEST.Essentials`, `layer: 'carry'` | a suggestion, never a requirement |
+| the column to paint it in | `LAYER_COLS['Pack'] → key: 'pack'` | a layer token nothing else used |
+| the ladder entry | `LAYER_SETS` had no `Backpack` | `requiredLayers` → `{req: []}` |
+
+Underneath it was a fourth copy of the category enum: `strategyPlan` walked its own
+`categoryKeys` array of seven names. The drift test `GearKit.tests.js` added here pins the three sets
+that must agree (ladder = plan = fixture `coverageModel` = taxonomy `ORDER`) and it failed on its first
+run with exactly the ordering difference it was written to catch.
+
+#### Decided shape
+
+- **`Backpack` LEADS `ORDER`** and `CATEGORIES.Backpack` READS the `BACKPACK` descriptor's four facts,
+  so the enum entry and the closet/rail/dialog owner cannot disagree. One subcategory, `Pack` — the one
+  a stored backpack already carries, so owned packs classify into the column with no second migration.
+- **The planned set is `Object.keys(LAYER_SETS)`** and the ladder's KEY ORDER is the taxonomy order, so
+  the three inventories are one set with one order (a drift test, not a comment).
+- **`carry` is the one token** for the role: the catalog publishes it, `layerFor` answers it,
+  `estimatedWeight`/`TYPICAL_LAYER_WEIGHTS` weigh it, the pack's `LAYERS.carry.cls` is it, and
+  `LAYER_COLS['Pack']` now points at it. The panel's `'pack'` key had no other user in the app.
+- **`Backpack` is a KIT category** (`KIT_CATS`): a pack is chosen by capacity, and as a matrix cell the
+  same daypack was painted in every band × activity.
+- **`_ensureCatInShape` skips the pack as a FALLBACK** — a stale persisted Shelter tab on a day trip
+  was opening on the narrowest card in the app, because "first in-shape category in ORDER" inherited a
+  DISPLAY precedence as a landing priority.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/services/GearTaxonomy.mjs` | `Backpack` leads `ORDER`; `CATEGORIES.Backpack` from the descriptor; `/^backpack/i` alias |
+| `src/services/GearKit.mjs` | `LAYER_SETS.Backpack`; the two rows move to `SUGGEST.Backpack`; `layerFor → 'carry'`; `strategyPlan` walks the ladder; `KIT_CATS`; the classifier mirror; the taxonomy-order ladder |
+| `fixtures/gear-optimizer-engine.json5` | `coverageModel.Backpack` + `layerClassifier.Backpack`, in the taxonomy order |
+| `src/panels/GearOptimizerPanel.mjs` | `LAYER_COLS['Pack'] → carry`; the reuse guard's token; the fallback skips the pack |
+| `src/views/widgets/GearPackCore.mjs` | the kit plan list is the plan's own keys; `_catOrder` seeds after the walk; `LAYER_CLS_SUB.carry → 'Pack'` |
+| `scripts/audit-gear-parity.mjs` + self-test | the **absence half**; the planned-set floor; the out-of-shape scoping fix |
+
+#### The absence half — what the gate could not see
+
+Every existing half of `audit:gear-parity` asks whether what a surface SHOWED is correct. A
+recommendation the engine published and **no surface painted** is an absence, and every one of them
+passed it. The new half asks it directly: for each scenario, every layer the plan REQUIRES must have
+something in the panel's own answer — a catalog chip or an owned one. 1188 scenarios carry at least one
+required layer; each exemption is recorded with its reason (`anyOf` answered by one member, an OWNED
+chip, Ultralight's documented Sleep→Clothing reuse whose chip wears the borrower's layer, and a role
+the catalog has no pick for at that band, which is **reported** rather than failed because answering
+it is a gear-policy question, not a surface fix). Its own anti-no-op floor is in the floor list: a
+sweep that stopped computing required layers would report "nothing invisible" for ever.
+
+#### Two measurement findings the review did not
+
+1. **The gate failed on the fix, and the failure was a real one.** With `Backpack` planned, the sweep
+   reported `Shelter · day: the panel names an item outside its own input's plan: ["Daypack 20–25 L"]`.
+   The panel was not lying: the rail does not offer a Shelter tab on a day trip, so it had fallen back
+   to the first in-shape category, which was now the pack. The finding was correct about the fallback
+   and wrong about the category. Both halves are fixed — the fallback no longer prefers the pack, and
+   an out-of-shape scenario no longer attributes the fallback's view to a category the panel was never
+   asked about (`shapeLeak` keeps the pack half, which is asked about every category).
+2. **The `shell` role was unanswerable in 22 °C rain, and the new half reported it on its first run.**
+   Rain forces `shell` at every band, `Rain Shell` stops at 15 °C, and the windbreaker was wind-gated —
+   so a hot shower asked for gear the catalog had no answer for. This is the first finding the new gate
+   caught, and it was already a defect before the pack work: it is a required role with no pick. It is
+   recorded in §25.86 because the fix belongs there.
+
+#### Validation
+
+`GearKit.tests.js` · `GearTaxonomy.tests.js` · `GearPackCore.tests.js` **393/0** ·
+`GearPackWidget.tests.js` **1647/0** · `audit-gear-parity` green over 8 categories / 990 kit scenarios /
+1188 absence-checked scenarios · `audit-gear-parity.tests.js` **182/1** — the one failure is the
+PRE-EXISTING `Tent Footprint [foot]` projection assertion (verified at HEAD with the engine and the
+audit stashed) · `npx eslint` clean on all nine files · `npm run build` + `check:public-freshness` OK ·
+`audit:gear-storage-ownership` and `audit:localstorage-namespace` unchanged.
+
+#### Non-goals
+
+**No ladder change for the pack's size** — the requirement is `carry` at every band and every shape,
+and the SIZE stays a catalog fact (`Daypack` for `day`, `Backpack 45–65 L` for overnight/multi). **The
+`Trail Running Shoes` row is still shared by three sports**: splitting it per activity is a naming and
+closet-matching question (users own items by that name) and was not asked for. **No `Footprint`/`Groundsheet`
+cleanup** — the pre-existing projection failure above is a separate §13 pick-policy question.
+
+#### Rollback
+
+Revert. `Backpack` returns to a display-only category: the closet and pack tab keep working (they read
+the descriptor), and the two carry rows return to `SUGGEST.Essentials` with no data migration. The
+absence half can be reverted independently; it is a gate addition, not a behaviour change.
+
+#### Series
+
+The tenth finding this session, and the first where the defect was **three inventories of one set**
+rather than one vocabulary used twice. The lesson is the same one PR-SEP-79 recorded from the other
+direction: a recommendation with no renderable home is invisible to every gate that only asks whether
+what was rendered was right.
+
+### 25.86 PR-SEP-86: Every sport inherited the hiking clothes, the windbreaker was a wind-only answer, and no row was checked for reachability
+
+**Fixes** audit §18 **D113** (C4, C5) · medium · depends on PR-SEP-74 · series index: §17 · **spec: §25.86**.
+
+#### Scope
+
+`GearKit`'s `SUGGEST.Clothing` (the activity axes, five new running rows, two new shell rows) and
+`GearKit.tests.js` (the per-sport answers, the two Ultralight invariants, the reachability sweep). No
+ladder change, no new activity, no surface change — a catalog fact is a catalog fact.
+
+#### Why
+
+User request, quoted in §18 D113. Measured before the fix: cycling already had a complete set of its own
+rows (which is what made the missing running rows a defect rather than a feature), **running had none**
+and inherited the hiking rows verbatim, and `Trail Sandals` was offered to a runner at 15–18 °C and
+>18 °C. The `Windbreaker` row existed at every band but carried `weather: ['wind']`, so nothing
+wind-protective was offered in clear heat — for any activity, cycling included. And Ultralight's
+Clothing answer was byte-identical to Recommended's at every band: the mode did nothing on that axis.
+
+#### Decided shape
+
+- **One row per sport, named for the sport that wears it, on the roles where the garment genuinely
+  differs**: `Running Tee`/`Tights`/`Shorts`/`Socks`/`Cap`. The rows that were being shared by three
+  sports are the ones that changed (`Sun Hoody`, `Sun Hat / Cap`, `Ankle Liner Socks`,
+  `Trail Pants / Shorts`, `Trail Sandals` → `['walk','hiking']`).
+- **The hot windbreaker is a SUGGESTION and Recommended-only** (`strategies: ['recommended']`, the two
+  hot bands, every weather). The ladder is deliberately untouched: 180 g offered "just in case" is not a
+  requirement, and `tiers`/`reasons` stay the engine's answer to what the trip NEEDS.
+- **A missing rain layer is not a trade Ultralight may make.** Gating the windbreaker to Recommended
+  turned §25.85's reported `Clothing::shell` into an Ultralight hole (rain forces `shell` at every
+  band, `Rain Shell` stops at 15 °C). `Light Rain Shell` — hot bands, every mode — closes it, and the
+  gate's unanswerable-role report is now **zero** across the sweep.
+- **Ultralight is the FLOOR, and it takes two invariants to say so.** `ultra ⊆ rec` is the "fewer items"
+  half; "a row gated to Recommended is never offered in Ultralight" is the half the subset cannot see,
+  because an un-gated row is in BOTH sets. Both are measured across activity × band × weather, and both
+  are mutation-proved (removing the `strategies` key leaves the subset green — the second half is what
+  catches it).
+- **No catalog row may be unreachable**: every row must be renderable by some
+  mode × band × activity × shape × weather. Mutation-proved — a `range8_13` band token reports exactly
+  the one dead row.
+
+#### Files changed
+
+| File | Change |
+|---|---|
+| `src/services/GearKit.mjs` | `SUGGEST.Clothing`: activity axes corrected, 5 running rows, `Cycling Rain Shell`, `Cycling Windbreaker` to `gt18`, `Packable Windbreaker`, `Light Rain Shell` |
+| `src/services/GearKit.tests.js` | the four asks as ANSWER assertions + the two Ultralight invariants + the reachability sweep |
+| `src/views/widgets/GearPackWidget.tests.js` | the mode-delta group: the identical case moves to the seam with an explicit context, and the hot case asserts the new delta by name |
+| `scripts/audit-gear-parity.mjs` | the reported unanswerable-role line (it is what found the rain hole) |
+
+#### Tests
+
+The assertions read the ANSWER (`suggestFor` for a trip), not the row's fields, because the fields are
+the input and the answer is what a user is told. Coverage: sandals per activity, the running set (and
+that it does not leak back to walking/hiking), the windbreaker in Recommended and never in Ultralight,
+that the ladder is unchanged, the two floor invariants over the full grid, every row's reachability, and
+the cycling rain hole closed. `GearKit.tests.js` · `GearPackCore.tests.js` **393/0** ·
+`GearPackWidget.tests.js` **1647/0** · `audit:gear-parity` green with **0** unanswerable required roles.
+
+#### Non-goals
+
+**`climbing` still gets the generic hiking set** — it normalizes to an activity id the taxonomy does not
+label, so it has no rows of its own and none were asked for. **The mode gap is not closed** in Ultralight
+beyond the windbreaker: the panel's own off-band WARNING is the stated risk, and narrowing the catalog
+per mode is a §13 pick-policy question. **No i18n work** — the rows are catalog data with no copy of
+their own.
+
+#### Rollback
+
+Revert the catalog rows. Nothing else changed: no ladder, no requirement, no storage, no surface. The
+tests fail on the revert, which is the point — they pin the answers the user asked for.
+
+---
+
+### 25.87 PR-SEP-87: The trip's lifecycle has one owner, four transitions, and no half-written pair
+
+**Fixes** audit §18 **D114** (C1, C5) · high · depends on PR-SEP-84 · series index: §17 · **spec: §25.87**.
+
+#### The defect, measured
+
+`window.isMissionLocked` had **13 write sites across 6 files**; `window.isMissionCompleted` had 5. Not one of them
+was a field assignment — every one was a lifecycle transition, re-spelled by hand as a flag write beside the
+matching `localStorage` write:
+
+```js
+window.isMissionLocked = true;
+localStorage.setItem('is_mission_locked', 'true');   // repeated verbatim 3×
+window.isMissionLocked = false;
+localStorage.removeItem('is_mission_locked');        // repeated verbatim 5×
+```
+
+The flag and its persisted copy are **one fact**, and nothing kept them together. A page that died between the two
+lines leaves a reader consulting one half of the pair; nothing reconciles them on the next read. Six writers is the
+symptom — the cause is that there was no vocabulary for the transitions, so every call site did the ritual.
+
+Two further facts made a single flag the wrong fix. **The pair is not separable**: three sites set it on adjacent
+lines, and other code already derives a composite by hand (`isMissionLocked && !isMissionCompleted`;
+`locked || completed ? 0 : 1`). The domain has **three** states — none, locked, completed — and the two booleans
+are its projections. And **`locked && completed` was representable** with nothing preventing it, which is the state
+no reader can interpret.
+
+#### The fix
+
+`src/stores/tripLifecycle.mjs` owns the state and publishes both projections plus both keys:
+
+| transition | meaning | writes |
+|---|---|---|
+| `lock()` | a trip is deployed | locked=true, both keys consistent |
+| `unlock()` | a deployed trip is released, journal kept | locked=false, **completion untouched** |
+| `complete()` | the trip is finished | completed=true, **lock dropped** |
+| `clear()` | there is no trip any more | both false, both keys removed |
+
+plus `forget()` (memory only, for the legacy teardown that exists *because* storage cleanup was not always reached),
+`restoreFromStorage()`, `state()` → `'none' | 'locked' | 'completed'`, `isLocked()` (flag **OR** persisted key), and
+`subscribe`. Bridge `window.TripLifecycle`, included in `index-shell.html` next to `lastApiResult.mjs`. No
+`export default` (§1.3).
+
+Six writers migrated: `NavigationController` (lock/unlock), `JournalView` (unlock/complete/clear),
+`DashboardController` (3× clear + the boot restore), `DashboardView` (`forget()` — *not* `clear()`, and the comment
+says why), `ActiveTripView` (6 sites). `GlobalCore`'s two seeds stay as the **declaration** and changed from
+`window.isMissionLocked = false` to `var isMissionLocked = false` — identical behaviour in a classic script, but
+`window.X =` is what `audit:global-ownership` counts as a *writer*, so the declaration was still measuring a second
+owner for a value with one. `lastApiResult` two lines above already did this.
+
+**Two invariants the migration is built on, both of which cost a bug to learn:**
+
+- **The mirror IS the state.** `writeFlags`/`readFlags` read the window properties, never a private field. A private
+  copy diverges from what every reader and every fixture uses (PR-SEP-84 lost 28 tests to exactly this).
+- **`complete()` drops the lock.** The first version preserved the locked projection, and the finish flow — which
+  tears the in-flight keys down *first* and records completion *after* — therefore re-persisted the lock the teardown
+  had just removed, leaving `is_mission_locked='true'` beside `is_mission_completed='true'`. The retired code wrote
+  only the completed half and relied on the teardown; the store now makes that the definition instead.
+
+#### The include-collision half (the part that would have shipped broken)
+
+`lastApiResult.mjs` and `tripLifecycle.mjs` each declared a top-level `const hasWindow`. Each `.mjs` include is
+inlined into its **own** classic `<script>` — but separate classic scripts **share one global lexical environment**,
+so the second declaration is `SyntaxError: Identifier 'hasWindow' has already been declared` and **the whole block
+fails to evaluate**. The store would never have run, `window.TripLifecycle` would have been `undefined` forever,
+and every consumer would have silently no-op'd inside a `try {} catch {}`. **No test caught it**: every suite runs
+each store in its own context, so the collision exists only when both are inlined together — which is what the shell
+does and nothing did. A quieter second pair (`function defaultStorage` in `tripLifecycle.mjs` and `pendingDeletes.mjs`)
+was a *legal* redeclaration, i.e. a silent clobber.
+
+Both helpers were only ever called inside their factory, so they now live there, where a collision is impossible by
+construction — in **both** stores, since the name was a landmine for the next module either way.
+
+#### The gate: `check:include-names`
+
+`scripts/check-include-names.mjs` + `npm run check:include-names` (wired into `check:all` and `check:gates`). No
+baseline — the correct answer is zero, and a baseline would make a growing collision count look like progress. It
+resolves specs **exactly as `resolveIncludes()` does** (as written, then `+ '.html'`, never `+ '.mjs'`), **skips
+module-context includes** (real ES modules, own scope — 78 of 89) and reports the skipped count rather than assuming
+it, and separates the two severities because they fail differently: `const`/`let`/`class` is a fatal SyntaxError,
+`function`/`var` is a silent clobber. It carries an anti-no-op floor whose threshold was set from the **measured**
+shell shape (11 classic `.mjs`, 39 top-level names) after the first guess of 20 refused to pass on a clean tree — a
+floor that cries wolf is a floor people disable. Stated limit: legacy `.html` includes are out of scope (the
+sanctioned ESM-in-include path is where new code lands).
+
+#### Evidence
+
+`tripLifecycle.tests.js` **73/0** in 13 groups · `.freebuff/mutate-triplifecycle.mjs` **6/6** with a verified mutant
+state per case and a pristine tree (a re-added writer, `lock()` dropping its key, `lock()` resurrecting a finished
+trip, `forget()` touching storage, and the owner ceasing to publish — caught by the store suite **and** the
+ownership gate's per-file probe, which is the only reason a regression bounded to one file is visible at all) ·
+`.freebuff/mutate-include-names.mjs` **5/5** (fatal `const` clash, silent `function` clobber, module-context scope
+honesty, and the floor catching a resolver that resolves nothing — with the floor removed from that same broken
+resolver, the gate passes silently, which is what makes the floor load-bearing) ·
+`audit:global-ownership` **143** split globals (was 145; both flags left the split set), **14/14 probes**, and
+`GlobalCore` no longer counted as an owner · `audit:include-order` 1 coupling, 8 probes ·
+`ActiveTripView.tests.js` **1980/0** (was 1943/37 — the sandbox now installs the real store, and three assertions
+that pinned the **retired spelling** were retargeted to the transition they were actually protecting) ·
+`audit:console`, `lint`, `check:public-freshness` clean.
+
+#### Non-goals
+
+**The mission payload to Mongo** (`_atPersistMissionState({ isMissionLocked: … })`) keeps its server-side field
+name — that is a wire contract, not a window write, and renaming it is a server change. **`persistedLockedOnUnlock`
+stays** in `atSyncMissionLockState`; it is a different variable answering a different question (does the key exist
+without the flag) and the store's `unlock()` does not subsume it. **`DashboardView.tests.js` is untouched**: its
+`forget()` call is inside `try {} catch {}`, no assertion exercises the lifecycle, and the file carries another
+writer's 10 pre-existing failures.
+
+#### Rollback
+
+Revert the six call sites to their paired writes. The keys, the property names and the declaration are unchanged, so
+storage needs no migration; `restoreFromStorage()` at boot makes a half-written pair self-correcting on the next load
+either way.
 
 ### 25.88 PR-SEP-88: The freshness suite asks a moving tree a yes/no question, and its cleanup could revert a colleague's save
 
@@ -16291,7 +17285,6 @@ longer exists — they are not recoverable from the repo, only from a build cach
 `check:all`/`check:gates` to stop gating. `git checkout` restores every removed tracked file; the gitignore lines are
 additive. No persisted state, no schema, and no user data is touched by any of this.
 
-
 ### 25.90 PR-SEP-90: The strategy popover's rows declared `flex-direction` twice, so each option rendered as a stack
 
 **New** · low · series index: §17 · **spec: §25.90** · fixes §18 **D117**.
@@ -16370,83 +17363,6 @@ earlier rule, is the durable form. Two tests, because the two halves fail differ
 Revert `GearPackWidget.mjs` and rebuild. No persisted state, no schema, no user data; the popover's
 behaviour, roles, i18n keys and stored values are untouched — this is purely the arrangement inside a row
 that was already a single flex container.
-
-### 25.91 PR-SEP-91: An inlined include cannot `import`, and three documents said otherwise
-
-**New** · high · series index: §17 · **spec: §25.91** · fixes §18 **D118**, and corrects §24.11.2 **#5**.
-
-#### The defect
-
-`server/build-legacy-pipeline.js:596-601` strips every `import` line out of an `.mjs` file that is
-**inlined** by an include directive, while keeping its `export` keywords. That is deliberate and correct:
-some included files carry Node built-ins (`import { execFileSync } from 'child_process'`) that would
-crash the browser.
-
-Three documents asserted the opposite, and the assertion was load-bearing on a false premise:
-
-- `AGENTS.md` §8: *"No legacy copies remain … it now calls `wireCardToggle` like every other surface …
-  both files are inlined inside the single `<script type="module">` block at `index-shell.html:1531`, and
-  `MapPanel.mjs` in the same block already has three `import`s."*
-- `js/card-toggle.mjs`'s own header repeated it, and concluded the duplication was *"dead code rather than
-  a trade"*.
-- `docs/AUDIT_SEPT_2026.md` §24.11.2/§24.11.3 recorded the deletion as **PARTLY FIXED** on the strength of
-  *"it had no call site anywhere in the repo"*.
-
-#### Measured, by doing the migration the documents prescribed
-
-Adding `import { wireCardToggle } from '/js/card-toggle.mjs'` to `BriefingPanel.mjs`:
-
-- its suite passed — **121/0**;
-- `npm run build` exited **0**;
-- and the built `public/index.html` contains **no** `wireCardToggle` binding at all. The header comment
-  survived; the import did not. `MapPanel.mjs` has the same fate, which is the tell: `getPoiStore` and
-  `PoiStore.mjs` appear **zero** times in the bundle.
-
-**Why the cited refutation never worked:** `MapPanel.mjs` is **not inlined**. It is a real
-`<script type="module" src="/js/panels/MapPanel.mjs">` (`index-shell.html:1627`), as are
-`GearCategoryWidget.mjs` and `ActiveTripFullWidget.mjs` (real `import '/js/widgets/…'` lines). An inlined
-include and a module script can share a document and load by entirely different mechanisms — so *"other
-files in this block import"* is not evidence about an inlined file at all. A file's ability to import is
-decided by **how it is loaded**, not by which block it sits in.
-
-The work was reverted. `BriefingPanel.mjs` keeps one live private copy, and it is not the harmless thing
-the documents called it: it has two call sites, and it does **not persist**, so collapsing the Trip Prep
-companion card is undone by the next signal-driven `_brRefreshTripDialerCard`.
-
-#### The gate
-
-`scripts/audit-inlined-imports.mjs` (in `check:all`/`check:gates`) classifies each `.mjs` include from
-`index-shell.html` itself — an `<?!= include('…') ?>` directive is inlined, a `<script type="module" src>`
-is not — then reports every import an inlined include will lose. Growth fails; a reduction is progress. The
-baseline records the **count per file**, not just the name, because a file-keyed baseline cannot see a
-known offender gaining a second copy — the same hole `audit:coordinate-pair-ownership` documents.
-
-**It found a live instance on its first run:** `src/views/active-trip/calculations.mjs` imports
-`isPluginEnabled`, and its binding only resolves because `src/views/active-trip/state.mjs` is included
-**one line above it** in the same block, where `export function isPluginEnabled` becomes a shared
-top-level `function`. That is an order dependency masquerading as an import — the same family as
-`check:include-names` — and moving or deleting that include turns it into a `ReferenceError`. Recorded in
-the baseline with its cause, deliberately not fixed here.
-
-Mutation-proved: adding a second import to the baselined file fails; removing the import passes; an
-unrelated new offender fails.
-
-#### Why it is high, and why it is silent
-
-The failure mode has no signal. The import is stripped by a step whose comment says stripping is intended,
-the suite runs the **source** (where the import is present), and the build succeeds. The only symptom is a
-`ReferenceError` in a browser, at the first call, on a page that otherwise renders. Three gates already
-exist over this same boundary and none of them looked: `check:include-names` parses the BUILT shell for
-duplicate top-level names, `audit:include-order` measures evaluation-time coupling, and
-`check:public-freshness` compares content. The question none of them asked was whether a file's declared
-imports will still exist in the artifact.
-
-#### Rollback
-
-Remove `audit:inlined-imports` from `check:all`/`check:gates` to stop gating, and delete the script and
-its baseline. No product behaviour changes here: this adds measurement and corrects documentation. The
-`BriefingPanel` migration is a separate, deliberate change (a module-script load, or a `window.*` bridge)
-and was reverted rather than shipped.
 
 ### 25.91 PR-SEP-91: An inlined include cannot `import`, and three documents said otherwise
 
