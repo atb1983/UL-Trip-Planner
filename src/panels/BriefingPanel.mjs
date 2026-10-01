@@ -16,7 +16,16 @@
  * Reads trip draft from localStorage (td_shell_designer_draft) and
  * enriches with live weather + lunar data when available.
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * IMPORTS: none, and that is a BUILD constraint, not a style choice. This file
+ * is INLINED by an include directive, and `server/build-legacy-pipeline.js`
+ * strips the `import` lines of an inlined include (deliberately — some included
+ * files carry Node built-ins that would crash the browser). An `import` added
+ * here therefore passes every test and every build and vanishes from the served
+ * bundle: measured, see `npm run audit:inlined-imports`. Reach a shared module
+ * through its sanctioned `window.*` bridge instead — this panel uses
+ * `window.CardToggle`. Note the panels that DO import (MapPanel, the widget
+ * modules) are not inlined, so "other panels here import" is not evidence here.
+ *
  * Panel contract: { mount(slotEl, props), unmount(), refresh() }
  */
 
@@ -768,18 +777,29 @@ function _brBuildOverview(draft, opts) {
 // head (+ separator) and persists under a per-card key (missing key =
 // expanded). stopPropagation keeps the card's own tap-to-full-panel onclick
 // from firing when the user collapses/expands.
-// The local copy that used to live here — `_wireBrCardToggle` — was DELETED
-// (2026-09-29). It had no call site anywhere in the repo, and the reason it
-// gave for existing was false: it claimed a classic GAS include could not
-// `import`, but this file is inlined into the SAME single
-// `<script type="module">` block (src/views/index-shell.html, opened at :1531)
-// as the panels that import normally — src/panels/MapPanel.mjs, inlined a few
-// lines earlier in that block, already has three `import` statements. So
-// `import { wireCardToggle } from '/js/card-toggle.mjs'` was always available,
-// and the "worse trade than ~30 duplicated lines" it described was never the
-// trade on offer. js/card-toggle.mjs remains the one owner, with the
-// `.br-card-toggle` rules in src/styles/styles/_panel-primitives.css; the
-// briefing cards that DO collapse are wired inline below.
+//
+// This file is INLINED by an include directive, and the build strips the
+// `import` lines of an inlined include (deliberately — some included files carry
+// Node built-ins that would crash the browser; `npm run audit:inlined-imports`).
+// So it cannot `import` the owner, and the sanctioned route is the same one the
+// other shared modules use for exactly this reason (API, GearKit,
+// ConditionsPreview): `window.CardToggle`, published by js/card-toggle.mjs and
+// registered in `scripts/window-namespace-repo-baseline.json`.
+//
+// That comment replaced a wrong one twice over. The first claimed this file
+// "forbids imports" because it is a classic GAS include, and was refuted by
+// pointing at MapPanel's three imports in the same block — but MapPanel is NOT
+// inlined (it is a real `<script type="module" src>`), so that was never
+// evidence. The second, from the copy that actually ran here, concluded the
+// duplication was "dead code" because the deleted function had no call site —
+// true of that function, and beside the point, because a LIVE copy sat below it
+// and did not persist its state.
+//
+// js/card-toggle.mjs remains the one owner, with the `.br-card-toggle` rules in
+// src/styles/styles/_panel-primitives.css (styles.tests.js rule 10). Do not
+// re-inline that logic here, and do not read the bridge at include-evaluation
+// time — resolve it inside the call, or a mount that precedes the owner's
+// evaluation silently gets nothing.
 
 // User request: the briefing's compact Start Conditions card is REMOVED.
 // The full Conditions Preview component (the same card the Trip Designer
@@ -847,27 +867,46 @@ function _brRefreshEnvCard(slotEl) {
   } catch (_) { /* best-effort */ }
 }
 
+// The Trip Prep companion card's collapse state. Its OWN `td_*_expanded` key:
+// this is a BRIEFING surface, not an Active Trip one, so it must not share state
+// with the `td_atf_*` cards. A missing key means EXPANDED.
+var BR_TRIPPREP_EXPANDED_KEY = 'td_trip_dialer_companion_expanded';
+
 // Wire the Trip Prep companion card collapse/expand toggle (▾/▸).
+//
+// ONE owner — js/card-toggle.mjs, through its `window.CardToggle` bridge (this
+// file is an inlined include and cannot import; see the note above).
+//
+// The private copy that used to live here was not equivalent, and the difference
+// was user-visible: it did NOT persist, so collapsing this card was undone by the
+// next `_brRefreshTripDialerCard` — which re-renders it on every trip / gear /
+// confirm signal — and by any re-mount. That is precisely what the owner's key
+// exists to prevent, and it is why a copy was worth removing rather than keeping.
+//
+// The `keep` selector is stated rather than left to the default: the head and
+// separator stay visible while collapsed. Get it wrong and the whole card hides
+// with no way back.
+//
+// Wired on every BUILD, not once at mount: `_brRefreshTripDialerCard` replaces
+// the card's markup wholesale, so the button is a NEW node each time and the
+// state must be re-applied from the key.
 function _brWireTripDialerToggle(slotEl) {
   try {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var toggleBtn = slotEl.querySelector('.br-card--tripprep .br-card-toggle');
-    if (!toggleBtn || typeof toggleBtn.addEventListener !== 'function') return;
-    toggleBtn.addEventListener('click', function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      var card = toggleBtn.closest('.br-card--tripprep');
-      if (!card) return;
-      var expanded = toggleBtn.getAttribute('aria-expanded') !== 'false';
-      toggleBtn.setAttribute('aria-expanded', String(!expanded));
-      toggleBtn.textContent = expanded ? '▸' : '▾';
-      // Hide everything after the header + separator
-      var children = card.children;
-      for (var i = 0; i < children.length; i++) {
-        if (children[i].classList && (children[i].classList.contains('br-card-head') || children[i].classList.contains('br-card-sep'))) continue;
-        children[i].style.display = expanded ? 'none' : '';
-      }
+    // Resolved AT CALL TIME, not at include-evaluation time. A module script
+    // and an inlined include have no defined order, so a mount that precedes
+    // the owner's evaluation must still find it — and reading the bridge once
+    // into a local would be the evaluation-time coupling `audit:include-order`
+    // measures. Absent (an early boot, a bridge-less test) the toggle simply
+    // stays unwired rather than throwing.
+    var bridge = typeof window !== 'undefined' ? window.CardToggle : null;
+    if (!bridge || typeof bridge.wireCardToggle !== 'function') return false;
+    return bridge.wireCardToggle(slotEl, {
+      card: '.br-card--tripprep',
+      btn: '.br-card-toggle',
+      key: BR_TRIPPREP_EXPANDED_KEY,
+      keep: '.br-card-head, .br-card-sep'
     });
-  } catch (_) {}
+  } catch (_) { return false; }
 }
 
 // Re-render ONLY the Trip Prep companion card in place (user request): the
@@ -882,11 +921,6 @@ function _brRefreshTripDialerCard(slotEl) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var existing = slotEl.querySelector('.br-card--tripprep');
     if (!existing) return;
-    var wasExpanded = true;
-    try {
-      var oldToggle = existing.querySelector('.br-card-toggle');
-      wasExpanded = !(oldToggle && oldToggle.getAttribute('aria-expanded') === 'false');
-    } catch (_) {}
     // Same renderer resolver as the initial mount — never the local fallback
     // while the canonical component is loaded.
     var fresh = _brTripDialerCardHtml(_brReadDraft());
@@ -907,12 +941,20 @@ function _brRefreshTripDialerCard(slotEl) {
       _brMount(slotEl);
       return;
     }
-    if (!wasExpanded) {
-      try {
-        var toggle = slotEl.querySelector('.br-card--tripprep .br-card-toggle');
-        if (toggle && typeof toggle.click === 'function') toggle.click();
-      } catch (_) {}
-    }
+    // The collapse is NOT restored by hand here, and the block that used to do
+    // it is deleted rather than merely bypassed.
+    //
+    // It read the old toggle's `aria-expanded`, then CLICKED the new one to put
+    // the card back. That was working around the private toggle copy not
+    // persisting: the copy had no key, so a re-render always began expanded and
+    // the click re-collapsed it. With the shared owner the key does the job —
+    // `_brWireTripDialerToggle` above re-applies the stored state to the NEW
+    // button — so the click inverted a state that was already correct, and the
+    // card sprang open on every signal.
+    //
+    // That is the general shape worth naming: **a workaround for a missing
+    // capability must be removed when the capability arrives**, or the two
+    // mechanisms fight and the user sees the bug that neither one owns.
   } catch (_) {}
 }
 

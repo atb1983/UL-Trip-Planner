@@ -1842,6 +1842,21 @@
     import '/js/widgets/TipsFullWidget.mjs';
     import '/js/widgets/TripDialerWidget.mjs';
     import '/js/widgets/TripDialerFullWidget.mjs';
+    // The ONE owner of the collapsible-card toggle (js/card-toggle.mjs). The
+    // widgets below IMPORT it, but src/panels/BriefingPanel.mjs is an INLINED
+    // include and cannot — the build strips an inlined include's import lines
+    // (see `npm run audit:inlined-imports`). So the owner is loaded here as a
+    // module script and reaches that panel through its `window.CardToggle`
+    // bridge, the same pattern the other shared modules use for inlined
+    // consumers (API, GearKit, ConditionsPreview).
+    //
+    // It is listed HERE, and not left to the widget graph, because the Briefing
+    // panel mounts on pages that load no gear widget at all: with the module
+    // reached only through a gear widget's import, `window.CardToggle` would be
+    // undefined on those pages and the Trip Prep toggle would silently never
+    // wire. A bridge that exists only when some unrelated consumer happens to
+    // have been loaded is not a bridge.
+    import '/js/card-toggle.mjs';
 
     import '/js/widgets/TripHistoryWidget.mjs';
     import '/js/widgets/LunarPhaseWidget.mjs';

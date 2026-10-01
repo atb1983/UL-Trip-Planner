@@ -28,6 +28,9 @@
     "js/coords.mjs": [
       "CoordFormatter"
     ],
+    "js/card-toggle.mjs": [
+      "CardToggle"
+    ],
     "js/elevation-profile.mjs": [
       "ElevationProfile"
     ],
