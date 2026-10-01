@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "note": "Execution-time include-order COUPLINGS (candidate set, not verdicts): include A publishes window.X while A evaluates and a later include B reads window.X while B evaluates. Fail on GROWTH; re-record only after real de-coupling work.",
+  "includes": 189,
+  "candidates": 1,
+  "pairs": [
+    {
+      "producer": "src/panels/_shared-panel.mjs",
+      "consumer": "src/panels/HistoryPanel.mjs",
+      "global": "_sharedPanel",
+      "producer_module": false,
+      "consumer_module": true,
+      "producer_line": 1503,
+      "consumer_line": 1686
+    }
+  ]
+}
