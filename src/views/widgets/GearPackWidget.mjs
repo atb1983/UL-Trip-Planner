@@ -3189,8 +3189,17 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
     // mode's own mark), which is a different claim from the mode chip in row 1
     // — so it keeps its own icon rather than borrowing the chip's.
     var pcIcon = pcNoWx ? '\u26A0\uFE0F' : (currentStrategy === 'manual' ? '\uD83C\uDF24\uFE0F' : '\u26A1');
-    var pcModeLbl = currentStrategy === 'manual' ? 'Manual'
-      : (currentStrategy === 'ultralight' ? 'Ultralight' : 'Recommended');
+    // Localised through the dictionary: this chip used to hardcode the three
+    // English labels, so it rendered untranslated on a Spanish boot even though
+    // `widget.gearpack.strategy.*` carries both locales. The VALUES are unchanged
+    // on purpose — the rename (Your pack / Show Recommendations / Show
+    // Ultralight) belongs with the popover revision, and six assertions in
+    // GearPackWidget.tests.js encode the current wording deliberately.
+    var pcModeLbl = currentStrategy === 'manual'
+      ? _tGp('widget.gearpack.strategy.manual', 'Manual')
+      : (currentStrategy === 'ultralight'
+        ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight')
+        : _tGp('widget.gearpack.strategy.recommended', 'Recommended'));
     var pcModeIco = currentStrategy === 'manual' ? '\uD83D\uDCCB'
       : (currentStrategy === 'ultralight' ? '\uD83E\uDDB8' : '\u2728');
     // Row 2 keeps ONE chip, and it is the no-forecast warning: the mode is no

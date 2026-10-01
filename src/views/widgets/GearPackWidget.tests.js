@@ -536,6 +536,11 @@ function buildSandbox(opts) {
   // The shared chrome icon registry. `noUiIcons` models the pre-boot fallback
   // (_gpModalIcon degrades to plain text) so both branches stay covered.
   if (!opts.noUiIcons) win.UL_ICONS = UL_ICONS;
+  // A locale dictionary, for the tests that must prove copy is READ rather than
+  // hardcoded. Paired with a `td_locale` storage seed: `_tGp` picks
+  // `entry[td_locale]`, so an assertion in another locale is the only thing that
+  // can tell a dictionary lookup apart from an identical English literal.
+  if (opts.i18nDict) win.i18nDict = opts.i18nDict;
   // Document-level listeners (the hydration sync/hover bridge binds on
   // document) are captured here so tests can emit td:hydration-* events.
   const docListeners = {};
@@ -5781,6 +5786,29 @@ async function runTests() {
       && slotM._innerHTML.indexOf('weather is <b>advisory</b> only') !== -1,
       'manual mode names "Manual" in the chip AND keeps its advisory sentence');
   });
+
+  // The mode chip used to build its label from HARDCODED English literals, so it
+  // rendered untranslated on a Spanish boot even though
+  // `widget.gearpack.strategy.*` carries both locales. The existing assertions
+  // above could never catch it: they check the ENGLISH word, and the dict's `en`
+  // value is the same word — so the buggy and correct paths produce byte-identical
+  // markup. This one goes through a different locale to tell them apart.
+  const sbEs = buildSandbox({ storage: {
+    'td_gear_pack_strategy': 'manual',
+    'td_locale': 'es',
+    'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
+  }, i18nDict: {
+    'widget.gearpack.strategy.manual': { en: 'Manual', es: 'Tu mochila' },
+    'widget.gearpack.strategy.chipAria': { en: 'Pack strategy: {mode}', es: 'Estrategia: {mode}' },
+  } });
+  vm.runInContext(stripEsm(mjsSrc), sbEs.sandbox);
+  const slotEs = buildMockSlot();
+  sbEs.sandbox.window.mountGearPackWidget(slotEs);
+  tester.assert(/gp-strat-chip-lbl">Tu mochila</.test(slotEs._innerHTML),
+    'the mode chip label comes from the dictionary, not a hardcoded literal '
+      + '(a Spanish locale renders the Spanish label)');
+  tester.assert(/aria-label="Estrategia: Tu mochila"/.test(slotEs._innerHTML),
+    '...and the chip aria-label is composed from the same localised label');
 
   // ── PR-GP-1: the strategy control is a state CHIP + a card-local `⋯`
   //    popover whose modes are a real radiogroup. ────────────────────────────
