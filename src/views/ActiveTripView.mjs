@@ -1586,10 +1586,6 @@ var AT_CANVAS_TEMPLATE =
           '<button type="button" class="at-side-collapse-btn" data-at-collapse="weight" aria-expanded="true" aria-controls="at-side-weight-content" aria-label="Collapse Weight Breakdown" title="Collapse">▾</button>' +
           '<div id="at-side-weight-content"></div>' +
         '</div>' +
-        '<div class="at-side-card at-side-collapsible" id="at-side-gear-category" style="border-top:3px solid var(--warning,#f59e0b);">' +
-          '<button type="button" class="at-side-collapse-btn" data-at-collapse="category" aria-expanded="true" aria-controls="at-side-category-content" aria-label="Collapse Category Distribution" title="Collapse">▾</button>' +
-          '<div id="at-side-category-content"></div>' +
-        '</div>' +
         // Hydration & Nutrition card (user request): mirrors the planner
         // widget and is the single source of truth for the pack's derived
         // Water/Food/Electrolytes rows — hovering it highlights those rows
@@ -13713,12 +13709,6 @@ function atMountGearSideWidgets() {
     var gwSlot = document.getElementById('at-side-weight-content');
     if (gwSlot && typeof window.mountGearWeightWidget === 'function') {
       window.mountGearWeightWidget(gwSlot);
-    }
-  } catch (_) {}
-  try {
-    var gcSlot = document.getElementById('at-side-category-content');
-    if (gcSlot && typeof window.mountGearCategoryWidget === 'function') {
-      window.mountGearCategoryWidget(gcSlot);
     }
   } catch (_) {}
   try {
