@@ -196,6 +196,11 @@ failures. Do not attribute them to this work.
 
 ## 7. Needs a decision before implementation
 
+**7.1 One undo slot, two mutation sources — RESOLVED by §9.2, with a
+consequence that must be implemented. See §9.4.**
+
+<details><summary>superseded analysis</summary>
+
 **7.1 One undo slot, two mutation sources — the real blocker.**
 `_capturePackSnapshot()` (`GearPackCore.mjs:1104`) runs on every mutation, and the
 strategy row pairs `_setPackPreApply()` / `_hasPackPreApply()` /
@@ -214,6 +219,9 @@ destructive action (Ultralight rebuild) reuses the existing undo, and the
 low-stakes per-swap apply does not offer undo at all. **(b) is the smallest and
 keeps one owner — recommend it.**
 
+
+</details>
+
 **7.2 Does Apply need a confirm?** Decision recorded is *immediate*. That is one
 undo away at best; with §7.1 unresolved it may be zero. Re-test on a real 16-item
 checklist.
@@ -231,3 +239,93 @@ must reflect a mode changed elsewhere and vice versa — see invariant 7.
 - [ ] §7.1 resolved before any write path ships
 - [ ] `GearCategoryWidget.norerefresh.tests.js` extended to the summary path
 - [ ] nothing in `public/` hand-edited; build re-run
+
+## 9. Strategy popover revision (supersedes §3.8's popover assumptions)
+
+Decided after reviewing the live markup. The popover becomes a **pure view
+selector**: no writes, no undo.
+
+### 9.1 Renames + toggles
+
+| was | becomes | notes |
+|---|---|---|
+| Manual | **Manual** | unchanged; "your own pack" |
+| Recommended | **Show Recommendations** | now a toggle |
+| Ultralight | **Show Ultralight** | now a toggle |
+
+**Mutually exclusive:** at most one of the two toggles is on. Both off = Manual.
+Because the state space is still one-of-three, the persisted value stays
+`manual | recommended | ultralight` — **no new storage key and no migration.**
+`_gearMode()` already reads `td_gear_pack_strategy` and already contains a rename
+alias (`stored === 'balanced' ? 'recommended' : stored`, `:1615`), which is the
+pattern to copy if the persisted *values* ever need renaming.
+
+**Persistence is already implemented** (`:1611` read, `:1626` write with
+validation against the three values). No work needed.
+
+### 9.2 Removed controls
+
+- **"Apply to my checklist"** — removed. The popover no longer writes.
+- **"Undo last apply"** — removed **from the popover**. See §9.4; it must not be
+  removed from the product.
+
+This is what resolves the §7.1 conflict: with the popover write-free there is one
+writer (the advice card), not two competing for one undo slot.
+
+### 9.3 ARIA — recommended: keep the radiogroup, style the rows as switches
+
+The controls *look* like toggles but the state is one-of-N, and two mutually
+exclusive `aria-pressed` switches are a lie to assistive tech: a screen reader
+announces two independent switches, and turning one on silently turning the other
+off is not expressible. It also breaks the roving tabindex the popover already
+uses (`tabindex="0"` on the checked radio, `-1` on the rest).
+
+**Keep** `role="radiogroup"` + `role="radio"` + `aria-checked` + roving tabindex,
+and render the rows with a switch-style on/off indicator in CSS. ARIA describes
+the interaction model; CSS describes the look. Manual remains a real third radio
+rather than "both toggles off", which is what makes the state honest.
+
+Any change to these handlers must preserve the popover's containment ordering —
+a click inside a popover is never an outside click, so the popover's own controls
+are handled first and the dismissal goes below them. `GearPackWidget.tests.js`
+("real ancestor chain") is the test that catches a regression; a one-selector
+`closest` mock passes against the broken version.
+
+### 9.4 BLOCKER — "Undo" must move to the card, not disappear
+
+`_setPackPreApply` / `_hasPackPreApply` / `_restorePackPreApply`
+(`GearPackCore.mjs:1143-1175`) exist for exactly one purpose: putting the
+checklist back after a bulk write. The restore is **one-shot** (it deletes
+`snap.preApply` so a second Undo cannot replay a stale map) and goes through the
+one writer `_writeChecklist`.
+
+The popover's Undo was reachable *because* the popover had an Apply. Remove Apply
+and the only remaining bulk write is the card's **"Add all to checklist"** — the
+Ultralight rebuild, which **drops items**. If the Undo affordance is deleted
+rather than moved, that rebuild becomes **irreversible**, and one mis-tap destroys
+a hand-built pack.
+
+Required: the card's destructive action captures `preApply` before writing and
+offers the same one-shot restore. Deleting the *button* is fine; deleting the
+*recovery* is not.
+
+### 9.5 Icons — inline SVG only, never glyphs
+
+Add `class="ul-ico-svg"` inline SVG (`1em`, `stroke="currentColor"`) from
+`UL_ICONS`, per the standing chrome-icon rule. A hand-inlined pictograph fails
+`audit:emoji-presentation` when it sits alone between `>` and `<`, and no font
+stack can be trusted not to substitute a box.
+
+Available today (24 in `src/utils/UiKit.html`) — suggested mapping:
+
+| row | icon |
+|---|---|
+| Manual | `svgPencil` — you maintain it |
+| Show Recommendations | `svgLayers` — one best pick per layer |
+| Show Ultralight | `svgScale` — it is a weight trade |
+
+The two removed actions need no icons. If Undo moves to the card, reuse the
+existing `↩` treatment rather than inventing a glyph.
+
+Icons are decorative next to a visible label, so they take `aria-hidden="true"` —
+no accessible-name duplication.
