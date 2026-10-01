@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeCompanionReadiness, renderCompanionCardHtml, collectCompanionParams } from './TripDialerCompanionCard.mjs';
+import { computeCompanionReadiness, renderCompanionCardHtml, collectCompanionParams, TripDialerCompanionCard } from './TripDialerCompanionCard.mjs';
 
 // The collector reads the app's canonical browser sources (window.localStorage,
 // the weather bridge, the trip-state helper). The unit tests stub `window` so
@@ -147,6 +147,96 @@ test('TripDialerCompanionCard: a RED hazard blocker escalates the line (user req
   const clearHtml = renderCompanionCardHtml({ draft, gear, env: gearEnv, departs: '3d left' });
   assert.match(clearHtml, /class="br-tp-blocker ok"/);
   assert.doesNotMatch(clearHtml, /br-tp-blocker critical/);
+});
+
+test('TripDialerCompanionCard: a blocker that names its remedy is a real button', () => {
+  // Reported: the card stated "La fecha de salida ya pasó — actualízala" as a
+  // plain <div>, so it named a repair it would not perform, while the working
+  // control for the same repair ("⏰ Actualizar Inicio") lived in the Trip Dialer
+  // widget. Two blockers have a single destination — a passed start date and a
+  // missing emergency contact — so both are controls. The rest keep the plain
+  // line: "Pack your checklist" / "Review the forecast" have no single editor,
+  // and a button opening the panel you are already inside is a control that lies.
+  const env = {
+    isPluginEnabled: () => true,
+    weatherData: { temp: 20 },
+    peakWind: 10,
+    hazardsNeedAck: false,
+    emergencyContact: { name: '', phone: '' },
+  };
+  const past = new Date(Date.now() - 60 * 60 * 1000).toISOString().slice(0, 16);
+
+  // 1. A PASSED start date → a button that fixes it.
+  const routeDraft = { origin: 'Trailhead', startDate: past };
+  const routeVerdict = computeCompanionReadiness(routeDraft, { packed: 3, total: 3 }, env);
+  assert.equal(routeVerdict.blocker.key, 'route', 'a passed start is the route blocker');
+  const routeHtml = renderCompanionCardHtml({ draft: routeDraft, gear: { packed: 3, total: 3 }, env, departs: 'started' });
+  assert.match(routeHtml, /<button[^>]*class="br-tp-blocker br-tp-blocker--action/,
+    'the passed-start blocker is a real <button>, not a div');
+  assert.match(routeHtml, /data-br-blocker-action="fix-start"/,
+    'it carries the fix-start action');
+  assert.match(routeHtml, /br-tp-blocker-cta/,
+    'an actionable blocker shows the affordance chevron');
+  assert.doesNotMatch(routeHtml, /<div class="br-tp-blocker[^"]*">[^<]*<span class="br-tp-ico"/,
+    'no plain div carries the actionable blocker');
+
+  // 2. A MISSING emergency contact → the button that opens its editor.
+  const sosDraft = { origin: 'Trailhead', startDate: '2099-04-10T06:00' };
+  const sosVerdict = computeCompanionReadiness(sosDraft, { packed: 3, total: 3 }, env);
+  assert.equal(sosVerdict.blocker.key, 'sos');
+  const sosHtml = renderCompanionCardHtml({ draft: sosDraft, gear: { packed: 3, total: 3 }, env, departs: '3d left' });
+  assert.match(sosHtml, /data-br-blocker-action="emergency"/, 'the SOS blocker is actionable too');
+
+  // 3. A blocker with NO single destination keeps the plain line.
+  const gearDraft = { origin: 'Trailhead', startDate: '2099-04-10T06:00' };
+  const gearVerdict = computeCompanionReadiness(gearDraft, { packed: 1, total: 3 }, env);
+  assert.equal(gearVerdict.blocker.key, 'gear', 'an unpacked kit is the top blocker here');
+  const gearHtml = renderCompanionCardHtml({ draft: gearDraft, gear: { packed: 1, total: 3 }, env, departs: '3d left' });
+  assert.match(gearHtml, /<div class="br-tp-blocker/, 'a blocker with no single editor stays a plain line');
+  assert.doesNotMatch(gearHtml, /data-br-blocker-action/, 'and it carries no action');
+});
+
+test('TripDialerCompanionCard: one resolver performs every blocker action', () => {
+  // Two hosts render this card (Briefing panel + Active Trip summary), each with
+  // its own delegated click handler — so the ACTION has one owner here, or the
+  // hosts grow divergent switches. The Active Trip host had none at all, which
+  // meant its button bubbled to the card's activation and opened the Trip
+  // Dialer over the top of the editor it had just promised.
+  assert.equal(typeof TripDialerCompanionCard.runBlockerAction, 'function',
+    'the action resolver is exported for the hosts');
+  assert.deepEqual(TripDialerCompanionCard.blockerActions, { route: 'fix-start', sos: 'emergency' },
+    'exactly the two single-destination blockers are actionable');
+
+  // fix-start → the ONE canonical past-start repair (the same seam the Trip
+  // Dialer's "Update Start" button and the Trip Dialer FULL banner call). It
+  // asks with the shared compare dialog, so a fix never lands silently.
+  let fixed = 0;
+  withWindow({ tdFixPastStart: () => { fixed++; } }, () => {
+    assert.equal(TripDialerCompanionCard.runBlockerAction('fix-start'), true);
+  });
+  assert.equal(fixed, 1, 'fix-start delegates to the canonical tdFixPastStart');
+
+  // With that seam absent (pre-boot / a build without it) the action must NOT
+  // silently no-op — it opens the Trip Dialer, which owns the real control.
+  let opened = 0;
+  withWindow({ globalOpenWidgetFullPanel: (n) => { if (n === 'TripDialer') opened++; } }, () => {
+    assert.equal(TripDialerCompanionCard.runBlockerAction('fix-start'), true);
+  });
+  assert.equal(opened, 1, 'without the designer seam it opens the Trip Dialer rather than doing nothing');
+
+  // emergency → the emergency-contact editor.
+  let openedSos = 0;
+  withWindow({ atOpenEmergencySetup: () => { openedSos++; } }, () => {
+    assert.equal(TripDialerCompanionCard.runBlockerAction('emergency'), true);
+  });
+  assert.equal(openedSos, 1, 'the emergency action opens the emergency-contact editor');
+
+  // An unknown action is refused, so a typo cannot fire something arbitrary.
+  let any = 0;
+  withWindow({ tdFixPastStart: () => { any++; }, atOpenEmergencySetup: () => { any++; } }, () => {
+    assert.equal(TripDialerCompanionCard.runBlockerAction('nope'), false);
+  });
+  assert.equal(any, 0, 'an unknown action performs nothing');
 });
 
 test('TripDialerCompanionCard: 100% readiness when all items packed', () => {

@@ -58,6 +58,53 @@ function _brLocale() {
   return 'en';
 }
 
+// Which readiness blockers name a SINGLE remedy, and the `data-br-blocker-action`
+// value each one carries. The canonical component owns this table and this
+// panel asks it, so the pre-bridge fallback markup below and the component's own
+// markup cannot disagree about which blockers are controls. Ask the component
+// first; fall back to the same two entries only when it is not loaded.
+function _brBlockerActions() {
+  try {
+    if (typeof window !== 'undefined' && window.TripDialerCompanionCard
+        && typeof window.TripDialerCompanionCard.blockerActions === 'object'
+        && window.TripDialerCompanionCard.blockerActions) {
+      return window.TripDialerCompanionCard.blockerActions;
+    }
+  } catch (_) {}
+  return { route: 'fix-start', sos: 'emergency' };
+}
+
+// Perform a blocker's action — the ONE resolver, shared with the Active Trip
+// host and owned by the canonical component. Both hosts had their own switch
+// (and the Active Trip one had none, so its button opened the Trip Dialer over
+// the editor it promised), which is the drift this seam removes.
+function _brRunBlockerAction(action) {
+  try {
+    if (typeof window !== 'undefined' && window.TripDialerCompanionCard
+        && typeof window.TripDialerCompanionCard.runBlockerAction === 'function') {
+      return window.TripDialerCompanionCard.runBlockerAction(action);
+    }
+  } catch (_) {}
+  if (action === 'fix-start') {
+    try {
+      if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+        window.tdFixPastStart();
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+  if (action === 'emergency') {
+    try {
+      if (typeof window !== 'undefined' && typeof window.atOpenEmergencySetup === 'function') {
+        window.atOpenEmergencySetup();
+      }
+    } catch (_) {}
+    return true;
+  }
+  return false;
+}
+
 function _brT(key, fallback, vars) {
   var out = (fallback != null) ? fallback : key;
   try {
@@ -603,23 +650,25 @@ function _brTripDialerCompanionHtml(draft) {
   // card shows ONLY the single highest-priority undone pillar, or the
   // all-clear verdict when everything is done.
   //
-  // A blocker that NAMES ITS REMEDY is a control, not a sentence. The readiness
-  // verdict's own copy tells the user what to do — "Set an emergency contact" —
-  // and the card beneath it opens the whole Trip Dialer, which is not the same
-  // thing and is four steps away from the answer (user: "if tapping here … it
-  // should open the emergency contact edit. same thing we did in the trip dialer
-  // widget"). So the ONE blocker with a single destination is rendered as a real
-  // `<button>` that goes there, and every other blocker keeps the plain line:
-  // "Add a route" or "Review the forecast" have no single editor, and a button
-  // that opens the panel they are already inside is a control that lies.
+  // The MARKUP and the ACTION both belong to the canonical component
+  // (TripDialerCompanionCard): it decides which blockers name a single remedy —
+  // `route` ("Start date passed — update it") and `sos` ("Set an emergency
+  // contact") — and it owns the resolver behind `data-br-blocker-action`. This
+  // block is the pre-bridge fallback for a boot where that component is not
+  // loaded, so it must keep the same markup AND defer to the same owner for the
+  // action (see the delegated handler below). It used to carry its own
+  // `BLOCKER_ACTIONS = { sos: 'emergency' }` map and its own inline
+  // `atOpenEmergencySetup()` call, which is how the two drifted: the canonical
+  // component had no action at all, and the Active Trip host had no handler.
   //
   // A `<button>` rather than a `role="button"` div because Enter/Space, focus
   // order and the 44px target then come from the element, and because it is
   // NESTED INSIDE a card that is itself `role="button"` — which is exactly why
   // the delegated handler below has to stop this activation from also reaching
   // the card.
-  var BLOCKER_ACTIONS = { sos: 'emergency' };
+  var BLOCKER_ACTIONS = _brBlockerActions();
   var blockerAction = verdict.blocker ? BLOCKER_ACTIONS[verdict.blocker.key] : null;
+
   var blockerLabel = verdict.blocker
     ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> ' + _brEsc(verdict.blocker.label)
     : _brEsc(_brT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart'));
@@ -985,11 +1034,12 @@ function _brLiveSync(slotEl) {
     if (blockerActionEl) {
       if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
       if (ev.type === 'keydown' && typeof ev.preventDefault === 'function') ev.preventDefault();
-      if (blockerActionEl.getAttribute('data-br-blocker-action') === 'emergency'
-          && typeof window.atOpenEmergencySetup === 'function') {
-        try { window.atOpenEmergencySetup(); } catch (_) {}
-      }
+      // ONE resolver for every blocker action (see _brRunBlockerAction). This used
+      // to inline the `emergency` case and fall through for anything else, which
+      // is how the map above and the handler could disagree.
+      _brRunBlockerAction(blockerActionEl.getAttribute('data-br-blocker-action'));
       return;
+
     }
     if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
     if (ev.type === 'keydown' && typeof ev.preventDefault === 'function') ev.preventDefault();

@@ -751,6 +751,20 @@ function _injectActiveTripStyles() {
     '.atf-cond-more-lbl { font-size:9px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; }' +
     '.atf-cond-more-chev { font-size:10px; line-height:1; color:var(--text-tertiary, #64748b); }' +
     '.atf-cond-detail { margin-top:8px; }' +
+    // The Conditions head's ↻. Sized and spaced like the head's other controls
+    // (`br-card-toggle` is a 22×22 chevron in the same row), and it is a sibling
+    // of the day label — not a child of it — so clicking it cannot be read as a
+    // click on the day.
+    '.atf-cond-head-right { display:inline-flex; align-items:center; gap:6px; }' +
+    '.atf-cond-refresh { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; min-height:22px; padding:0; border-radius:7px; border:1px solid rgba(255, 255, 255, 0.1); background:rgba(255, 255, 255, 0.03); color:var(--text-secondary, #94a3b8); font-family:inherit; font-size:12px; line-height:1; cursor:pointer; }' +
+    '.atf-cond-refresh:hover { background:rgba(255, 255, 255, 0.08); color:#fff; }' +
+    '.atf-cond-refresh:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
+    // In-flight: the control reports the outcome rather than sitting inert. The
+    // glyph holds its box (no reflow) and only spins.
+    '.atf-cond-refresh[data-busy="1"] { cursor:progress; opacity:.7; }' +
+    '.atf-cond-refresh[data-busy="1"] > span { display:inline-block; animation:atf-cond-refresh-spin .9s linear infinite; }' +
+    '@keyframes atf-cond-refresh-spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }' +
+    '@media (prefers-reduced-motion: reduce) { .atf-cond-refresh[data-busy="1"] > span { animation:none; } }' +
     // The region's top gap belongs to the row above it (one owner); the grid
     // keeps its own 10px only where nothing precedes it.
     '.atf-cond-detail > .atf-cond-grid { margin-top:0; }' +
@@ -1378,6 +1392,40 @@ function _atfDayWindRain(day) {
 
 // Conditions + trip-window hazard card. Skipped (returns '') when no weather
 // payload is available so the empty surfaces keep their honest states.
+// Can this trip fetch a live forecast RIGHT NOW? One question, asked of the
+// designer's canonical predicate rather than re-derived here: live source, not
+// demo data, a place that resolves, and a transport that exists. The AT reads
+// the raw draft (localStorage) while that predicate expects the designer's state
+// object, so the draft is handed over with `forecastSource` forced — every
+// restore path writes exactly that value, and the DEMO check inside the
+// predicate is the part that actually decides the button for a keyless session.
+// A refresh that cannot succeed is not offered (AGENTS.md: a control's
+// visibility and its action ask ONE question).
+function _atfCondRefreshAvailable(draft) {
+  try {
+    if (typeof window === 'undefined' || typeof window.tdForecastRefreshAvailable !== 'function') return false;
+    if (!draft || !draft.origin) return false;
+    var probe = {};
+    for (var k in draft) { if (Object.prototype.hasOwnProperty.call(draft, k)) probe[k] = draft[k]; }
+    probe.forecastSource = 'live';
+    return !!window.tdForecastRefreshAvailable(probe);
+  } catch (_) { return false; }
+}
+
+// The ↻ control. `⛅` (U+26C5) rather than `🌤️` (U+1F324): the sun-behind-cloud
+// range U+1F321–U+1F32C is text-default and already migrated to inline SVG, so a
+// weather glyph in that family inside a button is an audit finding whether or
+// not it carries U+FE0F. U+26C5 is a fully-emoji pictograph outside that family
+// and owes no selector — the same glyph the designer's `#td-env-forecast-btn`
+// ships. Label + title reuse `widget.forecastFull.refresh` (both locales
+// already exist); no new dictionary entry, and no hardcoded English.
+function _atfCondRefreshHtml(draft) {
+  if (!_atfCondRefreshAvailable(draft)) return '';
+  var lbl = _esc(_t('widget.forecastFull.refresh', 'Refresh forecast'));
+  return '<button type="button" class="atf-cond-refresh" data-atf-cond-refresh="1"'
+    + ' aria-label="' + lbl + '" title="' + lbl + '"><span aria-hidden="true">⛅</span></button>';
+}
+
 function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
   try {
     if (!wData || typeof wData !== 'object') return '';
@@ -1522,6 +1570,7 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
         // stays a clean two-part row.
         + '<span class="atf-cond-head-right">'
           + '<span class="atf-cond-day">' + _esc(recap ? _t('widget.activeTrip.conditions.recapDay', 'Trip day') : _atfDayLabel(dayMs)) + '</span>'
+          + _atfCondRefreshHtml(draft)
           + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
         + '</span>'
       + '</div>'
@@ -1811,6 +1860,25 @@ function _wireCompanionCard(slotEl) {
     var activate = function (ev) {
       if (ev && ev.target && ev.target.closest && ev.target.closest('.br-card-toggle')) return;
       if (ev && ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+      // A blocker's own action wins, and the card's activation does NOT also run.
+      // The blocker is a real <button> NESTED inside this role="button" card, so
+      // without this the activation below opened the Trip Dialer on top of the
+      // editor the blocker promised — a control that opens something other than
+      // what it names. One resolver, shared with the Briefing host.
+      var blockerActionEl = ev && ev.target && ev.target.closest
+        ? ev.target.closest('[data-br-blocker-action]')
+        : null;
+      if (blockerActionEl) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        try {
+          if (window.TripDialerCompanionCard
+              && typeof window.TripDialerCompanionCard.runBlockerAction === 'function') {
+            window.TripDialerCompanionCard.runBlockerAction(blockerActionEl.getAttribute('data-br-blocker-action'));
+          }
+        } catch (_) { /* never break the card */ }
+        return;
+      }
       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
       try {
         if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('TripDialer');
@@ -1895,12 +1963,93 @@ function _wireAtfCondDetail(slotEl) {
   } catch (_) { /* best-effort — a stub slot without a DOM never breaks the panel */ }
 }
 
+/**
+ * Wire the Conditions card head's ↻ — refetch this trip's forecast from the
+ * internet.
+ *
+ * It calls the SHARED fetch (`tdFetchRealForecast`) with forceRefresh=true, which
+ * is the whole point: that seam throttles a repeat fetch for the same place
+ * unless forced, so a refresh that did not force would answer from the previous
+ * payload (the reported "refresh served cache"). It then broadcasts
+ * `weather:updated`, which the late-fill listener below already repaints
+ * `[data-atf-cond-slot]` from — so the repaint is not re-implemented here.
+ *
+ * Wired on mount AND after that re-render (which replaces the slot's innerHTML),
+ * for the same reason the day pills and the two collapse controls are: a fresh
+ * set of buttons carries no listeners.
+ *
+ * A click always reports an outcome. `tdFetchRealForecast` records
+ * `window.__tdForecastError` on a fetch that produced nothing and clears it when
+ * an answer lands, so the busy state is released on every path and a failure
+ * says so — this card has no error strip of its own to carry it.
+ */
+function _wireAtfCondRefresh(slotEl) {
+  try {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var btns = slotEl.querySelectorAll('[data-atf-cond-refresh]') || [];
+    for (var i = 0; i < btns.length; i++) {
+      (function (btn) {
+        if (!btn || typeof btn.addEventListener !== 'function') return;
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          // Already fetching: a second press must not stack two round-trips.
+          if (btn.getAttribute('data-busy') === '1') return;
+          var st = null;
+          try {
+            if (typeof window !== 'undefined' && typeof window.tdGetState === 'function') st = window.tdGetState();
+          } catch (_) { st = null; }
+          if (!st) {
+            try {
+              var raw = window.localStorage.getItem((window.AT_DRAFT_KEY) || 'td_shell_designer_draft');
+              st = raw ? JSON.parse(raw) : null;
+            } catch (_) { st = null; }
+          }
+          if (!st || typeof window.tdFetchRealForecast !== 'function') {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('widget.activeTrip.conditions.refreshUnavailable', 'Conditions cannot be refreshed right now.'), 'warning');
+            }
+            return;
+          }
+          btn.setAttribute('data-busy', '1');
+          btn.setAttribute('aria-busy', 'true');
+          // ONE settle path, so the spinner cannot outlive the fetch that set
+          // it: the fetch either publishes data or records __tdForecastError.
+          var release = function () {
+            btn.setAttribute('data-busy', '0');
+            btn.removeAttribute('aria-busy');
+            var err = (typeof window !== 'undefined') ? window.__tdForecastError : null;
+            if (typeof window.globalShowToast === 'function') {
+              if (err) {
+                window.globalShowToast(_t('widget.activeTrip.conditions.refreshFailed', 'Could not refresh conditions. Showing the last readings.'), 'error');
+              } else if (window.__tdForecastFetched) {
+                window.globalShowToast(_t('widget.activeTrip.conditions.refreshed', 'Conditions updated.'), 'success');
+              }
+            }
+          };
+          var settle = function () {
+            // The fetch settles asynchronously; give it a turn, then report.
+            try { window.setTimeout(release, 0); } catch (_) { release(); }
+          };
+          try {
+            window.tdFetchRealForecast(null, st, true);
+          } catch (_) { release(); return; }
+          settle();
+        });
+      })(btns[i]);
+    }
+  } catch (_) { /* best-effort — never break the panel */ }
+}
+
 function _wireAtfCardToggles(slotEl) {
   _wireAtfCardToggle(slotEl, '[data-atf-card="status"]', 'td_atf_status_card_expanded');
   _wireAtfCardToggle(slotEl, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
   // ...and the Conditions card's own inner detail disclosure, which the card
   // control above leaves alone (a different level, its own key).
   _wireAtfCondDetail(slotEl);
+  // ...and the head's forecast refresh, wired alongside them for the same reason
+  // (every re-render hands us a fresh set of buttons).
+  _wireAtfCondRefresh(slotEl);
   // The Quick Log card takes the same toggle (user request). Its own key, so a
   // user who keeps the moments open and dismisses the summary cards gets back
   // exactly what they set, per card.
@@ -4118,6 +4267,9 @@ function mountActiveTripFull(slotEl, props) {
           // no card class and a button with no listener, so a user who had
           // collapsed the detail would watch the re-render hand it back open.
           _wireAtfCondDetail(condSlot);
+          // The head's ↻ rides along, or a late fill leaves a button with no
+          // listener — same reason as the card toggle and the day pills above.
+          _wireAtfCondRefresh(condSlot);
           // ...and its day pills: the row is drawn INSIDE that card, so the
           // same re-render left the All / D1 / D2 buttons deaf (user report).
           _wireAtfDayPills(slotEl, props);

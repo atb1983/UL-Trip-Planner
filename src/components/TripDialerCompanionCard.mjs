@@ -125,6 +125,58 @@ export function computeCompanionReadiness(draft, gear, env) {
   };
 }
 
+// Blockers that NAME THEIR REMEDY are controls, not sentences. The verdict's
+// own copy tells the user what to do — "Start date passed — update it",
+// "Set an emergency contact" — so a plain <div> made the card state a repair
+// it would not perform, while the real control for the same repair sat in the
+// Trip Dialer widget ("⏰ Actualizar Inicio"). Any blocker with a single
+// destination renders as a real <button> that goes there; the rest keep the
+// plain line, because "Add a route" / "Review the forecast" have no single
+// editor and a button that opens the panel you are already inside is a
+// control that lies.
+//
+// ONE owner for the action too. The card is rendered by TWO hosts (the
+// Briefing panel and the Active Trip summary), each with its own delegated
+// click handler, so a per-host switch on the action name is how the two would
+// drift — and the Active Trip copy had no handler at all, so a button there
+// would have bubbled to the card's own activation and opened the Trip Dialer
+// over the top of the editor it promised. `runBlockerAction` is asked by both.
+var BLOCKER_ACTIONS = {
+  // Start date has passed → the ONE canonical past-start repair. It asks with
+  // the shared time-change compare dialog, so a fix never lands silently, and
+  // writes startDate/startTime/startSource:'now' (+5 min) to the draft. This is
+  // the same seam the Trip Dialer's own "Update Start" button and the
+  // Trip Dialer FULL widget's banner already call.
+  route: 'fix-start',
+  sos: 'emergency'
+};
+
+function runBlockerAction(action) {
+  if (action === 'fix-start') {
+    if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+      try { window.tdFixPastStart(); } catch (_) {}
+      return true;
+    }
+    // The designer's seam is absent (pre-boot / a build without it). Do NOT
+    // silently no-op: open the Trip Dialer, which owns the real control.
+    if (typeof window !== 'undefined') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        try { window.globalOpenWidgetFullPanel('TripDialer'); } catch (_) {}
+      } else if (typeof window.globalShowPanel === 'function') {
+        try { window.globalShowPanel('activetrip'); } catch (_) {}
+      }
+    }
+    return true;
+  }
+  if (action === 'emergency') {
+    if (typeof window !== 'undefined' && typeof window.atOpenEmergencySetup === 'function') {
+      try { window.atOpenEmergencySetup(); } catch (_) {}
+    }
+    return true;
+  }
+  return false;
+}
+
 export function renderCompanionCardHtml(params) {
   var draft = params.draft;
   if (!draft) return '';
@@ -175,12 +227,27 @@ export function renderCompanionCardHtml(params) {
     + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.sos ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarSos', 'SOS') + '</div>'
     + '</div>';
 
-  var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? (verdict.blocker.critical ? ' critical' : '') : ' ok') + '">'
-    + (verdict.blocker
-        ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
-          + _tdccEsc(verdict.blocker.label)
-        : _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart')))
-    + '</div>';
+  var blockerHtml = (function () {
+    var action = verdict.blocker ? BLOCKER_ACTIONS[verdict.blocker.key] : null;
+    var body = verdict.blocker
+      ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
+        + _tdccEsc(verdict.blocker.label)
+      : _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart'));
+    if (!action) {
+      return '<div class="br-tp-blocker' + (verdict.blocker ? (verdict.blocker.critical ? ' critical' : '') : ' ok') + '">' + body + '</div>';
+    }
+    // A real <button>, not role="button": Enter/Space, focus order and the
+    // 44px target then come from the element. It is NESTED INSIDE a card that
+    // is itself role="button", which is why every host's delegated handler must
+    // stop this activation from also reaching the card.
+    return '<button type="button" class="br-tp-blocker br-tp-blocker--action'
+      + (verdict.blocker.critical ? ' critical' : '')
+      + '" data-br-blocker-action="' + action + '">'
+      + body
+      + '<span class="br-tp-blocker-cta" aria-hidden="true">→</span>'
+      + '</button>';
+  })();
+
 
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
@@ -261,7 +328,13 @@ export function collectCompanionParams(draft, opts) {
 
 export const TripDialerCompanionCard = {
   render: renderCompanionCardHtml,
-  collect: collectCompanionParams
+  collect: collectCompanionParams,
+  // Perform a `data-br-blocker-action` value. Exported so BOTH hosts ask the one
+  // owner instead of each growing its own switch (see BLOCKER_ACTIONS above).
+  runBlockerAction: runBlockerAction,
+  // Read by a host that renders its own pre-bridge fallback markup, so the
+  // fallback's table cannot drift from this one.
+  blockerActions: BLOCKER_ACTIONS
 };
 
 if (typeof window !== 'undefined') window.TripDialerCompanionCard = TripDialerCompanionCard;

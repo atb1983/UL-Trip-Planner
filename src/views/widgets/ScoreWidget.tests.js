@@ -464,7 +464,7 @@ async function runTests() {
     const demoNode = slot._nodesByFp['#ov-score-demo'];
     t.assert(demoNode && demoNode.hidden === false,
       'header demo badge is revealed when the weather key is missing');
-    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf('Demo data') !== -1,
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("Demo data") !== -1,
       'demo badge reads Demo data (canonical .plugin-demo-badge label)');
     t.assert(demoNode && typeof demoNode._listeners.click === 'function',
       'demo badge is clickable');
@@ -504,10 +504,96 @@ async function runTests() {
     const demoNode = slot._nodesByFp['#ov-score-demo'];
     t.assert(demoNode && demoNode.hidden === false,
       'header demo badge revealed when no live weather is available');
-    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf('Demo data') !== -1,
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("Demo data") !== -1,
       'demo badge reads Demo data');
     t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('preview') === -1,
       'advice no longer calls the score a preview (grade copy only)');
+  });
+
+  // The reported contradiction: with no API key the forecast is DEMO, and the
+  // three Trip Score surfaces disagreed — this compact card painted
+  // 100 / "Well dialed" / "No deductions" (and hid its own demo badge), while
+  // the full Score widget and the designer's Conditions card both said
+  // "No forecast available". Cause: the scoring fallback treated
+  // `wData.current` existing as proof the weather was LIVE. The demo provider
+  // answers with a full `current` block, so a keyless session scored as perfect
+  // — and setting hasRealWeather from it also suppressed the badge that would
+  // have explained the number.
+  await tester.group('demo forecast is not scored as real weather (surface parity)', (t) => {
+    const mkDemoSandbox = () => buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      // A calm mock day: zero deductions, so an unguarded fallback yields 100.
+      __tdWeatherService: {
+        getWeatherData: function () {
+          return { current: { temp: 15, wind: 5, rain: 0, feel: 15, uvi: 1 } };
+        }
+      },
+      pluginKeyAvailability: { computeStatus: function () { return { available: false }; } }
+    });
+
+    // 1. Keyless session: no fabricated score, and the badge is REVEALED so the
+    //    reason is visible rather than silently hidden.
+    const demo = mkDemoSandbox();
+    vm.runInContext(stripEsm(baseWidgetSrc), demo.sandbox);
+    loadWidget(demo.sandbox);
+    const slot = buildMockSlot();
+    demo.sandbox.window.mountScoreWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '--',
+      'a DEMO payload never produces a number (got '
+        + slot._textByFingerprint['data-bind="ov-scorecard-num"'] + ')');
+    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf("No forecast") !== -1,
+      'the card states the no-forecast state, matching the full widget + designer card (got '
+        + slot._textByFingerprint['data-bind="ov-scorecard-advice"'] + ')');
+    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf("Well dialed") === -1,
+      'a DEMO payload never renders the "Well dialed" verdict');
+    const badge = slot._nodesByFp['#ov-score-demo'];
+    t.assert(badge && badge.hidden === false,
+      'the demo badge is REVEALED — scoring demo data must not hide the only signal that explains it');
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("Demo data") !== -1,
+      'the revealed badge reads Demo data');
+    t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total'] === '--'
+      || slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '--',
+      'no deduction total is invented from demo data');
+
+    // 2. A REAL forecast through the same fallback still scores — the fix gates
+    //    on the demo seam, it does not disable the fallback.
+    const live = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      __tdWeatherService: {
+        getWeatherData: function () {
+          return { current: { temp: 15, wind: 5, rain: 0, feel: 15, uvi: 1 } };
+        }
+      },
+      pluginKeyAvailability: { computeStatus: function () { return { available: true }; } }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), live.sandbox);
+    loadWidget(live.sandbox);
+    const slot2 = buildMockSlot();
+    live.sandbox.window.mountScoreWidget(slot2);
+    t.assert(slot2._textByFingerprint['data-bind="ov-scorecard-num"'] === '100',
+      'a LIVE payload through the fallback still scores (got '
+        + slot2._textByFingerprint['data-bind="ov-scorecard-num"'] + ')');
+    const badge2 = slot2._nodesByFp['#ov-score-demo'];
+    t.assert(badge2 && badge2.hidden === true,
+      'no demo badge when the weather is live');
+
+    // 3. Fail OPEN when the demo seam is absent (older bundle / sandbox): the
+    //    fallback is exactly what those environments rely on.
+    const noSeam = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      __tdWeatherService: {
+        getWeatherData: function () {
+          return { current: { temp: 15, wind: 5, rain: 0, feel: 15, uvi: 1 } };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), noSeam.sandbox);
+    loadWidget(noSeam.sandbox);
+    const slot3 = buildMockSlot();
+    noSeam.sandbox.window.mountScoreWidget(slot3);
+    t.assert(slot3._textByFingerprint['data-bind="ov-scorecard-num"'] === '100',
+      'with no demo seam loaded the fallback scores as before (fail-open, got '
+        + slot3._textByFingerprint['data-bind="ov-scorecard-num"'] + ')');
   });
 
   await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {
