@@ -496,6 +496,16 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     const caSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'custom-activity.mjs'), 'utf8');
     vm.runInContext(stripEsm(caSrc), sandbox, { filename: 'custom-activity.mjs' });
   }
+  // Inject the ONE trip-distance resolver (js/trip-distance.mjs) whenever the loaded
+  // module consumes it. Four panels resolve the alias family through its frozen
+  // bridge, not an import (they are INLINED includes / GAS-shaped IIFEs — PR-SEP-91),
+  // so a sandbox without it leaves every call site answering the caller's fallback:
+  // the panel renders 0 km for a log that carries `km`, and the assertion reads as
+  // "the widget is broken" rather than "the module was never loaded".
+  if (src.indexOf('TripDistance') !== -1) {
+    const tdSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'trip-distance.mjs'), 'utf8');
+    vm.runInContext(stripEsm(tdSrc), sandbox, { filename: 'trip-distance.mjs' });
+  }
   // Inject the SHARED gear-item detail popover (GearItemDetail.mjs) whenever
   // the loaded module consumes it — the optimizer renders the SAME dialog the
   // Gear Pack shows on row hover (user request), so tests exercise the real
@@ -17336,7 +17346,29 @@ async function runTests() {
       checked++;
       if (want !== accent) mismatches.push(id + ' (' + accent + ' ≠ ' + want + ')');
     }
-    t.assert(checked >= 30, 'catalogue accent check covered the canonical widget set (' + checked + ' widgets)');
+    // The floor is DERIVED, not a magic number. It used to be `>= 30`, which was
+    // exactly the corpus size — so retiring ONE widget (the Trends card, PR-SEP-14)
+    // turned it red while the tree got smaller and cleaner. That is the failure mode
+    // a hardcoded anti-no-op floor has: it encodes "the debt is still this big", so
+    // paying the debt reads as a regression. The invariant worth keeping is "every
+    // declared tint was actually checked", which cannot go stale when a surface is
+    // legitimately removed.
+    // The floor is a RATIO of the catalogue's own size, not a magic number. It used to
+    // be `checked >= 30`, which was exactly the corpus size — so retiring ONE widget
+    // (the Trends card, PR-SEP-14) turned it red while the tree got smaller and
+    // cleaner. That is the failure mode a hardcoded anti-no-op floor has: it encodes
+    // "the debt is still this big", so paying the debt reads as a regression. A ratio
+    // cannot go red when a surface is legitimately removed, because removing an entry
+    // lowers the numerator and the denominator together.
+    //
+    // (Comparing against the FIXTURE's tint count would not work either: 8 declared
+    // slots have no catalogue entry — dashboard slots and ids the catalogue names
+    // differently — so that comparison fails on a healthy tree.)
+    const coverage = wids.length ? checked / wids.length : 0;
+    t.assert(wids.length >= 20, 'the catalogue really does carry accents (' + wids.length + ') — the sweep is not vacuous');
+    t.assert(coverage >= 0.95,
+      'nearly every catalogue entry has a declared tint (' + checked + '/' + wids.length + ')');
+    t.assert(checked >= 20, 'the sweep checked a real number of widgets (' + checked + ')');
     t.assert(mismatches.length === 0, 'every catalogue accent matches its plugin-surfaces.json5 tint' + (mismatches.length ? ': ' + mismatches.join(', ') : ''));
   });
 

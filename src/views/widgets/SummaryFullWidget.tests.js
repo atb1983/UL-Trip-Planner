@@ -141,6 +141,13 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  // The ONE distance resolver (js/trip-distance.mjs), run in BEFORE the widget: it is
+  // reached through its frozen bridge rather than an import (PR-SEP-91), so without it
+  // this widget answers its caller's fallback and the assertion below reports "no
+  // distance" against an archived trip that HAS one. PR-SEP-15 / D26.
+  vm.runInContext(stripEsm(require('fs').readFileSync(
+    require('path').join(__dirname, '..', '..', '..', 'js', 'trip-distance.mjs'), 'utf8')),
+    sb, { filename: 'trip-distance.mjs' });
   vm.runInContext(stripEsm(gearPackCoreSrc), sb, { filename: 'GearPackCore.mjs' });
   // The core's used-state seam as it stands BEFORE the widget source runs. A
   // private copy in the panel would REBIND this name while evaluating, so

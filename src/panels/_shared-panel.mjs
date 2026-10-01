@@ -1090,7 +1090,24 @@
     fish: '🎣', fishing: '🎣', explore: '🧭', road: '🚗', drive: '🚗'
   };
 
-  function _tripDetailNum(trip, keys) {
+  // Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs).
+// These three sites passed the key list ['km','distance','distanceKm'] to the
+// generic _tripDetailNum, which is a primitive rather than a fact: the ORDER was
+// re-declared at each call site, and it was a FIFTH order (km → distance →
+// distanceKm) beside the four the panels used. _tripDetailNum stays for the other
+// facts it serves; the distance family now has one owner.
+function _spTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
+
+function _tripDetailNum(trip, keys) {
     for (var i = 0; i < keys.length; i++) {
       var v = trip[keys[i]];
       if (typeof v === 'number' && isFinite(v)) return v;
@@ -1147,7 +1164,7 @@
     var activity = (typeof trip.activity === 'string' && trip.activity) ? trip.activity : '';
     var crew = _tripDetailCrew(trip);
 
-    var km = _tripDetailNum(trip, ['km', 'distance', 'distanceKm']);
+    var km = _spTripKm(trip, null);
     var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
     var hrs = _tripDetailNum(trip, ['durationHrs', 'hours']);
     if (hrs === null) {
@@ -1324,7 +1341,7 @@
    */
   function tripStatSummary(trip) {
     if (!trip || typeof trip !== 'object') return [];
-    var km = _tripDetailNum(trip, ['km', 'distance', 'distanceKm']);
+    var km = _spTripKm(trip, null);
     var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
     var hrs = _tripDetailNum(trip, ['durationHrs', 'hours']);
     if (hrs === null) {
@@ -1352,7 +1369,7 @@
     if (dateLabel) bits.push(dateLabel);
     var location = tripLocationLabel(trip);
     if (location) bits.push(location);
-    var km = _tripDetailNum(trip, ['km', 'distance', 'distanceKm']);
+    var km = _spTripKm(trip, null);
     var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
     var stats = [];
     if (km !== null) stats.push(_fmtUnitDist(km));

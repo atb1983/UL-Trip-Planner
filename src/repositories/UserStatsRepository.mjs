@@ -46,6 +46,22 @@
  * Tests: src/repositories/UserStatsRepository.tests.js
  */
 
+
+// Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs),
+// reached through its frozen bridge: this repository is an IIFE with no
+// import/export (the GAS include-pipeline shape), so it cannot import.
+// Was a byte-identical `||` chain, so it disagreed with itself the moment one
+// repository read 0 and the other did not.
+function _usrKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
 (function () {
   'use strict';
 
@@ -87,7 +103,7 @@
   /** Pick the distance from a log doc, trying multiple field names. */
   function _extractKm(log) {
     if (!log) return 0;
-    return _safeNum(log.km || log.distanceKm || log.distance || (log.missionParams && log.missionParams.distanceKm) || (log.missionParams && log.missionParams.distance) || 0);
+    return _safeNum(_usrKm(log, 0));
   }
 
   /** Pick the elevation gain from a log doc. */

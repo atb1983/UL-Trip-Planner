@@ -10,6 +10,13 @@
  * Run: node src/repositories/UserStatsRepository.tests.js
  */
 
+// Load the ONE distance resolver FIRST (js/trip-distance.mjs). The repository is
+// an IIFE with no import/export — the GAS include-pipeline shape — so it cannot
+// pull the seam in itself; without it every aggregate here reads the caller's
+// fallback and nine assertions report "every trip is 0 km" instead of "the
+// module was never loaded". PR-SEP-15 / D26.
+require('../../js/trip-distance.mjs');
+
 // Load the module (IIFE attaches to globalThis).
 require('./UserStatsRepository.mjs');
 

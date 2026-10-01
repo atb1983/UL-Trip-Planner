@@ -149,6 +149,12 @@ function buildSandbox(opts) {
     localStorage: win.localStorage,
   };
   const ctx = vm.createContext(sb);
+  // The ONE distance resolver (js/trip-distance.mjs), run in BEFORE the widget: it is
+  // reached through its frozen bridge rather than an import (PR-SEP-91). Three sites
+  // here resolved the alias family themselves, in two different orders. PR-SEP-15 / D26.
+  vm.runInContext(stripEsm(require('fs').readFileSync(
+    require('path').join(__dirname, '..', '..', '..', 'js', 'trip-distance.mjs'), 'utf8')),
+    ctx, { filename: 'trip-distance.mjs' });
   return ctx;
 }
 

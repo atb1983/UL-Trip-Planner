@@ -48,6 +48,23 @@
  * Tests: src/repositories/AchievementRepository.tests.js
  */
 
+
+// Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs),
+// reached through its frozen bridge: this repository is an IIFE with no
+// import/export (the GAS include-pipeline shape), so it cannot import.
+// Was a `||` chain, so a stored `km: 0` read as ABSENT and the answer came from
+// `distanceKm` instead — the predicate half of D26, and the reason a logged 22 km
+// trip could aggregate as 0.
+function _achKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
 (function () {
   'use strict';
 
@@ -272,7 +289,7 @@
 
   function _extractKm(log) {
     if (!log) return 0;
-    return _safeNum(log.km || log.distanceKm || log.distance || (log.missionParams && log.missionParams.distanceKm) || (log.missionParams && log.missionParams.distance) || 0);
+    return _safeNum(_achKm(log, 0));
   }
 
   function _extractElevation(log) {

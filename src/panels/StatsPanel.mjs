@@ -17,8 +17,27 @@
  * NO import statements — GAS include-pipeline gotcha.
  */
 
-(function () {
+(
+function () {
   'use strict';
+
+// Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs).
+// This panel resolved only `km → distanceKm`, so a log carrying plain
+// `distance` (what the archive writer actually produces) read as 0 km here while
+// five sites in HistoryPanel read it.
+// Reached through its frozen bridge because these files are INLINED includes /
+// shell-loaded modules that cannot all import it (PR-SEP-91). The guard is a
+// LOOKUP, not a second copy of the precedence rule.
+function _spTripKm(rec, fallback) {
+  // Both, because the two repositories this replaces are dual-published (they
+  // attach to `globalThis` AND `window` precisely so they run under Node in tests),
+  // and a window-only lookup answers "no bridge" in every Node-hosted suite — which
+  // reads as "every trip is 0 km" rather than as a missing module.
+  var api = (typeof window !== 'undefined' && window.TripDistance) ? window.TripDistance
+    : ((typeof globalThis !== 'undefined' && globalThis.TripDistance) ? globalThis.TripDistance : null);
+  if (!api || typeof api.km !== 'function') return fallback;
+  return api.km(rec, { fallback: fallback });
+}
 
   var S = (typeof window !== 'undefined' && window._sharedPanel) || {
     t: function (_, f) { return f || ''; },
@@ -394,7 +413,7 @@
       var calcKm = 0, calcElev = 0, totalBw = 0, bwCount = 0;
       for (var i = 0; i < logs.length; i++) {
         var lg = logs[i];
-        var km = (typeof lg.km === 'number') ? lg.km : (typeof lg.distanceKm === 'number' ? lg.distanceKm : 0);
+        var km = _spTripKm(lg, 0);
         var elev = (typeof lg.elevationGain === 'number') ? lg.elevationGain : (typeof lg.elev === 'number' ? lg.elev : (typeof lg.elevation === 'number' ? lg.elevation : 0));
         var days = (typeof lg.durationDays === 'number') ? lg.durationDays
           : (typeof lg.days === 'number' ? lg.days
@@ -932,7 +951,7 @@
         var gLoc = gt.location || gt.region || gt.area || '';
         if (/^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(String(gLoc).trim())) gLoc = '';
         var gDate = _formatTripDate(gt.date || gt.timestamp || gt.startTs || gt.completedAt);
-        var gKm = (typeof gt.km === 'number') ? gt.km : (typeof gt.distanceKm === 'number' ? gt.distanceKm : 0);
+        var gKm = _spTripKm(gt, 0);
         var gElev = (typeof gt.elevationGain === 'number') ? gt.elevationGain : (typeof gt.elev === 'number' ? gt.elev : (typeof gt.elevation === 'number' ? gt.elevation : 0));
         var gWt = gt.baseWeight || gt.baseWt || gt.packWeight || 0;
         var gStage = gt.activity === 'bike' ? 'stats-trip-stage--bike' : (gt.activity === 'run' ? 'stats-trip-stage--run' : (gt.activity === 'ski' ? 'stats-trip-stage--ski' : 'stats-trip-stage--hike'));
@@ -978,7 +997,7 @@
         var tLoc = t.location || t.region || t.area || '';
         if (/^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(String(tLoc).trim())) tLoc = '';
         var tDateFormatted = _formatTripDate(t.date || t.timestamp || t.startTs || t.completedAt);
-        var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : 0);
+        var tKm = _spTripKm(t, 0);
         var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elev === 'number' ? t.elev : (typeof t.elevation === 'number' ? t.elevation : 0));
         var tWt = t.baseWeight || t.baseWt || '';
         html += '<tr class="trip-item-clickable" data-trip-idx="' + tr + '" data-trip-month="' + _tripMonthIndex(t) + '" role="button" tabindex="0">'

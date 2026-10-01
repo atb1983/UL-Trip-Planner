@@ -112,6 +112,14 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  // The ONE distance resolver (js/trip-distance.mjs), run into the sandbox BEFORE the
+  // module under test. It is reached through its frozen bridge, not an import, because
+  // its consumers are INLINED includes / GAS-shaped IIFEs (PR-SEP-91). Without it every
+  // call site silently answers the caller's fallback and these assertions report
+  // "no distance" against a record that HAS one. PR-SEP-15 / D26.
+  vm.runInContext(stripEsm(require('fs').readFileSync(
+    require('path').join(__dirname, '..', '..', '..', 'js', 'trip-distance.mjs'), 'utf8')),
+    sb, { filename: 'trip-distance.mjs' });
   return { sandbox: sb };
 }
 
