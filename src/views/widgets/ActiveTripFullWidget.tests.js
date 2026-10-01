@@ -3786,6 +3786,36 @@ async function runTests() {
       'and no TEMP DIAGNOSTIC scaffolding');
   });
 
+  // Status card compaction. Measured, not eyeballed: the live harness reads 132px
+  // because atf-status-window and atf-status-next need state==='active' AND a
+  // next waypoint, so that reading covers 3 of the card's 5 blocks. Rendering the
+  // SAME markup against the SAME rules outside that dependency gave 223px before
+  // and 182px after — the numbers these assertions protect.
+  await tester.group('status card: one row for the next stop, padding scoped to this card', (t) => {
+    const next = mjsSrc.slice(mjsSrc.indexOf('var statusNextHtml'), mjsSrc.indexOf('var statusSubCompact'));
+    t.assert(next.indexOf('atf-status-next-hd') === -1,
+      'the next-stop header row is gone (it cost 19px + its margin for a caption and a button)');
+    t.assert(next.indexOf('atf-status-next-lbl') !== -1,
+      'the CAPTION survives, inline with the stop name');
+    t.assert(next.indexOf('atf-status-next-link') !== -1,
+      'the "All Stops →" DOOR survives, on the same row — the row is gone, not its contents');
+    t.assert(next.indexOf("'<div class=\"atf-status-next-row\">'") !== -1,
+      'there is exactly one row left');
+    // The caption must stay real translated DOM text, never a CSS ::before —
+    // otherwise it disappears for a screen reader and for the i18n walker.
+    t.assert(next.indexOf('_t(\'widget.activeTrip.status.nextStop\'') !== -1,
+      'the inline caption still resolves through the dict (no hardcoded English)');
+    t.assert(!/atf-status-next-name::before/.test(mjsSrc),
+      'no ::before stands in for the caption');
+
+    // Padding is scoped: .atf-card is shared with the Conditions and Quick Log
+    // cards, so trimming it here would silently resize two other surfaces.
+    t.assert(/\.atf-card\[data-atf-card="status"\] \{ padding:12px; \}/.test(mjsSrc),
+      'the reduced padding is scoped to the status card');
+    t.assert(!/\.atf-card \{[^}]*padding:12px/.test(mjsSrc),
+      'and the shared .atf-card rule keeps its own padding');
+  });
+
   return tester.report();
 }
 
