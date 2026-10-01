@@ -103,6 +103,47 @@
   }
   .acts { display: flex; align-items: center; gap: 10px; margin-top: 11px; }
 
+  /* Real UL_ICONS paths, lifted verbatim from src/utils/UiKit.html so the
+     mockup cannot drift from what ships. Chrome icons are inline SVG, never
+     glyphs: audit:emoji-presentation fails a migrated text-default pictograph
+     sitting alone between > and <, and no font stack can be trusted not to
+     substitute a box. */
+  .mock-ico { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; }
+
+  /* The revised strategy popover: a WRITE-FREE view selector. Apply and
+     "Undo last apply" are gone from here — the advice card is the only writer.
+     Rows keep radiogroup semantics (one-of-three, both toggles off = Manual)
+     and are only STYLED as switches. */
+  .pop {
+    margin-top: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+    background: var(--surface-2); overflow: hidden; max-width: 380px;
+  }
+  .pop-h { padding: 10px 13px; font-size: 11px; letter-spacing: .08em;
+           text-transform: uppercase; color: var(--text-tertiary); font-weight: 700;
+           border-bottom: 1px solid var(--border); }
+  .pop-row {
+    display: flex; align-items: flex-start; gap: 10px; width: 100%;
+    min-height: 44px; padding: 11px 13px; background: none; border: 0;
+    border-bottom: 1px solid var(--border); color: var(--text-primary);
+    font: inherit; text-align: left; cursor: pointer;
+  }
+  .pop-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .pop-row[aria-checked="true"] { background: rgba(168,85,247,0.10); }
+  .pop-row[aria-checked="true"] .sw { background: var(--accent-purple); border-color: var(--accent-purple); }
+  .pop-row[aria-checked="true"] .sw::after { transform: translateX(14px); }
+  .pop-ico { margin-top: 1px; color: var(--text-secondary); }
+  .pop-row[aria-checked="true"] .pop-ico { color: var(--accent-purple); }
+  .pop-t { font-weight: 600; font-size: 13px; }
+  .pop-hint { display: block; color: var(--text-tertiary); font-size: 11.5px; margin-top: 2px; }
+  /* switch-looking, but the state is still one-of-N in the accessibility tree */
+  .sw { flex: none; width: 32px; height: 18px; margin-left: auto; margin-top: 2px;
+        border-radius: 999px; border: 1px solid var(--border-strong);
+        background: var(--surface); position: relative; transition: background .15s ease; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+               border-radius: 50%; background: var(--text-tertiary); transition: transform .15s ease; }
+  .pop-acts { padding: 11px 13px; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .pop-note { padding: 0 13px 11px; color: var(--text-tertiary); font-size: 11px; }
+
   /* Collapsible head. Stands in for the app's ONE shared toggle
      (js/card-toggle.mjs -> .br-card-toggle, styled by one rule set in
      src/styles/styles/_panel-primitives.css). Per that contract: aria-expanded
@@ -429,7 +470,37 @@ inventing a second set of rules.
       <span class="chev" aria-hidden="true">▾</span>
     </button>
     <div class="card-body">
-      <p class="tiny" style="margin:0 0 10px">
+<div class="pop" role="dialog" aria-label="Pack strategy options">
+  <div class="pop-h">Which list</div>
+  <div role="radiogroup" aria-label="Which list">
+    <button type="button" class="pop-row" role="radio" aria-checked="true" tabindex="0" data-gp-strategy="manual">
+      <svg class="ul-ico-svg mock-ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'<path d="m4 16-.8 4.8L8 20l11-11a2.1 2.1 0 0 0-3-3L5 17"></path><path d="m14.5 7.5 2 2"></path></svg>
+      <span><span class="pop-t">Manual</span>
+        <span class="pop-hint">Your own pack. Starts empty, no suggestions.</span></span>
+      <span class="sw" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="pop-row" role="radio" aria-checked="false" tabindex="-1" data-gp-strategy="recommended">
+      <svg class="ul-ico-svg mock-ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'<path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>
+      <span><span class="pop-t">Show Recommendations</span>
+        <span class="pop-hint">The trip's own list for this forecast, one best pick per layer.</span></span>
+      <span class="sw" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="pop-row" role="radio" aria-checked="false" tabindex="-1" data-gp-strategy="ultralight">
+      <svg class="ul-ico-svg mock-ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'<path d="M12 3v18"></path><path d="M5 6h14"></path><path d="m5 6-3 6a3 3 0 0 0 6 0L5 6z"></path><path d="m19 6-3 6a3 3 0 0 0 6 0l-3-6z"></path><path d="M8 21h8"></path></svg>
+      <span><span class="pop-t">Show Ultralight</span>
+        <span class="pop-hint">One lightest pick per layer, band-agnostic.</span></span>
+      <span class="sw" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="pop-note">
+    Icons are the real <code>UL_ICONS</code> paths, lifted from
+    <code>src/utils/UiKit.html</code> so this mockup cannot drift.
+    <strong>Apply</strong> and <strong>Undo</strong> are gone: this popover is a
+    view selector. The advice card is the only thing that writes.
+  </div>
+</div>
+
+      <p class="tiny" style="margin:11px 0 10px">
         You picked every item yourself, so these are the only trades available.
       </p>
       <div class="advice">
@@ -498,6 +569,10 @@ inventing a second set of rules.
         <div class="acts">
           <button type="button" class="btn btn-primary">Add all to checklist</button>
           <button type="button" class="btn">Preview first</button>
+        </div>
+        <div class="acts" style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border)">
+          <span class="tiny" style="margin:0">Applied.</span>
+          <button type="button" class="link" style="margin-left:auto">↩ Undo</button>
         </div>
       </div>
     </div>
@@ -583,14 +658,28 @@ section inside that render, and is never computed from a half-ticked checklist.
   </div>
 </div>
 
-<h2>Not in this mockup</h2>
+<h2>Notes</h2>
 <p class="note">
-The strategy popover is stubbed closed — its outside-click containment ordering is
-a known regression (<code>Apply/Undo never reached their handlers</code>) and is
-not something to redraw casually. The card also <em>suggests</em> Ultralight
-rather than owning the setting: the chip stays in the pack too, and both controls
-write through the one owner, <code>_gearMode()</code> in <code>GearPackCore</code>.
+<strong>Toggle semantics.</strong> The rows read as switches but are
+<code>role="radio"</code> in a <code>radiogroup</code>, because the state is
+one-of-three and both toggles off means Manual. Two mutually exclusive
+<code>aria-pressed</code> switches would announce as two independent switches, and
+"turning one on silently turns the other off" is not expressible — nor is Manual,
+if both can be off. ARIA describes the interaction; CSS describes the look. See
+<code>docs/gear-pack-card-audit-spec-2026-09.md</code> §9.3.
 </p>
-
-</body>
-</html>
+<p class="note">
+<strong>Where Undo went.</strong> Removed from the popover, <em>moved to the
+card</em> (last card above). <code>_restorePackPreApply</code> is one-shot — it
+deletes <code>snap.preApply</code> so a second Undo cannot replay a stale map — and
+it is the only recovery from a bulk write. The card's "Add all to checklist"
+<em>drops items</em>, so deleting the recovery instead of moving it would make one
+mis-tap destroy a hand-built pack. Spec §9.4.
+</p>
+<p class="note">
+<strong>Persisted already.</strong> The selection writes
+<code>td_gear_pack_strategy</code> via <code>_setGearMode</code>
+(<code>GearPackCore.mjs:1626</code>), read by <code>_gearMode</code> (":1611"), which
+already carries a rename alias (<code>balanced → recommended</code>). No new key, no
+migration.
+</p>
