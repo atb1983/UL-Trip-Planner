@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack advice card + category distribution relocation (mockup)</title>
+<style>
+  /* Self-contained mockup: the app's own tokens (src/styles/styles/_tokens.css),
+     copied here so this file renders standalone. Nothing here ships. */
+  :root {
+    --bg: #0b0f19; --card: #111a2e; --surface-2: #0f1624;
+    --accent: #06b6d4; --accent-purple: #a855f7;
+    --success: #10b981; --text-success: #34d399;
+    --warning: #f59e0b; --text-warning: #fbbf24;
+    --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+    --border-strong: rgba(255,255,255,0.12); --border: rgba(255,255,255,0.07);
+    --surface: rgba(255,255,255,0.05);
+    --radius-sm: 8px; --radius: 12px; --radius-lg: 16px;
+    --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 24px 64px;
+    background: radial-gradient(1200px 600px at 20% -10%, #14203a 0%, var(--bg) 60%);
+    color: var(--text-primary);
+    font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; font-family: Sora, Inter, sans-serif; }
+  h1 + p { margin: 0 0 10px; color: var(--text-secondary); font-size: 13px; max-width: 940px; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+       color: var(--text-tertiary); margin: 30px 0 10px; font-weight: 700; }
+  .note { color: var(--text-tertiary); font-size: 12.5px; max-width: 940px; margin: 0 0 18px; }
+  .note code { background: var(--surface); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+  /* Every card below stands in for a real widget host. */
+  .card {
+    background: var(--card); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden;
+  }
+  .card-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-weight: 650; font-size: 13.5px; }
+  .card-sub { color: var(--text-tertiary); font-size: 11.5px; margin-left: auto; }
+  .card-body { padding: 14px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .between { justify-content: space-between; }
+  .muted { color: var(--text-secondary); }
+  .tiny { font-size: 11.5px; color: var(--text-tertiary); }
+
+  /* The strategy chip: the app's real control shape, moved to this card.
+     44px min target per the a11y baseline. */
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    min-height: 44px; padding: 0 14px;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 999px; color: var(--text-primary);
+    font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .chip:focus-visible, .btn:focus-visible, .link:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .chev { color: var(--text-tertiary); font-size: 10px; }
+
+  /* ── The swap suggestion. Headline is the DECISION, not the tally:
+        the hero already owns "1/16 packed". ── */
+  .advice {
+    border: 1px solid rgba(168,85,247,0.34); border-radius: var(--radius);
+    background: linear-gradient(180deg, rgba(168,85,247,0.11), rgba(168,85,247,0.03));
+    padding: 12px;
+  }
+  .advice-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .advice-t { font-weight: 650; font-size: 13.5px; }
+  .save {
+    margin-left: auto; font-family: Sora, Inter, sans-serif; font-weight: 700;
+    font-size: 13px; color: var(--text-success);
+  }
+  .swap { margin: 9px 0 0; padding: 0; list-style: none; }
+  .swap li {
+    display: flex; align-items: center; gap: 8px; padding: 5px 0;
+    font-size: 12.5px; border-top: 1px solid var(--border);
+  }
+  .swap li:first-child { border-top: 0; }
+  .drop { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: rgba(148,163,184,.55); }
+  .add  { color: var(--text-success); }
+  .arrow { color: var(--text-tertiary); }
+
+  .btn {
+    min-height: 44px; padding: 0 14px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong); background: var(--surface);
+    color: var(--text-primary); font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .btn-primary {
+    background: rgba(168,85,247,0.20); border-color: rgba(168,85,247,0.55); font-weight: 600;
+  }
+  .btn:hover { background: rgba(255,255,255,0.09); }
+  .link {
+    background: none; border: 0; color: var(--accent); font: inherit;
+    font-size: 12.5px; cursor: pointer; padding: 8px 0; min-height: 44px;
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+  .acts { display: flex; align-items: center; gap: 10px; margin-top: 11px; }
+
+  /* ── Empty states. DESIGNED FIRST, per the plan: an advice card is where
+        invention creeps in. "Nothing packed" and "nothing worth swapping"
+        are DIFFERENT states and both are honest. ── */
+  .empty { text-align: center; padding: 18px 10px 14px; }
+  .empty-t { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+  .empty-s { color: var(--text-tertiary); font-size: 12px; max-width: 30ch; margin: 0 auto 4px; }
+
+  /* Weather banner: the advice is WEATHER-derived, and live weather is
+     currently unreachable from the browser (docs/weather-live-fetch-…md).
+     So this card must never present fabricated conditions as fact. */
+  .wx {
+    display: flex; align-items: center; gap: 8px; padding: 9px 11px;
+    border: 1px solid rgba(245,158,11,0.30); background: rgba(245,158,11,0.08);
+    border-radius: var(--radius-sm); font-size: 12px; color: var(--text-warning);
+    margin-bottom: 11px;
+  }
+
+  /* Category header WITH the replacement share (plan step 6): the highlight
+     dies with the card move, so the share becomes permanent and inline. */
+  .gcat {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    background: rgba(255,255,255,0.025); border-bottom: 1px solid var(--border);
+    border-left: 3.5px solid var(--accent); cursor: pointer; min-height: 44px;
+  }
+  .gcat-name { font-weight: 600; font-size: 12.5px; }
+  .gcat-share {
+    margin-left: auto; font-family: Sora, Inter, sans-serif;
+    font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
+  }
+  .gbar { height: 3px; background: var(--accent); border-radius: 2px; }
+
+  .strike { position: relative; }
+  .strike::after {
+    content: "MOVES HERE"; position: absolute; left: 50%; top: -8px;
+    transform: translateX(-50%); font-size: 9.5px; letter-spacing: .08em;
+    color: var(--text-tertiary); white-space: nowrap;
+  }
+  .reloc { border-style: dashed; opacity: .82; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<h1>Pack advice card — where Category Distribution used to be</h1>
+<p>Three states plus the replacement for the deleted cross-panel highlight. Every
+string here is a proposal; the decisions behind them are in
+<code>docs/gear-pack-card-relocation-plan-2026-09.md</code>.</p>
+
+<p class="note"><strong>The rule this card lives under:</strong> it <em>reads</em>, it
+never computes. Every figure comes from an existing owner —
+<code>_strategyModeDelta</code> (the swap), <code>gearRowWeight</code> (weights),
+<code>gearPackChecklistProgress</code> (counts). Two bugs this session were exactly
+the alternative: a card describing the <em>closet</em> instead of the <em>pack</em>,
+and a raw used-state read that found zero deadweight because that store is keyed
+normalised.</p>
+
+<h2>1 · With a suggestion — the common case</h2>
+<p class="note">The headline is the <strong>decision</strong> ("save 180 g"), never the
+tally: the Active Trip hero already owns <code>1/16 packed</code>. <kbd>Apply</kbd>
+writes through the single owner <code>gearPackChecklistMutation</code> — two named
+rows, so it is available in <em>every</em> mode.</p>
+
+<div class="grid">
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Pack advice</span>
+      <span class="card-sub">2 suggestions</span>
+    </div>
+    <div class="card-body">
+
+      <button type="button" class="chip" id="gp-strat-trigger-demo"
+              aria-haspopup="dialog" aria-expanded="false"
+              aria-label="Pack strategy: Recommended" title="Pack strategy: Recommended">
+        <span aria-hidden="true">🎒</span>
+        <span>Recommended</span>
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+
+      <div class="advice" style="margin-top:11px">
+        <div class="advice-h">
+          <span class="advice-t">Ultralight would save 180 g</span>
+          <span class="save">−180 g</span>
+        </div>
+        <p class="tiny" style="margin:0">Two swaps cover the whole difference.</p>
+        <ul class="swap">
+          <li>
+            <span class="drop">UL Canister Stove</span>
+            <span class="arrow" aria-hidden="true">→</span>
+            <span class="add">Soak Container</span>
+          </li>
+          <li>
+            <span class="drop">2.5 L Water Bag</span>
+            <span class="arrow" aria-hidden="true">→</span>
+            <span class="add">Compact Stove</span>
+          </li>
+        </ul>
+        <div class="acts">
+          <button type="button" class="btn btn-primary">Apply these 2 swaps</button>
+          <button type="button" class="btn">Dismiss</button>
+        </div>
+      </div>
+
+      <div class="advice" style="margin-top:10px; border-color:rgba(255,255,255,.10);
+                                  background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015));">
+        <div class="advice-h">
+          <span class="advice-t">1 item is packed but never used</span>
+          <span class="save" style="color:var(--text-warning)">+90 g</span>
+        </div>
+        <p class="tiny" style="margin:0">Dead weight on this trip's shape.</p>
+        <div class="acts">
+          <button type="button" class="btn">Unpack it</button>
+        </div>
+      </div>
+
+      <p class="tiny" style="margin:12px 0 0">
+        Advice is not a gate — <button type="button" class="link">open the pack</button>
+        to review the whole checklist.
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Pack advice</span>
+      <span class="card-sub">2 suggestions</span>
+    </div>
+    <div class="card-body">
+      <div class="wx">
+        <span aria-hidden="true">⚠️</span>
+        <span>Based on fallback conditions — live weather is unavailable.</span>
+      </div>
+
+      <button type="button" class="chip" aria-haspopup="dialog" aria-expanded="false" aria-label="Pack strategy: Recommended"
+              title="Pack strategy: Recommended">
+        <span aria-hidden="true">🎒</span><span>Recommended</span>
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+
+      <div class="advice" style="margin-top:11px">
+        <div class="advice-h">
+          <span class="advice-t">Rain is likely — add a pack cover</span>
+        </div>
+        <p class="tiny" style="margin:0">
+          Suggested from <strong>fallback</strong> conditions, so treat it as a hint,
+          not a forecast.
+        </p>
+        <div class="acts">
+          <button type="button" class="btn btn-primary">Add pack cover</button>
+        </div>
+      </div>
+
+      <p class="tiny" style="margin:12px 0 0">
+        <button type="button" class="link">Why am I seeing fallback data?</button>
+      </p>
+    </div>
+  </div>
+
+</div>
+
+<h2>2 · Empty states — designed first, not last</h2>
+<p class="note">These are the states that matter. A generated tip in either of these
+boxes is the failure mode this session already produced twice (a fabricated
+"High winds — gust risk" severity chip, and a distribution total that read
+<code>0g 0%</code> on a fully packed trip).</p>
+
+<div class="grid">
+
+  <div class="card">
+    <div class="card-head"><span class="card-title">Pack advice</span></div>
+    <div class="card-body">
+      <div class="empty">
+        <div class="empty-t">Nothing packed yet</div>
+        <p class="empty-s">
+          Once you tick items off, this card will suggest swaps that save weight.
+        </p>
+        <button type="button" class="btn btn-primary" style="margin-top:8px">
+          Start packing
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Pack advice</span>
+      <span class="card-sub">All set</span>
+    </div>
+    <div class="card-body">
+      <button type="button" class="chip" aria-haspopup="dialog" aria-expanded="false" aria-label="Pack strategy: Ultralight"
+              title="Pack strategy: Ultralight">
+        <span aria-hidden="true">🎒</span><span>Ultralight</span>
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="empty">
+        <div class="empty-t">Nothing worth swapping</div>
+        <p class="empty-s">
+          Your pack is already the lightest option for these conditions.
+        </p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<h2>3 · The replacement for the deleted highlight</h2>
+<p class="note">
+The bidirectional highlight dies with the card move, and for a real reason: the
+click fires from the <em>editing</em> list, while the summary card renders only in
+the modal's <code>summary</code> mode — so the row it would target does not exist.
+A cross-surface flash was a poor answer anyway. The share becomes permanent and
+inline on the category header instead, visible in every mode.
+</p>
+
+<div class="card" style="max-width:430px">
+  <div class="card-head">
+    <span class="card-title">Packed items</span>
+    <span class="card-sub">16 items · 3.5 kg</span>
+  </div>
+  <div style="padding:0">
+    <div class="gcat">
+      <span class="gcat-name">Clothing</span>
+      <span class="gcat-share">1.2 kg · 34%</span>
+    </div>
+    <div style="padding:0 12px 2px"><div class="gbar" style="width:34%"></div></div>
+    <div class="gcat" style="border-left-color:#a855f7; margin-top:8px">
+      <span class="gcat-name">Sleep</span>
+      <span class="gcat-share">0.8 kg · 23%</span>
+    </div>
+    <div style="padding:0 12px 10px"><div class="gbar" style="width:23%; background:#a855f7"></div></div>
+    <div class="gcat" style="border-left-color:#34d399">
+      <span class="gcat-name">Kitchen</span>
+      <span class="gcat-share">0.6 kg · 17%</span>
+    </div>
+    <div style="padding:0 12px 12px"><div class="gbar" style="width:17%; background:#34d399"></div></div>
+  </div>
+</div>
+
+<h2>4 · Where Category Distribution goes</h2>
+<p class="note">
+Into the Edit Pack modal's <strong>Summary</strong> segment — and only there. That
+segment is not a separate surface: it is <code>GearPackWidget</code> rendered
+read-only (<code>GearPackWidget.mjs:2018</code>). So the distribution becomes a
+section inside that render, and is never computed from a half-ticked checklist.
+</p>
+
+<div class="grid">
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Category distribution</span>
+      <span class="card-sub">moves here ↓</span>
+    </div>
+    <div class="card-body">
+      <table style="width:100%; border-collapse:collapse; font-size:12.5px">
+        <caption class="tiny" style="text-align:left; padding-bottom:8px">
+          Inside the modal · <code>summary</code> mode only
+        </caption>
+        <thead>
+          <tr style="color:var(--text-tertiary); text-align:left">
+            <th style="font-weight:600; padding:4px 0">Category</th>
+            <th style="font-weight:600; padding:4px 0; text-align:right">Weight</th>
+            <th style="font-weight:600; padding:4px 0; text-align:right">Share</th>
+          </tr>
+        </thead>
+        <tbody style="font-variant-numeric:tabular-nums">
+          <tr><td style="padding:5px 0; border-top:1px solid var(--border)">Clothing</td>
+              <td style="text-align:right; border-top:1px solid var(--border)">1.2 kg</td>
+              <td style="text-align:right; border-top:1px solid var(--border)">34%</td></tr>
+          <tr><td style="padding:5px 0; border-top:1px solid var(--border)">Sleep</td>
+              <td style="text-align:right; border-top:1px solid var(--border)">0.8 kg</td>
+              <td style="text-align:right; border-top:1px solid var(--border)">23%</td></tr>
+          <tr><td style="padding:5px 0; border-top:1px solid var(--border)">Kitchen</td>
+              <td style="text-align:right; border-top:1px solid var(--border)">0.6 kg</td>
+              <td style="text-align:right; border-top:1px solid var(--border)">17%</td></tr>
+          <tr><td style="padding:5px 0; border-top:1px solid var(--border); color:var(--text-secondary)">Everything else</td>
+              <td style="text-align:right; border-top:1px solid var(--border); color:var(--text-secondary)">0.9 kg</td>
+              <td style="text-align:right; border-top:1px solid var(--border); color:var(--text-secondary)">26%</td></tr>
+        </tbody>
+      </table>
+      <p class="tiny" style="margin:10px 0 0">
+        A settled report, shown when the pack is settled.
+      </p>
+    </div>
+  </div>
+
+  <div class="card reloc strike">
+    <div class="card-head">
+      <span class="card-title">Category distribution</span>
+      <span class="card-sub">leaves the canvas</span>
+    </div>
+    <div class="card-body">
+      <p class="tiny" style="margin:0">
+        Gone from the AT side stack. Replaced on the canvas by <strong>Pack
+        advice</strong>, which is the surface that can still change something.
+      </p>
+    </div>
+  </div>
+</div>
+
+<h2>Not in this mockup</h2>
+<p class="note">
+The strategy popover is stubbed closed — its outside-click containment ordering is
+a known regression (<code>Apply/Undo never reached their handlers</code>) and is
+not something to redraw casually. The card also <em>suggests</em> Ultralight
+rather than owning the setting: the chip stays in the pack too, and both controls
+write through the one owner, <code>_gearMode()</code> in <code>GearPackCore</code>.
+</p>
+
+</body>
+</html>
