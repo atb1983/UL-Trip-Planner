@@ -103,6 +103,22 @@
   }
   .acts { display: flex; align-items: center; gap: 10px; margin-top: 11px; }
 
+  /* Weather-triggered additions. TWO tiers, because the engine has two:
+     the requirement ladder ("Needed") and the advisory-only triggers
+     ("Suggested"). Collapsing them would overstate the plan — only the rain and
+     wind advisories are actually wired into the ladder. */
+  .tier {
+    flex: none; min-width: 74px; text-align: center;
+    padding: 3px 8px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  }
+  .tier-req { background: rgba(16,185,129,.16); color: var(--text-success); border: 1px solid rgba(16,185,129,.40); }
+  .tier-opt { background: var(--surface); color: var(--text-tertiary); border: 1px solid var(--border-strong); }
+  .why { color: var(--text-tertiary); font-size: 11.5px; }
+  .btn-mini { min-height: 44px; padding: 0 12px; margin-left: auto; font-size: 12px; }
+  .wx-picks { border-color: rgba(6,182,212,.32);
+              background: linear-gradient(180deg, rgba(6,182,212,.10), rgba(6,182,212,.02)); }
+
   /* ── Empty states. DESIGNED FIRST, per the plan: an advice card is where
         invention creeps in. "Nothing packed" and "nothing worth swapping"
         are DIFFERENT states and both are honest. ── */
@@ -171,7 +187,7 @@ rows, so it is available in <em>every</em> mode.</p>
   <div class="card">
     <div class="card-head">
       <span class="card-title">Pack advice</span>
-      <span class="card-sub">1 suggestion</span>
+      <span class="card-sub">4 suggestions</span>
     </div>
     <div class="card-body">
 
@@ -183,9 +199,42 @@ rows, so it is available in <em>every</em> mode.</p>
         <span class="chev" aria-hidden="true">▾</span>
       </button>
 
-      <div class="advice" style="margin-top:11px">
+      <div class="advice wx-picks" style="margin-top:11px">
         <div class="advice-h">
-          <span class="advice-t">Ultralight would save 180 g</span>
+          <span class="advice-t">3 items for this trip's conditions</span>
+        </div>
+        <p class="tiny" style="margin:0">
+          Overnight, with rain likely on 2 of your 3 days.
+        </p>
+        <ul class="swap">
+          <li>
+            <span class="tier tier-req">Needed</span>
+            <span class="add">Rain Shell</span>
+            <span class="why">rain</span>
+            <button type="button" class="btn btn-mini">Add</button>
+          </li>
+          <li>
+            <span class="tier tier-req">Needed</span>
+            <span class="add">Headlamp</span>
+            <span class="why">overnight</span>
+            <button type="button" class="btn btn-mini">Add</button>
+          </li>
+          <li>
+            <span class="tier tier-opt">Suggested</span>
+            <span class="muted">Packable Windbreaker</span>
+            <span class="why">wind</span>
+            <button type="button" class="btn btn-mini">Add</button>
+          </li>
+        </ul>
+        <p class="tiny" style="margin:10px 0 0">
+          <em>Needed</em> comes from the requirement ladder; <em>Suggested</em> is
+          advisory — most triggers do not become requirements.
+        </p>
+      </div>
+
+      <div class="advice" style="margin-top:10px">
+        <div class="advice-h">
+          <span class="advice-t">Switching to Ultralight would save 180 g</span>
           <span class="save">−180 g</span>
         </div>
         <p class="tiny" style="margin:0">Two swaps cover the whole difference.</p>
@@ -217,7 +266,7 @@ rows, so it is available in <em>every</em> mode.</p>
   <div class="card">
     <div class="card-head">
       <span class="card-title">Pack advice</span>
-      <span class="card-sub">1 suggestion</span>
+      <span class="card-sub">fallback conditions</span>
     </div>
     <div class="card-body">
       <div class="wx">
@@ -225,22 +274,36 @@ rows, so it is available in <em>every</em> mode.</p>
         <span>Based on fallback conditions — live weather is unavailable.</span>
       </div>
 
-      <button type="button" class="chip" aria-haspopup="dialog" aria-expanded="false" aria-label="Pack strategy: Recommended"
-              title="Pack strategy: Recommended">
+      <button type="button" class="chip" aria-haspopup="dialog" aria-expanded="false"
+              aria-label="Pack strategy: Recommended" title="Pack strategy: Recommended">
         <span aria-hidden="true">🎒</span><span>Recommended</span>
         <span class="chev" aria-hidden="true">▾</span>
       </button>
 
-      <div class="advice" style="margin-top:11px">
+      <div class="advice wx-picks" style="margin-top:11px">
         <div class="advice-h">
-          <span class="advice-t">Rain is likely — add a pack cover</span>
+          <span class="advice-t">2 items suggested from a guess</span>
         </div>
         <p class="tiny" style="margin:0">
-          Suggested from <strong>fallback</strong> conditions, so treat it as a hint,
-          not a forecast.
+          These triggers came from <strong>fallback</strong> conditions, so treat
+          them as a starting point, not a forecast.
         </p>
+        <ul class="swap">
+          <li>
+            <span class="tier tier-req">Needed</span>
+            <span class="add">Rain Shell</span>
+            <span class="why">rain <span class="tiny">(assumed)</span></span>
+            <button type="button" class="btn btn-mini">Add</button>
+          </li>
+          <li>
+            <span class="tier tier-req">Needed</span>
+            <span class="add">Headlamp</span>
+            <span class="why">overnight</span>
+            <button type="button" class="btn btn-mini">Add</button>
+          </li>
+        </ul>
         <div class="acts">
-          <button type="button" class="btn btn-primary">Add pack cover</button>
+          <button type="button" class="btn btn-primary">Add both</button>
         </div>
       </div>
 

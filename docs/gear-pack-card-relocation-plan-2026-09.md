@@ -121,7 +121,18 @@ Design decisions taken:
   card's headline is the *decision* ("Ultralight would save 180 g").
 - **It is advice, not a gate** — pre-deploy, the gear stack is where people go to
   pack, so keep an obvious route into the pack.
-- **Dead-weight advice is deliberately NOT in this card.** The Edit Pack modal
+- **Weather additions carry TWO tiers, and must.** The gear engine has two
+  distinct verdicts: the requirement ladder (`_detectMissingMandatory` /
+  `_mustReason`) and the advisory-only triggers. Per the engine doc only the
+  rain and wind advisories are actually wired into the ladder; most triggers stay
+  advisory. So the card labels them **Needed** vs **Suggested** rather than
+  presenting every trigger as a requirement — collapsing the two would overstate
+  the plan. The per-item *reason* text is the engine's own (`_kitRecReason`), read
+  rather than re-derived.
+- **Weather advice must announce when it is a guess.** Live weather is currently
+  unreachable from the browser (`b011ad8c`), so these triggers are being computed
+  from the fallback. The card states that, or it presents invented conditions as
+  fact.- **Dead-weight advice is deliberately NOT in this card.** The Edit Pack modal
   already owns it as a dedicated segment (`GP_EDIT_SEG_MODES` →
   `'deadweight'`, "used/unused audit"), so surfacing it here as well would put the
   same finding in two places with two different tones. The card is for what you
@@ -131,7 +142,16 @@ Design decisions taken:
 1. **Tapping a swap APPLIES it.** Resolved against a naive reading, below.
 2. **"Comfort" stays `recommended`** — no fourth mode. The three real modes keep
    their names; the copy maps onto them.
-3. **The strategy chip LIVES IN THE NEW CARD.** It moves out of the pack widget.
+3. **The card SUGGESTS A MODE, not only item swaps** — "Switching to Ultralight
+   would save 180 g" is a first-class suggestion, alongside the swaps it implies.
+4. **Weather-triggered additions ARE in scope.** The card proposes items the
+   trip's conditions imply: overnight → headlamp + shell, rain → rain shell, and
+   so on.
+5. **Apply writes immediately.** No confirm step, per the user's decision. Worth
+   re-testing on a real 16-item checklist: an accidental tap is one undo away at
+   best, and the shared confirmation dialog exists if that proves wrong.
+6. **The strategy chip LIVES IN THE NEW CARD** (and stays in the pack too — both
+   write through the single owner `_gearMode()`). It moves out of the pack widget.
    See the consequences in §5b.
 
 ### 5b. Two consequences that have to be designed, not discovered
