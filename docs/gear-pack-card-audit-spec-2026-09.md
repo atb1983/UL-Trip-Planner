@@ -372,3 +372,95 @@ existing `↩` treatment rather than inventing a glyph.
 
 Icons are decorative next to a visible label, so they take `aria-hidden="true"` —
 no accessible-name duplication.
+
+## 10. Hydration + nutrition reminder (PROPOSED — separate slice)
+
+The card should remind the user of the water and nutrition the trip implies, and
+offer to add them, because reaching them today means navigating to the hydration
+widget and tapping "Add to gear checklist" by hand.
+
+### 10.1 Most of this already exists, in BOTH directions
+
+`GearPackCore.mjs:100-114` documents the sync mode (`htfp_pack_mode`), owned in
+`GearPackCore` *beside the pack state it gates* because both sides read it:
+
+- **AUTO** (default) — the plan owns the rows. Water Carry / Food Rations /
+  Electrolyte Tabs are checklist entries kept in sync with the plan's amounts.
+- **MANUAL** — the user owns the list; rows enter only via "Add to gear checklist".
+
+And the reverse direction is already wired
+(`HydrationTrackerFullWidget.mjs:317-323`):
+
+> Reverse direction (pack -> planner): every pack mutation goes through
+> `GearPackCore._writeChecklist`, which dispatches `td:gear-closet-changed`; this
+> widget listens and re-reads the checklist, so packing a row in the pack
+> immediately updates the strip's packed count.
+
+**So the "the hydration widget must know" requirement is already met by an
+event.** The card adds no notification channel; it writes through the existing
+path and the listener does the rest. Building a second channel would create the
+second-writer problem this feature exists to avoid.
+
+What is genuinely new is a **second entry point**, not a new capability.
+
+### 10.2 The load-bearing detail: the checklist key IS the row name, amount included
+
+`HydrationScenario.deriveHydrationRows(result, t)` (`:356`) builds each row as:
+
+```js
+name: t('...waterCarry', 'Water Carry') + ' ' + result.totalWater.toFixed(1) + 'L',
+item: ..., weight: Math.round(result.totalWater * 1000),
+category: 'Cook & Hydration', weightType: 'consumable',
+_derivedHydration: true, _hydKey: 'water', _badge: 'auto'
+```
+
+The **amount is part of the row's identity**, and the checklist is keyed by row
+name. The planner then prunes stale plan-amount names when the plan changes, and
+recognises a row the user has taken ownership of, via a derived-row name pattern
+built from the same labels the rows are *written* with.
+
+Consequences the card must respect:
+
+- It must consume `deriveHydrationRows` output **verbatim**. A hand-built
+  "Water Carry 2.5L" that differs in spacing, locale or rounding is not
+  recognised as plan-derived, so it will not prune on a plan change and will not
+  reconcile under AUTO.
+- The number the card *displays* can go stale against the plan, because the plan
+  owns it. After any plan change the card re-reads; it never caches the figure.
+
+### 10.3 The card's action is conditional on `htfp_pack_mode`
+
+| mode | what the card says | action |
+|---|---|---|
+| AUTO | rows are already checklist entries, kept in sync | **none** |
+| MANUAL | "2.5 L water · 3 nutrition per day" | **Add to checklist** |
+
+Offering the add under AUTO would inject rows the user did not ask for; the
+"already included" copy under MANUAL would hide work the user still owns. The card
+**reads** `htfp_pack_mode` and never writes it — the planner's chip owns the write.
+
+### 10.4 Read the amounts; never compute them
+
+Sources, all owned elsewhere: `HydrationScenario.calculateScenario` /
+`tripDraftScenario` for the figures and `deriveHydrationRows` for the rows, then
+`GearPackCore.gearPackChecklistMutation` for the write. Amounts also scale with
+**effort grade**, which is a sanctioned seam (`EffortGrade`) — the card must not
+re-derive the grade either. Two surfaces computing liters for one trip is the
+failure this session has produced repeatedly.
+
+### 10.5 Same degraded-input banner
+
+Hydration scales with effort grade *and* weather, and both are currently
+degraded: live weather never leaves the browser (`b011ad8c`), and effort grade was
+the source of the fabricated wind advisory. These numbers are therefore built on
+fallback conditions today and need the same banner as the gear picks — not a
+second, differently-worded one.
+
+### 10.6 Scope
+
+One card spanning gear + hydration + nutrition, and the first cross-domain write
+path in this feature. Ship it **after** the gear advice card so a regression in the
+cross-domain write is attributable to it (§0.10, small tested vertical slice).
+Gate on: `src/services/HydrationScenario.tests.js`,
+`HydrationTrackerFullWidget` coverage for the added-row path, and the gear-parity
+gate if any ladder input changes (it should not).
