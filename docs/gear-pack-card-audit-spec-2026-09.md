@@ -250,7 +250,7 @@ selector**: no writes, no undo.
 
 | was | becomes | notes |
 |---|---|---|
-| Manual | **Manual** | unchanged; "your own pack" |
+| Manual | **Your pack** | label only; stored value stays `manual` |
 | Recommended | **Show Recommendations** | now a toggle |
 | Ultralight | **Show Ultralight** | now a toggle |
 
@@ -263,6 +263,44 @@ pattern to copy if the persisted *values* ever need renaming.
 
 **Persistence is already implemented** (`:1611` read, `:1626` write with
 validation against the three values). No work needed.
+
+### 9.1b "Your pack" is the BASE state, not a peer
+
+The popover is **a base state plus at most one overlay**, not three equal options.
+So "Your pack" carries **no switch pill** — a switch means "this overlay is
+showing", and its absence means "nothing is overlaid". It stays a `role="radio"`
+with `aria-checked`, so its selected state is announced identically to the other
+two; only the visual affordance differs. Without the pill the panel reads clearly:
+both switches off plus the plain row highlighted is Your pack.
+
+**Label only — no migration.** `td_gear_pack_strategy` keeps
+`manual | recommended | ultralight`. Renaming a *display* string is not a reason to
+rename a user data key (§4.3), and the read-side alias at `:1615`
+(`balanced -> recommended`) already shows how a real value rename is done when one
+is genuinely needed.
+
+**i18n keys whose EN + ES values change** — amend the existing keys, do not add
+new ones: `widget.gearpack.strategy.manual` (EN `js/i18n-dict.mjs:1260`),
+`.recommended` (`:1262`), `.ultralight` (`:1264`), and the `.manualHint` wording.
+The ES block is at `:7392-7397`.
+
+### 9.1c Found in passing — PRE-EXISTING, not introduced here
+
+`GearPackWidget.mjs:3190-3194` builds the strategy chip's **user-facing** label and
+icon from hardcoded literals, with no `_tGp`:
+
+```js
+var pcModeLbl = currentStrategy === 'manual' ? 'Manual'
+  : (currentStrategy === 'ultralight' ? 'Ultralight' : 'Recommended');
+var pcModeIco = currentStrategy === 'manual' ? '\uD83D\uDCCB' : ...
+```
+
+Two consequences: the label renders **untranslated on a Spanish boot** (§5.5), and
+the icons are hand-inlined emoji where the standing rule asks for `UL_ICONS` SVG
+(`\uD83C\uDF24\uFE0F` is U+1F324, inside the already-migrated U+1F321-U+1F32C
+family). It is the same row this work restyles, so folding it in is cheap — but it
+is **pre-existing debt**, recorded here rather than silently absorbed into the
+card's diff.
 
 ### 9.2 Removed controls
 
