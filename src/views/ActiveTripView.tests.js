@@ -11410,6 +11410,116 @@ tester.group('Group 34 — atUpdateCanvasTools builds pills + filters the ov gri
     'persisted-hidden slot still hidden under the override seed');
 });
 
+// ─── Group 34-C — the language-switch CYCLE, and the pill labels it broke ──
+// atUpdateCanvasTools is reached from globalArrangeActiveTripWidgets, which
+// the shell's i18n re-apply calls on every locale flip. It used to call
+// atReapplyI18n() back to translate the pills it had just injected — closing a
+// cycle with no convergence condition, measured on the built app at ~1,500
+// nested passes per switch. The labels are now resolved at BUILD time, so the
+// nested call is gone AND the pills are still correct in the active locale.
+// Both halves matter: the guard alone would leave every pill in English.
+tester.group('Group 34-C — pill labels resolve at build time; no nested re-apply', function () {
+  const ES = {
+    'dashboard.canvas.filter.weather': 'Clima',
+    'dashboard.canvas.filter.planning': 'Planificación',
+    'dashboard.canvas.filter.trips': 'Viajes',
+    'dashboard.canvas.filter.discovery': 'Descubrimiento',
+    'dashboard.canvas.filter.gear': 'Equipo',
+    'dashboard.canvas.filter.celestial': 'Astronomía',
+    'dashboard.canvas.filter.activity': 'Actividad',
+  };
+  function mkSlot(id, cat) {
+    const widget = { style: { display: '' }, getAttribute: function () { return null; } };
+    return {
+      id: id, style: { display: '' }, widget: widget,
+      getAttribute: function (n) { return n === 'data-widget-cat' ? cat : null; },
+      querySelector: function (sel) { return sel === ':scope > .widget' ? widget : null; },
+    };
+  }
+  function build(dict) {
+    const catContainer = { innerHTML: '' };
+    const bar = {
+      id: 'at-filters-bar', _attrs: {}, _clicks: [],
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+      addEventListener: function (t, fn) { this._clicks.push({ type: t, fn: fn }); },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+    };
+    const grid = (id, slots) => ({
+      id: id,
+      querySelectorAll: function (sel) { return sel === '[data-widget-cat]' ? slots.slice() : []; },
+    });
+    const focusGrid = grid('ov-focus-grid', [mkSlot('slot-insights-at', 'planning')]);
+    const secGrid = grid('ov-secondary-grid', [
+      mkSlot('slot-lunar-at', 'celestial'), mkSlot('slot-gearpack-at', 'gear'),
+    ]);
+    const sandboxWindow = makeDefaultSandboxWindow();
+    let reapply = 0;
+    sandboxWindow.globalT = function (key) {
+      return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key;
+    };
+    sandboxWindow.globalReapplyI18n = function () { reapply++; };
+    sandboxWindow.__document__ = {
+      getElementById: function (id) {
+        if (id === 'at-filters-bar') return bar;
+        if (id === 'at-canvas-tools') return {};
+        if (id === 'at-cat-pills') return catContainer;
+        if (id === 'ov-focus-grid') return focusGrid;
+        if (id === 'ov-secondary-grid') return secGrid;
+        return null;
+      },
+      addEventListener: function () {}, body: {}, head: {},
+    };
+    const sandbox = runOrchestratorInSandbox(sandboxWindow);
+    return { sandbox, catContainer, reapplyCount: () => reapply };
+  }
+
+  // 1. Spanish resolver → Spanish pills, with no nested walk.
+  const es = build(ES);
+  es.sandbox.window.atUpdateCanvasTools();
+  tester.assert(es.catContainer.innerHTML.indexOf('>Planificación</span>') !== -1
+    && es.catContainer.innerHTML.indexOf('>Astronomía</span>') !== -1
+    && es.catContainer.innerHTML.indexOf('>Equipo</span>') !== -1,
+    'pills carry their SPANISH labels resolved at build time (got: '
+      + es.catContainer.innerHTML.slice(0, 160) + ')');
+  tester.assert(es.catContainer.innerHTML.indexOf('>Planning</span>') === -1
+    && es.catContainer.innerHTML.indexOf('>Celestial</span>') === -1
+    && es.catContainer.innerHTML.indexOf('>Gear</span>') === -1,
+    'no pill is left in English when the resolver answers Spanish');
+  tester.assert(es.catContainer.innerHTML.indexOf('<span data-i18n="dashboard.canvas.filter.planning">') !== -1,
+    'the [data-i18n] hook is retained so the document walker still owns the string');
+  tester.assert(es.reapplyCount() === 0,
+    'atUpdateCanvasTools does NOT re-enter globalReapplyI18n (cycle edge removed) — got '
+      + es.reapplyCount() + ' call(s)');
+
+  // 2. No resolver → the English literal, never a raw key (the pre-bridge
+  //    behaviour the group's existing assertions already rely on).
+  const en = build({});
+  en.sandbox.window.atUpdateCanvasTools();
+  tester.assert(en.catContainer.innerHTML.indexOf('>Planning</span>') !== -1
+    && en.catContainer.innerHTML.indexOf('>Celestial</span>') !== -1
+    && en.catContainer.innerHTML.indexOf('>Gear</span>') !== -1,
+    'with no resolver the labels fall back to the English literals');
+  tester.assert(en.catContainer.innerHTML.indexOf('dashboard.canvas.filter.planning">dashboard.canvas.filter') === -1
+    && en.catContainer.innerHTML.indexOf('>dashboard.canvas.filter.') === -1,
+    'a missing dict entry never renders the raw key into the pill');
+  tester.assert(en.reapplyCount() === 0,
+    'the fallback path is equally cycle-free');
+
+  // 3. The stability the fix also buys: rebuilding with the same state and the
+  //    same locale must not rewrite the markup. With the old build, the walker
+  //    rewrote the label to the active locale and the next rebuild compared
+  //    Spanish against English, so the guard never matched and the filter bar
+  //    was rebuilt on every pass.
+  const stable = build(ES);
+  stable.sandbox.window.atUpdateCanvasTools();
+  const firstHtml = stable.catContainer.innerHTML;
+  stable.sandbox.window.atUpdateCanvasTools();
+  tester.assert(stable.catContainer.innerHTML === firstHtml,
+    'a repeat rebuild in the same locale is a no-op (the innerHTML guard now matches)');
+});
+
 // ─── Group 34-B — a COLLAPSED widget is still a visible card ────────────────
 // The AT collapses every "Everything else" slot to mini by default, so this
 // is the common case, not an edge one: a collapsed card keeps its header +

@@ -5750,9 +5750,21 @@ function atUpdateCanvasTools() {
     // in a [data-i18n] span, with the count as a sibling span (so the i18n
     // walker's textContent assignment can never wipe it). Categories without
     // a dict key render their plain label without the span.
+    //
+    // Resolved at build time from the active locale, for the same reason as
+    // DashboardView.globalUpdateCanvasTools: this function is reached from
+    // globalArrangeActiveTripWidgets, which the shell's i18n re-apply calls, so
+    // re-entering the walker here closed a cycle (measured at ~1,500 nested
+    // passes per language switch) and now returns early under the shell's
+    // re-entrancy guard. It also keeps the comparison below stable.
+    var labelText = meta.label;
+    if (meta.i18nKey && typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var resolvedLabel = window.globalT(meta.i18nKey);
+      if (resolvedLabel && resolvedLabel !== meta.i18nKey) labelText = resolvedLabel;
+    }
     var labelHtml = meta.i18nKey
-      ? '<span data-i18n="' + meta.i18nKey + '">' + meta.label + '</span>'
-      : meta.label;
+      ? '<span data-i18n="' + meta.i18nKey + '">' + labelText + '</span>'
+      : labelText;
     pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">'
       + meta.icon + ' ' + labelHtml + ' <span class="cat-count">' + catSet[ck] + '</span>'
       + '</button>';
@@ -5760,9 +5772,7 @@ function atUpdateCanvasTools() {
   // UX4: avoid destructive pill rebuild on every render (focus preservation).
   if (catContainer.innerHTML !== pillsHtml) {
     catContainer.innerHTML = pillsHtml;
-    // Translate the freshly injected category labels (same walker the
-    // locale toggle uses); skipped when the i18n bridge is unavailable.
-    atReapplyI18n();
+    // No atReapplyI18n() here on purpose — see above.
   }
 
   // Update the "All" pill counter and active state.

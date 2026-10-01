@@ -259,6 +259,24 @@ function _pickHeroSubQuote(locale) {
   return '';
 }
 
+// The hero's #dw-chips-hint teases the chip row painted DIRECTLY above it, so
+// its crew half must be the label that chip already carries — 'Solo' / 'N
+// people'. It used to print `atDraft.crew` raw and capitalise the first
+// character, and a draft's crew is a comma-separated list of MEMBER IDS, not
+// copy: the dashboard read "hike · __self__" (user report), i.e. a storage
+// token printed where two words of English were expected, right above a chip
+// that said "Solo". Ask the chip row's own formatter, at CALL time (the
+// DashboardView and TripSummaryChips includes have no fixed order against each
+// other). With no chip row loaded there is nothing to tease, so the part is
+// dropped rather than printed as an id.
+function _heroCrewHintLabel(crew) {
+  try {
+    var tsc = window.TripSummaryChips;
+    if (tsc && typeof tsc.formatCrew === 'function') return tsc.formatCrew(crew);
+  } catch (_) { /* no chip row — omit the part */ }
+  return '';
+}
+
 // Resolve a flat dashboard.* dialog key through window.i18nDict for the
 // active locale ({en, es} object entries, populated by DashboardView.html +
 // merged bridge keys). Falls back to the English fallback when the dict or
@@ -1909,9 +1927,26 @@ function globalUpdateCanvasTools() {
     // in a [data-i18n] span, with the count as a sibling span (so the i18n
     // walker's textContent assignment can never wipe it). Categories without
     // a dict key render their plain label without the span.
+    //
+    // The label text is resolved NOW, at build time, from the active locale —
+    // the hook stays so the document walker still owns the string, but the
+    // markup this function emits is already correct for the locale in effect.
+    // That is what lets the rebuild skip a walk of its own: it used to call
+    // globalReapplyI18n() here to translate what it had just injected, which
+    // closed a cycle with globalArrangeDashboardWidgets (measured at ~1,400
+    // nested passes and a 38.8s frame gap per language switch) and which the
+    // shell's re-entrancy guard now turns into a silent no-op. Resolving here
+    // means there is nothing left to re-walk, and it also makes the innerHTML
+    // comparison below stable: both sides are in the active locale instead of
+    // English-vs-translated, so a filter-bar rebuild stops thrashing.
+    var labelText = meta.label;
+    if (meta.i18nKey && typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var resolvedLabel = window.globalT(meta.i18nKey);
+      if (resolvedLabel && resolvedLabel !== meta.i18nKey) labelText = resolvedLabel;
+    }
     var labelHtml = meta.i18nKey
-      ? '<span data-i18n="' + meta.i18nKey + '">' + meta.label + '</span>'
-      : meta.label;
+      ? '<span data-i18n="' + meta.i18nKey + '">' + labelText + '</span>'
+      : labelText;
     pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">'
       + meta.icon + ' ' + labelHtml + ' <span class="cat-count">' + catSet[ck] + '</span>'
       + '</button>';
@@ -1925,11 +1960,10 @@ function globalUpdateCanvasTools() {
     // avoids unnecessary DOM thrash.
     if (catContainer.innerHTML !== pillsHtml) {
       catContainer.innerHTML = pillsHtml;
-      // Translate the freshly injected category labels (same walker the
-      // locale toggle uses); skipped when the i18n bridge is unavailable.
-      if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
-        try { window.globalReapplyI18n(); } catch (_) { /* i18n bridge optional */ }
-      }
+      // No walk here on purpose. The markup is already in the active locale
+      // (labels resolved above), so re-entering globalReapplyI18n() would
+      // re-run the whole widget-grid arrange that produced this call — the
+      // cycle measured at ~1,400 nested passes per language switch.
     }
   }
 
@@ -2503,8 +2537,9 @@ function globalMountDashboardView(canvasEl, props) {
               if (actLabel) hintParts.push(actLabel);
             }
             if (tripChipValues.crew) {
-              var crewLabel = String(tripChipValues.crew);
-              hintParts.push(crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
+              // Never the raw member list — see _heroCrewHintLabel.
+              var crewLabel = _heroCrewHintLabel(tripChipValues.crew);
+              if (crewLabel) hintParts.push(crewLabel);
             }
             hintEl.textContent = hintParts.length ? hintParts.join(' · ') : (atDraft ? 'Active trip' : 'No trip planned');
             // The hint ships `hidden` so no-trip loads never flash the

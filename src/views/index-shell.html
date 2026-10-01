@@ -1407,7 +1407,28 @@
     // static chrome but leaves every widget body in the previous language
     // until a full reload.
     var _i18nLastLocale = null;
+    // Re-entrancy guard. `_i18nLastLocale` below is assigned AFTER the arrange
+    // fan-out, so during a flip every nested level still observes the stale
+    // locale and re-arranges. `globalArrangeDashboardWidgets` reaches
+    // `globalUpdateCanvasTools`, which rebuilt the category filter pills and
+    // re-entered here to translate them — closing a cycle with no convergence
+    // condition: measured on the built app at ~1,400 nested passes and one
+    // 38.8s frame gap per language switch. Nested calls are the callee's own
+    // work, already covered by the walk this pass is running; returning early
+    // is what breaks the cycle. The pill markup now resolves its own labels at
+    // build time (DashboardView.mjs / ActiveTripView.mjs), so nothing that
+    // needed a nested walk is left untranslated.
+    var _i18nReapplying = false;
     window.globalReapplyI18n = function () {
+      if (_i18nReapplying) return;
+      _i18nReapplying = true;
+      try {
+        _globalReapplyI18nPass();
+      } finally {
+        _i18nReapplying = false;
+      }
+    };
+    function _globalReapplyI18nPass() {
       // Merge window.i18nDict (populated by DashboardView.html's inline
       // script + other views) into the bridge dict so dashboard-specific
       // keys (dashboard.hero.*, dashboard.canvas.*, dashboard.widget.*)
@@ -1442,7 +1463,7 @@
         }
       }
       _i18nLastLocale = locale;
-    };
+    }
     document.addEventListener('DOMContentLoaded', () => {
       window.globalReapplyI18n();
     });
