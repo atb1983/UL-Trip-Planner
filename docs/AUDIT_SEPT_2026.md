@@ -4738,6 +4738,8 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-77** → §25.77 | Seven surfaces named the home base seven different ways, two of them with raw coordinates | D104 (C4, C5) | medium | PR-SEP-64 |
 | **PR-SEP-78** → §25.78 | The gear reminder demanded a pack "before starting" for a step the app never gates | D105 (C6) | medium | PR-SEP-64 |
 | **PR-SEP-79** → §25.79 | D103 fixed only placeholders, and one caller emptied the slot, defeating D99 | D106 (C1, C5) | high | PR-SEP-64 |
+| **PR-SEP-89** → §25.89 | Deleting a source left its built copy live in `public/` forever, and nothing watched tracked source for the same drift | D116 (C5) | high | PR-SEP-81 |
+| **PR-SEP-90** → §25.90 | The strategy popover's rows declared the same flex-direction twice, so each option rendered as a stack | D117 (C5) | low | PR-SEP-73 |
 
 What each PR must carry, per `AGENTS.md`:
 
@@ -5679,6 +5681,19 @@ disagree can be fixed deliberately.
 
     **Both halves mutation-proved.** Reverting the owned-row read fails with `got ["0g","0g","0g"]` plus
     the neutral-bar assertion; restoring the pre-clear fails the slot-contract assertion.
+48. **The strategy popover's rows each rendered as a three-block stack instead of one row (D117).** User report: the
+    rows of the pack's strategy popover should keep their elements on one line. The markup was already correct — icon,
+    body, switch — so the defect was entirely in the **cascade**. The base `.gp-strat-radio` rule declares
+    `flex-direction:column`; the later rule that introduces the icon and the switch declares `display:flex` and never
+    restates the direction. Same specificity, base first: the override wins `display` and **loses** `flex-direction`,
+    so the row stayed a column and each option read as three stacked blocks. Measured in Chromium against the served
+    widget: the three rows stood **71.9 / 97.9 / 81.6px** tall instead of **50.6px** each, and the popover's row stack
+    was 259.5px against 159.8px. This is the same shape as PR-SEP-73's ordering bug: the control's *behaviour* was
+    right and only its *arrangement* was wrong, so every test that clicked it passed. Note the mockup that this CSS was
+    derived from (`proposal/pack-advice-card.html`) never had the defect — its `.pop-row` is `display:flex` with no
+    direction override — which is why the mockup and the shipped widget disagreed and neither review caught it.
+
+
 ## 19. How to re-run this audit
 
 Every number in this document is reproducible from the repository. The procedure, in order:
@@ -16225,3 +16240,83 @@ Delete `prune:served` from `postbuild` to stop pruning (restoring pruned files m
 longer exists — they are not recoverable from the repo, only from a build cache). Remove `audit:dead-source` from
 `check:all`/`check:gates` to stop gating. `git checkout` restores every removed tracked file; the gitignore lines are
 additive. No persisted state, no schema, and no user data is touched by any of this.
+
+
+### 25.90 PR-SEP-90: The strategy popover's rows declared `flex-direction` twice, so each option rendered as a stack
+
+**New** · low · series index: §17 · **spec: §25.90** · fixes §18 **D117**.
+
+#### The defect, measured
+
+User request: *"keep elements of the row in 1 line."* The three rows of the pack's strategy popover
+(`#gp-strat-pop`) were rendering their icon, their text body and their switch pill on **three separate
+lines**, so each of the three options read as a small vertical stack rather than as a row.
+
+The markup was never wrong. `_gpStrategyPopHtml` already emitted
+`icon → .gp-strat-radio-body → .gp-strat-radio-sw` in that order, and the row was already a `role="radio"`
+in a `radiogroup`. The defect was entirely in the **cascade**, inside the widget's own card-local CSS string:
+
+```js
+// the BASE rule (pre-existing)
+'.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; … }'
+// the LAYOUT override that adds the icon + switch
+'.gp-strat-radio { display:flex; align-items:flex-start; gap:7px; }'
+```
+
+Both selectors are `.gp-strat-radio` — **identical specificity** — and the base comes first, so the override
+wins on `display` and **loses on `flex-direction`**, which it never states. The row therefore stayed a
+column. A stale property in an earlier rule, silently surviving a later rule that meant to replace the whole
+declaration.
+
+Measured in Chromium against the served widget (`.freebuff/gp-strat-row-line.cjs`):
+
+| row | before | after |
+|---|---|---|
+| Your pack | 71.9px, 2 bands | **50.6px, 1 band** |
+| Show Recommendations | 97.9px, 3 bands | **50.6px, 1 band** |
+| Show Ultralight | 81.6px, 3 bands | **50.6px, 1 band** |
+| row stack height | 259.5px | **159.8px** |
+
+#### Why nothing caught it
+
+The same shape as PR-SEP-73's ordering bug, from the other direction: the control's **behaviour** was
+correct, so every test that clicked it passed. The popover group in `GearPackWidget.tests.js` asserts
+markup (three radios, three icons, two switches, the base row without one) and operation (opening,
+choosing, dismissing) — none of which can see an arrangement.
+
+The mockup this CSS was derived from (`proposal/pack-advice-card.html`) **never had the defect**: its
+`.pop-row` is `display: flex` with no direction override at all. So the proposal and the shipped widget
+disagreed, which is precisely the drift a mockup is supposed to catch — and could not, because the
+shipped side had acquired a second declaration the mockup had never seen. The proposal is left unchanged
+(it was already right); the shipped rule is what had to be corrected.
+
+#### The fix
+
+The override now restates the direction it depends on:
+
+```js
+'.gp-strat-radio { display:flex; flex-direction:row; align-items:flex-start; gap:7px; }'
+```
+
+Stating the property the row's layout actually depends on, rather than relying on it being absent from an
+earlier rule, is the durable form. Two tests, because the two halves fail differently:
+
+- **A cascade test** (`GearPackWidget.tests.js`) collects every `.gp-strat-radio { … }` declaration and
+  reads the **LAST** one — the rule the cascade applies. It asserts `flex-direction:row` on that rule. A
+  test asserting the string `flex-direction:row` appears *anywhere* in the block would have **passed
+  against the broken CSS**, because the base rule still contained `column`; that mistake is the whole bug.
+  Mutation-proved: restoring `column` in the override fails this assertion and nothing else (1654/1).
+- **A geometry test** (`.freebuff/gp-strat-row-line.cjs`) mounts the real widget in Chromium and measures
+  the rendered rows: one band per row, the icon on the title's line, and `icon → body → switch` in
+  left-to-right order. It decodes the three `UL_ICONS` paths **from `src/utils/UiKit.html`**, because the
+  registry is published by a shell include and a bare widget mount has no `window.UL_ICONS` — without that
+  step `_gpModalIcon` returns `''` and the probe would measure a row with no icons and call it correct.
+  Bands are decided by **interval overlap**, not centre proximity: a top-aligned flex row deliberately
+  gives a 15px switch and a 33px body different centres on the same line, so a centre test reports a
+  correct one-line row as two. Mutation-proved: reverting the rule in the served copy fails 11 of 12 checks.
+
+#### Rollback
+
+Revert `GearPackWidget.mjs` and rebuild. No persisted state, no schema, no user data; the popover's
+behaviour, roles, i18n keys and stored values are untouched — this is purely the arrangement inside a row
+that was already a single flex container.
