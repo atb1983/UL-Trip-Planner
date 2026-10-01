@@ -6503,6 +6503,25 @@ async function runTests() {
       'and each mode states what it does to the list in one line');
     t.assert((m0.match(/aria-checked="true"/g) || []).length === 1,
       'exactly one radio is aria-checked (the active mode)');
+    // A row's icon, its text body and its switch share ONE line. The base
+    // `.gp-strat-radio` rule declares `flex-direction:column`, and the layout
+    // override that adds the icon + switch is the SAME specificity and comes
+    // later — so it wins for `display` and LOSES for `flex-direction` unless it
+    // restates it. Measured: the three rows rendered 71.9 / 97.9 / 81.6px tall
+    // instead of 50.6px each, every option reading as a stack rather than a row.
+    //
+    // A test has to read the LAST rule that sets the property, exactly as the
+    // cascade does. Asserting that the string `flex-direction:row` appears
+    // anywhere would have passed against the broken CSS, because the base rule
+    // still contained `column`.
+    // Collect EVERY `.gp-strat-radio { … }` declaration (the CSS is a string
+    // literal, so the rules are text) and read the LAST one, which is the one the
+    // cascade applies.
+    const stratRules = mjsSrc.match(/\.gp-strat-radio \{[^}]*\}/g) || [];
+    const winning = stratRules[stratRules.length - 1] || '';
+    t.assert(/flex-direction:row/.test(winning),
+      'the last .gp-strat-radio rule is a ROW — icon, body and switch share one line '
+      + '(got: ' + (winning.match(/flex-direction:\s*\w+/) || ['none'])[0] + ')');
     // Attribute order is not part of the contract, so the assertion reads the
     // radio's own tag rather than assuming which attribute comes first.
     const recRadio = /<button[^>]*data-gp-strategy="recommended"[^>]*>/.exec(m0);
