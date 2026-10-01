@@ -5786,7 +5786,10 @@ import { createGearPackEditModalController, injectGearPackEditModalStyles, rende
       // pack" — so only the VISUAL is switch-like; two mutually exclusive
       // aria-pressed switches could not express that base state, and would
       // break the roving tabindex this control already uses.
-      '.gp-strat-radio { display:flex; align-items:flex-start; gap:7px; } ' +
+      // `flex-direction:row` is stated HERE because the base rule above leaves
+      // `column`, and the icon + body + switch were therefore stacking one per
+      // line instead of sharing one — the row read as three stacked blocks.
+      '.gp-strat-radio { display:flex; flex-direction:row; align-items:flex-start; gap:7px; } ' +
       '.gp-strat-radio-ico { flex:none; display:inline-flex; margin-top:1px; color:var(--text-tertiary,#94a3b8); } ' +
       '.gp-strat-radio.is-active .gp-strat-radio-ico { color:var(--accent,#06b6d4); } ' +
       '.gp-strat-radio-sw { flex:none; width:26px; height:15px; margin:2px 0 0 auto; position:relative; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); } ' +
