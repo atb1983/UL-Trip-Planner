@@ -122,28 +122,45 @@ Design decisions taken:
 - **It is advice, not a gate** — pre-deploy, the gear stack is where people go to
   pack, so keep an obvious route into the pack.
 
-Open questions still unanswered:
+### Decisions (answered by the user)
 
-1. **Does tapping a swap apply it, or only name it?** Default: **name it only.**
-   Auto-applying rewrites someone's checklist and needs explicit consent.
-2. **Is "prioritizing comfort" just `recommended`?** Default: **yes** — map the
-   copy onto the three real modes rather than inventing a fourth. A real comfort
-   mode is a much larger change: it flows through `LAYER_SETS`, the tier ladders,
-   the catalog's `strategies` axis, and the gear-parity gate that checks 5,184
-   plans. Not in this change.
-3. **Where does the strategy chip live?** It is currently in the pack widget. Two
-   controls for one setting is the nested-control / dual-owner problem — either
-   the card becomes the chip's home and the pack's reads from it, or the card
-   proposes a mode rather than owning it.
+1. **Tapping a swap APPLIES it.** Resolved against a naive reading, below.
+2. **"Comfort" stays `recommended`** — no fourth mode. The three real modes keep
+   their names; the copy maps onto them.
+3. **The strategy chip LIVES IN THE NEW CARD.** It moves out of the pack widget.
+   See the consequences in §5b.
 
-## 6. Working notes
+### 5b. Two consequences that have to be designed, not discovered
 
-- `src/views/ActiveTripView.html` sits next to another session's uncommitted
-  work in the shared checkout. Touch only the `at-side-category-content` host and
-  its collapse rule; stage nothing else from that file.
-- Pre-existing baseline: `src/panels/panel-content.tests.js` has 3 known
-  failures unrelated to gear.
-- Related finding, same area, documented separately:
-  [`weather-live-fetch-unreachable-2026-09.md`](./weather-live-fetch-unreachable-2026-09.md)
-  — live weather never leaves the browser, which also means the gear engine's
-  weather context is currently the fallback, not real weather.
+**(a) "Apply" must mean the SWAP, not the mode — or it breaks a standing rule.**
+There is an existing user rule: `recommended` is a LIST action that **writes
+nothing** (no checklist row, no ghost, no worn state), and `ultralight` is the one
+mode that still rebuilds the pack. So a single "Apply" button on the advice card
+would, in two of three modes, promise a mutation the app is contractually forbidden
+to perform.
+
+The resolution is to keep the two ideas apart:
+
+- **Per-swap apply (always explicit, always writes):** add `Y`, uncheck `X` —
+  two visible rows, via the single owner `gearPackChecklistMutation`. Available in
+  every mode, because it is the user naming two specific items.
+- **Mode apply (Ultralight only):** the existing wholesale rebuild, unchanged. No
+  new behaviour.
+
+An "Apply" affordance that silently does nothing in two modes is worse than no
+button, so the card must not offer one that does.
+
+**(b) Moving the chip out of the pack costs the pack its strategy control.**
+The chip (`.gp-strat-chip` / `#gp-strat-trigger`) is currently inside the pack
+widget, which is where strategies are chosen. If its home becomes the advice card,
+then anyone inside the pack who wants to switch strategy has to leave the pack.
+The advice card sits in the AT side stack, so this is a real discoverability
+regression unless the two stay adjacent or the card is also reachable from the
+pack. One control, one home — but the home has to be where the decision is made.
+
+Also carry over the known fragility: the strategy popover's outside-click
+dismissal previously sat *between* the trigger and its own contents' handlers, so
+every control inside it was swallowed (`Apply/Undo never reached their handlers`).
+Any move of this chip must keep that containment ordering, and the "real ancestor
+chain" test (`GearPackWidget.tests.js`) is the one that catches it — a
+one-selector `closest` mock cannot.
