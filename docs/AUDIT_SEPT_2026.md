@@ -4740,17 +4740,17 @@ performance findings and are specified at §25.60–§25.66.
 | **PR-SEP-79** → §25.79 | D103 fixed only placeholders, and one caller emptied the slot, defeating D99 | D106 (C1, C5) | high | PR-SEP-64 |
 | **PR-SEP-80** → §25.80 | The pack kept its own weight table beside the engine's, and the engine's carry entry was dead | D107 (C1) | medium | PR-SEP-64 |
 | **PR-SEP-81** → §25.81 | Nothing could say which build a tab loaded, so a stale-module report looked like a live bug | D108 (C5) | medium | PR-SEP-64 |
-| **PR-SEP-82** → §25.82 | 146 globals had several writers and nothing counted them, so the namespace grew silently | D109 (C1) | medium | PR-SEP-64 |
-| **PR-SEP-83** → §25.83 | Include order had no contract at all, and one real dependency was load-bearing and undocumented | D110 (C1) | medium | PR-SEP-64 |
-| **PR-SEP-84** → §25.84 | The app's most-read global had six writers and three different meanings, one of which poisoned it | D111 (C1) | high | PR-SEP-82 |
+| **PR-SEP-82** → §25.82 | 146 globals had several writers and nothing counted them, so the namespace grew silently **— landed `9ec4b949`** | D109 (C1) | medium ✅ | PR-SEP-64 |
+| **PR-SEP-83** → §25.83 | Include order had no contract at all, and one real dependency was load-bearing and undocumented **— landed `9ec4b949`** | D110 (C1) | medium ✅ | PR-SEP-64 |
+| **PR-SEP-84** → §25.84 | The app's most-read global had six writers and three different meanings, one of which poisoned it **— landed `e0a05d2e`** | D111 (C1) | high ✅ | PR-SEP-82 |
 | **PR-SEP-85** → §25.85 | The pack was a category the engine never planned, so its recommendation had no column to render in | D112 (C1, C5) | medium | PR-SEP-74 |
 | **PR-SEP-86** → §25.86 | Every sport inherited the hiking clothes, the windbreaker was a wind-only answer, and no row is checked for reachability | D113 (C4, C5) | medium | PR-SEP-74 |
-| **PR-SEP-87** → §25.87 | The trip's lifecycle was six writers re-spelling four transitions, and two includes declared the same name — one of which killed the whole script block | D114 (C1, C5) | high | PR-SEP-84 |
+| **PR-SEP-87** → §25.87 | The trip's lifecycle was six writers re-spelling four transitions, and two includes declared the same name — one of which killed the whole script block **— landed `e0a05d2e`** | D114 (C1, C5) | high ✅ | PR-SEP-84 |
 | **PR-SEP-88** → §25.88 | The freshness suite asked a moving tree a yes/no question, and its own cleanup could silently revert a colleague's save | D115 (C5) | high | PR-SEP-81 |
 | **PR-SEP-89** → §25.89 | Deleting a source left its built copy live in `public/` forever, and nothing watched tracked source for the same drift | D116 (C5) | high | PR-SEP-81 |
-| **PR-SEP-90** → §25.90 | The strategy popover's rows declared the same flex-direction twice, so each option rendered as a stack | D117 (C5) | low | PR-SEP-73 |
-| **PR-SEP-91** → §25.91 | An inlined include cannot `import`, and three documents said otherwise — so a fix passed its suite, built clean, and shipped a call to nothing | D118 (C3, C7) | high | PR-SEP-60 |
-| **PR-SEP-92** → §25.92 | The Briefing card's collapse went through a private copy that never persisted, and the workaround for it outlived the fix | D119 (C1, C5) | high | PR-SEP-91 |
+| **PR-SEP-90** → §25.90 | The strategy popover's rows declared the same flex-direction twice, so each option rendered as a stack **— landed `6c59e2f3`** | D117 (C5) | low ✅ | PR-SEP-73 |
+| **PR-SEP-91** → §25.91 | An inlined include cannot `import`, and three documents said otherwise — so a fix passed its suite, built clean, and shipped a call to nothing **— landed `331ba2c9`** | D118 (C3, C7) | high ✅ | PR-SEP-60 |
+| **PR-SEP-92** → §25.92 | The Briefing card's collapse went through a private copy that never persisted, and the workaround for it outlived the fix **— landed `8565913f`** | D119 (C1, C5) | high ✅ | PR-SEP-91 |
 
 What each PR must carry, per `AGENTS.md`:
 
@@ -5803,6 +5803,9 @@ disagree can be fixed deliberately.
     `tdSuppressFlash` and `_tdEnvPreviewDay` have six writers each, and `lastApiResult` is read by 32 files).
     Stopping at the import graph is how this stayed invisible: the ESM layer is policed by `audit:window-namespace`
     and the freshness manifest, while the namespace the app actually runs on was policed by nothing.
+
+**✅ LANDED `9ec4b949`.** `audit:global-ownership` counts writers per global as FILES and fails on growth only. Its anti-no-op floor has two halves because the first was measured being fooled: renaming `window.` to `winDoW.` in ONE file cost the sweep one global out of 1,717 and moved the split count NOT AT ALL, so the gate passed while that file had stopped publishing anything. 14 named (file, global) probes keep that visible; the gate's stated limit — a break in an unprobed file is invisible to it — is recorded rather than hidden.
+
 41. **Include order had no contract, and the one real dependency was load-bearing and undocumented (D110).**
     `check:index-shell-graph` checks cycles and resolvability, never order. The tree has 189 includes and exactly
     ONE evaluation-time order coupling — `_shared-panel.mjs → HistoryPanel.mjs` (`window._sharedPanel`), where
@@ -5811,6 +5814,8 @@ disagree can be fixed deliberately.
     `.html`, never `.mjs` (so `include('src/views/DashboardView')` is `DashboardView.html`), and the server-side
     layering exception is `server/api/export.routes.mjs` (the only route issuing raw driver ops, legitimately —
     see §25.82).
+
+**✅ LANDED `9ec4b949`.** `audit:include-order` reports every include that publishes a window global while it evaluates and a later include READS it at its own evaluation time: 116,826 raw name-reuse pairs and 165 window-global pairs collapse to exactly ONE real coupling, now a documented probe. Two probe families, because two scanner families can break independently — RESOLUTION (the extension-first resolver defect this gate shipped with) and COUPLING.
 
 42. **The app's central cache had six writers and three meanings, and nothing said which was current (D111).**
     `window.lastApiResult` was read by 32 files and written by 6, with no stated invariant — it was "the current
@@ -5821,6 +5826,8 @@ disagree can be fixed deliberately.
     `GlobalCore.html`'s top-level `var lastApiResult = null` IS the window property (a classic-scope `var`), which is a
     declaration, not a competing mutation — and that distinction is now written down rather than folklore. Fixed by
     PR-SEP-84, which also proved that a private field inside the new store was the wrong design (see §25.84).
+
+**✅ LANDED `e0a05d2e`.** One owner with three intents; the harmful `ensureObject()` — a local null-guard that published `{}` into the shared record, turning "no trip" into a truthy empty trip for every other reader — is gone. The mirror IS the state: a private field diverged from the property that ~32 readers and every test fixture actually use, which cost 28 tests before it was found.
 
 43. **The pack was a category the engine never planned, so its own recommendation had nothing to render in (D112).**
     PR-SEP-74 put two `carry` rows in the catalog ("we should have a backpack recommended, at the very least a
@@ -5858,6 +5865,8 @@ disagree can be fixed deliberately.
     block**: the store never evaluates, `window.TripLifecycle` is `undefined` forever, and no test noticed because
     every suite ran each store in its own context. A second collision (`function defaultStorage`, a legal
     redeclaration) was quietly clobbering instead. Neither existed before this work and no gate measured either.
+
+**✅ LANDED `e0a05d2e`.** One three-state machine (`none`/`locked`/`completed`) with exactly four transitions. `complete()` drops the lock — the finish flow tears the keys down first, so preserving the locked projection re-persisted the lock the teardown had just removed, a regression this migration introduced and its own test caught. `unlock()` never touches completion, because `locked=false + completed=true` IS the finished trip. Measured after: zero write sites remain for any of the three properties, outside their own stores.
 
 46. **The suite that guards the build could not survive the build, and its cleanup could destroy a colleague's work
     (D115).** `scripts/check-public-freshness.tests.js` and `scripts/build-stamp.tests.js` assert on the BUILT
@@ -5906,6 +5915,8 @@ disagree can be fixed deliberately.
     derived from (`proposal/pack-advice-card.html`) never had the defect — its `.pop-row` is `display:flex` with no
     direction override — which is why the mockup and the shipped widget disagreed and neither review caught it.
 
+**✅ LANDED `6c59e2f3`.** One property: the layout override now restates `flex-direction:row`. Mutation-proved twice — the cascade assertion fails when the direction is reverted (1654/1), and a browser probe of the served widget fails 11 of 12 checks. The cascade test reads the LAST matching rule, because a test asserting the value appears *anywhere* in the block passes against the broken CSS; that mistake IS the bug.
+
 
 49. **An inlined include cannot `import`, and three documents said otherwise (D118).** `server/build-legacy-pipeline.js`
     strips every `import` line out of an `.mjs` include that is INLINED, on purpose (some included files carry Node
@@ -5921,6 +5932,8 @@ disagree can be fixed deliberately.
     `index-shell.html` itself and failed on its first run against a live instance: `active-trip/calculations.mjs` imports
     `isPluginEnabled` and only resolves because `state.mjs` is included one line above it declaring the same top-level
     name — an order dependency wearing an import's clothes, recorded rather than fixed.
+
+**✅ LANDED `331ba2c9`.** `audit:inlined-imports` classifies each include as inlined-vs-module-script from `index-shell.html` itself and fails on growth, including a baselined file gaining *another* import. It found a live instance on its first run: `active-trip/calculations.mjs` imports `isPluginEnabled` and only resolves because `state.mjs` is included one line above it declaring the same top-level name — an order dependency wearing an import's clothes, recorded with its cause and deliberately not fixed.
 
 50. **The Briefing card's collapse ran on a private copy that never persisted, and the workaround built for it
     outlived the capability it worked around (D119).** `BriefingPanel.mjs` carried its own implementation of the
@@ -5938,6 +5951,32 @@ disagree can be fixed deliberately.
     mounts on pages that load no gear widget and the bridge would otherwise be `undefined` there — **a bridge that exists
     only when an unrelated consumer happened to be loaded is not a bridge**. Mutation-proved in a real browser against the
     served shell: 5 of 12 checks fail on the copy, 0 on the bridge.
+
+51. **The strategy menu borrowed the page's text tokens while painting its own background, so the two small tiers were
+    under the AA floor in every theme (D120).** `.gp-strat-pop` hardcodes its gradient (`#16203a → #101827`), so
+    every colour inside it must be measured against THAT, and all of them were `var(--text-tertiary, #94a3b8)` — a
+    PAGE token, chosen for the PAGE background. The fallback is what the design was eyeballed against and it is three
+    stops lighter than the value the app resolves, so the bug is invisible to anything that reads the source: with the
+    token present the heading (**8.5px**) and the row hint (**9.5px**) painted at **3.39:1**, and `index-shell.html`
+    ships **17 colour tints** that each define their own tertiary, the worst being `terra` at **2.92:1** (a brown brand
+    colour, `#a84e32`, chosen for a big surface). Both tiers are normal text, so the floor is 4.5:1 — the menu failed it
+    in all 17 themes and passed it in none. The `--off` (no forecast) row compounded it: `opacity:0.55` composited the
+    same colours down to **3.4:1**, on the row whose only job is to say *why* it is unavailable. **A surface that
+    hardcodes its background owns its palette**; the three values now live on `.gp-strat-pop` beside the gradient and
+    measure 16.0 / 7.5 / 8.7:1 against its lighter stop, with the dimmed row at 4.56:1. The measurement method is
+    §25.93, and it is reusable beyond this menu.
+
+52. **Four surfaces caption one list, and the thing that moved them was a re-MOUNT (D121).** The Edit Pack canvas, its
+    footer progress card, the weight card and the pack-advice card all describe the same pack. They were kept in step by
+    *where* a change happened to be noticed — every writer re-mounted the canvas, and the canvas re-mounted the rest —
+    which fails in both directions: a write that does not repaint the canvas (the advice card's own actions, a
+    side-column Apply) left the footer frozen, and a change with **no write at all** (a strategy switch rewrites the
+    MODE and nothing else) moved the canvas while the other three stayed put (user report: switch manual → "Show
+    Recommendations" and the footer still read "No items in your checklist yet", every bulk action disabled, badge `0`).
+    A canvas re-mount is not a fact about the list; it is a fact about one surface's render. §25.94 replaces it with
+    the one channel the two owners of the list already sit on.
+
+**✅ LANDED `8565913f`.** One owner through a frozen `window.CardToggle` bridge, loaded explicitly by `index-shell.html` because the Briefing mounts on pages that load no gear widget — a bridge that exists only when an unrelated consumer happened to be loaded is not a bridge. The re-render's manual `wasExpanded` click is DELETED, not bypassed: with the key re-applying the state, the click inverted a correct state and the card sprang open on every signal.
 
 ## 19. How to re-run this audit
 
@@ -16549,7 +16588,7 @@ the running system is a fix whose verification cost is unbounded**, and the chea
 
 ### 25.82 PR-SEP-82: 146 globals had several writers and nothing counted them
 
-**Fixes** audit §18 **D109** (C1) · medium · no dependencies · series index: §17 · **spec: §25.82** ·
+**Fixes** audit §18 **D109** (C1) · medium · no dependencies · series index: §17 · **spec: §25.82** · **landed `9ec4b949`** ·
 
 #### Problem
 
@@ -16623,7 +16662,7 @@ visible and stops it rising.
 
 ### 25.83 PR-SEP-83: Include order had no contract, and the one real dependency was undocumented
 
-**Fixes** audit §18 **D110** (C1) · medium · no dependencies · series index: §17 · **spec: §25.83** ·
+**Fixes** audit §18 **D110** (C1) · medium · no dependencies · series index: §17 · **spec: §25.83** · **landed `9ec4b949`** ·
 
 #### Problem
 
@@ -16707,7 +16746,7 @@ follow-up.
 
 ### 25.84 PR-SEP-84: The app's most-read global had six writers and three meanings
 
-**Fixes** audit §18 **D111** (C1) · high · depends on PR-SEP-82 · series index: §17 · **spec: §25.84** ·
+**Fixes** audit §18 **D111** (C1) · high · depends on PR-SEP-82 · series index: §17 · **spec: §25.84** · **landed `e0a05d2e`** ·
 
 #### Problem
 
@@ -16972,7 +17011,7 @@ tests fail on the revert, which is the point — they pin the answers the user a
 
 ### 25.87 PR-SEP-87: The trip's lifecycle has one owner, four transitions, and no half-written pair
 
-**Fixes** audit §18 **D114** (C1, C5) · high · depends on PR-SEP-84 · series index: §17 · **spec: §25.87**.
+**Fixes** audit §18 **D114** (C1, C5) · high · depends on PR-SEP-84 · series index: §17 · **spec: §25.87** · **landed `e0a05d2e`**.
 
 #### The defect, measured
 
@@ -17287,7 +17326,7 @@ additive. No persisted state, no schema, and no user data is touched by any of t
 
 ### 25.90 PR-SEP-90: The strategy popover's rows declared `flex-direction` twice, so each option rendered as a stack
 
-**New** · low · series index: §17 · **spec: §25.90** · fixes §18 **D117**.
+**Landed `6c59e2f3`** · low · series index: §17 · **spec: §25.90** · fixes §18 **D117**.
 
 #### The defect, measured
 
@@ -17366,7 +17405,7 @@ that was already a single flex container.
 
 ### 25.91 PR-SEP-91: An inlined include cannot `import`, and three documents said otherwise
 
-**New** · high · series index: §17 · **spec: §25.91** · fixes §18 **D118**, and corrects §24.11.2 **#5**.
+**Landed `331ba2c9`** · high · series index: §17 · **spec: §25.91** · fixes §18 **D118**, and corrects §24.11.2 **#5**.
 
 #### The defect
 
@@ -17443,7 +17482,7 @@ and was reverted rather than shipped.
 
 ### 25.92 PR-SEP-92: The Briefing card's collapse ran on a copy that never persisted, and its workaround outlived the fix
 
-**New** · high · series index: §17 · **spec: §25.92** · fixes §18 **D119** · depends on PR-SEP-91.
+**Landed `8565913f`** · high · series index: §17 · **spec: §25.92** · fixes §18 **D119** · depends on PR-SEP-91.
 
 #### The defect
 
@@ -17511,3 +17550,152 @@ Revert `BriefingPanel.mjs`, `js/card-toggle.mjs`, `index-shell.html` and the nam
 rebuild. The old copy's behaviour returns (collapse not persisted, restored by a synthetic click). No
 schema change; the new key is additive, and a missing key still means EXPANDED, so a first-time user sees
 no difference.
+
+### 25.93 PR-SEP-93: The strategy menu's smallest text was illegible in all 17 themes, and the mark was on the wrong rows
+
+**New** · medium · series index: §17 · **spec: §25.93** · fixes §18 **D120** · follows PR-SEP-90.
+
+User request: *improve `<the strategy popover markup>`*. Two defects, one measured and one visible in the same three
+rows. The measurement is §18 **item 51**; what belongs here is the method, because it is reusable.
+
+`.freebuff/gp-strat-shot.cjs` mounts the real widget in Chromium and computes WCAG relative luminance from the
+**rendered** colours, against the **worst** of the popover's two gradient stops, then repeats the sweep across every
+`html[data-color-tint]`. Two things had to be right or the numbers are fiction:
+
+- **The real tokens have to be in the page.** `--text-tertiary` is `#64748b` in `_tokens.css`, so a bare mount renders
+  the widget's `#94a3b8` **fallback** and reports 6.29:1 — a menu the app never paints. The probe injects the `:root`
+  block. The first version matched the file's first `:root`, which is inside a **comment** (the Dialog.html note), and
+  sliced from the `{`: a style block holding `{ --a: … }` is not a rule, the browser drops it, and the probe measured a
+  token-less page **without a word**. It now matches `/:root\s*\{/` and prints the resolved token beside every ratio, so
+  a probe that has silently lost its tokens is visible in its own output (`resolvedTertiary`).
+- **The tints have to be in the page too.** They live in `index-shell.html`, not the token file, and the first version
+  swept 17 tints that all resolved to the same `:root` — a clean result for a control never tested against a theme.
+
+| tier | before (default / worst tint) | after (any tint) |
+|---|---|---|
+| heading, 8.5 → 9.5px | 3.39 / **2.92** (terra) | **7.48** |
+| row hint, 9.5 → 10.5px | 3.39 / **2.92** (terra) | **7.48** |
+| row title, 11.5 → 12.5px | 15.42 / 13.91 | 15.42 |
+| `--off` row hint (dimmed) | 3.4 (at `opacity:0.55`) | **4.56** (at `0.72`) |
+| `--off` note (amber, dimmed) | — | 5.58 |
+
+`opacity` is not part of `color`, so a ratio read off `color` alone reports a value nobody sees; the probe multiplies
+the ancestor opacity chain in, and that row's own number is why the dim could go to 0.72 instead of 0.55.
+
+**The rule that generalises: a surface that hardcodes its background owns its palette.** The three values now live on
+`.gp-strat-pop` as `--gp-strat-fg` / `--gp-strat-fg-dim` / `--gp-strat-accent`, declared in the same declaration as the
+gradient they are measured against. The alternative — tinting the popover from the page — was not taken: the panel is
+dark in all 17 themes, and following `--text-tertiary` would mean following `--accent` too, which is another surface's
+design decision made in this file. The unit test computes the same ratios in JS from the CSS string, so the floor is an
+assertion rather than a number someone typed in: it parses both gradient stops and both text values out of the rule,
+asserts ≥ 4.5:1 per tier, composites the `--off` opacity and re-asserts, asserts the three size floors, and greps the
+popover's own rules for `var(--text-tertiary` / `var(--text-primary` — the spelling that caused it.
+
+#### The mark was on the wrong rows
+
+The two engine rows carried a **switch pill** ("this overlay is showing"), the base row did not, and **the row that was
+selected carried no mark at all**. Opening the menu in its default state therefore showed two grey OFF switches and no
+sign of what was chosen — the affordance read as two disabled controls, and the one thing a one-of-three menu must show
+without hover was a 16% cyan tint. This reverses the affordance recorded in §25.90, and the reason is worth stating
+because the earlier reasoning was sound in the abstract: a switch was chosen to avoid two mutually exclusive
+`aria-pressed` switches in a one-of-N group, and it solved that correctly — it solved the ARIA question and left the
+visual one unanswered.
+
+Now every row carries a `.gp-strat-radio-chk` slot (so nothing reflows when the check moves) and the checked row is
+marked three ways — tint, a 3px inset accent edge, and the `UL_ICONS` check — because one tint is not enough to tell
+"selected" from "just tinted", and colour alone is not a state (WCAG 1.4.1). The edge is an inset shadow rather than a
+border so the row keeps its measured width and radius. The slot is `aria-hidden`, so no row's accessible name changes:
+`.freebuff/gp-strat-a11y.cjs` still passes 19/19 against Chromium's own accessibility tree, which is the only place a
+name change would be visible. Rows are 52.4px (69.7px with the no-forecast note) against the 44px floor, popover 201.3px
+against 193.8px. The dead `stratMissingCount` went with it: it existed to keep an "Apply" button honest, and Apply was
+removed in PR-GP-3, so it was a number for a button that no longer exists.
+
+`proposal/pack-advice-card.html` drew the same switch pills, so it was updated to the mark, the slot and the edge —
+§25.90's own lesson is that proposal/widget drift is what hid the last defect in this menu.
+
+**Verification.** `GearPackWidget.tests.js` **1773/0** at the time of this record; `GearPackEditModal` 34/0,
+`GearPackCore` 400/0, `GearWeightWidget` 184/0, `GearPackFullWidget` 14/0, `GearWeightFullWidget` 14/0,
+`GearCategoryWidget.norerefresh` 47/0. eslint clean; `audit:uikit`, `audit:dashboard-ux`, `audit:attr-escaping`,
+`audit:console` clean; `check:public-freshness` 476/476.
+
+#### Rollback
+
+Revert `GearPackWidget.mjs` and rebuild. No persisted state, no storage key, no RPC, no i18n string — the hints, roles,
+radiogroup semantics and stored strategy values are untouched. This changes colours, two font sizes and one decorative
+span.
+
+### 25.94 PR-SEP-94: The pack's list was kept in step by a canvas re-mount, which is not a fact about the list
+
+**New** · medium · series index: §17 · **spec: §25.94** · fixes §18 **D121** · follows PR-SEP-93.
+
+User request: *"make the modal companion cards share one list-change event instead of the canvas re-mount notify."*
+
+#### The defect, stated as the two directions it fails
+
+Four surfaces describe the same pack — the Edit Pack **canvas**, the **footer** progress card, the **weight** card and
+the **pack-advice** card (plus the backpack advisory in the same dock). They were kept in step by where a change
+happened to be noticed: every writer re-mounted the canvas, and the canvas re-mounted the rest through
+`controller.refresh()`. That is a fact about one surface's render, not about the list, and it fails both ways:
+
+- **A change with no write behind it.** A strategy switch (`_setGearMode` + `_applyPackStrategy`) writes **nothing** —
+  it lists recommendations and returns. So the mode changed, the canvas repainted, and the other three kept their
+  numbers, badges, disabled states and confirm CTA. Measured on the reported path (manual, empty checklist → "Show
+  Recommendations"): the footer went from `No items in your checklist yet`, three disabled bulk actions and a `0` badge
+  to `0 of 17 Packed (0%)` with Pack All enabled on `17`.
+- **A write with no canvas behind it.** The advice card's own actions (its starter chips, its per-row Apply/Remove,
+  its Ultralight shortcut's `Add all to checklist`) write through `gearPackChecklistMutation` and repaint themselves,
+  not the canvas. Anything that only answered "did the canvas re-mount?" never heard them.
+
+#### The fix: raise the channel where the list is DECIDED, which is two places
+
+`_writeChecklist` (every write — the mutation seam, the one-shot Undo's restore, a reset, and any other surface's write)
+and `_setGearMode` (a mode that really changed). Both sit **below** the widget and below the advice card, so no surface
+has to remember to announce anything: the strategy chip's radio, the advice card's shortcut and a row tick all reach the
+same channel without knowing it exists. `onPackListChanged` is the subscription; `_gpRefreshEditModalCompanions` is the
+whole of the widget-side fan-out, and it checks ownership rather than assuming it — the controller's `main()` must be a
+**live** mount, so another surface's pack cannot refresh a modal it does not own.
+
+Three properties of the delivery are load-bearing, and each is a separate assertion:
+
+- **DEFERRED.** A writer repaints its own surface *synchronously after* the write, and the companions caption what that
+  surface painted — the footer counts the RENDERED rows. An inline announcement would have every companion re-read the
+  previous list. Mutation-proved: delivering synchronously fails 8 assertions, the deferral one and the footer ones.
+- **COALESCED.** One user action is several writes: the advice card's "add every suggestion" is one
+  `gearPackChecklistMutation('add')` per item, and the companions are MOUNTED, not patched — N deliveries would mount
+  the weight card N times. Mutation-proved: dropping the coalescer turns 3 writes into 3 deliveries.
+- **SILENT WHEN NOTHING CHANGED.** A `set` that lands on the value the row already held never reaches
+  `_writeChecklist` (the mutation seam returns on `!result.changed`), and `_setGearMode` compares the stored value
+  first, because a re-render that re-writes the same strategy must not refresh every companion. Both are
+  mutation-proved.
+
+It is a **subscriber list**, not a document event, and that is a decision rather than an accident: the audience is
+inside this module graph, `td:gear-closet-changed` already carries the pack↔closet two-way signal for the Hydration
+planner (a different meaning — not a second thing to guess at), and a module-scoped channel is exercisable in a plain
+test sandbox with no `CustomEvent` fake standing in for the real thing.
+
+#### What the measurement settled, and what it did not
+
+The reentrancy guard (`_gpInEditPackModalRender`) used to be load-bearing: the notify was raised *inside* the mount, so
+the controller's own render produced a redundant second companion pass. With the event, a render-time write announces
+on the next turn, so the guard is belt-and-braces — and the suite now **measures** that instead of asserting the guard
+exists: the subscription is taken before the mount, and opening + rendering the modal is asserted to announce **nothing**
+(`gpListChangeLog.length === 1` after the one switch). A guard whose necessity was guessed at is now one whose absence
+was ruled out; it stays, and its comment says what it is for.
+
+#### Verification
+
+`GearPackWidget.tests.js` **1787/0** at the time of this record, including a new group — *"the pack's list has ONE change
+channel, and it is the two owners that decide it"* — that asserts the deferred delivery, the coalescing, the
+mode-change-with-no-write, the silent no-op write, the throw-isolation of one subscriber, a real unsubscribe, and the
+absence of the canvas notify. **Mutation-proved 5/5** (`.freebuff/mutate-pack-list-channel.cjs`: synchronous delivery,
+no coalescing, announcing an unchanged mode, the mode seam going silent — i.e. the reported defect returning — and a
+no-op write announcing; Core restored from a byte copy and verified by sha256 after each run). Siblings:
+`GearPackCore` 400/0, `GearPackEditModal` 36/0, `GearWeightWidget` 184/0, `GearPackFullWidget` 14/0,
+`GearWeightFullWidget` 14/0, `GearCategoryWidget.norerefresh` 47/0. eslint clean; `audit:gear-storage-ownership`,
+`audit:gear-parity`, `audit:uikit`, `audit:dashboard-ux`, `audit:console` clean.
+
+#### Rollback
+
+Revert `GearPackCore.mjs` and `GearPackWidget.mjs` and rebuild. Nothing persisted changes: the channel is in-memory,
+the two seams keep writing exactly what they wrote, and the only behavioural difference is that the modal's companions
+refresh on a change that previously froze them. A rollback restores the two failures in §18 item 52.
