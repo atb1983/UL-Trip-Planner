@@ -30,22 +30,36 @@
 // src/panels/BriefingPanel.css, which meant the Active Trip cards shipped the
 // class with no styles at all on any surface that never loads that panel.
 //
-// The excuse that used to sit here was false. It read: "BriefingPanel.mjs is a
-// classic GAS include whose header forbids `import` statements outright, so it
-// cannot reach this module without adding a `window.*` bridge and a
-// load-order dependency — a worse trade than the duplication."
+// The excuse that used to sit here was false, but the CONCLUSION it reached
+// ("delete the copies, the panel can import") was wrong for a reason nobody
+// checked. It read: "BriefingPanel.mjs is a classic GAS include whose header
+// forbids `import` statements outright, so it cannot reach this module without
+// adding a `window.*` bridge and a load-order dependency."
 //
-// Neither half survives contact with the repo. `BriefingPanel.mjs` is inlined
-// inside the SINGLE `<script type="module">` block that opens at
-// `src/views/index-shell.html:1531` — verified: no `</script>` before its
-// include — and `MapPanel.mjs`, inlined in that same block, already carries
-// three `import` statements. So the "cannot import" premise was never true.
+// The premise is right and the refutation is wrong. An `.mjs` file inlined by an
+// include directive DOES lose its imports: `server/build-legacy-pipeline.js`
+// strips every `import` line out of an inlined include (it must — some included
+// files carry Node built-ins that would crash the browser). Measured by trying
+// it: adding `import { wireCardToggle } from '/js/card-toggle.mjs'` to
+// `BriefingPanel.mjs` passed its whole suite (121/0) and `npm run build` exited
+// 0, and produced a bundle in which `wireCardToggle` does not exist. The import
+// vanished; the call sites stayed.
 //
-// It also cost nothing to leave: `BriefingPanel`'s `_wireBrCardToggle` had NO
-// call site anywhere in the repo (verified repo-wide), so the duplication was
-// dead code rather than a trade. It is deleted; `BriefingPanel.mjs` now calls
-// `wireCardToggle` like every other surface. The matching sentence in
-// AGENTS.md §8 is corrected in the same change.
+// What refuted the premise before — "MapPanel.mjs in the same block already has
+// three imports" — does not hold either, because MapPanel is NOT inlined: it is
+// a real `<script type="module" src="/js/panels/MapPanel.mjs">`. An inlined
+// include and a module script can sit in the same document and load by
+// completely different mechanisms. `npm run audit:inlined-imports` now measures
+// which files are which, from `index-shell.html` itself, so this is checked
+// rather than argued.
+//
+// So `BriefingPanel.mjs` keeps ONE private copy, and it is a real gap rather
+// than dead code: the copy does not persist its state, so collapsing the Trip
+// Prep card is undone by the next signal-driven re-render. Migrating it means
+// giving the file a module-script load or a window bridge — a deliberate
+// change, not a cleanup. Do not add a second copy, and do not "fix" this one
+// by adding an import.
+
 // =====================================================================
 
 // A deliberately tiny escaper: the toggle's only interpolated values are its

@@ -1,0 +1,12 @@
+{
+  "note": "Inlined .mjs includes whose `import` lines the build strips (server/build-legacy-pipeline.js). A file here resolves its binding only because ANOTHER inlined include in the same module block declares the same top-level name \u2014 an order dependency, not an import. Record of findings, not a reference: a count would let one file being fixed mask another breaking. Growth fails; a reduction is progress.",
+  "files": [
+    {
+      "file": "src/views/active-trip/calculations.mjs",
+      "imports": 1,
+      "stripped": "import { isPluginEnabled } from './state.mjs';",
+      "resolves_because": "src/views/active-trip/state.mjs is included at index-shell.html:2008, one line ABOVE, in the same module block; its `export function isPluginEnabled` becomes a shared top-level `function isPluginEnabled`, which calculations.mjs then closes over. Moving, deleting or reordering that include turns this into a ReferenceError at first call.",
+      "declared": "DELIBERATE for now \u2014 recorded so the dependency is visible rather than accidental"
+    }
+  ]
+}
