@@ -204,3 +204,43 @@ every control inside it was swallowed (`Apply/Undo never reached their handlers`
 Any move of this chip must keep that containment ordering, and the "real ancestor
 chain" test (`GearPackWidget.tests.js`) is the one that catches it — a
 one-selector `closest` mock cannot.
+
+## 5c. The two tiers already exist — do NOT invent them
+
+Verified in source while starting the implementation:
+
+- `GearPackCore.mjs:1817` `_recTier()` carries the engine's own contract:
+  *"ONE vocabulary, owned by GearKit: `recommended` | `optional`. A present pick
+  carries `recommended: true` only when it is the definitive answer for that band,
+  so a pick without the flag IS the engine's suggestion for that layer."*
+- `GearPackCore.mjs:3063` `gearTriggerBadges(r, opts)` delegates straight to
+  `GearKit.triggerBadges`, so the **weather trigger words are owned too** and are
+  already rendered by the pack.
+
+So the card must **read `_recTier` and `gearTriggerBadges`**, and must not compose
+its own severity or its own trigger wording. The mockup's "Needed" / "Suggested"
+labels were invented before this was checked.
+
+**They should stay, for a real reason:** the engine's tier name `recommended`
+**collides with the strategy mode named `recommended`**. A card showing
+`recommended` beside a chip reading `Recommended` is genuinely ambiguous. So:
+
+| engine (`_recTier`) | card copy | why |
+|---|---|---|
+| `recommended` | **Needed** | the definitive answer for this band |
+| `optional` | **Suggested** | the engine's suggestion for that layer |
+
+Both labels need EN + ES i18n keys, and the mapping belongs in one place so the
+card, the pack badges and the optimizer cannot drift.
+
+## 6. Working notes
+
+- `src/views/ActiveTripView.html` sits next to another session's uncommitted work
+  in the shared checkout. Touch only the `at-side-category-content` host and its
+  collapse rule; stage nothing else from that file.
+- Pre-existing baseline: `src/panels/panel-content.tests.js` has 3 known
+  failures unrelated to gear.
+- Related finding, same area, documented separately:
+  [`weather-live-fetch-unreachable-2026-09.md`](./weather-live-fetch-unreachable-2026-09.md)
+  — live weather never leaves the browser, which also means the gear engine's
+  weather context is currently the fallback, not real weather.
