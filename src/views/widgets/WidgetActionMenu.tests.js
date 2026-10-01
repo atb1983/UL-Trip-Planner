@@ -138,7 +138,14 @@ function makeMockElement(tagName, attrs) {
       }
       if (sel === '.wam-menu') {
         if (html.indexOf('wam-menu') !== -1) {
-          return {
+          // MEMOIZED: a real querySelector returns the SAME node every time, and
+          // the suite needs that — attach() looks the menu up, binds its click
+          // listener to that instance, and a test that looks it up again has to
+          // get the node holding those listeners. A fresh object per call silently
+          // produced an empty `_listeners.click`, which reads as "attach never
+          // wired a handler" rather than as a broken mock.
+          if (el.__wamMenu) return el.__wamMenu;
+          return (el.__wamMenu = {
             tagName: 'DIV',
             _attrs: { role: 'menu' },
             _listeners: {},
@@ -188,7 +195,7 @@ function makeMockElement(tagName, attrs) {
               return null;
             },
             parentNode: el,
-          };
+          });
         }
       }
       if (sel === '[data-wam-lbl="toggle"]' || sel.indexOf('data-wam-lbl') !== -1) {
@@ -643,6 +650,87 @@ async function runTests() {
       'onMenuClick stops propagation even when the click misses a menu item');
     t.assert(/var onMenuClick = function \(e\) \{[\s\S]*?e\.stopPropagation\(\);/.test(MENU_SRC),
       'onMenuClick stops propagation on every menu click');
+  });
+
+  // ── The Refresh item is the REAL caller of window.refresh{Name}Widget ──
+  //
+  // Audit D24 recorded `refreshAchievementsWidget` as dead: "defined, exported and
+  // described in its file header, and has no caller". That is true of a STATIC grep
+  // and false of the code: WidgetActionMenu builds the hook name by CONSTRUCTION
+  // (`window['refresh' + widgetName + 'Widget']`), so no static name search can find
+  // the caller and the ⋯ → Refresh item on the Achievements card is exactly it.
+  //
+  // This matters in both directions, which is why the hook must be pinned rather than
+  // deleted on the strength of a grep:
+  //   - DELETING the export would remove a working user affordance, because the item
+  //     is gated on the hook existing.
+  //   - And calling it from the trip-completion unlock path would be pointless: the
+  //     unlock runs while the Active Trip owns #shell-canvas (the dashboard DOM is
+  //     destroyed), there is no Achievements slot in hand, and getAll() already reads
+  //     the freshly archived trip synchronously. Returning to the dashboard re-mounts.
+  await tester.group('WidgetActionMenu: the Refresh item is gated on, and calls, the refresh hook', function (t) {
+    // 1. With the hook present the item is rendered.
+    var sb = buildSandbox();
+    var called = [];
+    sb.window.refreshAchievementsWidget = function (slotEl) { called.push(slotEl); };
+    vm.runInContext(MENU_SRC, sb);
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Achievements';
+    sb.window.widgetActionMenu.attach(slot, 'Achievements', 'achievements');
+    t.assert(slot._innerHTML.indexOf('wam-item-refresh') !== -1,
+      'the Refresh item is offered when window.refreshAchievementsWidget exists');
+    t.assert(slot._innerHTML.indexOf('data-wam-action="refresh"') !== -1,
+      'and it is a real menu action, not a label');
+
+    // 2. Clicking it calls the hook with the slot. This is the assertion the audit's
+    //    "no caller" claim fails — the ⋯ item IS the caller. Driven through the real
+    //    listener the attach registered on the menu element, not a re-implemented
+    //    dispatch, so it exercises the switch arm rather than restating it.
+    var menuEl = slot.querySelector('.wam-menu');
+    t.assert(!!menuEl && !!(menuEl._listeners && menuEl._listeners.click && menuEl._listeners.click.length),
+      'attach wires a click listener on the menu it injected');
+    var refreshItem = {
+      getAttribute: function (a) { return a === 'data-wam-action' ? 'refresh' : null; },
+    };
+    var evt = {
+      target: { closest: function (sel) { return sel === '[data-wam-action]' ? refreshItem : null; } },
+      stopPropagation: function () {},
+    };
+    menuEl._listeners.click[0](evt);
+    t.assert(called.length === 1 && called[0] === slot,
+      'clicking ⋯ → Refresh calls window.refreshAchievementsWidget(slot) — the hook is NOT dead');
+    t.assert(slot.getAttribute('hidden') !== 'false',
+      'and the menu closes itself rather than staying open over the refreshed card');
+
+    // 3. Without the hook the item is absent — the gate is what makes the hook
+    //    load-bearing, so a widget with no refresh handler gets no dead item.
+    var sb2 = buildSandbox();
+    vm.runInContext(MENU_SRC, sb2);
+    var slot2 = makeMockElement('div');
+    slot2._attrs['data-widget'] = 'ReadOnlyThing';
+    sb2.window.widgetActionMenu.attach(slot2, 'ReadOnlyThing', 'system');
+    t.assert(slot2._innerHTML.indexOf('wam-item-refresh') === -1,
+      'a widget with no refresh hook gets no Refresh item (opt-in, so no dead affordance)');
+
+    // 4. The convention is name-CONSTRUCTED, which is exactly why a grep for the
+    //    identifier cannot find the caller. Asserted so nobody "simplifies" it into
+    //    a literal and breaks the hook for every other widget.
+    var constructed = (MENU_SRC.match(/'refresh'\s*\+\s*widgetName\s*\+\s*'Widget'/g) || []).length;
+    t.assert(constructed >= 2,
+      'BOTH the gate and the dispatcher build the hook name by concatenation ('
+      + constructed + ' sites) — that construction is why the caller is invisible to grep');
+    t.assert(!/window\.refresh[A-Z][A-Za-z]*Widget\s*===/.test(MENU_SRC),
+      'neither site hard-codes a widget name (a literal gate would break every widget but one)');
+
+    // 5. And the achievement widget still PUBLISHES the hook.
+    var achSrc = fs.readFileSync(
+      path.join(__dirname, 'AchievementsWidget.mjs'), 'utf8');
+    t.assert(/window\.refreshAchievementsWidget\s*=\s*refreshAchievementsWidget\s*;/.test(achSrc),
+      'AchievementsWidget still publishes its own refresh function (assigning undefined would be the same defect)');
+    t.assert(/function\s+refreshAchievementsWidget\s*\(/.test(achSrc),
+      'the function it publishes still exists (D24 proposed deleting both)');
+    t.assert(/export\s*\{[^}]*refreshAchievementsWidget/.test(achSrc),
+      'and still exports it, so the ES mirror keeps the same surface');
   });
 
   // ── Final report ──────────────────────────────────────────

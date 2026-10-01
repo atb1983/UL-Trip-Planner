@@ -1433,7 +1433,6 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <!-- User request: the Timeline widget occupies a single grid column. -->
       <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" data-widget-tint="sky" class="span-1"></div>
       <div id="slot-lunar-at" data-widget="LunarPhase" data-widget-cat="celestial" data-widget-tint="indigo"></div>
-      <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips" data-widget-tint="purple-light"></div>
       <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning" data-widget-tint="gold"></div>
       <!-- User request: My Notes is a regular Everything Else card — it
            previously rendered in a separate #at-briefing-grid strip below
@@ -5150,7 +5149,7 @@ var AT_FOCUS_TEMPLATE_ORDER = [
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
   'slot-weather-timeline-at', 'slot-water-radar-at',
-  'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at'
+  'slot-lunar-at', 'slot-mission-tips-at'
 ];
 
 // Step → widgets that belong in the FOCUS grid per scenarios-widgets-matrix.md
@@ -5188,31 +5187,31 @@ var AT_STEP_FOCUS_SLOTS = {
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
-    'slot-gearpack-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
+    'slot-gearpack-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at',
     'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'gear': [
     'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at',
+    'slot-lunar-at', 'slot-celestial-at',
     'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
-    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at',
+    'slot-lunar-at', 'slot-mission-tips-at',
     'slot-briefing-notes-at'
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
-    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at',
+    'slot-score-at', 'slot-mission-tips-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-briefing-notes-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
-    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at',
+    'slot-score-at', 'slot-mission-tips-at', 'slot-water-radar-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-briefing-notes-at'
   ],
   // User request (2026-09): the finished Summary step shows ONLY the full
@@ -5241,7 +5240,7 @@ var AT_STEP_HIDDEN_SLOTS = {
   // Debrief/gear/notes/widgets all leave the step).
   'summary': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at', 'slot-debrief-at',
-    'slot-elevation-at', 'slot-gearpack-at', 'slot-weather-timeline-at', 'slot-trends-at', 'slot-lunar-at',
+    'slot-elevation-at', 'slot-gearpack-at', 'slot-weather-timeline-at', 'slot-lunar-at',
     'slot-mission-tips-at', 'slot-celestial-outlook-at', 'slot-trip-route-at', 'slot-briefing-notes-at']
 };
 
@@ -9216,7 +9215,7 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'Notes', 'TripRoute',
+        'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'TrailTips', 'Notes', 'TripRoute',
         // Map + Elevation Profile must be in the pre-deploy profile too:
         // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
         // into the secondary grid on the pre-deploy steps, and mountProfile
@@ -9233,7 +9232,7 @@ function globalActiveTripOnModeChange(mode) {
         // started. The score reads live weather + packed gear, so it stays
         // meaningful on trail; only the completed/Summary recap drops it.
         'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'Score', 'TripDialer',
-        'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
+        'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
       // recap — the live/pre-trip planning widgets (Trip Score, Forecast,

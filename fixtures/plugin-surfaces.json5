@@ -792,9 +792,20 @@
       ],
       widget: [
         { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: ['returning'] },
-        // Active-Trip-only Trends widget (2026-08): gallery card uses the AT
-        // slot for per-surface visibility.
-        { slot: 'slot-trends-at', span: 1, tint: 'purple-light', label: 'Trends', focus: ['active'] },
+        // The Active-Trip-only Trends widget was declared here from 2026-08 and
+        // IMPLEMENTED NOWHERE: no TrendsWidget.mjs, no WidgetRegistry.register,
+        // no registerMeta — so every mountProfile call resolved it to nothing and
+        // pushed it onto the `missing` array, which all four call sites discard
+        // (audit D22). Removed rather than implemented, following the
+        // Waypoint Check-In precedent above in src/widgets/widget-catalogue.mjs:
+        // UserStatsRepository already computes trendDistance/trendElevation/
+        // trendLongest/trendWeight, and BOTH existing surfaces paint them —
+        // LifetimeStatsWidget (dashboard slot-stats, the three trend pills) and
+        // StatsPanel (the "📊 Trends" section with four monthly SVG charts). A
+        // third renderer of the same numbers on the AT grid is duplication, not
+        // a new capability, and the fixture's own `focus: ['active']` on a
+        // sibling of `slot-stats` shows it was intended as the same widget on
+        // another surface.
       ],
       active: [],
       designer: [],

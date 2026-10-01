@@ -2969,9 +2969,16 @@ tester.group('Group 12 — Secondary grid declares canonical widget slots', func
   const sandbox = runOrchestratorInSandbox();
   const sg = sandbox.window.AT_SECONDARY_GRID_TEMPLATE;
   tester.assert(typeof sg === 'string' && sg.length > 0, 'AT_SECONDARY_GRID_TEMPLATE is a non-empty string');
-  ['Forecast', 'LunarPhase', 'Trends', 'TrailTips'].forEach(function (name) {
+  // 'Trends' was in this list and asserted the SLOT ELEMENT existed - which is
+  // exactly how a card with no implementation stayed declared for months: the
+  // test pinned the markup, and the markup is what the defect was in the rest of
+  // (audit D22). Its absence is now asserted, so the removal cannot silently
+  // reverse while this test still passes.
+  ['Forecast', 'LunarPhase', 'TrailTips'].forEach(function (name) {
     tester.assertContains(sg, 'data-widget="' + name + '"', 'Secondary grid has ' + name + ' slot');
   });
+  tester.assert(!sg.includes('Trends') && !sg.includes('slot-trends-at'),
+    'Secondary grid has no Trends slot (removed: declared in four places, implemented nowhere)');
   tester.assertContains(sg, 'ov-secondary-grid', 'Secondary grid container id present');
 });
 
@@ -9976,7 +9983,7 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
     'slot-weather-at', 'slot-lunar-at', 'slot-weather-timeline-at',
-    'slot-trends-at', 'slot-mission-tips-at', 'slot-briefing-notes-at'];
+    'slot-mission-tips-at', 'slot-briefing-notes-at'];
   const slots = {};
   allIds.forEach(function (id) {
     const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));

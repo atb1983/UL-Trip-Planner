@@ -311,6 +311,38 @@
    * @param {string} name
    * @returns {boolean}
    */
+  /**
+   * Report a DECLARED widget that resolves to no mount function.
+   *
+   * This is the reporting half of both mount paths (`mountSlots` and
+   * `mountProfile`), and it exists as ONE method because the silence was one
+   * defect in two places: both collected the name into a `missing` array, and both
+   * arrays were discarded by their callers - `mountProfile`'s by all four call
+   * sites, `mountSlots`' by three of its four. So a widget declared in the
+   * fixture, the catalogue, the canonical id list, the AT template and BOTH AT
+   * profiles could sit with no mount anywhere for months and produce no signal at
+   * all (audit D22 - the `Trends` slot). Every one of those declarations agreed
+   * with every other, so the fixture<->catalogue gate stayed green throughout.
+   *
+   * Deliberately NOT clearing the slot and NOT folding into `skipped`, unlike the
+   * sibling not-in-profile / plugin-disabled branches: those own a slot that
+   * SHOULD be empty, whereas this one must not become a way to blank a card that
+   * happens to be holding live content.
+   *
+   * @param {string} scope 'mountSlots' | 'mountProfile:<profileName>'
+   * @param {string} name  widget name as declared
+   */
+  WidgetRegistry.prototype._warnUnresolvableWidget = function (scope, name) {
+    var log = globalThis._Logger;
+    if (!log || typeof log.warn !== 'function') return false;
+    log.warn('[WidgetRegistry] ' + scope + ' declares widget "' + name
+      + '" but it resolves to no mount function; the slot will stay empty', {
+        scope: scope,
+        widget: name,
+      });
+    return true;
+  };
+
   WidgetRegistry.prototype._pluginUnavailable = function (name) {
     var meta = this._meta[name];
     if (!meta || !meta.pluginId) return false;
@@ -560,6 +592,7 @@
       var mountFn = this._resolveMount(name);
       if (typeof mountFn !== 'function') {
         missing.push(name);
+        this._warnUnresolvableWidget('mountSlots', name);
         continue;
       }
 
@@ -954,6 +987,7 @@
       var mountFn = this._resolveMount(name);
       if (typeof mountFn !== 'function') {
         missing.push(name);
+        this._warnUnresolvableWidget('mountProfile:' + profileName, name);
         continue;
       }
 
