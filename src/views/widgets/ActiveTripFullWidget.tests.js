@@ -3640,6 +3640,74 @@ async function runTests() {
       'without the seam the pane keeps its own list pair (0 / 1 items)');
   });
 
+  // The Conditions head gained a forecast refresh: fetch this trip's weather
+  // from the internet. Two properties matter and neither is the button itself.
+  //
+  // 1. VISIBILITY asks the canonical availability question. A keyless install is
+  //    DEMO data, so there is nothing to fetch from the internet — offering a
+  //    refresh there is a control that cannot do what it says (measured in the
+  //    served app: with no key the button is absent; with a key the predicate
+  //    answers true).
+  // 2. The click FORCES the shared fetch. `tdFetchRealForecast` throttles a
+  //    repeat fetch for the same place unless forced, so a refresh that did not
+  //    force would answer from the previous payload — the original "refresh
+  //    served cache" report.
+  await tester.group('Conditions head: the forecast refresh is gated and forces the fetch', (t) => {
+    const src = mjsSrc;
+    const strip = (s2) => s2.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
+
+    t.assert(/function _atfCondRefreshAvailable/.test(src), 'the availability gate exists');
+    t.assert(/window\.tdForecastRefreshAvailable/.test(src),
+      'the gate asks the DESIGNER\'s canonical predicate instead of re-deriving it');
+    t.assert(!/PluginKeyAvailability/.test(strip(src.slice(src.indexOf('function _atfCondRefreshAvailable'), src.indexOf('function _atfConditionsCardHtml')))),
+      'the gate adds no second key/demo check of its own');
+
+    t.assert(/function _atfCondRefreshHtml/.test(src), 'the control is rendered by its own seam');
+    // The gate must be ASKED by the render path, not merely exist — a gate that
+    // is defined and never consulted offers the control on a keyless install,
+    // where there is no internet forecast to fetch.
+    const render = strip(src.slice(src.indexOf('function _atfCondRefreshHtml'), src.indexOf('function _atfConditionsCardHtml')));
+    t.assert(/_atfCondRefreshAvailable\(draft\)/.test(render),
+      'the render path asks the gate before emitting the control');
+    const head = strip(src.slice(src.indexOf('class="atf-cond-head-right"'), src.indexOf('class="atf-cond-head-right"') + 700));
+    t.assert(/_atfCondRefreshHtml\(draft\)/.test(head),
+      'the control sits in the card HEAD, beside the day label');
+    t.assert(head.indexOf('br-card-toggle') !== -1,
+      'and it is a SIBLING of the collapse toggle, not nested inside it');
+
+    t.assert(/<span aria-hidden="true">\u26C5<\/span>/.test(src) || src.indexOf('\u26C5') !== -1,
+      'the glyph is sun-behind-cloud U+26C5 — the weather family U+1F321-U+1F32C is text-default and banned in a button');
+    t.assert(/widget\.forecastFull\.refresh/.test(src),
+      'label + title reuse the existing bilingual key (no hardcoded English)');
+
+    const wire = strip(src.slice(src.indexOf('function _wireAtfCondRefresh'), src.indexOf('function _wireAtfCardToggles')));
+    t.assert(/tdFetchRealForecast\(null,\s*st,\s*true\)/.test(wire),
+      'the click calls the SHARED fetch with forceRefresh=true');
+    t.assert(!/tdFetchRealForecast\(null,\s*st\s*\)/.test(wire),
+      'never without the force flag (that is the throttle the report was about)');
+    t.assert(/__tdForecastError/.test(wire), 'a click always reports its outcome');
+    t.assert(/stopPropagation/.test(wire),
+      'the click stops the card\'s own activation — the button is NESTED in a role="button" card');
+    t.assert(/data-busy/.test(wire), 'the control shows an in-flight state that is always released');
+
+    // Wired on mount AND after the late-weather re-render, which replaces the
+    // slot's innerHTML — a fresh button with no listener is how the day pills and
+    // both collapse controls already bit us.
+    t.assert((src.match(/_wireAtfCondRefresh\(/g) || []).length >= 3,
+      'wired on mount, from the toggle pass, and after the late-weather re-render');
+
+    // Every new user-facing string must exist in BOTH locales.
+    const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    for (const k of ['widget.activeTrip.conditions.refreshed',
+      'widget.activeTrip.conditions.refreshFailed',
+      'widget.activeTrip.conditions.refreshUnavailable']) {
+      const en = dict.indexOf("'" + k + "': '");
+      const es = dict.indexOf("'" + k + "': '", en + 1);
+      t.assert(en !== -1, k + ' has an entry');
+      t.assert(es !== -1, k + ' has a SECOND entry (the es block)');
+    }
+  });
+
   return tester.report();
 }
 

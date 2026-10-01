@@ -233,6 +233,66 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     return true;
   }
 
+  // Is this payload DEMO data rather than a live forecast? ONE seam, asked by
+  // both the scoring fallback and the badge below, so a card can never show a
+  // demo-derived number while claiming it is real (or hide the badge that would
+  // have said so). Delegates to WeatherDemoState (single source of truth) and
+  // falls back to PluginKeyAvailability. Returns false when neither seam is
+  // loaded — see the fallback's fail-open note.
+  function _weatherIsDemo(wData) {
+    try {
+      if (typeof window !== 'undefined' && window.WeatherDemoState &&
+          typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
+          window.WeatherDemoState.isWeatherDemo()) {
+        return true;
+      }
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        if (st && st.available === false) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  // Paint (or clear) the header's demo badge. ONE owner, called from BOTH the
+  // scored path and the no-forecast early-return: the badge used to live only
+  // after the score was painted, so the one state where it matters most — no
+  // score because there is no live forecast — returned before reaching it and
+  // showed no badge at all. A user with no API key was therefore told "no
+  // forecast" with nothing explaining why, while the same keyless session
+  // scoring a fabricated 100 hid the badge too.
+  function _applyDemoBadge(slotEl, demoReason) {
+    var demoBadge = slotEl.querySelector('#ov-score-demo');
+    if (!demoBadge) return;
+    if (!demoReason) {
+      demoBadge.hidden = true;
+      demoBadge.innerHTML = '';
+      return;
+    }
+    demoBadge.hidden = false;
+    demoBadge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _t('widget.score.demo.badge', 'Demo data');
+    if (demoBadge.style) demoBadge.style.cursor = 'pointer';
+    if (demoBadge.setAttribute) {
+      demoBadge.setAttribute('role', 'button');
+      demoBadge.setAttribute('tabindex', '0');
+      demoBadge.setAttribute('aria-label', 'Demo data — add API key');
+    }
+    if (typeof demoBadge.addEventListener === 'function') {
+      function openDemo(ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openDemoDialog();
+      }
+      demoBadge.addEventListener('click', openDemo);
+      demoBadge.addEventListener('keydown', function (ev) {
+        if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+          if (ev.preventDefault) ev.preventDefault();
+          openDemo(ev);
+        }
+      });
+    }
+  }
+
   function _demoReason(wData) {
     // Delegate isDemo detection to WeatherDemoState (single source of truth).
     try {
@@ -460,7 +520,21 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
               typeof window.atAggregateWeather === 'function') {
             try { wData = window.atAggregateWeather(wData, draft); } catch (_) {}
           }
-          if (wData && wData.current) {
+          // A payload existing is NOT the same as the payload being LIVE. The
+          // demo provider answers a request with a full `current` block, so
+          // `wData.current` alone made a keyless session score like real
+          // weather: this card painted 100 / "Well dialed" / "No deductions"
+          // while the full Score widget and the designer's Conditions card —
+          // which both read the canonical atComputeTripScore, and which returns
+          // `score: null` without live weather — said "No forecast available".
+          // Worse, setting hasRealWeather from a demo payload also SUPPRESSED
+          // the demo badge below (`demoReason = !hasRealWeather ? ... : null`),
+          // so the one signal that could have explained the number was hidden.
+          // Ask the single source of truth instead — the same seam _demoReason
+          // and ScoreFullWidget use — and refuse to score demo data. Fail OPEN
+          // when the seam is absent (older bundle / sandbox): the fallback is
+          // exactly what those environments depend on.
+          if (wData && wData.current && !_weatherIsDemo(wData)) {
             hasRealWeather = true;
             var c = wData.current;
             var wind = typeof c.wind === 'number' ? c.wind : 0;
@@ -571,6 +645,10 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
         setBind(slotEl, 'ov-score-ded-total', '--');
       var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
       if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + (isOverdue ? 'Score unavailable — trip window has passed.' : _t('widget.score.empty.noForecastShort', 'No forecast available')) + '</div>';
+      // This early return used to skip the demo badge entirely, so the
+      // no-score state shipped with no explanation. Paint it here too — the
+      // same _demoReason the scored path asks, and the same question.
+      _applyDemoBadge(slotEl, !hasRealWeather ? _demoReason(wData) : null);
       return;
     }
 
@@ -678,36 +756,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     // the canonical header .plugin-demo-badge (same as Alpine): revealed
     // only when the score cannot be computed from live weather, and wired
     // to the friendly explainer dialog deep-linked to API-key config.
-    var demoReason = !hasRealWeather ? _demoReason(wData) : null;
-    var demoBadge = slotEl.querySelector('#ov-score-demo');
-    if (demoBadge) {
-      if (demoReason) {
-        demoBadge.hidden = false;
-        demoBadge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _t('widget.score.demo.badge', 'Demo data');
-        if (demoBadge.style) demoBadge.style.cursor = 'pointer';
-        if (demoBadge.setAttribute) {
-          demoBadge.setAttribute('role', 'button');
-          demoBadge.setAttribute('tabindex', '0');
-          demoBadge.setAttribute('aria-label', 'Demo data — add API key');
-        }
-        if (typeof demoBadge.addEventListener === 'function') {
-          function openDemo(ev) {
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            _openDemoDialog();
-          }
-          demoBadge.addEventListener('click', openDemo);
-          demoBadge.addEventListener('keydown', function (ev) {
-            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
-              if (ev.preventDefault) ev.preventDefault();
-              openDemo(ev);
-            }
-          });
-        }
-      } else {
-        demoBadge.hidden = true;
-        demoBadge.innerHTML = '';
-      }
-    }
+    _applyDemoBadge(slotEl, !hasRealWeather ? _demoReason(wData) : null);
 
     // ── Breakdown collapse toggle (user request) ─────────────────────
     // Applies the persisted state (missing key = visible) + wires the

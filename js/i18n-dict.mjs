@@ -2449,6 +2449,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.tripWindow': 'Live · hourly',
     'widget.activeTrip.conditions.recapTitle': 'Trip-Day Conditions',
     'widget.activeTrip.conditions.recapDay': 'Trip day',
+    'widget.activeTrip.conditions.refreshed': 'Conditions updated.',
+    'widget.activeTrip.conditions.refreshFailed': 'Could not refresh conditions. Showing the last readings.',
+    'widget.activeTrip.conditions.refreshUnavailable': 'Conditions cannot be refreshed right now.',
     // Factual weather hazard rows (atDeriveWeatherOnlyAdvisories) — shown in
     // the hero bell, review-hazards dialog, briefing risks card + insights
     // card. Interpolated values: {n} number, {t} threshold.
@@ -8467,6 +8470,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.tripWindow': 'En vivo · por horas',
     'widget.activeTrip.conditions.recapTitle': 'Condiciones del día del viaje',
     'widget.activeTrip.conditions.recapDay': 'Día del viaje',
+    'widget.activeTrip.conditions.refreshed': 'Condiciones actualizadas.',
+    'widget.activeTrip.conditions.refreshFailed': 'No se pudieron actualizar las condiciones. Se muestran las últimas lecturas.',
+    'widget.activeTrip.conditions.refreshUnavailable': 'Las condiciones no se pueden actualizar ahora mismo.',
     // Factual weather hazard rows (atDeriveWeatherOnlyAdvisories).
     'at.hazard.windsTitle': 'Vientos fuertes — ráfagas de {n} km/h',
     'at.hazard.freezingTitle': 'Mínima helada de {n}°C',
